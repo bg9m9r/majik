@@ -40,7 +40,7 @@ public class StackRulesTextTests
             new[] { _alice, _bob }, stack, viewer).Stack.Last();
 
     [Fact]
-    public void AnActivatedAbility_ShipsCostColonEffect_AndThePrintedAbilitysId()
+    public async Task AnActivatedAbility_ShipsCostColonEffect_AndThePrintedAbilitysId()
     {
         var relic = OnBattlefield(new Artifact("Relic", "{1}"));
         var printed = new ActivatedAbility(relic, _alice,
@@ -50,8 +50,8 @@ public class StackRulesTextTests
         var stack = _game.Services.Stack;
         _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{2}{R}"));
 
-        // As TurnDriver/GameFacade DispatchActivate: the costs being paid are passed.
-        new AbilityActivator(stack, _bus).ActivateAbility(printed, _alice, costs: printed.Costs);
+        _game.SetTurn(_alice);
+        await _game.ActivateAsync(_alice, printed);
 
         var dto = Top(stack, _bob);
         dto.Kind.Should().Be("ActivatedAbility");

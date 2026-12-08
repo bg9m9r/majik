@@ -698,7 +698,7 @@ Wooded Foothills	1	Activated	present	activated: resolved and changed the game	{T
 World Breaker	1	Keyword:Devoid	present	colourless	Devoid
 World Breaker	2	Triggered	cannot tell	the permanent never reached the battlefield	When you cast this spell, exile target artifact, enchantment, or land.
 World Breaker	3	Keyword:Reach	present	keyword enforced by combat	Reach
-World Breaker	4	Activated	absent	activated: no activated ability for it that works from the hand or a graveyard	{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand.
+World Breaker	4	Activated	cannot tell	activated: not offered, even with mana for its cost in Alice's pool	{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand.
 Wrath of God	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures. They can't be regenerated.
 Wrath of the Skies	1	SpellText	judged by the cast	spell text: judged by the cast	You get X {E} , then you may pay any amount of {E}. Destroy each artifact, creature, and enchantment with mana value less than or equal to the amount of {E} paid this way.
 Wrenn and Six	1	Loyalty	present	loyalty ability	+1: Return up to one target land card from your graveyard to your hand.

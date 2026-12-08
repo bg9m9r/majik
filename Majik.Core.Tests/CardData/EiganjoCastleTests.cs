@@ -72,16 +72,12 @@ public class EiganjoCastleTests
 
     private async Task ActivateAndResolve(ActivatedAbility ability, object? chosen)
     {
-        var stack = _game.Services.Stack;
-        var flow = new AbilityActivationFlow(stack, _bus);
-        var ctx = NewContext(stack);
+        var ctx = NewContext(_game.Services.Stack);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(chosen != null ? new[] { chosen } : System.Array.Empty<object>());
 
-        await flow.ActivateAsync(
-            _alice, ability, targetRequests: ability.TargetRequests,
-            cost: null, agent: agent, ctx: ctx);
+        await ChooseTargets(ability, agent, ctx);
         await ability.ResolveAsync(agent, ctx);
     }
 
@@ -258,4 +254,10 @@ public class EiganjoCastleTests
         bus.Apply(new DamageIntent(src, 3, TargetCreature: legend))!
             .Amount.Should().Be(3, "no target was chosen, so no damage is prevented");
     }
+
+    /// <summary>CR 601.2c — choose the ability's targets and record them. No
+    /// cost is paid: these tests are about the effect.</summary>
+    private async Task ChooseTargets(ActivatedAbility ability, ScriptedAgent agent, GameContext ctx) =>
+        ability.SetChosenTargets(await Majik.Core.Targeting.TargetCollection.CollectAsync(
+            ability.TargetRequests, card: null, ctx, agent, throwOnInsufficient: false, ct: default));
 }

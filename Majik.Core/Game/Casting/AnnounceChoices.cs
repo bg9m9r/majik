@@ -32,10 +32,10 @@ internal sealed class AnnounceChoices : ICastStage
         // by an earlier cast is not this one's.
         var reask = proposal.Payment is { AsksPlayer: true };
 
-        // Every additional cost of the cast. A cost the game itself adds to a
-        // spell (the commander tax, CR 903.8) is appended here as one more
-        // IAddsManaToTotalCost: each total below and the payment read this list,
-        // for every way of casting (CR 118.9d).
+        // Every additional cost of the cast that is announced. The one the game
+        // itself adds to a cast from the command zone (the commander tax, CR
+        // 903.8) is not a choice: CostReduction.TotalCost adds it to each total
+        // below and to the one locked in at CR 601.2f.
         var additional = BuildAndPrecheckAdditionalCosts(definition, proposal.Offered, caster);
 
         await SacrificeCostPrompt.ChooseCostOptionsAsync(

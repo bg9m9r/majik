@@ -18,11 +18,12 @@ public sealed class CastPipelineGuardTests
         CastPipeline.Stages.Select(s => s.Rule).Should().Equal(
             "abcdefghi".Select(step => $"601.2{step}"));
 
+    /// <summary>The payment stage casting and activation share (#4605).</summary>
     [Fact]
     public void NothingButThePaymentStage_PaysACost()
     {
         var payment = new Regex(@"\b(PayActivated|PayAtCast|PayLife|PayMana|PayComponents|Execute)\(|\.Pay\(");
-        var found = CastSources()
+        var found = ProposalSources()
             .SelectMany(f => Code(f).Where(line => payment.IsMatch(line))
                 .Select(line => $"{Path.GetFileName(f)}: {line.Trim()}"))
             // The companion special action (CR 116.2g) is not a cast.
@@ -30,25 +31,27 @@ public sealed class CastPipelineGuardTests
             .ToList();
 
         found.Should().ContainSingle("a cost paid ahead of a step that can be cancelled would stay paid")
-            .Which.Should().StartWith("PayCosts.cs: ");
+            .Which.Should().StartWith("PaymentStages.cs: ");
     }
 
     [Fact]
     public void NoStageFromThePaymentOn_AsksThePlayer()
     {
-        var asking = CastSources()
-            .Where(f => Path.GetFileName(f) is "PayCosts.cs" or "BecomeCast.cs")
+        var asking = ProposalSources()
+            .Where(f => Path.GetFileName(f) is "PaymentStages.cs" or "PayCosts.cs" or "BecomeCast.cs" or "BecomeActivated.cs")
             .ToList();
 
-        asking.Should().HaveCount(2);
+        asking.Should().HaveCount(4);
         var player = new Regex(@"\bcontext\.Agent\b|\bagent\b|\bIPlayerAgent\b");
         asking.SelectMany(Code).Should().NotContain(line => player.IsMatch(line));
     }
 
-    private static IEnumerable<string> CastSources([CallerFilePath] string here = "")
+    /// <summary>Every stage of casting and of activating, and what they share.</summary>
+    private static IEnumerable<string> ProposalSources([CallerFilePath] string here = "")
     {
         var game = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", "Majik.Core", "Game"));
-        return Directory.EnumerateFiles(Path.Combine(game, "Casting"), "*.cs")
+        return new[] { "Casting", "Activating", "Proposals" }
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(game, folder), "*.cs"))
             .Append(Path.Combine(game, "SpellCastFlow.cs"));
     }
 

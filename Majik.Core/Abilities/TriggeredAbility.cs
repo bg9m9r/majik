@@ -92,6 +92,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     // CR 603.4 — an intervening "if" that asks about its own firing.
     private readonly Func<TriggeredAbility, bool>? _interveningIfFor;
 
+    // CR 603.3d — target requirements that depend on what the firing's event
+    // named ("target planeswalker that player controls").
+    private readonly Func<TriggeredAbility, IReadOnlyList<TargetRequest>>? _targetRequestsFor;
+
     public IReadOnlySet<ZoneType> ActiveZones { get; }
 
     /// <summary>
@@ -276,6 +280,22 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// (<see cref="TriggeringAmount"/>).</summary>
     public void SetTriggeringAmount(int? amount) => Firing = Firing with { Amount = amount };
 
+    /// <summary>CR 508.1b, 802.2a — the attack this firing triggered on
+    /// ("whenever a creature attacks"), stamped by <see cref="IsTriggered"/>
+    /// for every such ability; null for any other event. Read at resolution off
+    /// <see cref="ResolutionContext.TriggeringAttack"/>.</summary>
+    public TriggeringAttack? TriggeringAttack => Firing.Attack;
+
+    /// <summary>
+    /// CR 508.5, 802.2a — "defending player" for this firing: that of the attack
+    /// it triggered on, else that of its source, the attacking creature the
+    /// ability belongs to. A card asks this (or
+    /// <see cref="ResolutionContext.DefendingPlayer"/> as it resolves) and keeps
+    /// no defending player of its own: there is none for a whole combat.
+    /// </summary>
+    public Player? DefendingPlayer => Firing.Attack?.DefendingPlayer
+        ?? (SourceObject is { } self ? Combat.CombatStatus.Of(Controller)?.DefendingPlayerOf(self) : null);
+
     internal void RestoreFiring(TriggerFiring earlier) => Firing = earlier;
 
     /// <summary>
@@ -449,7 +469,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         ModeRequest? modeRequest = null,
         Game.DamageDivisionSpec? damageDivision = null,
         OptionalTriggerPrompt? optionalPrompt = null,
-        Func<TriggeredAbility, bool>? interveningIfFor = null)
+        Func<TriggeredAbility, bool>? interveningIfFor = null,
+        Func<TriggeredAbility, IReadOnlyList<TargetRequest>>? targetRequestsFor = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         _builtFor = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -474,9 +495,11 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             ? DefaultActiveZones
             : new HashSet<ZoneType>(activeZones);
 
-        TargetRequests = targetRequests is null
-            ? Array.Empty<TargetRequest>()
-            : targetRequests.ToList().AsReadOnly();
+        _targetRequestsFor = targetRequestsFor;
+        TargetRequests = targetRequestsFor?.Invoke(this)
+            ?? (targetRequests is null
+                ? Array.Empty<TargetRequest>()
+                : targetRequests.ToList().AsReadOnly());
 
         ModeRequest = modeRequest;
         DamageDivision = damageDivision;
@@ -522,7 +545,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
             optionalPrompt: OptionalPrompt,
-            interveningIfFor: _interveningIfFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
+            interveningIfFor: _interveningIfFor,
+            targetRequestsFor: _targetRequestsFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -556,6 +580,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         copy._firingStamps = new();
         copy._entryStamps = new();
         if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
+        if (_targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
         return copy;
     }
 
@@ -632,7 +657,15 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return false;
         }
 
-        return Condition.Matches(e, this);
+        if (!Condition.Matches(e, this)) return false;
+
+        // CR 508.1b, 802.2a — each firing keeps its own attack, so two creatures
+        // attacking two players give two firings with two defending players.
+        Firing = Firing with
+        {
+            Attack = e is Domain.DomainEvents.CreatureAttacksEvent attack ? TriggeringAttack.Of(attack) : null,
+        };
+        return true;
     }
 
     // The source as it last existed, for an event about it leaving.
@@ -682,6 +715,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringPlayer = TriggeringPlayer,
                 TriggeringObject = TriggeringObject,
                 TriggeringAmount = TriggeringAmount,
+                TriggeringAttack = TriggeringAttack,
                 SourceObject = SourceObject,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,

@@ -58,6 +58,8 @@ public static class CreatureSacrificeActivationPolicy
     public static ISacrificeChoiceCost? CreatureCost(IActivatedAbility ability, Player self) =>
         ability.Costs.OfType<ISacrificeChoiceCost>()
             .FirstOrDefault(c => c.EligiblePermanents(self) is { Count: > 0 } eligible
+                // With fewer than the cost asks for, nothing can be given up.
+                && eligible.Count >= c.SacrificeCount
                 && eligible.All(p => p.IsEffectivelyCreature()));
 
     /// <summary>The creature the bot would sacrifice: the one its sacrifice

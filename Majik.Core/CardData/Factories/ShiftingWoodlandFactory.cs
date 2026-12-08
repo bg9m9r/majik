@@ -56,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 /// your graveyard" restriction (CR 602.5c) is enforced authoritatively via
 /// the ability's <c>canActivateCheck</c> — the general "Activate only if
 /// &lt;condition&gt;" gate (consulted by <see cref="Rules.ActionValidator"/>
-/// and <see cref="Services.AbilityActivator"/>), re-evaluated live against
+/// and <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>), re-evaluated live against
 /// the controller's graveyard. As belt-and-braces (CR 117.x — should the
 /// condition lapse between activation and resolution, after the {2}{G}{G}
 /// cost is already paid), the resolution closure re-checks delirium and
@@ -180,7 +180,7 @@ public static class ShiftingWoodlandFactory
                 // re-check. The gate is authoritatively enforced at activation
                 // time by the ability's canActivateCheck (CR 602.5c — see the
                 // ActivatedAbility construction below, consulted by
-                // ActionValidator / AbilityActivator). This resolve-time
+                // ActionValidator / ActivationPipeline). This resolve-time
                 // re-check is belt-and-braces: fail-closed if delirium lapsed
                 // between activation and resolution (the {2}{G}{G} cost was
                 // already paid).
@@ -226,7 +226,7 @@ public static class ShiftingWoodlandFactory
             },
             // CR 602.5c — "Activate only if there are four or more card types
             // among cards in your graveyard" (Delirium). Authoritative
-            // activation gate, consulted by ActionValidator / AbilityActivator
+            // activation gate, consulted by ActionValidator / ActivationPipeline
             // (merged via the general canActivateCheck seam). Re-evaluated live
             // against the controller's graveyard on each check.
             canActivateCheck: () =>

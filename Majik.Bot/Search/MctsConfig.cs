@@ -4,7 +4,12 @@ namespace Majik.Bot.Search;
 /// Tuning knobs for the UCT MCTS search.
 /// </summary>
 /// <param name="MaxIterations">Maximum number of select-expand-rollout-backprop iterations.</param>
-/// <param name="MaxMillis">Wall-clock time budget in milliseconds (anytime cutoff).</param>
+/// <param name="MaxMillis">
+/// Optional wall-clock cap in milliseconds (anytime cutoff). Default null = no
+/// cap: <paramref name="MaxIterations"/> alone bounds the search, so the same
+/// position gives the same move on a slow or loaded machine (#5047). A host
+/// that sets it trades that repeatability for bounded latency.
+/// </param>
 /// <param name="DepthTurns">
 /// Rollout depth in FULL turns beyond the current turn number — the playout cap
 /// is <c>maxTurns = TurnNumber + DepthTurns</c>, and the engine always plays the
@@ -34,7 +39,7 @@ namespace Majik.Bot.Search;
 /// </param>
 internal sealed record MctsConfig(
     int MaxIterations = 200,
-    int MaxMillis = 2000,
+    int? MaxMillis = null,
     int DepthTurns = 2,
     double ExplorationC = 1.41,
     RolloutDepth RolloutDepth = RolloutDepth.FullTurnPlus,

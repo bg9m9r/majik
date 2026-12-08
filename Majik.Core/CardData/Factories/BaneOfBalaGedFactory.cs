@@ -106,34 +106,15 @@ public static class BaneOfBalaGedFactory
         // Attack trigger — CR 508.1f / CR 603.2.
         //   "Whenever this creature attacks, defending player exiles two
         //    permanents they control."
-        // Capture the defending player across condition → effect (mirrors
-        // AnnihilatorFactory's capturedDefender closure — the event is the
-        // single source of truth for "defending player at attack time",
-        // CR 506.2).
+        // "Defending player" is the firing's (CR 508.5, 802.2a).
         // ----------------------------------------------------------------
-        Player? capturedDefender = null;
-
-        var condition = new EventTriggerCondition<CreatureAttacksEvent>(
-            (e, _) =>
-            {
-                if (!ReferenceEquals(e.Attacker, card)) return false;
-                // CR 506.2 — defender at attack time. A planeswalker defender
-                // has no "they control" permanents of its own; the defending
-                // player is the planeswalker's controller (CR 506.4c).
-                capturedDefender = e.DefendingPlayerOrPlaneswalker switch
-                {
-                    Player p => p,
-                    Permanent walker => walker.Controller,
-                    _ => null,
-                };
-                return capturedDefender != null;
-            });
+        var condition = Triggers.OnAttackSelf(card);
 
         var effect = new Effect(
             $"{CardName}: defending player exiles {ExileCount} permanents they control",
             async ctx =>
             {
-                var victim = capturedDefender;
+                var victim = ctx.DefendingPlayer;
                 if (victim == null) return;
 
                 var exiled = 0;
@@ -148,13 +129,12 @@ public static class BaneOfBalaGedFactory
                         .ToList();
                     if (candidates.Count == 0) break;
 
+                    // CR 608.2d — the defending player chooses which of theirs
+                    // to exile, as the ability resolves.
                     ICard? pick;
                     var agent = agentSelector?.Invoke(victim);
                     if (agent != null)
                     {
-                        // CR 800-series — the defending player chooses which of
-                        // their own permanents to exile (unlike a targeted
-                        // removal spell the attacker would aim).
                         pick = await agent.ChooseFromBattlefieldAsync(
                                 victim,
                                 candidates,
@@ -172,8 +152,10 @@ public static class BaneOfBalaGedFactory
                     }
                     else
                     {
-                        // Deterministic v1 fallback — first permanent.
-                        pick = candidates[0];
+                        pick = await Primitives.SacrificeChoice.ChooseAsync(
+                                ctx, victim, static _ => true, "Choose a permanent you control to exile (Bane of Bala Ged)")
+                            .ConfigureAwait(false);
+                        if (pick == null) break;
                     }
 
                     // CR 603.2 — exile (not sacrifice). Fx.MoveToExile routes

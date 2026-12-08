@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nearheath Chaplain	hash	219b0a2df5d1e586	
+Nearheath Chaplain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Human Cleric 3/1
+Nearheath Chaplain	1	family:combat-keyword(lifelink)	Lifelink
+Nearheath Chaplain	2	family:zone-ability(graveyard;{2}{W};Exile this card from your graveyard)	{2}{W}, Exile this card from your graveyard: Create two 1/1 white Spirit creature tokens with flying. Activate only as a sorcery.

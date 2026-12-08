@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dutiful Griffin	hash	3f58885ad020c823	
+Dutiful Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Griffin 4/4
+Dutiful Griffin	1	family:combat-keyword(flying)	Flying
+Dutiful Griffin	2	family:zone-ability(graveyard;{2}{W};Sacrifice two enchantments)	{2}{W}, Sacrifice two enchantments: Return this card from your graveyard to your hand.

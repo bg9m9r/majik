@@ -1,0 +1,5 @@
+card	line	proved by	text
+Greater Tanuki	hash	6963ad3e5b53c504	
+Greater Tanuki	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Enchantment Creature — Dog 6/5
+Greater Tanuki	1	family:combat-keyword(trample)	Trample
+Greater Tanuki	2	family:zone-ability(hand;{2}{G};Discard this card)	Channel — {2}{G}, Discard this card: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.

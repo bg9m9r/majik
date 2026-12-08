@@ -1,0 +1,78 @@
+using Majik.Core.Payments;
+
+namespace Majik.Core.Game.Proposals;
+
+/// <summary>A proposal with a cost to pay: what CR 601.2g fills in and
+/// CR 601.2h reads, for a spell and for an ability (CR 602.2b).</summary>
+internal interface IPayingProposal
+{
+    /// <summary>The cost as it is paid.</summary>
+    TotalCost? ToPay { get; }
+
+    PaymentPlan Plan { get; }
+
+    PaymentContext? Context { get; }
+
+    /// <summary>The mana abilities activated for it.</summary>
+    ProducedMana? Mana { get; }
+}
+
+/// <summary>What the player decided about paying: the proposal with its
+/// <see cref="IPayingProposal.Context"/>, <see cref="IPayingProposal.ToPay"/>
+/// and <see cref="IPayingProposal.Plan"/>, and the mana cost the plan's mana
+/// abilities are activated for.</summary>
+internal sealed record PaymentChoice<TProposal>(TProposal Proposal, TotalCost Mana);
+
+/// <summary>
+/// CR 601.2g — "the player then has a chance to activate mana abilities. Mana
+/// abilities must be activated before costs are paid." Everything the player
+/// decides about paying is asked first
+/// (<see cref="ChooseHowToPayAsync"/>), so backing out undoes nothing; then
+/// the mana abilities are activated, and the journal takes them back if a
+/// later step refuses (CR 732.1).
+/// </summary>
+internal abstract class ManaAbilitiesStage<TProposal, TContext> : IStage<TProposal, TContext>
+    where TProposal : IPayingProposal
+    where TContext : StageContext
+{
+    public string Rule => "601.2g";
+
+    public async Task<TProposal> RunAsync(TProposal proposal, TContext context, CancellationToken ct)
+    {
+        var (chosen, manaCost) = await ChooseHowToPayAsync(proposal, context, ct).ConfigureAwait(false);
+        var refused = Majik.Core.Payments.Payment.ActivateFor(manaCost, chosen.Plan, chosen.Context!, out var mana);
+        // Recorded also when refused: the journal names what stayed.
+        context.Journal.Record(mana.Reverse);
+        if (refused is not null) throw new InvalidOperationException(refused.Failure);
+        return Activated(chosen, mana);
+    }
+
+    protected abstract Task<PaymentChoice<TProposal>> ChooseHowToPayAsync(
+        TProposal proposal, TContext context, CancellationToken ct);
+
+    protected abstract TProposal Activated(TProposal proposal, ProducedMana mana);
+}
+
+/// <summary>
+/// CR 601.2h — "The player pays the total cost. ... Partial payments are not
+/// allowed." The one place a proposal's costs are paid, after the last step
+/// that asks anything and after every mana ability.
+/// </summary>
+internal abstract class PayCostsStage<TProposal, TContext> : IStage<TProposal, TContext>
+    where TProposal : IPayingProposal
+    where TContext : StageContext
+{
+    public string Rule => "601.2h";
+
+    public Task<TProposal> RunAsync(TProposal proposal, TContext context, CancellationToken ct)
+    {
+        var receipt = Majik.Core.Payments.Payment.PayActivated(
+            proposal.ToPay!, proposal.Plan, proposal.Context!, proposal.Mana!);
+        if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
+        Paid(proposal, receipt);
+        return Task.FromResult(proposal);
+    }
+
+    /// <summary>What the object being proposed keeps of its payment.</summary>
+    protected virtual void Paid(TProposal proposal, PaymentReceipt receipt) { }
+}

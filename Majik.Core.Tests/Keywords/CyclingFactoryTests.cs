@@ -114,7 +114,7 @@ public class CyclingFactoryTests
 
         var ability = CyclingFactory.Build(card, new ManaCostCost("{G}"));
 
-        // Pay both costs — mirrors SpellCastFlow / AbilityActivator order.
+        // Pay both costs — mirrors SpellCastFlow / ActivationPipeline order.
         foreach (var cost in ability.Costs)
         {
             cost.CanPay(_alice).Should().BeTrue($"{cost.Description}");

@@ -56,12 +56,12 @@ namespace Majik.Bot;
 /// tests to keep the test suite runtime reasonable. A null value uses the
 /// production default.</para>
 ///
-/// <para><c>MaxMctsBudgetMs</c> overrides the wall-clock budget per MCTS call
-/// (default 1500 ms) when <c>Strategy="mcts"</c>. Use a small value (e.g. 200)
-/// in integration tests so that each priority decision finishes quickly. The
-/// search will still run up to <c>MaxMctsIterations</c> iterations but will
-/// cut off early if the budget is exhausted. A null value uses the production
-/// default.</para>
+/// <para><c>MaxMctsBudgetMs</c> optional wall-clock cap per MCTS call when
+/// <c>Strategy="mcts"</c>. Default null = no cap: the search runs its whole
+/// iteration budget, so the same position and seed give the same move on any
+/// machine and under any load (#5047). A host that sets it bounds latency and
+/// gives that up: the search stops early when the time is spent. To make a
+/// search faster and keep it repeatable, lower <c>MaxMctsIterations</c>.</para>
 ///
 /// <para><c>PrioritySearchEnabled</c> controls whether the MCTS search is
 /// used for priority decisions when <c>Strategy="mcts"</c>. Default true
@@ -161,14 +161,16 @@ namespace Majik.Bot;
 /// ignores it.</para>
 ///
 /// <para><c>PerWorldBudgetMs</c> optional (default null = 400 ms, today's
-/// behaviour). Per-world wall-clock budget for the determinized K-world split
+/// behaviour). Per-world budget for the determinized K-world split
 /// when <c>Strategy="mcts"</c>. Governs BOTH halves of the split:
 /// <list type="bullet">
-///   <item>the WORLD COUNT — <c>K = clamp(round(MaxMctsBudgetMs / PerWorldBudgetMs),
-///     1, MaxWorlds)</c>; and</item>
+///   <item>the WORLD COUNT — <c>K = clamp(round(total / PerWorldBudgetMs),
+///     1, MaxWorlds)</c>, where total is <c>MaxMctsBudgetMs</c>, or 1500 when
+///     null; and</item>
 ///   <item>the PER-WORLD <see cref="Search.MctsConfig"/> — <c>MaxMillis</c> is
-///     bounded to this value and <c>MaxIterations</c> is scaled by the SAME
-///     <c>perWorld / total</c> fraction (see
+///     bounded to this value (only when <c>MaxMctsBudgetMs</c> is set) and
+///     <c>MaxIterations</c> is scaled by the SAME <c>perWorld / total</c>
+///     fraction (see
 ///     <see cref="Search.SearchStrategy.DeterminizedConfigFrom"/>), so K worlds
 ///     genuinely SPLIT the total budget rather than each running the full
 ///     search.</item>

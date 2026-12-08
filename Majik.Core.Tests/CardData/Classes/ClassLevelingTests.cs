@@ -112,7 +112,7 @@ public class ClassLevelingTests
         var levelTwo = card.Abilities.OfType<ActivatedAbility>().First();
 
         // {1}{U}{R} — pay mana via the pool, then run the resolution body
-        // exactly like AbilityActivationFlow does after cost payment.
+        // exactly like ActivationPipeline does after cost payment.
         _alice.AddManaToPool(ManaCost.Parse("{1}{U}{R}"));
         foreach (var cost in levelTwo.Costs) cost.Pay(_alice);
         levelTwo.Resolve();

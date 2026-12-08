@@ -157,7 +157,6 @@ public sealed partial class GameFacade : IDisposable
     /// seat, so every masking rule treats it as someone who may look at no
     /// hidden card (CR 706, 708.2). Never in the game.</summary>
     private readonly Player _spectatorViewer;
-    private PriorityLoop _loop;
     private Task? _loopTask;
     private Task<GameDriver.GameResult>? _fullGameTask;
     private readonly List<Action<EventDto>> _subscribers = new();
@@ -397,8 +396,6 @@ public sealed partial class GameFacade : IDisposable
         // never saw a prompt at the live table.
         RegisterSeatAgents();
 
-        _loop = BuildPriorityLoop();
-
         // Publication order for clients (C21): the bridge sees an event before
         // any handler can publish a follow-up (a trigger on a move).
         EventBus.SubscribeObserver(BridgeEvent);
@@ -471,356 +468,6 @@ public sealed partial class GameFacade : IDisposable
         }
     }
 
-    private PriorityLoop BuildPriorityLoop()
-    {
-        // Each seat's agent, asked through the game's decisions channel, as a
-        // GameDriver's are.
-        var agents = _game.Services.Decisions.Through(AgentsByPlayer());
-
-        // Mirror TurnDriver.PriorityRound's dispatcher wiring (Majik.Core/Game/TurnDriver.cs)
-        // so the legacy single-round StartAsync path can also accept
-        // CastSpellCommand / activated-ability commands without throwing
-        // "PriorityLoop received CastSpell but no castDispatcher was supplied."
-        //
-        // GameFacade has no spellDefResolver, so instants/sorceries without
-        // a binder match are skipped (the card is rotated in hand). Permanents
-        // and abilities still resolve through SpellCastFlow + AbilityActivator.
-        var castFlow = new SpellCastFlow(_game.Services.Stack, _game.Services.Zones, EventBus);
-        Majik.Core.Payments.PaymentContext PaysFrom(Player payer) => new(payer, ContinuousEffects, EventBus);
-
-        async Task<bool> DispatchCast(Player actor, PriorityAction.CastSpell cast, GameContext ctx)
-        {
-            var isPermanent = cast.Card.HasType(Majik.Core.Cards.Types.CardType.Creature)
-                || cast.Card.HasType(Majik.Core.Cards.Types.CardType.Artifact)
-                || cast.Card.HasType(Majik.Core.Cards.Types.CardType.Enchantment)
-                || cast.Card.HasType(Majik.Core.Cards.Types.CardType.Planeswalker);
-            if (!isPermanent)
-            {
-                // No spell-def resolver in this facade — skip non-permanent
-                // casts rather than waste the card.
-                return false; // not committed: non-permanent with no resolver
-            }
-
-            var agent = agents[actor];
-            try
-            {
-                var def = Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<IEffect>());
-                // CR 601.2 — every step is the cast flow's, as for TurnDriver.
-                await castFlow.CastAsync(
-                    actor, cast.Card, def, agent, ctx, CancellationToken.None,
-                    additionalCosts: cast.AdditionalCosts,
-                    alternativeCost: cast.AlternativeCost,
-                    payment: Majik.Core.Game.CastPayment.Asked(PaysFrom(actor)));
-            }
-            catch (Majik.Core.Players.Agents.CastCancelledException)
-            {
-                throw; // CR 732.1 — the player backed out: a no-op for PriorityLoop
-            }
-            catch (InvalidOperationException)
-            {
-                // Swallow — same posture as TurnDriver. Failure leaves the
-                // card in hand; bot/agent memo prevents re-proposing.
-                return false; // not committed: CastAsync threw
-            }
-            return true; // committed: spell put on the stack
-        }
-
-        async Task DispatchActivate(Player actor, PriorityAction.ActivateAbility activate, GameContext ctx)
-        {
-            // CR 602.5c / 305.7 — an ability an effect says can't be activated
-            // (Pithing Needle, Stony Silence, a land under Blood Moon) is not
-            // offered; one sent anyway is refused before anything is paid.
-            if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(activate.Ability))
-            {
-                agents[actor].NotifyActionReversed(
-                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
-                return;
-            }
-            // CR 113.6 / 602.5d — the zone the ability works from, its "activate
-            // only if" condition and "activate only as a sorcery": what the
-            // offer leaves out for one of these is refused here too, before
-            // anything is chosen or paid (ActivationLegality, one rule for both).
-            if (Majik.Core.Rules.ActivationLegality.Check(activate.Ability, actor, ctx) is { IsValid: false } illegal)
-            {
-                agents[actor].NotifyActionReversed(
-                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: {illegal.ErrorMessage}.");
-                return;
-            }
-            // CR 602.2b / 732.1 — until the mana step, nothing is paid: the
-            // targets and X prompts below can be cancelled (CancelCastCommand),
-            // which unwinds as CastCancelledException to PriorityLoop.
-            using var announcing = ctx.BeginActivation(actor);
-            var targets = new List<Majik.Core.Targeting.ITarget>();
-            if (activate.Ability is Majik.Core.Abilities.ActivatedAbility aa)
-            {
-                // CR 602.2b — collect the chosen targets per TargetRequest AND
-                // record them on the source ability via SetChosenTargets so the
-                // resolution-time effect closures (which read aa.ChosenTargets)
-                // see them. AbilityActivator copies sourceAbility.ChosenTargets
-                // onto the stack object, but the effect closures captured the
-                // SOURCE ability — without this stamp the chosen target was
-                // dropped (e.g. Yawgmoth's "-1/-1 on up to one target" never
-                // placed a counter). Mirrors DispatchLoyalty / TurnDriver.
-                // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
-                // seat kind, each chosen target checked against it, and an activation
-                // without its required targets reversed before anything is paid
-                // (CR 732.1); the player is told why.
-                List<IReadOnlyList<object>> chosenTargets;
-                try
-                {
-                    chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
-                        aa.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
-                        ct: default, labelSource: aa.Source, verb: "activate", chooser: actor);
-                }
-                catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
-                {
-                    agents[actor].NotifyActionReversed(ex.Message);
-                    return;
-                }
-                foreach (var obj in chosenTargets.SelectMany(slot => slot))
-                {
-                    if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targets.Add(wrapper);
-                }
-                if (chosenTargets.Count > 0)
-                {
-                    aa.SetChosenTargets(chosenTargets);
-                }
-
-                // CR 601.2d / CR 119.4 — divide-damage announcement for a "deals
-                // N damage divided as you choose among …" ACTIVATED ability.
-                // Prompt the activating player's agent for the per-target split
-                // right after targets are chosen; recorded on the source ability,
-                // mirrored onto the stack copy by AbilityActivator, threaded into
-                // ResolutionContext.DamageDivision at resolve time. Even-split
-                // fallback when no spec / empty slot. Mirrors TurnDriver.
-                if (aa.DamageDivision is { } divSpec
-                    && aa.Source is Majik.Core.Cards.ICard divSource)
-                {
-                    var slot = divSpec.TargetSlotIndex;
-                    var divTargets = slot >= 0 && slot < chosenTargets.Count
-                        ? chosenTargets[slot]
-                        : (IReadOnlyList<object>)Array.Empty<object>();
-                    var division = await Majik.Core.Players.Agents.DamageDivisionDefaults
-                        .PromptAsync(agents[actor], ctx, divSource, divSpec.TotalDamage, divTargets, ct: default)
-                        .ConfigureAwait(false);
-                    aa.SetChosenDamageDivision(division);
-                }
-            }
-
-            // CR 700.6 / 701.17 — if a "Sacrifice another creature" / "Sacrifice
-            // a creature" COST is on the ability, prompt the controller to choose
-            // WHICH creature to sacrifice (the same ChooseAsync prompt the portal
-            // renders) and stamp it onto the cost BEFORE payment. Without this the
-            // cost silently auto-picks the first creature (live-play bug).
-            await Majik.Core.Game.SacrificeCostPrompt.ChooseSacrificesAsync(
-                actor, activate.Ability, agents[actor], ctx);
-
-            // GAP 2 — variable-X cost (CR 601.2e analogue). Mirrors
-            // TurnDriver.DispatchActivate: when the ability's mana cost contains
-            // {X} (ManaCost.HasX), prompt the agent for X, record it on the
-            // source ability (ResolutionContext.ChosenX, mirrored onto the stack
-            // copy by AbilityActivator), and expand {X} → X generic in the costs
-            // via the spell path's ManaCost.AddGenericCost machinery. A non-X
-            // ability pays its printed costs unchanged.
-            var costsToPay = activate.Ability.Costs;
-            if (activate.Ability is Majik.Core.Abilities.ActivatedAbility aaForX
-                && Majik.Core.Costs.VariableXCostExpansion.HasVariableX(activate.Ability.Costs)
-                && activate.Ability.Source is Majik.Core.Cards.ICard xSource)
-            {
-                // A cancel propagates to PriorityLoop as a no-op: nothing is
-                // paid before the activation itself.
-                var x = await agents[actor].ChooseXAsync(ctx, xSource, ct: default);
-                aaForX.SetChosenX(x);
-                costsToPay = Majik.Core.Costs.VariableXCostExpansion.Expand(
-                    activate.Ability.Costs, x);
-            }
-
-            // CR 601.2g / 602.2b — the player chooses how the cost is paid,
-            // from the pool and untapped mana sources, as for a spell (#3692):
-            // an empty answer means auto-pay. Nothing is paid until
-            // ActivateAbility; a cancel is a no-op for PriorityLoop, as for a
-            // cast.
-            announcing.Dispose();
-            var source = activate.Ability.Source as Majik.Core.Cards.ICard;
-            var total = Majik.Core.Payments.TotalCost.Of(costsToPay, actor,
-                Majik.Core.Mana.ManaSpendContext.ForAbilityCost(source), "this ability");
-            var paymentContext = PaysFrom(actor) with
-            {
-                Exclude = Majik.Core.Payments.TotalCost.SourceSpentBy(costsToPay, source),
-            };
-            var plan = await Majik.Core.Payments.Payment.ChooseAsync(total, paymentContext, source, agents[actor], ctx)
-                ?? throw new Majik.Core.Players.Agents.CastCancelledException();
-            var activated = false;
-            // CR 732.1 — an activation that turns out illegal is reversed with
-            // the mana abilities its payment activated: nothing stays tapped.
-            Majik.Core.Payments.PaymentReceipt? receipt = null;
-
-            var activator = new Majik.Core.Services.AbilityActivator(_game.Services.Stack, EventBus);
-            try
-            {
-                activator.ActivateAbility(activate.Ability, actor, targets, costsToPay,
-                    payment: new Majik.Core.Payments.ActivationPayment(plan, paymentContext) { WhenExecuted = r => receipt = r });
-                activated = true;
-            }
-            catch (InvalidOperationException)
-            {
-                // Cost-payment or zone-gate failed — let the priority loop move on.
-            }
-            catch (Majik.Core.Domain.Exceptions.InvalidPlayerActionException)
-            {
-                // AbilityActivator refuses an illegal activation or a plan that
-                // did not pay (CR 732.1) with this, not InvalidOperationException.
-                // Mirrors TurnDriver.DispatchActivate.
-            }
-            finally
-            {
-                if (!activated)
-                {
-                    agents[actor].NotifyActionReversed(
-                        $"Cannot activate {source?.Name ?? "that ability"}: the activation was illegal" +
-                        (receipt is { Reversed: true } ? "; the mana abilities activated for it were reversed (CR 732.1)." : " (CR 732.1)."));
-                }
-            }
-        }
-
-        async Task DispatchLoyalty(Player actor, PriorityAction.ActivateLoyaltyAbility activate, GameContext ctx)
-        {
-            // CR 606.3 — activate a planeswalker loyalty ability. Mirrors
-            // TurnDriver.DispatchLoyalty (Majik.Core/Game/TurnDriver.cs) so the
-            // legacy single-round StartAsync path accepts
-            // ActivateLoyaltyAbilityCommand instead of throwing
-            // "PriorityLoop received ActivateLoyaltyAbility but no loyaltyDispatcher".
-            // Loyalty abilities are sorcery-speed (active player + main phase +
-            // empty stack) and once-per-turn; re-verify here so a stale / out-
-            // of-window proposal is swallowed rather than mutating state.
-            var loyalty = activate.Ability;
-            if (!loyalty.CanActivate()) return;
-            var inSorceryWindow = ReferenceEquals(ctx.ActivePlayer, actor)
-                && ctx.CurrentPhase is { } phase && phase.IsMain()
-                && ctx.Stack.Count == 0
-                && ReferenceEquals(loyalty.Source.Controller, actor);
-            if (!inSorceryWindow) return;
-
-            // CR 602.2b — collect targets from the loyalty ability's
-            // TargetRequests via the activating player's agent.
-            // CR 602.2b / 732.1 — targets come before the loyalty cost is paid:
-            // cancellable (CancelCastCommand), nothing to rewind.
-            using var announcing = ctx.BeginActivation(actor);
-            var targetWrappers = new List<Majik.Core.Targeting.ITarget>();
-            // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
-            // seat kind, each chosen target checked against it, and an activation
-            // without its required targets reversed before anything is paid
-            // (CR 732.1); the player is told why.
-            List<IReadOnlyList<object>> chosenTargets;
-            try
-            {
-                chosenTargets = await Majik.Core.Targeting.TargetCollection.CollectAsync(
-                    loyalty.TargetRequests, card: null, ctx, agents[actor], throwOnInsufficient: true,
-                    ct: default, labelSource: loyalty.Source, verb: "activate", chooser: actor);
-            }
-            catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
-            {
-                agents[actor].NotifyActionReversed(ex.Message);
-                return;
-            }
-            foreach (var obj in chosenTargets.SelectMany(slot => slot))
-            {
-                if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targetWrappers.Add(wrapper);
-            }
-            announcing.Dispose();
-            // CR 606.3/606.5 — pay the loyalty cost as the ability is put on the
-            // stack (add/remove loyalty + mark once-per-turn).
-            try
-            {
-                loyalty.PayLoyaltyCost();
-            }
-            catch (InvalidOperationException)
-            {
-                return; // raced out of the activation window — no state change.
-            }
-
-            // Build the ActivatedAbility stack object from the loyalty template
-            // (loyalty cost pre-paid; effects resolve later off the stack).
-            var stackObject = new Majik.Core.Abilities.ActivatedAbility(
-                source: loyalty.Source,
-                controller: actor,
-                targets: targetWrappers.Count > 0 ? targetWrappers : null,
-                costs: null,
-                effects: loyalty.Effects,
-                targetRequests: loyalty.TargetRequests.Count > 0 ? loyalty.TargetRequests : null,
-                sorcerySpeed: true,
-                damageDivision: loyalty.DamageDivision);
-            if (chosenTargets.Count > 0)
-            {
-                stackObject.SetChosenTargets(chosenTargets);
-            }
-
-            // CR 601.2d / CR 119.4 — divide-damage announcement for a loyalty
-            // ability dealing N damage divided among its chosen targets. Mirrors
-            // TurnDriver.DispatchLoyalty / GameFacade.DispatchActivate.
-            if (loyalty.DamageDivision is { } loyaltyDivSpec
-                && loyalty.Source is Majik.Core.Cards.ICard loyaltyDivSource)
-            {
-                var slot = loyaltyDivSpec.TargetSlotIndex;
-                var divTargets = slot >= 0 && slot < chosenTargets.Count
-                    ? chosenTargets[slot]
-                    : (IReadOnlyList<object>)Array.Empty<object>();
-                var division = await Majik.Core.Players.Agents.DamageDivisionDefaults
-                    .PromptAsync(agents[actor], ctx, loyaltyDivSource, loyaltyDivSpec.TotalDamage, divTargets, ct: default)
-                    .ConfigureAwait(false);
-                stackObject.SetChosenDamageDivision(division);
-            }
-
-            _game.Services.Stack.Push(stackObject);
-            EventBus.Publish(new Majik.Core.Domain.DomainEvents.AbilityActivatedEvent(stackObject));
-        }
-
-        var manaActivator = new ManaAbilityActivator(EventBus);
-        void DispatchManaAbility(Player actor, PriorityAction.ActivateManaAbility ma)
-        {
-            try
-            {
-                manaActivator.ActivateManaAbility(ma.Ability, actor);
-            }
-            catch (InvalidOperationException)
-            {
-                // CanActivate / wrong-controller failure — swallow so the
-                // priority pump keeps moving. Same posture as DispatchCast /
-                // DispatchActivate above.
-            }
-            catch (Majik.Core.Domain.Exceptions.InvalidPlayerActionException)
-            {
-                // Mirrors ManaAbilityActivator's own validation throw
-                // (wrong controller / CanActivate false).
-            }
-        }
-
-        return new PriorityLoop(
-            eventBus: EventBus,
-            players: Seats,
-            priority: _game.Services.Priority,
-            stack: _game.Services.Stack,
-            stackResolver: _game.Services.Resolver,
-            zoneService: _game.Services.Zones,
-            agents: agents,
-            turnNumberAccessor: () => 1,
-            phaseAccessor: () => StepStateType.PreCombatMain,
-            // CR 305.2 — share the facade's per-turn land-drop counter so
-            // PlayLandCommand submissions are gated on the same instance
-            // a subsequent StartFullGameAsync run also uses.
-            landDropTracker: LandDrops,
-            castDispatcher: DispatchCast,
-            activateDispatcher: DispatchActivate,
-            loyaltyDispatcher: DispatchLoyalty,
-            manaAbilityDispatcher: DispatchManaAbility,
-            // CR 704.1 — check SBAs before priority + after each resolution on
-            // the legacy single-round StartAsync path too, so a 0/0 dies
-            // immediately rather than lingering. Mirrors the TurnDriver wiring.
-            checkStateBasedActions: () => _game.Services.StateBasedActions.CheckStateBasedActionsAsync(
-                Seats,
-                Seats.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()));
-    }
-
     /// <summary>Replaces the agent of <paramref name="playerId"/>'s seat
     /// (typically with a <see cref="Majik.Bot.BotPlayerAgent"/>). Must be
     /// called before <see cref="StartAsync"/> / <see cref="StartFullGameAsync"/>;
@@ -847,8 +494,6 @@ public sealed partial class GameFacade : IDisposable
         // prompt the seat's NEW agent — otherwise a bot swap would still
         // hit the RemoteAgent originally registered at construction time.
         using (_game.EnterScope()) AgentRegistry.Set(seat.Player, agent);
-
-        _loop = BuildPriorityLoop();
     }
 
     /// <summary>Test-only: the wire-facing agent of a seat.</summary>
@@ -962,32 +607,24 @@ public sealed partial class GameFacade : IDisposable
         // PromptRequested → PulsePromptSignal completes the captured TCS.
         var settled = _nextPromptSignal.Task;
         // Single-round path (test-only — production drives StartFullGameAsync).
-        // The full-game path enters the game's scope inside
-        // GameDriver.RunGameAsync; this path has no driver, so the facade
-        // enters it itself for the duration of the background loop task (the
-        // scope must live on the loop's async flow, NOT this synchronous
-        // StartAsync call, so it stays active across every later SubmitAsync
-        // continuation that resumes the loop).
-        _loopTask = StartOnEngineFlow(() => RunSingleRoundWithScopeAsync(ct));
+        _loopTask = StartOnEngineFlow(() => RunSingleRoundAsync(ct));
         await WaitForPromptOrLoopAsync(settled, _loopTask, ct).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Run the single-round priority loop inside this game's scope
-    /// (<see cref="Majik.Core.Game.Game.EnterScope"/>), with every seat's
-    /// effective agent registered so effect closures prompt the right player.
+    /// One priority round of the first seat's turn 1, precombat main, with the
+    /// driver a full game uses (<see cref="GameDriver.Open"/>): every accepted
+    /// action goes through its one dispatch. The run is entered here, on the
+    /// loop's async flow, so it stays active across every later
+    /// <see cref="SubmitAsync"/> that resumes the loop.
     /// </summary>
-    private async Task RunSingleRoundWithScopeAsync(CancellationToken ct)
+    private async Task RunSingleRoundAsync(CancellationToken ct)
     {
-        using var scope = _game.EnterScope();
-        RegisterSeatAgents();
-        // CR 102.4 — register the live seats so mana-ability "each opponent"
-        // riders (Grove of the Burnwillows) resolve the opponent set at
-        // activation on the single-round path too (mirrors GameDriver).
-        Majik.Core.Game.GamePlayersRegistry.Set(Seats);
         try
         {
-            await _loop.RunUntilRoundEndsAsync(Seats[0], ct).ConfigureAwait(false);
+            var driver = new GameDriver(_game, turnOrder: Seats, agents: AgentsByPlayer());
+            using var run = driver.Open();
+            await driver.PriorityRoundAsync(ct).ConfigureAwait(false);
         }
         finally
         {
@@ -2197,7 +1834,7 @@ public sealed partial class GameFacade : IDisposable
     {
         foreach (var player in Seats)
         {
-            foreach (var zoneType in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Library, ZoneType.Exile, ZoneType.Stack })
+            foreach (var zoneType in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Library, ZoneType.Exile, ZoneType.Stack, ZoneType.Command })
             {
                 foreach (var card in player.Zones.GetZone(zoneType).GetCards())
                 {

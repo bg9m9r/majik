@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tunnel Rats	hash	d7f68b252622d91f	
+Tunnel Rats	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Rat 2/2
+Tunnel Rats	1	family:zone-ability(graveyard;{4}{B})	{4}{B}: Return this card from your graveyard to the battlefield tapped.

@@ -970,4 +970,44 @@ public class ThreeSeatAnOpponentTests
         each[Carol].Zone.Should().Be(ZoneType.Exile, "Carol's permanent was the target");
         each[Bob].Zone.Should().Be(ZoneType.Battlefield);
     }
+
+    // ── Abilities of a card in the graveyard: "if an opponent …" ────────
+
+    private async Task<bool> ActivateFromGraveyardAsync(Card card)
+    {
+        _game.AddMana(Alice, "BBB");
+        var activated = await _game.ActivateAsync(Alice, Activated(card));
+        await _game.ResolveAsync();
+        return activated;
+    }
+
+    [Fact]
+    [ThreeSeatProof("Gutterbones", 2, An)]
+    public async Task Gutterbones_ReturnsOnceTheThirdSeatAloneLostLife()
+    {
+        _game.SetTurn(Alice);
+        var bones = _game.Place(Alice, "Gutterbones", ZoneType.Graveyard);
+
+        (await BoltAsync(Bob, Alice)).Should().BeTrue();
+        (await ActivateFromGraveyardAsync(bones)).Should().BeFalse("Alice is not her own opponent");
+
+        (await BoltAsync(Alice, Carol)).Should().BeTrue();
+        (await ActivateFromGraveyardAsync(bones)).Should().BeTrue("Carol lost life and Bob did not");
+        bones.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    [Fact]
+    [ThreeSeatProof("Fleshless Gladiator", 1, An)]
+    public async Task FleshlessGladiator_ReturnsForThePoisonOfTheThirdSeatAlone()
+    {
+        var gladiator = _game.Place(Alice, "Fleshless Gladiator", ZoneType.Graveyard);
+        Alice.AddPoisonCounters(3);
+        Bob.AddPoisonCounters(2);
+        Carol.AddPoisonCounters(2);
+        (await ActivateFromGraveyardAsync(gladiator)).Should().BeFalse("neither opponent has three, and Alice is not hers");
+
+        Carol.AddPoisonCounters(1);
+        (await ActivateFromGraveyardAsync(gladiator)).Should().BeTrue("Carol has three and Bob does not");
+        gladiator.Zone.Should().Be(ZoneType.Battlefield);
+    }
 }

@@ -58,13 +58,15 @@ public class PreacherOfTheSchismFactoryTests
         object defendingPlayer,
         Player[] allPlayers)
     {
-        // CR 508.1f — declare the attack so the condition captures the defender.
+        // CR 508.1m — the firing keeps the attack it triggered on.
+        if (card.Zone != Majik.Core.Zones.ZoneType.Battlefield) card.Controller!.Zones.Battlefield.AddCard(card);
         var attackEvent = new CreatureAttacksEvent(card, defendingPlayer);
-        trigger.Condition.Matches(attackEvent, trigger).Should().BeTrue();
+        trigger.IsTriggered(attackEvent).Should().BeTrue();
 
         var controller = card.Controller ?? _alice;
         var ctx = ResolutionContext.For(
-            controller, agent: null, GameWith(controller, allPlayers), chosenTargets: null);
+            controller, agent: null, GameWith(controller, allPlayers), chosenTargets: null)
+            with { TriggeringAttack = trigger.TriggeringAttack };
         foreach (var effect in trigger.Effects)
         {
             effect.ExecuteAsync(ctx).AsTask().GetAwaiter().GetResult();

@@ -21,7 +21,8 @@ internal sealed record WireSeat(
     string[]? Hand = null,
     string[]? Battlefield = null,
     int Wastes = 20,
-    string[]? Graveyard = null);
+    string[]? Graveyard = null,
+    string? SecondCommander = null);
 
 /// <summary>
 /// A Commander game of two to five seats (CR 903) played through the wire
@@ -68,6 +69,12 @@ internal sealed class WireTable : IDisposable
     /// sets it: the default records a problem and answers no.</summary>
     public Func<int, PromptDto, bool>? YesNo { get; set; }
 
+    /// <summary>A seat's answer to a mana payment prompt; null pays automatically.</summary>
+    public Func<int, PromptDto, GameCommand?> Pay { get; set; } = (_, _) => null;
+
+    /// <summary>A seat's X at an X prompt. A probe that expects one sets it.</summary>
+    public Func<int, PromptDto, int>? ChooseX { get; set; }
+
     /// <summary>Ids chosen first at a targets prompt that offers them.</summary>
     public List<Guid> PreferTargets { get; } = new();
 
@@ -79,18 +86,18 @@ internal sealed class WireTable : IDisposable
 
     public static WireTable Commander(params WireSeat[] seats)
     {
-        var commanders = new List<ICard>();
         var setups = seats.Select((seat, i) =>
         {
-            var commander = Shell(seat.Commander);
-            commanders.Add(commander);
+            ICard[] commanders = seat.SecondCommander is { } second
+                ? [Shell(seat.Commander), Shell(second)]
+                : [Shell(seat.Commander)];
             ICard[] deck =
             [
-                commander,
+                .. commanders,
                 .. Enumerable.Range(0, seat.Wastes).Select(_ => Shell("Wastes")),
                 .. (seat.Hand ?? []).Concat(seat.Battlefield ?? []).Concat(seat.Graveyard ?? []).Select(Shell),
             ];
-            return new SeatSetup($"Seat {i + 1}", deck) { Commanders = [commander] };
+            return new SeatSetup($"Seat {i + 1}", deck) { Commanders = commanders };
         }).ToList();
 
         var facade = GameFacade.Create(new GameSetup(setups, Repo, new GameOptions { Format = GameFormat.Commander }));
@@ -203,7 +210,8 @@ internal sealed class WireTable : IDisposable
             if (pick.Count == 0) Problem("a targets prompt offered none of the preferred targets");
             return new ChooseTargetsCommand(pick.Count > 0 ? pick : offered.Take(1).ToList());
         }
-        if (Expects(nameof(ChooseManaCommand))) return new ChooseManaCommand(Array.Empty<Guid>());
+        if (Expects(nameof(ChooseManaCommand))) return Pay(seat, prompt) ?? new ChooseManaCommand(Array.Empty<Guid>());
+        if (Expects(nameof(ChooseXCommand)) && ChooseX is not null) return new ChooseXCommand(ChooseX(seat, prompt));
         if (Expects(nameof(ChooseYesNoCommand)))
         {
             if (YesNo is null) Problem($"an unexpected yes/no prompt: {prompt.YesNoView?.Question}");

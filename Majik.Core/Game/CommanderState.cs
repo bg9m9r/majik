@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Game;
 
@@ -97,6 +98,22 @@ public sealed class CommanderState
     /// </summary>
     public int CommandZoneCastTax(Guid commander, Guid player) =>
         TaxPerCast * CastsFromCommandZone(commander, player);
+
+    /// <summary>
+    /// CR 903.8 — the commander tax <paramref name="caster"/>'s cast of
+    /// <paramref name="spell"/> from where it is now costs: the tax for a
+    /// commander in a command zone, nothing from any other zone. Read while the
+    /// spell is proposed: a card cast from there stays there until it becomes
+    /// cast (CR 601.2i).
+    /// </summary>
+    public int TaxOn(ICard spell, Player caster)
+    {
+        ArgumentNullException.ThrowIfNull(spell);
+        ArgumentNullException.ThrowIfNull(caster);
+        return spell.Zone == ZoneType.Command && Of(spell) is { } info
+            ? CommandZoneCastTax(info.Card, caster.Id)
+            : 0;
+    }
 
     /// <summary>CR 903.10a — the combat damage this commander has dealt to the
     /// player this game.</summary>

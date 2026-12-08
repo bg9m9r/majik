@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Agent-driven mana cost payment</b>: the cost gate (CanPay on the
 ///   player's mana pool) is enforced at activation time by the
-///   <see cref="Majik.Core.Services.AbilityActivator"/>'s cost-validation
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>'s cost-validation
 ///   path; the factory does not wire an <see cref="Majik.Core.Players.Agents.IPlayerAgent"/>
 ///   prompt. Same posture as <see cref="SpectralSailorFactory"/>'s {3}{U}
 ///   draw ability.

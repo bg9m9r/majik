@@ -19,9 +19,8 @@ namespace Majik.Core.Game;
 /// <c>ChoiceCommand</c> with Cancel — no new wire contract), and stamps the
 /// pick on the cost.
 ///
-/// <para>Called by every place a cost is paid: activation dispatch
-/// (<c>GameFacade.DispatchActivate</c>, <c>TurnDriver.DispatchActivate</c>),
-/// mana abilities activated while paying, and the additional costs of a spell
+/// <para>Called by every place a cost is paid: an activation's mana step
+/// (<c>ActivationManaAbilities</c>), mana abilities activated while paying, and the additional costs of a spell
 /// (<see cref="AdditionalCostChooserPrompt"/>). A cancel throws
 /// <see cref="CastCancelledException"/> before anything is paid, which backs
 /// out of the cast or activation (CR 732.1).</para>

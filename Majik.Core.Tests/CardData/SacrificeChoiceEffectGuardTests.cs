@@ -38,8 +38,6 @@ public sealed class SacrificeChoiceEffectGuardTests
         ["Bristlebud Farmer"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
         ["Diabolic Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
         ["Disturbing Mirth"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
-        ["It That Betrays"] = "#4063: sacrifices N permanents; the shared choice picks one",
-        ["Kozilek, Butcher of Truth"] = "#4063: sacrifices N permanents; the shared choice picks one",
         ["Phyrexian Obliterator"] = "#4063: sacrifices N permanents; the shared choice picks one",
         ["Pick Your Poison"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
         ["Plaguecrafter"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
@@ -47,7 +45,6 @@ public sealed class SacrificeChoiceEffectGuardTests
         ["Sheoldred's Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
         ["Sudden Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
         ["The Huntsman's Redemption"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
-        ["Ulamog's Crusher"] = "#4063: sacrifices N permanents; the shared choice picks one",
         // Highway Robbery, Kaya's Guile and Liliana's Triumph left with #4156:
         // bound in part (PartialTemplateBinds), they are not playable, so not
         // implemented; #4063 still converts them.

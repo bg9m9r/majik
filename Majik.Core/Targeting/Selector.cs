@@ -67,6 +67,17 @@ public abstract record Selector
     /// effect resolves, computed by the effect.</summary>
     public static Selector Objects(IReadOnlyList<object> objects) => new ObjectsSelector(objects ?? Array.Empty<object>());
 
+    /// <summary>"creature defending player controls" (CR 508.5, 802.2a): those
+    /// of the defending player of <paramref name="firing"/>, read when the
+    /// candidates are asked for; with none it picks nothing.</summary>
+    public static Selector CreaturesOfDefendingPlayer(Majik.Core.Abilities.TriggeredAbility firing) =>
+        new DefendingPlayerSelector(firing, ZoneType.Battlefield);
+
+    /// <summary>"card from defending player's graveyard" (CR 508.5, 802.2a), as
+    /// <see cref="CreaturesOfDefendingPlayer"/>.</summary>
+    public static Selector GraveyardOfDefendingPlayer(Majik.Core.Abilities.TriggeredAbility firing) =>
+        new DefendingPlayerSelector(firing, ZoneType.Graveyard);
+
     /// <summary>
     /// The escape hatch (#4602): a function of the view, with no captured state
     /// (a <c>static</c> lambda or a static method). "You" is
@@ -245,6 +256,18 @@ internal sealed record DescribedSelector(string Description) : Selector
 internal sealed record ObjectsSelector(IReadOnlyList<object> Fixed) : Selector
 {
     public override IReadOnlyList<object> Select(SelectorView view) => Fixed;
+}
+
+internal sealed record DefendingPlayerSelector(Majik.Core.Abilities.TriggeredAbility Firing, ZoneType Zone) : Selector
+{
+    public override IReadOnlyList<object> Select(SelectorView view) => Firing.DefendingPlayer is not { } defender
+        ? []
+        : Zone == ZoneType.Graveyard
+            ? defender.Zones.Graveyard.GetCards().Cast<object>().ToList()
+            : defender.Zones.Battlefield.GetCards()
+                .Where(static c => c is Permanent permanent && permanent.IsEffectivelyCreature())
+                .Cast<object>()
+                .ToList();
 }
 
 internal sealed record CustomSelector(Func<SelectorView, IReadOnlyList<object>> Pick) : Selector

@@ -31,7 +31,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 ///
 /// Each test drives the prod path: the named factory builds the runtime card,
 /// the ability declares its <see cref="ActivatedAbility.TargetRequests"/>, the
-/// shared <see cref="AbilityActivationFlow"/> collects a scripted agent's pick
+/// shared CR 601.2c target collection collects a scripted agent's pick
 /// onto <see cref="ActivatedAbility.ChosenTargets"/>, and
 /// <see cref="ActivatedAbility.ResolveAsync"/> applies the effect to THAT
 /// target — proving it is no longer a no-op. Illegal-target cases (CR 608.2b)
@@ -52,12 +52,10 @@ public class JsonTargetingEffectsTests
         return permanent;
     }
 
-    /// <summary>Activate <paramref name="ability"/> through the prod flow with
+    /// <summary>Activate <paramref name="ability"/> with
     /// the scripted <paramref name="chosen"/> target, then resolve it.</summary>
     private async Task ActivateAndResolve(ActivatedAbility ability, object? chosen)
     {
-        var stack = _game.Services.Stack;
-        var flow = new AbilityActivationFlow(stack, _bus);
         var ctx = NewContext();
 
         var agent = new ScriptedAgent();
@@ -70,12 +68,7 @@ public class JsonTargetingEffectsTests
             agent.QueueTargets(System.Array.Empty<object>());
         }
 
-        await flow.ActivateAsync(
-            _alice, ability,
-            targetRequests: ability.TargetRequests,
-            cost: null,
-            agent: agent,
-            ctx: ctx);
+        await ChooseTargets(ability, agent, ctx);
 
         await ability.ResolveAsync(agent, ctx);
     }
@@ -841,16 +834,11 @@ public class JsonTargetingEffectsTests
         var ability = BuildBounceDrainAbility(loseAmount: 1);
         var victim = OnBattlefield(new Creature("Doomed Bear", "{1}{G}", 2, 2), _bob);
 
-        var stack = _game.Services.Stack;
-        var flow = new AbilityActivationFlow(stack, _bus);
         var ctx = NewContext();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)victim });
 
-        await flow.ActivateAsync(
-            _alice, ability,
-            targetRequests: ability.TargetRequests,
-            cost: null, agent: agent, ctx: ctx);
+        await ChooseTargets(ability, agent, ctx);
 
         // The target leaves the battlefield AFTER it was chosen but BEFORE the
         // ability resolves (it's now in the graveyard / hand — no longer legal).
@@ -860,4 +848,10 @@ public class JsonTargetingEffectsTests
 
         _bob.LifeTotal.Should().Be(20, "the shared target was illegal at resolution start → the rider fizzles (CR 608.2b)");
     }
+
+    /// <summary>CR 601.2c — choose the ability's targets and record them. No
+    /// cost is paid: these tests are about the effect.</summary>
+    private async Task ChooseTargets(ActivatedAbility ability, ScriptedAgent agent, GameContext ctx) =>
+        ability.SetChosenTargets(await Majik.Core.Targeting.TargetCollection.CollectAsync(
+            ability.TargetRequests, card: null, ctx, agent, throwOnInsufficient: false, ct: default));
 }

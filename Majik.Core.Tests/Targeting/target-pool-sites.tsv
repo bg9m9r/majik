@@ -51,7 +51,6 @@ custom	CardData/Factories/ExtirpateFactory.cs	1
 custom	CardData/Factories/EyeblightsEndingFactory.cs	1
 custom	CardData/Factories/FaebloomTrickFactory.cs	1
 custom	CardData/Factories/FatefulAbsenceFactory.cs	1
-custom	CardData/Factories/FearOfFallingFactory.cs	1
 custom	CardData/Factories/FearOfMissingOutFactory.cs	1
 custom	CardData/Factories/FeedTheSwarmFactory.cs	1
 custom	CardData/Factories/FelidarSaviorFactory.cs	1

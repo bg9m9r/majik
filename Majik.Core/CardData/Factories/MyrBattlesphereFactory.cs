@@ -150,14 +150,11 @@ public static class MyrBattlesphereFactory
         //   "Whenever this creature attacks, you may tap X untapped Myr you
         //    control. If you do, this creature gets +X/+0 until end of turn
         //    and deals X damage to the player or planeswalker it's attacking."
-        // The attacked player/planeswalker is captured off the live event in
-        // the condition closure (Hellrider pattern).
+        // The attacked player or planeswalker is the firing's (CR 802.2a).
         // ----------------------------------------------------------------
-        object? capturedDefender = null;
-
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: tap X Myr — +X/+0 and X damage to the attacked player or planeswalker",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
 
@@ -190,26 +187,16 @@ public static class MyrBattlesphereFactory
 
                 // "deals X damage to the player or planeswalker it's
                 // attacking" (CR 119 / CR 306.7).
-                if (capturedDefender is not null)
+                if (rc.TriggeringAttack?.Defender is { } attacked)
                 {
-                    Fx.DealDamageAny(capturedDefender, x);
+                    Fx.DealDamageAny(attacked, x);
                 }
             });
 
         var attackTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) =>
-                {
-                    // CR 508.1f — "whenever THIS creature attacks" self-match.
-                    if (!ReferenceEquals(e.Attacker, card)) return false;
-
-                    // CR 506.2 — capture the attacked player/planeswalker for
-                    // the resolved effect.
-                    capturedDefender = e.DefendingPlayerOrPlaneswalker;
-                    return true;
-                }),
+            condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { attackEffect },
             activeZones: new[] { ZoneType.Battlefield },
             optionalPrompt: new OptionalTriggerPrompt("Myr Battlesphere: tap untapped Myr you control?", BotIntent.None));

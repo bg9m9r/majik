@@ -178,8 +178,8 @@ public class ItThatBetraysFactoryTests
         // Capture the defender (Bob) via the condition, then run the effect
         // — mirrors AnnihilatorTests' drive pattern.
         var attackEvent = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(itb, _bob);
-        annihilator.Condition.Matches(attackEvent, annihilator).Should().BeTrue();
-        foreach (var eff in annihilator.Effects) eff.Execute();
+        annihilator.IsTriggered(attackEvent).Should().BeTrue();
+        annihilator.Resolve();
 
         sacrificed.Should().ContainSingle()
             .Which.SacrificedCard.Should().BeSameAs(defenderPerm,

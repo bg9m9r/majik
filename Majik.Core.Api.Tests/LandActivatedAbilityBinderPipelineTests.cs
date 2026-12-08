@@ -92,7 +92,7 @@ public class LandActivatedAbilityBinderPipelineTests
 
     /// <summary>Run the ability's TargetRequests through the real collection
     /// pipeline with the given agent, stamp ChosenTargets, then execute the
-    /// effect — the path AbilityActivator drives in prod.</summary>
+    /// effect — the path ActivationPipeline drives in prod.</summary>
     private static void CollectAndExecute(
         ActivatedAbility ability, GameContext ctx, IPlayerAgent? agent)
     {

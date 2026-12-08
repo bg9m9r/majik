@@ -142,11 +142,17 @@ internal static class CastOptions
         if (permitted.Cost is not { } cost)
         {
             // The card's own costs, as from the hand (CR 118.9a). Casting
-            // another face, and suspend (not a cast), stay with the hand.
+            // another face, and suspend (not a cast), stay with the hand; a
+            // commander's back spell face is cast from the command zone too
+            // (CR 903.8, 712.8a).
+            var command = permitted.Zone == ZoneType.Command;
+            var from = command ? "from the command zone" : "from the top of your library";
             foreach (var option in FromHand(card, self, ctx))
             {
-                if (option.Kind is BackFaceKind or SuspendKind || option.Alternative is IFaceCastCost) continue;
-                yield return option with { Zone = permitted.Zone, Label = $"{option.Label} from the top of your library" };
+                if (option.Kind is SuspendKind || option.Alternative is IFaceCastCost) continue;
+                if (option.Kind is BackFaceKind
+                    && (!command || card is Card { MdfcState.CastableBackFace.IsLand: true })) continue;
+                yield return option with { Zone = permitted.Zone, Label = $"{option.Label} {from}" };
             }
             yield break;
         }

@@ -108,9 +108,9 @@ public class BaneOfBalaGedFactoryTests
         }
 
         var trig = bane.Abilities.OfType<TriggeredAbility>().First();
-        trig.Condition.Matches(new CreatureAttacksEvent(bane, _bob), trig)
+        trig.IsTriggered(new CreatureAttacksEvent(bane, _bob))
             .Should().BeTrue();
-        foreach (var e in trig.Effects) e.Execute();
+        trig.Resolve();
 
         seeded[0].Zone.Should().Be(ZoneType.Exile);
         seeded[1].Zone.Should().Be(ZoneType.Exile);

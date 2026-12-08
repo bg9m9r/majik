@@ -76,6 +76,10 @@ internal sealed class BecomeCast : ICastStage
                 : AppendCleanupEffects(rebuilt, card, caster, alternative, additional);
         });
 
+        // CR 903.8 — a cast from the command zone counts once the spell is cast,
+        // whether or not it then resolves. A reversed proposal never gets here.
+        if (proposal.From == ZoneType.Command) caster.Game?.Commanders.NoteCastFromCommandZone(card, caster);
+
         // Hand over from the in-progress entry to the stack object (same id)
         // with nothing published in between.
         context.Stack.EndCast(card);

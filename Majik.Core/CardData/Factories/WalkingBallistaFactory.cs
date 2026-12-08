@@ -75,7 +75,7 @@ namespace Majik.Core.CardData.Factories;
 ///   real <c>deal_damage</c> effect (JSON), declaring a 1..1 "any target"
 ///   <see cref="Majik.Core.Players.Agents.TargetRequest"/>. The shared
 ///   <see cref="Majik.Core.Targeting.TargetCollection"/> pipeline (driven by
-///   <c>AbilityActivationFlow</c>) prompts the controller's agent, and the
+///   <c>ActivationPipeline</c>) prompts the controller's agent, and the
 ///   effect routes 1 damage to the chosen target via
 ///   <see cref="Majik.Core.Primitives.Fx.DealDamageAny"/> at resolution
 ///   (CR 115.3 / 306.7 / 608.2b).

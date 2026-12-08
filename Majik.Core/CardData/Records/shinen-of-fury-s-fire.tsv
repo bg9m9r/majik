@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shinen of Fury's Fire	hash	9c7f29375cb28524	
+Shinen of Fury's Fire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Spirit 2/1
+Shinen of Fury's Fire	1	family:combat-keyword(haste)	Haste
+Shinen of Fury's Fire	2	family:zone-ability(hand;{R};Discard this card)	Channel — {R}, Discard this card: Target creature gains haste until end of turn.

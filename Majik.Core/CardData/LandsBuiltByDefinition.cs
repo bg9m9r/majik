@@ -43,7 +43,6 @@ public static class LandsBuiltByDefinition
         "Cephalid Coliseum",
         "Cori Mountain Monastery",
         "Desert",
-        "Drownyard Temple",
         "Dwarven Mine",
         "Eiganjo Castle",
         "Emeria, the Sky Ruin",

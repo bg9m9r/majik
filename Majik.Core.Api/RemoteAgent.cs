@@ -1058,7 +1058,8 @@ public sealed class RemoteAgent : IPlayerAgent
         card.Zone == Majik.Core.Zones.ZoneType.Battlefield
             ? ReferenceEquals(card.Controller, _player)
             : ReferenceEquals(card.Owner, _player)
-                && card.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard;
+                && card.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard
+                    or Majik.Core.Zones.ZoneType.Command;
 
     // #4940 — CR 601.3 / 305.1 / 602.2: the engine does not trust a command
     // that names a card. What may be done now is the list this prompt was
@@ -1888,13 +1889,17 @@ public sealed class RemoteAgent : IPlayerAgent
         var mustAttack = request.MustAttack;
         _pendingPayload = new PromptPayload(
             EligibleAttackerIds: eligibleAttackers.Select(Known).ToList(),
-            AttackOptions: eligibleAttackers.Select(p => new AttackOptionDto(
-                Known(p),
-                request.DefendersFor(p)
-                    .Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player))
-                    .ToList(),
-                mustAttack.Contains(p),
-                Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword))).ToList(),
+            AttackOptions: eligibleAttackers.Select(p =>
+            {
+                // CR 508.1b, 802.3 — each creature's own defenders.
+                var defenders = request.DefendersFor(p);
+                return new AttackOptionDto(
+                    Known(p),
+                    defenders.Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player)).ToList(),
+                    mustAttack.Contains(p),
+                    Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword),
+                    defenders.Select(d => request.RequirementsObeyed(p, d)).ToList());
+            }).ToList(),
             RequirementsToObey: request.RequirementsToObey);
         // A context with no opponent (a caller outside a game) has nothing to
         // judge a defender against.

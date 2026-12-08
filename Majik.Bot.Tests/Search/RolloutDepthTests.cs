@@ -218,7 +218,6 @@ public sealed class RolloutDepthTests
 
         var mcts = new Mcts(sim, new MctsConfig(
             MaxIterations: 5,
-            MaxMillis: 5_000,
             DepthTurns: 1,
             ExplorationC: 1.41,
             RolloutDepth: RolloutDepth.LeafEval));

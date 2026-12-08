@@ -115,55 +115,28 @@ public class CycleFactoryTests
     }
 
     [Fact]
-    public void Fetchland_ActivatedThroughGameFlow_SacrificesSelfAndFetches()
+    public async Task Fetchland_ActivatedThroughGameFlow_SacrificesSelfAndFetches()
     {
-        // End-to-end: stage a fetchland on the battlefield, two basics in
-        // the library, activate the fetch ability via AbilityActivator (the
-        // production path), then resolve the top of the stack via
-        // StackResolver. This exercises the full bug surface — the activator
-        // must preserve the effect closure when pushing the wrapper onto the
-        // stack, and the resolver must invoke that closure.
-        var alice = new Player("Alice", 20);
-        var forest = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
-        var island = new Land("Island", new[] { CardSupertype.Basic }, new[] { CardSubtype.Island });
-        forest.SetOwner(alice);
-        island.SetOwner(alice);
-        alice.Zones.Library.AddCard(forest);
-        alice.Zones.Library.AddCard(island);
-        forest.SetZone(ZoneType.Library);
-        island.SetZone(ZoneType.Library);
+        // End-to-end: the activation a game takes must keep the effect closure
+        // on the stack object, and the resolution must run it.
+        using var game = new Majik.TestSupport.TestGame();
+        var alice = game.Alice;
+        var forest = game.Place(alice, new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest }), ZoneType.Library);
+        var island = game.Place(alice, new Land("Island", new[] { CardSupertype.Basic }, new[] { CardSubtype.Island }), ZoneType.Library);
+        var fetch = game.Place(alice, "Misty Rainforest");
+        game.SetTurn(alice);
 
-        var fetch = NamedCardFactory.Create("Misty Rainforest", alice) as Land;
-        fetch.Should().NotBeNull();
-        alice.Zones.Battlefield.AddCard(fetch!);
-        fetch!.SetZone(ZoneType.Battlefield);
+        (await game.ActivateAsync(alice, fetch.Abilities.OfType<ActivatedAbility>().Single())).Should().BeTrue();
+        game.Services.Stack.Count.Should().Be(1, because: "the fetchland ability is on the stack until resolution");
 
-        var ability = fetch!.Abilities.OfType<ActivatedAbility>().Single();
+        await game.ResolveAsync();
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var activator = new AbilityActivator(stack, bus);
-
-        // Live activation: pay costs + push onto the stack.
-        activator.ActivateAbility(ability, alice, targets: null, costs: ability.Costs);
-
-        stack.Count.Should().Be(1, because: "the fetchland ability is on the stack until resolution");
-
-        // Resolve the top — must invoke the tutor effect closure.
-        var resolver = new StackResolver(bus);
-        resolver.ResolveTop(stack);
-
-        // Fetchland sacrificed.
         alice.Zones.Graveyard.GetCards().Should().Contain(fetch,
-            because: "the Sacrifice additional cost moved Misty Rainforest to the graveyard");
-
-        // One basic should now be on the battlefield.
+            because: "the Sacrifice cost moved Misty Rainforest to the graveyard");
         alice.Zones.Battlefield.GetCards()
             .Where(c => c == forest || c == island)
             .Should().HaveCount(1,
                 because: "Misty Rainforest tutored a Forest or Island onto the battlefield");
-
-        // Life paid.
         alice.LifeTotal.Should().Be(19);
     }
 

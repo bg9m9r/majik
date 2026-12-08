@@ -48,7 +48,7 @@ public delegate Task<IReadOnlyList<int>> CombatDamageChooser(CombatDamageChoice 
 /// (CR 510.1c, 510.1d). Only trample constrains the division: lethal to every
 /// blocker before any reaches the player, planeswalker or battle (CR 702.19b).
 /// The active player announces every attacker's division first, then the
-/// defending player every blocker's (CR 510.1). An illegal division is
+/// defending players every blocker's, in APNAP order (CR 510.1, 802.5). An illegal division is
 /// replaced by the default (CR 510.1e asks for a new one; the engine does not
 /// re-ask).
 /// </para>
@@ -68,13 +68,18 @@ public static class CombatDamageAssignment
     /// <paramref name="attackingPlayerChooses"/> and
     /// <paramref name="defendingPlayerChooses"/> are asked only when there is
     /// a real choice (<see cref="HasChoice"/>); null means the default.
+    /// <paramref name="defendingPlayers"/> is the defending players in APNAP
+    /// order (<see cref="CombatState.DefendingPlayers"/>): each one assigns all
+    /// of their blockers' damage before the next (CR 802.5). Null keeps the
+    /// blockers in attacker order.
     /// </summary>
     public static async Task<IReadOnlyList<AssignedCombatDamage>> AssignAsync(
         IReadOnlyList<AttackingCreature> attackers,
         Func<Permanent, bool> dealsDamage,
         CombatDamageChooser? attackingPlayerChooses = null,
         CombatDamageChooser? defendingPlayerChooses = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlyList<Player>? defendingPlayers = null)
     {
         var result = new List<AssignedCombatDamage>();
 
@@ -87,8 +92,8 @@ public static class CombatDamageAssignment
                 result.AddRange(await DivideAsync(choice, attackingPlayerChooses, ct).ConfigureAwait(false));
         }
 
-        // CR 510.1d — then the defending player, each blocker's, among the
-        // attackers it blocks (in attacker order).
+        // CR 510.1d — then each defending player, each of their blockers',
+        // among the attackers it blocks (in attacker order).
         var blocked = new Dictionary<Permanent, List<Permanent>>(ReferenceEqualityComparer.Instance);
         var blockerOrder = new List<Permanent>();
         foreach (var a in attackers)
@@ -103,7 +108,10 @@ public static class CombatDamageAssignment
                 if (a.Attacker.Zone == ZoneType.Battlefield) list.Add(a.Attacker);
             }
         }
-        foreach (var b in blockerOrder)
+        // CR 802.5 — with no players given, the order stays as the attacks list it.
+        var inApnapOrder = Services.ApnapOrdering.By(
+            blockerOrder, static b => b.Controller, defendingPlayers ?? [], activePlayer: null);
+        foreach (var b in inApnapOrder)
         {
             if (b.Zone != ZoneType.Battlefield || !dealsDamage(b)) continue;
             var power = b.GetEffectivePower();

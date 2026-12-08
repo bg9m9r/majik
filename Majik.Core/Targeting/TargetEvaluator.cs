@@ -102,7 +102,7 @@ public static class TargetEvaluator
         // CR 115.1 — the kind the phrase names. A gathered or fixed pool is the
         // filter itself (a card's own pool may hold what the phrase reader does
         // not model), so the phrase is read only when it is the filter.
-        return spec.Filter is CustomSelector or ObjectsSelector
+        return spec.Filter is CustomSelector or ObjectsSelector or DefendingPlayerSelector
             || TargetCandidateService.IsLegalChoice(o, spec.Description, chooser.Controller);
     }
 

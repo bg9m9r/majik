@@ -162,12 +162,12 @@ public class AbilityCostSpendRestrictionGateTests
     // -----------------------------------------------------------------------
 
     // -----------------------------------------------------------------------
-    // End-to-end through AbilityActivator (the prod activation path): the gate
+    // End-to-end through an activation in a game: the gate
     // is enforced where the ability's mana cost is actually paid.
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AbilityActivator_RejectsActivation_WhenOnlyRestrictedManaFloating_NonMatchingSource()
+    public async Task Activation_IsRefused_WhenOnlyRestrictedManaFloating_NonMatchingSource()
     {
         // Float Eldrazi Temple's {C}{C} (Eldrazi-only) — the only mana available.
         var restriction = new SpendRestriction(
@@ -182,22 +182,22 @@ public class AbilityCostSpendRestrictionGateTests
         var artifact = new Artifact("Mind Stone", manaCost: "2");
         artifact.SetOwner(_alice);
         artifact.SetController(_alice);
+        _game.Place(_alice, artifact);
         var ability = new ActivatedAbility(
             source: artifact,
             controller: _alice,
             costs: new ICost[] { new ManaCostCost("1") });
 
-        var activator = new Majik.Core.Services.AbilityActivator(
-            _game.Services.Stack);
+        _game.SetTurn(_alice);
 
-        Action act = () => activator.ActivateAbility(ability, _alice, costs: ability.Costs);
-        act.Should().Throw<Majik.Core.Domain.Exceptions.InvalidPlayerActionException>(
-            "Eldrazi-restricted {C}{C} can't pay a non-Eldrazi source's ability cost (CR 106.4)");
+        (await _game.ActivateAsync(_alice, ability)).Should().BeFalse(
+            "Eldrazi-restricted {C}{C} can't pay a non-Eldrazi source's ability cost (CR 106.6)");
+        _game.Services.Stack.Count.Should().Be(0);
         _alice.ManaPool.Colorless.Should().Be(2, "atomic — nothing was spent");
     }
 
     [Fact]
-    public void AbilityActivator_AllowsActivation_WhenRestrictedManaMatchesSource()
+    public async Task Activation_IsAllowed_WhenRestrictedManaMatchesSource()
     {
         var restriction = new SpendRestriction(
             "Eldrazi spell or ability",
@@ -214,16 +214,15 @@ public class AbilityCostSpendRestrictionGateTests
             supertypes: null, subtypes: new[] { CardSubtype.Eldrazi });
         eldrazi.SetOwner(_alice);
         eldrazi.SetController(_alice);
+        _game.Place(_alice, eldrazi);
         var ability = new ActivatedAbility(
             source: eldrazi,
             controller: _alice,
             costs: new ICost[] { new ManaCostCost("1") });
 
-        var activator = new Majik.Core.Services.AbilityActivator(
-            _game.Services.Stack);
+        _game.SetTurn(_alice);
 
-        Action act = () => activator.ActivateAbility(ability, _alice, costs: ability.Costs);
-        act.Should().NotThrow("the {C}{C} pays an Eldrazi source's ability cost (CR 106.4)");
+        (await _game.ActivateAsync(_alice, ability)).Should().BeTrue("the {C}{C} pays an Eldrazi source's ability cost (CR 106.6)");
         _alice.ManaPool.Colorless.Should().Be(1, "one {C} paid the {1} cost");
     }
 

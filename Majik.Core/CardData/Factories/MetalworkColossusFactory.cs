@@ -152,7 +152,10 @@ public static class MetalworkColossusFactory
             source: card,
             controller: owner,
             costs: new ICost[] { new SacrificeTwoArtifactsCost(excludeSource: card) },
-            effects: new IEffect[] { returnEffect });
+            effects: new IEffect[] { returnEffect })
+        {
+            ActivatedFrom = ZoneType.Graveyard,
+        };
 
         card.AddAbility(returnAbility);
 

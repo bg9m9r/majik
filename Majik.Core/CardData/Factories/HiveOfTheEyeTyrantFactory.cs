@@ -220,10 +220,7 @@ public static class HiveOfTheEyeTyrantFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(land),
             effects: new IEffect[] { exileEffect },
-            targetRequests: new[]
-            {
-                TargetRequest.For(TargetSpec.Target("target card from defending player's graveyard")),
-            });
+            targetRequestsFor: DefendingPlayerTargets.GraveyardCard(BotIntent.Removal));
 
         land.AddAbility(attackTrigger);
 

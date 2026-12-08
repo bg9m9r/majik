@@ -1,0 +1,5 @@
+card	line	proved by	text
+Deathless Ancient	hash	2667dae3bdd13bd4	
+Deathless Ancient	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B}{B} Creature — Vampire Knight 4/4
+Deathless Ancient	1	family:combat-keyword(flying)	Flying
+Deathless Ancient	2	family:zone-ability(graveyard;Tap three untapped Vampires you control)	Tap three untapped Vampires you control: Return this card from your graveyard to your hand.

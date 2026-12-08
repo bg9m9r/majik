@@ -7255,9 +7255,7 @@ public class AgathasSoulCauldronTests
     // -----------------------------------------------------------------------
     // oracle-activated-shape-from-graveyard-return-abilities
     //
-    // World Breaker's "{G}: exile this card from your graveyard, return this
-    // card to its owner's hand" and Colossal Skyturtle's two Channel-from-
-    // graveyard abilities now read ResolutionContext.Source / Controller and
+    // Colossal Skyturtle's two Channel abilities read ResolutionContext.Source / Controller and
     // are marked RebindSafe, so Agatha's Soul Cauldron re-homes the REAL
     // abilities onto a counter-bearing bearer via ActivatedAbility.RebindTo
     // (CR 707.2 / 613.1f). DiscardSelfCost now implements IRebindableCost so
@@ -7265,17 +7263,6 @@ public class AgathasSoulCauldronTests
     // reconstructs the "{cost}: Return this card from your graveyard to your
     // hand" shape for oracle-text-only cards.
     // -----------------------------------------------------------------------
-
-    [Fact]
-    public void WorldBreaker_GraveyardReturnAbility_IsRebindSafe()
-    {
-        var alice = _game.Alice;
-        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
-
-        var activated = wb.Abilities.OfType<ActivatedAbility>().Single();
-        activated.RebindSafe.Should().BeTrue(
-            "the migrated graveyard return-to-hand ability reads ResolutionContext.Source and is RebindSafe");
-    }
 
     [Fact]
     public void ColossalSkyturtle_ChannelAbilities_AreRebindSafe()
@@ -7306,84 +7293,6 @@ public class AgathasSoulCauldronTests
         // A non-matching old source leaves the cost untouched.
         cost.RebindTo(bearer, alice).Should().BeSameAs(cost,
             "RebindTo is a no-op when the captured card is not the old source");
-    }
-
-    [Fact]
-    public void Grant_RebindsBespokeFactoryCreature_WorldBreaker_GraveyardReturnToBearer()
-    {
-        var alice = _game.Alice;
-        var bus = _game.Services.EventBus;
-        var effects = _game.Services.Effects;
-        var zones = _game.Services.Zones;
-
-        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
-        wb.Abilities.OfType<ActivatedAbility>().Single().RebindSafe.Should().BeTrue();
-        _game.Place(alice, wb, ZoneType.Graveyard);
-
-        var bearer = SeatedBearer(alice, effects, zones);
-
-        // OracleStub returns nothing for World Breaker, so the only way the
-        // ability is granted is via RebindTo of the real ability.
-        var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        _game.Place(alice, cauldron, ZoneType.Library);
-        zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
-
-        Resolve(TapAbility(cauldron), wb);
-
-        var granted = GrantedActivated(bearer);
-        granted.Should().ContainSingle(
-            "World Breaker's real graveyard return ability is re-homed via RebindTo");
-        var rehomed = granted[0];
-        rehomed.Source.Should().BeSameAs(bearer,
-            "the re-homed ability is sourced on the BEARER (CR 707.2)");
-        rehomed.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
-    }
-
-    [Fact]
-    public async Task WorldBreakerRebind_NoOpsOnBattlefieldBearer_NeverTouchesExiledCard()
-    {
-        // The re-homed graveyard-return ability reads ResolutionContext.Source.
-        // A battlefield bearer is NOT in a graveyard, so resolving the re-homed
-        // ability is a clean no-op — and the exiled World Breaker is untouched.
-        var alice = _game.Alice;
-        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
-        var ability = wb.Abilities.OfType<ActivatedAbility>().Single();
-        _game.Place(alice, wb, ZoneType.Exile);
-
-        var bearer = new Creature("GY Return Bearer", "{1}{G}", 2, 2);
-        _game.Place(alice, bearer);
-
-        var rebound = ability.RebindTo(bearer, alice);
-        await rebound.ResolveAsync(agent: null, game: null);
-
-        bearer.Zone.Should().Be(ZoneType.Battlefield,
-            "a battlefield bearer is not in a graveyard — the re-homed ability no-ops");
-        wb.Zone.Should().Be(ZoneType.Exile,
-            "the exiled imprinted World Breaker is never touched by the re-homed ability");
-    }
-
-    [Fact]
-    public async Task WorldBreakerRebind_ReturnsBearerFromGraveyard_NotExiledCard()
-    {
-        // When the bearer (rc.Source) IS in its owner's graveyard, the re-homed
-        // ability returns the BEARER to hand — never the exiled World Breaker.
-        var alice = _game.Alice;
-        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
-        var ability = wb.Abilities.OfType<ActivatedAbility>().Single();
-        _game.Place(alice, wb, ZoneType.Exile);
-
-        var bearer = new Creature("Graveyard Bearer", "{1}{G}", 2, 2);
-        bearer.SetController(alice);
-        _game.Place(alice, bearer, ZoneType.Graveyard);
-
-        var rebound = ability.RebindTo(bearer, alice);
-        await rebound.ResolveAsync(agent: null, game: null);
-
-        bearer.Zone.Should().Be(ZoneType.Hand,
-            "the re-homed ability returns the BEARER (rc.Source) from graveyard to hand");
-        alice.Zones.Hand.GetCards().Should().Contain(bearer);
-        wb.Zone.Should().Be(ZoneType.Exile,
-            "the exiled imprinted World Breaker is never returned by the re-homed ability");
     }
 
     [Fact]

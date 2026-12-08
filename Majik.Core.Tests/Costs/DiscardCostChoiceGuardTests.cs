@@ -76,7 +76,7 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         NotAsked.Keys.Where(asking.Contains).Should().BeEmpty("a class that asks is not on the list");
         asking.Where(discarding.Contains).Should().BeEquivalentTo(new[]
         {
-            "DiscardACardCost", "DiscardACreatureCardCost", "DiscardALandCardCost",
+            "DiscardACardCost", "DiscardACreatureCardCost", "DiscardALandCardCost", "DiscardCardsCost",
             // #4133 — the spell additional costs ask through the same card choice.
             "DiscardACardAdditionalCost", "DiscardACreatureCardAdditionalCost",
             "DiscardACardOrPayLifeAdditionalCost", "DiscardACardOrPayManaAdditionalCost",

@@ -29,7 +29,7 @@ namespace Majik.Core.Tests.CardData;
 /// That per-factory overload approach is now <b>obsolete</b>: the central
 /// cost-payment seam (PR #2736) made <see cref="AdditionalCost"/> implement
 /// <see cref="IBusAwareCost"/>, so the prod activation path
-/// (<c>AbilityActivator.ActivateAbility</c> →
+/// (<c>ActivationPipeline</c> →
 /// <see cref="CostPayment.PayCosts(Player, IEnumerable{ICost}, Majik.Core.Mana.ManaSpendContext, IEventBus)"/>
 /// → <see cref="AdditionalCost.Pay(Player, IEventBus)"/>) threads the live bus
 /// to <em>any</em> <see cref="IBusAwareCost"/> at the drive site. A
@@ -48,7 +48,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="NamedCardFactory.Create(string, Player)"/> (NO effects / NO bus
 /// at construction), its real <c>"Sacrifice ~"</c> activated-ability cost is
 /// pulled off the live ability, and paid through the central seam with a bus —
-/// mirroring what the prod <c>AbilityActivator</c> does. The
+/// mirroring what the prod <c>ActivationPipeline</c> does. The
 /// <see cref="PermanentSacrificedEvent"/> must fire crediting the cost-payer.
 /// </para>
 /// </summary>
@@ -105,7 +105,7 @@ public class SacCostCentralSeamBusTests
         bus.Subscribe<PermanentSacrificedEvent>(sacrificed.Add);
 
         // Act — pay ONLY the sacrifice cost through the central seam WITH the
-        // live bus, exactly as AbilityActivator.ActivateAbility does:
+        // live bus, exactly as ActivationPipeline does:
         //   _costPayment.PayCosts(player, costList, spendContext, _eventBus)
         new CostPayment().PayCosts(
             alice,

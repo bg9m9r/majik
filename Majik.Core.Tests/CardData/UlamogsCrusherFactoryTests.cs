@@ -106,9 +106,9 @@ public class UlamogsCrusherFactoryTests
         }
 
         var trig = crusher.Abilities.OfType<TriggeredAbility>().First();
-        trig.Condition.Matches(new CreatureAttacksEvent(crusher, _bob), trig)
+        trig.IsTriggered(new CreatureAttacksEvent(crusher, _bob))
             .Should().BeTrue();
-        foreach (var e in trig.Effects) e.Execute();
+        trig.Resolve();
 
         seeded[0].Zone.Should().Be(ZoneType.Graveyard);
         seeded[1].Zone.Should().Be(ZoneType.Graveyard);

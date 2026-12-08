@@ -654,9 +654,10 @@ public sealed record PromptDto(
     /// (2) breaks no restriction: a creature with
     /// <see cref="AttackOptionDto.CantAttackAlone"/> is never the only
     /// attacker (CR 506.5);
-    /// (3) obeys exactly <see cref="RequirementsToObey"/> requirements, where
-    /// each creature with <see cref="AttackOptionDto.MustAttack"/> that
-    /// attacks obeys one (CR 508.1d). <see cref="RequirementsToObey"/> is the
+    /// (3) obeys at least <see cref="RequirementsToObey"/> requirements, where
+    /// each attacker obeys the number
+    /// <see cref="AttackOptionDto.RequirementsByDefender"/> gives for what it
+    /// attacks (CR 508.1d). <see cref="RequirementsToObey"/> is the
     /// most any restriction-respecting declaration can obey, so it may be less
     /// than the number of <c>MustAttack</c> creatures (a lone must-attack
     /// creature that can't attack alone, with nothing able to attack beside it
@@ -778,18 +779,23 @@ public sealed record TargetsViewDto(
 /// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
 /// <param name="AttackerId">The creature.</param>
 /// <param name="DefenderIds">The players and planeswalkers this creature may
-/// attack (CR 508.1b): a <c>PlayerDto.Id</c> or a planeswalker's
-/// <c>InstanceId</c>. Given per attacker; today every attacker gets the same
-/// list.</param>
-/// <param name="MustAttack">"Attacks each combat if able" applies to it and it
-/// can attack something without paying a cost (CR 508.1d): attacking with it
-/// obeys one requirement.</param>
+/// attack (CR 508.1b, 802.3a): a <c>PlayerDto.Id</c> or a planeswalker's
+/// <c>InstanceId</c>. Each attacker is declared against one of its own; with
+/// several players they may differ between attackers (CR 802.3).</param>
+/// <param name="MustAttack">It has an attack requirement it can obey without
+/// paying a cost (CR 508.1d): "attacks each combat if able", or one about whom
+/// it attacks. How many it obeys is in
+/// <paramref name="RequirementsByDefender"/>.</param>
 /// <param name="CantAttackAlone">It can't be the only attacker (CR 506.5).</param>
+/// <param name="RequirementsByDefender">One number per
+/// <paramref name="DefenderIds"/>, in the same order: how many requirements
+/// this creature obeys by attacking that one (CR 508.1d, 802.3a).</param>
 public sealed record AttackOptionDto(
     Guid AttackerId,
     IReadOnlyList<Guid> DefenderIds,
     bool MustAttack,
-    bool CantAttackAlone);
+    bool CantAttackAlone,
+    IReadOnlyList<int>? RequirementsByDefender = null);
 
 /// <summary>Body of <see cref="PromptDto.BlockOptions"/>.</summary>
 /// <param name="BlockerId">The creature.</param>
@@ -1070,10 +1076,8 @@ public sealed record UnavailableAbilityDto(
 /// <param name="CardInstanceId">The card to cast.</param>
 /// <param name="Zone">Where the card is cast from, by its zone's name:
 /// <c>"Hand"</c>, <c>"Graveyard"</c>, <c>"Exile"</c> or <c>"Library"</c> (its
-/// top card). A commander cast from the command zone (CR 903.8) will be an
-/// option with <c>"Command"</c> here and the commander tax inside
-/// <paramref name="ManaCost"/>; the engine does not offer that cast yet
-/// (Majik-Gaming/majik#4769).</param>
+/// top card), or <c>"Command"</c> (the player's commander, CR 903.8: the
+/// commander tax is inside <paramref name="ManaCost"/>).</param>
 /// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
 /// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
 /// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),

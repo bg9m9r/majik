@@ -146,7 +146,7 @@ public static class SakuraTribeElderFactory
             costs: new ICost[]
             {
                 // CR 701.16a — thread the bus into the SAC COST so the LIVE
-                // activation path (AbilityActivator → CostPayment → cost.Pay)
+                // activation path (ActivationPipeline → CostPayment → cost.Pay)
                 // publishes PermanentSacrificedEvent. The closure's
                 // SacrificeSelf is a bus-aware fallback for the resolve-only
                 // dispatcher/test path where the cost was never pre-paid.

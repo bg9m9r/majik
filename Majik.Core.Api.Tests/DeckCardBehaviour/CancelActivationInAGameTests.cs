@@ -16,7 +16,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// cast uses. Nothing is paid, tapped or put on the stack, and the same
 /// priority prompt returns. Prompts of a triggered ability never offer it.
 /// There is no modal activated ability in the pool whose mode is chosen at
-/// activation (AbilityActivator: "choose mode, TODO"), so no mode test.
+/// activation (ActivationPipeline: "choose mode, TODO"), so no mode test.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class CancelActivationInAGameTests
