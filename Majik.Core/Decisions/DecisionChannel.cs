@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -34,7 +33,6 @@ public sealed class DecisionChannel : IDecisions
     private readonly AgentRegistry.Store _agents;
     private readonly ControlPlayerRegistry _control;
     private readonly Dictionary<Guid, IDecider> _deciders = new();
-    private readonly ConditionalWeakTable<IPlayerAgent, AgentDecider> _adapters = new();
     private readonly Dictionary<Guid, ChannelAgent> _through = new();
     private int _asked;
     private int _fallbacks;
@@ -133,13 +131,14 @@ public sealed class DecisionChannel : IDecisions
     public IReadOnlyDictionary<Player, IPlayerAgent> Through(IReadOnlyDictionary<Player, IPlayerAgent> agents) =>
         new ChannelAgents(this, agents ?? throw new ArgumentNullException(nameof(agents)));
 
-    /// <summary>The decider that answers with <paramref name="agent"/>: one per agent.</summary>
+    /// <summary>The decider that answers with <paramref name="agent"/>. The
+    /// adapter holds nothing but the agent, so none is kept.</summary>
     internal IDecider DeciderOf(IPlayerAgent agent) =>
         // An agent that already asks through this channel is answered by the
         // agent behind it: asking it again would pass the channel twice.
         agent is ChannelAgent through && ReferenceEquals(through.Channel, this)
             ? DeciderOf(through.Agent)
-            : _adapters.GetValue(agent, static a => new AgentDecider(a));
+            : new AgentDecider(agent);
 
     /// <summary>Put <paramref name="decision"/> to <paramref name="decider"/>, whoever is seated.</summary>
     internal Task<TAnswer> AskOf<TAnswer>(IDecider decider, Decision<TAnswer> decision, CancellationToken ct)
