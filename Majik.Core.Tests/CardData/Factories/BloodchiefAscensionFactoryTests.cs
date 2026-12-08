@@ -5,19 +5,21 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
 /// <summary>
 /// End-to-end tests for Bloodchief Ascension (Zendikar, Enchantment {1}{B}).
-///   "At the beginning of each opponent's end step, if an opponent lost
-///    2 or more life this turn, you may put a quest counter on Bloodchief
-///    Ascension."
+///   "At the beginning of each end step, if an opponent lost 2 or more
+///    life this turn, you may put a quest counter on this enchantment."
 ///   "As long as Bloodchief Ascension has three or more quest counters
 ///    on it, whenever a card is put into an opponent's graveyard from
 ///    anywhere, you may have that opponent lose 2 life. If you do, you
@@ -25,8 +27,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// Validates:
 ///   * Card identity (Enchantment at {1}{B}) + dispatcher entry.
-///   * End-step trigger only fires on opponents' end steps AND only
-///     when an opponent lost 2+ life this turn.
+///   * End-step trigger fires at each end step, when an opponent lost
+///     2+ life this turn.
 ///   * Resolution places one Quest counter.
 ///   * Drain trigger is gated by 3+ Quest counters and fires when a
 ///     card enters an opponent's graveyard.
@@ -48,56 +50,27 @@ public class BloodchiefAscensionFactoryTests
         card.Owner.Should().BeSameAs(_alice);
         card.Controller.Should().BeSameAs(_alice);
     }
-    [Fact]
-    public void BloodchiefAscension_OpponentEndStep_WithLifeLoss_PlacesQuestCounter()
+    /// <summary>"At the beginning of each end step, if an opponent lost 2 or
+    /// more life this turn": on an opponent's turn and on the controller's
+    /// own, and not below 2 (CR 603.4). Played in a real game.</summary>
+    [Theory]
+    [InlineData(false, 3, 1)]
+    [InlineData(true, 3, 1)]
+    [InlineData(false, 1, 0)]
+    public async Task BloodchiefAscension_AtEachEndStep_IfAnOpponentLostTwoLife_GetsAQuestCounter(
+        bool ownTurn, int lost, int counters)
     {
-        var card = BloodchiefAscensionFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        using var game = new TestGame();
+        var card = (Permanent)game.Place(game.Alice, "Bloodchief Ascension");
+        game.SetTurn(ownTurn ? game.Alice : game.Bob, StepStateType.PostCombatMain);
+        game.Script(game.Alice).QueueYesNo(true);
+        game.PushSpell(game.Alice, new Sorcery("Probe", "{0}"), new Effect("probe", () => Fx.LoseLife(game.Bob, lost)));
+        await game.ResolveAsync();
 
-        // Bob has lost 3 life this turn (>= 2 threshold).
-        _bob.LoseLife(3);
-        _bob.LifeLostThisTurn.Should().Be(3);
+        await game.BeginStepAsync(StepStateType.End);
+        await game.ResolveAsync();
 
-        var questTrigger = card.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.IsTriggered(new StepStartedEvent(StepStateType.End, _bob)));
-
-        foreach (var effect in questTrigger.Effects) effect.Execute();
-
-        card.Counters.Count(CounterType.Quest).Should().Be(1,
-            "the end-step trigger places one Quest counter when an " +
-            "opponent has lost 2+ life this turn (CR 121)");
-    }
-
-    [Fact]
-    public void BloodchiefAscension_OpponentEndStep_BelowLifeLossThreshold_DoesNotTrigger()
-    {
-        var card = BloodchiefAscensionFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        _bob.LoseLife(1); // below the 2 threshold
-
-        var trigger = card.Abilities.OfType<TriggeredAbility>().First();
-        trigger.IsTriggered(new StepStartedEvent(StepStateType.End, _bob)).Should().BeFalse(
-            "intervening-if fails: opponent lost less than 2 life this turn (CR 603.4)");
-        card.Counters.Count(CounterType.Quest).Should().Be(0);
-    }
-
-    [Fact]
-    public void BloodchiefAscension_OwnEndStep_DoesNotTrigger()
-    {
-        var card = BloodchiefAscensionFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        _bob.LoseLife(5);
-
-        var trigger = card.Abilities.OfType<TriggeredAbility>().First();
-        // Controller's own end step — printed "each opponent's end
-        // step" excludes it (CR 500.4).
-        trigger.IsTriggered(new StepStartedEvent(StepStateType.End, _alice)).Should().BeFalse(
-            "Ascension's quest trigger fires only on opponents' end steps");
+        card.Counters.Count(CounterType.Quest).Should().Be(counters);
     }
 
     [Fact]

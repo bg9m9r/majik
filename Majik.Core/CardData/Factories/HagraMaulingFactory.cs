@@ -101,10 +101,11 @@ public static class HagraMaulingFactory
         card.SetController(owner);
 
         // CR 117.7 — "This spell costs {1} less to cast if an opponent
-        // controls no basic lands." Board-aware reducer: {1} when no opponent
-        // controls a basic land (a Land with the Basic supertype — CR 205.4a /
-        // 305.6), else 0. Floor-at-zero / coloured-pip preservation enforced
-        // by CostReduction.GetEffectiveCost.
+        // controls no basic lands." Board-aware reducer: {1} when some
+        // opponent controls no basic land (a Land with the Basic supertype —
+        // CR 205.4a / 305.6), else 0: one opponent without a basic is enough,
+        // whatever the others control (CR 102.2). Floor-at-zero /
+        // coloured-pip preservation enforced by CostReduction.GetEffectiveCost.
         card.AddAbility(new OpponentBoardCostReductionAbility(
             ctx =>
             {
@@ -118,10 +119,14 @@ public static class HagraMaulingFactory
                 // {2}{B}{B}, never over-discounting.
                 if (opponents.Count == 0) return 0;
 
-                var anyOpponentHasABasic = opponents
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Any(c => c is Land land && land.HasSupertype(CardSupertype.Basic));
-                return anyOpponentHasABasic ? 0 : 1;
+                // A permanent stays in its owner's battlefield list whoever
+                // controls it, so every list is read and the controller asked.
+                var basics = ctx.AllPlayers
+                    .SelectMany(static p => p.Zones.Battlefield.GetCards())
+                    .Where(static c => c is Land land && land.HasSupertype(CardSupertype.Basic))
+                    .ToList();
+                var anOpponentControlsNoBasic = opponents.Any(o => !basics.Any(b => ReferenceEquals(b.Controller, o)));
+                return anOpponentControlsNoBasic ? 1 : 0;
             },
             description: "costs {1} less to cast if an opponent controls no basic lands"));
 

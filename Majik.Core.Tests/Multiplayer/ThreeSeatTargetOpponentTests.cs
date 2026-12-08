@@ -133,6 +133,7 @@ public class ThreeSeatTargetOpponentTests
 
     [Fact]
     [ThreeSeatProof("Hollow Marauder", 3, Target)]
+    [ThreeSeatProof("Hollow Marauder", 3, OpponentWordings.AnOpponent)]
     public async Task HollowMarauder_OneTargetedOpponentDiscards_AndTheOtherDoesNot()
     {
         GiveLibrary(Alice, 2);
@@ -151,6 +152,7 @@ public class ThreeSeatTargetOpponentTests
 
     [Fact]
     [ThreeSeatProof("Hollow Marauder", 3, Target)]
+    [ThreeSeatProof("Hollow Marauder", 3, OpponentWordings.AnOpponent)]
     public async Task HollowMarauder_BothOpponentsMayBeTargets_AndADrawIsCountedForEach()
     {
         GiveLibrary(Alice, 2);

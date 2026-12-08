@@ -245,7 +245,7 @@ new Player	CardData/Factories/BlightstepPathwayCombinedNameFactoryTests.cs	1
 new Player	CardData/Factories/BlightstepPathwayFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/BlinkmothWellFactoryTests.cs	2
 new Player	CardData/Factories/BlinkmothWellFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/BloodchiefAscensionFactoryTests.cs	7
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/BloodchiefAscensionFactoryTests.cs	4
 new Player	CardData/Factories/BloodchiefAscensionFactoryTests.cs	2
 new Player	CardData/Factories/BloodfellCavesTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/BloodhallPriestFactoryTests.cs	1

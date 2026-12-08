@@ -113,25 +113,21 @@ public static class BloodchiefAscensionFactory
 
         // ----------------------------------------------------------------
         // Quest-counter trigger — CR 500.4 / CR 603.1 / CR 603.4.
-        //   "At the beginning of each opponent's end step, if an opponent
-        //    lost 2 or more life this turn, you may put a quest counter
-        //    on Bloodchief Ascension."
+        //   "At the beginning of each end step, if an opponent lost 2 or
+        //    more life this turn, you may put a quest counter on this
+        //    enchantment."
         //
-        // Predicate stamps a closure slot with the active end-step
-        // opponent so resolution can re-read the tracker (CR 603.4 — the
-        // intervening-if is checked twice: at trigger time AND on
-        // resolution).
+        // Each end step, the controller's own too, and any opponent's loss
+        // counts, whoever's turn it is (CR 102.2: every other player is an
+        // opponent). The intervening "if" is checked as the ability triggers
+        // and again as it resolves (CR 603.4).
         // ----------------------------------------------------------------
-        Player? lastEndStepOpponent = null;
-
         var questEffect = new Effect(
             $"{CardName}: put a quest counter on it (CR 121)",
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                var opp = lastEndStepOpponent;
-                if (opp == null) return;
-                if (opp.LifeLostThisTurn < LifeLostThreshold) return; // CR 603.4 recheck
+                if (!AnOpponentLostLife(card.Controller ?? owner)) return; // CR 603.4 recheck
                 CountersService.Add(card, CounterType.Quest, 1);
             });
 
@@ -139,11 +135,7 @@ public static class BloodchiefAscensionFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<StepStartedEvent>((e, _) =>
-            {
-                if (!IsOpponentEndStepWithLifeLoss(e, card, owner)) return false;
-                lastEndStepOpponent = e.Player;
-                return true;
-            }),
+                e.StepType == StepStateType.End && AnOpponentLostLife(card.Controller ?? owner)),
             effects: new IEffect[] { questEffect },
             activeZones: new[] { ZoneType.Battlefield },
             optionalPrompt: new OptionalTriggerPrompt("Bloodchief Ascension: put a quest counter on it?", BotIntent.None));
@@ -206,16 +198,11 @@ public static class BloodchiefAscensionFactory
 
     // --- Trigger predicates (CR 603.4 / 603.6e) ----------------------------
 
-    private static bool IsOpponentEndStepWithLifeLoss(
-        StepStartedEvent e,
-        Enchantment card,
-        Player owner)
-    {
-        if (e.StepType != StepStateType.End) return false;
-        var ctrl = card.Controller ?? owner;
-        if (ReferenceEquals(e.Player, ctrl)) return false; // "each opponent's end step"
-        return e.Player.LifeLostThisTurn >= LifeLostThreshold;
-    }
+    /// <summary>True when a player other than <paramref name="controller"/>
+    /// has lost <see cref="LifeLostThreshold"/> or more life this turn.</summary>
+    private static bool AnOpponentLostLife(Player controller) =>
+        controller.Game is { } game
+        && ContextOpponents.Of(game.Players, controller).Any(static o => o.LifeLostThisTurn >= LifeLostThreshold);
 
     private static Player? TryGetOpponentGraveyardMove(
         CardMovedEvent e,
