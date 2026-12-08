@@ -203,7 +203,7 @@ public static class CoriMountainMonasteryFactory
     /// reference equality.
     /// </summary>
     private static bool ControlsPlainsOrIsland(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self)
                    && (c.HasSubtype(CardSubtype.Plains)
                     || c.HasSubtype(CardSubtype.Island)));

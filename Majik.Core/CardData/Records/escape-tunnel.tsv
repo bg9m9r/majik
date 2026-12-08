@@ -1,5 +1,5 @@
 card	line	proved by	text
 Escape Tunnel	hash	6be83ef7bc40dcfc	
 Escape Tunnel	0	-	(no mana cost) Land
-Escape Tunnel	1	-	{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
+Escape Tunnel	1	family:sacrifice-for-a-basic-land(0;tapped)	{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
 Escape Tunnel	2	-	{T}, Sacrifice this land: Target creature with power 2 or less can't be blocked this turn.

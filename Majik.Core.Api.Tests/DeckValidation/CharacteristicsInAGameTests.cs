@@ -298,7 +298,13 @@ public sealed class CharacteristicsInAGameTests
 
     private static async Task LandIsPlayedAsALand(Printed printed)
     {
-        var t = LiveTable.Create(new Seat(Hand: new[] { printed.Name, "Wastes" }), new Seat());
+        // #4999 — a land whose own enters ability returns a land returns itself
+        // when it is the only one: another land is there for it to return.
+        var returnsALand = (Repo.GetByName(printed.Name)?.OracleText ?? "")
+            .Contains(Majik.Core.Api.Tests.Families.LandEntersReturnALandLinesInAGameTests.Line, StringComparison.Ordinal);
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { printed.Name, "Wastes" }, Battlefield: returnsALand ? new[] { "Wastes" } : []), new Seat());
+        if (returnsALand) t.PreferTargets.Add(t.Alice.Zones.Battlefield.GetCards().Single().InstanceId);
         var land = t.In(t.Alice, ZoneType.Hand, printed.Name);
         var second = t.Alice.Zones.Hand.GetCards().First(c => c.Name == "Wastes" && c.InstanceId != land.InstanceId);
         bool? playable = null, castable = null, secondPlayable = null;

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Smoldering Marsh	hash	0107d96c998db2ff	
-Smoldering Marsh	0	-	(no mana cost) Land — Swamp Mountain
-Smoldering Marsh	1	-	This land enters tapped unless you control two or more basic lands.
+Smoldering Marsh	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Mountain
+Smoldering Marsh	1	family:enters-tapped-unless-basic-lands(2)	This land enters tapped unless you control two or more basic lands.

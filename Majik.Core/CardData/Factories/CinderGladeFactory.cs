@@ -100,7 +100,7 @@ public static class CinderGladeFactory
     }
 
     private static int CountControllerBasicLands(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self)
                 && c.HasType(CardType.Land)
                 && c.HasSupertype(CardSupertype.Basic));

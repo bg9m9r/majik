@@ -69,6 +69,11 @@ public sealed class EntersTappedUnlessLinesInAGameTests
                 .Should().BeFalse($"{NonbasicWith[type]} is a {type} without being basic: the line asks for the land type (CR 305.6)");
             (await Played(name, game => game.Place(game.Bob, type)))
                 .Should().BeTrue($"a {type} an opponent controls is not one \"you control\"");
+            // #5020 — control, not ownership (CR 109.5).
+            (await Played(name, game => ControlledNotOwned.Put(game, owner: game.Bob, controller: game.Alice, type)))
+                .Should().BeFalse($"a {type} its controller controls and does not own counts");
+            (await Played(name, game => ControlledNotOwned.Put(game, owner: game.Alice, controller: game.Bob, type)))
+                .Should().BeTrue($"a {type} its controller owns and an opponent controls does not count");
         }
 
         // Put onto the battlefield by an effect, the same condition is read (CR 614.12).
