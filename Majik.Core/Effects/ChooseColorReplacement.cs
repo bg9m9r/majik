@@ -90,11 +90,19 @@ public sealed class ChooseColorReplacement : IReplacementEffect<ZoneMoveIntent>
 
         try
         {
-            var color = await agent.ChooseColorAsync(
-                ctx: ctx.Game,
-                sourceLabel: $"{_card.Name} — choose a color",
-                fallback: _choice.Chosen,
-                ct: ctx.Ct).ConfigureAwait(false);
+            var color = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                new Majik.Core.Decisions.ChooseOne<Majik.Core.ValueObjects.ManaColor>(
+                    (controller ?? ctx.Controller)!,
+                    new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Color, $"{_card.Name} — choose a color")
+                    {
+                        View = ctx.Game,
+                        Intent = Majik.Core.Cards.BotIntent.Ramp,
+                    },
+                    Majik.Core.Decisions.ChannelAgent.FiveColors)
+                {
+                    Suggested = _choice.Chosen,
+                },
+                ctx.Ct).ConfigureAwait(false);
             _choice.Choose(color);
         }
         catch

@@ -28,7 +28,7 @@ namespace Majik.Core.Decisions;
 /// </summary>
 internal sealed class ChannelAgent : IPlayerAgent
 {
-    private static readonly IReadOnlyList<ManaColor> FiveColors =
+    internal static readonly IReadOnlyList<ManaColor> FiveColors =
         [ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green];
 
     private static readonly IReadOnlyList<string> TwoPileNames = ["The first pile", "The second pile"];

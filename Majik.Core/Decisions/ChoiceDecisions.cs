@@ -14,8 +14,9 @@ namespace Majik.Core.Decisions;
 /// whether a revealed <see cref="Card"/> stays on top
 /// (<see cref="DecisionReason.Explore"/>, <see cref="DecisionReason.Clash"/>),
 /// whether to pay what a declaration costs
-/// (<see cref="DecisionReason.DeclarationCost"/>) or to cast a card an effect
-/// offers (<see cref="DecisionReason.CastOffer"/>).
+/// (<see cref="DecisionReason.DeclarationCost"/>), to cast a card an effect
+/// offers (<see cref="DecisionReason.CastOffer"/>) or what a permanent's
+/// controller answers as it enters (<see cref="DecisionReason.AsEnters"/>).
 /// </summary>
 public sealed record YesNo(Player For, DecisionContext Context) : Decision<bool>(For, Context)
 {

@@ -167,20 +167,27 @@ public static class CardNameChoice
     /// card name while a spell or ability resolves (Cabal Therapist, The Stone
     /// Brain). A person may name any card (a searchable name prompt); a bot names
     /// a card it has seen (<see cref="SuggestNames"/>). Returns the name as the
-    /// card pool spells it, or null when there is no seat to ask or the answer is
-    /// not a card name the line allows.
+    /// card pool spells it, or null when there is no seat to ask or nothing was
+    /// named (the channel allows no other name).
     /// </summary>
     public static async ValueTask<string?> AskAsync(ResolutionContext ctx, Player chooser, bool nonlandOnly, string sourceCardName)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(chooser);
         if (ctx.AgentFor(chooser) is not { } agent) return null;
-        var request = new CardNameRequest(
-            Label: $"{sourceCardName}: choose {(nonlandOnly ? NonlandCardNameLabel : AnyCardNameLabel)}",
-            Suggested: SuggestNames(ctx.Game, chooser, nonlandOnly),
-            NonlandOnly: nonlandOnly,
-            SourceCardName: sourceCardName);
-        var name = await agent.ChooseCardNameAsync(ctx.Game, request, ctx.Ct).ConfigureAwait(false);
+        var name = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+            new Majik.Core.Decisions.ChooseName(
+                chooser,
+                new Majik.Core.Decisions.DecisionContext(
+                    Majik.Core.Decisions.DecisionReason.CardName,
+                    $"{sourceCardName}: choose {(nonlandOnly ? NonlandCardNameLabel : AnyCardNameLabel)}")
+                {
+                    View = ctx.Game,
+                    SourceName = sourceCardName,
+                },
+                SuggestNames(ctx.Game, chooser, nonlandOnly),
+                nonlandOnly),
+            ctx.Ct).ConfigureAwait(false);
         return Nameable(name, nonlandOnly);
     }
 

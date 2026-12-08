@@ -672,7 +672,7 @@ public static class TokenFactory
                 if (!Majik.Core.Keywords.ScryAction.NothingToSee(you, 1, peeked))
                 {
                     var decision = ctx.AgentFor(you) is { } agent
-                        ? await agent.ChooseScryDecisionAsync(ctx.Game, peeked).ConfigureAwait(false)
+                        ? await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false)
                         : new Majik.Core.Keywords.ScryAction.ScryDecision(Array.Empty<ICard>(), peeked.ToList());
                     Majik.Core.Keywords.ScryAction.Apply(you, 1, decision);
                 }

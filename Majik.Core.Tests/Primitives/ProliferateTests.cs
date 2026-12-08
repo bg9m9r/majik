@@ -122,16 +122,35 @@ public sealed class ProliferateTests(ITestOutputHelper output)
         var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, _game.Services.Stack);
 
         // The player picks Bob's creature (any number, even an opponent's own
-        // good counters) and names a permanent with no counter, which is not a
-        // candidate and is ignored.
+        // good counters).
         var chosen = await Proliferate.RunAsync(new ResolutionContext(
-            _alice, new Answering(theirGrown, plain), game, Array.Empty<IReadOnlyList<object>>()));
+            _alice, new Answering(theirGrown), game, Array.Empty<IReadOnlyList<object>>()));
 
         chosen.Should().ContainSingle().Which.Should().BeSameAs(theirGrown);
         theirGrown.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
         ownGrown.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
         plain.Counters.HasAny.Should().BeFalse();
         _bob.PoisonCounters.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RunAsync_NamingAPermanentWithNoCounter_IsRefused_AndNothingChanges()
+    {
+        // CR 701.34a — only what has a counter may be chosen; the answer is
+        // refused where every answer is judged.
+        var theirGrown = OnBattlefield(_bob, "TheirGrown", (CounterType.PlusOnePlusOne, 1));
+        var plain = OnBattlefield(_bob, "Plain");
+        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, _game.Services.Stack);
+        var refused = new List<Majik.Core.Decisions.RefusedAnswer>();
+        _game.Services.Decisions.Refused += refused.Add;
+
+        var chosen = await Proliferate.RunAsync(new ResolutionContext(
+            _alice, new Answering(theirGrown, plain), game, Array.Empty<IReadOnlyList<object>>()));
+
+        refused.Should().ContainSingle(r => r.Decision is Majik.Core.Decisions.DeclarativeChoice);
+        chosen.Should().BeEmpty();
+        theirGrown.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
+        plain.Counters.HasAny.Should().BeFalse();
     }
 
     [Fact]

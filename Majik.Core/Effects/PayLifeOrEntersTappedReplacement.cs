@@ -73,11 +73,9 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
         bool pay;
         try
         {
-            pay = await agent.ChooseYesNoAsync(
-                ctx: ctx.Game,
-                question: $"Pay {_life} life for {_land.Name} to enter untapped?",
-                sourceCardName: _land.Name,
-                ct: ctx.Ct).ConfigureAwait(false);
+            pay = await Majik.Core.Decisions.EffectQuestions.AsEntersAsync(
+                agent, controller, ctx.Game, $"Pay {_life} life for {_land.Name} to enter untapped?",
+                _land.Name, ctx.Ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

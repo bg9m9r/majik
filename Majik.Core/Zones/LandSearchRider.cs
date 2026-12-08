@@ -76,7 +76,8 @@ public sealed record LandSearchRider(Func<ICard, bool> Finds, string Description
         if (Optional && agent != null)
         {
             var tapped = EntersTapped ? " tapped" : string.Empty;
-            var yes = await agent.ChooseOptionalAsync(
+            var yes = await Majik.Core.Decisions.EffectQuestions.MayAsync(
+                    agent, searcher, ctx.Game,
                     $"Search your library for a {Description} and put it onto the battlefield{tapped}?",
                     BotIntent.Ramp, sourceName, ctx.Ct)
                 .ConfigureAwait(false);

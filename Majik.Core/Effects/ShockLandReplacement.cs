@@ -125,11 +125,8 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
         bool wantsToPay;
         try
         {
-            wantsToPay = await agent.ChooseYesNoAsync(
-                ctx: ctx.Game,
-                question: PromptText,
-                sourceCardName: _land.Name,
-                ct: ctx.Ct).ConfigureAwait(false);
+            wantsToPay = await Majik.Core.Decisions.EffectQuestions.AsEntersAsync(
+                agent, controller, ctx.Game, PromptText, _land.Name, ctx.Ct).ConfigureAwait(false);
         }
         catch
         {

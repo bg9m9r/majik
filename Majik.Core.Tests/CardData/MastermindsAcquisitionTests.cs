@@ -183,8 +183,10 @@ public class MastermindsAcquisitionTests : IDisposable
     }
 
     [Fact]
-    public void Mode1_AgentDeclines_NoOp()
+    public void Mode1_ADecline_IsRefused_AndACardStillComes()
     {
+        // The printed mode has no "you may" (CR 609.3): declining is not an answer.
+        using var faults = EngineDiagnostics.Collect();
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice };
         _alice.Wishboard.AddCard(bolt);
 
@@ -202,8 +204,10 @@ public class MastermindsAcquisitionTests : IDisposable
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
-        _alice.Zones.Hand.GetCards().Should().BeEmpty();
-        _alice.Wishboard.GetCards().Should().Contain(bolt);
+        faults.Faults.Select(f => f.Exception).OfType<Majik.Core.Decisions.IllegalAnswerException>()
+            .Should().ContainSingle();
+        _alice.Zones.Hand.GetCards().Should().ContainSingle().Which.Should().BeSameAs(bolt);
+        _alice.Wishboard.GetCards().Should().BeEmpty();
     }
 
     // -----------------------------------------------------------------------

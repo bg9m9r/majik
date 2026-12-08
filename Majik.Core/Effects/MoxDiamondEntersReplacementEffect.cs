@@ -179,7 +179,7 @@ public sealed class MoxDiamondEntersReplacementEffect
             return intent with { ToZone = ZoneType.Graveyard };
         }
 
-        var pick = await PromptLandPickAsync(chooser, lands, ctx).ConfigureAwait(false) ?? lands[0];
+        var pick = await PromptLandPickAsync(chooser, lands, ctx).ConfigureAwait(false);
         DiscardPick(chooser, pick);
         return intent;
     }
@@ -218,17 +218,26 @@ public sealed class MoxDiamondEntersReplacementEffect
         var agent = AgentFor(chooser, ctx);
         if (agent == null) return false;
 
-        return await agent.ChooseOptionalAsync(DiscardQuestion, BotIntent.DiscardCost, "Mox Diamond", ctx.Ct)
+        return await Majik.Core.Decisions.EffectQuestions.MayAsync(
+                agent, chooser, ctx.Game, DiscardQuestion, BotIntent.DiscardCost, "Mox Diamond", ctx.Ct)
             .ConfigureAwait(false);
     }
 
-    private async ValueTask<ICard?> PromptLandPickAsync(
+    private async ValueTask<ICard> PromptLandPickAsync(
         Player chooser, IReadOnlyList<ICard> lands, ResolutionContext ctx)
     {
         var agent = AgentFor(chooser, ctx);
-        if (agent == null) return lands.Count > 0 ? lands[0] : null;
+        if (agent == null) return lands[0];
 
-        return await agent.ChooseFromHandAsync(chooser, lands, BotIntent.DiscardCost, ctx.Ct)
-            .ConfigureAwait(false);
+        return (await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+            new Majik.Core.Decisions.ChooseOne<ICard>(
+                chooser,
+                new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.FromHand)
+                {
+                    Intent = BotIntent.DiscardCost,
+                    Chooser = chooser,
+                },
+                lands),
+            ctx.Ct).ConfigureAwait(false))!;
     }
 }

@@ -121,11 +121,13 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
 
         try
         {
-            var revealed = await agent.ChooseRevealCardFromHandAsync(
-                ctx: ctx.Game,
-                matching: matching,
-                matchLabel: _matchLabel,
-                ct: ctx.Ct).ConfigureAwait(false);
+            var revealed = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                new Majik.Core.Decisions.ChooseOne<Majik.Core.Cards.ICard>(
+                    controller,
+                    new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.RevealFromHand, _matchLabel) { View = ctx.Game },
+                    matching,
+                    Optional: true),
+                ctx.Ct).ConfigureAwait(false);
             if (revealed is not null)
             {
                 _flag.MarkRevealed();

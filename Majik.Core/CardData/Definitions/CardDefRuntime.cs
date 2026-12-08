@@ -2036,21 +2036,9 @@ public static class CardDefRuntime
                 {
                     // Genuinely prompt — even with empty eligible so the player
                     // sees the milled pile (mirrors RevealAndChoose's UX).
-                    pick = await agent.ChooseFromRevealedAsync(
-                        ctx: ctx.Game,
-                        revealed: milled,
-                        eligible: eligible,
-                        optional: true,
-                        label: $"{card.Name}: put a card into your hand",
-                        ct: ctx.Ct).ConfigureAwait(false);
-
-                    // Defensive: coerce any out-of-set pick (custom agents) to
-                    // a decline so we never pull a non-milled / non-matching
-                    // card into hand.
-                    if (pick != null && !eligible.Contains(pick))
-                    {
-                        pick = null;
-                    }
+                    pick = await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
+                        agent, controller, ctx.Game, milled, eligible, optional: true,
+                        $"{card.Name}: put a card into your hand", ctx.Ct).ConfigureAwait(false);
                 }
                 else
                 {
@@ -3216,7 +3204,7 @@ public static class CardDefRuntime
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
-                    decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, you, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -3245,7 +3233,7 @@ public static class CardDefRuntime
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
                 if (agent != null)
                 {
-                    decision = await agent.ChooseSurveilDecisionAsync(ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(agent, controller, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else

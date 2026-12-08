@@ -2132,8 +2132,7 @@ public static class OracleActivatedAbilityBinder
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
-                    decision = await agent
-                        .ChooseScryDecisionAsync(ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, controller, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -2196,8 +2195,7 @@ public static class OracleActivatedAbilityBinder
                 Keywords.SurveilAction.SurveilDecision decision;
                 if (agent != null)
                 {
-                    decision = await agent
-                        .ChooseSurveilDecisionAsync(rc.Game, peeked, rc.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(agent, surveiller, rc.Game, peeked, rc.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -2331,8 +2329,8 @@ public static class OracleActivatedAbilityBinder
                 {
                     var agent = rc.AgentFor(searcher);
                     pick = agent != null
-                        ? await agent.ChooseLibraryPickAsync(
-                                rc.Game, candidates,
+                        ? await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
+                                agent, searcher, rc.Game, candidates,
                                 cardForm + " card to put onto the battlefield", rc.Ct)
                             .ConfigureAwait(false)
                         : candidates[0];

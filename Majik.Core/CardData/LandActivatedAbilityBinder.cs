@@ -773,14 +773,13 @@ public static class LandActivatedAbilityBinder
                     // return (agent-driven). The return itself is MANDATORY: the
                     // current oracle text has no "may", so when at least one
                     // eligible card exists the effect must return one (CR 608.2c).
-                    // A null agent pick (an agent that declines) is therefore
-                    // forced to the first eligible card rather than skipping the
-                    // return.
+                    // The question therefore allows no decline.
                     var agent = ctx.AgentFor(ctrl);
                     var pick = agent != null
-                        ? await agent.ChooseLibraryPickAsync(ctx.Game, eligible, "creature or planeswalker card").ConfigureAwait(false)
+                        ? (await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
+                            agent, ctrl, ctx.Game, eligible, "creature or planeswalker card", ctx.Ct,
+                            mayDecline: false).ConfigureAwait(false))!
                         : eligible[0];
-                    pick ??= eligible[0];
 
                     Fx.ReturnFromGraveyardToHand(pick, ZoneServiceRegistry.Get(ctrl));
                 });
@@ -1005,7 +1004,7 @@ public static class LandActivatedAbilityBinder
                 ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
-                    decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked).ConfigureAwait(false);
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, ctrl, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
                 }
                 else
                 {
@@ -1330,9 +1329,10 @@ public static class LandActivatedAbilityBinder
                 var ctrl = land.Controller ?? controller;
                 var agent = ctx.AgentFor(ctrl);
                 var animate = agent == null
-                    || await agent.ChooseOptionalAsync(
+                    || await Majik.Core.Decisions.EffectQuestions.MayAsync(
+                        agent, ctrl, ctx.Game,
                         $"Have {land.Name} become a {basePower}/{baseToughness} {subtype} creature until end of turn?",
-                        BotIntent.Buff, land.Name).ConfigureAwait(false);
+                        BotIntent.Buff, land.Name, ctx.Ct).ConfigureAwait(false);
                 if (!animate) return;
 
                 // CR 613.1c — additive Creature + Elemental on top of the printed

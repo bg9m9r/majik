@@ -96,22 +96,8 @@ public static class RevealAndChoose
         if (agent != null)
         {
             // PLAN 01 (Slice D) — genuinely prompt off the live context.
-            picked = await agent.ChooseFromRevealedAsync(
-                ctx: ctx.Game,
-                revealed: revealed,
-                eligible: eligible,
-                optional: optional,
-                label: label,
-                ct: ctx.Ct).ConfigureAwait(false);
-
-            // Defensive: if the agent returns a card that isn't in the
-            // eligible set, fall back to declining. (RemoteAgent already
-            // coerces out-of-set picks to null + warns; this guard
-            // protects against custom IPlayerAgent implementations.)
-            if (picked != null && !eligible.Contains(picked))
-            {
-                picked = null;
-            }
+            picked = await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
+                agent, caster, ctx.Game, revealed, eligible, optional, label, ctx.Ct).ConfigureAwait(false);
         }
         else
         {
@@ -210,9 +196,9 @@ public static class RevealAndChoose
         if (eligible.Count == 0) return null;
         // A context with no controller (a legacy direct call) asks its own agent.
         if ((chooser is null ? ctx.Agent : ctx.AgentFor(chooser)) is not { } agent) return eligible[0];
-        var pick = await agent.ChooseFromRevealedAsync(ctx.Game, revealed, eligible, optional, label, ctx.Ct)
+        return await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
+                agent, (chooser ?? ctx.Controller ?? eligible[0].Owner)!, ctx.Game, revealed, eligible, optional,
+                label, ctx.Ct)
             .ConfigureAwait(false);
-        if (pick != null && eligible.Contains(pick)) return pick;
-        return optional ? null : eligible[0];
     }
 }
