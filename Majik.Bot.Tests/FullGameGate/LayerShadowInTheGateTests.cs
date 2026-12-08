@@ -31,7 +31,7 @@ public sealed class LayerShadowInTheGateTests
         var problems = FullGameGateRunner.LayerShadowProblems([result]);
 
         problems.Should().Contain(p => p.StartsWith("LayerShadow|(no effect)|name:", StringComparison.Ordinal));
-        GateAllowListPolicy.Judge(problems, [], GateAllowListPolicy.ModeFromEnvironment(), _ => true)
+        GateAllowListPolicy.Judge(problems, [], _ => true)
             .Failures.Should().NotBeEmpty("the gate gives its policy these as new failures");
     }
 

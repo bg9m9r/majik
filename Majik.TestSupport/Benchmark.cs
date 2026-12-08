@@ -1,0 +1,37 @@
+using System.Diagnostics;
+
+namespace Majik.TestSupport;
+
+/// <summary>
+/// #5136 — a performance check that cannot fail a normal run: the work and its
+/// assertions always happen, and the time limit holds only when
+/// <c>MAJIK_BENCHMARKS=1</c> (filter <c>Category=Benchmark</c>). A loaded
+/// runner says nothing about the code, so no test of the suite asserts how long
+/// something took.
+/// </summary>
+public static class Benchmark
+{
+    public const string Variable = "MAJIK_BENCHMARKS";
+
+    public static bool Enabled => Environment.GetEnvironmentVariable(Variable) == "1";
+
+    /// <summary>Run <paramref name="work"/> once; when benchmarks are on, run
+    /// it three times and fail unless the best run is under
+    /// <paramref name="limit"/>.</summary>
+    public static void Within(TimeSpan limit, Action work)
+    {
+        var best = TimeSpan.MaxValue;
+        for (var run = 0; run < (Enabled ? 3 : 1); run++)
+        {
+            var watch = Stopwatch.StartNew();
+            work();
+            if (watch.Elapsed < best) best = watch.Elapsed;
+        }
+
+        if (Enabled && best >= limit)
+        {
+            throw new InvalidOperationException(
+                $"Benchmark: the best of three runs took {best.TotalMilliseconds:0} ms; the limit is {limit.TotalMilliseconds:0} ms.");
+        }
+    }
+}

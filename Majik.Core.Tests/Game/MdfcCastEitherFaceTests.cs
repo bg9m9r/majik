@@ -32,9 +32,9 @@ public class MdfcCastEitherFaceTests
 
     private readonly TestGame _game = new();
 
-    private GameContext Ctx(Player self, params Player[] all) =>
-        new(self, all.Length > 0 ? all : new[] { self }, self, 1,
-            StepStateType.PreCombatMain, _game.Services.Stack);
+    private GameContext Ctx(Player self, bool landPlayAvailable = true) =>
+        new(self, new[] { self }, self, 1,
+            StepStateType.PreCombatMain, _game.Services.Stack, landPlayAvailable);
 
     // =====================================================================
     // Card model — the front face carries a castable back-face descriptor
@@ -176,9 +176,9 @@ public class MdfcCastEitherFaceTests
         var backFace = sink.MdfcState!.CastableBackFace!;
 
         var played = await MdfcCastFlow.PlayBackLandFaceAsync(
-            frontCard: sink, backFace: backFace, caster: alice,
+            frontCard: sink, backFace: backFace, game: Ctx(alice),
             zones: zones, replacements: replacements, landDropTracker: tracker,
-            activePlayer: alice, phase: StepStateType.PreCombatMain, stackEmpty: true, resolution: Resolution(alice));
+            resolution: Resolution(alice));
 
         played.Should().BeTrue();
 
@@ -214,8 +214,8 @@ public class MdfcCastEitherFaceTests
         var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         await MdfcCastFlow.PlayBackLandFaceAsync(
-            sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements,
-            landDropTracker: null, alice, StepStateType.PreCombatMain, true, Resolution(alice));
+            sink, sink.MdfcState!.CastableBackFace!, Ctx(alice), zones, replacements,
+            _game.Services.LandDrops, Resolution(alice));
 
         var land = alice.Zones.Battlefield.GetCards().OfType<Land>().Single();
         land.IsTapped.Should().BeFalse("paid 3 life → enters untapped");
@@ -235,8 +235,8 @@ public class MdfcCastEitherFaceTests
         var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         await MdfcCastFlow.PlayBackLandFaceAsync(
-            sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements,
-            landDropTracker: null, alice, StepStateType.PreCombatMain, true, Resolution(alice));
+            sink, sink.MdfcState!.CastableBackFace!, Ctx(alice), zones, replacements,
+            _game.Services.LandDrops, Resolution(alice));
 
         var land = alice.Zones.Battlefield.GetCards().OfType<Land>().Single();
         land.IsTapped.Should().BeTrue("declined → enters tapped");
@@ -252,8 +252,8 @@ public class MdfcCastEitherFaceTests
         var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         await MdfcCastFlow.PlayBackLandFaceAsync(
-            sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements: null,
-            landDropTracker: null, alice, StepStateType.PreCombatMain, true, Resolution(alice));
+            sink, sink.MdfcState!.CastableBackFace!, Ctx(alice), zones, replacements: null,
+            _game.Services.LandDrops, Resolution(alice));
 
         var land = alice.Zones.Battlefield.GetCards().OfType<Land>().Single();
         var mana = land.Abilities.OfType<ManaAbility>().Single();
@@ -271,8 +271,8 @@ public class MdfcCastEitherFaceTests
         var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         var played = await MdfcCastFlow.PlayBackLandFaceAsync(
-            sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements: null,
-            landDropTracker: tracker, alice, StepStateType.PreCombatMain, true, Resolution(alice));
+            sink, sink.MdfcState!.CastableBackFace!, Ctx(alice, landPlayAvailable: false), zones,
+            replacements: null, tracker, Resolution(alice));
 
         played.Should().BeFalse("CR 305.2 — second land drop is illegal");
         alice.Zones.Hand.GetCards().Should().Contain(sink, "front card stays in hand");

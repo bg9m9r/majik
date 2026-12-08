@@ -32,6 +32,9 @@ tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName=
 # Opt-in deck soak (not in CI): 200 seeded games per validated deck; returns at once without the variable
 MAJIK_DECK_SOAK=1 tools/test-slot.sh -- dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"
 
+# Opt-in benchmarks (not in CI): time limits hold only with the variable
+MAJIK_BENCHMARKS=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests -c Release --filter "Category=Benchmark"
+
 dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk-file>
 
 # Tests of the wrapper itself (Windows, about half a minute)
@@ -170,6 +173,8 @@ Several players choosing the same thing ("each player sacrifices", "each opponen
 
 `Majik.Core/Game/Casting/CastPipeline.cs` is the one way a spell is cast: one `ICastStage` per step 601.2a to 601.2i, each passing a `CastProposal` on. A dispatcher hands `SpellCastFlow.CastAsync` the card, the announced costs and a `CastPayment`; it computes no total and asks for no payment itself. The total is locked in at 601.2f, after targets. Everything the player decides about paying is asked in 601.2g before any mana ability is activated, and costs are paid only in 601.2h (`CastPipelineGuardTests`). A stage that changes the game records how to undo it in the `ProposalJournal`; any refusal reverses the journal and publishes `CastReversedEvent`, naming what CR 732.1 does not let it take back (`ProducedMana.Reverse` is the one mana-ability reversal, for casts and activations). A new cost of casting is an `IAdditionalCost` added in 601.2b (`IAddsManaToTotalCost` when it is mana, `IPaysPartOfTotal` when it pays part of the total), never a second payment.
 
+Where a spell may be cast from is judged at 601.2a by `Game/Casting/CastFrom.cs` and nowhere else (CR 601.3, #5142): the caster's own hand, or else a permission (`PlayPermissions.Casts`) or the card's own flashback or escape, at the price it names. An alternative cost is a price, not a permission, so do not rely on its `CanCastFor` for the zone. A new way to cast from outside the hand is added to `PlayPermissions`, which the offer and the judge both read. A cast an effect makes while it resolves is left to that effect; its dispatcher says so with `CastAsync(whileResolving: true)`, never through how it is paid, and `CastPermissionGuardTests` fails on a new one.
+
 ### Activating an ability (CR 602.2, 606; #4605)
 
 `Majik.Core/Game/Activating/ActivationPipeline.cs` is the one way an activated or loyalty ability is activated: stage 602.2a, then 601.2b to 601.2i (CR 602.2b), on the same pipeline, journal and payment stages as casting (`Majik.Core/Game/Proposals/`). The total is locked in at 601.2f, the cost choices and the payment are asked in 601.2g, and costs are paid only in 601.2h; a loyalty cost is one of them. A refusal reverses the journal and publishes `ActivationReversedEvent`, and `PriorityLoop` treats it as it treats a refused cast. An accepted action is dispatched in one place, `PriorityLoop` with the dispatchers `TurnDriver` gives it; the facade has none of its own. A mana ability is not proposed and does not use the stack (CR 605.3). `ActivationPipelineGuardTests` fails on a second path, and the build fails on a `Stack.Push` outside the two commit stages, the trigger drain and `SpellCopier` (#4608).
@@ -177,6 +182,10 @@ Several players choosing the same thing ("each player sacrifices", "each opponen
 ### The offer is the dry run of the stages (CR 117.1; #4604)
 
 Every cast and activation stage has a `DryRun`: whether the step has a legal answer now, asking nobody and leaving the game as it was. `OfferDryRun` runs them in order, and what it refuses is not offered (`PriorityLegalActions`, which a person's client and the bots both read). A rule that can refuse a live step goes in that stage and is asked by both, never in the offer code (`OfferJudgesNothingGuardTests`). A cast an effect offers while it resolves (cascade, suspend) asks `GameContext.WhyNotCastWithoutPayingManaCost` before asking the player. An offered action that is then refused is a bug (`OfferedIsExecutableInvariant`).
+
+### Playing a land (CR 116.2a, 305; #4867)
+
+`Majik.Core/Game/LandPlay.cs` is the one judge and the one commit of a land play: the card is a land, it is the player's own main phase with an empty stack and a land play left, and the card is in their hand or a permission in `PlayPermissions.Lands` covers it where it is. The offer asks it as its dry run, and `PriorityLoop` and the back land face of a modal double-faced card ask it again before anything moves, so a seat that proposes an action the offer never listed is refused. A rule that can refuse a land play goes there; a land is never cast (CR 305.9, the 601.2a stage); `LandPlayGuardTests` fails on a second commit. An effect that puts a land onto the battlefield is not a land play (CR 305.4).
 
 ### Cancelling a cast or activation (CR 601.2, 602.2b, 732.1)
 
@@ -217,6 +226,8 @@ Per-card behaviour lives in the named factories under `Majik.Core/CardData/Facto
 xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.Core.Tests/`. Arrange with `TestGame` (`Majik.TestSupport/`, a real game built by `GameBuilder`): do not construct players or services in a new test. Its `README.md` lists the API and how to rewrite an old arrange step; the folders not migrated yet still use `Majik.Core.Tests/Helpers/`. Rules-engine tests live under `Majik.Core.Tests/Rules/`.
 
 A contained engine fault (`EngineDiagnostics.Report`, the facade's own included) is read with `using var faults = EngineDiagnostics.Collect();`, opened before the game starts: it holds the faults of the calling flow's games only (#5023). The process-wide `EngineDiagnostics.Reported`, `GameFacade.OnEngineDiagnostic` and `GameFacade.OnEventHandlerError` are the host's, and the build fails on them in a test project; for event-handler exceptions set your own game's `facade.EventBus.OnHandlerError`.
+
+No test depends on the wall clock (#5136): wait for the task or signal itself (a bound only a hang reaches may guard it), move a `FakeTimeProvider` where the code takes a `TimeProvider`, and write a performance check as `Benchmark.Within`, which holds its limit only with `MAJIK_BENCHMARKS=1`. `WallClockInTestsGuardTests` fails on a new `Thread.Sleep`, fixed-length `Task.Delay` or `Stopwatch` in a test project; the older ones are in `wall-clock-test-sites.tsv`, which only shrinks.
 
 ## Validation suites
 

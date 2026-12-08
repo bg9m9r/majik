@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
@@ -78,6 +79,14 @@ internal sealed class ProposeTheSpell : ICastStage
     private static string? WhyCantBegin(CastProposal proposal, GameContext ctx, bool stackIsEmpty)
     {
         var (card, caster, alternativeCost) = (proposal.Card, proposal.Caster, proposal.Alternative);
+        // CR 305.9 — a land is played, never cast, whatever else it is and
+        // whatever cost a permission names; casting one would pass by the land
+        // play (#4867).
+        if (CurrentTypes.HasType(card, CardType.Land))
+        {
+            return $"Cannot cast {card.Name}: a land is played, not cast (CR 305.9).";
+        }
+
         // CR 118.6 — an object with no mana cost can't be cast for it.
         if (proposal.WithPriority && alternativeCost is null && card is Card { ManaCost: var printedCost }
             && string.IsNullOrWhiteSpace(printedCost))
@@ -87,23 +96,9 @@ internal sealed class ProposeTheSpell : ICastStage
 
         if (WhyNotAtThisTime(proposal, ctx, stackIsEmpty) is { } timing) return timing;
 
-        // CR 903.8 / 601.3 — from a command zone a player casts only their own
-        // commander; no alternative cost gives that permission.
-        if (card.Zone == ZoneType.Command
-            && !Majik.Core.Rules.PlayPermissions.MayCastFromCommandZone(card, caster))
-        {
-            return $"Cannot cast {card.Name}: only your own commander is cast from the command zone (CR 903.8).";
-        }
-
-        // CR 601.3e — a spell is cast from the library only because a
-        // continuous effect grants it (Mystic Forge, Bolas's Citadel): the
-        // grant is checked also when an alternative cost is supplied, since
-        // the cost grants no zone permission of its own.
-        if (card.Zone == ZoneType.Library
-            && !Majik.Core.Rules.LibraryTopPlayPermissions.MayCastTopCard(caster, card))
-        {
-            return $"Cannot cast {card.Name}: no effect lets you cast it from the top of your library (CR 601.3e).";
-        }
+        // CR 601.3 — whether anything lets this player cast it from where it
+        // is. An alternative cost grants no zone of its own.
+        if (CastFrom.WhyNot(proposal, ctx) is { } from) return from;
 
         // Alternative cost legality check (CR 118.9 — zone restriction etc.).
         if (alternativeCost != null && !alternativeCost.CanCastFor(card, caster))

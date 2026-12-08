@@ -41,13 +41,7 @@ internal sealed class OfferDryRun
     public bool SorceryWindow => ActivationLegality.SorceryWindow(_ctx, _self);
 
     /// <summary>CR 305.1 / 305.2 — why the land can't be played now, or null.</summary>
-    public string? WhyNotPlayLand(ICard land)
-    {
-        if (!SorceryWindow || !_ctx.LandPlayAvailable) return "No land can be played now (CR 305.2).";
-        // #4156 — a modal double-faced card plays its land face; its spell
-        // face is judged as a cast.
-        return CardImplementation.IsLandPlayable(land, out var why) ? null : why;
-    }
+    public string? WhyNotPlayLand(ICard land) => LandPlay.WhyNot(land, _ctx);
 
     /// <summary>CR 117.1b / 602.2 — why the ability can't be activated now, in
     /// the words the offer shows, or null: every activation stage run dry.</summary>
@@ -80,10 +74,7 @@ internal sealed class OfferDryRun
         {
             back = (card as Card)?.MdfcState?.CastableBackFace;
             if (back is null) return $"{card.Name} has no back face to cast (CR 712.3).";
-            if (back.IsLand)
-            {
-                return SorceryWindow && _ctx.LandPlayAvailable ? null : "No land can be played now (CR 305.2).";
-            }
+            if (back.IsLand) return LandPlay.WhyNot(card, _ctx, backFace: true);
         }
 
         // CR 601.3e / 709.3a / 715.3b — judged on the characteristics of the

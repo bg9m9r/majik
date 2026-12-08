@@ -179,30 +179,25 @@ public class CombatDeclarationRulesPropertyTests
         return (attackers, bs);
     }
 
-    /// <summary>#3727 — 20 Lure-style attackers against 20 blockers: the
-    /// maximum, the check and the repair together take under 50 ms (the
-    /// subset search took over a minute), and every blocker must block.</summary>
+    /// <summary>#3727 — 20 Lure-style attackers against 20 blockers: every
+    /// blocker must block. The maximum, the check and the repair together are
+    /// polynomial (the subset search took over a minute); their time is held
+    /// only as a benchmark (#3794).</summary>
     [Fact]
-    public void Blocks_TwentyLureAttackersAgainstTwentyBlockers_AreFast()
+    [Trait("Category", "Benchmark")]
+    public void Blocks_TwentyLureAttackersAgainstTwentyBlockers_EveryBlockerBlocks()
     {
         var (attackers, blockers) = ManyLures(20, menaceLures: 3, blockers: 20);
         var none = new BlockPlan(Array.Empty<BlockerDeclaration>());
-        long best = long.MaxValue;
-        for (var run = 0; run < 3; run++)
+        Majik.TestSupport.Benchmark.Within(TimeSpan.FromMilliseconds(500), () =>
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             var max = CombatDeclarationRules.MaxBlockRequirements(attackers, blockers, null);
             var reason = CombatDeclarationRules.ValidateBlocks(none, attackers, blockers, null);
             var repaired = CombatDeclarationRules.RepairBlocks(none, attackers, blockers, null);
-            sw.Stop();
-            best = Math.Min(best, sw.ElapsedMilliseconds);
             max.Should().Be(20, "each of the 20 blockers can block a Lure-style attacker");
             reason.Should().NotBeNull("blocking nothing obeys none of the 20 requirements");
             CombatDeclarationRules.ValidateBlocks(repaired, attackers, blockers, null).Should().BeNull();
-        }
-        // 500 ms, not 50: a loaded CI runner took 59 ms, while the subset
-        // enumeration this guards against takes seconds.
-        best.Should().BeLessThan(500, "the search no longer enumerates every subset of the attackers");
+        });
     }
 
     /// <summary>#3727 — more than 20 Lure-style attackers: none is ignored.

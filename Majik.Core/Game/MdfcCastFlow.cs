@@ -99,96 +99,60 @@ public static class MdfcCastFlow
     }
 
     /// <summary>
-    /// CR 305 / 712.3 — play the chosen BACK LAND face of an MDFC. The
-    /// front-face card <paramref name="frontCard"/> is removed from the
-    /// caster's hand and a fresh back-face land instance is materialized via
-    /// <see cref="MdfcFace.BuildCard"/>, wired to the live
-    /// <paramref name="replacements"/> bus and moved onto the battlefield
-    /// through <paramref name="zones"/> on the async zone-move path, as an
-    /// ordinary land play is: a prompting entry replacement on the land ("As
-    /// this land enters, you may pay 3 life. If you don't, it enters tapped.",
-    /// CR 614.1c) asks the caster's agent off <paramref name="resolution"/>.
-    /// The land-for-turn is consumed via <paramref name="landDropTracker"/>.
+    /// CR 305 / 712.3 — play the BACK LAND face of an MDFC for
+    /// <paramref name="game"/>'s own player. The play is judged as every land
+    /// play is (<see cref="LandPlay.WhyNot"/>); refused, the front card stays
+    /// where it is and the result is false. Otherwise a back-face land built by
+    /// <see cref="MdfcFace.BuildCard"/> takes the front card's place and is
+    /// played as an ordinary land is: an entry replacement on it ("As this land
+    /// enters, you may pay 3 life. If you don't, it enters tapped.",
+    /// CR 614.1c) asks the player's agent off <paramref name="resolution"/>.
     /// #4710 — the synchronous twin, which could not ask, is gone.
-    ///
-    /// <para>Pre-checks the land-drop legality (CR 305.2) when
-    /// <paramref name="landDropTracker"/> is supplied; if the player has
-    /// already played their land this turn the play is rejected and the front
-    /// card stays in hand (returns false).</para>
     /// </summary>
     public static async ValueTask<bool> PlayBackLandFaceAsync(
         ICard frontCard,
         MdfcFace backFace,
-        Player caster,
+        GameContext game,
         ZoneService zones,
         ReplacementBus? replacements,
-        LandDropTracker? landDropTracker,
-        Player activePlayer,
-        Majik.Core.StateMachine.StepStateType phase,
-        bool stackEmpty,
+        LandDropTracker landDropTracker,
         ResolutionContext resolution,
         ContinuousEffectsService? effects = null)
     {
-        ArgumentNullException.ThrowIfNull(resolution);
-        ArgumentNullException.ThrowIfNull(zones);
-        var land = PrepareBackLand(frontCard, backFace, caster, replacements,
-            landDropTracker, activePlayer, phase, stackEmpty, effects);
-        if (land is null) return false;
-        var checkpoint = CastCheckpoint.Of(frontCard);
-        checkpoint.StandIn((Card)land);
-        try
-        {
-            await zones.MoveCardToAsync(land, ZoneType.Battlefield, resolution, controller: caster)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            checkpoint.Reverse();
-        }
-        landDropTracker?.RecordLandPlayed(caster);
-        return true;
-    }
-
-    /// <summary>Checks the land drop and builds the back-face land; null when
-    /// the land drop is illegal.</summary>
-    private static ICard? PrepareBackLand(
-        ICard frontCard,
-        MdfcFace backFace,
-        Player caster,
-        ReplacementBus? replacements,
-        LandDropTracker? landDropTracker,
-        Player activePlayer,
-        Majik.Core.StateMachine.StepStateType phase,
-        bool stackEmpty,
-        ContinuousEffectsService? effects)
-    {
         ArgumentNullException.ThrowIfNull(frontCard);
         ArgumentNullException.ThrowIfNull(backFace);
-        ArgumentNullException.ThrowIfNull(caster);
+        ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(zones);
+        ArgumentNullException.ThrowIfNull(landDropTracker);
+        ArgumentNullException.ThrowIfNull(resolution);
         if (!backFace.IsLand)
         {
             throw new InvalidOperationException(
                 $"MDFC face '{backFace.Name}' is not a land face; use the spell-cast path.");
         }
 
-        // CR 305.2 — land-drop legality. When a tracker is supplied, gate on
-        // it; without one (shape tests) skip the gate (PriorityLoop applies
-        // the same null-tracker fallback for ordinary land plays).
-        if (landDropTracker != null
-            && !landDropTracker.CanPlayLand(caster, activePlayer, phase, stackEmpty, out _))
-        {
-            return null;
-        }
+        if (LandPlay.WhyNot(frontCard, game, backFace: true) is not null) return false;
 
         // Build the live back-face land instance, wiring its ETB replacement.
-        var land = backFace.BuildCard(caster, replacements);
-        land.SetOwner(caster);
+        var player = game.Self;
+        var land = backFace.BuildCard(player, replacements);
+        land.SetOwner(player);
         if (land is Permanent perm && effects != null)
         {
             perm.ActiveEffects = effects;
         }
 
-        return land;
+        var checkpoint = CastCheckpoint.Of(frontCard);
+        checkpoint.StandIn((Card)land);
+        try
+        {
+            await LandPlay.CommitAsync(land, player, zones, landDropTracker, resolution).ConfigureAwait(false);
+        }
+        finally
+        {
+            checkpoint.Reverse();
+        }
+        return true;
     }
 }
 
