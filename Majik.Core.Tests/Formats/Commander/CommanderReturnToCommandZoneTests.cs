@@ -310,6 +310,24 @@ public class CommanderReturnToCommandZoneTests
         game.Script(game.Alice).YesNoAsked.Should().BeEmpty();
     }
 
+    /// <summary>CR 732.1 — a cast that can't be completed is reversed: the
+    /// card is back in the hand as if the cast had not begun. That is no event,
+    /// so no replacement effect applies to it (CR 614.1) and its owner is not
+    /// asked (CR 903.9b).</summary>
+    [Fact]
+    public async Task ACommanderCastFromTheHand_ThatIsReversed_IsBackInTheHand_AndNobodyIsAsked()
+    {
+        using var game = Table();
+        var isamaru = game.CommandersOf(game.Alice)[0];
+        game.Place(game.Alice, isamaru, ZoneType.Hand);
+
+        (await game.CastAsync(game.Alice, isamaru)).Should().BeFalse("there is no mana to pay {W} with");
+
+        isamaru.Zone.Should().Be(ZoneType.Hand);
+        game.Alice.Zones.Hand.GetCards().Should().Contain(isamaru);
+        game.Script(game.Alice).YesNoAsked.Should().BeEmpty("a reversed cast is not a move to the hand");
+    }
+
     [Fact]
     public async Task ACommanderDrawnFromTheLibrary_MayGoToTheCommandZoneInstead_AndIsThenNotDrawn()
     {

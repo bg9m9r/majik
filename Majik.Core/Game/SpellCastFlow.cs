@@ -279,7 +279,7 @@ public sealed class SpellCastFlow
             _stack.EndCast(card);
             if (card.Zone == ZoneType.Stack)
             {
-                _zoneService.MoveCard(card, ZoneType.Stack, sourceZoneAtCast, controller: caster);
+                _zoneService.PutBackReversed(card, ZoneType.Stack, sourceZoneAtCast, controller: caster);
             }
             checkpoint.Reverse();
             throw;

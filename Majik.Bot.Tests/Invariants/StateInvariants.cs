@@ -119,6 +119,34 @@ public sealed class CommanderInvariant : IInvariant
 }
 
 /// <summary>
+/// CR 704.6d / 903.9a — when a player has priority, no commander is in a
+/// graveyard or in exile without its owner having been asked: each one there is
+/// the object its owner left there. A commander whose owner has left the game
+/// is nobody's to move.
+/// </summary>
+public sealed class CommanderLeftBehindInvariant : IInvariant
+{
+    public string Rule => "704.6d";
+    public string Description => "A commander is in a graveyard or in exile only if its owner left it there";
+    public CheckPoint When => CheckPoint.Priority;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        if (game.Commanders is not { } state) return findings;
+        foreach (var (_, zone, card) in game.CardsInZones())
+        {
+            if (zone is not (ZoneType.Graveyard or ZoneType.Exile)) continue;
+            if (!state.IsCommander(card) || card.Owner is not { HasLost: false }) continue;
+            if (!state.OwnerLeftItThere(card))
+                findings.Add(new("commander-owner-not-asked", $"{card.InstanceId}",
+                    $"{card.Name} is in {zone} and its owner was not asked about it"));
+        }
+        return findings;
+    }
+}
+
+/// <summary>
 /// CR 704.3 / 704.5 — when a player has priority no state-based action is
 /// pending. The conditions are restated here from the rules on purpose, so the
 /// check does not agree with the engine by construction.
