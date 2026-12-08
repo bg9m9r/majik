@@ -81,6 +81,12 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
             }
         }
 
+        // The cards are put in the hand and the graveyard: an ability that
+        // works only from somewhere else would pass here without being offered.
+        declared.Where(d => !ActivationZone.WorksFrom(d.Ability, ZoneType.Hand) && !ActivationZone.WorksFrom(d.Ability, ZoneType.Graveyard))
+            .Select(d => $"{d.Card.Name}: {ActivationZone.Of(d.Ability)}")
+            .Should().BeEmpty("a new activation zone needs the offer to look there, and this guard to place cards there");
+
         var main = new HashSet<(Guid, Guid)>();
         var blocks = new HashSet<(Guid, Guid)>();
         var read = new List<StepStateType>();

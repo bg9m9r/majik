@@ -37,6 +37,16 @@ public static class ActivationLegality
     {
         ArgumentNullException.ThrowIfNull(ability);
         ArgumentNullException.ThrowIfNull(player);
-        return Validator.ValidateAction(new ActivateAbilityAction(ability, player, SorceryWindow(ctx, player)));
+        var verdict = Validator.ValidateAction(new ActivateAbilityAction(ability, player, SorceryWindow(ctx, player)));
+        // CR 602.5b — an "activate only if" condition that reads the game (the
+        // step, what happened this turn) is judged here too: the validator has
+        // no context for it.
+        if (verdict.IsValid && ability is ActivatedAbility gated && !gated.CanActivateNow(ctx))
+        {
+            return ValidationResult.Invalid(
+                $"{(ability.Source as Cards.ICard)?.Name ?? "That"}'s ability: activate only if its condition is met",
+                new RuleViolation("602.5b", "activate-only-if-condition"));
+        }
+        return verdict;
     }
 }

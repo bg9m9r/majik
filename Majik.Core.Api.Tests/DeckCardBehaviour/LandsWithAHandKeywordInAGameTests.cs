@@ -225,7 +225,9 @@ public sealed class LandsWithAHandKeywordInAGameTests
             alice.Zones.Hand.GetCards().Should().BeEmpty();
         }
 
-        using (var game = new TestGame(alice: new(Deck: [others[0], "Wastes", others[1], "Grizzly Bears"])))
+        // Nor a land that has the types and is not basic: between them the two
+        // Triomes have all five.
+        using (var game = new TestGame(alice: new(Deck: [others[0], "Wastes", others[1], "Grizzly Bears", "Indatha Triome", "Ketria Triome"])))
         {
             var alice = game.Alice;
             var land = (Permanent)game.Place(alice, name);
@@ -236,7 +238,7 @@ public sealed class LandsWithAHandKeywordInAGameTests
 
             land.Zone.Should().Be(ZoneType.Graveyard);
             alice.Zones.Battlefield.GetCards().Should().BeEmpty($"no card in the library is a basic {printed.Replace(",", ", ")} card");
-            alice.Zones.Library.GetCards().Should().HaveCount(4);
+            alice.Zones.Library.GetCards().Should().HaveCount(6);
         }
     }
 
