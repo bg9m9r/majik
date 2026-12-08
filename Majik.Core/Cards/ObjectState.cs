@@ -34,6 +34,11 @@ internal sealed class ObjectState
     /// <summary>CR 614.12 — what was chosen as it entered the battlefield.</summary>
     public ChoiceSlots? Choices;
 
+    /// <summary>CR 602.5b — the turn each "activate only once each turn"
+    /// ability of the object was last activated, by the ability's printed
+    /// line. A new object has activated nothing (CR 400.7).</summary>
+    public Dictionary<string, int>? Activations;
+
     /// <summary>
     /// CR 400.7 — the object a zone change from <paramref name="from"/> to
     /// <paramref name="to"/> makes has no memory of <paramref name="old"/>
@@ -116,6 +121,7 @@ internal sealed class ObjectState
         Permissions = Permissions?.Copy(),
         Exile = Exile?.Copy(),
         Choices = Choices?.Copy(),
+        Activations = Activations is null ? null : new(Activations),
     };
 }
 

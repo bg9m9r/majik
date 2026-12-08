@@ -17,6 +17,7 @@ internal sealed class BecomeActivated : IActivationStage
         var onStack = proposal.What.ToStackObject(proposal);
         context.Stack.Push(onStack);
         context.Activated = true;
+        proposal.What.CountUse(context.Game);
         proposal.What.Activated(proposal, onStack, context.Events);
         return Task.FromResult(proposal);
     }

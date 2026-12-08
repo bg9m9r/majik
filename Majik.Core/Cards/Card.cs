@@ -34,6 +34,15 @@ public partial class Card : ICard
     /// written.</summary>
     internal ChoiceSlots ChoicesToWrite => CurrentObject.Choices ??= new ChoiceSlots();
 
+    /// <summary>CR 602.5b — this object's ability printed as
+    /// <paramref name="ability"/> was activated on turn
+    /// <paramref name="turn"/>.</summary>
+    internal bool WasActivatedOnTurn(string ability, int turn) =>
+        _object?.Activations is { } on && on.TryGetValue(ability, out var last) && last == turn;
+
+    internal void NoteActivatedOnTurn(string ability, int turn) =>
+        (CurrentObject.Activations ??= new())[ability] = turn;
+
     /// <summary>CR 122.1 — this card is in exile with a void counter on it
     /// (Dauthi Voidwalker).</summary>
     internal bool HasVoidCounter => _object?.Exile?.VoidCounter ?? false;

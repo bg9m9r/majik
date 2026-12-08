@@ -22,7 +22,7 @@ public static class ActivationZone
         if (ability is ActivatedAbility { ActivatedFrom: { } printed }) return printed;
         foreach (var cost in ability.Costs)
         {
-            if (cost is DiscardSelfCost) return ZoneType.Hand;
+            if (cost is DiscardSelfCost or RevealSelfFromHandCost) return ZoneType.Hand;
             if (cost is ExileSelfFromGraveyardCost) return ZoneType.Graveyard;
         }
         return ZoneType.Battlefield;

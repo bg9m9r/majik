@@ -1,0 +1,4 @@
+card	line	proved by	text
+Skinbrand Goblin	hash	08ade3c8a50edff1	
+Skinbrand Goblin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Goblin Warrior 2/1
+Skinbrand Goblin	1	family:zone-ability(hand;{R};Discard this card)	Bloodrush — {R}, Discard this card: Target attacking creature gets +2/+1 until end of turn.

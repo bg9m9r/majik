@@ -38,7 +38,7 @@ internal static class CreatureGrantPhrase
     /// these templates.
     /// </summary>
     internal const string KeywordAlt =
-        @"flying|trample|first\s+strike|double\s+strike|deathtouch|lifelink|vigilance|haste|reach|menace|indestructible|hexproof|shroud|fear|intimidate|wither|infect";
+        @"flying|trample|first\s+strike|double\s+strike|deathtouch|lifelink|vigilance|haste|reach|menace|indestructible|hexproof|shroud|shadow|fear|intimidate|wither|infect";
 
     private static readonly Regex OneKeyword = new(
         @"^(?:" + KeywordAlt + @")$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -81,8 +81,11 @@ internal static class CreatureGrantPhrase
     /// (<see cref="Who"/>), if any, to <paramref name="params"/>.</summary>
     internal static void AddTarget(Match m, Dictionary<string, string> @params)
     {
+        var attacking = m.Groups["attacking"].Success ? "attacking " : "";
         if (m.Groups["who"].Success)
-            @params[TargetParam] = "target creature " + NormaliseWho(m.Groups["who"].Value);
+            @params[TargetParam] = $"target {attacking}creature {NormaliseWho(m.Groups["who"].Value)}";
+        else if (attacking.Length > 0)
+            @params[TargetParam] = "target attacking creature";
     }
 
     /// <summary>The target phrase the parameters carry ("target creature" when none).</summary>

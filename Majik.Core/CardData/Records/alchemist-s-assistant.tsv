@@ -1,0 +1,5 @@
+card	line	proved by	text
+Alchemist's Assistant	hash	7e9214dfb8c4d1bc	
+Alchemist's Assistant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Monkey 2/1
+Alchemist's Assistant	1	family:combat-keyword(lifelink)	Lifelink
+Alchemist's Assistant	2	family:zone-ability(graveyard;{1}{B};Exile this card from your graveyard)	Renew — {1}{B}, Exile this card from your graveyard: Put a lifelink counter on target creature. Activate only as a sorcery.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wasteland Viper	hash	c4693dd43a625833	
+Wasteland Viper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Snake 1/2
+Wasteland Viper	1	family:combat-keyword(deathtouch)	Deathtouch
+Wasteland Viper	2	family:zone-ability(hand;{G};Discard this card)	Bloodrush — {G}, Discard this card: Target attacking creature gets +1/+2 and gains deathtouch until end of turn.
