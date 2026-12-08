@@ -342,6 +342,9 @@ internal static class LegacyBoard
     /// <summary>The objects a legacy effect says it applies to, asked of the effect itself.</summary>
     private sealed record AffectedByLegacyEffect(ContinuousEffect Effect, IReadOnlyList<Captured> Candidates) : ViewSelector
     {
+        /// <summary>It asks the live game, never the view.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
         public override IReadOnlyList<ObjectRef> Select(EffectScope scope)
         {
             List<ObjectRef>? affected = null;
@@ -360,5 +363,8 @@ internal static class LegacyBoard
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>
             CharacteristicContext.For(Bearer, Layers) is { } context ? Value(context) : 0;
+
+        /// <summary>It asks the live game, never the view.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 }

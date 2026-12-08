@@ -281,8 +281,9 @@ public sealed class DependencyPositionsTests
     }
 
     /// <summary>Two anthems, a lord and a pump do not depend on one another: none changes
-    /// which objects another applies to or by how much. The engine tries nothing on a board
-    /// where no effect reads what another changes, beyond the one look per pair.</summary>
+    /// which objects another applies to or by how much. The engine tries nothing where no
+    /// effect reads what another's layer lets it change: power and toughness are not what makes
+    /// a permanent a "creature you control".</summary>
     [Fact]
     public void EffectsThatDoNotReadWhatTheOthersChange_AreAppliedInTimestampOrder()
     {
@@ -297,6 +298,8 @@ public sealed class DependencyPositionsTests
 
         view[drowner].PowerToughness().Should().Be((7, 6));
         work.Dependencies.Should().Be(0);
+        work.Pairs.Should().BeGreaterThan(0);
+        work.TrialApplications.Should().Be(0);
     }
 
     // ---- The cost ----
@@ -311,17 +314,17 @@ public sealed class DependencyPositionsTests
     public void IndependentEffectsOfOneSublayer_CostAtMostOneTrialPerPair(int effects)
     {
         var b = new LayerBoard();
-        // Each asks which permanents are creatures in layer 4, so each must be tried against
-        // the others; none changes the answer.
+        // Each asks which permanents are Bears and changes subtypes, so each must be tried
+        // against the others; none changes the answer.
         for (var i = 0; i < effects; i++)
-            b.Add(b.Alice, Named($"Creatures Are Type {i}", Creatures, IsAlsoA((CardSubtype)(i + 1))));
+            b.Add(b.Alice, Named($"Bears Are Type {i}", ObjectFilter.Is(CardSubtype.Bear), IsAlsoA((CardSubtype)(i + 1))));
         var bears = b.Add(b.Alice, GrizzlyBears);
 
         var view = LayerEngine.Compute(b.State, b.Effects, out var work);
 
         view[bears].Subtypes.Count.Should().BeGreaterThan(1);
         work.Dependencies.Should().Be(0);
-        work.TrialApplications.Should().BeLessThanOrEqualTo(effects * (effects - 1) / 2);
+        work.TrialApplications.Should().BeInRange(effects - 1, effects * (effects - 1) / 2);
     }
 
     /// <summary>One effect alone in its sublayer is tried against nothing.</summary>

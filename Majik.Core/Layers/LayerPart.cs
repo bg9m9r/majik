@@ -54,10 +54,23 @@ public abstract record LayerPart
     /// <summary>The affected object's characteristics with this part applied.</summary>
     internal abstract ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context);
 
+    /// <summary>The characteristics the part's layer lets it change (CR 613.1, 613.4):
+    /// <see cref="Apply"/> leaves every other one as it was. The engine uses it to know that a
+    /// part of the same sublayer which reads none of them does not depend on this one
+    /// (CR 613.8a) without trying.</summary>
+    internal abstract CharacteristicSet Changes { get; }
+
+    /// <summary>The characteristics <see cref="Apply"/> reads from the rows of the view
+    /// (<see cref="PartContext.Scope"/>), the row it changes aside: what a formula counts.
+    /// None for a part that is the same whatever the board.</summary>
+    internal virtual CharacteristicSet Reads => CharacteristicSet.None;
+
     /// <summary>Layer 1a (CR 613.2a) — the object becomes a copy.</summary>
     public sealed record Copy(CopySpec Spec) : LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.Copy;
+
+        internal override CharacteristicSet Changes => CharacteristicSet.All & ~CharacteristicSet.Controller;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context)
         {
@@ -77,6 +90,8 @@ public abstract record LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.Control;
 
+        internal override CharacteristicSet Changes => CharacteristicSet.Controller;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             row with { Controller = NewController.Resolve(context.Scope) };
     }
@@ -85,6 +100,10 @@ public abstract record LayerPart
     public sealed record Text(TextChange Change) : LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.Text;
+
+        internal override CharacteristicSet Changes => Change.Changes;
+
+        internal override CharacteristicSet Reads => Change.Reads;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Change.Apply(row, context);
@@ -95,6 +114,8 @@ public abstract record LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.Type;
 
+        internal override CharacteristicSet Changes => Change.Changes;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Change.Apply(row);
     }
@@ -104,6 +125,8 @@ public abstract record LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.Color;
 
+        internal override CharacteristicSet Changes => CharacteristicSet.Colors;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Change.Apply(row);
     }
@@ -112,6 +135,8 @@ public abstract record LayerPart
     public sealed record Abilities(AbilityChange Change) : LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.Abilities;
+
+        internal override CharacteristicSet Changes => CharacteristicSet.Abilities;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Change.Apply(row, context);
@@ -123,6 +148,10 @@ public abstract record LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.PtCda;
 
+        internal override CharacteristicSet Changes => CharacteristicSet.Power | CharacteristicSet.Toughness;
+
+        internal override CharacteristicSet Reads => Formula.Reads;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Formula.Set(row, context);
     }
@@ -131,6 +160,10 @@ public abstract record LayerPart
     public sealed record PtSet(PtFormula Formula) : LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.PtSet;
+
+        internal override CharacteristicSet Changes => CharacteristicSet.Power | CharacteristicSet.Toughness;
+
+        internal override CharacteristicSet Reads => Formula.Reads;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Formula.Set(row, context);
@@ -142,6 +175,10 @@ public abstract record LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.PtModify;
 
+        internal override CharacteristicSet Changes => CharacteristicSet.Power | CharacteristicSet.Toughness;
+
+        internal override CharacteristicSet Reads => Delta.Reads;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Delta.Add(row, context);
     }
@@ -150,6 +187,8 @@ public abstract record LayerPart
     public sealed record PtSwitch : LayerPart
     {
         internal override Sublayer Sublayer => Sublayer.PtSwitch;
+
+        internal override CharacteristicSet Changes => CharacteristicSet.Power | CharacteristicSet.Toughness;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             row with { Power = row.Toughness ?? 0, Toughness = row.Power ?? 0 };
@@ -178,6 +217,9 @@ public abstract record LayerPart
         public string EffectClass { get; }
 
         internal override Sublayer Sublayer => _sublayer;
+
+        /// <summary>A legacy class may rewrite anything. It reads the live game, not the view.</summary>
+        internal override CharacteristicSet Changes => CharacteristicSet.All;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             _rewrite(row, context.Affected);
@@ -235,6 +277,12 @@ public abstract record TextChange
 
     internal abstract ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context);
 
+    /// <summary>What the change can alter (<see cref="LayerPart.Changes"/>).</summary>
+    internal abstract CharacteristicSet Changes { get; }
+
+    /// <summary>What the change reads from the rest of the view (<see cref="LayerPart.Reads"/>).</summary>
+    internal abstract CharacteristicSet Reads { get; }
+
     /// <summary>The escape hatch: a static function of the characteristics. Counted; it only falls.</summary>
     public static TextChange Custom(Func<ObjectCharacteristics, EffectScope, ObjectCharacteristics> rewrite) =>
         new CustomText(StaticFunction.Require(rewrite, nameof(rewrite)));
@@ -243,6 +291,11 @@ public abstract record TextChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Rewrite(row, context.Scope);
+
+        /// <summary>A function may read and change anything.</summary>
+        internal override CharacteristicSet Changes => CharacteristicSet.All;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.All;
     }
 }
 
@@ -252,6 +305,16 @@ public abstract record TypeChange
     private protected TypeChange() { }
 
     internal abstract ObjectCharacteristics Apply(ObjectCharacteristics row);
+
+    /// <summary>What the change can alter (<see cref="LayerPart.Changes"/>).</summary>
+    internal abstract CharacteristicSet Changes { get; }
+
+    /// <summary>The parts of the type line a change names: "is also an Elf" changes no card type.</summary>
+    private static CharacteristicSet Named(
+        ImmutableArray<CardType> types, ImmutableArray<CardSubtype> subtypes, ImmutableArray<CardSupertype> supertypes) =>
+        (types.IsEmpty ? CharacteristicSet.None : CharacteristicSet.Types)
+        | (subtypes.IsEmpty ? CharacteristicSet.None : CharacteristicSet.Subtypes)
+        | (supertypes.IsEmpty ? CharacteristicSet.None : CharacteristicSet.Supertypes);
 
     /// <summary>"… in addition to its other types" (CR 205.1b): the object gains
     /// these and keeps what it has.</summary>
@@ -290,6 +353,8 @@ public abstract record TypeChange
             Subtypes = row.Subtypes.Union(Subtypes),
             Supertypes = row.Supertypes.Union(Supertypes),
         };
+
+        internal override CharacteristicSet Changes => Named(Types, Subtypes, Supertypes);
     }
 
     private sealed record RemoveTypes(
@@ -301,6 +366,8 @@ public abstract record TypeChange
             Subtypes = row.Subtypes.Except(Subtypes),
             Supertypes = row.Supertypes.Except(Supertypes),
         };
+
+        internal override CharacteristicSet Changes => Named(Types, Subtypes, Supertypes);
     }
 
     private sealed record SetLandSubtypes(ImmutableArray<CardSubtype> LandTypes) : TypeChange
@@ -310,6 +377,9 @@ public abstract record TypeChange
             Subtypes = row.Subtypes.Except(LandSubtypes.All).Union(LandTypes),
             Abilities = row.Abilities.RemoveAll(static a => !a.IsGranted),
         };
+
+        /// <summary>CR 305.7: the old land types go, and the abilities with them.</summary>
+        internal override CharacteristicSet Changes => CharacteristicSet.Subtypes | CharacteristicSet.Abilities;
     }
 }
 

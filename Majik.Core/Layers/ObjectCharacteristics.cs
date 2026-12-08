@@ -6,6 +6,35 @@ using Majik.Core.ValueObjects;
 namespace Majik.Core.Layers;
 
 /// <summary>
+/// The members of <see cref="ObjectCharacteristics"/>, as a set. A selector,
+/// a filter and a formula say which of them they read from the rows of the
+/// view (<see cref="Targeting.Selector.Reads"/>), and a layer part says which
+/// its layer lets it change (<see cref="LayerPart.Changes"/>; CR 613.1,
+/// 613.4). <see cref="LayerEngine"/> tries one part before another
+/// (CR 613.8a) only where the two meet: a part that changes power and
+/// toughness cannot change which permanents are "creatures you control".
+/// <para>This is not a declared dependency: nothing here names another
+/// effect. What is read and what is changed are facts about one selector or
+/// one layer; whether an effect depends on another is still found by trying.</para>
+/// </summary>
+[Flags]
+internal enum CharacteristicSet
+{
+    None = 0,
+    Name = 1 << 0,
+    ManaCost = 1 << 1,
+    Colors = 1 << 2,
+    Types = 1 << 3,
+    Subtypes = 1 << 4,
+    Supertypes = 1 << 5,
+    Abilities = 1 << 6,
+    Power = 1 << 7,
+    Toughness = 1 << 8,
+    Controller = 1 << 9,
+    All = Name | ManaCost | Colors | Types | Subtypes | Supertypes | Abilities | Power | Toughness | Controller,
+}
+
+/// <summary>
 /// CR 109.3, 613 — the characteristics of one object, and its controller: what
 /// a <see cref="BoardObject"/> starts from (its copiable values, CR 707.2) and
 /// what a <see cref="CharacteristicsView"/> answers after every layer.

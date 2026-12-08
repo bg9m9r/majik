@@ -17,8 +17,9 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// answers one pair, so the same number bounds the trial applications.
 ///
 /// <para>Today almost no pair needs a trial: the legacy adapter's parts read no
-/// row of the view, so nothing another part does can change them. As steps 6.6
-/// to 6.9 port effect classes to data, more of the pairs asked will be tried;
+/// row of the view, so nothing another part does can change them, and a part is
+/// not tried where its layer cannot change what the other reads (two anthems).
+/// As steps 6.6 to 6.9 port effect classes to data, more of the pairs asked will be tried;
 /// the ceiling is on the pairs so that a port does not have to move it. It is a
 /// guard against a change that makes the engine ask far more (the order worked
 /// out from every pair instead of from the first part that waits for none),

@@ -106,6 +106,11 @@ public static class LayerEngine
         public bool CharacteristicDefining { get; } = characteristicDefining;
         public LayerPart Part => Def.Parts[PartIndex];
 
+        /// <summary>What the effect's selector reads from the rows of the view; all of them
+        /// for a selector that does not say.</summary>
+        public CharacteristicSet SelectorReads { get; } =
+            def.Affects is ViewSelector inView ? inView.Reads : CharacteristicSet.All;
+
         /// <summary>The fixed order of the board, for equal stamps.</summary>
         public long Tiebreak;
 
@@ -293,41 +298,53 @@ public static class LayerEngine
         /// that does the same thing to an object <paramref name="b"/> has changed
         /// ("loses all abilities" after a grant) does not depend on
         /// <paramref name="b"/>, though the outcome differs.</para>
-        /// <para>The trial is skipped where it cannot change the answer: what
-        /// <paramref name="a"/> was worked out from read no row another part
-        /// could change, and its "you" stays.</para>
+        /// <para>The trial is skipped where it cannot change the answer. What
+        /// <paramref name="b"/>'s layer lets it change (<see cref="LayerPart.Changes"/>;
+        /// CR 613.1, 613.4) is nothing <paramref name="a"/> reads: a part that
+        /// changes power and toughness cannot change which permanents are
+        /// "creatures you control", so two anthems are never tried on each other.
+        /// Or what <paramref name="a"/> was worked out from read no row at all,
+        /// and its "you" stays.</para>
         /// </summary>
         private bool DependsOn(Candidate a, Candidate b)
         {
             // Two parts of one effect are one effect.
             if (a.CharacteristicDefining != b.CharacteristicDefining || a.Key == b.Key) return false;
             _pairs++;
-            var targetsOfB = TargetsNow(b);
-            if (targetsOfB.Length == 0) return false;
-
+            var changes = b.Part.Changes;
             var started = _started.ContainsKey(a.Key);
-            var tried = false;
-            var youChanges = false;
             // A static ability's effect exists while its object has the ability, and its
             // "you" is that object's controller: both are on one row.
             var bearer = a.Key.Created < 0 ? a.Key.Bearer : -1;
-            if (bearer >= 0 && Array.IndexOf(targetsOfB, bearer) >= 0)
+            // CR 613.6: an effect that has started goes on without its ability.
+            var existenceAtStake = bearer >= 0 && !started && a.Key.Ability is not null
+                                   && (changes & CharacteristicSet.Abilities) != 0;
+            var youAtStake = bearer >= 0 && (changes & CharacteristicSet.Controller) != 0;
+            // CR 613.6, 611.2c: a set that is fixed does not change.
+            var setReads = !started && !IsLocked(a.Key) && (a.SelectorReads & changes) != 0;
+            var doingReads = (a.Part.Reads & changes) != 0;
+            if (!existenceAtStake && !youAtStake && !setReads && !doingReads) return false;
+
+            var targetsOfB = TargetsNow(b);
+            if (targetsOfB.Length == 0) return false;
+
+            var tried = false;
+            var youChanges = false;
+            if ((existenceAtStake || youAtStake) && Array.IndexOf(targetsOfB, bearer) >= 0)
             {
                 tried = true;
                 _trials++;
                 var now = _rows[bearer];
                 var then = RowAfter(b, bearer);
-                // CR 613.6: an effect that has started goes on without its ability.
-                if (!started && a.Key.Ability is { } ability && then.Abilities != now.Abilities && !then.Abilities.Contains(ability))
+                if (existenceAtStake && then.Abilities != now.Abilities && !then.Abilities.Contains(a.Key.Ability!))
                     return Found();
                 youChanges = then.Controller != now.Controller;
             }
 
             var targets = TargetsNow(a);
             var results = ResultsNow(a);
-            // CR 613.6, 611.2c: a set that is fixed does not change.
-            var setMayChange = !started && !IsLocked(a.Key) && (a.TargetsReadRows || youChanges);
-            var doingMayChange = a.ResultsReadRows || youChanges;
+            var setMayChange = (setReads && a.TargetsReadRows) || (youChanges && !started && !IsLocked(a.Key));
+            var doingMayChange = (doingReads && a.ResultsReadRows) || youChanges;
             if (!setMayChange && !doingMayChange) return false;
 
             if (!tried) _trials++;
