@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   controller (a player) or a permanent that player controls. Same hook +
 ///   "you or a permanent you control" predicate as
 ///   <see cref="UnsettledMarinerFactory"/>; <see cref="TargetsChosenEvent"/>
-///   is published by both <see cref="Majik.Core.Services.SpellCaster"/> and
+///   is published by both <c>CastPipeline</c> and
 ///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "a spell or
 ///   ability" is covered automatically. On resolution Combustion deals 2
 ///   damage to "that player" — the controller of the targeting spell/ability

@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 /// their original target, so v1 only rewrites the spell's
 /// <see cref="Spell.ChosenTargets"/> bookkeeping (visible to CR 608.2b
 /// legality recheck) without flipping the actual damage / counter /
-/// destroy landing site. A future revision of <see cref="SpellCaster"/>
+/// destroy landing site. A future revision of <c>CastPipeline</c>
 /// + <see cref="StackResolver"/> can promote the v1 stub into real
 /// semantics without touching this factory.
 ///

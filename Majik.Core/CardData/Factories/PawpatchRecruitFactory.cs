@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 /// opponent controls, put a +1/+1 counter on target creature you control other
 /// than that creature." (CR 603.6c / 115.6 / 603.2-3) — wired via
 /// <see cref="TargetsChosenEvent"/>, the engine's existing "becomes the target"
-/// seam (published by both <see cref="Majik.Core.Services.SpellCaster"/> and
+/// seam (published by both <c>CastPipeline</c> and
 /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "a spell or ability"
 /// is covered uniformly — the same attachment point as
 /// <see cref="NaduWingedWisdomFactory"/> / <see cref="HeartfireHeroFactory"/>).
@@ -173,7 +173,7 @@ public static class PawpatchRecruitFactory
             // "an opponent controls" — the targeting spell/ability's controller
             // must NOT be Pawpatch's controller (CR 109.5). Same opponent test
             // as WardEffect.Applies. TargetsChosenEvent is published by both
-            // SpellCaster and ActivationPipeline, so "spell or ability" is
+            // CastPipeline and ActivationPipeline, so "spell or ability" is
             // covered uniformly.
             if (ReferenceEquals(e.StackObject.Controller, rabbit.Controller)) return false;
 

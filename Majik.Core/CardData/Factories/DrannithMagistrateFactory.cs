@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Ambient zone stamping</b>: <see cref="CastSpellAction"/> now
 ///   carries an optional <c>FromZone</c>, but the production
-///   <see cref="Majik.Core.Services.SpellCaster"/> /
+///   <c>CastPipeline</c> /
 ///   <see cref="Majik.Core.Domain.Flows.SpellCastFlow"/> pipeline does
 ///   not yet stamp it for every cast path (cascade exile-and-cast,
 ///   suspend's last-counter cast, foretell, jump-start, etc.). When

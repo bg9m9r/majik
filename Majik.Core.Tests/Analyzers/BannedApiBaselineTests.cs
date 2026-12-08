@@ -102,6 +102,7 @@ public sealed class BannedApiBaselineTests
     [InlineData("BannedApi.GameConstruction.props", "CountedBans.GameConstruction.txt", "BannedApiBaseline.tsv")]
     [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.Payment.props")]
     [InlineData("BannedApi.Payment.props", "CountedBans.Payment.txt", "AdditionalFiles")]
+    [InlineData("BannedApi.Payment.props", "CountedBans.Stack.txt", "AdditionalFiles")]
     [InlineData("BannedApi.Tests.props", "CountedBans.Diagnostics.txt", "BannedApi.GameConstruction.props")]
     [InlineData("BannedApi.PlayerPick.props", "PlayerPickGuard.txt", "AdditionalFiles")]
     [InlineData("BannedApi.Diagnostics.props", "CountedBans.Diagnostics.txt", "Majik.Core.Analyzers.csproj")]
@@ -146,6 +147,7 @@ public sealed class BannedApiBaselineTests
     [InlineData("CountedBans.GameConstruction.txt")]
     [InlineData("CountedBans.Tests.txt")]
     [InlineData("CountedBans.Payment.txt")]
+    [InlineData("CountedBans.Stack.txt")]
     public void EveryBannedSymbol_ResolvesToAMember_AndSaysWhatToUse(string list)
     {
         var compilation = CoreMetadata();
@@ -161,6 +163,11 @@ public sealed class BannedApiBaselineTests
         {
             entries.Where(e => !e.Message.Contains("Payment.")).Select(e => e.Id)
                 .Should().BeEmpty("the message names the one payment path");
+        }
+        else if (list == "CountedBans.Stack.txt")
+        {
+            entries.Where(e => !e.Message.Contains("Pipeline")).Select(e => e.Id)
+                .Should().BeEmpty("the message names the way onto the stack");
         }
         else if (list != "BannedSymbols.txt")
         {
@@ -204,6 +211,32 @@ public sealed class BannedApiBaselineTests
             || (r.Symbol == "IAdditionalCost.Pay(Player)" && r.File.StartsWith("Costs/", StringComparison.Ordinal))));
         open.Where(r => r.Symbol == "new ManaPaymentResolver").Select(r => r.File)
             .Should().Equal("Payments/PaymentContext.cs");
+    }
+
+    /// <summary>#4608 — a spell or ability gets onto the stack as the last
+    /// stage of its proposal (CR 601.2i, 602.2b), a triggered ability from the
+    /// trigger drain (CR 603.3) and a copy from the copier (CR 707.10). Nothing
+    /// else pushes, and no use is baselined.</summary>
+    [Fact]
+    public void TheStackPushBan_IsOpenOnlyToTheCommitStages()
+    {
+        const string push = "Stack.Push(";
+        foreach (var project in new[] { "Majik.Core", "Majik.Core.Api", "Majik.Bot" })
+        {
+            Rows(project, "BannedApiBaseline.tsv")
+                .Where(r => r[0].StartsWith(push, StringComparison.Ordinal))
+                .Select(r => $"{r[0]} in {r[1]}")
+                .Should().BeEmpty("a spell or ability is pushed by its pipeline's last stage, never from elsewhere");
+        }
+
+        Rows("Majik.Core", "BannedApiFunnels.tsv")
+            .Where(r => r[0].StartsWith(push, StringComparison.Ordinal))
+            .Select(r => r[1])
+            .Should().BeEquivalentTo(
+                "Game/Casting/BecomeCast.cs",
+                "Game/Activating/BecomeActivated.cs",
+                "Abilities/TriggerManager.cs",
+                "Services/SpellCopier.cs");
     }
 
     /// <summary>The names a baseline row starts with for each member of

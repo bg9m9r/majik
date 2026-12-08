@@ -313,7 +313,7 @@ public sealed class PermanentStatusInvariant : IInvariant
 public sealed class CombatStateInvariant : IInvariant
 {
     public string Rule => "506.4";
-    public string Description => "Attacking and blocking exist only on battlefield creatures during combat";
+    public string Description => "Attacking and blocking exist only on battlefield creatures during combat, and the combat record resolves";
     public CheckPoint When => CheckPoint.Priority;
 
     public IEnumerable<Finding> Check(InvariantContext game)
@@ -330,7 +330,33 @@ public sealed class CombatStateInvariant : IInvariant
             else if (!p.IsEffectivelyCreature())
                 findings.Add(new("not-a-creature", $"{p.InstanceId}:{game.Turn}", $"{p.Name} is in combat but is not a creature"));
         }
+        if (game.Players.FirstOrDefault()?.Game is { Combat: { } combat } match)
+            Unresolved(match, combat, game.Turn, findings);
         return findings;
+    }
+
+    // The record names creatures, what they attack and players by reference
+    // (CR 400.7). One that has gone answers with its last known information
+    // (CR 608.2h); one that answers nothing was never this game's.
+    private static void Unresolved(Majik.Core.Game.Game match, CombatState combat, int turn, List<Finding> findings)
+    {
+        void Check(ObjectRef reference, string kind)
+        {
+            if (match.CurrentOrLastKnown(reference) is null)
+                findings.Add(new(kind, $"{reference.CardId}:{turn}", $"the combat names {reference}, which is no object of the game"));
+        }
+
+        foreach (var attack in combat.AttackedThisCombat)
+        {
+            Check(attack.Attacker, "unresolved-attacker");
+            // The empty reference is "attacking nothing" (CR 506.4c).
+            if (attack.Target.Permanent is { } attacked && attacked.CardId != Guid.Empty)
+                Check(attacked, "unresolved-attacked-permanent");
+            if (match.Players.All(p => p.Id != attack.Target.DefendingPlayer))
+                findings.Add(new("unresolved-defending-player", $"{attack.Target.DefendingPlayer}:{turn}",
+                    $"the combat names defending player {attack.Target.DefendingPlayer}, who has no seat"));
+        }
+        foreach (var blocker in combat.BlockedThisCombat) Check(blocker, "unresolved-blocker");
     }
 }
 
@@ -353,12 +379,12 @@ public sealed class ManaPoolEmptiesInvariant : IInvariant
     }
 }
 
-/// <summary>CR 106.3 — mana is produced by an object: every unit in a pool
-/// names the object that made it (#4598).</summary>
+/// <summary>CR 106.3, 106.4 — mana is produced by an object and lasts for a
+/// stated time: every unit in a pool names both (#4598, #4608).</summary>
 public sealed class ManaUnitSourceInvariant : IInvariant
 {
     public string Rule => "106.3";
-    public string Description => "Every unit of mana in a pool names the object that made it";
+    public string Description => "Every unit of mana in a pool names the object that made it and how long it lasts";
     public CheckPoint When => CheckPoint.Priority | CheckPoint.StepEnd;
 
     public IEnumerable<Finding> Check(InvariantContext game)
@@ -366,8 +392,11 @@ public sealed class ManaUnitSourceInvariant : IInvariant
         foreach (var p in game.Players)
         {
             var unsourced = p.ManaPool.Units.Count(u => u.Source == default);
-            if (unsourced <= 0) continue;
-            yield return new("mana-without-source", $"{p.Name}:{game.Where}", $"{p.Name} has {unsourced} mana no object made");
+            if (unsourced > 0)
+                yield return new("mana-without-source", $"{p.Name}:{game.Where}", $"{p.Name} has {unsourced} mana no object made");
+            var endless = p.ManaPool.Units.Count(u => !Enum.IsDefined(u.Lasts));
+            if (endless > 0)
+                yield return new("mana-without-duration", $"{p.Name}:{game.Where}", $"{p.Name} has {endless} mana with no duration the game empties");
         }
     }
 }

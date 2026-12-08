@@ -80,7 +80,7 @@ public static class RecklessBushwhackerFactory
     /// CR 702.115 — build the Surge alt-cost ({R}, gated on
     /// <paramref name="turnState"/>.<see cref="TurnState.SpellsCastByPlayer"/>
     /// for the caster). The cast pipeline picks this up via direct
-    /// <c>SpellCaster</c> calls; the cast-flow announce path checks
+    /// <c>CastPipeline</c> calls; the cast-flow announce path checks
     /// <see cref="SurgeAlternativeCost.IsLegalInContext"/> against the
     /// caster before applying the alt-cost.
     /// </summary>
