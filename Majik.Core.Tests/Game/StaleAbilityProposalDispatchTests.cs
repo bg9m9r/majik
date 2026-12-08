@@ -17,7 +17,7 @@ namespace Majik.Core.Tests.Game;
 /// The bot enumerates ActivateAbility proposals against POTENTIAL mana
 /// (floating pool + untapped sources, colour-blind —
 /// LegalActionEnumerator.CanAffordAbility), but TurnDriver's DispatchActivate
-/// pays via AbilityActivator → CostPayment.PayCosts, which draws from the
+/// pays via ActivationPipeline → CostPayment.PayCosts, which draws from the
 /// FLOATING POOL only (ManaCostCost.CanPay → ManaPool.CanPay). A proposal
 /// whose mana was never floated (or whose pool emptied between proposal and
 /// execution) used to reach PayCosts unaffordably; the resulting

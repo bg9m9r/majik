@@ -4,7 +4,6 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Rules;
-using Majik.Core.Services;
 using Xunit;
 using Majik.TestSupport;
 
@@ -74,13 +73,14 @@ public class ActivatedAbilityConditionGateTests
     }
 
     [Fact]
-    public void Activator_ThrowsActivation_WhenGateFalse()
+    public async Task Activation_IsRefused_WhenGateFalse()
     {
-        var stack = _game.Services.Stack;
-        var activator = new AbilityActivator(stack);
         var ab = GatedAbility(() => false);
+        _game.SetTurn(_alice);
 
-        activator.CanActivate(ab, _alice).Should().BeFalse();
+        (await _game.ActivateAsync(_alice, ab)).Should().BeFalse();
+
+        _game.Services.Stack.Count.Should().Be(0);
     }
 
     [Fact]
@@ -140,17 +140,18 @@ public class ActivatedAbilityConditionGateTests
     }
 
     [Fact]
-    public void CtxGate_MirroredOntoStackCopy_ByActivator()
+    public async Task CtxGate_IsJudgedByTheActivation_AndMirroredOntoTheStackObject()
     {
-        var bob = _game.Bob;
-        bob.LoseLife(1);
-        var stack = _game.Services.Stack;
-        var activator = new AbilityActivator(stack);
+        _game.Bob.LoseLife(1);
+        var land = _game.Place(_alice, new Land("L"));
         var ab = new ActivatedAbility(
-            source: new Land("L"),
+            source: land,
             controller: _alice,
             canActivateCheckCtx: g => g.Opponents.Any(o => o.LifeLostThisTurn > 0));
+        _game.SetTurn(_alice);
 
-        activator.CanActivate(ab, _alice, _game.Context()).Should().BeTrue();
+        (await _game.ActivateAsync(_alice, ab)).Should().BeTrue();
+
+        ((ActivatedAbility)_game.Services.Stack.Top!).CanActivateCheckCtx.Should().BeSameAs(ab.CanActivateCheckCtx);
     }
 }

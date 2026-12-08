@@ -139,7 +139,7 @@ public static class DesertFactory
             // seam Hired Claw's "an opponent lost life this turn" rider uses):
             // true iff the live step threaded onto the GameContext is the
             // end-of-combat step. The engine supplies a GameContext at every
-            // activation-legality consult (AbilityActivator.CanActivate on the
+            // activation-legality consult (ActivationPipeline on the
             // live TurnDriver/GameFacade dispatch path, and the bot's
             // LegalActionEnumerator), so the timing restriction now WORKS on the
             // production routed build — it is no longer merely the public

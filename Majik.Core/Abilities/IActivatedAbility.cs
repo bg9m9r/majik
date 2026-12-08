@@ -39,7 +39,7 @@ public interface IActivatedAbility : IStackObject, IAbility
     /// &lt;condition&gt;" gate (if any) is currently satisfied. Always true
     /// for abilities without such a restriction. Re-evaluated against live
     /// game state on each call. The <see cref="Rules.ActionValidator"/> and
-    /// <see cref="Services.AbilityActivator"/> consult this before allowing
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> consult this before allowing
     /// an activation.
     /// </summary>
     bool CanActivateNow();

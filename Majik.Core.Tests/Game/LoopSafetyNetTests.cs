@@ -35,11 +35,11 @@ public class LoopSafetyNetTests
     }
 
     // Each activation puts a fresh ability on the stack.
-    private Task PushAbility(Player p, PriorityAction.ActivateAbility a, GameContext ctx)
+    private Task<bool> PushAbility(Player p, PriorityAction.ActivateAbility a, GameContext ctx)
     {
         _stack.Push(new TriggeredAbility(_source, _alice, Triggers.OnEnterBattlefieldSelf(_source),
             effects: new IEffect[] { new Effect("tick", () => _resolved++) }));
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     private static PriorityAction.ActivateAbility Activate() => new(null!, Array.Empty<object>());

@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps — identical posture to the cited analogues)
 /// - Stack/priority for the ETB trigger and the activated ability is handled by
-///   the engine's TriggerManager / AbilityActivationFlow integration; the
+///   the engine's TriggerManager / ActivationPipeline integration; the
 ///   single-arg dispatcher path attaches abilities structurally and exposes the
 ///   effect bodies for direct execution in unit tests.
 /// - AdditionalCost.Pay for the sacrifice is a no-op stub; the effect closure

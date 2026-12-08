@@ -192,7 +192,7 @@ public sealed class SpellCastFlow
                     FixedX = preChosenX,
                 },
                 new Casting.CastStageContext(_stack, _zoneService, _eventBus, ctx, agent,
-                    new Casting.CastJournal(), () => NextCastId(card)),
+                    new Proposals.ProposalJournal(), () => NextCastId(card)),
                 ct);
         }
         finally

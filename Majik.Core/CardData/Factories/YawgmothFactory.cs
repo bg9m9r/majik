@@ -103,7 +103,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Sacrifice cost — prompted (the fix)
 /// - The "Sacrifice another creature" cost now implements
 ///   <see cref="Costs.ISacrificeChoiceCost"/>, so the activation
-///   dispatch (<c>GameFacade.DispatchActivate</c> / <c>TurnDriver.DispatchActivate</c>)
+///   dispatch (<c>TurnDriver.DispatchActivate</c>)
 ///   prompts the controller — via the existing <c>ChooseAsync</c> sink the
 ///   portal renders as a <c>ChoiceCommand</c> — to choose WHICH creature to
 ///   sacrifice BEFORE the cost is paid (CR 700.6). Previously the cost silently

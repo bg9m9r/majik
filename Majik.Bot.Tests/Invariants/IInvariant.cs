@@ -85,7 +85,7 @@ public sealed class TakenAction
     /// <summary>Why the engine said it reversed the action (CR 732.1).</summary>
     public List<string> Reversals { get; } = new();
 
-    /// <summary>For a cast: the state when it was chosen
+    /// <summary>For a cast or activation: the state when it was chosen
     /// (<see cref="Majik.TestSupport.StateFingerprint"/>).</summary>
     public string? StateBefore { get; init; }
 

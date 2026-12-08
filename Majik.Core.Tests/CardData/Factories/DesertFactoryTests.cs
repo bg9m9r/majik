@@ -154,7 +154,7 @@ public class DesertFactoryTests
     // Context-aware activation gate — CR 602.5b "Activate only during the end
     // of combat step". The pinger now carries a canActivateCheckCtx that reads
     // the live step off the GameContext (GameContext.CurrentPhase, the live
-    // StepStateType), so AbilityActivator.CanActivate / the bot's
+    // StepStateType), so ActivationPipeline / the bot's
     // LegalActionEnumerator reject the activation outside the end-of-combat step
     // on the production routed build — not merely the public predicate.
     // -----------------------------------------------------------------------

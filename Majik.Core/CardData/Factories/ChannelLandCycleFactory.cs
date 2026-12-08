@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="Rules.ActionValidator.ValidateActivateAbility"/> does
 ///   NOT introspect the source's zone for activations, so non-battlefield
 ///   activations are not blocked at the validator surface.
-/// - <see cref="Services.AbilityActivator"/> doesn't gate on the source
+/// - <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> doesn't gate on the source
 ///   zone either — it puts the ability on the stack after costs are paid.
 ///
 /// The combination is exactly Channel: the discard-self cost provides the

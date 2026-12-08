@@ -133,7 +133,7 @@ public class SplinterTwinTests
         var bfBefore = _alice.Zones.Battlefield.GetCards().Count();
 
         // Pay the {T} cost manually (Resolve() runs Effects only — the
-        // cost stage lives in AbilityActivationFlow which we don't wire
+        // cost stage lives in ActivationPipeline which we don't wire
         // here). Tapping is the visible side effect; tests below assert
         // the bearer ends up tapped via the resolve path on its own.
         ability.Resolve();

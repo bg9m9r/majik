@@ -68,29 +68,30 @@ public sealed class OfferedIsExecutableInvariant : IInvariant
     }
 }
 
-/// <summary>The invariants a game is checked against.</summary>
 /// <summary>
-/// CR 732.1 — a cast that cannot be completed is reversed: the game returns to
+/// CR 732.1 — a cast or activation that cannot be completed is reversed: the game returns to
 /// the state before it, apart from what the engine says it could not take back.
 /// </summary>
-public sealed class ReversedCastInvariant : IInvariant
+public sealed class ReversedProposalInvariant : IInvariant
 {
     public string Rule => "732.1";
-    public string Description => "after a refused cast the state is the state before it";
+    public string Description => "after a refused cast or activation the state is the state before it";
     public CheckPoint When => CheckPoint.Priority;
 
     public IEnumerable<Finding> Check(InvariantContext game)
     {
-        if (game.CompletedAction is not { Action: PriorityAction.CastSpell, StateBefore: { } before } taken
+        if (game.CompletedAction is not { StateBefore: { } before } taken
             || taken.Happened || taken.EnteredBattlefield || taken.Kept.Count > 0) yield break;
         var after = game.Fingerprint(game.Stack);
         if (after == before) yield break;
         var differences = after.Split('\n').Except(before.Split('\n')).Select(line => line.Trim());
-        yield return new Finding("refused cast left a change", $"{taken.Card?.InstanceId} turn {taken.Turn}",
+        var kind = taken.Action is PriorityAction.CastSpell ? "cast" : "activation";
+        yield return new Finding($"refused {kind} left a change", $"{taken.Card?.InstanceId} turn {taken.Turn}",
             $"{taken.Card?.Name}: {string.Join(" / ", differences)}");
     }
 }
 
+/// <summary>The invariants a game is checked against.</summary>
 public static class InvariantCatalog
 {
     /// <summary>A fresh set for one game.</summary>
@@ -109,7 +110,7 @@ public static class InvariantCatalog
         new StackEmptyAtStepEndInvariant(),
         new LandPlayInvariant(),
         new OfferedIsExecutableInvariant(),
-        new ReversedCastInvariant(),
+        new ReversedProposalInvariant(),
         new ReversedDeclarationInvariant(),
     };
 }

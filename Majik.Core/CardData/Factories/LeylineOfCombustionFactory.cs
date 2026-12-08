@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "you or a permanent you control" predicate as
 ///   <see cref="UnsettledMarinerFactory"/>; <see cref="TargetsChosenEvent"/>
 ///   is published by both <see cref="Majik.Core.Services.SpellCaster"/> and
-///   <see cref="Majik.Core.Services.AbilityActivator"/>, so "a spell or
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "a spell or
 ///   ability" is covered automatically. On resolution Combustion deals 2
 ///   damage to "that player" — the controller of the targeting spell/ability
 ///   (the opponent) — via <see cref="Fx.DealDamageAny(object,int)"/>.

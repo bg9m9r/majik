@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///    or ability an opponent controls, counter that spell or ability unless
 ///    its controller pays {1}." Wired via <see cref="TargetsChosenEvent"/>
 ///    (published by both <see cref="Majik.Core.Services.SpellCaster"/> and
-///    <see cref="Majik.Core.Services.AbilityActivator"/>, so "spell or
+///    <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "spell or
 ///    ability" is covered automatically — same attachment point as
 ///    <see cref="NaduWingedWisdomFactory"/>). Predicate (CR 109.5 — "you"):
 ///      1. The targeting stack object's controller is an OPPONENT of the
@@ -166,7 +166,7 @@ public static class UnsettledMarinerFactory
         //       permanent you control"). The Mariner itself qualifies.
         //
         // TargetsChosenEvent is published by both SpellCaster and
-        // AbilityActivator, so "spell or ability" is covered automatically.
+        // ActivationPipeline, so "spell or ability" is covered automatically.
         // ----------------------------------------------------------------
         IStackObject? capturedSource = null;
 

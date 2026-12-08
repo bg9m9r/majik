@@ -63,7 +63,7 @@ public sealed class AddCounterCost : ICost, IRebindableCost
     /// <summary>
     /// Payable unless counters of this kind can't be put on the source. The
     /// permanent's zone is NOT gated here — callers (ActionValidator,
-    /// AbilityActivator) already gate activation on the source being on
+    /// ActivationPipeline) already gate activation on the source being on
     /// the battlefield via <see cref="Majik.Core.Abilities.ActivatedAbility"/>'s
     /// active-zones plumbing.
     /// </summary>
