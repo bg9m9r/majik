@@ -31,22 +31,15 @@ namespace Majik.Core.CardData.Factories;
 ///   move that lands an Equipment under their control (e.g. Stoneforge
 ///   Mystic's activated ability puts an Equipment from hand onto the
 ///   battlefield — the trigger sees that move and offers the draw).
-///   The printed wording is "you may", which v1 models as an unconditional
-///   draw at the resolution step; the "may" gate would normally be a
-///   controller agent prompt — same simplification as Up the Beanstalk's
-///   ETB draw (a forced draw is strictly stronger so this is observationally
-///   correct against any rational agent).
+///   The printed "you may" is not asked here:
+///   <see cref="OptionalTriggerBinder"/> puts the prompt on this trigger
+///   when a game builds the card (CR 603.5).
 /// - <b>Zero-equip static (CR 604.2, 702.6)</b>: a
 ///   <see cref="ZeroEquipCostAbility"/> on the card. Every equip ability reads
 ///   it from its controller's battlefield as the cost is determined: artifacts
 ///   only count (Puresteel itself is not one), opponents' do not. Modelled as
 ///   the cost of the Equipment's own equip ability becoming {0}, not as a
 ///   second granted ability.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>"You may" prompt</b>: the ETB-draw effect is unconditional. A
-///   future agent prompt should gate the draw behind controller consent.
 /// </summary>
 [CardName("Puresteel Paladin")]
 public static class PuresteelPaladinFactory
@@ -97,8 +90,6 @@ public static class PuresteelPaladinFactory
             "Puresteel Paladin — may draw a card when an Equipment enters under your control",
             () =>
             {
-                // v1: forced draw (no agent prompt — see class xmldoc).
-                // Mirrors UpTheBeanstalkFactory.DrawOne.
                 var top = owner.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;
                 Fx.CompleteDraw(owner, top);
