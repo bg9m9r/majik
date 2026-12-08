@@ -1,17 +1,26 @@
 #!/usr/bin/env bash
 # Brings open pull requests up to date without an agent (#4925): merges main in,
-# regenerates the generated files when only they conflict, re-runs known flaky
-# failures and re-enqueues. Git Bash; needs git, gh, python and dotnet.
+# regenerates every generated table from the merged tree (#5085; they drift with
+# no conflict), re-runs known flaky failures and re-enqueues. Git Bash; needs
+# git, gh, python and dotnet.
 #
 #   tools/pr-refresh.sh [--rerun-flaky] [--dry-run] <PR>...
 #   tools/pr-refresh.sh [--dry-run] --branch <branch>...   (a branch with no PR)
 #   tools/pr-refresh.sh --check-only <PR>...    (reads only, for watcher loops)
+#   --regenerate      also rewrite the tables of a branch that already holds main
+#                     (done without it when CI failed on generated tables only)
+#   --no-regenerate   rewrite only the generated files that conflict
+#
+# The tables and their generators are listed in scripts/generated-tables.tsv. A
+# regeneration is committed only when no row got worse and the guard tests of the
+# tables pass.
 #
 # One summary line per pull request on stdout (progress goes to stderr):
 #   REFRESHED <PR>               main merged and pushed
-#   REGENERATED <PR>             only generated files conflicted: rebuilt and pushed
+#   REGENERATED <PR>             generated files conflicted or drifted: rebuilt and pushed
 #   RERAN <PR>                   a known flaky failure, run again
-#   NEEDS-AGENT <PR> <what>      a source conflict or a real failure: branch untouched
+#   NEEDS-AGENT <PR> <what>      a source conflict, a real failure or a regeneration
+#                                that is worse (with its diff): branch untouched
 #   SKIPPED <PR> (reason)
 #   WORKFLOW-BROKEN <PR> <file>  a required check cannot report: fix the workflow
 #                                file; nothing is merged, re-run or enqueued
@@ -47,61 +56,149 @@ REQUIRED_CHECKS=(
 
 # ---- the generated files ----------------------------------------------------
 
-# What a conflicted path is: the name of its generator, "rows" for a table kept
-# by hand (merged by row), or "source".
-kind_of() {
-    case "$1" in
-        */BannedApiBaseline.tsv) echo banned ;;
-        Majik.Core/CardData/Records/*.tsv) echo records ;;
-        Majik.Core.Tests/Zones/zone-funnel-sites.tsv) echo zones ;;
-        Majik.Core.Tests/Effects/damage-funnel-sites.tsv) echo damage ;;
-        Majik.Core.Tests/Targeting/target-pool-sites.tsv) echo targets ;;
-        Majik.Core.Tests/CardData/CostModifierInventory.tsv) echo costs ;;
-        Majik.Core/CardData/uncalled-overload-losses.tsv | \
-            Majik.Core.Tests/CardData/uncalled-overload-factories.txt) echo overloads ;;
-        Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv) echo refusals ;;
-        Majik.Core/CardData/three-seat-proofs.tsv) echo seats ;;
-        Majik.Core.Api.Tests/DeckCoverage/*.tsv) echo coverage ;;
-        Majik.Core.Api.Tests/DeckValidation/*-validation.tsv) echo validation ;;
-        Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv) echo enters ;;
-        Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv) echo handchoice ;;
-        Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv) echo sweepers ;;
-        Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv) echo maytriggers ;;
-        */BannedApiFunnels.tsv | Majik.Core.Tests/Abilities/source-zone-checks.tsv | \
-            Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt | \
-            Majik.TestSupport/ratchet-growth.tsv | \
-            Majik.TestSupport/layer-shadow-differences.tsv) echo rows ;;
-        *) echo source ;;
-    esac
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# load_tables [folder] — reads the list of the generated tables in that folder
+# (scripts/, beside this script by default). SCRIPTS is the folder read, ROWS its
+# rows with "|" for the tabs:
+# name|path|key|judge|switch|project|write|check|also|stage
+load_tables() {
+    SCRIPTS=${1:-$SCRIPT_DIR/../scripts}
+    LIST=$SCRIPTS/generated-tables.tsv
+    ROWS=()
+    local line
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        [[ -z $line || $line == \#* ]] || ROWS+=("${line//$'\t'/|}")
+    done <"$LIST"
+    # Split once: classify_path runs for thousands of files.
+    PATHS=() KINDS=()
+    local name path judge switch
+    for line in "${ROWS[@]}"; do
+        IFS='|' read -r name path _ judge switch _ <<<"$line"
+        [[ $judge != manual ]] || continue
+        [[ $switch != - ]] || name=rows
+        PATHS+=("$path") KINDS+=("$name")
+    done
 }
 
-# The generators in the order they run: the records and the overload losses are
-# embedded in Majik.Core, so they come before everything that is built from it.
-# name | switch | test project | the tests that write, comma separated | what to stage
-GENERATORS='
-banned|-|-|-|:(glob)*/BannedApiBaseline.tsv
-records|MAJIK_UPDATE_CARD_RECORDS|Majik.Core.Api.Tests|CardRecordGuardTests.EveryCardWithADefinition_HasItsRecord_AndTheRecordIsCurrent|Majik.Core/CardData/Records
-overloads|MAJIK_UPDATE_UNCALLED_OVERLOADS|Majik.Core.Tests|UncalledOverloadGuardTests.NoCardGetsLess,UncalledOverloadGuardTests.NoFactoryGains|:(glob)Majik.Core*/CardData/uncalled-overload-*
-zones|MAJIK_UPDATE_ZONE_FUNNEL_SITES|Majik.Core.Tests|ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel|Majik.Core.Tests/Zones/zone-funnel-sites.tsv
-damage|MAJIK_UPDATE_DAMAGE_FUNNEL_SITES|Majik.Core.Tests|DamageFunnelScanTests.NoNewSiteDealsDamageAroundTheFunnel|Majik.Core.Tests/Effects/damage-funnel-sites.tsv
-targets|MAJIK_UPDATE_TARGET_POOL_SITES|Majik.Core.Tests|TargetSpecInFactoriesGuardTests.NoNewHandWrittenTargetPool|Majik.Core.Tests/Targeting/target-pool-sites.tsv
-costs|MAJIK_UPDATE_COST_INVENTORY|Majik.Core.Tests|CostModifierInventoryTests.Inventory_IsCurrent|Majik.Core.Tests/CardData/CostModifierInventory.tsv
-refusals|MAJIK_UPDATE_SWEEP_REFUSALS|Majik.Core.Tests|TemplateRefusalGuardTests.EveryCardWhoseBindingARefusalChanges_IsListed|Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv
-seats|MAJIK_UPDATE_THREE_SEAT_TABLE|Majik.Core.Tests|ThreeSeatTableTests.TheTable_IsCurrent|Majik.Core/CardData/three-seat-proofs.tsv
-coverage|MAJIK_UPDATE_DECK_COVERAGE|Majik.Core.Api.Tests|BuiltInDeckCoverageTests.EveryBuiltInDeckCard_InARealGame|:(glob)Majik.Core.Api.Tests/DeckCoverage/*.tsv
-validation|MAJIK_UPDATE_DECK_VALIDATION|Majik.Core.Api.Tests|DeckValidationTableTests.TheDecksValidationTable_IsCurrent|:(glob)Majik.Core.Api.Tests/DeckValidation/*-validation.tsv
-enters|MAJIK_UPDATE_ENTERS_INVENTORY|Majik.Core.Api.Tests|EntersTriggerLookBackInventoryTests.EveryEntersAbility|Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv
-handchoice|MAJIK_UPDATE_HAND_CHOICE_INVENTORY|Majik.Core.Api.Tests|HandChoiceInventoryTests.EveryYouChooseACard|Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv
-sweepers|MAJIK_UPDATE_SWEEPER_INVENTORY|Majik.Core.Api.Tests|SweeperInventoryInAGameTests.EveryUnqualifiedSweeper|Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv
-maytriggers|MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY|Majik.Core.Api.Tests|TriggeredMayInventoryTests.EveryTriggeredYouMay|Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv
-'
+table_rows() { printf '%s\n' "${ROWS[@]}"; }
 
-# regenerate <worktree> <name>... — rebuilds those files from the merged tree
-# and stages them. Non-zero when a build or a generator fails.
+# classify_path <path> — sets KIND: the name of its generator, "rows" for a table
+# kept by hand (merged by row), or "source".
+classify_path() {
+    local i
+    for i in "${!PATHS[@]}"; do
+        # shellcheck disable=SC2053  # the path of the list is a pattern
+        [[ $1 == ${PATHS[i]} ]] || continue
+        KIND=${KINDS[i]}
+        return
+    done
+    KIND=source
+}
+
+kind_of() { classify_path "$1"; echo "$KIND"; }
+
+# Whether a generator may stage the path: a table, or a hand-kept listing that
+# one removes stale entries from.
+writable() {
+    classify_path "$1"
+    [[ $KIND == source ]] || return 0
+    local row also
+    for row in "${ROWS[@]}"; do
+        IFS='|' read -r _ _ _ _ _ _ _ _ also _ <<<"$row"
+        [[ $1 != "$also" ]] || return 0
+    done
+    return 1
+}
+
+# Every generator, and every hand-kept table that has a check.
+all_generators() {
+    local row name judge switch check
+    for row in "${ROWS[@]}"; do
+        IFS='|' read -r name _ _ judge switch _ _ check _ <<<"$row"
+        [[ $judge == manual || ($switch == - && $check == -) ]] || echo "$name"
+    done | sort -u
+}
+
+# only_drift <tests> — whether every one of them is a guard of a generated table.
+only_drift() {
+    local test class row judge switch check found
+    [[ -n $1 ]] || return 1
+    for test in $1; do
+        class=${test%.*}
+        class=${class##*.}
+        found=0
+        for row in "${ROWS[@]}"; do
+            IFS='|' read -r _ _ _ judge switch _ _ check _ <<<"$row"
+            [[ $judge != manual && $switch == MAJIK_* && ",$check," == *",$class,"* ]] || continue
+            found=1
+        done
+        [[ $found == 1 ]] || return 1
+    done
+}
+
+# test_run <worktree> <project> <filter> [VAR=value...] — builds the project and
+# runs those tests in a slot. Non-zero when it fails or matches no test; sets
+# REGEN_PROBLEM then.
+test_run() {
+    local wt=$1 project=$2 filter=$3 out=$LOG.test status=0 failed
+    shift 3
+    (cd "$wt" &&
+        dotnet build "$project" -m:1 -nodeReuse:false &&
+        env "$@" tools/test-slot.sh -- dotnet test "$project" --no-build --filter "$filter") </dev/null >"$out" 2>&1 || status=1
+    # A filter that matches nothing exits 0 and would keep the file as it was.
+    grep -qE 'Passed: +[1-9]' "$out" || status=1
+    if [[ $status != 0 ]]; then
+        failed=$(sed -nE 's/^ +Failed ([A-Za-z_][A-Za-z0-9_.+]*).*\[[^]]*\]\r?$/\1/p' "$out" | sort -u | head -6 | paste -sd' ' -)
+        REGEN_PROBLEM="regeneration failed: ${failed:-$project did not build or ran no test}"
+    fi
+    cat "$out" >>"$LOG"
+    rm -f "$out"
+    return $status
+}
+
+# write_tables <worktree> <ratchet base> <stage> <names> — runs the writing tests
+# of those generators, one run for each test project.
+write_tables() {
+    local wt=$1 base=$2 stage=$3 wanted=$4 project row name switch p write at filter switches
+    for project in $(table_rows | cut -d'|' -f6 | sort -u); do
+        filter='' switches=()
+        for row in "${ROWS[@]}"; do
+            IFS='|' read -r name _ _ _ switch p write _ _ at <<<"$row"
+            [[ $p == "$project" && $at == "$stage" && $write != - && $wanted == *" $name "* ]] || continue
+            switches+=("$switch=1")
+            filter+="${filter:+|}FullyQualifiedName~${write//,/|FullyQualifiedName~}"
+            say "regenerating $name"
+        done
+        [[ -z $filter ]] || test_run "$wt" "$project" "$filter" "MAJIK_RATCHET_BASE=$base" "${switches[@]}" || return 1
+    done
+}
+
+# check_tables <worktree> <ratchet base> <names> — the guard classes of those
+# tables, with no switch set: they judge what was written and what is hand-kept.
+check_tables() {
+    local wt=$1 base=$2 wanted=$3 project row name p check one filter
+    for project in $(table_rows | cut -d'|' -f6 | sort -u); do
+        filter=''
+        for row in "${ROWS[@]}"; do
+            IFS='|' read -r name _ _ _ _ p _ check _ <<<"$row"
+            [[ $p == "$project" && $check != - && $wanted == *" $name "* ]] || continue
+            for one in ${check//,/ }; do filter+="${filter:+|}FullyQualifiedName~.$one."; done
+        done
+        [[ -z $filter ]] || { say "checking the tables of $project"; test_run "$wt" "$project" "$filter" "MAJIK_RATCHET_BASE=$base"; } || return 1
+    done
+}
+
+# regenerate <worktree> <main commit> <name>... — rewrites those tables from the
+# tree, stages them and proves the result. Sets REGEN_FILES to what changed;
+# non-zero with REGEN_PROBLEM when a generator or guard fails or a row got worse.
 regenerate() {
-    local wt=$1 name switch project test stage out rsp=
-    shift
+    local wt=$1 main=$2 before rsp='' status=0 path worse
+    shift 2
     local wanted=" $* "
+    REGEN_FILES='' REGEN_PROBLEM=''
+    before=$(git -C "$wt" write-tree 2>>"$LOG") || { REGEN_PROBLEM="regeneration failed: the merge is not resolved"; return 1; }
 
     # One MSBuild node and no build server left behind holding the worktree.
     if [[ ! -e $wt/Directory.Build.rsp ]]; then
@@ -109,30 +206,57 @@ regenerate() {
         printf -- '-m:1\n-nodeReuse:false\n' >"$rsp"
     fi
 
-    local status=0
-    while IFS='|' read -r name switch project test stage; do
-        [[ -n $name && $wanted == *" $name "* ]] || continue
-        say "regenerating $name"
-        if [[ $name == banned ]]; then
-            (cd "$wt" && "$PYTHON" scripts/banned-api-baseline.py --update) </dev/null >>"$LOG" 2>&1 || status=1
-        else
-            out=$LOG.$name
-            (cd "$wt" &&
-                dotnet build "$project" -m:1 -nodeReuse:false &&
-                env "$switch=1" tools/test-slot.sh -- dotnet test "$project" --no-build \
-                    --filter "FullyQualifiedName~${test//,/|FullyQualifiedName~}") </dev/null >"$out" 2>&1 || status=1
-            # A filter that matches nothing exits 0 and would keep main's file.
-            grep -qE 'Passed: +[1-9]' "$out" || status=1
-            cat "$out" >>"$LOG"
-            rm -f "$out"
-        fi
-        [[ $status == 0 ]] || { say "$name failed"; break; }
-        git -C "$wt" add -A -- "$stage" >>"$LOG" 2>&1 || { status=1; break; }
-    done <<<"$GENERATORS"
-
+    if [[ $wanted == *" banned "* && -f $wt/scripts/banned-api-baseline.py ]]; then
+        say "lowering the banned-API baselines"
+        (cd "$wt" && "$PYTHON" scripts/banned-api-baseline.py --update) </dev/null >>"$LOG" 2>&1 ||
+            { status=1; REGEN_PROBLEM="regeneration failed: the banned-API baseline would grow, or the build broke"; }
+    fi
+    [[ $status != 0 ]] || write_tables "$wt" "$main" 1 "$wanted" || status=1
+    [[ $status != 0 ]] || write_tables "$wt" "$main" 2 "$wanted" || status=1
     [[ -z $rsp ]] || rm -f "$rsp"
+
+    # Stage the tables only: nothing else a run leaves behind is committed.
+    while IFS= read -r path; do
+        [[ -n $path ]] || continue
+        if writable "$path"; then
+            git -C "$wt" add -A -- "$path" >>"$LOG" 2>&1 || status=1
+        else
+            say "not staged, no table: $path"
+        fi
+    done < <({ git -C "$wt" -c core.quotePath=false diff --name-only "$before"
+               git -C "$wt" -c core.quotePath=false ls-files --others --exclude-standard; } | sort -u)
+    REGEN_FILES=$(git -C "$wt" -c core.quotePath=false diff --cached --name-only "$before")
+
+    if [[ $status == 0 && -n $REGEN_FILES ]]; then
+        worse=$(cd "$wt" && "$PYTHON" "$SCRIPTS/merge-rows.py" --worse \
+            "$(git -C "$wt" merge-base HEAD "$main")" HEAD "$main" <<<"$REGEN_FILES" 2>>"$LOG") || {
+            status=1
+            REGEN_PROBLEM="regeneration shows a regression: $(head -4 <<<"$worse" | tr '\t' ' ' | paste -sd';' -)"
+        }
+    fi
+    if [[ $status == 0 ]]; then
+        # Majik.Core embeds some tables, so the guards run on a fresh build.
+        check_tables "$wt" "$main" "$wanted" || status=1
+    fi
+
+    if [[ $status != 0 ]]; then
+        REGEN_PROBLEM=${REGEN_PROBLEM:-regeneration failed}
+        git -C "$wt" diff --cached "$before" >"$LOG.diff" 2>>"$LOG"
+        REGEN_PROBLEM+="; diff: $LOG.diff ; log: $LOG"
+        say "$REGEN_PROBLEM"
+    fi
     return $status
 }
+
+# The first few of a list of files, for the summary line.
+some_files() {
+    local count
+    count=$(grep -c . <<<"$1")
+    printf '%s' "$(head -5 <<<"$1" | paste -sd' ' -)"
+    ((count <= 5)) || printf ' and %s more' $((count - 5))
+}
+
+load_tables
 
 # ---- output -----------------------------------------------------------------
 
@@ -321,11 +445,13 @@ push() { # push <worktree> <branch>   (never forced)
     git -C "$1" push "$URL" "HEAD:refs/heads/$2" >>"$LOG" 2>&1
 }
 
-# merge_main <branch> — sets MERGE (current|refreshed|regenerated|conflict|failed)
-# and MERGE_WHAT.
+# merge_main <branch> <on|off|force> — merges main and regenerates the tables (on:
+# all of them after a merge; off: the conflicted ones; force: all, also when main
+# is already in). Sets MERGE (current|refreshed|regenerated|conflict|failed),
+# MERGE_WHAT and MERGE_FILES (what was rewritten).
 merge_main() {
-    local branch=$1 main head wt path kind conflicted
-    MERGE=failed MERGE_WHAT=''
+    local branch=$1 mode=$2 main head wt path conflicted='' behind=1
+    MERGE=failed MERGE_WHAT='' MERGE_FILES=''
     git -C "$ROOT" fetch --no-tags "$URL" "+refs/heads/main:refs/remotes/origin/main" >>"$LOG" 2>&1 ||
         { MERGE_WHAT="could not fetch main"; return; }
     main=$(git -C "$ROOT" rev-parse refs/remotes/origin/main)
@@ -333,7 +459,8 @@ merge_main() {
         { MERGE_WHAT="could not fetch $branch"; return; }
     head=$(git -C "$ROOT" rev-parse "refs/pr-refresh/$$")
 
-    if git -C "$ROOT" merge-base --is-ancestor "$main" "$head"; then
+    ! git -C "$ROOT" merge-base --is-ancestor "$main" "$head" || behind=0
+    if [[ $behind == 0 && $mode != force ]]; then
         MERGE=current
         return
     fi
@@ -344,20 +471,28 @@ merge_main() {
     git -C "$ROOT" worktree add --detach "$wt" "$head" >>"$LOG" 2>&1 ||
         { MERGE_WHAT="could not make a worktree, see $LOG"; return; }
 
-    local message=(-m "Merge branch 'main' into $branch")
-    if git -C "$wt" merge --no-ff --no-commit "$main" >>"$LOG" 2>&1; then
-        MERGE=refreshed
-    else
+    local clean=1
+    if [[ $behind == 1 ]] && ! git -C "$wt" merge --no-ff --no-commit "$main" >>"$LOG" 2>&1; then
+        clean=0
         conflicted=$(git -C "$wt" -c core.quotePath=false diff --name-only --diff-filter=U)
         [[ -n $conflicted ]] || { MERGE_WHAT="git merge failed, see $LOG"; return; }
+    fi
 
-        local generators=() rows=0 source=0
+    # The merged tree's own list, so that a table this branch adds is known.
+    if [[ -f $wt/scripts/generated-tables.tsv && $'\n'$conflicted$'\n' != *$'\nscripts/generated-tables.tsv\n'* ]]; then
+        load_tables "$wt/scripts"
+    else
+        load_tables
+    fi
+
+    local generators=() rows=0 source=0
+    if [[ $clean == 0 ]]; then
         while IFS= read -r path; do
-            kind=$(kind_of "$path")
-            case $kind in
+            classify_path "$path"
+            case $KIND in
                 source) source=1 ;;
                 rows) rows=1 ;;
-                *) generators+=("$kind") ;;
+                *) generators+=("$KIND") ;;
             esac
         done <<<"$conflicted"
         MERGE_WHAT=$(paste -sd' ' - <<<"$conflicted")
@@ -369,7 +504,8 @@ merge_main() {
 
         # Generated files: main's side now, rebuilt from the merged tree below.
         while IFS= read -r path; do
-            [[ $(kind_of "$path") != rows ]] || continue
+            classify_path "$path"
+            [[ $KIND != rows ]] || continue
             if git -C "$wt" cat-file -e ":3:$path" 2>/dev/null; then
                 git -C "$wt" checkout --theirs -- "$path" >>"$LOG" 2>&1
                 git -C "$wt" add -- "$path" >>"$LOG" 2>&1
@@ -382,21 +518,35 @@ merge_main() {
             MERGE=conflict
             return
         fi
-        if ((${#generators[@]})); then
-            if ! regenerate "$wt" "${generators[@]}"; then
-                MERGE=conflict MERGE_WHAT+=" (regeneration failed, see $LOG)"
-                return
-            fi
-            message+=(-m "Regenerated from the merged tree: ${MERGE_WHAT}")
-        fi
-        [[ -z $(git -C "$wt" ls-files -u) ]] || { MERGE=conflict; return; }
-        MERGE=regenerated
     fi
 
+    [[ $mode == off ]] || generators=($(all_generators))
+    if ((${#generators[@]})); then
+        if ! regenerate "$wt" "$main" "${generators[@]}"; then
+            MERGE=conflict MERGE_WHAT+="${MERGE_WHAT:+ }($REGEN_PROBLEM)"
+            return
+        fi
+        MERGE_FILES=$REGEN_FILES
+    fi
+    [[ -z $(git -C "$wt" ls-files -u) ]] || { MERGE=conflict; return; }
+    if [[ $behind == 0 && -z $MERGE_FILES ]]; then
+        MERGE=current
+        return
+    fi
+
+    local message=(-m "Regenerate the generated tables")
+    [[ $behind == 0 ]] || message=(-m "Merge branch 'main' into $branch")
+    local rewritten
+    rewritten=$({ [[ $clean == 1 ]] || printf '%s\n' "$conflicted"; printf '%s\n' "$MERGE_FILES"; } | grep . | sort -u)
+    [[ -z $rewritten ]] ||
+        message+=(-m "Regenerated from the merged tree (tools/pr-refresh.sh):"$'\n'"$(head -60 <<<"$rewritten")")
     git -C "$wt" commit -s "${message[@]}" >>"$LOG" 2>&1 ||
         { MERGE=failed MERGE_WHAT="could not commit, see $LOG"; return; }
     push "$wt" "$branch" ||
         { MERGE=failed MERGE_WHAT="push rejected (did the branch move?), see $LOG"; return; }
+    MERGE=refreshed
+    [[ $clean == 1 && -z $MERGE_FILES ]] || MERGE=regenerated
+    [[ -z $MERGE_FILES ]] || say "rewrote: $(paste -sd' ' - <<<"$MERGE_FILES")"
 }
 
 # Whether the branch head is itself a merge of main: a refresh already tried.
@@ -415,13 +565,13 @@ protected_branch() {
 
 refresh_branch() {
     if protected_branch "$1"; then report SKIPPED "($1 is never pushed to)"; return; fi
-    merge_main "$1"
+    merge_main "$1" "$REGEN"
     local dry=''
     [[ $DRY_RUN == 0 ]] || dry="(dry run: nothing pushed)"
     case $MERGE in
         current) report SKIPPED "(up to date with main)" ;;
         refreshed) report REFRESHED "$dry" ;;
-        regenerated) report REGENERATED "$dry" ;;
+        regenerated) report REGENERATED "$dry${MERGE_FILES:+(rewrote $(some_files "$MERGE_FILES"))}" ;;
         conflict) report NEEDS-AGENT "$MERGE_WHAT" ;;
         failed) report SKIPPED "($MERGE_WHAT)" ;;
     esac
@@ -505,19 +655,27 @@ refresh_pr() {
         return
     fi
 
+    # A failure on generated tables alone is the script's to fix (#5085).
+    local mode=$REGEN
+    load_tables
+    if [[ $CHECKS == real && $mode != off ]] && only_drift "$CHECKS_WHAT"; then
+        mode=force
+    fi
+
     # Failed for real although it already merged main: merging again fixes nothing.
-    if [[ $CHECKS == real && $mergeable != CONFLICTING ]] && head_merges_main "$branch"; then
+    if [[ $CHECKS == real && $mergeable != CONFLICTING && $mode != force ]] && head_merges_main "$branch"; then
         report NEEDS-AGENT "failed: $CHECKS_WHAT"
         return
     fi
 
-    merge_main "$branch"
+    merge_main "$branch" "$mode"
     case $MERGE in
         conflict) report NEEDS-AGENT "$MERGE_WHAT" ;;
         failed) report SKIPPED "($MERGE_WHAT)" ;;
         refreshed | regenerated)
             [[ $wanted == 0 ]] || note="($(enqueue "$pr"))"
             [[ $DRY_RUN == 0 ]] || note+="(dry run: nothing pushed)"
+            [[ -z $MERGE_FILES ]] || note+="(rewrote $(some_files "$MERGE_FILES"))"
             report "${MERGE^^}" "$note"
             ;;
         current)
@@ -551,7 +709,7 @@ usage() {
 }
 
 main() {
-    RERUN_FLAKY=0 DRY_RUN=0
+    RERUN_FLAKY=0 DRY_RUN=0 REGEN=on
     local by_branch=0 check_only=0 targets=() argument
     for argument in "$@"; do
         case $argument in
@@ -559,6 +717,8 @@ main() {
             --dry-run) DRY_RUN=1 ;;
             --branch) by_branch=1 ;;
             --check-only) check_only=1 ;;
+            --regenerate) REGEN=force ;;
+            --no-regenerate) REGEN=off ;;
             -*) usage ;;
             *) targets+=("${argument#\#}") ;;
         esac
@@ -580,6 +740,9 @@ main() {
     export "GIT_CONFIG_KEY_$((n + 1))=core.longpaths" "GIT_CONFIG_VALUE_$((n + 1))=true"
     export GIT_CONFIG_COUNT=$((n + 2))
     export DOTNET_CLI_UI_LANGUAGE=en UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1
+    # A switch left in the caller's shell would make a guard write, not check.
+    local left
+    for left in $(compgen -e | grep '^MAJIK_UPDATE_'); do unset "$left"; done
 
     local logs=${TMPDIR:-/tmp}/pr-refresh-logs
     mkdir -p "$logs"

@@ -46,7 +46,7 @@ The repository is `Majik-Gaming/majik` (moved from the `bg9m9r` user account on 
 - Nobody merges around the queue: no direct push to `main`, no admin merge, no bypass. If the queue removes a pull request, read the failed `merge_group` run, fix the branch and enqueue it again.
 - A workflow that produces a required check must also run on `merge_group`, and its steps must not assume pull-request context (`github.event.pull_request` is empty there).
 
-**Keeping a pull request current is a script's job, not an agent's** (#4925): `tools/pr-refresh.sh [--rerun-flaky] <PR>...` (Git Bash) merges `main` in, rebuilds the generated files when only they conflict, re-runs failures that are all on its known-flaky list, and re-enqueues a pull request that had auto-merge on or was dropped from the queue. It prints one line per pull request; start an agent only for `NEEDS-AGENT` (a source conflict or a real failure; the branch is left as it was). `WORKFLOW-BROKEN <PR> <file>` (exit 3) means a required check cannot report because its workflow file fails at startup: fix the file. A watcher loop calls `tools/pr-refresh.sh --check-only <PR>...` (reads only) at least every 15 minutes and reads `QUEUED` from the merge queue entry, never from the auto-merge flag, which GitHub clears on queueing. A new generated table goes into its `kind_of` and `GENERATORS` too. Tests: `tools/pr-refresh.tests.sh`.
+**Keeping a pull request current is a script's job, not an agent's** (#4925): `tools/pr-refresh.sh [--rerun-flaky] <PR>...` (Git Bash) merges `main` in, regenerates every generated table from the merged tree (they drift with no conflict; committed only when no row got worse and their guards pass; #5085), re-runs failures that are all on its known-flaky list, and re-enqueues a pull request that had auto-merge on or was dropped from the queue. It prints one line per pull request; start an agent only for `NEEDS-AGENT` (a source conflict, a real failure or a regeneration that is worse; the branch is left as it was). `--regenerate` rewrites the tables of a branch that already holds `main`. `WORKFLOW-BROKEN <PR> <file>` (exit 3) means a required check cannot report because its workflow file fails at startup: fix the file. A watcher loop calls `tools/pr-refresh.sh --check-only <PR>...` (reads only) at least every 15 minutes and reads `QUEUED` from the merge queue entry, never from the auto-merge flag, which GitHub clears on queueing. A new generated table or `MAJIK_UPDATE_*` switch goes into `scripts/generated-tables.tsv`. Tests: `tools/pr-refresh.tests.sh`.
 
 ## OpenAPI contract (legacy server)
 
@@ -95,13 +95,13 @@ The build fails on a new raw state mutation (counters, damage, life, tap) or pri
 
 ## Generated tables and counts that only fall
 
-Built so that two pull requests do not meet on a line (#4869); `CONTRIBUTING.md` has the table of regenerate commands.
+Built so that two pull requests do not meet on a line (#4869); `scripts/generated-tables.tsv` lists every table with its switch and tests, and each guard's failure names the command.
 
 - A count that only falls has **no checked-in number**: the guard compares it with the same count on `main`, read through git (`Majik.TestSupport/Ratchet.cs`; `Ratchet.Rises(name, tree => counts)`). The banned-API totals, the layer matrix's expected failures, the unproved three-seat rows and `UnimplementedCards.CastWays` work this way. Do not add a `const int Ceiling` or a totals file: every pull request that lowers it would conflict with every other.
 - The base is the merge base of `HEAD` and `origin/main` locally, and `MAJIK_RATCHET_BASE=HEAD^1` in CI (what the change is merged onto, in the merge queue too; the checkouts fetch two commits for it).
 - An intended rise is a row in `Majik.TestSupport/ratchet-growth.tsv` (`ratchet, key, from, to, why`; the failure message prints it). It is valid for that one rise and the guard asks for it back when spent.
 - The tables (one row per file, card or line) merge row by row with the driver `majik-rows`: run `python scripts/merge-rows.py --install` once per clone, or `python scripts/merge-rows.py --resolve` after a merge stopped on conflicts. In a count table the lower count wins. When both sides changed the same row, regenerate the table from the merged tree. GitHub runs no merge driver: if a pull request shows conflicts in these files, merge `main` locally and push.
-- A new table goes into `.gitattributes` and `TABLES` in `scripts/merge-rows.py`.
+- A new table goes into `scripts/generated-tables.tsv` and `.gitattributes`.
 
 ## Rules authority
 

@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -88,8 +89,8 @@ public class BuiltInDeckCoverageTests(ITestOutputHelper output)
             foreach (var l in added.Take(40)) output.WriteLine($"{file} actual:   {l}");
             (gone.Count + added.Count).Should().Be(0,
                 $"{file} must match the real game exactly ({gone.Count} checked-in rows differ, {added.Count} new): " +
-                "a card that got worse is a regression; one that got better must be recorded by regenerating the tables " +
-                "with MAJIK_UPDATE_DECK_COVERAGE=1");
+                "a card that got worse is a regression; one that got better must be recorded: " +
+                GeneratedTables.HowToRegenerate("coverage"));
         }
     }
 }

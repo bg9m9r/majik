@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Bot.Decks;
 using Majik.Core.CardData;
@@ -39,7 +40,7 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         var differences = DoneRecords.Differences(expected, folder);
         foreach (var d in differences.Take(40)) output.WriteLine(d);
         differences.Should().BeEmpty(
-            $"each record under Majik.Core/CardData/Records must match the card data and the [Validates] tests; write them with {DoneRecords.UpdateVariable}=1 and review the diff");
+            $"each record under Majik.Core/CardData/Records must match the card data and the [Validates] tests; {GeneratedTables.HowToRegenerate("records")}");
 
         // What the engine ships is what the source tree holds.
         CardRecords.All.Keys.Should().BeEquivalentTo(expected.Keys, "the records embedded in Majik.Core are these files: build again");
