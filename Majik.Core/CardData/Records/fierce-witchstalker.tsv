@@ -1,0 +1,5 @@
+card	line	proved by	text
+Fierce Witchstalker	hash	6a6c02eb5acee63c	
+Fierce Witchstalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Wolf 4/4
+Fierce Witchstalker	1	KeywordLinesBesidePredefinedTokensInAGameTests.Trample_ItsExcessDamageIsDealtToThePlayer	Trample
+Fierce Witchstalker	2	family:food(you;1;this enters)	When this creature enters, create a Food token.

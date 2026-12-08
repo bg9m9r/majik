@@ -1,0 +1,5 @@
+card	line	proved by	text
+Jewel Thief	hash	874654cbe5dba160	
+Jewel Thief	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Cat Rogue 3/3
+Jewel Thief	1	KeywordLinesBesidePredefinedTokensInAGameTests.Trample_ItsExcessDamageIsDealtToThePlayer, KeywordLinesBesidePredefinedTokensInAGameTests.Vigilance_AttackingDoesNotTapIt	Vigilance, trample
+Jewel Thief	2	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.

@@ -1,0 +1,24 @@
+{
+  "name": "Long-Bodied Grey Dog",
+  "manaCost": "{3}",
+  "types": ["Creature"],
+  "subtypes": ["Dog"],
+  "power": 2,
+  "toughness": 2,
+  "keywords": ["Flash", "Reach"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure",
+          "tapped": true
+        }
+      ]
+    }
+  ]
+}

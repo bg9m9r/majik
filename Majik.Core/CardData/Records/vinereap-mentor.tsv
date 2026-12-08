@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vinereap Mentor	hash	25c45e9b2e778bd3	
+Vinereap Mentor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{G} Creature — Squirrel Druid 3/2
+Vinereap Mentor	1	family:food(you;1;this enters or dies)	When this creature enters or dies, create a Food token.

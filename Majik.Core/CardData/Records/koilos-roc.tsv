@@ -1,0 +1,6 @@
+card	line	proved by	text
+Koilos Roc	hash	82decd69932d6208	
+Koilos Roc	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Bird 3/3
+Koilos Roc	1	KeywordLinesBesidePredefinedTokensInAGameTests.Flash_ItIsCastInTheUpkeep	Flash
+Koilos Roc	2	KeywordLinesBesidePredefinedTokensInAGameTests.Flying_ItIsBlockedOnlyByFlyingOrReach	Flying
+Koilos Roc	3	family:powerstone(you;1;tapped;this enters)	When this creature enters, create a tapped Powerstone token.

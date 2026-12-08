@@ -61,6 +61,7 @@ namespace Majik.Core.CardData.Definitions;
 [JsonDerivedType(typeof(DamageAndTapEachFlyerOpponentsControlEffectDef), "damage_and_tap_each_flyer_opponents_control")]
 [JsonDerivedType(typeof(CounterTargetSpellEffectDef), "counter_target_spell")]
 [JsonDerivedType(typeof(SearchLibraryEffectDef), "search_library")]
+[JsonDerivedType(typeof(CreatePredefinedTokenEffectDef), "create_predefined_token")]
 public abstract class EffectDefinition
 {
     /// <summary>
@@ -1757,4 +1758,28 @@ public sealed class SearchLibraryEffectDef : EffectDefinition
     /// <summary>Shuffle the library after the search (CR 701.20a). Default
     /// <c>true</c>.</summary>
     public bool Shuffle { get; set; } = true;
+}
+
+/// <summary>
+/// "Create <see cref="Count"/> <see cref="Token"/> token(s)" for the ability's
+/// controller (CR 701.7, 111.10): a predefined token by its name in
+/// <see cref="Majik.Core.Tokens.PredefinedToken"/> ("Treasure", "Food",
+/// "Lander", …). The card names the token and adds nothing: its
+/// characteristics and abilities are the rule's, built by
+/// <see cref="Majik.Core.Tokens.TokenFactory.CreatePredefined"/> (#4889,
+/// #4942).
+/// </summary>
+public sealed class CreatePredefinedTokenEffectDef : EffectDefinition
+{
+    /// <summary>The token's name in CR 111.10.</summary>
+    public string Token { get; set; } = "";
+
+    public int Count { get; set; } = 1;
+
+    /// <summary>"Create a tapped Powerstone token."</summary>
+    public bool Tapped { get; set; }
+
+    /// <summary>The tokens are created by investigating (CR 701.16a): the
+    /// token is a Clue, and "whenever you investigate" sees it.</summary>
+    public bool Investigate { get; set; }
 }

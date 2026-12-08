@@ -1,0 +1,4 @@
+card	line	proved by	text
+Drownyard Explorers	hash	a04b6d1aa714609e	
+Drownyard Explorers	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Human Wizard 2/4
+Drownyard Explorers	1	family:investigate(you;1;this enters)	When this creature enters, investigate.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Falkenrath Celebrants	hash	cfbb484e7cb69c24	
+Falkenrath Celebrants	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Creature — Vampire 4/4
+Falkenrath Celebrants	1	KeywordLinesBesidePredefinedTokensInAGameTests.Menace_OneCreatureCannotBlockIt, KeywordLinesBesidePredefinedTokensInAGameTests.Menace_TwoCreaturesCanBlockIt	Menace
+Falkenrath Celebrants	2	family:blood(you;2;this enters)	When this creature enters, create two Blood tokens.

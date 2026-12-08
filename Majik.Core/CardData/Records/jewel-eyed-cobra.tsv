@@ -1,0 +1,5 @@
+card	line	proved by	text
+Jewel-Eyed Cobra	hash	4c1406341cc39dca	
+Jewel-Eyed Cobra	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Snake 3/1
+Jewel-Eyed Cobra	1	KeywordLinesBesidePredefinedTokensInAGameTests.Deathtouch_ItsDamageDestroysABiggerCreature	Deathtouch
+Jewel-Eyed Cobra	2	family:treasure(you;1;this dies)	When this creature dies, create a Treasure token.

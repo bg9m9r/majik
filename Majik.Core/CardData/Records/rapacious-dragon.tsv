@@ -1,0 +1,5 @@
+card	line	proved by	text
+Rapacious Dragon	hash	8eff3030dfacbdd0	
+Rapacious Dragon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Creature — Dragon 3/3
+Rapacious Dragon	1	KeywordLinesBesidePredefinedTokensInAGameTests.Flying_ItIsBlockedOnlyByFlyingOrReach	Flying
+Rapacious Dragon	2	family:treasure(you;2;this enters)	When this creature enters, create two Treasure tokens.

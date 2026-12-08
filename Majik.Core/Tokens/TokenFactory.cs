@@ -182,7 +182,9 @@ public static class TokenFactory
         if (count <= 0) return Array.Empty<Permanent>();
 
         var intent = new TokenCreationIntent(
-            controller, new TokenSpec(token.Name, 0, 0, new[] { token.Subtype }, Colors: Array.Empty<ManaColor>()), count);
+            controller,
+            new TokenSpec(token.TokenName, token.Size?.Power ?? 0, token.Size?.Toughness ?? 0, token.Subtypes, Colors: token.Colors),
+            count);
         if (controller.Replacements is { } bus)
         {
             if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
@@ -200,15 +202,22 @@ public static class TokenFactory
     private static Permanent MintPredefined(
         PredefinedToken token, Player controller, ZoneService? zones, bool entersTapped)
     {
-        var subtypes = new[] { token.Subtype };
+        // CR 111.10d — the one predefined creature token has no ability.
+        if (token.Size is { } size)
+        {
+            return Mint(
+                new TokenSpec(token.TokenName, size.Power, size.Toughness, token.Subtypes, Colors: token.Colors),
+                controller, zones, entersTapped);
+        }
+
         Permanent permanent = token.Type == CardType.Enchantment
-            ? new Enchantment(token.Name, manaCost: "", subtypes: subtypes)
-            : new Artifact(token.Name, "", subtypes: subtypes);
+            ? new Enchantment(token.TokenName, manaCost: "", subtypes: token.Subtypes)
+            : new Artifact(token.TokenName, "", subtypes: token.Subtypes);
         permanent.Owner = controller;
         permanent.Controller = controller;
         permanent.IsToken = true;
-        // CR 111.10 — every predefined artifact and Shard token is colorless.
-        permanent.SetTokenColors(Array.Empty<ManaColor>());
+        // CR 111.10 — every predefined token but the Walker is colorless.
+        permanent.SetTokenColors(token.Colors);
         foreach (var ability in PredefinedAbilities(token, permanent, controller)) permanent.AddAbility(ability);
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
@@ -374,6 +383,10 @@ public static class TokenFactory
         if (token == PredefinedToken.Blood) return new[] { BloodAbility(source, controller) };
         if (token == PredefinedToken.Map) return new[] { MapAbility(source, controller) };
         if (token == PredefinedToken.Shard) return new[] { ShardAbility(source, controller) };
+        if (token == PredefinedToken.Gold)
+            return new[] { "W", "U", "B", "R", "G" }.Select(pip => GoldMana(source, controller, pip));
+        if (token == PredefinedToken.Junk) return new[] { JunkAbility(source, controller) };
+        if (token == PredefinedToken.Lander) return new[] { LanderAbility(source, controller) };
         throw new ArgumentOutOfRangeException(nameof(token), token.Name, "not a predefined token the engine makes");
     }
 
@@ -392,6 +405,23 @@ public static class TokenFactory
             CostSacrificesOrDiscards = true,
             CostSacrificesOnlyItsSource = true,
             RebuildFor = (copy, you) => TreasureMana(copy, you, pip),
+        };
+
+    /// <summary>"Sacrifice this token: Add one mana of any color." (CR
+    /// 111.10c) — no {T}, so a tapped Gold still pays (CR 605.3a gates only
+    /// {T} costs).</summary>
+    private static ManaAbility GoldMana(Permanent source, Player controller, string pip) =>
+        new(
+            source: source,
+            controller: controller,
+            manaGenerated: ManaCost.Parse(pip),
+            canActivateCheck: () => source.Zone == ZoneType.Battlefield,
+            additionalCostPayer: _ => SacrificeToken(source),
+            tapsAsCost: false)
+        {
+            CostSacrificesOrDiscards = true,
+            CostSacrificesOnlyItsSource = true,
+            RebuildFor = (copy, you) => GoldMana(copy, you, pip),
         };
 
     /// <summary>"{T}: Add {C}. This mana can't be spent to cast a nonartifact
@@ -464,27 +494,69 @@ public static class TokenFactory
             },
             sorcerySpeed: true);
 
+    /// <summary>"{T}, Sacrifice this token: Exile the top card of your
+    /// library. You may play that card this turn. Activate only as a
+    /// sorcery." (CR 111.10t).</summary>
+    private static ActivatedAbility JunkAbility(Permanent source, Player controller) =>
+        Ability(PredefinedToken.Junk, source, controller, mana: null, tap: true,
+            static ctx =>
+            {
+                var you = ctx.Controller;
+                // An empty library exiles nothing.
+                if (you.Zones.Library.GetCards().FirstOrDefault() is not Card top) return ValueTask.CompletedTask;
+                var zones = ResolvingGame.Zones(ctx, ZoneServiceRegistry.Get(you));
+                if (zones is null) return ValueTask.CompletedTask;
+                zones.MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                if (top.Zone != ZoneType.Exile) return ValueTask.CompletedTask;
+                // CR 305.1, 601.2 — "play": a land is played, any other card
+                // cast for its mana cost, until this turn's cleanup (CR 514.2).
+                Majik.Core.Keywords.ExilePlayPermission.GrantUntil(
+                    top, you, top.ManaCostValue, Majik.Core.Keywords.ExilePlayExpiry.EndOfTurn,
+                    ResolvingGame.EventBus(ctx, Majik.Core.Events.EventBusRegistry.Get(you)));
+                return ValueTask.CompletedTask;
+            },
+            sorcerySpeed: true);
+
+    /// <summary>"{2}, {T}, Sacrifice this token: Search your library for a
+    /// basic land card, put it onto the battlefield tapped, then shuffle."
+    /// (CR 111.10u, 701.23): the one search verb of the card definitions.</summary>
+    private static ActivatedAbility LanderAbility(Permanent source, Player controller) =>
+        Ability(PredefinedToken.Lander, source, controller, "2", tap: true,
+            BasicLandOntoTheBattlefieldTapped.ToResolveEffect()(source, controller, null, -1));
+
+    private static readonly Majik.Core.CardData.Definitions.SearchLibraryEffectDef BasicLandOntoTheBattlefieldTapped = new()
+    {
+        CardType = nameof(CardType.Land),
+        BasicLand = true,
+        Destination = "battlefield_tapped",
+    };
+
     private static ValueTask DrawOne(ResolutionContext ctx)
     {
         Fx.DrawCards(ctx.Controller, 1);
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>An activated ability of a predefined token: its mana, {T} if
-    /// printed, any other cost, and the sacrifice of itself (CR 701.21a).</summary>
     private static ActivatedAbility Ability(
-        PredefinedToken token, Permanent source, Player controller, string mana, bool tap,
+        PredefinedToken token, Permanent source, Player controller, string? mana, bool tap,
         Func<ResolutionContext, ValueTask> effect, ICost? otherCost = null,
+        IReadOnlyList<TargetRequest>? targets = null, bool sorcerySpeed = false) =>
+        Ability(token, source, controller, mana, tap, new Effect(token.AbilityText, effect), otherCost, targets, sorcerySpeed);
+
+    private static ActivatedAbility Ability(
+        PredefinedToken token, Permanent source, Player controller, string? mana, bool tap,
+        IEffect effect, ICost? otherCost = null,
         IReadOnlyList<TargetRequest>? targets = null, bool sorcerySpeed = false)
     {
-        var costs = new List<ICost> { new ManaCostCost(ManaCost.Parse(mana)) };
+        var costs = new List<ICost>();
+        if (mana != null) costs.Add(new ManaCostCost(ManaCost.Parse(mana)));
         if (tap) costs.Add(AdditionalCost.Tap(source));
         if (otherCost != null) costs.Add(otherCost);
         costs.Add(AdditionalCost.Sacrifice(source, Majik.Core.Events.EventBusRegistry.Get(controller)));
         return new ActivatedAbility(
             source, controller,
             costs: costs,
-            effects: new IEffect[] { new Effect(token.AbilityText, effect) },
+            effects: new[] { effect },
             targetRequests: targets,
             sorcerySpeed: sorcerySpeed)
         {

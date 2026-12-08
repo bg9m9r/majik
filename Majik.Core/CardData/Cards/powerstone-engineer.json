@@ -1,0 +1,23 @@
+{
+  "name": "Powerstone Engineer",
+  "manaCost": "{1}{W}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Artificer"],
+  "power": 2,
+  "toughness": 1,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Powerstone",
+          "tapped": true
+        }
+      ]
+    }
+  ]
+}

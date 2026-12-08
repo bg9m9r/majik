@@ -181,6 +181,7 @@ public static class CreatureTypes
     private static readonly CardSubtype[] UnprintedNonCreatureTypes =
     [
         CardSubtype.Wastes, CardSubtype.Lair, CardSubtype.Blood, CardSubtype.Map, CardSubtype.Shard,
+        CardSubtype.Gold, CardSubtype.Junk, CardSubtype.Lander, CardSubtype.Incubator, CardSubtype.Role,
     ];
 
     private static readonly Lazy<IReadOnlyList<CardSubtype>> _allSubtypes = new(() =>

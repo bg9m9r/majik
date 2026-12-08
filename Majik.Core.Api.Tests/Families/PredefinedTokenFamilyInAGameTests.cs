@@ -15,7 +15,7 @@ using Xunit;
 namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
-/// #4889 — the mechanism proof of each predefined token (CR 111.10), one for
+/// #4889, #4942 — the mechanism proof of each predefined token (CR 111.10), one for
 /// every card that makes one: its characteristics, its ability activated
 /// through the facade, the sacrifice seen by "whenever a player sacrifices",
 /// a token doubler, a copy (CR 707), leaving the battlefield (CR 111.7,
@@ -31,8 +31,17 @@ public sealed class PredefinedTokenFamilyInAGameTests
         return data;
     }
 
+    /// <summary>The tokens with an ability to activate: every one but the
+    /// Walker, which is a creature with none (CR 111.10d).</summary>
+    public static TheoryData<string> TokensWithAnAbility()
+    {
+        var data = new TheoryData<string>();
+        foreach (var token in PredefinedToken.All.Where(t => t.AbilityText.Length > 0)) data.Add(token.Name);
+        return data;
+    }
+
     /// <summary>A card that makes the token, the lands that cast it and how
-    /// many it makes. No card in the engine makes a Powerstone.</summary>
+    /// many it makes; null where the token is made by the family's creator.</summary>
     private static (string Card, string[] Lands, int Count)? Maker(string token) => token switch
     {
         "Treasure" => ("Strike It Rich", ["Mountain"], 1),
@@ -60,7 +69,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
 
         void Read()
         {
-            var made = On(t.Alice, name);
+            var made = On(t.Alice, token);
             count = made.Count;
             if (made.Count > 0) seen = Snapshot(t, made[0]);
         }
@@ -85,18 +94,21 @@ public sealed class PredefinedTokenFamilyInAGameTests
 
     private static void HasTheCharacteristicsOf(CardSnapshotDto seen, PredefinedToken token)
     {
-        seen.Name.Should().Be(token.Name);
+        seen.Name.Should().Be(token.TokenName);
         seen.ManaCost.Should().BeEmpty("a token has no mana cost (CR 111.3)");
         seen.ManaValue.Should().Be(0);
-        seen.Colors.Should().BeEmpty($"CR {token.Rule}: a {token.Name} token is colorless");
+        seen.Colors.Should().Equal(token.Colors.Select(c => c.ToString()), $"CR {token.Rule}: the colors of a {token.Name} token");
         seen.Supertypes.Should().BeEmpty();
         seen.Types.Should().Equal(token.Type.ToString());
-        seen.Subtypes.Should().Equal(token.Subtype.ToString());
-        seen.Power.Should().BeNull();
-        if (token == PredefinedToken.Treasure)
+        seen.Subtypes.Should().Equal(token.Subtypes.Select(s => s.ToString()));
+        seen.Power.Should().Be(token.Size?.Power);
+        seen.Toughness.Should().Be(token.Size?.Toughness);
+        if (token == PredefinedToken.Treasure || token == PredefinedToken.Gold)
             seen.ProducedManaColors.Should().Be("WUBRG");
         else if (token == PredefinedToken.Powerstone)
             seen.ProducedManaColors.Should().Be("C");
+        else if (token.AbilityText.Length == 0)
+            seen.Abilities.Should().BeEmpty($"CR {token.Rule}: a {token.Name} token has no ability");
         else
             seen.Abilities.Should().ContainSingle().Which.Description.Should().Be(token.AbilityText);
     }
@@ -104,7 +116,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
     // ── the ability ─────────────────────────────────────────────────────
 
     [Theory]
-    [MemberData(nameof(Tokens))]
+    [MemberData(nameof(TokensWithAnAbility))]
     public async Task ItsAbility_ThroughTheFacade_PaysItsCostAndDoesItsEffect(string name)
     {
         var token = PredefinedToken.Named(name);
@@ -120,16 +132,14 @@ public sealed class PredefinedTokenFamilyInAGameTests
             () =>
             {
                 Make(t, token);
-                if (token == PredefinedToken.Map)
-                {
-                    creature = MakeCreature(t, t.Alice);
-                    PutOnTop(t.Alice, "Forest");
-                }
+                if (token == PredefinedToken.Map) creature = MakeCreature(t, t.Alice);
+                if (ReadsTheTopCard(token)) PutOnTop(t.Alice, "Forest");
+                if (token == PredefinedToken.Lander) FindTheForest(t);
                 return PlayPlains(t);
             },
             () =>
             {
-                made = On(t.Alice, name).Single();
+                made = On(t.Alice, token).Single();
                 hand = t.Alice.Zones.Hand.GetCards().Count();
                 return Activate(made);
             },
@@ -156,7 +166,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
     private static void AssertEffect(PredefinedToken token, Player you, int handBefore, string pool, Permanent? creature)
     {
         var hand = you.Zones.Hand.GetCards().ToList();
-        if (token == PredefinedToken.Treasure) pool.Should().Contain("G", "one mana of the colour chosen");
+        if (token == PredefinedToken.Treasure || token == PredefinedToken.Gold) pool.Should().Contain("G", "one mana of the colour chosen");
         else if (token == PredefinedToken.Powerstone) pool.Should().Contain("1", "one colorless mana");
         else if (token == PredefinedToken.Food) you.LifeTotal.Should().Be(23);
         else if (token == PredefinedToken.Clue || token == PredefinedToken.Shard) hand.Should().HaveCount(handBefore + 1);
@@ -165,12 +175,37 @@ public sealed class PredefinedTokenFamilyInAGameTests
             hand.Should().HaveCount(handBefore, "one card discarded as a cost, one drawn");
             you.Zones.Graveyard.GetCards().Should().ContainSingle(c => c.Name == "Mountain");
         }
+        else if (token == PredefinedToken.Junk)
+        {
+            var exiled = you.Zones.Exile.GetCards().Should().ContainSingle("the top card of the library is exiled").Subject;
+            exiled.Name.Should().BeOneOf("Forest", "Island");
+            hand.Should().HaveCount(handBefore);
+        }
+        else if (token == PredefinedToken.Lander)
+        {
+            var land = you.Zones.Battlefield.GetCards().OfType<Permanent>()
+                .Where(c => c.Name is "Forest" or "Island").Should().ContainSingle("a basic land card is put onto the battlefield").Subject;
+            land.IsTapped.Should().BeTrue("it is put onto the battlefield tapped");
+            hand.Should().HaveCount(handBefore);
+        }
         else
         {
+            token.Should().Be(PredefinedToken.Map);
             hand.Should().Contain(c => c.Name == "Forest", "a land revealed by explore goes to hand (CR 701.44a)");
             creature!.Zone.Should().Be(ZoneType.Battlefield);
         }
     }
+
+    /// <summary>The Lander's search has its player choose the Forest of the
+    /// basic land cards in the library.</summary>
+    private static void FindTheForest(LiveTable t)
+    {
+        t.PreferTargets.Add(t.In(t.Alice, ZoneType.Library, "Forest").InstanceId);
+    }
+
+    /// <summary>The Map's explore reveals the top card of the library and the
+    /// Junk exiles it: the test puts a Forest there.</summary>
+    private static bool ReadsTheTopCard(PredefinedToken token) => token == PredefinedToken.Map || token == PredefinedToken.Junk;
 
     // ── a token doubler ─────────────────────────────────────────────────
 
@@ -192,7 +227,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
         }));
 
         t.Problems.Should().BeEmpty();
-        On(t.Alice, name).Should().HaveCount(2 * (maker?.Count ?? 1), "twice that many tokens are created (CR 614.1a)");
+        On(t.Alice, token).Should().HaveCount(2 * (maker?.Count ?? 1), "twice that many tokens are created (CR 614.1a)");
     }
 
     /// <summary>Anointed Procession doubles the tokens its controller creates,
@@ -211,8 +246,8 @@ public sealed class PredefinedTokenFamilyInAGameTests
         await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Get Lost"))));
 
         t.Problems.Should().BeEmpty();
-        On(t.Bob, "Map").Should().HaveCount(maps);
-        On(t.Alice, "Map").Should().BeEmpty();
+        On(t.Bob, PredefinedToken.Map).Should().HaveCount(maps);
+        On(t.Alice, PredefinedToken.Map).Should().BeEmpty();
     }
 
     // ── copies ──────────────────────────────────────────────────────────
@@ -246,12 +281,10 @@ public sealed class PredefinedTokenFamilyInAGameTests
             () =>
             {
                 Make(t, token);
-                if (token == PredefinedToken.Map)
-                {
-                    creature = MakeCreature(t, t.Alice);
-                    PutOnTop(t.Alice, "Forest");
-                }
-                original = On(t.Alice, name).Single();
+                if (token == PredefinedToken.Map) creature = MakeCreature(t, t.Alice);
+                if (ReadsTheTopCard(token)) PutOnTop(t.Alice, "Forest");
+                if (token == PredefinedToken.Lander) FindTheForest(t);
+                original = On(t.Alice, token).Single();
                 copy = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Ornithopter");
                 t.TargetOrder.Enqueue(copy.InstanceId);
                 t.TargetOrder.Enqueue(original.InstanceId);
@@ -280,7 +313,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
         t.Problems.Should().BeEmpty();
         // The name is read from the layers: the snapshot still shows a copy's
         // printed name (LayerIssues.CopyNameAndTypes).
-        copiedName.Should().Be(name);
+        copiedName.Should().Be(token.TokenName);
         seen!.Subtypes.Should().Equal(token.Subtype.ToString());
         seen.Colors.Should().BeEmpty();
         seen.Types.Should().Equal("Artifact");
@@ -307,7 +340,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
             () =>
             {
                 Make(t, token);
-                original = On(t.Alice, token.Name).Single();
+                original = On(t.Alice, token).Single();
                 copy = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Leyline of Sanctity");
                 CopyCharacteristicsEffect.RegisterCopy(original.ActiveEffects!, copy, original,
                     abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
@@ -340,7 +373,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
             () =>
             {
                 Make(t, token);
-                made = On(t.Alice, name).Single();
+                made = On(t.Alice, token).Single();
                 t.PreferTargets.Add(made.InstanceId);
                 return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Boomerang"));
             }));
@@ -362,14 +395,14 @@ public sealed class PredefinedTokenFamilyInAGameTests
             () =>
             {
                 Make(t, token);
-                made = On(t.Alice, name).Single();
+                made = On(t.Alice, token).Single();
                 t.PreferTargets.Add(made.InstanceId);
                 return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Felidar Guardian"));
             }));
 
         t.Problems.Should().BeEmpty();
         Anywhere(t, made!).Should().BeFalse("a token that has left the battlefield can't come back (CR 111.8)");
-        On(t.Alice, name).Should().BeEmpty();
+        On(t.Alice, token).Should().BeEmpty();
     }
 
     /// <summary>The same for a creature token that Eldrazi Displacer exiles and
@@ -413,6 +446,13 @@ public sealed class PredefinedTokenFamilyInAGameTests
         game.AddMana(carol, "2");
         var card = game.Place(carol, "Mountain", ZoneType.Hand);
         var hand = carol.Zones.Hand.GetCards().Count();
+        if (token.AbilityText.Length == 0)
+        {
+            // CR 111.10d — a Walker has no ability: it is the third player's creature.
+            game.Alice.Zones.Battlefield.GetCards().Should().BeEmpty();
+            game.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
+            return;
+        }
 
         var activated = made.Abilities.OfType<IManaAbility>().FirstOrDefault() is { } mana
             ? await game.ActAsync(carol, new Majik.Core.Players.Agents.PriorityAction.ActivateManaAbility(made,
@@ -423,7 +463,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
         await game.ResolveAsync();
         game.CheckStateBasedActions();
 
-        if (token == PredefinedToken.Treasure) pool.Should().Contain("G");
+        if (token.MakesMana && token != PredefinedToken.Powerstone) pool.Should().Contain("G");
         else AssertEffect(token, carol, hand, pool.Length == 0 ? "1" : pool, creature);
         game.Alice.LifeTotal.Should().Be(20);
         game.Bob.LifeTotal.Should().Be(20);
@@ -442,6 +482,241 @@ public sealed class PredefinedTokenFamilyInAGameTests
             : game.ActivateAsync(carol, ability);
     }
 
+    // ── a new controller (CR 602.2, 605.3a) ─────────────────────────────
+
+    /// <summary>#4942 — the token's ability is activated by the player who
+    /// controls the token now, not the one who created it: Zealous Conscripts
+    /// takes Bob's token for the turn, and Alice pays with it and gets its
+    /// effect (CR 602.2: only an object's controller can activate its
+    /// ability; a control change is CR 613.1b).</summary>
+    [Theory]
+    [MemberData(nameof(TokensWithAnAbility))]
+    public async Task UnderANewController_ItsAbilityIsTheirs(string name)
+    {
+        var token = PredefinedToken.Named(name);
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Zealous Conscripts", "Mountain"],
+                Battlefield: ["Mountain", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes"], Library: ["Forest"]),
+            new Seat());
+        Permanent? made = null, creature = null;
+        Player? controller = null;
+        var hand = 0;
+        var pool = "";
+        var bobsHand = t.Bob.Zones.Hand.GetCards().Count();
+
+        await t.RunAsync(t.InMain(
+            () =>
+            {
+                made = TokenFactory.CreatePredefined(token, t.Bob, zones: t.Facade.Zones).Single();
+                if (token == PredefinedToken.Map) creature = MakeCreature(t, t.Alice);
+                if (ReadsTheTopCard(token)) PutOnTop(t.Alice, "Forest");
+                if (token == PredefinedToken.Lander) FindTheForest(t);
+                t.TargetOrder.Enqueue(made.InstanceId);
+                return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Zealous Conscripts"));
+            },
+            () =>
+            {
+                controller = made!.Controller;
+                hand = t.Alice.Zones.Hand.GetCards().Count();
+                if (creature is not null) t.TargetOrder.Enqueue(creature.InstanceId);
+                return Activate(made);
+            },
+            () =>
+            {
+                pool = t.Alice.ManaPool.ToString();
+                return null;
+            }));
+
+        t.Problems.Should().BeEmpty();
+        controller.Should().Be(t.Alice, "Zealous Conscripts gained control of it");
+        AssertEffect(token, t.Alice, hand, pool, creature);
+        t.Bob.Zones.Hand.GetCards().Should().HaveCount(bobsHand, "its effect is not Bob's");
+        t.Bob.Zones.Exile.GetCards().Should().BeEmpty();
+        t.Bob.Zones.Battlefield.GetCards().Where(c => c != made).Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(20);
+        if (token == PredefinedToken.Powerstone) made!.IsTapped.Should().BeTrue();
+        else Anywhere(t, made!).Should().BeFalse("its new controller sacrificed it");
+    }
+
+    // ── a copy of a creature (CR 707.2) ─────────────────────────────────
+
+    /// <summary>#4942 — a noncreature token that becomes a copy of a creature
+    /// has that creature's power and toughness: Niko's Shard as a copy of
+    /// Grizzly Bears is a 2/2 creature and does not die (CR 704.5f).</summary>
+    [Fact]
+    public async Task AShardThatBecomesACopyOfACreature_HasItsPowerAndToughness()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Niko, Light of Hope", "Grizzly Bears", "Wastes", "Wastes"]), new Seat());
+        var niko = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Niko, Light of Hope");
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        Permanent? shard = null;
+        CardSnapshotDto? seen = null;
+        var name = "";
+        var zone = ZoneType.Library;
+
+        await t.RunAsync(t.InMain(
+            () =>
+            {
+                Make(t, PredefinedToken.Shard);
+                shard = On(t.Alice, PredefinedToken.Shard).Single();
+                t.PreferTargets.Add(bears.InstanceId);
+                return new ActivateManaAbilityCommand(
+                    t.Alice.Zones.Battlefield.GetCards().First(c => c.Name == "Wastes").InstanceId, "C");
+            },
+            () => new ActivateAbilityCommand(niko.InstanceId, niko.EffectiveAbilities.OfType<ActivatedAbility>().Single().Id),
+            () =>
+            {
+                zone = shard!.Zone;
+                name = shard.GetEffectiveName();
+                if (zone == ZoneType.Battlefield) seen = Snapshot(t, shard);
+                return null;
+            }));
+
+        t.Problems.Should().BeEmpty();
+        zone.Should().Be(ZoneType.Battlefield, "a 2/2 is not put into the graveyard for 0 toughness");
+        name.Should().Be("Grizzly Bears");
+        seen!.Types.Should().Equal("Creature");
+        seen.Subtypes.Should().Equal("Bear");
+        (seen.Power, seen.Toughness).Should().Be((2, 2));
+        shard!.IsToken.Should().BeTrue("a copy of a card is still a token (CR 707.2: that is not a copiable value)");
+    }
+
+    // ── Junk (CR 111.10t) ───────────────────────────────────────────────
+
+    /// <summary>"You may play that card this turn": a land is played and a
+    /// spell is cast from exile (CR 305.1, 601.2), through the facade.</summary>
+    [Theory]
+    [InlineData("Forest")]
+    [InlineData("Grizzly Bears")]
+    public async Task TheCardAJunkExiles_IsPlayedThatTurn(string name)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Forest", "Forest"], Library: [name]), new Seat());
+        var top = t.In(t.Alice, ZoneType.Library, name);
+        bool? offered = null;
+
+        await t.RunAsync(t.InMain(
+            () => MakeAJunk(t, name),
+            () => Activate(On(t.Alice, PredefinedToken.Junk).Single()),
+            () =>
+            {
+                offered = Offered(t, top);
+                if (top is Land) return new PlayLandCommand(top.InstanceId);
+                var exile = t.Prompts[^1].LegalActions!.CastOptions!.Single(o => o.CardInstanceId == top.InstanceId).Id;
+                return new CastSpellCommand(top.InstanceId, [], null, null, exile);
+            }));
+
+        t.Problems.Should().BeEmpty();
+        offered.Should().BeTrue("the facade offers the play from exile");
+        top.Zone.Should().Be(ZoneType.Battlefield);
+        top.Controller.Should().Be(t.Alice);
+    }
+
+    /// <summary>The permission ends with the turn (CR 514.2): on its player's
+    /// next turn the card is still in exile and is not offered.</summary>
+    [Theory]
+    [InlineData("Forest")]
+    [InlineData("Grizzly Bears")]
+    public async Task TheCardAJunkExiles_IsNotOfferedOnALaterTurn(string name)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Forest", "Forest"], Library: [name]), new Seat());
+        var top = t.In(t.Alice, ZoneType.Library, name);
+        bool? thatTurn = null, later = null;
+        var first = t.InMain(
+            () => MakeAJunk(t, name),
+            () => Activate(On(t.Alice, PredefinedToken.Junk).Single()),
+            () =>
+            {
+                thatTurn = Offered(t, top);
+                return null;
+            });
+        var second = t.InMain(() =>
+        {
+            later = Offered(t, top);
+            return null;
+        });
+
+        await t.RunAsync(p => t.Facade.CurrentTurn == 1 ? first(p) : second(p), maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        thatTurn.Should().BeTrue("the control: it is offered in the turn the Junk exiled it");
+        later.Should().BeFalse();
+        top.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    /// <summary>A Junk, with the named card on top of the library. Tapping a
+    /// Forest for mana keeps priority: the next prompt offers the Junk.</summary>
+    private static GameCommand MakeAJunk(LiveTable t, string top)
+    {
+        Make(t, PredefinedToken.Junk);
+        PutOnTop(t.Alice, top);
+        return new ActivateManaAbilityCommand(t.In(t.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G");
+    }
+
+    private static bool Offered(LiveTable t, ICard card)
+    {
+        var legal = t.Prompts[^1].LegalActions!;
+        return legal.PlayableLandIds.Contains(card.InstanceId) || legal.CastableCardIds.Contains(card.InstanceId);
+    }
+
+    /// <summary>"Activate only as a sorcery" (CR 307.5, 602.5d): in its
+    /// controller's draw step the facade does not offer it and says why; in
+    /// the main phase it does.</summary>
+    [Fact]
+    public async Task AJunk_IsOfferedOnlyAsASorcery()
+    {
+        var t = LiveTable.Create(new Seat(Library: ["Forest"]), new Seat());
+        Permanent? junk = null;
+        string? inTheDrawStep = null;
+        bool? offeredInTheDrawStep = null, offeredInMain = null;
+        var make = t.InStep(Majik.Core.StateMachine.StepStateType.Upkeep, () =>
+        {
+            Make(t, PredefinedToken.Junk);
+            junk = On(t.Alice, PredefinedToken.Junk).Single();
+            return null;
+        });
+        var read = t.InStep(Majik.Core.StateMachine.StepStateType.Draw, () =>
+        {
+            var legal = t.Prompts[^1].LegalActions!;
+            offeredInTheDrawStep = legal.ActivatableAbilities.Any(a => a.PermanentInstanceId == junk!.InstanceId);
+            inTheDrawStep = legal.UnavailableAbilities?.SingleOrDefault(u => u.PermanentInstanceId == junk!.InstanceId)?.Reason;
+            return null;
+        });
+        var main = t.InMain(() =>
+        {
+            offeredInMain = t.Prompts[^1].LegalActions!.ActivatableAbilities.Any(a => a.PermanentInstanceId == junk!.InstanceId);
+            return null;
+        });
+
+        await t.RunAsync(p => make(p) ?? read(p) ?? main(p));
+
+        t.Problems.Should().BeEmpty();
+        offeredInTheDrawStep.Should().BeFalse();
+        inTheDrawStep.Should().Be("Only as a sorcery");
+        offeredInMain.Should().BeTrue();
+    }
+
+    // ── Lander (CR 111.10u) ─────────────────────────────────────────────
+
+    /// <summary>Only a basic land card is found (CR 205.4a); with none, the
+    /// library is still searched and nothing enters (CR 701.23b).</summary>
+    [Theory]
+    [InlineData("Grizzly Bears")]
+    [InlineData("Steam Vents")]
+    public async Task ALander_FindsNoCardThatIsNotABasicLand(string name)
+    {
+        using var game = new Majik.TestSupport.TestGame(new(Deck: [name, name, name]));
+        game.SetTurn(game.Alice);
+        var lander = TokenFactory.CreatePredefined(PredefinedToken.Lander, game.Alice, zones: game.Services.Zones).Single();
+        game.AddMana(game.Alice, "2");
+
+        (await game.ActivateAsync(game.Alice, lander.Abilities.OfType<ActivatedAbility>().Single())).Should().BeTrue();
+        await game.ResolveAsync();
+
+        game.Alice.Zones.Battlefield.GetCards().Should().BeEmpty("the Lander is sacrificed and no card is found");
+        game.Alice.Zones.Library.GetCards().Should().HaveCount(3);
+    }
+
     // ── Powerstone's restriction (CR 111.10h) ───────────────────────────
 
     [Fact]
@@ -458,7 +733,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
                 Make(t, PredefinedToken.Powerstone);
                 return new ActivateManaAbilityCommand(t.In(t.Alice, ZoneType.Battlefield, "Forest").InstanceId, "G");
             },
-            () => new ActivateManaAbilityCommand(On(t.Alice, "Powerstone").Single().InstanceId, "C"),
+            () => new ActivateManaAbilityCommand(On(t.Alice, PredefinedToken.Powerstone).Single().InstanceId, "C"),
             () =>
             {
                 // {1}{G} with {G} and the Powerstone's {C} floating: not castable.
@@ -490,11 +765,11 @@ public sealed class PredefinedTokenFamilyInAGameTests
                 Make(t, PredefinedToken.Clue);
                 return new ActivateManaAbilityCommand(t.In(t.Alice, ZoneType.Battlefield, "Wastes").InstanceId, "C");
             },
-            () => new ActivateManaAbilityCommand(On(t.Alice, "Powerstone").Single().InstanceId, "C"),
+            () => new ActivateManaAbilityCommand(On(t.Alice, PredefinedToken.Powerstone).Single().InstanceId, "C"),
             () =>
             {
                 hand = t.Alice.Zones.Hand.GetCards().Count();
-                return Activate(On(t.Alice, "Clue").Single());
+                return Activate(On(t.Alice, PredefinedToken.Clue).Single());
             }));
 
         t.Problems.Should().BeEmpty();
@@ -534,8 +809,8 @@ public sealed class PredefinedTokenFamilyInAGameTests
                 permanent.EffectiveAbilities.OfType<ActivatedAbility>().Single().Id);
     }
 
-    private static List<Permanent> On(Player player, string name) =>
-        player.Zones.Battlefield.GetCards().OfType<Permanent>().Where(c => c.Name == name).ToList();
+    private static List<Permanent> On(Player player, PredefinedToken token) =>
+        player.Zones.Battlefield.GetCards().OfType<Permanent>().Where(c => c.IsToken && c.Name == token.TokenName).ToList();
 
     private static bool Anywhere(LiveTable t, ICard card) =>
         new[] { t.Alice, t.Bob }.Any(p => new[]

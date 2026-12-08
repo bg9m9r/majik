@@ -1553,6 +1553,7 @@ public static class CardDefRuntime
             AmassSelfEffectDef amass => BuildAmassSelfEffect(amass, card, controller),
             CounterTargetSpellEffectDef counter => BuildCounterTargetSpellEffect(counter, card, targetRequestIndex),
             SearchLibraryEffectDef search => BuildSearchLibraryEffect(search, card, controller),
+            CreatePredefinedTokenEffectDef token => BuildCreatePredefinedTokenEffect(token, card, controller),
             _ => throw new NotSupportedException(
                 $"Effect '{definition.GetType().Name}' is not yet supported by CardDefRuntime."),
         };
@@ -1664,6 +1665,20 @@ public static class CardDefRuntime
             });
     }
 
+    private static IEffect BuildCreatePredefinedTokenEffect(
+        CreatePredefinedTokenEffectDef def, ICard card, Player controller)
+    {
+        // CR 701.7, 111.10 — the card names a predefined token and adds
+        // nothing: the one builder makes it.
+        var token = Majik.Core.Tokens.PredefinedToken.Named(def.Token);
+        if (def.Investigate && (token != Majik.Core.Tokens.PredefinedToken.Clue || def.Tapped))
+        {
+            throw new InvalidOperationException(
+                $"Card '{card.Name}': to investigate is to create a Clue token (CR 701.16a).");
+        }
+        return new Majik.Core.Effects.CreatePredefinedTokenEffect(token, def.Count, def.Tapped, def.Investigate);
+    }
+
     private static IEffect BuildSearchLibraryEffect(
         SearchLibraryEffectDef def, ICard card, Player controller)
     {
@@ -1690,11 +1705,13 @@ public static class CardDefRuntime
             $"{card.Name}: search library for {label} -> {destination}, shuffle={shuffle}",
             async ctx =>
             {
-                // CR 701.19a — the searching player is the ability's controller
-                // (re-resolved live; a control change since the ability went on
-                // the stack carries). For a sacrifice-self panorama the source is
-                // already in the graveyard, so we lean on the controller capture.
-                var searcher = (ctx.Source ?? card as Permanent)?.Controller ?? controller;
+                // CR 701.23a, 608.2 — "your library" is the library of the
+                // player who controls the resolving spell or ability (CR 113.8:
+                // the player who activated it, or who controlled its source
+                // when it triggered). Not the source's controller now: a
+                // source sacrificed as a cost is back with its owner, who may
+                // be another player (#4942).
+                var searcher = ctx.Controller;
 
                 await RunLibrarySearchAsync(
                         ctx, searcher, subtypes, requireBasic, includeBasicLands, cardType,

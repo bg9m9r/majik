@@ -1,0 +1,5 @@
+card	line	proved by	text
+Gleaming Barrier	hash	4a21698ad8a35ee4	
+Gleaming Barrier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Wall 0/4
+Gleaming Barrier	1	KeywordLinesBesidePredefinedTokensInAGameTests.Defender_ItCannotAttack	Defender
+Gleaming Barrier	2	family:treasure(you;1;this dies)	When this creature dies, create a Treasure token.

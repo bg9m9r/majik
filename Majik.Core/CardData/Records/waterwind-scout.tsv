@@ -1,0 +1,5 @@
+card	line	proved by	text
+Waterwind Scout	hash	eb514b680fdb3848	
+Waterwind Scout	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Merfolk Scout 2/2
+Waterwind Scout	1	KeywordLinesBesidePredefinedTokensInAGameTests.Flying_ItIsBlockedOnlyByFlyingOrReach	Flying
+Waterwind Scout	2	family:map(you;1;this enters)	When this creature enters, create a Map token.

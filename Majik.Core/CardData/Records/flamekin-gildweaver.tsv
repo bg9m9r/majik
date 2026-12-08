@@ -1,0 +1,5 @@
+card	line	proved by	text
+Flamekin Gildweaver	hash	70fabdd1e5b4aebc	
+Flamekin Gildweaver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Elemental Sorcerer 4/3
+Flamekin Gildweaver	1	KeywordLinesBesidePredefinedTokensInAGameTests.Trample_ItsExcessDamageIsDealtToThePlayer	Trample
+Flamekin Gildweaver	2	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.

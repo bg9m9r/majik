@@ -1,0 +1,23 @@
+{
+  "name": "Waterwind Scout",
+  "manaCost": "{2}{U}",
+  "types": ["Creature"],
+  "subtypes": ["Merfolk", "Scout"],
+  "power": 2,
+  "toughness": 2,
+  "keywords": ["Flying"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Map"
+        }
+      ]
+    }
+  ]
+}
