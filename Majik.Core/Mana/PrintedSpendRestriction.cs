@@ -125,15 +125,10 @@ public static class PrintedSpendRestriction
     /// countered (CR 701.5b).</summary>
     public sealed record Printed(SpendRestriction Restriction, bool Uncounterable)
     {
-        /// <summary>The provenance reaction for the "can't be countered" rider:
-        /// the spell this mana paid for is marked as it is cast. The restriction
-        /// already limits which spells the mana pays for.</summary>
-        public Action<ICard?>? Reaction => Uncounterable ? MarkUncounterable : null;
-    }
-
-    private static void MarkUncounterable(ICard? spentOn)
-    {
-        if (spentOn is Card card) card.MarkPendingCastUncounterable();
+        /// <summary>The "can't be countered" rider of the mana (CR 106.6), when
+        /// the sentence has one. The restriction already limits which spells
+        /// the mana pays for.</summary>
+        public ManaRider? Rider => Uncounterable ? ManaRider.SpellCantBeCountered : null;
     }
 
     private static string WithoutArticleSentence(string line)

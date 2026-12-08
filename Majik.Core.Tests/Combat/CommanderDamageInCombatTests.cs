@@ -437,13 +437,12 @@ public class CommanderDamageInCombatTests
     {
         using var game = Table(aliceLibrary: false);
         var commander = game.CommandersOf(game.Alice)[0];
+        // The only card of the library, so the one manifested. A starting
+        // position, not a move: no "command zone instead?" (CR 903.9b).
+        game.Place(game.Alice, commander, ZoneType.Library);
         ManifestedCreature faceDown;
         using (game.Game.EnterScope())
-        {
-            // The only card of the library, so the one manifested.
-            game.Services.Zones.MoveCard(commander, ZoneType.Command, ZoneType.Library, game.Alice);
             faceDown = ManifestEffect.Resolve(game.Alice, game.Services.Zones)!;
-        }
         faceDown.UnderlyingCard.Should().BeSameAs(commander);
         game.Place(game.Alice, "Mountain", ZoneType.Library); // for the turn's draw
 

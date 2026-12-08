@@ -25,9 +25,12 @@ namespace Majik.Core.Api;
 /// <list type="bullet">
 /// <item><b>Lands</b> — CR 305.1 / 305.2: own main phase, empty stack, land drop
 /// available (<see cref="GameContext.LandPlayAvailable"/>, computed from the
-/// engine's <see cref="LandDropTracker"/>). Hand lands plus lands an
-/// "you may play it from exile" permission covers.</item>
-/// <item><b>Casts</b> — non-land cards in hand. Timing and registered casting
+/// engine's <see cref="LandDropTracker"/>). Hand lands plus the lands an effect
+/// permits from the top of the library, a graveyard or exile
+/// (<see cref="PlayPermissions.Lands"/>).</item>
+/// <item><b>Casts</b> — non-land cards in hand, graveyard keywords, and the
+/// casts an effect permits from the top of the library, a graveyard or exile
+/// (<see cref="PlayPermissions.Casts"/>). Timing and registered casting
 /// restrictions via <see cref="ActionValidator"/> (CR 117.1 / 307.1 / 601.3: a
 /// non-instant, non-Flash card needs a sorcery window). A card with no mana cost
 /// can't be cast (CR 118.6). The effective cost
@@ -120,10 +123,12 @@ public static class PriorityLegalActions
             {
                 if (Guard(card, "land play", () => card.HasType(CardType.Land) && LandIsPlayable(card))) lands.Add(card.InstanceId);
             }
-            var fromExile = Guard<IReadOnlyList<ICard>>(self, "lands playable from exile",
-                () => Majik.Core.Keywords.ExilePlayPermission.PlayableLandsFromExile(self, ctx.AllPlayers).ToList(),
+            // From anywhere else an effect permits: the top of the library, a
+            // graveyard, exile.
+            var permitted = Guard<IReadOnlyList<ICard>>(self, "lands playable from outside the hand",
+                () => PlayPermissions.Lands(self, ctx.AllPlayers, ctx.ActivePlayer).ToList(),
                 fallback: Array.Empty<ICard>());
-            foreach (var card in fromExile)
+            foreach (var card in permitted)
             {
                 if (!lands.Contains(card.InstanceId) && LandIsPlayable(card)) lands.Add(card.InstanceId);
             }
@@ -151,13 +156,13 @@ public static class PriorityLegalActions
                 CastOptions.NormalKind when option.BackFace == false =>
                     Guard(option.Card, "cast front face", () =>
                         !SpellSupport.FrontFaceIsUnsupported(option.Card, self, ctx.SpellDefinitions)
-                        && IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
-                CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
+                        && IsCastable(option, self, ctx, sorceryWindow, sources)),
+                CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option, self, ctx, sorceryWindow, sources)),
                 CastOptions.BackFaceKind => Guard(option.Card, "back face", () => IsBackFaceLegal(option, self, ctx, sorceryWindow, sources)),
                 CastOptions.SuspendKind => Guard(option.Card, "suspend", () => IsSuspendable(option, self, ctx, sorceryWindow, sources)),
                 _ when option.Alternative is IFaceCastCost face =>
                     Guard(option.Card, "cast " + face.FaceName, () => IsFaceCastLegal(option, face, self, ctx, sorceryWindow, sources)),
-                CastOptions.SplitHalfKind => Guard(option.Card, "cast " + option.Label, () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
+                CastOptions.SplitHalfKind => Guard(option.Card, "cast " + option.Label, () => IsCastable(option, self, ctx, sorceryWindow, sources)),
                 _ => Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources)),
             };
             if (!legal) continue;
@@ -455,15 +460,16 @@ public static class PriorityLegalActions
     }
 
     private static bool IsCastable(
-        ICard card, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
+        CastOption option, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
     {
+        var card = option.Card;
         // CR 118.6 — an object with no mana cost can't be cast via its mana
         // cost (alternative costs are not offered here).
         if (card is Card concrete && string.IsNullOrWhiteSpace(concrete.ManaCost)) return false;
 
         // CR 117.1 / 307.1 / 601.3 — timing + registered casting restrictions.
         var action = new CastSpellAction(
-            card, self, sorceryWindow, ZoneType.Hand, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
         var legality = Validator.ValidateAction(action);
         if (!legality.IsValid) return false;
 
@@ -736,7 +742,7 @@ public static class PriorityLegalActions
         return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
     }
 
-    private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    private static bool CanAfford(ICard card, ManaCounts pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
         if (pool.CanPay(cost)) return true;
         // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.

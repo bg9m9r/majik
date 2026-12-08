@@ -158,6 +158,10 @@ public sealed partial class Game
         using var seats = GameRegistries.InstallSeatLookups();
         RegisterSeatServices(Players, Services.EventBus, Services.Zones, Services.Effects, Services.Triggers);
         Services.Zones.CommitStartingPosition((Card)card, (Zone)player.Zones.GetZone(zone));
+        // CR 903.9a — a commander that starts in a graveyard or in exile got
+        // there on an earlier turn, when its owner left it there.
+        if (zone is ZoneType.Graveyard or ZoneType.Exile && Commanders.IsCommander(card))
+            Commanders.NoteOwnerLeftItThere(card);
         // No move is announced, which is what binds a card's abilities otherwise.
         Services.Triggers.BindCard(card);
         _hasStartingPosition = true;

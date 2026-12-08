@@ -375,8 +375,8 @@ public class YawgmothDeckReproveTests
             () => new ActivateManaAbilityCommand(t.Bf(t.Alice, land).InstanceId, colour),
             () => { pool = t.Alice.ManaPool; return null; }));
         NoProblems(t);
-        Assert.Equal(1, colour switch { "G" => pool!.Green, "B" => pool!.Black, _ => pool!.Red });
-        Assert.Equal(1, pool!.Total);
+        Assert.Equal(1, colour switch { "G" => pool!.Value.Green, "B" => pool!.Value.Black, _ => pool!.Value.Red });
+        Assert.Equal(1, pool!.Value.Total);
     }
 
     // Green Sun's Zenith: "Search your library for a green creature card with mana

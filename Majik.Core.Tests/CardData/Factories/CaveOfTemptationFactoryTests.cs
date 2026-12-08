@@ -149,7 +149,7 @@ public class CaveOfTemptationFactoryTests
         mana.Blue.Should().Be(1, "{1}, {T}: Add one mana of any color — here U");
         mana.Generic.Should().Be(0);
         land.IsTapped.Should().BeTrue("self-tap is part of the activation cost");
-        _alice.ManaPool.Generic.Should().Be(0, "the {1} additional cost was spent");
+        _alice.ManaPool.Colorless.Should().Be(0, "the {1} additional cost was spent");
     }
 
     [Fact]

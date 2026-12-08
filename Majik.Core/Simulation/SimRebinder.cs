@@ -119,7 +119,6 @@ internal sealed class SimRebinder
     [
         typeof(Majik.Core.CardData.ICardRepository),
         typeof(Majik.Core.ValueObjects.ManaCost),
-        typeof(Majik.Core.ValueObjects.ManaPool),
         typeof(MemberInfo),
         typeof(Module),
         typeof(Assembly),
@@ -171,7 +170,8 @@ internal sealed class SimRebinder
             if (def == typeof(List<>) || def == typeof(KeyValuePair<,>) || def == typeof(Queue<>)
                 || def == typeof(Stack<>) || def == typeof(LinkedList<>) || def == typeof(LinkedListNode<>)
                 || def == typeof(SortedSet<>) || def == typeof(Nullable<>) || def == typeof(StrongBox<>)
-                || def == typeof(System.Collections.ObjectModel.ReadOnlyCollection<>))
+                || def == typeof(System.Collections.ObjectModel.ReadOnlyCollection<>)
+                || def == typeof(System.Collections.Immutable.ImmutableArray<>))
                 return Kind.Copy;
             var name = t.Name;
             if (ns == "System" && (name.StartsWith("Tuple`", StringComparison.Ordinal) || name.StartsWith("ValueTuple`", StringComparison.Ordinal)))

@@ -72,9 +72,16 @@ public class Zone : IZone
     /// <summary><see cref="IsFunnelled(ZoneType)"/> for this card. A back-face
     /// object exists only on the stack and the battlefield (CR 712.8a), so a
     /// direct add of one to a hand too is the zone service's move, which puts
-    /// the double-faced card there instead.</summary>
+    /// the double-faced card there instead.
+    /// <para>CR 903.9b — so is a direct add of a commander to a hand, until
+    /// every hand is funnelled (#3932): its owner may put it into the command
+    /// zone instead, which only a move the zone service makes can offer. A
+    /// draw, a bounce and a return from a graveyard are all asked this way.</para>
+    /// </summary>
     internal static bool IsFunnelled(ZoneType type, Card card) =>
-        IsFunnelled(type) || (card.BackFaceOf is not null && type == ZoneType.Hand);
+        IsFunnelled(type)
+        || (type == ZoneType.Hand
+            && (card.BackFaceOf is not null || card.Owner?.Game?.Commanders.IsCommander(card) == true));
 
     public void AddCard(ICard card)
     {

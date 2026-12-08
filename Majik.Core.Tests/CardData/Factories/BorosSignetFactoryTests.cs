@@ -159,7 +159,7 @@ public class BorosSignetFactoryTests
         alice.ManaPool.Blue.Should().Be(0);
         alice.ManaPool.Black.Should().Be(0);
         alice.ManaPool.Green.Should().Be(0);
-        alice.ManaPool.Generic.Should().Be(0, "the seed {1} was spent on the signet's cost");
+        alice.ManaPool.Colorless.Should().Be(0, "the seed {1} was spent on the signet's cost");
         signet.IsTapped.Should().BeTrue();
     }
 

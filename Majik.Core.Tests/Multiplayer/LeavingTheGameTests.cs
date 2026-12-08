@@ -450,7 +450,7 @@ public sealed class LeavingTheGameTests
     {
         var giant = (Creature)_game.Place(Alice, "Hill Giant");
         var lions = (Card)_game.Place(Carol, "Savannah Lions", ZoneType.Graveyard);
-        var token = _game.Game.CreateCard(Alice, "Grizzly Bears");
+        var token = (Card)_game.Game.CreateCard(Alice, "Grizzly Bears");
         await BobLosesAsync();
         var moves = _game.Record<CardMovedEvent>();
 

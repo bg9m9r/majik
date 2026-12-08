@@ -438,7 +438,7 @@ public static class SagaBinder
                 break;
             case 2:
                 var color = colorChoice?.Invoke() ?? ManaColor.Red;
-                controller.AddManaToPool(ManaCost.Parse(ManaLetterFor(color)));
+                controller.AddManaToPool(ManaCost.Parse(ManaLetterFor(color)), perm.Ref, Majik.Core.Mana.ManaDuration.Step);
                 break;
             case 3:
                 RokuTransform(perm, controller, zones, eventBus, triggers);

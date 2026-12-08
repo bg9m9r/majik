@@ -13,7 +13,6 @@ public class Player
 {
     private LifeTotal _lifeTotal;
     private ValueObjects.ManaPool _manaPool;
-    private readonly List<Mana.ManaProvenanceSlot> _manaProvenance = new();
     // volatile: a concession (CR 104.3a) marks the player lost from a
     // non-engine thread; the engine reads it at its game-over gates.
     private volatile bool _hasLost;
@@ -26,6 +25,9 @@ public class Player
     /// falls back to <see cref="Guid.NewGuid"/> for scope-less construction.
     /// </summary>
     public Guid Id { get; internal set; } = Majik.Core.Game.DeterministicIdScope.NewId();
+
+    /// <summary>This player, named by value (<see cref="PlayerRef"/>).</summary>
+    public PlayerRef Ref => new(Id);
 
     /// <summary>
     /// The player's name.
@@ -753,24 +755,24 @@ public class Player
     }
 
     /// <summary>
-    /// Add mana to the player's mana pool. Optionally tag every colored unit
-    /// added with the <see cref="Abilities.IManaAbility"/> that produced it
-    /// (slot-level provenance, CR 106.4) so cards can react to "if THAT mana
-    /// is spent on X" (Arena of Glory's exert haste rider; Roku's firebending
-    /// "lasts until end of combat"). When <paramref name="provenanceSource"/>
-    /// is null no slots are recorded (plain mana). Generic mana is never
-    /// tagged — provenance is matched by color at spend time.
+    /// CR 106.3, 106.4 — mana is produced: <paramref name="mana"/> goes into this
+    /// player's pool as units (<see cref="Mana.ManaUnit.Of"/>), each carrying
+    /// what the producer says about it. The one way mana enters a pool.
     /// </summary>
-    /// <param name="onSpent">Optional reaction fired by
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> for each tagged slot
-    /// it consumes, carrying the object the mana was spent on (the cast card,
-    /// or null for an ability-activation context).</param>
-    public void AddManaToPool(
+    /// <param name="mana">The amount; a number written as generic is colorless
+    /// mana (CR 106.1b).</param>
+    /// <param name="source">The object that produced it (CR 106.3): take it
+    /// with <see cref="Mana.ManaUnit.SourceOf"/> or <see cref="Cards.Card.Ref"/>.</param>
+    /// <param name="lasts">When the mana empties if it is not spent (CR 500.4).</param>
+    /// <param name="restriction">"Spend this mana only …" (CR 106.6).</param>
+    /// <param name="rider">What happens when a unit of it is spent (CR 106.6).</param>
+    /// <returns>The units added.</returns>
+    public IReadOnlyList<Mana.ManaUnit> AddManaToPool(
         ValueObjects.ManaCost mana,
-        object? provenanceSource = null,
-        Action<Cards.ICard?>? onSpent = null,
+        Cards.ObjectRef source,
+        Mana.ManaDuration lasts,
         Mana.SpendRestriction? restriction = null,
-        Mana.ManaDuration lasts = Mana.ManaDuration.Step)
+        Mana.ManaRider? rider = null)
     {
         if (mana == null)
         {
@@ -782,94 +784,19 @@ public class Player
             throw new Domain.Exceptions.InvalidPlayerActionException("Cannot add mana after losing the game");
         }
 
-        _manaPool = _manaPool.Add(mana);
-
-        // CR 106.4 — a unit is provenance-stamped when it has a reaction-firing
-        // source (Arena of Glory's exert haste rider), a spend-restriction
-        // rider (Ancient Ziggurat's "creature spell only"; Karn's "nonartifact
-        // spells can't"), OR a CR 500.4 duration (Karn's "you don't lose this
-        // mana as steps and phases end"). Any one alone records a slot. When
-        // only a restriction / duration is present we fall back to `this` as
-        // the slot source.
-        var kept = lasts != Mana.ManaDuration.Step;
-        if (provenanceSource != null || restriction != null || kept)
-        {
-            var source = provenanceSource ?? (object)this;
-            AddProvenanceSlots(source, ValueObjects.ManaColor.White, mana.White, onSpent, restriction, lasts);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Blue, mana.Blue, onSpent, restriction, lasts);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Black, mana.Black, onSpent, restriction, lasts);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Red, mana.Red, onSpent, restriction, lasts);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Green, mana.Green, onSpent, restriction, lasts);
-            // CR 106.1b — colorless ({C}) mana is stored in the Generic pool
-            // bucket but, unlike generic-cost pips, is a real produced unit
-            // that can carry a spend-restriction, a duration (Karn,
-            // Legacy Reforged adds {C} that can't pay nonartifact spells and
-            // doesn't empty), OR a spend REACTION (Boseiju, Who Shelters All's
-            // {C}: "If that mana is spent on an instant or sorcery spell, that
-            // spell can't be countered."). Tag those as ManaColor.Colorless
-            // slots so the payment gate, the spend reaction, and the
-            // EmptyManaPool sweep can find them. Plain generic pips
-            // (covered-cost mana) are never tagged — only a colorless unit
-            // produced WITH a rider OR a reaction records a slot. (Colored
-            // units above always record once provenanceSource is set, so the
-            // reaction fires there for free — Arena of Glory's {R}{R}; the
-            // colorless bucket needs this explicit reaction case.)
-            if (restriction != null || kept || onSpent != null)
-            {
-                AddProvenanceSlots(source, ValueObjects.ManaColor.Colorless, mana.Colorless, onSpent, restriction, lasts);
-            }
-        }
-    }
-
-    private void AddProvenanceSlots(
-        object source,
-        ValueObjects.ManaColor color,
-        int count,
-        Action<Cards.ICard?>? onSpent,
-        Mana.SpendRestriction? restriction = null,
-        Mana.ManaDuration lasts = Mana.ManaDuration.Step)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            _manaProvenance.Add(new Mana.ManaProvenanceSlot(source, color, onSpent, restriction, lasts));
-        }
+        var units = Mana.ManaUnit.Of(mana, source, lasts, restriction, rider);
+        _manaPool = _manaPool.Add(units);
+        return units;
     }
 
     /// <summary>
-    /// Slot-level mana provenance — one entry per colored floating unit a
-    /// provenance-stamped source added (CR 106.4). Read-only view; mirrors the
-    /// colored buckets of <see cref="ManaPool"/>. Consumed on spend by
-    /// <see cref="PayManaUnderSpendContext"/>; cleared when the pool empties
-    /// (CR 500.4).
+    /// CR 732.1 — a mana ability is reversed: the units it added leave the pool
+    /// unspent (no rider happens). A unit that is no longer there is skipped.
+    /// A payment goes through <see cref="PayMana"/>.
     /// </summary>
-    public IReadOnlyList<Mana.ManaProvenanceSlot> ManaProvenance => _manaProvenance;
-
-    /// <summary>
-    /// Consume up to <paramref name="count"/> provenance slots matching
-    /// <paramref name="source"/> + <paramref name="color"/>, FIFO. Returns how
-    /// many were actually removed (clamped to available). Does NOT touch the
-    /// mana pool — callers that also want to remove the mana itself (Roku's
-    /// end-of-combat expiry) pay it separately. Used to keep the ledger in
-    /// sync when tagged mana leaves the pool by a path other than a normal
-    /// cost payment.
-    /// </summary>
-    public int RemoveProvenanceSlots(
-        object source,
-        ValueObjects.ManaColor color,
-        int count)
+    public void TakeBackMana(IEnumerable<Mana.ManaUnit> units)
     {
-        if (source == null) throw new ArgumentNullException(nameof(source));
-        var removed = 0;
-        for (var i = _manaProvenance.Count - 1; i >= 0 && removed < count; i--)
-        {
-            var slot = _manaProvenance[i];
-            if (ReferenceEquals(slot.Source, source) && slot.Color == color)
-            {
-                _manaProvenance.RemoveAt(i);
-                removed++;
-            }
-        }
-        return removed;
+        _manaPool = _manaPool.Remove(units);
     }
 
     /// <summary>The spend <see cref="PayMana"/> pays under while a cost is
@@ -900,134 +827,63 @@ public class Player
         PayManaUnderSpendContext(cost, _costSpend ?? Mana.ManaSpendContext.None);
 
     /// <summary>
-    /// CR 106.4 — count the floating provenance slots of <paramref name="color"/>
-    /// whose spend-restriction the <paramref name="context"/> does NOT permit
-    /// (so they are unavailable for this payment). Unrestricted slots never
-    /// count. Pure read.
-    /// </summary>
-    private int CountBlockedSlots(ValueObjects.ManaColor color, Mana.ManaSpendContext context)
-    {
-        var blocked = 0;
-        foreach (var slot in _manaProvenance)
-        {
-            if (slot.Color == color && slot.Restriction != null && !slot.CanSpendOn(context))
-            {
-                blocked++;
-            }
-        }
-        return blocked;
-    }
-
-    /// <summary>
-    /// CR 106.4 — whether <paramref name="cost"/> can be paid from this player's
-    /// pool with spend-restricted floating mana the <paramref name="context"/>
-    /// does NOT permit treated as UNAVAILABLE. The bucketed
-    /// <see cref="ValueObjects.ManaPool"/> has no per-slot view, so we withhold
-    /// the blocked colored/colorless restricted units (computed from the
-    /// provenance ledger) and check payability against only the spendable
-    /// remainder. Mirrors the spell-cast gate in
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/>.
+    /// CR 106.6 — whether <paramref name="cost"/> can be paid from this player's
+    /// pool for <paramref name="context"/>: mana whose restriction does not
+    /// permit that spend is not counted.
     /// </summary>
     public bool CanPayManaUnderSpendContext(ValueObjects.ManaCost cost, Mana.ManaSpendContext context)
     {
         if (cost == null) throw new ArgumentNullException(nameof(cost));
         if (_hasLost) return false;
-
-        var blockedW = CountBlockedSlots(ValueObjects.ManaColor.White, context);
-        var blockedU = CountBlockedSlots(ValueObjects.ManaColor.Blue, context);
-        var blockedB = CountBlockedSlots(ValueObjects.ManaColor.Black, context);
-        var blockedR = CountBlockedSlots(ValueObjects.ManaColor.Red, context);
-        var blockedG = CountBlockedSlots(ValueObjects.ManaColor.Green, context);
-        var blockedC = CountBlockedSlots(ValueObjects.ManaColor.Colorless, context);
-
-        var spendable = _manaPool.RemoveColored(
-            white: blockedW, blue: blockedU, black: blockedB,
-            red: blockedR, green: blockedG, colorless: blockedC);
-        return spendable.CanPay(cost);
+        return _manaPool.CountsFor(context).CanPay(cost);
     }
-    /// <summary>
-    /// CR 106.4 — the floating pool without the spend-restricted mana
-    /// <paramref name="context"/> does not permit (what that spend can use).
-    /// </summary>
-    public ValueObjects.ManaPool SpendablePool(Mana.ManaSpendContext context) =>
-        _manaPool.RemoveColored(
-            white: CountBlockedSlots(ValueObjects.ManaColor.White, context),
-            blue: CountBlockedSlots(ValueObjects.ManaColor.Blue, context),
-            black: CountBlockedSlots(ValueObjects.ManaColor.Black, context),
-            red: CountBlockedSlots(ValueObjects.ManaColor.Red, context),
-            green: CountBlockedSlots(ValueObjects.ManaColor.Green, context),
-            colorless: CountBlockedSlots(ValueObjects.ManaColor.Colorless, context));
 
     /// <summary>
-    /// CR 106.4, 106.6, 601.2h — pay <paramref name="cost"/> from the pool under
-    /// <paramref name="context"/>. The one place floating mana is spent: which
-    /// units pay is <see cref="Mana.ManaUnitSelection"/>'s choice, and each
-    /// tracked unit spent fires its
-    /// <see cref="Mana.ManaProvenanceSlot.OnSpent"/> reaction with the spell
-    /// being cast (null for any other spend). Returns <c>false</c> (and pays
-    /// nothing) when the mana the context permits can't cover the cost.
+    /// CR 106.6 — the mana in the pool that <paramref name="context"/> may
+    /// spend, by type (<see cref="ValueObjects.ManaPool.CountsFor"/>).
+    /// </summary>
+    public ValueObjects.ManaCounts SpendablePool(Mana.ManaSpendContext context) => _manaPool.CountsFor(context);
+
+    /// <summary>
+    /// CR 106.4, 106.6, 601.2h — pay <paramref name="cost"/> from the pool for
+    /// <paramref name="context"/>. The one place mana is spent: which units pay
+    /// is <see cref="Mana.ManaUnitSelection"/>'s choice, they leave the pool,
+    /// and the rider of each unit spent happens
+    /// (<see cref="Mana.ManaRider"/>), with the spell being cast (null for any
+    /// other spend). Returns <c>false</c> (and pays nothing) when the mana the
+    /// context permits can't cover the cost.
     /// </summary>
     public bool PayManaUnderSpendContext(ValueObjects.ManaCost cost, Mana.ManaSpendContext context)
     {
         if (cost == null) throw new ArgumentNullException(nameof(cost));
         if (_hasLost) return false;
 
-        if (Mana.ManaUnitSelection.Select(_manaPool, _manaProvenance, cost, context) is not { } selection)
+        if (Mana.ManaUnitSelection.Select(_manaPool, cost, context) is not { } spent)
         {
             return false;
         }
 
-        _manaPool = selection.Pool;
-        foreach (var slot in selection.Spent)
+        _manaPool = _manaPool.Remove(spent);
+        foreach (var unit in spent)
         {
-            _manaProvenance.Remove(slot);
-            slot.OnSpent?.Invoke(context.Spell?.Card);
+            unit.Rider?.Spent(context.Spell?.Card);
         }
         return true;
     }
 
     /// <summary>
-    /// Take mana out of the pool without spending it and without touching the
-    /// provenance ledger: mana that expires or is reversed (CR 500.4, 732.1),
-    /// whose slots the caller removes
-    /// (<see cref="RemoveProvenanceSlots"/>). A payment goes through
-    /// <see cref="PayMana"/>. Clamped at zero.
-    /// </summary>
-    public void WithholdColoredMana(int white, int blue, int black, int red, int green, int colorless = 0)
-    {
-        _manaPool = _manaPool.RemoveColored(white, blue, black, red, green, colorless: colorless);
-    }
-
-    /// <summary>
     /// CR 500.4, 106.4 — a boundary is reached: every unit of mana whose
-    /// <see cref="Mana.ManaDuration"/> ends there (or earlier) empties, with its
-    /// slot-level provenance; mana that lasts longer stays. The turn structure
-    /// calls this as each step and phase ends
-    /// (<see cref="Game.TurnDriver"/>). A static "you don't lose unspent mana"
-    /// effect (Upwelling) would be applied here; no implemented card has one.
+    /// <see cref="Mana.ManaDuration"/> ends there (or earlier) empties; mana
+    /// that lasts longer stays. One list holds both. The turn structure calls
+    /// this as each step and phase ends (<see cref="Game.TurnDriver"/>). A
+    /// static "you don't lose unspent mana" effect (Upwelling) would be applied
+    /// here; no implemented card has one.
     /// </summary>
     /// <param name="ending">The longest duration that ends at this boundary.
     /// The default empties everything.</param>
     public void EmptyManaPool(Mana.ManaDuration ending = Mana.ManaDuration.Turn)
     {
-        _manaProvenance.RemoveAll(s => s.Lasts <= ending);
-        if (_manaProvenance.Count == 0)
-        {
-            _manaPool = _manaPool.EmptyPool();
-            return;
-        }
-
-        // Rebuild the pool from the surviving slots, so the bucket counts stay
-        // in step with the ledger. Colorless ({C}) survivors map back into the
-        // Colorless bucket (CR 107.4c).
-        int Left(ValueObjects.ManaColor color) => _manaProvenance.Count(s => s.Color == color);
-        _manaPool = ValueObjects.ManaPool.Empty.AddColored(
-            white: Left(ValueObjects.ManaColor.White),
-            blue: Left(ValueObjects.ManaColor.Blue),
-            black: Left(ValueObjects.ManaColor.Black),
-            red: Left(ValueObjects.ManaColor.Red),
-            green: Left(ValueObjects.ManaColor.Green),
-            colorless: Left(ValueObjects.ManaColor.Colorless));
+        _manaPool = _manaPool.Where(unit => unit.Lasts > ending);
     }
 
     // ── Simulation support ────────────────────────────────────────────────────
@@ -1059,12 +915,9 @@ public class Player
             clone._otherCounters[type] = count;
 
         // ── Mana pool ────────────────────────────────────────────────────────
-        // ManaPool is an immutable value object — safe to assign directly.
+        // The copy's own units, their restrictions and riders bound to the
+        // copy's cards, are made in RebindBehaviour.
         clone._manaPool = _manaPool;
-        // _manaProvenance: List<ManaProvenanceSlot> — copy into a NEW list.
-        // Slots are records (source refs are kept as-is; sim doesn't need them
-        // independently mutable at slot level).
-        clone._manaProvenance.AddRange(_manaProvenance);
 
         // ── Boolean / flag bits ──────────────────────────────────────────────
         clone._hasLost = _hasLost;
@@ -1092,14 +945,17 @@ public class Player
     }
 
     /// <summary>
-    /// #4148 — simulation pass 2d: this copy's mana provenance (the abilities
-    /// that made the mana in its pool, with their spend reactions) and its
-    /// emblems are the copy's own, bound to the copy's cards and players.
+    /// #4148 — simulation pass 2d: the units of mana in this copy's pool (with
+    /// their restrictions and riders) and its emblems are the copy's own, bound
+    /// to the copy's cards and players.
     /// </summary>
     internal void RebindBehaviour(Simulation.SimRebinder rebinder)
     {
-        for (var i = 0; i < _manaProvenance.Count; i++)
-            _manaProvenance[i] = (Mana.ManaProvenanceSlot)rebinder.Rebind(_manaProvenance[i])!;
+        if (!_manaPool.IsEmpty)
+        {
+            _manaPool = ValueObjects.ManaPool.Of(
+                _manaPool.Units.Select(u => (Mana.ManaUnit)rebinder.Rebind(u)!));
+        }
         for (var i = 0; i < _emblems.Count; i++)
             _emblems[i] = (Majik.Core.Cards.Emblem)rebinder.Rebind(_emblems[i])!;
     }
