@@ -64,3 +64,6 @@ ModernBanlist.txt
 # Python build output
 __pycache__/
 *.pyc
+
+# Test run output (coverage reports hold local paths)
+**/TestResults/

@@ -97,6 +97,9 @@ public static class ThroughTheBreachFactory
             subtypes: new[] { CardSubtype.Arcane });
         card.SetOwner(owner);
         card.SetController(owner);
+        card.SetPrintedSplice(new PrintedSplice(ManaCost.Parse(SpliceOntoArcaneManaCost),
+            static controller => BuildResolveEffect(
+                controller, controller.Game?.Services.Zones, controller.Game?.Services.Triggers)));
         return card;
     }
 
