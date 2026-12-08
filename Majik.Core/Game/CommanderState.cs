@@ -37,6 +37,9 @@ public sealed class CommanderState
     private readonly Dictionary<Guid, CommanderInfo> _byCard = new();
     private readonly Dictionary<(Guid Commander, Guid Player), int> _castsFromCommandZone = new();
     private readonly Dictionary<(Guid Commander, Guid Player), int> _combatDamage = new();
+    // CR 903.9a — per commander card, the object its owner chose to leave in a
+    // graveyard or in exile.
+    private readonly Dictionary<Guid, ObjectRef> _leftWhereItIs = new();
 
     internal CommanderState() { }
 
@@ -61,7 +64,7 @@ public sealed class CommanderState
         ArgumentNullException.ThrowIfNull(card);
         if (_byCard.Count == 0) return null;
         // A stand-in may stand for a stand-in (a face-down back face).
-        for (var depth = 0; depth < 4 && ZoneService.StandsFor(card) is { } real; depth++) card = real;
+        card = TheCard(card);
         return _byCard.GetValueOrDefault(card is Card concrete ? concrete.Ref.CardId : card.InstanceId);
     }
 
@@ -91,6 +94,42 @@ public sealed class CommanderState
         foreach (var (key, dealt) in _combatDamage)
             if (key.Player == player.Id && dealt >= LethalCombatDamage) return true;
         return false;
+    }
+
+    /// <summary>
+    /// CR 903.9a / 704.6d — whether <paramref name="commander"/>'s owner has
+    /// answered for the object it is now: a commander that was put into a
+    /// graveyard or into exile is its owner's to put into the command zone
+    /// once, the next time state-based actions are checked. An object (CR
+    /// 400.7) the owner has left where it is is not asked about again; the
+    /// next time the card arrives there it is a new object, and a new question.
+    /// </summary>
+    public bool OwnerLeftItThere(ICard commander)
+    {
+        ArgumentNullException.ThrowIfNull(commander);
+        return Of(commander) is { } info
+            && TheCard(commander) is Card card
+            && _leftWhereItIs.TryGetValue(info.Card, out var left)
+            && left == card.Ref;
+    }
+
+    /// <summary>CR 903.9a — the commander's owner was asked about the object
+    /// it is now and left it in the graveyard or exile it is in. Also said of
+    /// one that starts a position there (<see cref="Game.Place"/>): it got
+    /// there on an earlier turn, when its owner answered.</summary>
+    internal void NoteOwnerLeftItThere(ICard commander)
+    {
+        var info = Of(commander)
+            ?? throw new ArgumentException($"{commander.Name} is not a commander (CR 903.3).", nameof(commander));
+        if (TheCard(commander) is Card card) _leftWhereItIs[info.Card] = card.Ref;
+    }
+
+    /// <summary>The card <paramref name="card"/> is or stands for
+    /// (<see cref="ZoneService.StandsFor"/>).</summary>
+    private static ICard TheCard(ICard card)
+    {
+        for (var depth = 0; depth < 4 && ZoneService.StandsFor(card) is { } real; depth++) card = real;
+        return card;
     }
 
     /// <summary>Every (commander, player) pair a count is kept for: what
