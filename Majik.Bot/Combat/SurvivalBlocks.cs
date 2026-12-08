@@ -16,21 +16,22 @@ namespace Majik.Bot.Combat;
 internal static class SurvivalBlocks
 {
     /// <summary>The combat damage <paramref name="attacker"/> gets through its
-    /// blockers: all of it unblocked, the excess over their toughness with
-    /// trample (CR 702.19b), otherwise none (CR 509.1h).</summary>
+    /// blockers: all of it unblocked, or with fewer blockers than may block it
+    /// (menace, CR 702.111b); the excess over their toughness with trample
+    /// (CR 702.19b); otherwise none (CR 509.1h).</summary>
     public static int Through(Permanent attacker, IReadOnlyList<BlockerDeclaration> blocks)
     {
-        var blocked = false;
+        var blockers = 0;
         var soaked = 0;
         foreach (var block in blocks)
         {
             if (!ReferenceEquals(block.Attacker, attacker)) continue;
-            blocked = true;
+            blockers++;
             soaked += Math.Max(0, block.Blocker.GetEffectiveToughness());
         }
 
         var damage = OpponentThreat.AttackDamage(attacker);
-        if (!blocked) return damage;
+        if (blockers < CombatDeclarationRules.MinBlockers(attacker)) return damage;
         return CombatAbilities.HasTrample(attacker) ? Math.Max(0, damage - soaked) : 0;
     }
 
@@ -60,8 +61,10 @@ internal static class SurvivalBlocks
     /// <summary>
     /// <paramref name="blocks"/>, with creatures from <paramref name="spare"/>
     /// put in front of attackers while the damage still coming would kill
-    /// <paramref name="player"/>. Unchanged when they survive as it is, and when
-    /// no block saves them (no creature is thrown away for nothing).
+    /// <paramref name="player"/>. Where that is not enough, the blockers of
+    /// <paramref name="blocks"/> are assigned again with the rest. Unchanged
+    /// when they survive as it is, and when no block saves them (no creature is
+    /// thrown away for nothing).
     /// </summary>
     public static IReadOnlyList<BlockerDeclaration> Complete(
         Player player, IReadOnlyList<Permanent> attackers, IReadOnlyList<BlockerDeclaration> blocks,
@@ -69,6 +72,18 @@ internal static class SurvivalBlocks
     {
         if (!Kills(player, attackers, blocks, alreadyTaken)) return blocks;
 
+        return Saving(player, attackers, blocks, spare, memo, alreadyTaken)
+            ?? Saving(player, attackers, [], blocks.Select(b => b.Blocker).Concat(spare), memo, alreadyTaken)
+            ?? blocks;
+    }
+
+    /// <summary><paramref name="blocks"/> with enough of
+    /// <paramref name="spare"/> added to keep <paramref name="player"/> alive,
+    /// or null when that cannot be done.</summary>
+    private static IReadOnlyList<BlockerDeclaration>? Saving(
+        Player player, IReadOnlyList<Permanent> attackers, IReadOnlyList<BlockerDeclaration> blocks,
+        IEnumerable<Permanent> spare, BlockLegalityMemo memo, int alreadyTaken)
+    {
         var completed = blocks.ToList();
         var left = spare
             .OrderBy(c => c.GetEffectivePower() + c.GetEffectiveToughness())
@@ -81,12 +96,29 @@ internal static class SurvivalBlocks
         foreach (var attacker in order)
         {
             if (Through(attacker, completed) == 0) continue;
-            if (left.FirstOrDefault(b => memo.CanBlock(b, attacker)) is not { } blocker) continue;
-            completed.Add(new BlockerDeclaration(blocker, attacker));
-            left.Remove(blocker);
+            if (!TryBlock(attacker, completed, left, memo)) continue;
             if (!Kills(player, attackers, completed, alreadyTaken)) return completed;
         }
 
-        return blocks;
+        return null;
+    }
+
+    /// <summary>Moves creatures from <paramref name="left"/> into
+    /// <paramref name="blocks"/> in front of <paramref name="attacker"/>: as
+    /// many as it takes to block it (CR 509.1b), or one more when it is
+    /// already blocked. False, with nothing moved, when there are too few.</summary>
+    public static bool TryBlock(
+        Permanent attacker, List<BlockerDeclaration> blocks, List<Permanent> left, BlockLegalityMemo memo)
+    {
+        var already = blocks.Count(b => ReferenceEquals(b.Attacker, attacker));
+        var needed = Math.Max(1, CombatDeclarationRules.MinBlockers(attacker) - already);
+        var chosen = left.Where(b => memo.CanBlock(b, attacker)).Take(needed).ToList();
+        if (chosen.Count < needed) return false;
+        foreach (var blocker in chosen)
+        {
+            blocks.Add(new BlockerDeclaration(blocker, attacker));
+            left.Remove(blocker);
+        }
+        return true;
     }
 }

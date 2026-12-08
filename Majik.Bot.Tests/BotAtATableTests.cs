@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Bot.Diagnostics;
 using Majik.Bot.Heuristic;
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -103,15 +104,37 @@ public sealed class BotAtATableTests : IDisposable
     }
 
     [Fact]
-    public void TheBot_DoesNotAttackIntoLethalReturnDamage()
+    public async Task TheBot_DoesNotAttackIntoLethalReturnDamage()
     {
         // Between them Bob and Dave deal Alice's last 6 life unless the wall stays home.
         Reseat(alice: 6);
         Add(Bob, "Ogre", 3, 3);
         Add(Dave, "Brute", 3, 3);
         var wall = Add(Alice, "Wall", 2, 4);
+        Bot();
 
-        Attacks(wall).Should().BeEmpty();
+        await _game.RunTurnAsync(Alice);
+
+        wall.IsTapped.Should().BeFalse();
+        new[] { Bob.LifeTotal, Carol.LifeTotal, Dave.LifeTotal }.Should().Equal(20, 20, 20);
+    }
+
+    private Creature AddMenace(Player player, string name, int power, int toughness)
+    {
+        var creature = Add(player, name, power, toughness);
+        creature.AddAbility(new KeywordAbility("Menace", creature, player));
+        return creature;
+    }
+
+    [Fact]
+    public void TheBot_KeepsTwoBlockersHomeForAMenaceAttacker()
+    {
+        Reseat(alice: 3);
+        AddMenace(Bob, "Menacer", 3, 3);
+        var first = Add(Alice, "First", 2, 2);
+        var second = Add(Alice, "Second", 2, 2);
+
+        Attacks(first, second).Should().BeEmpty();
     }
 
     [Fact]
@@ -188,6 +211,35 @@ public sealed class BotAtATableTests : IDisposable
         var plan = await Bot().DeclareBlockersAsync(_game.Context(Alice), [ogre], [scout]);
 
         plan.Blockers.Should().ContainSingle().Which.Blocker.Should().BeSameAs(scout);
+    }
+
+    [Fact]
+    public async Task AtATable_TheBotPutsTwoBlockersOnALethalMenaceAttacker()
+    {
+        Reseat(alice: 5);
+        var menacer = AddMenace(Bob, "Menacer", 6, 6);
+        var first = Add(Alice, "First", 1, 1);
+        var second = Add(Alice, "Second", 1, 1);
+        _game.SetTurn(Bob, StepStateType.DeclareBlockers);
+
+        var plan = await Bot().DeclareBlockersAsync(_game.Context(Alice), [menacer], [first, second]);
+
+        plan.Blockers.Select(b => b.Blocker).Should().BeEquivalentTo(new[] { first, second });
+    }
+
+    [Fact]
+    public async Task AtATable_TheBotMovesABlockerToTheAttackThatWouldKillIt()
+    {
+        // The wall would hold the scout off, but the ogre is what kills.
+        Reseat(alice: 6);
+        var ogre = Add(Bob, "Ogre", 6, 6);
+        var scout = Add(Bob, "Scout", 2, 2);
+        var wall = Add(Alice, "Wall", 1, 3);
+        _game.SetTurn(Bob, StepStateType.DeclareBlockers);
+
+        var plan = await Bot().DeclareBlockersAsync(_game.Context(Alice), [ogre, scout], [wall]);
+
+        plan.Blockers.Should().ContainSingle().Which.Attacker.Should().BeSameAs(ogre);
     }
 
     // ----- targets and choices --------------------------------------------

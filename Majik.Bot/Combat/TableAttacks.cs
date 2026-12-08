@@ -70,7 +70,7 @@ internal static class TableAttacks
             open.RemoveAt(chosen.Index);
         }
 
-        var calledBack = KeepBlockersHome(ctx, self, declared, memo);
+        var calledBack = KeepBlockersHome(ctx, self, declared, finished, memo);
         EmitDecision(self, ranked, declared, calledBack, sink);
         return new CombatPlan(declared.Select(d => new AttackerDeclaration(d.Attacker, d.Defender)).ToList());
     }
@@ -105,11 +105,13 @@ internal static class TableAttacks
         // The blockers that can block fewest are used first, so a flyer's only
         // blocker is not spent on a ground creature.
         var left = blockers.OrderBy(b => attack.Count(a => memo.CanBlock(b, a))).ToList();
-        foreach (var attacker in attack.OrderByDescending(OpponentThreat.AttackDamage))
+        var order = attack.OrderByDescending(OpponentThreat.AttackDamage).ToList();
+        foreach (var attacker in order) SurvivalBlocks.TryBlock(attacker, blocks, left, memo);
+        // The blockers still free soak up trample damage (CR 702.19b).
+        foreach (var attacker in order.Where(CombatAbilities.HasTrample))
         {
-            if (left.FirstOrDefault(b => memo.CanBlock(b, attacker)) is not { } blocker) continue;
-            blocks.Add(new BlockerDeclaration(blocker, attacker));
-            left.Remove(blocker);
+            while (SurvivalBlocks.Through(attacker, blocks) > 0
+                && SurvivalBlocks.TryBlock(attacker, blocks, left, memo)) { }
         }
         return SurvivalBlocks.Kills(defender, attack, blocks);
     }
@@ -117,7 +119,8 @@ internal static class TableAttacks
     /// <summary>Removes attackers from <paramref name="declared"/> until the
     /// bot lives through the opponents' turns; returns how many.</summary>
     private static int KeepBlockersHome(
-        GameContext ctx, Player self, List<(Permanent Attacker, Player Defender)> declared, BlockLegalityMemo memo)
+        GameContext ctx, Player self, List<(Permanent Attacker, Player Defender)> declared,
+        IReadOnlySet<Player> finished, BlockLegalityMemo memo)
     {
         if (declared.Count == 0 || !DiesToReturn(ctx, self, declared, memo)) return 0;
         // Nothing to save: dead even with everyone at home.
@@ -126,15 +129,16 @@ internal static class TableAttacks
         var calledBack = 0;
         while (declared.Count > 0 && DiesToReturn(ctx, self, declared, memo))
         {
-            // The one whose staying home saves the bot; among equals, the one
-            // that attacks for least.
+            // The one whose staying home saves the bot; among equals, one that
+            // is not finishing a player off, then the one that attacks for least.
             var pick = -1;
-            (bool StillDies, int Damage) best = default;
+            (bool StillDies, bool Finishing, int Damage) best = default;
             for (var i = 0; i < declared.Count; i++)
             {
                 if (CombatAbilities.HasVigilance(declared[i].Attacker)) continue;
                 var rest = declared.Where((_, j) => j != i).ToList();
-                var value = (DiesToReturn(ctx, self, rest, memo), OpponentThreat.AttackDamage(declared[i].Attacker));
+                var value = (DiesToReturn(ctx, self, rest, memo), finished.Contains(declared[i].Defender),
+                    OpponentThreat.AttackDamage(declared[i].Attacker));
                 if (pick < 0 || value.CompareTo(best) < 0) (pick, best) = (i, value);
             }
 
@@ -175,6 +179,8 @@ internal static class TableAttacks
             var spare = home.ToList();
             foreach (var attacker in attackers)
             {
+                // One creature does not block a menace attacker (CR 702.111b).
+                if (CombatDeclarationRules.MinBlockers(attacker) > 1) continue;
                 if (spare.FirstOrDefault(b => memo.CanBlock(b, attacker)
                         && b.GetEffectiveToughness() > attacker.GetEffectivePower()) is not { } blocker) continue;
                 blocks.Add(new BlockerDeclaration(blocker, attacker));
@@ -186,7 +192,10 @@ internal static class TableAttacks
 
             taken += attackers.Sum(a => SurvivalBlocks.Through(a, full));
             // The creatures given up are gone for the next opponent's turn.
-            foreach (var chump in full.Skip(blocks.Count)) home.Remove(chump.Blocker);
+            foreach (var block in full)
+            {
+                if (block.Blocker.GetEffectiveToughness() <= block.Attacker.GetEffectivePower()) home.Remove(block.Blocker);
+            }
         }
         return false;
     }
