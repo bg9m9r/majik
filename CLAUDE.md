@@ -46,6 +46,8 @@ The repository is `Majik-Gaming/majik` (moved from the `bg9m9r` user account on 
 - Nobody merges around the queue: no direct push to `main`, no admin merge, no bypass. If the queue removes a pull request, read the failed `merge_group` run, fix the branch and enqueue it again.
 - A workflow that produces a required check must also run on `merge_group`, and its steps must not assume pull-request context (`github.event.pull_request` is empty there).
 
+**Keeping a pull request current is a script's job, not an agent's** (#4925): `tools/pr-refresh.sh [--rerun-flaky] <PR>...` (Git Bash) merges `main` in, rebuilds the generated files when only they conflict, re-runs failures that are all on its known-flaky list, and re-enqueues a pull request that had auto-merge on or was dropped from the queue. It prints one line per pull request; start an agent only for `NEEDS-AGENT` (a source conflict or a real failure; the branch is left as it was). A new generated table goes into its `kind_of` and `GENERATORS` too. Tests: `tools/pr-refresh.tests.sh`.
+
 ## OpenAPI contract (legacy server)
 
 The portal is deprecated; this contract is kept only while `Majik.Server` builds. `Majik.Server` emits its OpenAPI document at `/openapi/v1.json` (`AddOpenApi()` + `MapOpenApi()` in `Program.cs`). The deprecated portal committed that document as `majik.portal/openapi.json` and regenerated its Angular client from it; do not regenerate the portal's client.

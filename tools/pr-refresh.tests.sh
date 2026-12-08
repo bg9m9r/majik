@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# Tests of tools/pr-refresh.sh (#4925): a throwaway repository with a local
+# "origin", and stand-ins for gh and dotnet. No network, no build; under a minute.
+#   tools/pr-refresh.tests.sh
+set -uo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+T=$(mktemp -d "${TMPDIR:-/tmp}/pr-refresh-tests.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+export TMPDIR=$T/tmp GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=tester@example.invalid
+export GIT_COMMITTER_NAME=Tester GIT_COMMITTER_EMAIL=tester@example.invalid
+mkdir -p "$TMPDIR" "$T/bin" "$T/gh"
+
+failures=0
+check() { # check <what> <command...>
+    local what=$1
+    shift
+    if "$@" >/dev/null 2>&1; then echo "ok   $what"; else echo "FAIL $what"; failures=$((failures + 1)); fi
+}
+
+# ---- the script keeps up with the repository -----------------------------------
+
+repo=$(cd "$here/.." && pwd)
+# Every table scripts/merge-rows.py lists is generated or kept by hand here.
+tables_known() (
+    source "$here/pr-refresh.sh"
+    cd "$repo" || exit 1
+    patterns=$(sed -nE '/^TABLES = \[/,/^\]/s/^ *\("([^"]+)".*/\1/p' scripts/merge-rows.py)
+    [[ -n $patterns ]] || exit 1
+    while IFS= read -r pattern; do
+        while IFS= read -r path; do
+            [[ $(kind_of "$path") != source ]] || { echo "kind_of does not know $path" >&2; exit 1; }
+        done < <(git ls-files -- ":(glob)$pattern")
+    done <<<"$patterns"
+)
+# Every generator names tests, a switch and files that exist: a renamed or moved
+# one would only show up in the middle of a refresh.
+generators_exist() (
+    source "$here/pr-refresh.sh"
+    cd "$repo" || exit 1
+    status=0
+    while IFS='|' read -r name switch project test stage; do
+        [[ -n $name && $name != banned ]] || continue
+        for one in ${test//,/ }; do
+            file=$(git grep -lE "class ${one%%.*}\b" -- "$project" | head -1)
+            [[ -n $file ]] && grep -q " ${one#*.}" "$file" || { echo "$name: no test $one in $project" >&2; status=1; }
+        done
+        git grep -q "$switch" -- "$project" || { echo "$name: no switch $switch" >&2; status=1; }
+        [[ -n $(git ls-files -- "$stage") ]] || { echo "$name: nothing at $stage" >&2; status=1; }
+    done <<<"$GENERATORS"
+    exit $status
+)
+check "every generated table is one the script knows" tables_known
+check "every generator names tests, a switch and files that exist" generators_exist
+
+# ---- stand-ins ----------------------------------------------------------------
+
+cat >"$T/bin/dotnet" <<'EOF'
+#!/usr/bin/env bash
+# FAKE_DOTNET: fail | nomatch | (writes the record, as the generator test would)
+[[ $1 == test ]] || exit 0
+echo "$*" >>"$FAKE_GH/dotnet-calls"
+case ${FAKE_DOTNET:-} in
+    fail) echo "Failed!  - Failed:     1, Passed:     0"; exit 1 ;;
+    nomatch) echo "No test matches the given testcase filter"; exit 0 ;;
+esac
+[[ ${MAJIK_UPDATE_CARD_RECORDS:-} != 1 ]] || printf 'line\t1\tregenerated\r\n' >Majik.Core/CardData/Records/a-card.tsv
+echo "Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1"
+EOF
+
+cat >"$T/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+# Answers from the files in $FAKE_GH (already in the shape the -q filter gives).
+answer() { [[ ! -f $FAKE_GH/$1 ]] || cat "$FAKE_GH/$1"; }
+[[ $2 != --allow-escape-sequences ]] || set -- "$1" "${@:3}"
+case "$1 $2" in
+    "api graphql") answer pr ;;
+    "api "*"runs?head_sha="*) answer head-runs ;;
+    "api "*"runs?event=merge_group"*) answer queue-run ;;
+    "api "*"/jobs?"*) answer jobs ;;
+    "api "*"/logs") answer log ;;
+    "pr merge" | "run rerun") echo "$*" >>"$FAKE_GH/calls" ;;
+    *) echo "unexpected: gh $*" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$T/bin/dotnet" "$T/bin/gh"
+export PATH="$T/bin:$PATH" FAKE_GH=$T/gh
+
+# ---- the repository -----------------------------------------------------------
+
+git init -q --bare -b main "$T/origin.git"
+git clone -q "$T/origin.git" "$T/clone" 2>/dev/null
+cd "$T/clone" || exit 1
+git switch -q -c main 2>/dev/null
+mkdir -p tools scripts Majik.Core/CardData/Records Majik.TestSupport
+cp "$here/pr-refresh.sh" tools/
+cp "$here/../scripts/merge-rows.py" scripts/
+printf '#!/usr/bin/env bash\nshift\nexec "$@"\n' >tools/test-slot.sh
+chmod +x tools/*.sh
+printf 'line\t1\tbase\n' >Majik.Core/CardData/Records/a-card.tsv
+printf '# ratchet\tkey\tfrom\tto\twhy\n' >Majik.TestSupport/ratchet-growth.tsv
+echo 'class Source { int a = 1; }' >Majik.Core/Source.cs
+git add -A
+git update-index --chmod=+x tools/test-slot.sh tools/pr-refresh.sh
+git commit -qm base
+git push -q origin main
+
+branch() { # branch <name> <command>: a pull request branch off the base
+    git switch -q -c "$1" main && eval "$2" && git add -A && git commit -qm "$1" && git push -q origin "$1"
+    git switch -q main
+}
+record() { printf 'line\t1\t%s\n' "$1" >Majik.Core/CardData/Records/a-card.tsv; }
+growth() { printf 'r\t%s\t0\t1\twhy\n' "$1" >>Majik.TestSupport/ratchet-growth.tsv; }
+branch pr-clean 'echo x >clean.txt'
+branch pr-generated 'record theirs-pr'
+branch pr-rows 'growth b'
+branch pr-source 'record theirs-pr; echo "class Source { int a = 2; }" >Majik.Core/Source.cs'
+branch pr-fail 'record theirs-pr'
+branch pr-nomatch 'record theirs-pr'
+branch pr-dry 'record theirs-pr'
+branch pr-auto 'echo y >auto.txt'
+
+record from-main
+growth a
+echo 'class Source { int a = 3; }' >Majik.Core/Source.cs
+git commit -qam 'main moves' && git push -q origin main
+main_before=$(git rev-parse main)
+
+# ---- checks --------------------------------------------------------------------
+
+run() { OUT=$(tools/pr-refresh.sh "$@" 2>"$T/stderr"); CODE=$?; echo "     > $OUT"; }
+line() { [[ $OUT == $1 ]]; }
+tip() { git -C "$T/origin.git" rev-parse "$1"; }
+file() { git -C "$T/origin.git" show "$1:$2"; }
+untouched() { [[ $(tip "$1") == "$(git rev-parse "$1")" ]]; }
+merged() { git -C "$T/origin.git" merge-base --is-ancestor "$main_before" "$1"; }
+no_leftovers() { [[ $(git worktree list | wc -l) == 1 && -z $(git for-each-ref refs/pr-refresh) && -z $(ls "$TMPDIR" | grep -v logs) ]]; }
+
+run --branch pr-clean
+check "a clean merge is pushed" line "REFRESHED pr-clean*"
+check "it holds main" merged pr-clean
+
+run --branch pr-generated
+check "a conflict in a generated file is regenerated" line "REGENERATED pr-generated*"
+check "the pushed record is the regenerated one, with LF" \
+    test "$(file pr-generated Majik.Core/CardData/Records/a-card.tsv | od -c)" == "$(printf 'line\t1\tregenerated\n' | od -c)"
+check "only the generator test ran" grep -q 'CardRecordGuardTests.EveryCardWithADefinition' "$FAKE_GH/dotnet-calls"
+check "the merge commit is signed off" grep -q 'Signed-off-by: Tester' <<<"$(git -C "$T/origin.git" log -1 --format=%B pr-generated)"
+check "it holds main" merged pr-generated
+
+run --branch pr-rows
+check "rows of a hand-kept table are merged by row" line "REGENERATED pr-rows*"
+check "both rows are there" test "$(file pr-rows Majik.TestSupport/ratchet-growth.tsv | grep -c '^r')" == 2
+
+run --branch pr-source
+check "a source conflict needs an agent" line "NEEDS-AGENT pr-source *Majik.Core/Source.cs*"
+check "and lists every conflicted path" line "*Records/a-card.tsv*"
+check "exit code 1" test "$CODE" == 1
+check "the branch is untouched" untouched pr-source
+
+FAKE_DOTNET=fail run --branch pr-fail
+check "a failing generator needs an agent" line "NEEDS-AGENT pr-fail *regeneration failed*"
+check "the branch is untouched" untouched pr-fail
+
+FAKE_DOTNET=nomatch run --branch pr-nomatch
+check "a generator filter that matches nothing is a failure" line "NEEDS-AGENT pr-nomatch *"
+check "the branch is untouched" untouched pr-nomatch
+
+run --dry-run --branch pr-dry
+check "a dry run says what it would do" line "REGENERATED pr-dry (dry run*"
+check "and pushes nothing" untouched pr-dry
+
+run --branch main
+check "main is never pushed to" line "SKIPPED main *"
+
+# pr <state> <branch> <mergeable> <in queue> <auto-merge> <last removal reason>
+pr() {
+    rm -f "$FAKE_GH"/{calls,head-runs,queue-run,jobs,log}
+    printf '%s\tfalse\tmain\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(tip "$2")" "$3" "$4" "$5" "$6" >"$FAKE_GH/pr"
+}
+failed_run() { # failed_run <test name>...: the head's CI failed on these tests
+    printf '111\tCI\tcompleted\tfailure\t1\n' >"$FAKE_GH/head-runs"
+    printf '222\tapi-tests\tfailure\n333\tbuild-test\tfailure\n' >"$FAKE_GH/jobs"
+    local name
+    for name in "$@"; do printf '2026-01-01T00:00:00.0Z   Failed %s [3 s]\r\n' "$name"; done >"$FAKE_GH/log"
+    printf '2026-01-01T00:00:00.0Z      Failed: %s\r\n' $# >>"$FAKE_GH/log"
+}
+FLAKY='Majik.Server.Tests.Matches.MatchEngineWatchdogTests.ATimerReplacedByABump_AsItsDelayEnds_DoesNotFire'
+called() { grep -q -- "$1" "$FAKE_GH/calls"; }
+not_called() { [[ ! -f $FAKE_GH/calls ]]; }
+
+pr OPEN pr-auto MERGEABLE false true -
+run 7
+check "a pull request with auto-merge is refreshed and re-enqueued" line "REFRESHED 7 (re-enqueued)"
+check "through the queue only" called '^pr merge 7 -R .* --squash --auto$'
+
+pr OPEN pr-auto MERGEABLE false true -
+failed_run "$FLAKY"
+run --rerun-flaky 7
+check "a known flaky failure is run again" line "RERAN 7 *"
+check "only the failed jobs" called '^run rerun 111 --failed'
+
+pr OPEN pr-auto MERGEABLE false false -
+failed_run "$FLAKY" Majik.Core.Tests.Rules.RealTests.Breaks
+run --rerun-flaky 7
+check "a real failure beside a flaky one needs an agent" line "NEEDS-AGENT 7 failed:*RealTests.Breaks*"
+check "nothing is re-run or enqueued" not_called
+
+pr OPEN pr-auto MERGEABLE false false -
+failed_run "$FLAKY"
+printf '2026-01-01T00:00:00.0Z      Failed: 2\n' >>"$FAKE_GH/log"
+run --rerun-flaky 7
+check "more failures than names read is not flaky" line "NEEDS-AGENT 7 *"
+
+pr OPEN pr-auto MERGEABLE false false failed_checks
+printf '111' >"$FAKE_GH/queue-run"
+printf '222\tapi-tests\tfailure\n' >"$FAKE_GH/jobs"
+printf '2026-01-01T00:00:00.0Z   Failed A.RealTests.Breaks [1 ms]\n2026-01-01T00:00:00.0Z      Failed: 1\n' >"$FAKE_GH/log"
+run 7
+check "dropped by the queue on a real failure needs an agent" line "NEEDS-AGENT 7 failed in the merge queue:*"
+check "and is not enqueued again" not_called
+
+pr OPEN pr-auto MERGEABLE false false failed_checks
+printf '111' >"$FAKE_GH/queue-run"
+printf '222\tbot-server-gate\tfailure\n' >"$FAKE_GH/jobs"
+printf '2026-01-01T00:00:00.0Z   Failed %s [3 s]\n2026-01-01T00:00:00.0Z      Failed: 1\n' "$FLAKY" >"$FAKE_GH/log"
+run 7
+check "dropped by the queue on a flaky test is enqueued again" line "RERAN 7 (merge queue:*re-enqueued)"
+
+pr OPEN pr-source CONFLICTING false true -
+run 7
+check "a conflicting pull request needs an agent" line "NEEDS-AGENT 7 *Source.cs*"
+check "and is not enqueued" not_called
+
+pr OPEN pr-auto MERGEABLE true true -
+run 7
+check "a queued pull request is left alone" line "SKIPPED 7 (in the merge queue)"
+
+pr MERGED pr-auto UNKNOWN false false -
+run 7
+check "a merged pull request is skipped" line "SKIPPED 7 (merged)"
+
+check "main was never pushed to" test "$(tip main)" == "$main_before"
+check "no worktree, ref or temporary folder is left" no_leftovers
+
+if ((failures)); then
+    echo "pr-refresh: $failures check(s) failed"
+    exit 1
+fi
+echo "pr-refresh: every check passed"
