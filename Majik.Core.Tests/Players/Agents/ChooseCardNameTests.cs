@@ -203,7 +203,7 @@ public class ChooseCardNameTests : IDisposable
     // ────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void PithingNeedle_ProductionBuild_PromptsAgent_AndRegistersChosenName()
+    public async Task PithingNeedle_ProductionBuild_PromptsAgent_AndRegistersChosenName()
     {
         var bus = _game.Services.EventBus;
 
@@ -213,14 +213,12 @@ public class ChooseCardNameTests : IDisposable
         ballista.SetController(_bob);
         _game.Place(_bob, ballista);
 
-        var game = MakeGame();
-        AgentRegistry.Set(_alice, new BareAgent()); // default ChooseAsync → top suggestion
+        _game.SetAgent(_alice, new BareAgent()); // default ChooseAsync → top suggestion
 
         try
         {
-            // Production-shaped overload: NO test-only name parameter.
-            var needle = PithingNeedleFactory.Create(_alice, game, bus);
-            _game.Enter(_alice, needle);
+            // #4710 — the live build, asked on the awaited entering move.
+            await _game.EnterAsync(_alice, "Pithing Needle");
 
             ActivatedAbilityRestrictions.IsNameRestricted("Walking Ballista")
                 .Should().BeTrue("the agent named the most-threatening known card via the new surface");
@@ -245,7 +243,7 @@ public class ChooseCardNameTests : IDisposable
     }
 
     [Fact]
-    public void SorcerousSpyglass_ProductionBuild_PromptsAgent_AndRegistersChosenName()
+    public async Task SorcerousSpyglass_ProductionBuild_PromptsAgent_AndRegistersChosenName()
     {
         var bus = _game.Services.EventBus;
 
@@ -253,13 +251,12 @@ public class ChooseCardNameTests : IDisposable
         ballista.SetController(_bob);
         _game.Place(_bob, ballista);
 
-        var game = MakeGame();
-        AgentRegistry.Set(_alice, new BareAgent());
+        _game.SetAgent(_alice, new BareAgent());
 
         try
         {
-            var spyglass = SorcerousSpyglassFactory.Create(_alice, game, bus);
-            _game.Enter(_alice, spyglass);
+            // #4710 — the live build, asked on the awaited entering move.
+            await _game.EnterAsync(_alice, "Sorcerous Spyglass");
 
             ActivatedAbilityRestrictions.IsNameRestricted("Walking Ballista")
                 .Should().BeTrue("the agent named the most-threatening known card via the new surface");
@@ -271,7 +268,7 @@ public class ChooseCardNameTests : IDisposable
     }
 
     [Fact]
-    public void MeddlingMage_ProductionBuild_PromptsAgent_AndBlocksNamedSpell()
+    public async Task MeddlingMage_ProductionBuild_PromptsAgent_AndBlocksNamedSpell()
     {
         var bus = _game.Services.EventBus;
 
@@ -279,15 +276,13 @@ public class ChooseCardNameTests : IDisposable
         goyf.SetOwner(_bob); goyf.SetController(_bob);
         _game.Place(_bob, goyf);
 
-        var game = MakeGame();
-        AgentRegistry.Set(_alice, new BareAgent());
+        _game.SetAgent(_alice, new BareAgent());
 
         try
         {
-            var mage = MeddlingMageFactory.Create(_alice, game, bus);
-
-            // Move onto the battlefield so the lifecycle registers the block.
-            _game.Enter(_alice, mage);
+            // #4710 — the live build, asked on the awaited entering move, so
+            // the lifecycle registers the block.
+            await _game.EnterAsync(_alice, "Meddling Mage");
 
             CastingRestrictions.IsCardNameBlocked("Tarmogoyf")
                 .Should().BeTrue("the agent named the most-threatening visible nonland card");

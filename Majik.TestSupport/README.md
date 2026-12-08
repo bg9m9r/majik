@@ -37,6 +37,7 @@ deck), nothing shuffled and no opening hand.
 | A Commander game (40 life; the commanders start in the command zone) | `new TestGame(format: GameFormat.Commander, alice: new(Commanders: ["Isamaru, Hound of Konda"]), bob: new(Commanders: […]))`; `CommandersOf(player)` |
 | A card already in a zone | `Place(player, card, zone)`; `Place(player, "Card Name", zone)` |
 | A card that enters now (event, replacements, triggers, summoning sickness) | `Enter(player, card)`; `Enter(player, "Card Name")` |
+| The same, asking the choices made as it enters ("choose a card name", "pay 2 life or it enters tapped") | `await EnterAsync(player, card)`; `await EnterAsync(player, "Card Name")` |
 | A spell already on the stack | `PushSpell(controller, card, effects…)` |
 | Mana in a pool | `AddMana(player, "2U")` |
 | Turn, step, active player | `SetTurn(player, step, turn)` |

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
+using Majik.TestSupport.Blocking;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -72,7 +73,9 @@ public class OptionalChoiceSitesAskThePersonTests
             var pay = typeof(ShockLandCycleFactory).GetMethod("TryPayTwoLifeOrEnterTapped", BindingFlags.NonPublic | BindingFlags.Static)!;
             bool untapped = false;
 
-            var source = await AnswerAsync(remote, () => untapped = (bool)pay.Invoke(null, new object[] { _alice, foundry })!, yes, _alice);
+            // #4710 — the choice is awaited on the move's context.
+            var ctx = new ResolutionContext(_alice, remote, null, Array.Empty<IReadOnlyList<object>>());
+            var source = await AnswerAsync(remote, () => untapped = ((ValueTask<bool>)pay.Invoke(null, new object[] { _alice, foundry, ctx })!).Sync(), yes, _alice);
 
             source.Should().Be(foundry.Name);
             untapped.Should().Be(yes);
