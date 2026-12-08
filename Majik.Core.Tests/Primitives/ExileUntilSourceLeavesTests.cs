@@ -49,7 +49,7 @@ public sealed class ExileUntilSourceLeavesTests
 
         _game.Enter(_alice, source);
         _triggers.PendingCount.Should().Be(1, "the enters ability triggered");
-        enters.SourceZoneChangesWhenTriggered.Should().Be(source.ZoneChangeCount);
+        enters.SourceObject.Should().Be(source.Ref);
         return (source, enters, until, bears);
     }
 
@@ -285,9 +285,11 @@ public sealed class ExileUntilSourceLeavesTests
         source.SetOwner(_alice);
         Put(source, _alice, ZoneType.Battlefield);
 
-        ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(source, null).Should().BeTrue();
-        ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(source, source.ZoneChangeCount - 1).Should().BeFalse();
+        var unstamped = ResolutionContext.Legacy;
+        var forAnEarlierObject = unstamped with { SourceObject = source.Ref with { Incarnation = source.Ref.Incarnation - 1 } };
+        unstamped.SourceIsStillThatPermanent(source).Should().BeTrue();
+        forAnEarlierObject.SourceIsStillThatPermanent(source).Should().BeFalse();
         Put(source, _alice, ZoneType.Graveyard);
-        ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(source, null).Should().BeFalse();
+        unstamped.SourceIsStillThatPermanent(source).Should().BeFalse();
     }
 }

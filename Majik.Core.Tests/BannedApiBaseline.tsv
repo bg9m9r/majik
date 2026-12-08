@@ -191,8 +191,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/AnticipateFac
 new Player	CardData/Factories/AnticipateFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ArborElfFactoryTests.cs	6
 new Player	CardData/Factories/ArborElfFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ArcaneSignetFactoryTests.cs	1
-new Player	CardData/Factories/ArcaneSignetFactoryTests.cs	1
 new Player	CardData/Factories/ArchangelFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ArchiveTrapFactoryTests.cs	3
 new Player	CardData/Factories/ArchiveTrapFactoryTests.cs	2
@@ -491,7 +489,6 @@ Card.Zone.set	CardData/Factories/CombatResearchTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/CombatResearchTests.cs	2
 new ContinuousEffectsService	CardData/Factories/CombatResearchTests.cs	3
 new Player	CardData/Factories/CombatResearchTests.cs	2
-new Player	CardData/Factories/CommandTowerFactoryTests.cs	11
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ConcealedCourtyardTests.cs	5
 new Player	CardData/Factories/ConcealedCourtyardTests.cs	10
 new ReplacementBus	CardData/Factories/ConcealedCourtyardTests.cs	5

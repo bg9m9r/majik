@@ -1,5 +1,5 @@
 card	line	proved by	text
 Jund Panorama	hash	2ed2d678d00f0811	
 Jund Panorama	0	-	(no mana cost) Land
-Jund Panorama	1	-	{T}: Add {C}.
+Jund Panorama	1	family:tap-for-mana(C)	{T}: Add {C}.
 Jund Panorama	2	-	{1}, {T}, Sacrifice this land: Search your library for a basic Swamp, Mountain, or Forest card, put it onto the battlefield tapped, then shuffle.

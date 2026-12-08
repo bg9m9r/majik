@@ -1,4 +1,4 @@
 card	line	proved by	text
 Skyhunter Patrol	hash	ef26442a62d4ef8b	
-Skyhunter Patrol	0	-	{2}{W}{W} Creature — Cat Knight 2/3
-Skyhunter Patrol	1	-	Flying, first strike
+Skyhunter Patrol	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W}{W} Creature — Cat Knight 2/3
+Skyhunter Patrol	1	family:combat-keyword(flying;first strike)	Flying, first strike

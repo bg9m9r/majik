@@ -24,27 +24,13 @@ namespace Majik.Core.CardData.Factories;
 /// adds them.
 /// </para>
 ///
-/// ## Modelling the "commander's color identity" clause
-/// Command Tower's producible colours are gated by the controller's
-/// commander's colour identity (CR 903.4). Majik is a one-versus-one
-/// constructed engine: it has no Commander format, no command zone, and no
-/// commander, so there is no commander colour identity to read. With no
-/// commander defined, the faithful resolution of "any color in your
-/// commander's color identity" is the full set of the five colours — the
-/// same any-colour fan-out as <see cref="CityOfBrassFactory"/> (minus its
-/// pain rider) and <see cref="ManaConfluenceFactory"/> (minus its life
-/// cost). This matches how the suggested analogue lands resolve a
-/// board-state-/format-dependent colour set the engine cannot narrow:
-/// offer the whole colour set.
-///
-/// Modelled as five <see cref="ManaAbility"/> instances, one per WUBRG
-/// (CR 605.1a — each colour is a separate mana ability). There is NO
-/// <c>{C}</c> mode: "any <b>color</b>" never matches colorless mana
-/// (CR 105.1 — there are five colours; colorless is not a colour). Each
-/// ability is gated only on the land being untapped, since {T} is the sole
-/// activation cost (no life, no pain — distinguishing Command Tower from
-/// City of Brass / Mana Confluence). The mana picker chooses whichever
-/// colour is needed when paying spell costs.
+/// ## The "commander's color identity" clause
+/// <see cref="CommanderIdentityMana"/> is the one mechanism for the clause
+/// (CR 903.4, 106.5): one mana ability for each colour, usable only while
+/// that colour is in the combined colour identity of its controller's
+/// commanders. With no commander, as in any game that is not Commander, the
+/// land adds no mana. There is no {C} mode: "any color" never matches
+/// colourless mana (CR 105.1).
 /// </summary>
 [CardName("Command Tower")]
 public static class CommandTowerFactory
@@ -64,21 +50,7 @@ public static class CommandTowerFactory
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 
         // {T}: Add one mana of any color in your commander's color identity.
-        //   No commander exists in this engine, so the colour identity is
-        //   unbounded → offer all five colours. Five ManaAbility instances
-        //   (one per WUBRG) — same any-colour fan-out as City of Brass /
-        //   Mana Confluence, but with {T} as the only cost: no pain (CR 120.3)
-        //   and no life payment (CR 119.4). {C} is excluded — colorless is
-        //   not a colour (CR 105.1). Each gated only on the land untapped.
-        foreach (var color in new[] { "W", "U", "B", "R", "G" })
-        {
-            var mana = ManaCost.Parse(color);
-            land.AddAbility(new ManaAbility(
-                source: land,
-                controller: owner,
-                manaGenerated: mana,
-                canActivateCheck: () => !land.IsTapped));
-        }
+        CommanderIdentityMana.AddTo(land, owner);
 
         return land;
     }

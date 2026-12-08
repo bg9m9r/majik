@@ -2,4 +2,4 @@ card	line	proved by	text
 Inspiring Vantage	hash	5537cffddbc20ce6	
 Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands, ReplacementsInAGameTests.InspiringVantage_WithThreeOtherLands_EntersTapped, ReplacementsInAGameTests.InspiringVantage_WithTwoOtherLands_EntersUntapped	This land enters tapped unless you control two or fewer other lands.
-Inspiring Vantage	2	DeckLandLinesInAGameTests.InspiringVantage_DoesNotTapForGreen, DeckLandLinesInAGameTests.InspiringVantage_TapsForRedOrWhite	{T}: Add {R} or {W}.
+Inspiring Vantage	2	DeckLandLinesInAGameTests.InspiringVantage_DoesNotTapForGreen, DeckLandLinesInAGameTests.InspiringVantage_TapsForRedOrWhite, family:tap-for-mana(R or W)	{T}: Add {R} or {W}.

@@ -2,4 +2,4 @@ card	line	proved by	text
 Llanowar Visionary	hash	ce21968ece6b7745	
 Llanowar Visionary	0	-	{2}{G} Creature — Elf Druid 2/2
 Llanowar Visionary	1	-	When this creature enters, draw a card.
-Llanowar Visionary	2	-	{T}: Add {G}.
+Llanowar Visionary	2	family:tap-for-mana(G)	{T}: Add {G}.

@@ -130,10 +130,6 @@ public class AbilityActivator
         {
             Label = sourceAbility?.Label,
         };
-        // CR 400.7 — the object its source is as the ability goes on the stack
-        // (after the costs: a source sacrificed or exiled for them has moved).
-        activatedAbility.SetSourceZoneChangesWhenActivated(
-            (ability.Source as Majik.Core.Cards.Card)?.ZoneChangeCount);
         activatedAbility.SourceObject = sourceObject;
         activatedAbility.CostSacrifice = costList.OfType<Majik.Core.Costs.IRecordsSacrifice>()
             .Select(c => c.Record)
@@ -143,7 +139,9 @@ public class AbilityActivator
             .FirstOrDefault(r => r is not null);
         if (sourceAbility != null && sourceAbility.ChosenTargets.Count > 0)
         {
-            activatedAbility.SetChosenTargets(sourceAbility.ChosenTargets);
+            // CR 602.2b / 400.7 — as the objects they were when chosen, which
+            // was before the costs were paid.
+            activatedAbility.KeepTargetsOf(sourceAbility);
         }
         // GAP 2 — mirror the per-activation chosen X onto the stack object so its
         // resolution effect reads the real X (ResolutionContext.ChosenX), not 0.

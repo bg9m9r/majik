@@ -1,5 +1,5 @@
 card	line	proved by	text
 Foul Orchard	hash	c946cbf2f7518b03	
-Foul Orchard	0	-	(no mana cost) Land
-Foul Orchard	1	-	This land enters tapped.
-Foul Orchard	2	-	{T}: Add {B} or {G}.
+Foul Orchard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Foul Orchard	1	family:enters-tapped(this)	This land enters tapped.
+Foul Orchard	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

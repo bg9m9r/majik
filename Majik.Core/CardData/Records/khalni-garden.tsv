@@ -1,6 +1,6 @@
 card	line	proved by	text
 Khalni Garden	hash	f93d1f2c26820c96	
 Khalni Garden	0	-	(no mana cost) Land
-Khalni Garden	1	-	This land enters tapped.
+Khalni Garden	1	family:enters-tapped(this)	This land enters tapped.
 Khalni Garden	2	-	When this land enters, create a 0/1 green Plant creature token.
-Khalni Garden	3	-	{T}: Add {G}.
+Khalni Garden	3	family:tap-for-mana(G)	{T}: Add {G}.

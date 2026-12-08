@@ -1,5 +1,5 @@
 card	line	proved by	text
 Deadly Recluse	hash	dc800c6eab1d803b	
-Deadly Recluse	0	-	{1}{G} Creature — Spider 1/2
-Deadly Recluse	1	-	Reach
-Deadly Recluse	2	-	Deathtouch
+Deadly Recluse	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Spider 1/2
+Deadly Recluse	1	family:combat-keyword(reach)	Reach
+Deadly Recluse	2	family:combat-keyword(deathtouch)	Deathtouch

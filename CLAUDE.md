@@ -145,6 +145,8 @@ The game owns its combat: `Game.Combat` (`CombatState`), null when no creature i
 - `Majik.Core/Rules/StateBasedActions.cs` — SBAs (Rule 704), run before any player gets priority.
 - `Majik.Core/Rules/ActionValidator.cs` + `RulesEngine.cs` — action validation.
 
+A spell or ability on the stack holds each target as the object it was when chosen (`Majik.Core/Targeting/HeldTarget.cs`; CR 400.7, 608.2b): a card through `TrackedObject`, a spell or ability as the stack object itself (a copy shares its original's card, CR 707.10), a player as the player. `HeldTarget.Current` is the one answer to "is this still the target" (`Game.TryGet`), asked for every spell and ability on resolution; a trigger's source is `SourceObject`, an `ObjectRef`. Do not keep a card, or a count of its zone changes, in a field of a stack object: `StackObjectsHoldNoBareObjectGuardTests` fails on a new one.
+
 ### Cancelling a cast or activation (CR 601.2, 602.2b, 732.1)
 
 `CancelCastCommand` (the one command, for casts and activations) backs out and rewinds: nothing is paid or tapped, nothing goes on the stack, no "cast"/"activated" event, and `PriorityLoop` asks the same player again. `RemoteAgent` lists it only at prompts that come before costs are paid:
