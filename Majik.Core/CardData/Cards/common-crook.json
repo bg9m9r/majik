@@ -1,0 +1,22 @@
+{
+  "name": "Common Crook",
+  "manaCost": "{1}{B}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Rogue", "Villain"],
+  "power": 2,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

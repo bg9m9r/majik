@@ -146,6 +146,9 @@ public class AbilityActivator
         {
             Label = sourceAbility?.Label,
         };
+        // CR 701.27f — how often its source had transformed as it went on the stack.
+        activatedAbility.SourceTransformsWhenActivated =
+            (ability.Source as Majik.Core.Cards.Card)?.MdfcState?.TransformCount;
         activatedAbility.SourceObject = sourceObject;
         activatedAbility.CostSacrifice = costList.OfType<Majik.Core.Costs.IRecordsSacrifice>()
             .Select(c => c.Record)

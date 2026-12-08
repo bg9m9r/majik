@@ -1,0 +1,4 @@
+card	line	proved by	text
+Blood Servitor	hash	626f5701bed380fa	
+Blood Servitor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Construct 2/2
+Blood Servitor	1	family:blood(you;1;this enters)	When this creature enters, create a Blood token.

@@ -1,0 +1,24 @@
+{
+  "name": "Koilos Roc",
+  "manaCost": "{4}{U}",
+  "types": ["Creature"],
+  "subtypes": ["Bird"],
+  "power": 3,
+  "toughness": 3,
+  "keywords": ["Flash", "Flying"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Powerstone",
+          "tapped": true
+        }
+      ]
+    }
+  ]
+}

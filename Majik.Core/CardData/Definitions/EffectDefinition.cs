@@ -61,6 +61,7 @@ namespace Majik.Core.CardData.Definitions;
 [JsonDerivedType(typeof(DamageAndTapEachFlyerOpponentsControlEffectDef), "damage_and_tap_each_flyer_opponents_control")]
 [JsonDerivedType(typeof(CounterTargetSpellEffectDef), "counter_target_spell")]
 [JsonDerivedType(typeof(SearchLibraryEffectDef), "search_library")]
+[JsonDerivedType(typeof(CreatePredefinedTokenEffectDef), "create_predefined_token")]
 public abstract class EffectDefinition
 {
     /// <summary>
@@ -1757,4 +1758,49 @@ public sealed class SearchLibraryEffectDef : EffectDefinition
     /// <summary>Shuffle the library after the search (CR 701.20a). Default
     /// <c>true</c>.</summary>
     public bool Shuffle { get; set; } = true;
+}
+
+/// <summary>
+/// "Create <see cref="Count"/> <see cref="Token"/> token(s)" for the ability's
+/// controller (CR 701.7, 111.10): a predefined token by its name in
+/// <see cref="Majik.Core.Tokens.PredefinedToken"/> ("Treasure", "Food",
+/// "Lander", …). The card names the token and adds nothing: its
+/// characteristics and abilities are the rule's, built by
+/// <see cref="Majik.Core.Tokens.TokenFactory.CreatePredefined"/> (#4889,
+/// #4942).
+/// </summary>
+public sealed class CreatePredefinedTokenEffectDef : EffectDefinition
+{
+    /// <summary>The token's name in CR 111.10.</summary>
+    public string Token { get; set; } = "";
+
+    public int Count { get; set; } = 1;
+
+    /// <summary>"Create a tapped Powerstone token."</summary>
+    public bool Tapped { get; set; }
+
+    /// <summary>The tokens are created by investigating (CR 701.16a): the
+    /// token is a Clue, and "whenever you investigate" sees it.</summary>
+    public bool Investigate { get; set; }
+
+    /// <summary>"Incubate N" (CR 701.53a): the token is an Incubator that
+    /// enters with N +1/+1 counters on it.</summary>
+    public int PlusOneCounters { get; set; }
+
+    /// <summary>What a Role token is created attached to (CR 111.10j-r), as
+    /// the card prints it: <c>it</c>, or a target phrase such as
+    /// <c>target creature you control</c>, <c>another target creature you
+    /// control</c> or <c>up to one target creature you control</c>. Empty for
+    /// a token that is not a Role.</summary>
+    public string AttachedTo { get; set; } = "";
+
+    private const string UpToOne = "up to one ";
+
+    /// <inheritdoc />
+    public override Majik.Core.Players.Agents.TargetRequest? ToTargetRequest() =>
+        !AttachedTo.Contains("target", StringComparison.Ordinal) ? null
+        : Majik.Core.Players.Agents.TargetRequest.For(
+            AttachedTo.StartsWith(UpToOne, StringComparison.Ordinal)
+                ? Majik.Core.Targeting.TargetSpec.Target(AttachedTo[UpToOne.Length..], min: 0)
+                : Majik.Core.Targeting.TargetSpec.Target(AttachedTo));
 }

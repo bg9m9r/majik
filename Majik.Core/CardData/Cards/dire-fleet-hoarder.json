@@ -1,0 +1,22 @@
+{
+  "name": "Dire Fleet Hoarder",
+  "manaCost": "{1}{B}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Pirate"],
+  "power": 2,
+  "toughness": 1,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

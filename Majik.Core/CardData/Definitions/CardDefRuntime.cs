@@ -1553,6 +1553,7 @@ public static class CardDefRuntime
             AmassSelfEffectDef amass => BuildAmassSelfEffect(amass, card, controller),
             CounterTargetSpellEffectDef counter => BuildCounterTargetSpellEffect(counter, card, targetRequestIndex),
             SearchLibraryEffectDef search => BuildSearchLibraryEffect(search, card, controller),
+            CreatePredefinedTokenEffectDef token => BuildCreatePredefinedTokenEffect(token, card, targetRequestIndex),
             _ => throw new NotSupportedException(
                 $"Effect '{definition.GetType().Name}' is not yet supported by CardDefRuntime."),
         };
@@ -1667,6 +1668,35 @@ public static class CardDefRuntime
             });
     }
 
+    private static IEffect BuildCreatePredefinedTokenEffect(
+        CreatePredefinedTokenEffectDef def, ICard card, int targetRequestIndex)
+    {
+        // CR 701.7, 111.10 — the card names a predefined token and adds
+        // nothing: the one builder makes it.
+        var token = Majik.Core.Tokens.PredefinedToken.Named(def.Token);
+        if (def.Investigate && (token != Majik.Core.Tokens.PredefinedToken.Clue || def.Tapped))
+        {
+            throw new InvalidOperationException(
+                $"Card '{card.Name}': to investigate is to create a Clue token (CR 701.16a).");
+        }
+        if (def.PlusOneCounters != 0 && (token != Majik.Core.Tokens.PredefinedToken.Incubator || def.PlusOneCounters < 0))
+        {
+            throw new InvalidOperationException(
+                $"Card '{card.Name}': only an Incubator token is created with +1/+1 counters, by incubating (CR 701.53a).");
+        }
+        // CR 111.10j-r — a Role is created attached to a creature, and only a Role is.
+        if (token.IsAura != (def.AttachedTo.Length > 0))
+        {
+            throw new InvalidOperationException(
+                $"Card '{card.Name}': a Role token is created attached to a creature, and no other predefined token is (CR 111.10).");
+        }
+        var host = def.AttachedTo.Length == 0 ? Majik.Core.Effects.RoleHost.None
+            : def.AttachedTo == "it" ? Majik.Core.Effects.RoleHost.Source
+            : Majik.Core.Effects.RoleHost.Target;
+        return new Majik.Core.Effects.CreatePredefinedTokenEffect(
+            token, def.Count, def.Tapped, def.Investigate, def.PlusOneCounters, host, targetRequestIndex);
+    }
+
     private static IEffect BuildSearchLibraryEffect(
         SearchLibraryEffectDef def, ICard card, Player controller)
     {
@@ -1693,11 +1723,15 @@ public static class CardDefRuntime
             $"{card.Name}: search library for {label} -> {destination}, shuffle={shuffle}",
             async ctx =>
             {
-                // CR 701.19a — the searching player is the ability's controller
-                // (re-resolved live; a control change since the ability went on
-                // the stack carries). For a sacrifice-self panorama the source is
-                // already in the graveyard, so we lean on the controller capture.
-                var searcher = (ctx.Source ?? card as Permanent)?.Controller ?? controller;
+                // CR 701.23a, 608.2 — "your library" is the library of the
+                // player who controls the resolving spell or ability (CR 113.8:
+                // the player who activated it, or who controlled its source
+                // when it triggered). Not the source's controller now: a
+                // source sacrificed as a cost is back with its owner, who may
+                // be another player (#4942). An effect run with no resolving
+                // ability behind it (a unit test executing it directly) has no
+                // controller in its context: the card's then.
+                var searcher = ctx.Controller ?? (ctx.Source ?? card as Permanent)?.Controller ?? controller;
 
                 await RunLibrarySearchAsync(
                         ctx, searcher, subtypes, requireBasic, includeBasicLands, cardType,
@@ -3153,12 +3187,16 @@ public static class CardDefRuntime
             $"{card.Name}: scry {amount}",
             async ctx =>
             {
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, amount);
-                if (Majik.Core.Keywords.ScryAction.NothingToSee(controller, amount, peeked)) return;
+                // CR 109.5 — "you" is the controller of the resolving spell or
+                // ability, not whoever the effect was built for: an ability a
+                // creature was granted follows it to a new controller (#4942).
+                var you = ctx.Controller ?? controller;
+                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, amount);
+                if (Majik.Core.Keywords.ScryAction.NothingToSee(you, amount, peeked)) return;
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-bottom.
-                var agent = ctx.AgentFor(controller);
+                var agent = ctx.AgentFor(you);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
@@ -3171,7 +3209,7 @@ public static class CardDefRuntime
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                Fx.Scry(controller, amount, decision);
+                Fx.Scry(you, amount, decision);
             });
     }
 

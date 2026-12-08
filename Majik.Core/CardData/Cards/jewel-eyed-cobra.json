@@ -1,0 +1,23 @@
+{
+  "name": "Jewel-Eyed Cobra",
+  "manaCost": "{2}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Snake"],
+  "power": 3,
+  "toughness": 1,
+  "keywords": ["Deathtouch"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

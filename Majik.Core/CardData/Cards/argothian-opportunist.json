@@ -1,0 +1,23 @@
+{
+  "name": "Argothian Opportunist",
+  "manaCost": "{2}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Scout"],
+  "power": 3,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Powerstone",
+          "tapped": true
+        }
+      ]
+    }
+  ]
+}

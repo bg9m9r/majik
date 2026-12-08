@@ -40,6 +40,8 @@ public static class AuraEnchant
 
     private static readonly ConcurrentDictionary<string, TargetSpec?> ByName = new(StringComparer.Ordinal);
 
+    private static readonly TargetSpec RoleEnchants = TargetSpec.Target("target creature");
+
     /// <summary>What the printed text says the Aura enchants ("creature you
     /// control"), without reminder text; null when it has no enchant line.</summary>
     public static string? Clause(string? oracleText)
@@ -116,7 +118,9 @@ public static class AuraEnchant
     {
         ArgumentNullException.ThrowIfNull(aura);
         ArgumentNullException.ThrowIfNull(host);
-        if (SpecOf(aura.Name) is not { } spec) return true;
+        // CR 111.10j-r — a Role token has "enchant creature"; it is no card to read the line from.
+        var spec = aura.IsToken && CurrentTypes.HasSubtype(aura, Cards.Types.CardSubtype.Role) ? RoleEnchants : SpecOf(aura.Name);
+        if (spec is null) return true;
         return aura.Controller is not { } you
             || TargetCandidateService.MatchesPhrase(host, spec.Description, you);
     }

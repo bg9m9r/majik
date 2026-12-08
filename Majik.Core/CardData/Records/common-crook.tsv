@@ -1,0 +1,4 @@
+card	line	proved by	text
+Common Crook	hash	edb323dac8998f60	
+Common Crook	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Rogue Villain 2/2
+Common Crook	1	family:treasure(you;1;this dies)	When this creature dies, create a Treasure token.

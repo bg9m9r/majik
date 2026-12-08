@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dire Fleet Hoarder	hash	017dda6fc6ca0123	
+Dire Fleet Hoarder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Pirate 2/1
+Dire Fleet Hoarder	1	family:treasure(you;1;this dies)	When this creature dies, create a Treasure token.
