@@ -1,0 +1,5 @@
+card	line	proved by	text
+Make Disappear	hash	ad56fd7a5879d20c	
+Make Disappear	0	-	{1}{U} Instant
+Make Disappear	1	-	Casualty 1
+Make Disappear	2	-	Counter target spell unless its controller pays {2}.

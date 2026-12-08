@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tasigur, the Golden Fang	hash	512f7044cd8c0dda	
+Tasigur, the Golden Fang	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{B} Legendary Creature — Human Shaman 4/5
+Tasigur, the Golden Fang	1	CostsPaidWithCardsInAGameTests.Tasigur_ChoosingNoCards_PaysTheWholeCostWithMana, CostsPaidWithCardsInAGameTests.Tasigur_Delve_ExilesTheCardsThePlayerChoseAndManaPaysTheRest, CostsPaidWithCardsInAGameTests.Tasigur_EmptyGraveyard_NoDelvePromptAndFullManaOnly	Delve
+Tasigur, the Golden Fang	2	CostsPaidWithCardsInAGameTests.Tasigur_Ability_MillsTwoThenAnOpponentChoosesTheCardReturned	{2}{G/U}{G/U}: Mill two cards, then return a nonland card of an opponent's choice from your graveyard to your hand.

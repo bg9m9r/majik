@@ -1,0 +1,6 @@
+card	line	proved by	text
+Wear // Tear	hash	62ce42b3b0610ed5	
+Wear // Tear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} // {W} Instant // Instant
+Wear // Tear	1	WearTearValidationTests.EachHalf_NeedsALegalTarget_ToBeOffered, WearTearValidationTests.Wear_DestroysTheTargetArtifact_AndNotTheEnchantment	Wear: Destroy target artifact.
+Wear // Tear	2	WearTearValidationTests.EachHalf_NeedsALegalTarget_ToBeOffered, WearTearValidationTests.Tear_DestroysTheTargetEnchantment_AndNotTheArtifact	Tear: Destroy target enchantment.
+Wear // Tear	3	WearTearValidationTests.Fuse_CastsBothHalvesForTheTotalCost, WearTearValidationTests.Fuse_IsNotOffered_WithoutTheTotalCost	Fuse

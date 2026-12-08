@@ -26,3 +26,14 @@ different lines of text:
   not in the shared `*RemainingLinesInAGameTests.cs` files, which stay as they are
   and get no new tests.
 - Never keep a changelog in a source comment; history lives in git.
+
+## Done records (#4886)
+
+A card outside the validated decks is proved the same way: `[Validates("Card", line)]`
+on real-game tests, by the card's name in the card data. Its done record
+(`Majik.Core/CardData/Records/<card>.tsv`, one generated file per card) lists every
+printed line with the tests that claim it, and the engine refuses the card until no
+line is open. Line 0 comes from `CharacteristicsInAGameTests`, which runs for every
+card a `[Validates]` names. Write the files with
+`MAJIK_UPDATE_CARD_RECORDS=1 tools/test-slot.sh -- dotnet test Majik.Core.Api.Tests --filter "FullyQualifiedName~CardRecordGuardTests"`,
+build again, and commit only the files of the cards you proved.

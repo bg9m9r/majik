@@ -388,7 +388,9 @@ public class CommanderDeckRulesTests
 
         var deck = Deck(Azusa, [new("Sol Ring", 1)]);
         Check(deck).Should().BeEmpty();
-        DeckCheck.Problems(deck, [], Commander, Cards).Should().BeEmpty();
+        // Sol Ring is proved in a real game; whether the rest of the deck is (#4884) is not asked here.
+        DeckCheck.Problems(deck, [], Commander, Cards).Should().NotContain(p => p.CardName == "Sol Ring");
+        DeckCheck.Problems(deck, [], Commander, Cards).Should().OnlyContain(p => p.Kind == DeckProblemKind.NotPlayable);
     }
 
     // ----- #4882: the cards only Commander has -----

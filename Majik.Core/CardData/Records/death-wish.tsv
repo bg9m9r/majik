@@ -1,0 +1,4 @@
+card	line	proved by	text
+Death Wish	hash	6b38a5d2e5b1b27a	
+Death Wish	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{B} Sorcery
+Death Wish	1	PoolWideningCardsInAGameTests.DeathWish_FetchesAnyCard_HalvesLifeRoundedUp_AndExilesItself	You may put a card you own from outside the game into your hand. You lose half your life, rounded up. Exile Death Wish.

@@ -14,23 +14,21 @@ public static class UnimplementedCards
 
     /// <summary>#4895 — an Aura spell targets what its enchant ability allows and
     /// enters attached (#4191; CR 303.4a, 608.3), but each Aura's own text is
-    /// proved one by one: an Aura not on <see cref="ProvedAuras"/> is refused.</summary>
+    /// proved one by one: an Aura not among the <see cref="ProvedAuras"/> is refused.</summary>
     public const int AurasNotProved = 4895;
 
     /// <summary>
     /// The Auras that are playable: every printed line of each is proved in a
-    /// real game (<c>AuraSpellsInAGameTests</c>; the guard
-    /// <c>ProvedAurasGuardTests</c> names the test of each). Grows one proved
-    /// Aura at a time.
+    /// real game. Not a list kept by hand: the Auras with a definition whose
+    /// done record leaves no line open (<see cref="CardRecords"/>, #4886).
     /// </summary>
-    public static readonly IReadOnlySet<string> ProvedAuras = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "All That Glitters",
-        "Curiosity",
-        "Dead Weight",
-        "Ethereal Armor",
-        "Madcap Skills",
-    };
+    public static IReadOnlySet<string> ProvedAuras => ProvedAurasOfThePool.Value;
+
+    private static readonly Lazy<IReadOnlySet<string>> ProvedAurasOfThePool = new(() =>
+        CardRecords.CardsWithADefinition()
+            .Where(row => row.TypeLine.Contains("Aura", StringComparison.Ordinal) && CardRecords.UnprovedOf(row.Name) is null)
+            .Select(row => row.Name).ToHashSet(StringComparer.Ordinal),
+        LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>
     /// Cards that are not playable: a printed line has no engine object, or

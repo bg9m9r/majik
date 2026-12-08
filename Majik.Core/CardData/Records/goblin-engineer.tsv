@@ -1,0 +1,5 @@
+card	line	proved by	text
+Goblin Engineer	hash	11306c79bc0d5611	
+Goblin Engineer	0	-	{1}{R} Creature — Goblin Artificer 1/2
+Goblin Engineer	1	-	When this creature enters, you may search your library for an artifact card, put it into your graveyard, then shuffle.
+Goblin Engineer	2	-	{R}, {T}, Sacrifice an artifact: Return target artifact card with mana value 3 or less from your graveyard to the battlefield.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Worldly Tutor	hash	62937582bf16f547	
+Worldly Tutor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Instant
+Worldly Tutor	1	PoolWideningCardsInAGameTests.ATutor_PutsTheCardTheControllerPicksOnTop, PoolWideningCardsInAGameTests.ATutor_ThatFindsNothing_StillShuffles	Search your library for a creature card, reveal it, then shuffle and put the card on top.

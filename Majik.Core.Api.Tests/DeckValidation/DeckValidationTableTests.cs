@@ -21,12 +21,17 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 
     [Fact]
-    public void EveryValidatesAttribute_NamesALineOfAValidatedDeck()
+    public void EveryValidatesAttribute_NamesAPrintedLineOfACardWithADefinition()
     {
-        var known = DeckValidation.Decks.SelectMany(DeckValidation.Rows).Select(r => (r.Card, r.Line)).ToHashSet();
+        // #4886: a card outside the validated decks is proved the same way,
+        // for its done record.
+        var known = DeckValidation.Decks.SelectMany(DeckValidation.Rows).Select(r => (r.Card, r.Line))
+            .Concat(Majik.Core.CardData.CardRecords.CardsWithADefinition()
+                .SelectMany(row => DeckValidation.Lines(row).Select(l => (row.Name, l.Line))))
+            .ToHashSet();
         DeckValidation.Proofs().Select(g => g.Key).Where(k => !known.Contains(k))
             .Select(k => $"{k.Card} line {k.Line}")
-            .Should().BeEmpty("a [Validates] must name a printed line of a validated deck's card");
+            .Should().BeEmpty("a [Validates] must name a printed line of a card with a definition, by the card's name in the card data");
     }
 
     [Theory]

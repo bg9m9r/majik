@@ -107,7 +107,7 @@ public class BotDeckImplementationAuditTests
     {
         var byName = new Dictionary<string, ICard>(StringComparer.Ordinal);
 
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             var facade = GameFacade.Create(
                 aliceName: $"{archetype}-A",
@@ -136,7 +136,7 @@ public class BotDeckImplementationAuditTests
     private static IReadOnlyList<string> AllBotDeckCardNames()
     {
         var names = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             foreach (var n in BotDeckCatalog.Get(archetype)) names.Add(n);
             foreach (var n in BotDeckCatalog.GetSideboard(archetype)) names.Add(n);
@@ -214,7 +214,7 @@ public class BotDeckImplementationAuditTests
     [Fact]
     public void PrintPerDeckHealth()
     {
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             var names = BotDeckCatalog.Get(archetype)
                 .Concat(BotDeckCatalog.GetSideboard(archetype))

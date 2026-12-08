@@ -55,7 +55,7 @@ public class DeckSoakTests
 
     public static IReadOnlyList<GateGame> GamesFor(string deck, int perSeat)
     {
-        var others = Majik.Bot.Decks.BotDeckCatalog.Archetypes
+        var others = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes
             .Where(a => a != deck).OrderBy(a => a, StringComparer.Ordinal).ToList();
         var games = new List<GateGame>();
         for (int i = 0; i < perSeat; i++)

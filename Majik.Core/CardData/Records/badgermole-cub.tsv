@@ -1,0 +1,5 @@
+card	line	proved by	text
+Badgermole Cub	hash	a2b30a19e3a11f01	
+Badgermole Cub	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Badger Mole 2/2
+Badgermole Cub	1	YawgmothRemainingLinesInAGameTests.BadgermoleCub_Enters_EarthbendOne_TheChosenLandIsAOneOneHasteCreatureLand_TheOthersAreNot	When this creature enters, earthbend 1.
+Badgermole Cub	2	YawgmothRemainingLinesInAGameTests.BadgermoleCub_TappingACreatureForMana_AddsAnAdditionalG_TappingALandDoesNot	Whenever you tap a creature for mana, add an additional {G}.

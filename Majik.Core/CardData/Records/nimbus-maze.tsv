@@ -1,0 +1,6 @@
+card	line	proved by	text
+Nimbus Maze	hash	8fdd02c186c0b45c	
+Nimbus Maze	0	-	(no mana cost) Land
+Nimbus Maze	1	-	{T}: Add {C}.
+Nimbus Maze	2	-	{T}: Add {W}. Activate only if you control an Island.
+Nimbus Maze	3	-	{T}: Add {U}. Activate only if you control a Plains.

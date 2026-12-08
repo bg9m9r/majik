@@ -1,0 +1,5 @@
+card	line	proved by	text
+Toxic Deluge	hash	a4989b37fc78a862	
+Toxic Deluge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Sorcery
+Toxic Deluge	1	FactorySpellsInAGameTests.ToxicDeluge_CannotPayMoreLifeThanItsCasterHas, FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX, FactorySpellsInAGameTests.ToxicDeluge_XEqualToLife_IsPaid_AndTheCasterLoses	As an additional cost to cast this spell, pay X life.
+Toxic Deluge	2	FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX	All creatures get -X/-X until end of turn.
