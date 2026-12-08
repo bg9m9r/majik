@@ -8,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
+using Majik.Core.ValueObjects;
 using Majik.TestSupport;
 using Xunit;
 using static Majik.Core.Tests.Layers.LayerBoard;
@@ -338,6 +339,27 @@ public sealed class LayerEngineContractTests
             "every marker names its issue in LayerEngineIssues");
         Ratchet.Rises("layer-engine", tree => new Dictionary<string, int> { ["expected failures"] = Count(tree, marker) })
             .Should().BeEmpty("a position the engine reproduces loses its marker; none is added for an engine change");
+    }
+
+    /// <summary>
+    /// CR 613.7n — an effect of an object's own static ability and an effect a resolving spell
+    /// or ability created, with the same stamp (CR 611.2e: it put the object onto the
+    /// battlefield and set its characteristics): the static ability's is earlier, so the
+    /// created effect applies after it and wins.
+    /// </summary>
+    [Fact]
+    public void Rule613_7n_OnAnEqualStamp_TheStaticAbilityIsEarlierThanTheCreatedEffect()
+    {
+        var b = new LayerBoard();
+        var it = b.Add(b.Alice, Creature("Shapeshifter", 2, 2)
+            .WithAbilities(Static(Selector.Source, new LayerPart.Color(ColorChange.Set(ManaColor.Blue)))));
+        var board = b.State;
+        var stamp = board.Find(it)!.Timestamp;
+        var created = new ActiveEffect(
+            new ContinuousEffectDef(Selector.Source, [new LayerPart.Color(ColorChange.Set(ManaColor.Red))], DurationDef.UntilEndOfTurn),
+            it, b.Alice, stamp, [it], ExpiresAt.EndOfTurn(1));
+
+        LayerEngine.Compute(board, [created])[it].Colors.Should().BeEquivalentTo([ManaColor.Red]);
     }
 
     private static string Describe(ObjectCharacteristics c) =>

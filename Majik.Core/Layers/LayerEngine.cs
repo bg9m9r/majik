@@ -492,8 +492,11 @@ public static class LayerEngine
             for (var i = 0; i < _effects.Count; i++)
             {
                 var effect = _effects[i];
+                // CR 613.7n: on an equal stamp, an effect of a static ability of an object
+                // comes before one a resolving spell or ability created, so the created
+                // effects are ordered after every static ability of the board.
                 AddParts(found, sublayer, new EffectKey(i, -1, null, -1), effect.Def, effect.Timestamp,
-                    characteristicDefining: false, tiebreak: i);
+                    characteristicDefining: false, tiebreak: ((long)_board.Objects.Length << 10) + i);
             }
 
             HashSet<EffectKey>? present = _started.Count > 0 ? new HashSet<EffectKey>() : null;
@@ -546,7 +549,7 @@ public static class LayerEngine
             InOrder(found);
             return found;
 
-            long Tiebreak(int obj, int ability) => _effects.Count + ((long)obj << 10) + ability;
+            long Tiebreak(int obj, int ability) => ((long)obj << 10) + ability;
         }
 
         private void AddParts(

@@ -62,8 +62,10 @@ public abstract record LayerPart
 
     /// <summary>The characteristics <see cref="Apply"/> reads from the rows of the view
     /// (<see cref="PartContext.Scope"/>), the row it changes aside: what a formula counts.
-    /// None for a part that is the same whatever the board.</summary>
-    internal virtual CharacteristicSet Reads => CharacteristicSet.None;
+    /// None for a part that is the same whatever the board. A kind that does not say reads
+    /// everything (CR 613.8a): saying too little would hide a dependency, saying too much
+    /// only costs a trial.</summary>
+    internal virtual CharacteristicSet Reads => CharacteristicSet.All;
 
     /// <summary>Layer 1a (CR 613.2a) — the object becomes a copy.</summary>
     public sealed record Copy(CopySpec Spec) : LayerPart
@@ -71,6 +73,9 @@ public abstract record LayerPart
         internal override Sublayer Sublayer => Sublayer.Copy;
 
         internal override CharacteristicSet Changes => CharacteristicSet.All & ~CharacteristicSet.Controller;
+
+        /// <summary>The copiable values are the spec's.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context)
         {
@@ -91,6 +96,9 @@ public abstract record LayerPart
         internal override Sublayer Sublayer => Sublayer.Control;
 
         internal override CharacteristicSet Changes => CharacteristicSet.Controller;
+
+        /// <summary>"You" or a fixed player: no row of the view.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             row with { Controller = NewController.Resolve(context.Scope) };
@@ -116,6 +124,9 @@ public abstract record LayerPart
 
         internal override CharacteristicSet Changes => Change.Changes;
 
+        /// <summary>Reads only the row it changes.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Change.Apply(row);
     }
@@ -127,6 +138,9 @@ public abstract record LayerPart
 
         internal override CharacteristicSet Changes => CharacteristicSet.Colors;
 
+        /// <summary>Reads only the row it changes.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Change.Apply(row);
     }
@@ -137,6 +151,9 @@ public abstract record LayerPart
         internal override Sublayer Sublayer => Sublayer.Abilities;
 
         internal override CharacteristicSet Changes => CharacteristicSet.Abilities;
+
+        /// <summary>Reads only the row it changes.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             Change.Apply(row, context);
@@ -190,6 +207,8 @@ public abstract record LayerPart
 
         internal override CharacteristicSet Changes => CharacteristicSet.Power | CharacteristicSet.Toughness;
 
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             row with { Power = row.Toughness ?? 0, Toughness = row.Power ?? 0 };
     }
@@ -220,6 +239,8 @@ public abstract record LayerPart
 
         /// <summary>A legacy class may rewrite anything. It reads the live game, not the view.</summary>
         internal override CharacteristicSet Changes => CharacteristicSet.All;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             _rewrite(row, context.Affected);

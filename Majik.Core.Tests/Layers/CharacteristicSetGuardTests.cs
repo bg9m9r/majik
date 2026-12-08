@@ -101,6 +101,36 @@ public sealed class CharacteristicSetGuardTests
         part.Reads.Should().Be(CharacteristicSet.None, "a part with no formula is the same whatever the board");
     }
 
+    /// <summary>
+    /// What a part reads from the rows of the view other than the one it changes is held to its
+    /// <see cref="LayerPart.Reads"/> by behaviour, not by its word: the part is applied to the
+    /// source while every characteristic of another permanent is changed in turn. A part that
+    /// read a row and said None would let the engine skip a trial that finds a dependency
+    /// (CR 613.8a). A kind that does not say reads everything.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Parts))]
+    public void APartReadsNoRowItDoesNotSay(string name, LayerPart part, int changes)
+    {
+        _ = changes;
+        var found = Read(scope =>
+        {
+            var source = scope.View.Board.Find(scope.Source)!;
+            var after = part.Apply(scope.View[scope.Source], new PartContext(scope, source, new Timestamp(9)));
+            return string.Join("|", after.Name, after.ManaCost, string.Join(",", after.Colors.Order()),
+                string.Join(",", after.Types.Order()), string.Join(",", after.Subtypes.Order()),
+                string.Join(",", after.Supertypes.Order()), string.Join(",", after.Abilities.Select(a => a.Def.ToString())),
+                after.Power, after.Toughness, after.Controller);
+        });
+        (found & ~part.Reads).Should().Be(CharacteristicSet.None, name);
+    }
+
+    [Fact]
+    public void APartOfAKindThatDoesNotSayReadsEverything() =>
+        typeof(LayerPart).GetProperty("Reads", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(new LayerPart.Text(TextChange.Custom(static (row, _) => row)))
+            .Should().Be(CharacteristicSet.All);
+
     [Fact]
     public void APartThatCountsReadsWhatItsFormulaReads()
     {
