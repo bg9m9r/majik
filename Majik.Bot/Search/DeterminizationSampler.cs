@@ -199,7 +199,10 @@ internal static class DeterminizationSampler
     /// known on-board permanent is never double-counted into a hidden zone.
     /// </summary>
     private static IEnumerable<string> VisibleCardNames(Player opp)
-        => opp.Zones.Battlefield.GetCards()
+        // CR 108.3 — owned by them, on whichever side of the battlefield.
+        => (opp.Game?.Players ?? [opp])
+            .SelectMany(p => p.Zones.Battlefield.GetCards())
+            .Where(c => ReferenceEquals(c.Owner, opp))
             .Concat(opp.Zones.Graveyard.GetCards())
             .Concat(opp.Zones.GetZone(ZoneType.Exile).GetCards())
             .Select(DecklistName);

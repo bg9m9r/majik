@@ -302,14 +302,34 @@ public partial class Card : ICard
     public Player? Controller
     {
         get => _controller;
-        internal set
+        internal set => TakeControl(value);
+    }
+
+    /// <summary>
+    /// The one place a card's controller changes (CR 110.2). A permanent that
+    /// is on the battlefield also goes to its new controller's
+    /// <see cref="Zones.ZoneManager.Battlefield"/>, so that list is always the
+    /// answer to "the permanents this player controls" (CR 109.5, 508.1a). A
+    /// card on its way into a zone is not changing control on the battlefield:
+    /// no battlefield list holds it yet.
+    /// </summary>
+    private void TakeControl(Player? controller)
+    {
+        var previous = _controller;
+        _controller = controller;
+        if (!ReferenceEquals(previous, controller))
         {
-            var changed = !ReferenceEquals(_controller, value);
-            _controller = value;
-            // CR 613 — see ChangeController: control-scoped effects re-evaluate.
-            if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
-            if (changed) _battlefieldRegistrations?.OnControllerChanged();
+            if (previous is not null && controller is not null
+                && this is Permanent permanent && HeldBy is Zones.Zone { Type: ZoneType.Battlefield } held)
+            {
+                permanent.ChangedControlOnBattlefield(held, controller);
+            }
+            // CR 108.4 — registrations that read the controller are redone.
+            _battlefieldRegistrations?.OnControllerChanged();
         }
+        // CR 613 — control-scoped lords/anthems ("creatures you control")
+        // re-evaluate when control changes; invalidate the shared cache.
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>
@@ -714,16 +734,7 @@ public partial class Card : ICard
     /// CR 110.2 — change the controller of this card. Public seam for
     /// external code (effects, commands) instead of touching the setter.
     /// </summary>
-    public void ChangeController(Player? newController)
-    {
-        var changed = !ReferenceEquals(_controller, newController);
-        _controller = newController;
-        // CR 108.4 — registrations that read the controller are redone.
-        if (changed) _battlefieldRegistrations?.OnControllerChanged();
-        // CR 613 — control-scoped lords/anthems ("creatures you control")
-        // re-evaluate when control changes; invalidate the shared cache.
-        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
-    }
+    public void ChangeController(Player? newController) => TakeControl(newController);
 
     /// <summary>
     /// Set the owner of this card. Typically called once at card creation

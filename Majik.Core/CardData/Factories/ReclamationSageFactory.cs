@@ -110,7 +110,7 @@ public static class ReclamationSageFactory
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target artifact or enchantment",
-            () => ResolveDestroy(card, owner, etb));
+            () => ResolveDestroy(card, card.Controller ?? owner, etb));
 
         etb = new TriggeredAbility(
             source: card,
@@ -146,13 +146,13 @@ public static class ReclamationSageFactory
     /// time. Production callers refresh via
     /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
     /// </summary>
-    private static IReadOnlyList<ICard> GatherTargets(Player owner)
+    private static IReadOnlyList<ICard> GatherTargets(Player you)
     {
         // Conservatively scan the controller's battlefield only — additional
         // opponents become visible once a game-scoped CandidateGatherer
         // context is supplied. Keeps this overload safe for shape tests
         // where no game context exists.
-        return owner.Zones.Battlefield.GetCards()
+        return you.Zones.Battlefield.GetCards()
             .Where(c => c.HasType(CardType.Artifact)
                      || c.HasType(CardType.Enchantment))
             .ToList();

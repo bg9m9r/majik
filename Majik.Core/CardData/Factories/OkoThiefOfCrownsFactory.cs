@@ -236,16 +236,10 @@ public static class OkoThiefOfCrownsFactory
                     }
                     if (theirs == null) return ValueTask.CompletedTask;
 
-                    // Exchange control — move each permanent between the two
-                    // players' battlefield zones and swap their Controller refs.
+                    // Exchange control (CR 701.12b). Taking control moves each
+                    // permanent to its new controller's side.
                     var theirController = theirs.Controller ?? throw new InvalidOperationException(
                         "Exchange target is missing a controller — the picked permanent is off-battlefield.");
-
-                    myController.Zones.Battlefield.RemoveCard(mine);
-                    theirController.Zones.Battlefield.RemoveCard(theirs);
-
-                    theirController.Zones.Battlefield.AddCard(mine);
-                    myController.Zones.Battlefield.AddCard(theirs);
 
                     mine.SetController(theirController);
                     theirs.SetController(myController);

@@ -161,7 +161,7 @@ public static class KnightOfAutumnFactory
                         break;
 
                     case ModeDestroy:
-                        ExecuteDestroy(card, owner, etbTrigger);
+                        ExecuteDestroy(card, card.Controller ?? owner, etbTrigger);
                         break;
 
                     case ModeGainLife:
@@ -280,7 +280,7 @@ public static class KnightOfAutumnFactory
     /// destroying. Identical destroy body to
     /// <see cref="ReclamationSageFactory"/>.
     /// </summary>
-    private static void ExecuteDestroy(Creature card, Player owner, TriggeredAbility etb)
+    private static void ExecuteDestroy(Creature card, Player you, TriggeredAbility etb)
     {
         Permanent? picked = null;
 
@@ -294,7 +294,7 @@ public static class KnightOfAutumnFactory
 
         // 2) Deterministic fallback — first legal artifact/enchantment on the
         //    controller's battlefield (no-agent dispatcher posture).
-        picked ??= owner.Zones.Battlefield.GetCards()
+        picked ??= you.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .FirstOrDefault(c => c.HasType(CardType.Artifact)
                               || c.HasType(CardType.Enchantment));

@@ -13,8 +13,8 @@ namespace Majik.Core.Primitives;
 /// sacrifice cost and effect:
 /// <list type="bullet">
 /// <item><see cref="Controlled"/> and <see cref="Eligible"/> gather the
-/// candidates from every battlefield, so a permanent the player controls but
-/// does not own is offered and one they own but do not control is not
+/// candidates from what the player controls, so a permanent the player controls
+/// but does not own is offered and one they own but do not control is not
 /// (CR 108.4, 110.2).</item>
 /// <item><see cref="ChooseAsync"/> asks during resolution (an effect).</item>
 /// <item><see cref="ChooseForCostAsync"/> asks while a cost is paid, with
@@ -27,28 +27,13 @@ public static class SacrificeChoice
 {
     /// <summary>
     /// Every permanent on the battlefield that <paramref name="player"/>
-    /// controls, whoever owns it. A stolen permanent stays in its owner's
-    /// battlefield collection with its controller changed
-    /// (<see cref="Card.ChangeController"/>), so every player's battlefield is
-    /// read. Outside a game (no registered players) only the player's own
-    /// battlefield is read. A permanent with no controller set is controlled by
-    /// the player whose battlefield holds it.
+    /// controls, whoever owns it: their battlefield list (CR 403.1, 110.2).
     /// </summary>
     public static IEnumerable<Permanent> Controlled(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        var players = new List<Player> { player };
-        players.AddRange(Majik.Core.Game.GamePlayersRegistry.AllPlayers);
-        var seen = new HashSet<Player>(ReferenceEqualityComparer.Instance);
-        foreach (var zoneOwner in players)
-        {
-            if (zoneOwner is null || !seen.Add(zoneOwner)) continue;
-            foreach (var card in zoneOwner.Zones.Battlefield.GetCards())
-            {
-                if (card is not Permanent p || p.Zone != ZoneType.Battlefield) continue;
-                if (ReferenceEquals(p.Controller ?? zoneOwner, player)) yield return p;
-            }
-        }
+        return player.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(p => p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? player, player));
     }
 
     /// <summary>

@@ -131,9 +131,9 @@ public static class Edict
         bool Greatest(Permanent p)
         {
             if (among is null) return true;
-            var owner = p.Controller ?? p.Owner;
-            if (owner is null) return true;
-            var max = owner.Zones.Battlefield.GetCards().OfType<Permanent>()
+            var controller = p.Controller ?? p.Owner;
+            if (controller is null) return true;
+            var max = controller.Zones.Battlefield.GetCards().OfType<Permanent>()
                 .Where(q => among.Any(t => IsOfType(q, t)))
                 .Select(q => q.ManaCostValue.TotalValue)
                 .DefaultIfEmpty(int.MinValue).Max();
