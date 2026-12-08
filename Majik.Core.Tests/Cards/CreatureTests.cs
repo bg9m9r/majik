@@ -28,25 +28,25 @@ public class CreatureTests
     }
 
     [Fact]
-    public void BasePower_NegativeValue_ThrowsException()
+    public void BasePower_NegativeValue_IsKept()
     {
-        // Arrange
+        // CR 107.1b — a creature's power may be less than zero.
         var creature = new Creature("Test", "", 2, 2);
 
-        // Act & Assert
-        creature.Invoking(c => c.BasePower = -1)
-            .Should().Throw<ArgumentException>();
+        creature.BasePower = -1;
+
+        creature.Power.Should().Be(-1);
     }
 
     [Fact]
-    public void BaseToughness_NegativeValue_ThrowsException()
+    public void BaseToughness_NegativeValue_IsKept()
     {
-        // Arrange
+        // CR 107.1b — a creature's toughness may be less than zero.
         var creature = new Creature("Test", "", 2, 2);
 
-        // Act & Assert
-        creature.Invoking(c => c.BaseToughness = -1)
-            .Should().Throw<ArgumentException>();
+        creature.BaseToughness = -1;
+
+        creature.Toughness.Should().Be(-1);
     }
 
     [Fact]

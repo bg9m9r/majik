@@ -186,7 +186,7 @@ public static class WildwoodMentorFactory
                 // CR 608.2h — X is Wildwood Mentor's power read at resolution
                 // (includes accrued +1/+1 counters). CR 613.7c / 514.2 —
                 // +X/+X expiring at end of turn.
-                int x = rc.SourceView(card).Power;
+                int x = Math.Max(0, rc.SourceView(card).Power); // CR 107.1b
                 effectsInPlay.Register(new PumpUntilEndOfTurnEffect(target, x, x));
             });
 

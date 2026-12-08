@@ -1137,14 +1137,14 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         //    can kill them now (assuming worst-case blocks absorb just
         //    enough to keep them alive), swing with everything — race won.
         var totalAttackPower = eligibleAttackers.Sum(c => EffectivePower(c))
-            + animatedLandAttackers.Sum(p => p.GetEffectivePower());
+            + animatedLandAttackers.Sum(p => p.CombatDamagePower());
         var reach = totalAttackPower >= defender.LifeTotal;
 
         // 2) Are we under threat of lethal next turn? Sum opp's untapped
         //    power against our life (worst case: they untap + attack with
         //    everything next turn). When true, we want defenders home.
         var oppThreat = defender.Zones.Battlefield.GetCards()
-            .Creatures().Sum(c => c.GetEffectivePower());
+            .Creatures().Sum(c => c.CombatDamagePower());
         var threatenedNextTurn = oppThreat >= ctx.Self.LifeTotal;
 
         // 2a) Two-ply race lookahead. We can deal `totalAttackPower` this
@@ -1222,7 +1222,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
     private static int EffectivePower(Permanent c)
     {
-        var p = c.GetEffectivePower();
+        var p = c.CombatDamagePower();
         if (Majik.Core.Combat.CombatAbilities.HasDoubleStrike(c)) p *= 2;
         return p;
     }
@@ -1273,7 +1273,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .ThenByDescending(a => Cmc(a))
             .ToList();
 
-        var incomingDamage = attackers.Sum(a => a.GetEffectivePower());
+        var incomingDamage = attackers.Sum(a => a.CombatDamagePower());
         var lethalIncoming = incomingDamage >= ctx.Self.LifeTotal;
 
         foreach (var atk in sorted)
@@ -1355,7 +1355,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 if (atkTrample)
                 {
                     // Trample still deals leftover, but reduce by gang toughness.
-                    incomingDamage -= Math.Min(atk.GetEffectivePower(), gang.Sum(b => b.GetEffectiveToughness()));
+                    incomingDamage -= Math.Min(atk.CombatDamagePower(), gang.Sum(b => b.GetEffectiveToughness()));
                 }
                 else
                 {
@@ -1388,7 +1388,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 {
                     assignments.Add(new BlockerDeclaration(chump, atk));
                     available.Remove(chump);
-                    incomingDamage -= atkTrample ? Math.Max(0, atk.GetEffectivePower() - chump.GetEffectiveToughness()) : atk.GetEffectivePower();
+                    incomingDamage -= atkTrample ? Math.Max(0, atk.CombatDamagePower() - chump.GetEffectiveToughness()) : atk.CombatDamagePower();
                     lethalIncoming = incomingDamage >= ctx.Self.LifeTotal;
                     continue;
                 }
@@ -1489,7 +1489,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         foreach (var b in pool)
         {
             picked.Add(b);
-            combinedPower += b.GetEffectivePower();
+            combinedPower += b.CombatDamagePower();
             if (combinedPower >= atk.GetEffectiveToughness() && picked.Count >= minSize) break;
         }
         return combinedPower >= atk.GetEffectiveToughness() && picked.Count >= minSize ? picked : null;
