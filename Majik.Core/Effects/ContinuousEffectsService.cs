@@ -269,6 +269,7 @@ public sealed class ContinuousEffectsService
         // CR 608.2h — and it may ask about its source as it is now.
         effect.NoteSourceObject();
         _effects.Add(effect);
+        effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
         // control" ⇒ source's controller; etc.). Wire the source to this
@@ -1448,17 +1449,13 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// CR 613.2 — current controller of a permanent after applying any
-    /// active Layer 2 control-change effects (latest-timestamp wins). Falls
-    /// back to <see cref="Permanent.Controller"/> when no override is active.
+    /// CR 613.1b — the controller of a permanent. A control-changing effect
+    /// (<see cref="ControlEffect"/>) sets <see cref="Permanent.Controller"/>
+    /// itself, so there is no second answer to compute here.
     /// </summary>
     public Player EffectiveController(Permanent perm)
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
-        var swap = _effects.OfType<ControlChangeEffect>()
-            .Where(e => e.IsLive() && ReferenceEquals(e.Target, perm))
-            .OrderByDescending(e => e.Timestamp)
-            .FirstOrDefault();
-        return swap?.NewController ?? perm.Controller!;
+        return perm.Controller!;
     }
 }

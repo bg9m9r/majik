@@ -146,9 +146,10 @@ public static class SigardasAidFactory
                 // creature on the controller's battlefield (CR 701.3a
                 // prompt deferred — same simplification as Stoneforge
                 // Mystic's attach step).
-                var bearer = owner.Zones.Battlefield.GetCards()
+                var you = card.Controller ?? owner;
+                var bearer = you.Zones.Battlefield.GetCards()
                     .Creatures()
-                    .FirstOrDefault(c => ReferenceEquals(c.Controller, owner));
+                    .FirstOrDefault(c => ReferenceEquals(c.Controller, you));
                 if (bearer == null) return; // No legal target → no-op.
 
                 equipment.AttachTo(bearer);

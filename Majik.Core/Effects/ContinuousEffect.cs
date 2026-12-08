@@ -245,6 +245,11 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// </summary>
     public virtual void OnExpired() { }
 
+    /// <summary>Fired by <see cref="ContinuousEffectsService.Register"/> once
+    /// the effect is registered there: an effect that changes real game state
+    /// (<see cref="ControlEffect"/>) does it here.</summary>
+    internal virtual void OnRegistered(ContinuousEffectsService service) { }
+
     // ── CR 400.7 / 611.2c — the objects a created effect applies to ─────────
 
     private List<TrackedObject>? _tracked;

@@ -154,12 +154,11 @@ public class WishclawTalismanTests
         _alice.Zones.Library.GetCards().Should().NotContain(target);
         target.Zone.Should().Be(ZoneType.Hand);
 
-        // CR 613.2 — Layer 2 control-change applies via EffectiveController.
-        // Permanent.Controller stays Alice; EffectiveController returns Bob.
-        wiring.Card.Controller.Should().BeSameAs(_alice,
-            "underlying Permanent.Controller is left untouched (CR 613.2 layered swap)");
-        effects.EffectiveController(wiring.Card).Should().BeSameAs(_bob,
+        // CR 613.1b / 110.2 - Bob controls it, and it is on his side.
+        wiring.Card.Controller.Should().BeSameAs(_bob,
             "an opponent gains control of Wishclaw Talisman after activation");
+        _bob.Zones.Battlefield.ContainsCard(wiring.Card).Should().BeTrue();
+        _alice.Zones.Battlefield.ContainsCard(wiring.Card).Should().BeFalse();
     }
 
     // -----------------------------------------------------------------------

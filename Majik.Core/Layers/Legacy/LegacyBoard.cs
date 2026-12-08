@@ -157,8 +157,7 @@ internal static class LegacyBoard
 
     private static (Permanent Target, Player Controller)? ControlChange(ContinuousEffect effect) => effect switch
     {
-        ControlChangeEffect e => (e.Target, e.NewController),
-        TemporaryControlChangeEffect e => (e.Target, e.NewController),
+        ControlEffect e => (e.Target, e.NewController),
         _ => null,
     };
 
