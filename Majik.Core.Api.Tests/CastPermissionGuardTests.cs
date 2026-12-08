@@ -23,17 +23,20 @@ public sealed class CastPermissionGuardTests
     public void OnlyTheDriver_CastsASpell() =>
         Uses(@"\.CastAsync\(").Should().Equal("Majik.Core/Game/TurnDriver.cs");
 
-    /// <summary>A cast whose payment does not ask the player is not a cast made
-    /// with priority, so <c>CastFrom</c> leaves it to the effect that makes it
-    /// (CR 608.2g). The player's own cast asks; cascade and suspend do not.</summary>
+    /// <summary>A cast made while an effect resolves is not a cast made with
+    /// priority, so <c>CastFrom</c> leaves it to the effect that makes it
+    /// (CR 608.2g). The dispatcher says so explicitly (<c>whileResolving:</c>);
+    /// it is never inferred from how the cast is paid, and only cascade and
+    /// suspend say it. The player's own proposed cast never can.</summary>
     [Fact]
     public void OnlyCascadeAndSuspend_CastWithoutPriority()
     {
-        var driver = File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core", "Game", "TurnDriver.cs"));
+        Uses(@"\bwhileResolving:\s*true").Should().Equal("Majik.Core/Game/TurnDriver.cs");
 
+        var driver = File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core", "Game", "TurnDriver.cs"));
         Regex.Matches(driver, @"\.CastAsync\(").Should().HaveCount(3);
+        Regex.Matches(driver, @"\bwhileResolving:\s*true").Should().HaveCount(2);
         Regex.Matches(driver, @"CastPayment\.Asked\(").Should().HaveCount(1);
-        Regex.Matches(driver, @"CastPayment\.InFlow\(").Should().HaveCount(2);
     }
 
     private static IEnumerable<string> Uses(string pattern)

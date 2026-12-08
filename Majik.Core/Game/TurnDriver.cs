@@ -1015,7 +1015,8 @@ public sealed class TurnDriver
                     activePlayer, card, def, agent, ctx, ct,
                     alternativeCost: free,
                     payment: Majik.Core.Game.CastPayment.InFlow(
-                        new Majik.Core.Payments.PaymentContext(activePlayer, _continuousEffects, _eventBus)));
+                        new Majik.Core.Payments.PaymentContext(activePlayer, _continuousEffects, _eventBus)),
+                    whileResolving: true);
 
                 // CR 702.62a — "If you cast a creature spell this way, it
                 // gains haste until you lose control of the spell or the
@@ -1336,7 +1337,8 @@ public sealed class TurnDriver
                     // says when only a source the engine does not propose can
                     // pay it (a Treasure, #3683).
                     payment: Majik.Core.Game.CastPayment.InFlow(PaysFrom(actor)),
-                    preChosenX: definition.HasVariableX ? 0 : null);
+                    preChosenX: definition.HasVariableX ? 0 : null,
+                    whileResolving: true);
                 return true;
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
