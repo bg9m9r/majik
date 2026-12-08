@@ -175,10 +175,11 @@ public class ArchmagesCharmTests
         resolveEffects.Should().HaveCount(1);
         foreach (var eff in resolveEffects) eff.Execute();
 
-        // CR 613.2 — Layer 2 EffectiveController returns Alice now.
+        // CR 613.1b / 110.2 — Alice controls it, and it is on her side.
         effects.EffectiveController(bobBird).Should().BeSameAs(_alice);
-        // Underlying Controller is untouched (effect's expiry restores naturally).
-        bobBird.Controller.Should().BeSameAs(_bob);
+        bobBird.Controller.Should().BeSameAs(_alice);
+        _alice.Zones.Battlefield.ContainsCard(bobBird).Should().BeTrue();
+        _bob.Zones.Battlefield.ContainsCard(bobBird).Should().BeFalse();
     }
 
     [Fact]

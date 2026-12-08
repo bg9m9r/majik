@@ -2820,16 +2820,16 @@ public static class OracleActivatedAbilityBinder
                             // CR 603.7 / 701.16 — only act on the token if it is
                             // still a battlefield permanent its controller controls.
                             if (token.Zone != ZoneType.Battlefield) return;
-                            var owner = token.Controller ?? liveController;
-                            if (!owner.Zones.Battlefield.GetCards().Contains(token)) return;
-                            var sacZones = ZoneServiceRegistry.Get(owner);
+                            var holder = token.Controller ?? liveController;
+                            if (!holder.Zones.Battlefield.GetCards().Contains(token)) return;
+                            var sacZones = ZoneServiceRegistry.Get(holder);
                             if (sacZones != null)
                             {
-                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, owner);
+                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, holder);
                             }
                             else
                             {
-                                owner.Zones.Battlefield.RemoveCard(token);
+                                holder.Zones.Battlefield.RemoveCard(token);
                                 token.SetZone(ZoneType.Graveyard);
                             }
                         });

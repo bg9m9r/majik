@@ -203,8 +203,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         Action<Permanent, Permanent>? onAttached,
         Func<Permanent, bool>? attachRestriction)
     {
-        var owner = source.Controller ?? source.Owner;
-        if (owner == null) return;
+        var you = source.Controller ?? source.Owner;
+        if (you == null) return;
         // CR 301.5c — an Equipment that became a creature (Karn's animation) can't equip a creature.
         if (source.IsEffectivelyCreature()) return;
 
@@ -224,7 +224,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
                 && chosen.Zone == Majik.Core.Zones.ZoneType.Battlefield
                 && chosen.IsEffectivelyCreature()
                 && !ReferenceEquals(chosen, source) // CR 301.5c — it can't equip itself
-                && ReferenceEquals(chosen.Controller, owner)
+                && ReferenceEquals(chosen.Controller, you)
                 // CR 702.6e / 608.2b — a chosen target that no longer meets
                 // the equip restriction on resolution is illegal; reject it
                 // so the attach is a no-op rather than an illegal attach.
@@ -235,9 +235,9 @@ public sealed class EquipActivatedAbility : ActivatedAbility
             }
         }
 
-        bearer ??= owner.Zones.Battlefield.GetCards()
+        bearer ??= you.Zones.Battlefield.GetCards()
             .Creatures()
-            .Where(c => ReferenceEquals(c.Controller, owner) && !ReferenceEquals(c, source))
+            .Where(c => ReferenceEquals(c.Controller, you) && !ReferenceEquals(c, source))
             // CR 702.6e — the deterministic-fallback picker must also honour
             // the equip restriction.
             .FirstOrDefault(c => attachRestriction == null || attachRestriction(c));

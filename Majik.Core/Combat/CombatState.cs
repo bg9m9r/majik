@@ -127,6 +127,10 @@ public sealed class CombatState
 
     private readonly Majik.Core.Game.Game _game;
 
+    /// <summary>No object: what the attackers of a planeswalker or battle that
+    /// was removed from combat are attacking (CR 506.4c).</summary>
+    private static readonly ObjectRef NothingAttacked = new(Guid.Empty, 0);
+
     // One immutable value, replaced whole: a reader off the game's flow (a
     // snapshot for a client) sees one consistent combat.
     private volatile Data _data = Data.Empty;
@@ -443,11 +447,13 @@ public sealed class CombatState
 
     /// <summary>
     /// CR 506.4 — remove <paramref name="permanent"/> from combat, for an
-    /// effect that says so or a creature that regenerates (CR 701.19c): it
-    /// stops being an attacking, blocking, blocked and unblocked creature, and
-    /// the rest of the combat goes on. An attacker it was blocking stays
-    /// blocked (CR 509.1h). A permanent that leaves the battlefield needs no
-    /// call: it is no longer the object recorded here.
+    /// effect that says so, a creature that regenerates (CR 701.19c) or a
+    /// permanent whose controller changed: it stops being an attacking,
+    /// blocking, blocked and unblocked creature, and the rest of the combat
+    /// goes on. An attacker it was blocking stays blocked (CR 509.1h). A
+    /// planeswalker or battle that was attacked is no longer attacked: its
+    /// attackers go on attacking nothing (CR 506.4c). A permanent that leaves
+    /// the battlefield needs no call: it is no longer the object recorded here.
     /// </summary>
     public void RemoveFromCombat(Permanent permanent)
     {
@@ -456,7 +462,10 @@ public sealed class CombatState
         var self = permanent.Ref;
         _data = data with
         {
-            Attacks = data.Attacks.RemoveAll(a => a.Attacker == self),
+            Attacks = data.Attacks.RemoveAll(a => a.Attacker == self)
+                .ConvertAll(a => a.Target.Permanent == self
+                    ? a with { Target = a.Target with { Permanent = NothingAttacked } }
+                    : a),
             Blocks = data.Blocks.RemoveAll(b => b.Blocker == self),
             Blocked = data.Blocked.Remove(self),
         };

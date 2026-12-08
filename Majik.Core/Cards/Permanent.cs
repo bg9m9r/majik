@@ -547,6 +547,21 @@ public class Permanent : Card
     }
 
     /// <summary>
+    /// CR 110.2 — what a change of controller does to a permanent on the
+    /// battlefield. Called by the controller setter only
+    /// (<see cref="Card.ChangeController"/>).
+    /// </summary>
+    internal void ChangedControlOnBattlefield(Majik.Core.Zones.Zone held, Majik.Core.Players.Player controller)
+    {
+        held.HandOver(this, (Majik.Core.Zones.Zone)controller.Zones.Battlefield);
+        // CR 302.6 — its new controller has not controlled it continuously
+        // since their most recent turn began.
+        HasSummoningSickness = true;
+        // CR 506.4 — a permanent whose controller changes is removed from combat.
+        Majik.Core.Combat.CombatStatus.RemoveFromCombat(this);
+    }
+
+    /// <summary>
     /// CR 708.8 — a face-down permanent turned face up is the same permanent:
     /// the card it represented takes over its object as a whole, so all of its
     /// status comes with it, whatever <see cref="PermanentState"/> holds. Only

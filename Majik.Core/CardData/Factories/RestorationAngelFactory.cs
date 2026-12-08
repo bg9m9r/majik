@@ -144,17 +144,17 @@ public static class RestorationAngelFactory
             // CR 109.5 / CR 608.2b — controller-scoped gather, "another"
             // rider drops Restoration Angel itself, non-Angel filter
             // drops every other Angel on Alice's side too.
-            CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
+            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
                 .Creatures()
                 .Where(c => !ReferenceEquals(c, card))
                 .Where(c => !c.HasSubtype(CardSubtype.Angel))
-                .Where(c => ReferenceEquals(c.Controller, owner))
+                .Where(c => ReferenceEquals(c.Controller, card.Controller ?? owner))
                 .Cast<object>()
                 .ToList());
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile another target non-Angel creature you control, then return it",
-            rc => ResolveFlickerTrigger(etbTrigger, card, owner, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveFlickerTrigger(etbTrigger, card, card.Controller ?? owner, ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

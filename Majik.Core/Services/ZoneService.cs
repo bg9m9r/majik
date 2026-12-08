@@ -742,7 +742,9 @@ public class ZoneService
         }
         else if (card.Owner != null)
         {
-            card.Owner.Zones.MoveCard(card, fromZone, finalToZone);
+            // CR 110.2 — it enters the battlefield on its controller's side.
+            var side = finalToZone == ZoneType.Battlefield ? card.Controller ?? card.Owner : card.Owner;
+            card.Owner.Zones.MoveCard(card, fromZone, finalToZone, side.Zones);
         }
 
         intent.CompleteExile(card);

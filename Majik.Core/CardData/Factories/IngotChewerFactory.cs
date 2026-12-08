@@ -122,7 +122,7 @@ public static class IngotChewerFactory
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target artifact",
-            () => ResolveDestroy(owner, etb));
+            () => ResolveDestroy(card.Controller ?? owner, etb));
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
@@ -160,8 +160,8 @@ public static class IngotChewerFactory
     /// time. Production callers refresh via
     /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
     /// </summary>
-    private static IReadOnlyList<ICard> GatherTargets(Player owner) =>
-        owner.Zones.Battlefield.GetCards()
+    private static IReadOnlyList<ICard> GatherTargets(Player you) =>
+        you.Zones.Battlefield.GetCards()
             .Where(c => c.HasType(CardType.Artifact))
             .ToList();
 
@@ -173,7 +173,7 @@ public static class IngotChewerFactory
     /// Validates the chosen target is still an artifact on the battlefield
     /// (CR 608.2b) before destroying (CR 701.7).
     /// </summary>
-    private static void ResolveDestroy(Player owner, TriggeredAbility? etb)
+    private static void ResolveDestroy(Player you, TriggeredAbility? etb)
     {
         Permanent? picked = null;
 
@@ -190,7 +190,7 @@ public static class IngotChewerFactory
         //    controller's battlefield (no-agent dispatcher posture). The
         //    trigger's gatherer needs a live GameContext we don't have here,
         //    so we fall back to the controller-scoped snapshot.
-        picked ??= GatherTargets(owner).OfType<Permanent>().FirstOrDefault();
+        picked ??= GatherTargets(you).OfType<Permanent>().FirstOrDefault();
 
         if (picked == null) return;
 

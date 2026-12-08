@@ -122,7 +122,7 @@ public static class FesteringMummyFactory
 
         var diesEffect = Effect.WithContext(
             $"{CardName}: may put a -1/-1 counter on target creature",
-            rc => ResolveDeathCounter(owner, diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
+            rc => ResolveDeathCounter(rc.Controller ?? owner, diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
 
         diesTrigger = new TriggeredAbility(
             source: card,
@@ -166,7 +166,7 @@ public static class FesteringMummyFactory
     /// apply.
     /// </summary>
     private static void ResolveDeathCounter(
-        Player owner,
+        Player you,
         TriggeredAbility? trigger,
         ReplacementBus? replacements,
         IPlayerAgent? agent)
@@ -184,9 +184,9 @@ public static class FesteringMummyFactory
 
         // 2) Deterministic fallback — first opponent creature on the
         //    controller's local view (no live GameContext here).
-        picked ??= owner.Zones.Battlefield.GetCards()
+        picked ??= you.Zones.Battlefield.GetCards()
             .OfType<Creature>()
-            .FirstOrDefault(c => !ReferenceEquals(c.Controller, owner));
+            .FirstOrDefault(c => !ReferenceEquals(c.Controller, you));
 
         if (picked == null) return;
 
