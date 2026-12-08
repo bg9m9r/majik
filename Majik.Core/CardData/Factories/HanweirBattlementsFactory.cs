@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Implementing meld is a separate engine slice (a new keyword-action
 ///   primitive + the meld-target back-face Hanweir, the Writhing Township).
 /// - <b>Choose-time legality filter</b> for the haste target is gathered from
-///   the live battlefield via <see cref="TargetRequest.CandidateGatherer"/>;
+///   the live battlefield via target filter;
 ///   resolve-time recheck guards zone + type (same posture as Aboleth Spawn /
 ///   Kiki-Jiki).
 /// </summary>

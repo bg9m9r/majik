@@ -435,7 +435,10 @@ public class PriorityLegalActionsTests
     // required targets exist (same pools the cast flow prompts with).
 
     private static Majik.Core.Players.Agents.TargetRequest Needs(string description, Func<IReadOnlyList<object>> pool, int min = 1, int? modeIndex = null) =>
-        new(description, min, Math.Max(1, min), Array.Empty<object>(), CandidateGatherer: _ => pool(), ModeIndex: modeIndex);
+        Majik.Core.Players.Agents.TargetRequest.For(
+            Majik.Core.Targeting.TargetSpec.Matching(
+                description, pool, static (_, offered) => offered(), min, Math.Max(1, min)),
+            modeIndex: modeIndex);
 
     private static SpellDefinition Def(params Majik.Core.Players.Agents.TargetRequest[] requests) =>
         new(Array.Empty<string>(), false, requests, _ => Array.Empty<Majik.Core.Abilities.IEffect>());

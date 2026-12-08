@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// Rather than relaxing the controller restriction to a caller-enforced
 /// invariant (the Arc Trail "any other target" posture), each
 /// <see cref="TargetRequest"/> carries a per-request
-/// <see cref="TargetRequest.CandidateGatherer"/> keyed off
+/// target filter keyed off
 /// <see cref="GameContext.Self"/> (the caster): the "you don't control"
 /// request gathers only battlefield creatures whose controller is not the
 /// caster, and the "you control" request gathers only creatures the caster

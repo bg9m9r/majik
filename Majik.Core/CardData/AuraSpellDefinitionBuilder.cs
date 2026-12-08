@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData;
 
@@ -61,12 +62,11 @@ public static class AuraSpellDefinitionBuilder
         ArgumentNullException.ThrowIfNull(targetDescription);
         ArgumentNullException.ThrowIfNull(legalCandidates);
 
-        var request = new TargetRequest(
-            Description: targetDescription,
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: legalCandidates,
-            Intent: intent);
+        var request = TargetRequest.For(
+                legalCandidates.Count > 0
+                    ? TargetSpec.Among(targetDescription, legalCandidates)
+                    : TargetSpec.Target(targetDescription),
+                intent);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),

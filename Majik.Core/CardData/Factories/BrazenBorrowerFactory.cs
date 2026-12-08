@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1..1 "target nonland permanent an opponent controls" target request whose
 ///   resolve effect returns the chosen permanent to its owner's hand
 ///   (CR 701.10), re-checking legality at resolution (CR 608.2b). The
-///   CandidateGatherer restricts to permanents controlled by a player OTHER
+///   target filter restricts to permanents controlled by a player OTHER
 ///   than the caster (CR 109.5 — "an opponent" = not you) and excludes Land
 ///   (CR 305 — Land is a card type).
 ///

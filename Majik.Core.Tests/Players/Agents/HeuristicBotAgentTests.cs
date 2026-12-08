@@ -9,6 +9,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Targeting;
 
 public class HeuristicBotAgentTests
 {
@@ -535,7 +536,7 @@ public class HeuristicBotAgentTests
         var pool = new List<object>();
         var def = new SpellDefinition(
             Array.Empty<string>(), false,
-            new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>(), CandidateGatherer: _ => pool) },
+            new[] { TargetRequest.For(TargetSpec.Among("target spell", pool)) },
             _ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
             1, StepStateType.PreCombatMain, _game.Services.Stack)

@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -25,8 +26,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Coverage:
 ///   * Card identity + dispatch by name (instant, white, MV 1).
 ///   * Single 1..1 "target attacking creature" request, no variable X.
-///   * Candidate gatherer offers ONLY attacking creatures (a bystander
-///     is not a legal target — CR 506.2); null lookup → empty.
+///   * The targets are ONLY the game's attacking creatures (a bystander
+///     is not a legal target — CR 506.2); none outside combat.
 ///   * Resolve: a 3/4 attacker → bottom of OWNER's library + +4 life to its
 ///     controller; library bottom ordering verified.
 ///   * Toughness-0 target → relocated, zero lifegain (no GainLife throw).
@@ -35,21 +36,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class CondemnFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public CondemnFactoryTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---------------------------------------------------------------------
     // Identity / dispatch
@@ -81,34 +70,18 @@ public class CondemnFactoryTests
     }
 
     // ---------------------------------------------------------------------
-    // Candidate gatherer — only attacking creatures
+    // Candidates — only attacking creatures
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void CandidateGatherer_OnlyAttackingCreatures()
+    public void Candidates_OnlyAttackingCreatures()
     {
-        // Attacker — legal target.
-        var attacker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        attacker.SetOwner(_bob);
-        attacker.SetController(_bob);
-        attacker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(attacker);
+        var attacker = _game.Place(_bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var bystander = _game.Place(_alice, new Creature("Savannah Lions", "{W}", 2, 1));
+        LiveAttack.Declare(_bob, _alice, attacker);
 
-        // Bystander — NOT attacking, must NOT be offered.
-        var bystander = new Creature("Savannah Lions", "{W}", 2, 1);
-        bystander.SetOwner(_alice);
-        bystander.SetController(_alice);
-        bystander.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bystander);
-
-        IReadOnlyList<Creature> AttackerLookup() => new[] { attacker };
-
-        var def = CondemnFactory.BuildDefinition(o => o, AttackerLookup);
-        var ctx = new GameContext(
-            _alice, new[] { _alice, _bob }, _bob, 1,
-            StepStateType.DeclareBlockers, _stack);
-
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var def = CondemnFactory.BuildDefinition(o => o);
+        var candidates = def.TargetRequests[0].CandidatesIn(_game.Context(_alice));
 
         candidates.Should().Contain(attacker, "attacking creatures are legal targets");
         candidates.Should().NotContain(bystander,
@@ -116,15 +89,31 @@ public class CondemnFactoryTests
     }
 
     [Fact]
-    public void CandidateGatherer_NullLookup_ReturnsEmpty()
+    public void Candidates_OutsideCombat_AreEmpty()
     {
-        var def = CondemnFactory.BuildDefinition(o => o, attackerLookup: null);
-        var ctx = new GameContext(
-            _alice, new[] { _alice }, _alice, 1,
-            StepStateType.DeclareBlockers, _stack);
+        _game.Place(_bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
-        def.TargetRequests[0].ResolveCandidates(ctx).Should().BeEmpty(
-            "with no combat lookup wired the gatherer reports no candidates");
+        var def = CondemnFactory.BuildDefinition(o => o);
+
+        def.TargetRequests[0].CandidatesIn(_game.Context(_alice)).Should().BeEmpty(
+            "no creature is attacking (CR 506.2)");
+    }
+
+    [Fact]
+    public async Task CastFromTheDeck_AtAnAttacker_PutsItOnTheBottom()
+    {
+        // #4602 — the card as a game builds it: its targets are the game's
+        // attackers, with nothing injected into the factory.
+        var condemn = _game.Place(_alice, "Condemn", ZoneType.Hand);
+        var attacker = _game.Place(_bob, new Creature("Big Threat", "{2}{G}", 3, 4));
+        LiveAttack.Declare(_bob, _alice, attacker);
+        _game.AddMana(_alice, "W");
+
+        (await _game.CastAsync(_alice, condemn, attacker)).Should().BeTrue();
+        await _game.ResolveAsync();
+
+        attacker.Zone.Should().Be(ZoneType.Library);
+        _bob.LifeTotal.Should().Be(24);
     }
 
     // ---------------------------------------------------------------------
@@ -136,18 +125,14 @@ public class CondemnFactoryTests
     {
         // Bob controls a 3/4 attacker. Seed his library with a marker so we
         // can prove the creature lands on the BOTTOM (last) of the library.
-        var libraryMarker = new Card("Plains", "", new[] { CardType.Land });
-        libraryMarker.SetOwner(_bob);
-        _bob.Zones.Library.AddCard(libraryMarker);
+        _game.Place(_bob, new Card("Plains", "", new[] { CardType.Land }), ZoneType.Library);
 
         var attacker = new Creature("Big Threat", "{2}{G}", 3, 4);
-        attacker.SetOwner(_bob);
-        attacker.SetController(_bob);
-        _zones.MoveCard(attacker, ZoneType.Library, ZoneType.Battlefield, _bob);
+        _game.Place(_bob, attacker);
 
         var startingLife = _bob.LifeTotal;
 
-        await CastAndResolveAsync(attacker, () => new[] { attacker });
+        await CastAtAttackerAsync(attacker);
 
         attacker.Zone.Should().Be(ZoneType.Library,
             because: "Condemn puts its target on the bottom of its owner's library");
@@ -160,20 +145,26 @@ public class CondemnFactoryTests
     }
 
     [Fact]
-    public async Task TargetingToughnessZeroAttacker_BottomsWithNoLifeChange()
+    public void TargetingToughnessZeroAttacker_BottomsWithNoLifeChange()
     {
         // A 1/0-ish creature can't normally exist on the battlefield (SBA),
         // but a 0-toughness snapshot must not call GainLife (which throws on
         // negative/zero-floored). Use a 2/0 token-shaped creature placed
         // directly to exercise the zero-lifegain branch.
         var attacker = new Creature("Glass Cannon", "{R}", 2, 0);
-        attacker.SetOwner(_bob);
-        attacker.SetController(_bob);
-        _zones.MoveCard(attacker, ZoneType.Library, ZoneType.Battlefield, _bob);
+        _game.Place(_bob, attacker);
 
         var startingLife = _bob.LifeTotal;
 
-        await CastAndResolveAsync(attacker, () => new[] { attacker });
+        // Resolved directly: a state-based action would put it into the
+        // graveyard before anyone had priority to cast (CR 704.5f).
+        var def = CondemnFactory.BuildDefinition(o => o);
+        var chosen = new ChosenSpellParams(
+            null, null, new[] { new object[] { attacker } }, PaymentPlan.Empty);
+        using (_game.Game.EnterScope())
+        {
+            foreach (var e in def.EffectFactory(chosen)) e.Execute();
+        }
 
         attacker.Zone.Should().Be(ZoneType.Library);
         _bob.LifeTotal.Should().Be(startingLife,
@@ -185,9 +176,7 @@ public class CondemnFactoryTests
     {
         // CR 608.2b — non-Creature resolved object → no-op (defensive guard).
         var land = new Card("Island", "", new[] { CardType.Land });
-        land.SetOwner(_bob);
-        land.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(land);
+        _game.Place(_bob, land);
 
         var def = CondemnFactory.BuildDefinition(o => o);
         var chosen = new ChosenSpellParams(
@@ -203,10 +192,7 @@ public class CondemnFactoryTests
     {
         // CR 608.2b — target already left the battlefield.
         var creature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        creature.SetOwner(_bob);
-        creature.SetController(_bob);
-        creature.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(creature);
+        _game.Place(_bob, creature, ZoneType.Graveyard);
 
         var startingLife = _bob.LifeTotal;
 
@@ -222,27 +208,16 @@ public class CondemnFactoryTests
     }
 
     // ---------------------------------------------------------------------
-    // Helper — full SpellCastFlow → StackResolver round-trip.
+    // Helper — declare the attack, cast and resolve in the game.
     // ---------------------------------------------------------------------
 
-    private async Task CastAndResolveAsync(object target, Func<IReadOnlyList<Creature>> attackerLookup)
+    private async Task CastAtAttackerAsync(Creature attacker)
     {
-        var condemn = CondemnFactory.Create(_alice);
-        condemn.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(condemn);
+        var condemn = _game.Place(_alice, "Condemn", ZoneType.Hand);
+        LiveAttack.Declare(_bob, _alice, attacker);
+        _game.AddMana(_alice, "W");
 
-        var agent = new ScriptedAgent();
-        agent.QueueTargets(new[] { target });
-        agent.QueueMana(PaymentAnswer.Proposed);
-        var ctx = new GameContext(
-            _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
-
-        await _flow.CastAsync(
-            _alice, condemn,
-            CondemnFactory.BuildDefinition(o => o, attackerLookup),
-            agent, ctx,
-            alternativeCost: null);
-
-        _resolver.ResolveTop(_stack);
+        (await _game.CastAsync(_alice, condemn, attacker)).Should().BeTrue();
+        await _game.ResolveAsync();
     }
 }

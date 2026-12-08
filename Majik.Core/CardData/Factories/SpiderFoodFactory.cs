@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   flying</b> — <see cref="BuildDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 0..1 target request
 ///   (CR 115.1a — "up to one" is optional, so zero chosen targets resolves as a
-///   clean no-op for the destroy half). The live <c>CandidateGatherer</c> walks
+///   clean no-op for the destroy half). The live target filter walks
 ///   every player's battlefield, yielding cards that are an artifact, an
 ///   enchantment, or a creature with Flying
 ///   (<see cref="CombatAbilities.HasFlying"/> — CR 702.9). The bot's

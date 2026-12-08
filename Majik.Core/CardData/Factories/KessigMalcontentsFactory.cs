@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   of Humans you control." Wired via
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> with a single 1..1
 ///   <see cref="TargetRequest"/> ("target player or planeswalker"). The
-///   request's <see cref="TargetRequest.CandidateGatherer"/> surfaces every
+///   request's target filter surfaces every
 ///   live <see cref="Player"/> plus every <see cref="Planeswalker"/> on any
 ///   battlefield (CR 115.1 — creature targets are excluded), so the agent
 ///   only sees legal picks. On resolution the effect reads the trigger's

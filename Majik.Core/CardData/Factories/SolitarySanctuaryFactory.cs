@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///   re-checked in the condition.
 /// - <b>Live target prompt for the +1/+1 trigger</b>: the triggered ability
 ///   carries a 1..1 "target creature you control" TargetRequest with a
-///   controller-scoped CandidateGatherer; the production trigger-resolution
+///   controller-scoped target filter; the production trigger-resolution
 ///   path supplies the chosen target the same way it does for any other
 ///   targeted triggered ability (Floodpits' ETB). Shape-only construction
 ///   leaves <see cref="TriggeredAbility.ChosenTargets"/> empty → the counter

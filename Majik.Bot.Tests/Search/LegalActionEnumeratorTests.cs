@@ -4,6 +4,7 @@ using Majik.Bot.Tests.Helpers;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Targeting;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -131,7 +132,7 @@ public class LegalActionEnumeratorTests
         var pool = new List<object>();
         var def = new Majik.Core.Game.SpellDefinition(
             Array.Empty<string>(), false,
-            new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>(), CandidateGatherer: _ => pool) },
+            new[] { TargetRequest.For(TargetSpec.Among("target spell", pool)) },
             _ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var ctx = new Majik.Core.Game.GameContext(
             s.Self, new[] { s.Self, s.Opponent }, activePlayer: s.Self,

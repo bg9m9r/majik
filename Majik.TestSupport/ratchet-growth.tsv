@@ -1,6 +1,5 @@
 # #4869 — intended rises of a count that otherwise only falls: ratchet<TAB>key<TAB>from<TAB>to<TAB>why.
 # A row lets the key go from exactly "from" on main up to "to" (a new key has from 0). See Ratchet.cs.
 # Delete a row when the guard says it is spent.
-target-pool-sites	own-pool	103	134	#4602: a gatherer whose phrase reads the same pool keeps the standing of a request with its own pool
-target-pool-sites	custom	0	174	#4602: a gatherer the phrase reader cannot express becomes a counted static filter
-target-pool-sites	gatherer	0	58	#4602: a new count of gatherers that were already there
+target-pool-sites	own-pool	134	159	#4602: the last hand-written requests whose phrase reads the same pool keep the standing of a request with its own pool
+target-pool-sites	custom	174	219	#4602: the last candidate gatherers the phrase reader cannot express become counted static filters

@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="RavenousChupacabraFactory"/>.
 ///   - Mandatory 1..1 <see cref="TargetRequest"/> for "target nonland
 ///     permanent an opponent controls" — NOT a "may" ability (printed oracle
-///     has no optional clause). <see cref="TargetRequest.CandidateGatherer"/>
+///     has no optional clause). target filter
 ///     enumerates every nonland permanent (CR 305 — Land is a card type, so
 ///     the filter rejects lands incl. Dryad Arbor) controlled by a player
 ///     OTHER than Meteor Golem's controller (CR 109.1 — opponent = any other

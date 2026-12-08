@@ -258,8 +258,8 @@ public class Spell : ISpell, IHoldsObjects
     /// control", makes it illegal) and the spell can still target it (hexproof,
     /// shroud, protection gained in response).</para>
     /// <para>A slot with no requirement recorded is judged by the first and
-    /// targetability alone; a spell built without the cast pipeline (a test's)
-    /// by the first and <see cref="TargetLegalityPredicate"/>.</para>
+    /// targetability alone; a spell built without the cast pipeline (a test's,
+    /// with no targets announced) by the first alone.</para>
     /// </summary>
     public bool IsTargetLegal(int index) => IsTargetLegal(index, null);
 
@@ -273,8 +273,7 @@ public class Spell : ISpell, IHoldsObjects
     {
         // CR 400.7 — the same object it was when it became a target.
         if (_chosen.Held(index).Current is not { } target) return null;
-        if (_slotSizes is null)
-            return TargetLegalityPredicate?.Invoke(target) ?? true ? target : null;
+        if (_slotSizes is null) return target;
 
         // #4601 — CR 608.2b: still a candidate for its slot's requirement, by
         // the one evaluation the cast offered it from (TargetEvaluator): its
@@ -329,15 +328,6 @@ public class Spell : ISpell, IHoldsObjects
         _effectsBuiltFor = current;
         return current;
     }
-
-    /// <summary>
-    /// Legacy (#4601): the CR 608.2b rule for a spell built without the cast
-    /// pipeline (no announced targets or requirements recorded, as a test
-    /// builds one by hand). A spell cast through <c>SpellCastFlow</c> is judged
-    /// by its requirements' <see cref="Majik.Core.Targeting.TargetSpec"/>s
-    /// (<see cref="IsTargetLegal(int, GameContext?)"/>). Null = legal.
-    /// </summary>
-    public Func<object, bool>? TargetLegalityPredicate { get; set; }
 
     /// <summary>
     /// CR 608.2 / CR 715.3d — optional override of the post-resolution
@@ -564,7 +554,7 @@ public class Spell : ISpell, IHoldsObjects
     /// retained on the stack object so a "copy a spell" effect can re-prompt the
     /// copier's controller for NEW targets for the copy ("you may choose new
     /// targets for the copy"). Each request carries the same legal-candidate
-    /// pool / <c>CandidateGatherer</c> the original cast used, so a retargeted
+    /// pool / target filter the original cast used, so a retargeted
     /// copy is held to the same legality.
     ///
     /// <para>Stamped by <see cref="Majik.Core.Game.SpellCastFlow"/> from the

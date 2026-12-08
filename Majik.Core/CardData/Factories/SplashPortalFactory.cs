@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Acrobatic Maneuver) plus a conditional card draw.
 /// - <b>Cast body</b> — <see cref="BuildSpellDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target creature you
-///   control" <see cref="TargetRequest"/>. Live <c>CandidateGatherer</c>
+///   control" <see cref="TargetRequest"/>. Live target filter
 ///   walks the casting controller's battlefield for Creature permanents
 ///   (controller-scoped — CR 109.5 "you control" reads
 ///   <see cref="Permanent.Controller"/>). Bot intent

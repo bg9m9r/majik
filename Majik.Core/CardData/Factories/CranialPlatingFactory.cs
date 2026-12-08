@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -164,20 +165,14 @@ public static class CranialPlatingFactory
                 card.AttachTo(bearer);
             });
 
-        var attachTargetRequest = new TargetRequest(
-            Description: "target creature you control",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ =>
-            {
-                var ctrl = card.Controller ?? card.Owner ?? owner;
-                return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .Where(c => ReferenceEquals(c.Controller, ctrl))
-                    .Cast<object>()
-                    .ToList();
-            });
+        var attachTargetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature you control",
+                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                        .OfType<Creature>()
+                        .Where(c => ReferenceEquals(c.Controller, view.Viewer))
+                        .Cast<object>()
+                        .ToList()));
 
         blackAttachAbility = new ActivatedAbility(
             source: card,

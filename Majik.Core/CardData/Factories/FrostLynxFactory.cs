@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB triggered ability (CR 603.6a)</b> fired by
 ///   <see cref="CardMovedEvent"/> into <see cref="ZoneType.Battlefield"/>.
 ///   - TargetRequest declares 1..1 "target creature an opponent controls"
-///     (mandatory — no printed "may"). CandidateGatherer enumerates creature
+///     (mandatory — no printed "may"). target filter enumerates creature
 ///     permanents controlled by all opponents for the bot's ranker.
 ///   - On resolution (CR 608.2b): if the target is still on the battlefield,
 ///     it is tapped (CR 701.20) and then registered with

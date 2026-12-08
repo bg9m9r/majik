@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -176,11 +177,8 @@ public static class ReveillarkFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to two target creature cards with power 2 or less in your graveyard",
-                    MinTargets: 0,
-                    MaxTargets: MaxTargets,
-                    LegalCandidates: LegalTargets(owner).Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("up to two target creature cards with power 2 or less in your graveyard", min: 0, max: MaxTargets)),
             });
 
         card.AddAbility(ltb);
@@ -188,18 +186,6 @@ public static class ReveillarkFactory
 
         return card;
     }
-
-    /// <summary>
-    /// Legal reanimation candidates: creature cards with base power 2 or
-    /// less in <paramref name="controller"/>'s graveyard (CR 109.3 /
-    /// CR 208.2 — power read off the card's defining values in the
-    /// graveyard).
-    /// </summary>
-    private static IReadOnlyList<Creature> LegalTargets(Player controller) =>
-        controller.Zones.Graveyard.GetCards()
-            .OfType<Creature>()
-            .Where(c => c.Power <= MaxReturnedPower)
-            .ToList();
 
     /// <summary>
     /// Shared LTB resolution: the chosen targets, read off the resolution

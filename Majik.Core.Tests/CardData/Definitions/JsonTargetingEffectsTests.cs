@@ -471,7 +471,7 @@ public class JsonTargetingEffectsTests
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("legendary_creature", "return to its owner's hand");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(legend);
         candidates.Should().NotContain(plain, "non-legendary creatures are not legal targets for the legendary-creature bounce");
@@ -545,7 +545,7 @@ public class JsonTargetingEffectsTests
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("creature", "tap");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(creature);
         candidates.Should().NotContain(artifact, "a tap-target-creature filter offers no artifacts");
@@ -565,7 +565,7 @@ public class JsonTargetingEffectsTests
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("any", "deal 1 damage");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(creature);
         candidates.Should().Contain(_alice);
@@ -581,7 +581,7 @@ public class JsonTargetingEffectsTests
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("artifact_enchantment_nonbasic_land", "destroy");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(nonbasic);
         candidates.Should().NotContain(basic, "basic lands are not legal destroy targets here");
@@ -598,7 +598,7 @@ public class JsonTargetingEffectsTests
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("legendary_permanent", "untap");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(legend);
         candidates.Should().NotContain(plain, "non-legendary permanents are not legal untap targets");
@@ -714,7 +714,7 @@ public class JsonTargetingEffectsTests
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("card_in_graveyard", "exile");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(inGrave);
         candidates.Should().NotContain(onField, "battlefield cards are not in a graveyard");
@@ -734,7 +734,7 @@ public class JsonTargetingEffectsTests
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("creature_card_in_graveyard", "exile");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(deadBear);
         candidates.Should().NotContain(deadBolt, "a creature-card-in-graveyard filter offers no instants");

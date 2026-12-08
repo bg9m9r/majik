@@ -18,6 +18,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -330,7 +331,7 @@ public class SowingMycospawnFactoryTests : IDisposable
             currentPhase: StepStateType.PreCombatMain,
             stack: new Majik.Core.Stack.Stack());
 
-        var pool = exileTrigger.TargetRequests[0].ResolveCandidates(ctx);
+        var pool = exileTrigger.TargetRequests[0].CandidatesIn(ctx);
 
         pool.Should().Contain(bobsLand, "Mountain is a Land — legal target");
         pool.Should().NotContain(bobsBear, "Grizzly Bears is not a Land");

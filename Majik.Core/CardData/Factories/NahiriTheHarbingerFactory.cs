@@ -70,10 +70,10 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1) — loyalty target prompt
 /// - <b>−2 declares a real <see cref="TargetRequest"/></b> (CR 602.2b): the
 ///   −2 (exile target enchantment, tapped artifact, or tapped creature)
-///   declares a TargetRequest with a live <c>CandidateGatherer</c> that
+///   declares a TargetRequest with a live target filter that
 ///   offers exactly the legal candidates (<see cref="IsExileTarget"/>) so the
 ///   loyalty dispatch path (<c>TurnDriver.DispatchLoyalty</c> →
-///   <c>CandidateGatherer</c> → <c>agent.ChooseTargetsAsync</c> →
+///   target filter → <c>agent.ChooseTargetsAsync</c> →
 ///   <c>SetChosenTargets</c>) prompts the activating player's agent. The body
 ///   reads the CHOSEN permanent off the <see cref="ResolutionContext"/>
 ///   (<c>rc.ChosenTargets[0][0]</c>) with a CR 608.2b legality re-check,
@@ -174,7 +174,7 @@ public static class NahiriTheHarbingerFactory
         // "Target" — a single permanent matching the printed filter
         // (IsExileTarget: any enchantment, tapped artifact, or tapped
         // creature). The target is chosen by the activating player's agent via
-        // a TargetRequest whose CandidateGatherer offers exactly the legal
+        // a TargetRequest whose target filter offers exactly the legal
         // permanents; the body reads the CHOSEN permanent off the
         // ResolutionContext (slot 0) with a CR 608.2b legality re-check,
         // falling back to the captured targetResolver only on the legacy

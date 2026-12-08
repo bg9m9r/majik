@@ -475,6 +475,8 @@ public class ManlandBinderPipelineTests
             facade.Place(alice, c, ZoneType.Battlefield);
         }
         second.Tap(); // tapped (attacking) — the trigger should untap it.
+        // CR 506.2, 508.1k — both bears attack; only an attacking creature is a target.
+        Majik.TestSupport.LiveAttack.Declare(alice, facade.Bob, first, second);
 
         var trigger = live.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
             "the targeted pump+untap trigger is bound in prod").Subject;

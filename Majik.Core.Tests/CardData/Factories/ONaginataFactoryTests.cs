@@ -10,6 +10,8 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -153,9 +155,7 @@ public class ONaginataFactoryTests
         naginata.Zone = ZoneType.Battlefield;
         var equip = naginata.Abilities.OfType<EquipActivatedAbility>().Single();
 
-        // The equip candidate gatherer reads the source's controller directly
-        // and ignores its GameContext argument, so null! is safe here.
-        var candidates = equip.TargetCreature.CandidateGatherer!(null!)
+        var candidates = equip.TargetCreature.CandidatesIn(ContextResolve.Game(_alice, _alice), naginata)
             .OfType<Creature>()
             .ToList();
 

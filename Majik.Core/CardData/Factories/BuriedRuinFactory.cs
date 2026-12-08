@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -166,14 +167,8 @@ public static class BuriedRuinFactory
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact card in your graveyard")),
             });
 
         land.AddAbility(returnAbility);

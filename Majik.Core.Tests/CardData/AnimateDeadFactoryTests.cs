@@ -87,9 +87,9 @@ public class AnimateDeadFactoryTests
         var request = def.TargetRequests[0];
         request.MinTargets.Should().Be(1);
         request.MaxTargets.Should().Be(1);
-        request.LegalCandidates.Should().Contain(new object[] { bear, giant },
+        request.CandidatesIn(_game.Context(_game.Alice)).Should().Contain(new object[] { bear, giant },
             "creature cards in any graveyard are legal targets (CR 700.6)");
-        request.LegalCandidates.Should().NotContain(bolt,
+        request.CandidatesIn(_game.Context(_game.Alice)).Should().NotContain(bolt,
             "Lightning Bolt is an instant — not a creature card");
     }
 

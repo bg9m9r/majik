@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// counts as a Faerie for Spellstutter Sprite / Scion of Oona purposes.
 ///
 /// ## Target gathering at choose time
-/// The <see cref="TargetRequest.CandidateGatherer"/> enumerates all players
+/// The target filter enumerates all players
 /// in the game from <see cref="GameContext.AllPlayers"/>. The bot can
 /// rationally pick an opponent — Mistbind's tap-all-lands ETB is a
 /// classic UB Faeries upkeep-tempo play.

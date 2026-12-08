@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -52,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ZoneType.Stack"/> because the spell is on the stack at
 ///   cast time. One 1..1 "target permanent that's one or more colors"
 ///   <see cref="TargetRequest"/> whose
-///   <see cref="TargetRequest.CandidateGatherer"/> scans every
+///   target filter scans every
 ///   battlefield permanent and includes only those whose
 ///   <see cref="CardColors.GetColors"/> set is non-empty (CR 700.2a —
 ///   "colored" means at least one of W/U/B/R/G). On resolution the chosen
@@ -154,18 +155,11 @@ public static class DevourerOfDestinyFactory
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent that's one or more colors",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 700.2a — "colored" means the permanent has at
-                    // least one of W/U/B/R/G. Scan every battlefield
-                    // permanent across all players and include only those
-                    // with a non-empty color set; colorless permanents
-                    // (Eldrazi, most artifacts) are deliberately excluded.
-                    CandidateGatherer: GatherColoredPermanents),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target permanent that's one or more colors",
+                        static view => GatherColoredPermanents(view.AsViewer)),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(castTrigger);

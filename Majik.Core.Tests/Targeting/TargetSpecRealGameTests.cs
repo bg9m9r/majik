@@ -168,12 +168,12 @@ public class TargetSpecRealGameTests
     [Fact]
     public void DryRun_CountsOnlyTargetableCandidates()
     {
-        // A requirement with a legacy gatherer that lists every creature, as
-        // many factory requests do: the dry run used to count its raw pool, so
+        // A requirement with its own filter that lists every permanent, as
+        // some factory requests do: the dry run used to count its raw pool, so
         // the action was offered and the cast then refused it (CR 601.2c).
         _game.Place(_game.Bob, "Slippery Bogle");
-        var request = new TargetRequest("target creature", 1, 1, Array.Empty<object>(),
-            CandidateGatherer: ctx => ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()).Cast<object>().ToList());
+        var request = TargetRequest.For(TargetSpec.Matching("target creature",
+            static view => view.Game.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()).Cast<object>().ToList()));
 
         TargetFeasibility.HasLegalTargets(new[] { request }, _game.Context(_game.Alice)).Should().BeFalse();
         TargetFeasibility.HasLegalTargets(new[] { request }, _game.Context(_game.Bob)).Should().BeTrue();

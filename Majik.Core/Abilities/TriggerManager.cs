@@ -664,7 +664,7 @@ public class TriggerManager
                     // PLAN 01 (Slice E) — shared targeting pipeline (CR 603.3).
                     // Triggers that compute candidates at resolution time (e.g.
                     // opponent's creatures, your graveyard) get a fresh pool
-                    // every fire via each request's CandidateGatherer. A null
+                    // every fire via each request's target filter. A null
                     // agent (no agent registered for this controller) resolves
                     // every request to an empty pick — behaviour-preserving.
                     List<IReadOnlyList<object>> collected;
@@ -689,7 +689,7 @@ public class TriggerManager
                             var one = await Targeting.TargetCollection.CollectAsync(
                                 new[] { req.AsChosenMode() }, card: ta.Source as Cards.ICard,
                                 ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller,
-                                legalCounts: oneCount);
+                                legalCounts: oneCount, thatPlayer: ta.TriggeringPlayer);
                             collected.Add(one.Count > 0 ? one[0] : Array.Empty<object>());
                             legalCounts.Add(oneCount.Count > 0 ? oneCount[0] : -1);
                         }
@@ -704,7 +704,8 @@ public class TriggerManager
                             throwOnInsufficient: false,
                             ct,
                             chooser: ta.Controller,
-                            legalCounts: legalCounts);
+                            legalCounts: legalCounts,
+                            thatPlayer: ta.TriggeringPlayer);
                     }
                     ta.SetChosenTargets(collected);
 

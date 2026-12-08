@@ -52,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory"/>.
 /// - <see cref="MdfcState"/> attached on the front half (Wear).
 /// - <b>Destroy target artifact</b> — single 1..1 "target artifact"
-///   <see cref="TargetRequest"/>; the <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>; the target filter walks every
 ///   player's battlefield, yielding permanents that have type Artifact
 ///   (CR 301). Identical destroy shape to <see cref="AncientGrudgeFactory"/>.
 ///   On resolution it re-checks the target is still a Permanent on the

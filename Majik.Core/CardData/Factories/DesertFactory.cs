@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -57,15 +58,6 @@ namespace Majik.Core.CardData.Factories;
 ///     consult falls back to "true" (CR 602.5c posture) so shape-only tests
 ///     aren't wedged. The ability stays instant-speed (the restriction is the
 ///     timing rider, not sorcery speed).
-///
-/// ## v1 posture (documented narrowing — no new mechanic)
-/// - <b>"attacking" candidate restriction</b> — same gap as
-///   <see cref="RestlessRidgelineFactory"/>: the engine has no per-<see cref="Creature"/>
-///   "is attacking" flag reachable from this factory closure (attacking state
-///   lives on the combat object). The candidate gatherer therefore offers all
-///   battlefield creatures; the "attacking" qualifier is recorded in the
-///   request description. Resolution honours whatever target the
-///   controller/agent supplied.
 /// </summary>
 [CardName("Desert")]
 public static class DesertFactory
@@ -98,20 +90,16 @@ public static class DesertFactory
         //
         // CR 602 — ordinary activated ability (uses the stack). The only cost
         // is {T} (AdditionalCost.Tap). A single mandatory 1..1 target request
-        // (CR 601.2c) offers battlefield creatures (the "attacking" qualifier
-        // is a documented v1 narrowing — see class summary). On resolution the
+        // (CR 601.2c) offers every attacking creature, any player's (read from
+        // the game's combat by the phrase, CR 506.2, 508.1k). On resolution the
         // chosen creature takes 1 damage via Fx.DealDamageAny (CR 119).
         // CR 608.2b — no chosen target → clean no-op.
         // ----------------------------------------------------------------
         ActivatedAbility? pinger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "target attacking creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: _ => GatherCreatures(land));
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Target("target attacking creature"),
+                BotIntent.Removal);
 
         var damageEffect = new Effect(
             $"{CardName}: deal {DamageAmount} damage to target attacking creature",
@@ -164,22 +152,4 @@ public static class DesertFactory
     /// </summary>
     public static bool IsEndOfCombatStep(StepStateType step) =>
         step == StepStateType.EndOfCombat;
-
-    /// <summary>
-    /// CR 601.2c — candidate pool for "target attacking creature": every
-    /// battlefield <see cref="Creature"/> controlled by either player. The
-    /// "attacking" qualifier is a documented v1 narrowing — the engine has no
-    /// per-creature attacking flag reachable here, so all creatures are offered
-    /// (same posture as <see cref="RestlessRidgelineFactory"/>). Scans both
-    /// players' battlefields, deduped by reference.
-    /// </summary>
-    private static IReadOnlyList<object> GatherCreatures(Land self)
-    {
-        return new[] { self.Owner, self.Controller }
-            .Where(p => p != null)
-            .SelectMany(p => p!.Zones.Battlefield.GetCards().Creatures())
-            .Distinct()
-            .Cast<object>()
-            .ToList();
-    }
 }

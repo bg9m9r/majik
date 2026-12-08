@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Target-selection prompt
 /// Spell Queller's ETB target is filled by the agent-prompt pipeline via the
-/// <see cref="TargetRequest.CandidateGatherer"/> that enumerates the live
+/// target filter that enumerates the live
 /// stack at trigger-resolve time and filters to spells with mana value ≤ 4.
 /// <see cref="HeuristicBotAgent"/>'s Counter intent ranks the most-expensive
 /// eligible spell first; the resolve effect tolerates missing / illegal

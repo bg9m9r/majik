@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   markers — same wire-up shape as <see cref="RestorationAngelFactory"/>.
 /// - <b>ETB triggered ability</b> (CR 603.6a): single 0..1
 ///   <see cref="TargetRequest"/> "another target nonland permanent you
-///   control" with a live <c>CandidateGatherer</c> that walks the controller's
+///   control" with a live target filter that walks the controller's
 ///   battlefield for <see cref="Permanent"/>s that are NOT lands (CR 305) and
 ///   NOT Sunpearl Kirin itself ("other", CR 109.5). The 0..1 request models the
 ///   "up to one" rider — selecting zero targets is the printed "you may not"

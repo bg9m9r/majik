@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory"/>.
 /// - <b>Exile target permanent with mana value 4 or greater</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
-///   with a single 1..1 target request. The live <c>CandidateGatherer</c>
+///   with a single 1..1 target request. The live target filter
 ///   walks every player's battlefield, yielding permanents whose mana value
 ///   is &gt;= 4 (CR 202.3).
 /// - On resolution: re-checks the target is still a permanent on the

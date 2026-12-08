@@ -44,13 +44,11 @@ namespace Majik.Core.Targeting;
 ///   <see cref="TargetSpec"/>'s builders.</item>
 ///   <item><see cref="Objects"/> — a fixed set of objects named when the request
 ///   was made: the choices of a prompt an effect raises as it resolves.</item>
-///   <item><see cref="Custom"/> — the escape hatch: a static function of the
-///   view, for a requirement the phrase reader cannot express yet. Counted
-///   (<c>TargetSpecInFactoriesGuardTests</c>); the count only falls.</item>
+///   <item><see cref="Custom(Func{SelectorView, IReadOnlyList{object}})"/> — the
+///   escape hatch: a static function of the view (and of what the card was
+///   built with), for a requirement the phrase reader cannot express yet.
+///   Counted (<c>TargetSpecInFactoriesGuardTests</c>); the count only falls.</item>
 /// </list>
-/// <para>A request built from the legacy fields (a candidate gatherer, a pool)
-/// is read through <see cref="LegacyGatherer"/> until step 7.5 (#4602) has
-/// moved the last one; no new code builds one.</para>
 /// </summary>
 public abstract record Selector
 {
@@ -95,12 +93,24 @@ public abstract record Selector
     public static Selector Custom(Func<SelectorView, IReadOnlyList<object>> select) =>
         new CustomSelector(StaticFunction.Require(select, nameof(select)));
 
-    /// <summary>Legacy (#4601): a request's own pool united with its candidate
-    /// gatherer's (<c>TargetRequest.ResolveCandidates</c>). Only
-    /// <c>TargetRequest.Spec</c> builds one, for a request made from the legacy
-    /// fields; it goes with the last of them (#4602).</summary>
-    internal static Selector LegacyGatherer(Func<GameContext, IReadOnlyList<object>> gather, IReadOnlyList<object> alsoThese) =>
-        new LegacyGathererSelector(gather, alsoThese);
+    /// <summary>
+    /// <see cref="Custom(Func{SelectorView, IReadOnlyList{object}})"/> for a
+    /// filter with a parameter: <paramref name="argument"/> is what the card was
+    /// built with (a subtype, a mana value cap, a printed attach restriction),
+    /// handed back to the static <paramref name="select"/>. It is never a
+    /// player, a card or a game: "you" is <see cref="SelectorView.Viewer"/>,
+    /// "this" is <see cref="SelectorView.SourceCard"/> and "that player" is
+    /// <see cref="SelectorView.ThatPlayer"/>, so the filter follows a stolen or
+    /// copied source (CR 109.5, 707.10).
+    /// </summary>
+    public static Selector Custom<TArgument>(TArgument argument, Func<SelectorView, TArgument, IReadOnlyList<object>> select)
+    {
+        var pick = StaticFunction.Require(select, nameof(select));
+        if (argument is Player or ICard or GameContext or Majik.Core.Game.Game)
+            throw new ArgumentException(
+                "A filter's argument is the card's data, not a game object: read it from the SelectorView.", nameof(argument));
+        return new CustomSelector(view => pick(view, argument));
+    }
 
     // ---- #4584: the kinds read from a characteristics view (CR 613.6) ----
 
@@ -221,6 +231,12 @@ public sealed record SelectorView(GameContext Game, Player Viewer, int? X = null
     /// permanent an ability is of. Null where no source is known.</summary>
     public object? Source { get; init; }
 
+    /// <summary>"That player" of the triggered ability whose targets these are:
+    /// the player this firing's event named (CR 603.2, 603.3d,
+    /// <see cref="Majik.Core.Abilities.TriggeredAbility.TriggeringPlayer"/>).
+    /// Null for anything else.</summary>
+    public Player? ThatPlayer { get; init; }
+
     /// <summary>The card <see cref="Source"/> is or belongs to: the spell's
     /// card, or the permanent an ability is of ("this creature").</summary>
     public ICard? SourceCard => Source switch
@@ -257,19 +273,4 @@ internal sealed record DefendingPlayerSelector(Majik.Core.Abilities.TriggeredAbi
 internal sealed record CustomSelector(Func<SelectorView, IReadOnlyList<object>> Pick) : Selector
 {
     public override IReadOnlyList<object> Select(SelectorView view) => Pick(view) ?? Array.Empty<object>();
-}
-
-internal sealed record LegacyGathererSelector(Func<GameContext, IReadOnlyList<object>> Gather, IReadOnlyList<object> Fixed) : Selector
-{
-    public override IReadOnlyList<object> Select(SelectorView view)
-    {
-        var gathered = Gather(view.AsViewer);
-        if (gathered == null || gathered.Count == 0) return Fixed;
-        if (Fixed.Count == 0) return gathered;
-        // Union, deduped by reference (TargetRequest.ResolveCandidates).
-        var merged = new List<object>(Fixed);
-        foreach (var g in gathered)
-            if (!merged.Any(m => ReferenceEquals(m, g))) merged.Add(g);
-        return merged;
-    }
 }

@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "any target" burn (<see cref="FireFactory"/>), Dead's printed text is
 ///   creature-only, so players and planeswalkers are NOT legal recipients.
 /// - <b>Gone face</b> — return a <b>target creature you don't control</b> to
-///   its owner's hand (CR 701.10). The CandidateGatherer scopes to creatures
+///   its owner's hand (CR 701.10). The target filter scopes to creatures
 ///   controlled by a player OTHER than the caster (CR 109.5 — "you don't
 ///   control" excludes your own creatures); resolution re-checks legality
 ///   (CR 608.2b) — a creature that left the battlefield, became yours, or is

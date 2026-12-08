@@ -156,8 +156,8 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
                 Majik.Core.StateMachine.StepStateType.PreCombatMain,
                 alice.Game!.Services.Stack);
             // The prompt the engine raises offers the filtered live pool
-            // (TargetCollection.OfferOnly); the count is the requirement's own.
-            var req = f.Asked.OfferOnly(new object[] { bob });
+            // (TargetRequest.WithCandidates); the count is the requirement's own.
+            var req = f.Asked.WithCandidates(new object[] { bob });
             Majik.Core.Api.Dtos.TargetsViewDto? view = null;
             try
             {

@@ -25,8 +25,8 @@ public class StackResolverTargetRecheckTests
         var spell = new Majik.Core.Spells.Spell(
             bolt, alice,
             effects: new[] { new Majik.Core.Abilities.Effect("dmg", () => { bear.TakeDamage(3); ran = true; }) });
-        spell.ChosenTargets.Add(bear);
-        spell.TargetLegalityPredicate = t => t is Creature c && c.Zone == ZoneType.Battlefield;
+        spell.AnnouncedTargets = [[bear]];
+        spell.RetargetRequests = [Majik.Core.Players.Agents.TargetRequest.For(Majik.Core.Targeting.TargetSpec.Creature())];
         stack.Push(spell);
 
         resolver.ResolveTop(stack);
@@ -50,8 +50,8 @@ public class StackResolverTargetRecheckTests
         var spell = new Majik.Core.Spells.Spell(
             bolt, alice,
             effects: new[] { new Majik.Core.Abilities.Effect("dmg", () => { bear.TakeDamage(3); ran = true; }) });
-        spell.ChosenTargets.Add(bear);
-        spell.TargetLegalityPredicate = t => t is Creature c && c.Zone == ZoneType.Battlefield;
+        spell.AnnouncedTargets = [[bear]];
+        spell.RetargetRequests = [Majik.Core.Players.Agents.TargetRequest.For(Majik.Core.Targeting.TargetSpec.Creature())];
         stack.Push(spell);
 
         // Bear leaves before resolution.

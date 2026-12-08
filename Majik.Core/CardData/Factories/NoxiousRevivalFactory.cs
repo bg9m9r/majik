@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Put target card from a graveyard on top of its owner's library</b> —
 ///   a single 1..1 "target card in a graveyard" <see cref="TargetRequest"/>.
-///   The <c>CandidateGatherer</c> walks EVERY player's graveyard (CR 109.5 —
+///   The target filter walks EVERY player's graveyard (CR 109.5 —
 ///   "a graveyard", any player's), mirroring <see cref="AncientGrudgeFactory"/>'s
 ///   all-battlefield gather but over the graveyard zone. On resolution it
 ///   re-checks the target is still in a graveyard (CR 608.2b illegal-target

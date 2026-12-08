@@ -31,9 +31,8 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// resolution re-check predicate, and the data-driven
 /// <see cref="TargetFilters"/> — offer and accept a land animated by two
 /// different sources (earthbend, and a manland's own animation). The source
-/// scan covers every bespoke candidate gatherer in Majik.Core: a
-/// <c>CandidateGatherer</c> that tests the class or the printed type is a
-/// site; the files that still have one are a shrink-only list (#4351).</para>
+/// scan covers every custom target filter in Majik.Core: one that tests the
+/// class or the printed type is a site; the files that still have one are a shrink-only list (#4351).</para>
 /// </summary>
 public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper output)
 {
@@ -189,7 +188,6 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         ["GalvanizeFactory.cs"] = 1,
         ["GetOutFactory.cs"] = 1,
         ["GiverOfRunesFactory.cs"] = 1,
-        ["GraveScrabblerFactory.cs"] = 1,
         ["GristFactory.cs"] = 2,
         ["HammerOfNazahnFactory.cs"] = 1,
         ["HardEvidenceFactory.cs"] = 1,
@@ -246,7 +244,7 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
     internal sealed record Site(string File, int Line, string What);
 
     [Fact]
-    public void NoCandidateGatherer_ClassifiesACreatureByClassOrPrintedType_BeyondTheKnownList()
+    public void NoCustomFilter_ClassifiesACreatureByClassOrPrintedType_BeyondTheKnownList()
     {
         var sites = ScanRepo();
         var byFile = sites.GroupBy(s => s.File).ToDictionary(g => g.Key, g => g.Count());
@@ -265,22 +263,21 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
     }
 
     [Fact]
-    public void TheScan_FlagsAClassFilterInAGatherer_AndNotTheCurrentTypeOne()
+    public void TheScan_FlagsAClassFilterInACustomFilter_AndNotTheCurrentTypeOne()
     {
         const string src = """
             class F {
-                static object Create() => new TargetRequest("target creature", 1, 1, null,
-                    CandidateGatherer: ctx => ctx.Battlefield.OfType<Creature>().Where(c => c.HasType(CardType.Creature)).ToList());
-                static object Good() => new TargetRequest("target creature", 1, 1, null,
-                    CandidateGatherer: ctx => ctx.Cards.Creatures().ToList());
-                static object Group() => new TargetRequest("target creature", 1, 1, null,
-                    CandidateGatherer: Gather);
-                static List<object> Gather(GameContext ctx) => ctx.Cards.Where(c => c is Creature).ToList();
-                static object NotAGatherer() => cards.OfType<Creature>();
-                static object Spec() => TargetSpec.Matching("target creature",
-                    static view => view.Cards.OfType<Planeswalker>().ToList());
-                static object Graveyard() => new TargetRequest("target creature card in a graveyard", 1, 1, null,
-                    CandidateGatherer: ctx => ctx.Graveyard.Where(c => c.HasType(CardType.Creature)).ToList());
+                static object Create() => TargetSpec.Matching("target creature",
+                    static view => view.Battlefield.OfType<Creature>().Where(c => c.HasType(CardType.Creature)).ToList());
+                static object Good() => TargetSpec.Matching("target creature",
+                    static view => view.Cards.Creatures().ToList());
+                static object Group() => TargetSpec.Matching("target creature", Gather);
+                static List<object> Gather(SelectorView view) => view.Cards.Where(c => c is Creature).ToList();
+                static object NotAFilter() => cards.OfType<Creature>();
+                static object WithArgument() => TargetSpec.Matching("target planeswalker", 1,
+                    static (view, n) => view.Cards.OfType<Planeswalker>().ToList());
+                static object Graveyard() => Selector.Custom(
+                    static view => view.Graveyard.Where(c => c.HasType(CardType.Creature)).ToList());
             }
             """;
         Scan(src, "F.cs").Select(s => s.What).Should().BeEquivalentTo(
@@ -305,12 +302,12 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
 
     private static readonly string[] ClassNames = ["Creature", "Planeswalker"];
 
-    /// <summary>Every <c>CandidateGatherer:</c> (and
-    /// <c>TargetRequest.ControllerScoped</c>'s <c>select:</c>) argument: a
-    /// lambda's body, or the body of a method of the same file it names; and
-    /// the bodies of same-file methods those call (one level). Flags
-    /// <c>OfType&lt;Creature|Planeswalker&gt;</c>, <c>is</c>/<c>as</c> those
-    /// classes, and <c>HasType(CardType.Creature|Planeswalker)</c>.</summary>
+    /// <summary>Every function argument of <c>TargetSpec.Matching</c> and
+    /// <c>Selector.Custom</c>: a lambda's body, or the body of a method of the
+    /// same file it names; and the bodies of same-file methods those call (one
+    /// level). Flags <c>OfType&lt;Creature|Planeswalker&gt;</c>,
+    /// <c>is</c>/<c>as</c> those classes, and
+    /// <c>HasType(CardType.Creature|Planeswalker)</c>.</summary>
     internal static IEnumerable<Site> Scan(string source, string file)
     {
         var root = CSharpSyntaxTree.ParseText(source).GetRoot();
@@ -326,8 +323,7 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         var bodies = new List<SyntaxNode>();
         foreach (var arg in root.DescendantNodes().OfType<ArgumentSyntax>())
         {
-            var name = arg.NameColon?.Name.Identifier.Text;
-            if (name != "CandidateGatherer" && !(name == "select" && IsControllerScoped(arg)) && !IsCustomFilter(arg)) continue;
+            if (!IsCustomFilter(arg)) continue;
             var direct = arg.Expression switch
             {
                 LambdaExpressionSyntax l => new SyntaxNode[] { l.Body },
@@ -338,7 +334,7 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
             foreach (var body in direct)
             {
                 bodies.Add(body);
-                // One level into same-file helpers the gatherer calls (CreaturesWhere(ctx, ..)).
+                // One level into same-file helpers the filter calls (CreaturesWhere(ctx, ..)).
                 foreach (var call in body.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>())
                     if (call.Expression is IdentifierNameSyntax callee)
                         bodies.AddRange(BodiesOf(callee.Identifier.Text));
@@ -349,7 +345,7 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         foreach (var body in bodies.Distinct())
         {
             // Printed types are the right read off the battlefield (a creature card
-            // in a graveyard, CR 109.2): HasType counts only in a gatherer that
+            // in a graveyard, CR 109.2): HasType counts only in a filter that
             // reads a battlefield.
             var readsBattlefield = body.ToString().Contains("Battlefield", StringComparison.Ordinal);
             foreach (var node in body.DescendantNodesAndSelf())
@@ -390,6 +386,4 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         }
         && call.Expression.ToString().Split('.')[^1] is "TargetSpec" or "Selector";
 
-    private static bool IsControllerScoped(ArgumentSyntax arg) =>
-        arg.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.Text: "ControllerScoped" } };
 }

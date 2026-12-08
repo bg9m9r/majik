@@ -175,7 +175,7 @@ public static class WitchEnchanterFactory
     /// <summary>
     /// Snapshot the opponent-controlled legal-target set from the supplied
     /// opponent list. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution; this
+    /// target filter at resolution; this
     /// single-arg snapshot powers the deterministic no-agent fallback.
     /// </summary>
     private static IReadOnlyList<Permanent> GatherOpponentTargets(IReadOnlyList<Player> opponents)

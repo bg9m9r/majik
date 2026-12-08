@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -265,17 +266,14 @@ public static class HopeOfGhirapurFactory
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player who was dealt combat damage by Hope of Ghirapur this turn",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // #4369 — CR 115.1 / 602.2b: only a player this Hope
-                    // dealt combat damage to this turn is a legal target.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => damagedThisTurn.Contains(p.Id))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target player who was dealt combat damage by Hope of Ghirapur this turn",
+                        damagedThisTurn,
+                        static (view, damaged) => view.Game.AllPlayers
+                            .Where(p => damaged.Contains(p.Id))
+                            .Cast<object>()
+                            .ToList())),
             });
 
         card.AddAbility(sacAbility);

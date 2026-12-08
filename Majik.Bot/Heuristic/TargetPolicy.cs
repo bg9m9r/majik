@@ -39,7 +39,7 @@ public static class TargetPolicy
         {
             // Empty candidate pool + a REQUIRED target: card binders that lack a
             // candidate-gathering pass (e.g. the damage-any spell templates build
-            // TargetRequest("any target", 1, 1, []) with no CandidateGatherer)
+            // TargetRequest("any target", 1, 1, []) with no target filter)
             // would otherwise make every targeted cast illegal — CR 601.2c's
             // min-cardinality check throws and TurnDriver rotates the spell back
             // into hand. Synthesize engine-side defaults from the request label,

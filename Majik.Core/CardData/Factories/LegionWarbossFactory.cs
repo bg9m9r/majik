@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.CardData.Factories;
@@ -197,18 +198,16 @@ public static class LegionWarbossFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking creature with lesser power",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: System.Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // #4369 — CR 115.1 / 702.134a: "with lesser power" than
-                    // this creature, which the description alone cannot say.
-                    CandidateGatherer: _ => Attackers()
-                        .Where(a => a.IsEffectivelyCreature() && a.GetEffectivePower() < card.GetEffectivePower())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target attacking creature with lesser power",
+                        static view => view.SourceCard is Permanent mentor
+                            ? Majik.Core.Combat.CombatStatus.AttackingCreatures(view.Viewer)
+                                .Where(a => a.IsEffectivelyCreature() && a.GetEffectivePower() < mentor.GetEffectivePower())
+                                .Cast<object>()
+                                .ToList()
+                            : Array.Empty<object>()),
+                    BotIntent.Buff),
             }) { KeywordName = "Mentor" };
 
         card.AddAbility(mentorTrigger);
