@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -209,7 +210,7 @@ public static class CrypticCommandFactory
             // n-player; v1 best-effort).
             var players = p.AllPlayers;
             if (players == null) return;
-            foreach (var pl in players)
+            foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
             {
                 if (ReferenceEquals(pl, caster)) continue;
                 foreach (var perm in pl.Zones.Battlefield.GetCards().Creatures())

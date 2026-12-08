@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -61,7 +62,7 @@ public class GameFacadeCastXPaymentTests
 
         var inner = new ScriptedAgent();
         inner.QueueX(3);
-        inner.QueueMana(new ManaPayment(mountains.Cast<ICard>().ToList()));
+        inner.QueueManaFrom(mountains.Cast<ICard>().ToList());
         var recorder = new CostRecordingFacadeCastAgent(inner, ballista, alice);
         facade.ReplaceAliceAgent(recorder);
 
@@ -96,7 +97,7 @@ public class GameFacadeCastXPaymentTests
     /// mana-source prompt + how many times X was asked, so the test can assert
     /// the facade dispatcher prompts the X-inclusive cost exactly once.
     /// </summary>
-    private sealed class CostRecordingFacadeCastAgent : IPlayerAgent
+    private sealed class CostRecordingFacadeCastAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly MainPhaseCastAgent _inner;
 
@@ -106,11 +107,11 @@ public class GameFacadeCastXPaymentTests
         public CostRecordingFacadeCastAgent(ScriptedAgent inner, ICard card, Player self)
             => _inner = new MainPhaseCastAgent(inner, card, self);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
         {
-            PromptedCost = cost;
-            return _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+            PromptedCost = cost.Mana;
+            return _inner.ChoosePaymentAsync(ctx, cost, ct);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

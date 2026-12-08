@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -206,7 +207,7 @@ public class SleepFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { "not-a-player" } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var act = () =>
         {
@@ -281,5 +282,5 @@ public class SleepFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { targetPlayer } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 }

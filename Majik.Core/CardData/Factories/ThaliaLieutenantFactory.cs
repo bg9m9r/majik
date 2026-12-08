@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// (owner, triggers) overload for bus-driven, fully-wired behavior.
 ///
 /// ## Deferred (v1 gaps)
-/// - The ETB-self effect iterates via <c>owner.Zones.Battlefield.GetCards()</c>
+/// - The ETB-self effect iterates via <c>Zones.Battlefield.GetCards()</c> of its controller
 ///   directly (raw zone access). The full production path uses a battlefield-
 ///   resolver passed as a Func to allow cross-zone service interop; v1 defers
 ///   this in favour of the same direct-zone pattern used by Agatha's Soul
@@ -106,7 +106,7 @@ public static class ThaliaLieutenantFactory
             "Thalia's Lieutenant: put a +1/+1 counter on each other Human you control (ETB)",
             rc =>
             {
-                var humans = owner.Zones.Battlefield.GetCards()
+                var humans = (card.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Creatures()
                     .Where(c => c.HasSubtype(CardSubtype.Human) && !ReferenceEquals(c, card))
                     .ToList();

@@ -14,6 +14,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -196,7 +197,7 @@ public class HagraMaulingFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in def.EffectFactory(chosen)) fx.Execute();
     }
 

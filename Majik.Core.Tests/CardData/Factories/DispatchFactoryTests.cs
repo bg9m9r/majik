@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Artifact = Majik.Core.Cards.Artifact;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -67,7 +68,7 @@ public class DispatchFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { target },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     // -------------------------------------------------------------------------
     // Identity + dispatch

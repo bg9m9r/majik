@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 public class AbilityActivationFlowTests
@@ -30,7 +31,7 @@ public class AbilityActivationFlowTests
         _bus.Subscribe<AbilityActivatedEvent>(e => fired = e);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         _alice.AddManaToPool(ManaCost.Parse("1"));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
@@ -57,7 +58,7 @@ public class AbilityActivationFlowTests
         AbilityActivatedEvent? fired = null;
         _bus.Subscribe<AbilityActivatedEvent>(e => fired = e);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
             1, StepStateType.PreCombatMain, stack);
 

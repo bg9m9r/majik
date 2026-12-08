@@ -2,5 +2,5 @@ card	line	proved by	text
 Monumental Henge	hash	50d1deec7b794fdf	
 Monumental Henge	0	-	(no mana cost) Land
 Monumental Henge	1	-	This land enters tapped unless you control a Plains.
-Monumental Henge	2	-	{T}: Add {W}.
+Monumental Henge	2	family:tap-for-mana(W)	{T}: Add {W}.
 Monumental Henge	3	-	{2}{W}{W}, {T}: Look at the top five cards of your library. You may reveal a historic card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.

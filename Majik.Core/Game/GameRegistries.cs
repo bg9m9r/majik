@@ -45,7 +45,7 @@ public sealed class GameRegistries
     internal IndestructibleGrantRegistry.Store IndestructibleGrants { get; } = new();
     internal SkipDrawRegistry.Store SkipDraws { get; } = new();
     internal PlayerStaticAbilities.Store PlayerAbilities { get; } = new();
-    internal LibraryTopPlayPermissions.Store LibraryTopPlays { get; } = new();
+    internal ZonePlayPermissions.Store ZonePlays { get; } = new();
     internal ActivatedAbilityRestrictions.Store Activations { get; } = new();
     internal ControlPlayerRegistryProvider.Store ControlPlayers { get; } = new();
     internal ContinuousEffectsServiceProvider.Store ContinuousEffects { get; } = new();
@@ -55,7 +55,6 @@ public sealed class GameRegistries
     /// (#3728): combat reads it, and the game's cards register on it.</summary>
     internal AttackRestrictionRegistry AttackRestrictions { get; }
 
-    internal CombatMembershipRegistry CombatMembership { get; } = new();
     internal AdditionalCombatQueue AdditionalCombats { get; } = new();
 
     /// <summary>
@@ -75,13 +74,12 @@ public sealed class GameRegistries
         IndestructibleGrantRegistry.PushScope(IndestructibleGrants),
         SkipDrawRegistry.PushScope(SkipDraws),
         PlayerStaticAbilities.PushScope(PlayerAbilities),
-        LibraryTopPlayPermissions.PushScope(LibraryTopPlays),
+        ZonePlayPermissions.PushScope(ZonePlays),
         ActivatedAbilityRestrictions.PushScope(Activations),
         ControlPlayerRegistryProvider.PushScope(ControlPlayers),
         ContinuousEffectsServiceProvider.PushScope(ContinuousEffects),
         TriggerManagerRegistry.PushScope(Triggers),
         AttackRestrictionRegistryProvider.PushScope(AttackRestrictions),
-        CombatMembershipRegistryProvider.PushScope(CombatMembership),
         AdditionalCombatRegistryProvider.PushScope(AdditionalCombats));
 
     /// <summary>

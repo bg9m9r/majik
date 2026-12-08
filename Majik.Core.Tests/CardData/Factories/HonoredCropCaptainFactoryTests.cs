@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -83,14 +84,13 @@ public class HonoredCropCaptainFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
+        var attacking = new System.Collections.Generic.List<Creature>();
         var effects = new ContinuousEffectsService();
 
         var captain = HonoredCropCaptainFactory.Create(
             alice,
             triggers: triggers,
-            attackingCreaturesSource: () => combat.CurrentCombat?.Attackers
-                .Select(a => a.Creature).OfType<Creature>().ToList() ?? new System.Collections.Generic.List<Creature>());
+            attackingCreaturesSource: () => attacking);
         captain.ActiveEffects = effects;
         alice.Zones.Battlefield.AddCard(captain);
         captain.SetZone(ZoneType.Battlefield);
@@ -105,12 +105,8 @@ public class HonoredCropCaptainFactoryTests
         ally.SetZone(ZoneType.Battlefield);
         ally.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(captain, targetPlayer: bob),
-            new AttackerDeclaration(ally, targetPlayer: bob),
-        });
+        // The declared attackers, as the injected source reports them.
+        attacking.AddRange(new[] { captain, ally });
         eventBus.Publish(new CreatureAttacksEvent(captain, bob));
 
         ResolveTriggers(triggers, stack, alice);

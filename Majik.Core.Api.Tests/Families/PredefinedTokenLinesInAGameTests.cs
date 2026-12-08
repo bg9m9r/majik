@@ -120,14 +120,18 @@ public sealed class PredefinedTokenLinesInAGameTests
     }
 
     /// <summary>The card is cast with its lands: a spell's instruction and an
-    /// "enters" trigger create the tokens, a "dies" trigger does not.</summary>
+    /// "enters" trigger create the tokens, a "dies" trigger does not. A spell's
+    /// other line is its own family's proof: it is given a creature to target.</summary>
     [Theory]
     [MemberData(nameof(Lines))]
     public async Task ACardWhoseWholeLineCreatesThem_CreatesThem(string card, int line)
     {
         var claim = Claims().Single(l => l.Card == card && l.Line == line);
+        var row = new EmbeddedCardRepository().GetByName(card)!;
+        var targets = row.OracleText!.Contains("Target creature", StringComparison.Ordinal);
+        string[] creature = targets ? ["Grizzly Bears"] : [];
         var t = LiveTable.Create(
-            new Seat(Hand: [card], Battlefield: PayingLands(new EmbeddedCardRepository().GetByName(card)!.ManaCost)),
+            new Seat(Hand: [card], Battlefield: [.. PayingLands(row.ManaCost), .. creature]),
             new Seat());
         var cast = t.In(t.Alice, ZoneType.Hand, card);
 

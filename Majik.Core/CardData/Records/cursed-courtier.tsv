@@ -1,5 +1,5 @@
 card	line	proved by	text
 Cursed Courtier	hash	9d34e72f9022010e	
 Cursed Courtier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Noble 3/3
-Cursed Courtier	1	KeywordLinesBesidePredefinedTokensInAGameTests.Lifelink_ItsDamageGainsItsControllerThatMuchLife	Lifelink
+Cursed Courtier	1	family:combat-keyword(lifelink)	Lifelink
 Cursed Courtier	2	family:cursed-role(you;1;attached to it;this enters)	When this creature enters, create a Cursed Role token attached to it.

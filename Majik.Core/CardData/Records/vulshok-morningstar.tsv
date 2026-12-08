@@ -2,4 +2,4 @@ card	line	proved by	text
 Vulshok Morningstar	hash	2d35d336f834e3c4	
 Vulshok Morningstar	0	-	{2} Artifact — Equipment
 Vulshok Morningstar	1	-	Equipped creature gets +2/+2.
-Vulshok Morningstar	2	-	Equip {2}
+Vulshok Morningstar	2	family:equip({2})	Equip {2}

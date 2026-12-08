@@ -133,7 +133,7 @@ public static class AmaliaBenavidesAguirreFactory
                 // each battlefield up front (MoveToGraveyard mutates in place).
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { controller };
-                foreach (var pl in players)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                 {
                     var others = pl.Zones.Battlefield.GetCards()
                         .Creatures()

@@ -14,6 +14,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Tests.Helpers;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -37,6 +38,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class HeroOfBladeholdFactoryTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------------
     // Identity
     // -----------------------------------------------------------------------
@@ -77,8 +80,8 @@ public class HeroOfBladeholdFactoryTests
     [Fact]
     public void OnAttack_CreatesTwoTappedAndAttackingWhiteSoldierTokens()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
@@ -124,8 +127,8 @@ public class HeroOfBladeholdFactoryTests
     [Fact]
     public void BattleCry_PumpsEachOtherAttackingCreature_NotHeroItself()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);

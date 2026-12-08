@@ -313,6 +313,7 @@ public static class HellsparkElementalFactory
         var delayedExile = new DelayedTriggeredAbility(
             source: card,
             controller: owner,
+            about: About.Objects(card),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

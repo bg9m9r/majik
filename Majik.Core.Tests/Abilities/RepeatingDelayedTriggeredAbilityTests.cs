@@ -31,7 +31,7 @@ public class RepeatingDelayedTriggeredAbilityTests
         reader = () => fires;
         return new RepeatingDelayedTriggeredAbility(
             card, _alice,
-            Triggers.OnCardDrawnByPlayer(_alice),
+            Triggers.OnCardDrawnByPlayer(_alice), About.NoObject,
             effects: new IEffect[] { new Effect("count", () => fires++) });
     }
 
@@ -101,7 +101,7 @@ public class RepeatingDelayedTriggeredAbilityTests
     {
         var card = new Instant("Source", "1") { Owner = _alice };
         var oneShot = new DelayedTriggeredAbility(
-            card, _alice, Triggers.OnCardDrawnByPlayer(_alice));
+            card, _alice, Triggers.OnCardDrawnByPlayer(_alice), About.NoObject);
         _manager.RegisterDelayed(oneShot);
 
         _manager.ExpireTurnScopedDelayedTriggers();
@@ -115,7 +115,7 @@ public class RepeatingDelayedTriggeredAbilityTests
     {
         var card = _game.Place(_alice, new Instant("Source", "1"), ZoneType.Graveyard);
         var ability = new RepeatingDelayedTriggeredAbility(
-            card, _alice, Triggers.OnCardDrawnByPlayer(_alice));
+            card, _alice, Triggers.OnCardDrawnByPlayer(_alice), About.NoObject);
 
         ability.ActiveZones.Should().Contain(ZoneType.Graveyard,
             because: "delayed triggers fire regardless of source zone (CR 603.7d)");

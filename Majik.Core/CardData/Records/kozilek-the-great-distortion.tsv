@@ -2,5 +2,5 @@ card	line	proved by	text
 Kozilek, the Great Distortion	hash	a8b10004ada3f896	
 Kozilek, the Great Distortion	0	-	{8}{C}{C} Legendary Creature — Eldrazi 12/12
 Kozilek, the Great Distortion	1	-	When you cast this spell, if you have fewer than seven cards in hand, draw cards equal to the difference.
-Kozilek, the Great Distortion	2	-	Menace
+Kozilek, the Great Distortion	2	family:combat-keyword(menace)	Menace
 Kozilek, the Great Distortion	3	-	Discard a card with mana value X: Counter target spell with mana value X.

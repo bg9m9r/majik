@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Api.BotReplay;
 using Majik.Core.Players.Agents;
@@ -9,20 +10,19 @@ namespace Majik.Core.Api.Tests.BotReplay;
 /// <summary>
 /// Coverage tripwire (the <c>MutableFieldTripwireTests</c> pattern): the
 /// bot-decision codec registry must cover every PRIMITIVE
-/// <see cref="IPlayerAgent"/> decision method — the 15 methods
-/// <c>BotPlayerAgent</c> overrides (12 abstract interface methods + the 3
-/// default methods it overrides: ChooseAsync / ChooseLibraryPickAsync /
-/// ChooseYesNoAsync). Interface DEFAULT methods funnel into these primitives,
-/// so codec coverage of the primitives covers the whole prompt surface.
-/// Adding a decision method without registering a codec fails here, naming
-/// the method.
+/// <see cref="IPlayerAgent"/> decision method, the 15 that
+/// <c>BotPlayerAgent</c> answers itself. The recording and replaying agents
+/// answer every other prompt through <c>BaselineAnswers</c>, which asks those
+/// primitives of them, so codec coverage of the primitives covers the whole
+/// prompt surface. Adding a decision method without registering a codec fails
+/// here, naming the method.
 /// </summary>
 public class CodecCoverageTripwireTests
 {
     /// <summary>
-    /// The pinned primitive surface. If BotPlayerAgent gains an override (or
-    /// IPlayerAgent gains an abstract method) this list — and the codec
-    /// registry — must be extended together.
+    /// The pinned primitive surface. If a recording agent answers another
+    /// prompt itself, this list and the codec registry must be extended
+    /// together.
     /// </summary>
     private static readonly string[] PinnedPrimitives =
     {
@@ -33,7 +33,7 @@ public class CodecCoverageTripwireTests
         nameof(IPlayerAgent.ChooseXAsync),
         nameof(IPlayerAgent.ChooseModeAsync),
         nameof(IPlayerAgent.OrderTriggersAsync),
-        nameof(IPlayerAgent.ChooseManaSourcesAsync),
+        nameof(IPlayerAgent.ChoosePaymentAsync),
         nameof(IPlayerAgent.DeclareAttackersAsync),
         nameof(IPlayerAgent.DeclareBlockersAsync),
         nameof(IPlayerAgent.ChooseScryDecisionAsync),
@@ -55,27 +55,50 @@ public class CodecCoverageTripwireTests
         }
     }
 
-    [Fact]
-    public void EveryAbstractIPlayerAgentMethod_IsInThePinnedPrimitiveList()
+    /// <summary>Forms of a primitive question that the recording agents record
+    /// as that primitive.</summary>
+    private static readonly Dictionary<string, BotDecisionKind> RecordedAs = new()
     {
-        // Abstract interface methods have no default implementation — every
-        // agent must implement them, so every one of them MUST be a recorded
-        // primitive. A new abstract method on IPlayerAgent lands here first.
-        var abstractMethods = typeof(IPlayerAgent)
+        [nameof(IPlayerAgent.ChooseToPayAsync)] = BotDecisionKind.YesNo,
+    };
+
+    [Theory]
+    [InlineData("RecordingPlayerAgent.cs")]
+    [InlineData("ScriptedPlayerAgent.cs")]
+    public void EveryOtherPrompt_IsAnsweredThroughTheBaseline(string file)
+    {
+        // IPlayerAgent has no default implementation (#4610), so each agent
+        // writes every method. A prompt that is not recorded is answered
+        // through BaselineAnswers over `this`; an answer of its own would be
+        // one that no log holds. A new prompt lands here first.
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core.Api", "BotReplay", file));
+        var others = typeof(IPlayerAgent)
             .GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .Where(m => m.IsAbstract)
-            .Select(m => m.Name)
-            .Distinct()
+            .Where(m => typeof(Task).IsAssignableFrom(m.ReturnType) && !PinnedPrimitives.Contains(m.Name))
+            .GroupBy(m => m.Name)
             .ToList();
 
-        abstractMethods.Should().NotBeEmpty();
-        foreach (var name in abstractMethods)
+        others.Should().NotBeEmpty();
+        foreach (var prompt in others)
         {
-            PinnedPrimitives.Should().Contain(name,
-                $"abstract IPlayerAgent method '{name}' has no default implementation, " +
-                "so it is part of the primitive decision surface and needs a codec + " +
-                "Recording/Scripted agent override");
+            if (RecordedAs.TryGetValue(prompt.Key, out var kind))
+            {
+                source.Should().MatchRegex($@"{prompt.Key}\([^;]*BotDecisionKind\.{kind}\b",
+                    $"{file} records '{prompt.Key}' as {kind}");
+                continue;
+            }
+            Regex.Matches(source, $@"BaselineAnswers\.{prompt.Key}\(this,").Count.Should().BeGreaterThanOrEqualTo(
+                prompt.Count(),
+                $"{file} must forward every overload of '{prompt.Key}' to BaselineAnswers, or the prompt " +
+                "is part of the primitive decision surface and needs a codec");
         }
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Majik.sln"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Majik.sln not found above the test output");
     }
 
     [Fact]

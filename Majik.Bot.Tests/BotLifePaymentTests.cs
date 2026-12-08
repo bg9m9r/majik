@@ -119,13 +119,13 @@ public sealed class BotLifePaymentTests
         Basic(scenario.Self, "Mountain");
         var agent = new BotPlayerAgent(scenario.Self, new PickStrategy([forest]));
 
-        var answer = await agent.ChooseManaSourcesAsync(scenario.Context, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"));
+        var answer = await agent.ChoosePaymentAsync(scenario.Context, Majik.TestSupport.TestPayments.Request(scenario.Self, "{R/P}"));
 
-        answer.Sources.Should().BeEmpty("a Forest cannot pay {R/P}; auto-pay pays it with the Mountain");
+        Majik.TestSupport.TestPayments.SourcesOf(answer, scenario.Self).Should().BeEmpty("a Forest cannot pay {R/P}; auto-pay pays it with the Mountain");
         // An empty answer is auto-pay: the engine picks the sources.
         var resolver = new Majik.Core.Costs.ManaPaymentResolver();
         resolver.TryAutoSelectSources(scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), out var paid).Should().BeTrue();
-        resolver.Pay(scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), paid).Should().BeTrue();
+        Majik.TestSupport.ResolverPayments.Pay(resolver, scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), paid.Sources).Should().BeTrue();
         scenario.Self.LifeTotal.Should().Be(20, "mana pays the pip when the sources can");
     }
 
@@ -137,9 +137,9 @@ public sealed class BotLifePaymentTests
         Basic(scenario.Self, "Mountain");
         var agent = new BotPlayerAgent(scenario.Self, new PickStrategy([mountain]));
 
-        var answer = await agent.ChooseManaSourcesAsync(scenario.Context, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"));
+        var answer = await agent.ChoosePaymentAsync(scenario.Context, Majik.TestSupport.TestPayments.Request(scenario.Self, "{R/P}"));
 
-        answer.Sources.Should().Equal(mountain);
+        Majik.TestSupport.TestPayments.SourcesOf(answer, scenario.Self).Should().Equal(mountain);
     }
 
     /// <summary>The live heuristic, except that it names
@@ -154,7 +154,7 @@ public sealed class BotLifePaymentTests
         public IReadOnlyList<object> PickTargets(Majik.Core.Game.GameContext ctx, Player self, TargetRequest request) => _h.PickTargets(ctx, self, request);
         public int PickX(Majik.Core.Game.GameContext ctx, Player self) => _h.PickX(ctx, self);
         public int PickMode(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<string> modes) => _h.PickMode(ctx, self, modes);
-        public Majik.Core.Players.Agents.ManaPayment PickMana(Majik.Core.Game.GameContext ctx, Player self, Majik.Core.ValueObjects.ManaCost cost) => new(sources);
+        public IReadOnlyList<Majik.Core.Cards.ICard> PickMana(Majik.Core.Game.GameContext ctx, Player self, Majik.Core.ValueObjects.ManaCost cost) => sources;
         public CombatPlan PickAttackers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Permanent> eligible) => _h.PickAttackers(ctx, self, eligible);
         public BlockPlan PickBlockers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Permanent> attackers, IReadOnlyList<Majik.Core.Cards.Permanent> eligible) => _h.PickBlockers(ctx, self, attackers, eligible);
         public IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> OrderTriggers(Majik.Core.Game.GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine) => _h.OrderTriggers(ctx, mine);

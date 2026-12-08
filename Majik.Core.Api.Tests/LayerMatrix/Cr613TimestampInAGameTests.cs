@@ -5,6 +5,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.LayerMatrix;
@@ -19,7 +20,8 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// <item>613.7g (a transforming permanent gets a new timestamp). The only
 /// implemented transformed face with a static ability that makes a continuous
 /// effect is Wedding Festivity ("creatures you control get +1/+1"), a layer 7c
-/// addition that gives the same result in either order.</item>
+/// addition that gives the same result in either order. That the stamp is new
+/// is proved on the permanent itself in the engine's <c>TimestampsInAGameTests</c>.</item>
 /// <item>613.7h, i, j, k (planes, phenomena, schemes, vanguards, conspiracies,
 /// stickers): no playable card is one, see
 /// <see cref="Rule613_7h_to_k_ThePoolHasNoCardThoseRulesApplyTo"/>.</item>
@@ -46,14 +48,16 @@ public sealed class Cr613TimestampInAGameTests
         var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         var lord = t.In(t.Alice, ZoneType.Hand, "Lord of Atlantis");
         CardSnapshotDto? stripped = null, after = null;
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { return null; },
                 () => { stripped = Look.At(t, drowner); return LiveTable.Cast(lord); },
-                () => { after = Look.At(t, drowner); return null; }),
+                () => { after = Look.At(t, drowner); shadow = Look.Shadow(t); return null; }),
             BoardMoves.BobTricksters(t, () => drowner, () => true));
 
         t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
         BoardMoves.KeywordsOf(stripped!).Should().NotContain("Vigilance", "the Trickster's effect applies");
         lord.Zone.Should().Be(ZoneType.Battlefield);
         BoardMoves.KeywordsOf(after!).Should().NotContain("Vigilance");
@@ -70,18 +74,20 @@ public sealed class Cr613TimestampInAGameTests
         var t = LiveTable.Create(new Seat(Battlefield: ["Floodpits Drowner", "Lord of Atlantis"]), BoardMoves.BobWithTrickster);
         var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         CardSnapshotDto? before = null, after = null;
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { before = Look.At(t, drowner); return null; },
-                () => { after = Look.At(t, drowner); return null; }),
+                () => { after = Look.At(t, drowner); shadow = Look.Shadow(t); return null; }),
             BoardMoves.BobTricksters(t, () => drowner, () => before is not null));
 
         t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
         BoardMoves.KeywordsOf(before!).Should().Contain(["Vigilance", "Islandwalk"]);
         drowner.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Drowner");
         BoardMoves.KeywordsOf(after!).Should().NotContain("Vigilance", "the Trickster's effect applies");
         (after!.Power, after.Toughness).Should().Be((3, 2), "the Lord keeps its ability, so the 7c bonus stays");
-        // The grant is in layer 7c today; once in layer 6 it also needs a live timestamp (#4646).
+        // The grant is in layer 7c today; once in layer 6 it is ordered by the stamp of the Lord itself (CR 613.7a).
         ExpectedFailure.Because(LayerIssues.LordKeywordsInLayer7c, () =>
             BoardMoves.KeywordsOf(after!).Should().BeEmpty("the removal has the later timestamp (CR 613.7)"));
     }
@@ -138,14 +144,16 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? granted = null, after = null;
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Kindled Heroism")),
                 () => { granted = Look.At(t, bears); return null; },
-                () => { after = Look.At(t, bears); return null; }),
+                () => { after = Look.At(t, bears); shadow = Look.Shadow(t); return null; }),
             BoardMoves.BobTricksters(t, () => bears, () => granted is not null));
 
         t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
         BoardMoves.KeywordsOf(granted!).Should().Contain("First strike");
         bears.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Bears");
         BoardMoves.KeywordsOf(after!).Should().BeEmpty("the removal has the later timestamp (CR 613.7b)");
@@ -163,14 +171,16 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? after = null;
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { return null; },
                 () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Kindled Heroism")),
-                () => { after = Look.At(t, bears); return null; }),
+                () => { after = Look.At(t, bears); shadow = Look.Shadow(t); return null; }),
             BoardMoves.BobTricksters(t, () => bears, () => true));
 
         t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
         bears.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Bears");
         BoardMoves.KeywordsOf(after!).Should().Contain("First strike", "the grant is the later effect (CR 613.7b)");
         (after!.Power, after.Toughness).Should().Be((3, 2));
@@ -324,25 +334,25 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? after = null;
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { return null; },
                 () => new ActivateAbilityCommand(spear.InstanceId, spear.Abilities.OfType<EquipActivatedAbility>().First().Id),
-                () => { after = Look.At(t, bears); return null; }),
+                () => { after = Look.At(t, bears); shadow = Look.Shadow(t); return null; }),
             BoardMoves.BobTricksters(t, () => bears, () => true));
 
         t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
         bears.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Bears");
         spear.AttachedTo.Should().BeSameAs(bears);
         (after!.Power, after.Toughness).Should().Be((3, 3));
-        ExpectedFailure.Because(LayerIssues.LiveTimestamps, () =>
-            BoardMoves.KeywordsOf(after!).Should().Contain(["Trample", "Lifelink"], "attaching gave the Spear a later timestamp (CR 613.7e)"));
+        BoardMoves.KeywordsOf(after!).Should().Contain(["Trample", "Lifelink"], "attaching gave the Spear a later timestamp (CR 613.7e)");
     }
 
-    /// <summary>The control order: equipped first, removal after, so no keywords.
-    /// The Spear's effect still has its deck-build stamp, which on the game's one
-    /// clock is older than the removal: attaching does not stamp it again yet
-    /// (#4646, the cell above).</summary>
+    /// <summary>The control order: equipped first, removal after, so no keywords:
+    /// the Spear's effect has the stamp the Spear was given as it became attached
+    /// (CR 613.7a, 613.7e), which is older than the removal.</summary>
     [Fact]
     public async Task Rule613_7e_EquippedBeforeTheAbilityRemoval_LosesTheKeywords()
     {
@@ -351,14 +361,16 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? equipped = null, after = null;
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => new ActivateAbilityCommand(spear.InstanceId, spear.Abilities.OfType<EquipActivatedAbility>().First().Id),
                 () => { equipped = Look.At(t, bears); return null; },
-                () => { after = Look.At(t, bears); return null; }),
+                () => { after = Look.At(t, bears); shadow = Look.Shadow(t); return null; }),
             BoardMoves.BobTricksters(t, () => bears, () => equipped is not null));
 
         t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
         BoardMoves.KeywordsOf(equipped!).Should().Contain(["Trample", "Lifelink"]);
         bears.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Bears");
         (after!.Power, after.Toughness).Should().Be((3, 3));
@@ -384,6 +396,7 @@ public sealed class Cr613TimestampInAGameTests
         Permanent? faceDown = null;
         CardSnapshotDto? stripped = null, after = null;
         var manifested = false;
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () =>
@@ -393,10 +406,11 @@ public sealed class Cr613TimestampInAGameTests
                 },
                 () => { faceDown = BoardMoves.FaceDown(t.Alice); manifested = true; return null; },
                 () => { stripped = Look.At(t, drowner); return new ActivateAbilityCommand(faceDown!.InstanceId, NonMana(faceDown).Id); },
-                () => { after = Look.At(t, drowner); return null; }),
+                () => { after = Look.At(t, drowner); shadow = Look.Shadow(t); return null; }),
             BoardMoves.BobTricksters(t, () => drowner, () => manifested));
 
         t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
         faceDown.Should().NotBeNull("Reality Shift manifested the top card");
         drowner.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Drowner");
         BoardMoves.KeywordsOf(stripped!).Should().BeEmpty();
@@ -459,6 +473,66 @@ public sealed class Cr613TimestampInAGameTests
             after!.Subtypes.Should().BeEquivalentTo(["Island"], "Alice's Harbinger has the later timestamp (CR 613.7m)"));
     }
 
+    /// <summary>The stamps themselves, with creatures that work today. Living End puts
+    /// two creature cards of Alice's and one of Bob's onto the battlefield at once. On
+    /// Alice's turn hers are stamped first, in the order they were put, then Bob's.</summary>
+    [Fact]
+    public async Task Rule613_7m_OnAlicesTurn_TheStampsAreAlicesThenBobs()
+    {
+        var t = LivingEndWithBears();
+        var (alices, bobs) = BearsOf(t);
+        var before = alices.Concat(bobs).Max(c => c.Timestamp);
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        await t.RunAsync(Look.InMain(t,
+            () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Violent Outburst")),
+            () => { shadow = Look.Shadow(t); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
+        alices.Concat(bobs).Should().OnlyContain(c => c.Zone == ZoneType.Battlefield && c.Timestamp > before, "Living End returned them as new objects");
+        alices.Should().OnlyContain(a => a.Timestamp < bobs[0].Timestamp, "Alice is the active player (CR 613.7m, 101.4)");
+        (alices[0].Timestamp < alices[1].Timestamp).Should().BeTrue();
+    }
+
+    /// <summary>The same on Bob's turn. The effect still puts Alice's cards first (it is
+    /// her spell and she is the first seat), but Bob is the active player: his object
+    /// has the earliest stamp of the three.</summary>
+    [Fact]
+    public async Task Rule613_7m_OnBobsTurn_TheStampsAreBobsThenAlices()
+    {
+        var t = LivingEndWithBears();
+        var (alices, bobs) = BearsOf(t);
+        var before = alices.Concat(bobs).Max(c => c.Timestamp);
+        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        var cast = false;
+        await t.RunAsync(p =>
+        {
+            if (t.AliceTurn || !t.IsMain || t.StackCount > 0 || !Look.Ready(t, p)) return null;
+            if (!cast)
+            {
+                cast = true;
+                return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Violent Outburst"));
+            }
+            shadow ??= Look.Shadow(t);
+            return null;
+        }, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        shadow.Should().BeEmpty("the layer engine's view gives the game's answer");
+        alices.Concat(bobs).Should().OnlyContain(c => c.Zone == ZoneType.Battlefield && c.Timestamp > before, "Living End returned them as new objects");
+        alices.Should().OnlyContain(a => a.Timestamp > bobs[0].Timestamp, "Bob is the active player (CR 613.7m, 101.4)");
+        (alices[0].Timestamp < alices[1].Timestamp).Should().BeTrue("Alice's own keep the order they were put in");
+    }
+
+    private static LiveTable LivingEndWithBears() => LiveTable.Create(
+        new Seat(Hand: ["Violent Outburst"], Battlefield: ["Forest", "Mountain", "Wastes"],
+            Graveyard: ["Grizzly Bears", "Memnite"], Library: ["Living End"]),
+        new Seat(Graveyard: ["Grizzly Bears"]));
+
+    private static (Card[] Alices, Card[] Bobs) BearsOf(LiveTable t) => (
+        t.Alice.Zones.Graveyard.GetCards().Cast<Card>().ToArray(),
+        t.Bob.Zones.Graveyard.GetCards().Cast<Card>().ToArray());
+
     /// <summary>When the active player's objects enter at once, that player chooses
     /// their relative order. Alice returns Harbinger and Dryad together on her turn,
     /// so Alice is asked about the two of them.</summary>
@@ -474,7 +548,7 @@ public sealed class Cr613TimestampInAGameTests
 
         t.Problems.Should().BeEmpty();
         t.Alice.Zones.Battlefield.GetCards().Select(c => c.Name).Should().Contain(["Harbinger of the Seas", "Dryad of the Ilysian Grove"]);
-        ExpectedFailure.Because(LayerIssues.LiveTimestamps, () =>
+        ExpectedFailure.Because(LayerIssues.SimultaneousEntryOrderChoice, () =>
             t.Prompts.Should().Contain(p => p.PlayerId == t.Alice.Id && BoardMoves.Offers(p, ids),
                 "the active player orders the timestamps of objects entering at once (CR 613.7m)"));
     }

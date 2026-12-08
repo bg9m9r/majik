@@ -99,39 +99,24 @@ public class FactoryLiveStackScanTests
     [Fact]
     public void LiveStack_WithNoStackAnywhere_ReportsAContainedFault_InsteadOfSkippingSilently()
     {
-        var reports = new List<(Exception Ex, string Context)>();
-        void Record(Exception ex, string context) => reports.Add((ex, context));
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            var stack = OracleSpellBinder.LiveStack(null, ResolutionContext.Legacy, "Some Card");
+        using var faults = EngineDiagnostics.Collect();
 
-            stack.Should().BeNull();
-            reports.Should().ContainSingle(r => r.Context == "Some Card")
-                .Which.Ex.Message.Should().Contain("no stack");
-        }
-        finally
-        {
-            EngineDiagnostics.Reported -= Record;
-        }
+        var stack = OracleSpellBinder.LiveStack(null, ResolutionContext.Legacy, "Some Card");
+
+        stack.Should().BeNull();
+        faults.Faults.Should().ContainSingle(r => r.Context == "Some Card")
+            .Which.Exception.Message.Should().Contain("no stack");
     }
 
     [Fact]
     public void LiveStack_PrefersTheCapturedStack_AndReportsNothing()
     {
-        var reports = 0;
-        void Record(Exception _, string __) => reports++;
         var captured = _game.Services.Stack;
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            OracleSpellBinder.LiveStack(captured, ResolutionContext.Legacy, "Some Card").Should().BeSameAs(captured);
-        }
-        finally
-        {
-            EngineDiagnostics.Reported -= Record;
-        }
-        reports.Should().Be(0);
+        using var faults = EngineDiagnostics.Collect();
+
+        OracleSpellBinder.LiveStack(captured, ResolutionContext.Legacy, "Some Card").Should().BeSameAs(captured);
+
+        faults.Faults.Should().BeEmpty();
     }
 
     private static List<string> Scan(Func<string, bool> offends)

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Talisman of Curiosity	hash	3a363d9d9fbc1278	
-Talisman of Curiosity	0	-	{2} Artifact
-Talisman of Curiosity	1	-	{T}: Add {C}.
-Talisman of Curiosity	2	-	{T}: Add {G} or {U}. This artifact deals 1 damage to you.
+Talisman of Curiosity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Curiosity	1	family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Curiosity	2	family:tap-for-mana-and-damage(G or U;1)	{T}: Add {G} or {U}. This artifact deals 1 damage to you.

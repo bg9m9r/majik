@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -99,7 +100,7 @@ public static class MeltdownFactory
                     // the same card never gets routed twice if the same
                     // player surfaces in `allPlayers` more than once.
                     var victims = new HashSet<Card>(ReferenceEqualityComparer.Instance);
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards()
                                             .OfType<Card>()

@@ -6,7 +6,9 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Rules;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -24,10 +26,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// Covers the card's UNIQUE behaviour:
 ///   - Identity (name, type, mana cost, color).
-///   - Grave-cast gate predicate: battlefield + controller + your turn +
-///     instant-or-sorcery only.
-///   - BuildAlternativeCost: printed mana cost + 1-life rider; OnResolved
-///     loses 1 life.
+///   - The graveyard-cast permission: instants and sorceries, your turn,
+///     while on the battlefield, printed mana cost + 1 life.
 ///   - Graveyard→exile replacement: controller-scoped, battlefield-gated,
 ///     NOT EOT-expirable.
 ///   - "{1}{R}: Sacrifice this enchantment" activated ability.
@@ -55,117 +55,42 @@ public class FestivalOfEmbersFactoryTests
     }
 
     // -----------------------------------------------------------------------
-    // Grave-cast gate
+    // The graveyard-cast permission
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Gate_AllowsInstantOrSorcery_OnControllersTurn_WhileOnBattlefield()
+    public void Permission_CoversInstantsAndSorceries_ForTheirCostAndOneLife()
     {
-        var c = FestivalOfEmbersFactory.Create(_alice);
-        PlaceOnBattlefield(c, _alice);
-        var gate = FestivalOfEmbersFactory.GetGate(c)!;
-        gate.SetActivePlayer(_alice);
+        using var game = new TestGame();
+        game.Place(game.Alice, "Festival of Embers");
+        game.Place(game.Alice, "Lightning Bolt", ZoneType.Graveyard);
+        game.Place(game.Alice, "Mind Rot", ZoneType.Graveyard);
+        game.Place(game.Alice, "Grizzly Bears", ZoneType.Graveyard);
 
-        var bolt = GraveInstant("Lightning Bolt", "{R}", _alice);
-        var rot = GraveSorcery("Mind Rot", "{2}{B}", _alice);
+        var casts = Permitted(game, game.Alice);
 
-        gate.CanCast(bolt, _alice).Should().BeTrue("Bolt is an instant in Alice's graveyard on her turn");
-        gate.CanCast(rot, _alice).Should().BeTrue("Mind Rot is a sorcery in Alice's graveyard on her turn");
+        casts.Select(c => c.Card.Name).Should().BeEquivalentTo("Lightning Bolt", "Mind Rot");
+        var bolt = (GraveyardCastAlternativeCost)casts.Single(c => c.Card.Name == "Lightning Bolt").Cost!;
+        bolt.AlternativeManaCost.TotalValue.Should().Be(1, "\"in addition to their other costs\"");
+        bolt.LifeCost.Should().Be(1);
     }
 
     [Fact]
-    public void Gate_RejectsNonInstantOrSorcery()
+    public void Permission_IsOnlyDuringTheControllersTurn_AndOnlyWhileOnTheBattlefield()
     {
-        var c = FestivalOfEmbersFactory.Create(_alice);
-        PlaceOnBattlefield(c, _alice);
-        var gate = FestivalOfEmbersFactory.GetGate(c)!;
-        gate.SetActivePlayer(_alice);
+        using var game = new TestGame();
+        var festival = game.Place(game.Alice, "Festival of Embers");
+        game.Place(game.Alice, "Lightning Bolt", ZoneType.Graveyard);
 
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice };
-        bear.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bear);
+        Permitted(game, game.Bob).Should().BeEmpty("\"During your turn\"");
 
-        gate.CanCast(bear, _alice).Should().BeFalse(
-            "Festival only grants instant and sorcery spells");
+        game.Services.Zones.MoveCardTo(festival, ZoneType.Exile);
+
+        Permitted(game, game.Alice).Should().BeEmpty();
     }
 
-    [Fact]
-    public void Gate_RejectsOnOpponentsTurn()
-    {
-        var c = FestivalOfEmbersFactory.Create(_alice);
-        PlaceOnBattlefield(c, _alice);
-        var gate = FestivalOfEmbersFactory.GetGate(c)!;
-        gate.SetActivePlayer(_bob); // not Alice's turn
-
-        var bolt = GraveInstant("Lightning Bolt", "{R}", _alice);
-        gate.CanCast(bolt, _alice).Should().BeFalse(
-            "\"During your turn\" — the grant is inert on the opponent's turn");
-    }
-
-    [Fact]
-    public void Gate_IsInert_WhileFestivalNotOnBattlefield()
-    {
-        var c = FestivalOfEmbersFactory.Create(_alice);
-        // Not placed on the battlefield.
-        var gate = FestivalOfEmbersFactory.GetGate(c)!;
-        gate.SetActivePlayer(_alice);
-
-        var bolt = GraveInstant("Lightning Bolt", "{R}", _alice);
-        gate.CanCast(bolt, _alice).Should().BeFalse(
-            "the grant only functions while Festival is on the battlefield");
-    }
-
-    // -----------------------------------------------------------------------
-    // Alternative cost — printed mana + 1-life rider
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void BuildAlternativeCost_CarriesPrintedManaCost_AndOneLifeRider()
-    {
-        var c = FestivalOfEmbersFactory.Create(_alice);
-        PlaceOnBattlefield(c, _alice);
-        var gate = FestivalOfEmbersFactory.GetGate(c)!;
-        gate.SetActivePlayer(_alice);
-
-        var bolt = GraveInstant("Lightning Bolt", "{R}", _alice);
-        var alt = FestivalOfEmbersFactory.BuildAlternativeCost(bolt, gate);
-
-        // "in addition to their other costs" — the mana cost is the card's
-        // PRINTED cost (not waived to zero, unlike a flashback alt cost).
-        alt.AlternativeManaCost.TotalValue.Should().Be(1, "Bolt's printed cost {R} is mv 1");
-        alt.LifeCost.Should().Be(1, "Festival adds a 1-life rider");
-        alt.CanCastFor(bolt, _alice).Should().BeTrue(
-            "Bolt is an instant in Alice's graveyard on her turn while Festival is out");
-    }
-
-    [Fact]
-    public void AlternativeCost_PayAtCast_LosesOneLife()
-    {
-        var c = FestivalOfEmbersFactory.Create(_alice);
-        PlaceOnBattlefield(c, _alice);
-        var gate = FestivalOfEmbersFactory.GetGate(c)!;
-        gate.SetActivePlayer(_alice);
-
-        var bolt = GraveInstant("Lightning Bolt", "{R}", _alice);
-        var alt = FestivalOfEmbersFactory.BuildAlternativeCost(bolt, gate);
-
-        var before = _alice.LifeTotal;
-        alt.PayAtCast(bolt, _alice);
-        _alice.LifeTotal.Should().Be(before - 1, "the +1 life rider is paid on resolution (CR 118.8)");
-    }
-
-    [Fact]
-    public void BuildAlternativeCost_Throws_ForNonInstantOrSorcery()
-    {
-        var c = FestivalOfEmbersFactory.Create(_alice);
-        var gate = FestivalOfEmbersFactory.GetGate(c)!;
-
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice };
-
-        var act = () => FestivalOfEmbersFactory.BuildAlternativeCost(bear, gate);
-        act.Should().Throw<InvalidOperationException>(
-            "Festival only grants instant and sorcery spells");
-    }
+    private static IReadOnlyList<PermittedCast> Permitted(TestGame game, Player activePlayer) =>
+        PlayPermissions.Casts(game.Alice, game.Players, activePlayer, turnNumber: 1).ToList();
 
     // -----------------------------------------------------------------------
     // Graveyard → exile replacement

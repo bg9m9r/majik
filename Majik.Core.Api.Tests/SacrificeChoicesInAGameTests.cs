@@ -92,13 +92,14 @@ public partial class FactorySpellsInAGameTests
         await Play(t, alice, bob, 1, 0,
             new Step(true, "Sower of Temptation", () => true) { Targets = ["Grizzly Bears"] },
             new Step(true, "Viscera Seer", () =>
-                ReferenceEquals(t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)?.Controller, t.Alice) && t.Facade.LiveStack.Count == 0)
+                t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield) != null && t.Facade.LiveStack.Count == 0)
             { Activate = true, From = ZoneType.Battlefield, Ability = 0 });
 
         asked.Should().Contain(a => a.StartsWith("A:") && a.Contains("Grizzly Bears") && a.Contains("Memnite"),
             "every creature Alice controls is offered, whoever owns it (CR 701.21a)");
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull("the stolen creature goes to its owner's graveyard (CR 400.3)");
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield).Should().BeNull("and is in one zone only (CR 400.1)");
+        t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield).Should().BeNull();
         t.Find(t.Alice, "Memnite", ZoneType.Battlefield).Should().NotBeNull();
     }
 
@@ -217,7 +218,7 @@ public partial class FactorySpellsInAGameTests
         await Play(t, alice, bob, 1, 0,
             new Step(true, "Sower of Temptation", () => true) { Targets = ["Grizzly Bears"] },
             new Step(false, "Diabolic Edict", () =>
-                ReferenceEquals(t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)?.Controller, t.Alice) && t.Facade.LiveStack.Count == 0)
+                t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield) != null && t.Facade.LiveStack.Count == 0)
             { Targets = ["Alice"] });
 
         asked.Should().Contain(a => a.StartsWith("A:") && a.Contains("Grizzly Bears") && a.Contains("Memnite"),

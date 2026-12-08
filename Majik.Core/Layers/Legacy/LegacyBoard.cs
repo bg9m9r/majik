@@ -1,0 +1,366 @@
+using System.Collections.Immutable;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
+using Majik.Core.Game;
+using Majik.Core.Players;
+using Majik.Core.Targeting;
+using Majik.Core.Zones;
+using LiveGame = Majik.Core.Game.Game;
+
+namespace Majik.Core.Layers.Legacy;
+
+/// <summary>
+/// A live game as the arguments of <see cref="LayerEngine.Compute"/>, with what
+/// the capture found (structural step 6.2, #4584).
+/// </summary>
+/// <param name="Board">Every card of every zone before any effect, and the players.</param>
+/// <param name="Effects">The effects in force that are not a static ability of an object of the board.</param>
+/// <param name="OpaqueParts">How many legacy effects stand in the capture as an opaque part: the
+/// count that the ports of steps 6.6 to 6.9 bring to zero.</param>
+internal sealed record LegacyCapture(BoardState Board, IReadOnlyList<ActiveEffect> Effects, int OpaqueParts)
+{
+    /// <summary>The characteristics of every object of the capture.</summary>
+    public CharacteristicsView Compute() => LayerEngine.Compute(Board, Effects);
+}
+
+/// <summary>
+/// The bridge from the legacy layer system to <see cref="LayerEngine"/>
+/// (structural step 6.2, #4584): it reads a live game once and gives the board
+/// and the effects in force as values. It is the only code of the layer engine
+/// that reads a game, and it goes when the last effect class is ported and the
+/// reads switch (steps 6.6 to 6.10).
+///
+/// <para>Every <see cref="ContinuousEffect"/> that changes characteristics and
+/// is in force becomes an effect of the engine, in the sublayer of its declared
+/// <see cref="Layer"/>:</para>
+/// <list type="bullet">
+///   <item>a <see cref="StaticAbilityEffect"/> whose source is on the battlefield
+///   is a static ability <b>of that object</b>, so the engine finds it in the view
+///   and an effect that removes the object's abilities stops it (CR 613.6); any
+///   other effect is one a spell or ability created (CR 611.2);</item>
+///   <item><see cref="LoseAllAbilitiesEffect"/>, the two control-change classes and
+///   a <see cref="SetSubtypesEffect"/> that sets basic land types are data
+///   (<see cref="AbilityChange.RemoveAll"/>, <see cref="LayerPart.Control"/>,
+///   <see cref="TypeChange.SetLandTypes"/>): the legacy pipeline special-cases
+///   exactly these, outside their <c>Apply</c>;</item>
+///   <item>every other class is an <see cref="LayerPart.Opaque"/> part: the set of
+///   objects it affects is its own <see cref="ContinuousEffect.AppliesTo(Permanent)"/>,
+///   asked when the part first applies, and what it does is its own
+///   <see cref="ContinuousEffect.Apply(PermanentCharacteristics)"/> on the row of
+///   the view so far. Both may read the live game: that is what a port removes.</item>
+/// </list>
+/// <para>An object's own characteristic-defining power and toughness and its own
+/// "gets +N/+N" (<see cref="Permanent.CharacteristicPowerToughness"/>,
+/// <see cref="Permanent.PowerToughnessModifier"/>) are static abilities of the
+/// object too, in layers 7a and 7c.</para>
+/// <para>What a row holds is what the legacy working set holds: name, mana cost,
+/// colours, types, keywords, power and toughness, and the controller. The other
+/// abilities of a card stay on the card object until its definition is data
+/// (structural step 9).</para>
+/// </summary>
+internal static class LegacyBoard
+{
+    /// <summary>The zones a game keeps cards in (CR 400.1); the sideboard is outside the game.</summary>
+    private static readonly ZoneType[] Zones =
+        Enum.GetValues<ZoneType>().Where(z => z is not (ZoneType.None or ZoneType.Sideboard)).ToArray();
+
+    /// <summary>Reads <paramref name="game"/> as it is now. Call inside the game's scope.</summary>
+    public static LegacyCapture Capture(LiveGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        var layers = game.Services.Effects;
+
+        var objects = new List<Captured>();
+        var byRef = new Dictionary<ObjectRef, Captured>();
+        foreach (var player in game.Players)
+        {
+            foreach (var zone in Zones)
+            {
+                var cards = player.Zones.GetZone(zone).CardsView;
+                for (var i = 0; i < cards.Count; i++)
+                {
+                    if (cards[i] is not Card card || byRef.ContainsKey(card.Ref)) continue;
+                    var captured = Captured.Of(card, zone, player, layers);
+                    objects.Add(captured);
+                    byRef.Add(card.Ref, captured);
+                }
+            }
+        }
+
+        var permanents = objects.Where(o => o.Permanent is not null).ToList();
+        var created = new List<ActiveEffect>();
+        var opaque = 0;
+        foreach (var effect in layers.RegisteredEffects)
+        {
+            if (!effect.IsLive()) continue;
+            // CR 613.7b: when the game's timestamp authority stamped its creation.
+            var stamp = effect.CreatedAt;
+
+            if (ControlChange(effect) is var (target, controller))
+            {
+                // CR 613.1b: the latest control effect on the object wins, which
+                // is what timestamp order within layer 2 gives.
+                if (!byRef.ContainsKey(target.Ref)) continue;
+                created.Add(new ActiveEffect(
+                    new ContinuousEffectDef(Selector.Source, [new LayerPart.Control(PlayerSelector.Player(controller.Ref))], DurationDef.Indefinite),
+                    target.Ref, controller.Ref, stamp, [target.Ref], ExpiresAt.Never));
+                continue;
+            }
+
+            if (!effect.ChangesCharacteristics) continue;
+
+            LayerPart part;
+            if (effect is LoseAllAbilitiesEffect)
+            {
+                part = new LayerPart.Abilities(AbilityChange.RemoveAll);
+            }
+            else if (effect is SetSubtypesEffect landTypes && SetsBasicLandTypes(landTypes))
+            {
+                // CR 305.7: the land also loses the abilities of its rules text, which
+                // the legacy pipeline does beside this class's Apply
+                // (ContinuousEffectsService.LosesRulesTextAbilities). As data the loss is
+                // in the view, where another effect of layer 4 can depend on it (CR 613.8a).
+                part = new LayerPart.Type(TypeChange.SetLandTypes(landTypes.NewSubtypes.Order().ToArray()));
+            }
+            else
+            {
+                opaque++;
+                part = new LayerPart.Opaque(
+                    SublayerOf(effect.Layer), effect.GetType().Name,
+                    (row, obj) => byRef.TryGetValue(obj.Ref, out var captured) ? Rewrite(effect, row, captured, stamp) : row);
+            }
+            var def = new ContinuousEffectDef(new AffectedByLegacyEffect(effect, permanents), [part], DurationDef.Indefinite);
+
+            if (effect.StaticAbilityOf is { } source && byRef.TryGetValue(source.Ref, out var bearer))
+            {
+                // CR 611.3: the effect of a static ability of an object, one of
+                // its own, so it has the object's stamp (CR 613.7a). When the
+                // legacy effect object was made says nothing: a card registers
+                // it as the deck is built, as it enters, and again on a change
+                // of control.
+                bearer.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(def)));
+            }
+            else
+            {
+                var from = effect.Source;
+                created.Add(new ActiveEffect(
+                    def, from?.Ref ?? default, (from?.Controller ?? from?.Owner)?.Ref ?? default, stamp, null, ExpiresAt.Never));
+            }
+        }
+
+        var board = new BoardState(
+            objects.Select(o => o.ToBoardObject()),
+            game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal)));
+        return new LegacyCapture(board, created, opaque);
+    }
+
+    private static (Permanent Target, Player Controller)? ControlChange(ContinuousEffect effect) => effect switch
+    {
+        ControlEffect e => (e.Target, e.NewController),
+        _ => null,
+    };
+
+    /// <summary>CR 305.7 — the effect sets land types to basic land types ("nonbasic lands are
+    /// Mountains", "enchanted land is an Island"): the test the legacy pipeline applies.</summary>
+    private static bool SetsBasicLandTypes(SetSubtypesEffect effect) =>
+        effect.Category.SetEquals(LandSubtypes.All)
+        && effect.NewSubtypes.Count > 0
+        && effect.NewSubtypes.All(type => type is CardSubtype.Plains or CardSubtype.Island or CardSubtype.Swamp
+            or CardSubtype.Mountain or CardSubtype.Forest or CardSubtype.Wastes);
+
+    private static Sublayer SublayerOf(Layer layer) => layer switch
+    {
+        Layer.Copy => Sublayer.Copy,
+        Layer.Control => Sublayer.Control,
+        Layer.Text => Sublayer.Text,
+        Layer.Type => Sublayer.Type,
+        Layer.Color => Sublayer.Color,
+        Layer.Abilities => Sublayer.Abilities,
+        Layer.PT_SetBase => Sublayer.PtSet,
+        Layer.PT_Modify => Sublayer.PtModify,
+        Layer.PT_Switch => Sublayer.PtSwitch,
+        // No registered effect declares layer 7a (PowerToughnessSublayerGuardTests): only a
+        // characteristic-defining ability applies there (CR 613.4a), and that is an ability
+        // of the object, captured below.
+        _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "No registered effect applies in this layer (CR 613.1, 613.4a)."),
+    };
+
+    /// <summary>
+    /// One legacy effect applied to one row: the row as the legacy working set,
+    /// the effect's own <c>Apply</c>, and the working set back as a row.
+    /// </summary>
+    private static ObjectCharacteristics Rewrite(ContinuousEffect effect, ObjectCharacteristics row, Captured obj, Timestamp stamp)
+    {
+        // The legacy pipeline gives a power and toughness slot to an object of
+        // the creature class and to one that layers 1 to 4 made a creature
+        // (0/0, or the printed numbers of a Vehicle, CR 301.7a).
+        CreatureCharacteristics? creature = obj.HasCreatureRow || row.Is(CardType.Creature)
+            ? new CreatureCharacteristics { Power = row.Power ?? 0, Toughness = row.Toughness ?? 0 }
+            : null;
+        var chars = creature ?? new PermanentCharacteristics();
+        chars.Name = row.Name;
+        chars.ManaCost = row.ManaCost;
+        foreach (var type in row.Types) chars.Types.Add(type);
+        foreach (var subtype in row.Subtypes) chars.Subtypes.Add(subtype);
+        foreach (var supertype in row.Supertypes) chars.Supertypes.Add(supertype);
+        foreach (var color in row.Colors) chars.Colors.Add(color);
+        foreach (var ability in row.Abilities)
+            if (ability.Def is AbilityDef.Keyword keyword) chars.Keywords.Add(keyword.Name);
+
+        effect.Apply(chars);
+
+        var abilities = row.Abilities.RemoveAll(a => a.Def is AbilityDef.Keyword keyword && !chars.Keywords.Contains(keyword.Name));
+        foreach (var keyword in chars.Keywords)
+            if (!row.HasKeyword(keyword)) abilities = abilities.Add(AbilityInstance.Granted(new AbilityDef.Keyword(keyword), stamp));
+
+        return row with
+        {
+            Name = chars.Name,
+            ManaCost = chars.ManaCost,
+            Types = row.Types.SetEquals(chars.Types) ? row.Types : chars.Types.ToImmutableHashSet(),
+            Subtypes = row.Subtypes.SetEquals(chars.Subtypes) ? row.Subtypes : chars.Subtypes.ToImmutableHashSet(),
+            Supertypes = row.Supertypes.SetEquals(chars.Supertypes) ? row.Supertypes : chars.Supertypes.ToImmutableHashSet(),
+            Colors = row.Colors.SetEquals(chars.Colors) ? row.Colors : chars.Colors.ToImmutableHashSet(),
+            Abilities = abilities,
+            Power = creature is null ? row.Power : creature.Power,
+            Toughness = creature is null ? row.Toughness : creature.Toughness,
+        };
+    }
+
+    /// <summary>A card of the game and what its board object is built from.</summary>
+    private sealed class Captured
+    {
+        private Captured(Card card, ZoneType zone, PlayerRef owner, ObjectCharacteristics printed)
+        {
+            Card = card;
+            Zone = zone;
+            Owner = owner;
+            Printed = printed;
+            Abilities = printed.Abilities.ToList();
+        }
+
+        public Card Card { get; }
+        public Permanent? Permanent => Card as Permanent;
+        public ZoneType Zone { get; }
+        public PlayerRef Owner { get; }
+        public ObjectCharacteristics Printed { get; }
+
+        /// <summary>The legacy pipeline seeds this object with a power and toughness slot.</summary>
+        public bool HasCreatureRow { get; private init; }
+
+        /// <summary>Its keywords, then the static abilities the capture finds for it.</summary>
+        public List<AbilityInstance> Abilities { get; }
+
+        public static Captured Of(Card card, ZoneType zone, Player holder, ContinuousEffectsService layers)
+        {
+            var owner = (card.Owner ?? holder).Ref;
+            var controller = (card.Controller ?? card.Owner ?? holder).Ref;
+            if (card is not Permanent permanent)
+            {
+                // An instant or sorcery card: no layer effect reaches it, so its
+                // values are the ones every other read of it uses.
+                return new Captured(card, zone, owner, new ObjectCharacteristics
+                {
+                    Name = card.Name,
+                    ManaCost = card.ManaCost,
+                    Colors = CardColors.GetColors(card).ToImmutableHashSet(),
+                    Types = CurrentTypes.Types(card).ToImmutableHashSet(),
+                    Subtypes = CurrentTypes.Subtypes(card).ToImmutableHashSet(),
+                    Supertypes = card.Supertypes.ToImmutableHashSet(),
+                    Controller = controller,
+                });
+            }
+
+            var seed = ContinuousEffectsService.SeedPrintedCharacteristics(permanent);
+            var seededCreature = seed as CreatureCharacteristics;
+            var printedNumbers = permanent.PrintedPowerToughness;
+            var captured = new Captured(card, zone, owner, new ObjectCharacteristics
+            {
+                Name = seed.Name,
+                ManaCost = seed.ManaCost,
+                Colors = seed.Colors.ToImmutableHashSet(),
+                Types = seed.Types.ToImmutableHashSet(),
+                Subtypes = seed.Subtypes.ToImmutableHashSet(),
+                Supertypes = seed.Supertypes.ToImmutableHashSet(),
+                Abilities = seed.Keywords.Select(k => AbilityInstance.Printed(new AbilityDef.Keyword(k))).ToImmutableArray(),
+                Power = seededCreature?.Power ?? printedNumbers?.Power,
+                Toughness = seededCreature?.Toughness ?? printedNumbers?.Toughness,
+                Controller = controller,
+            })
+            {
+                HasCreatureRow = seededCreature is not null,
+            };
+
+            // CR 708.2: a face-down permanent has none of its card's abilities.
+            if (permanent.IsFaceDown || CharacteristicContext.For(permanent, layers) is null) return captured;
+            if (permanent.CharacteristicPowerToughness is { } defining)
+            {
+                // CR 604.3, 613.4a: it defines the numbers in every zone, in layer 7a.
+                var formula = new PtFormula(
+                    defining.Power is { } power ? new LegacyQuantity(power, permanent, layers) : null,
+                    defining.Toughness is { } toughness ? new LegacyQuantity(toughness, permanent, layers) : null);
+                captured.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(
+                    ContinuousEffectDef.Of(Selector.Source, new LayerPart.PtCda(formula)), characteristicDefining: true)));
+            }
+            if (permanent.PowerToughnessModifier is { } modifier)
+            {
+                // CR 613.4c, 113.6: its own "gets +N/+N", on the battlefield only.
+                var formula = new PtFormula(
+                    new LegacyQuantity(modifier.Power, permanent, layers), new LegacyQuantity(modifier.Toughness, permanent, layers));
+                captured.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(
+                    ContinuousEffectDef.Of(Selector.Source, new LayerPart.PtModify(formula)))));
+            }
+            return captured;
+        }
+
+        public BoardObject ToBoardObject()
+        {
+            var permanent = Permanent;
+            var onBattlefield = permanent is not null && Zone == ZoneType.Battlefield;
+            var printed = Abilities.Count == Printed.Abilities.Length
+                ? Printed
+                : Printed with { Abilities = Abilities.ToImmutableArray() };
+            // CR 613.7d-g: the stamp the game's authority gave the object, in every zone.
+            return new BoardObject(Card.Ref, Owner, Zone, printed, Card.Timestamp)
+            {
+                // CR 613.7c: each kind of counter with the stamp it was last put on with.
+                Counters = permanent is null
+                    ? ImmutableArray<CounterOnObject>.Empty
+                    : permanent.Counters.All.Where(c => c.Value > 0)
+                        .Select(c => new CounterOnObject(c.Key, c.Value, permanent.Counters.Since(c.Key))).ToImmutableArray(),
+                AttachedTo = onBattlefield ? permanent!.AttachedTo?.Ref : null,
+                Tapped = onBattlefield && permanent!.IsTapped,
+            };
+        }
+    }
+
+    /// <summary>The objects a legacy effect says it applies to, asked of the effect itself.</summary>
+    private sealed record AffectedByLegacyEffect(ContinuousEffect Effect, IReadOnlyList<Captured> Candidates) : ViewSelector
+    {
+        /// <summary>It asks the live game, never the view.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
+        public override IReadOnlyList<ObjectRef> Select(EffectScope scope)
+        {
+            List<ObjectRef>? affected = null;
+            foreach (var candidate in Candidates)
+            {
+                if (!Effect.AppliesTo(candidate.Permanent!)) continue;
+                (affected ??= new List<ObjectRef>()).Add(candidate.Card.Ref);
+            }
+            return affected ?? (IReadOnlyList<ObjectRef>)Array.Empty<ObjectRef>();
+        }
+    }
+
+    /// <summary>A number a legacy closure computes from the live game.</summary>
+    private sealed record LegacyQuantity(
+        Func<CharacteristicContext, int> Value, Permanent Bearer, ContinuousEffectsService Layers) : Quantity
+    {
+        public override int Evaluate(EffectScope scope, ObjectRef affected) =>
+            CharacteristicContext.For(Bearer, Layers) is { } context ? Value(context) : 0;
+
+        /// <summary>It asks the live game, never the view.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+}

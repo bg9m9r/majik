@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -228,7 +229,7 @@ public static class SoulGuideLanternFactory
         IReadOnlyList<Player>? allPlayers)
     {
         if (allPlayers == null) return;
-        foreach (var opp in allPlayers)
+        foreach (var opp in ApnapOrdering.PlayersThisTurn(allPlayers))
         {
             // CR 102.1 — the controller is never their own opponent.
             if (ReferenceEquals(opp, controller)) continue;

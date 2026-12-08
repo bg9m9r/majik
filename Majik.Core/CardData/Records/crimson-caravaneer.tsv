@@ -1,5 +1,5 @@
 card	line	proved by	text
 Crimson Caravaneer	hash	a9d4cc548d72ddc0	
 Crimson Caravaneer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Human Scout 1/2
-Crimson Caravaneer	1	KeywordLinesBesidePredefinedTokensInAGameTests.DoubleStrike_ItDealsCombatDamageTwice, KeywordLinesBesidePredefinedTokensInAGameTests.Trample_ItsExcessDamageIsDealtToThePlayer	Double strike, trample
+Crimson Caravaneer	1	family:combat-keyword(double strike;trample)	Double strike, trample
 Crimson Caravaneer	2	family:junk(you;1;this deals combat damage to a player)	Whenever this creature deals combat damage to a player, create a Junk token.

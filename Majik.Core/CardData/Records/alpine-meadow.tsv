@@ -1,4 +1,4 @@
 card	line	proved by	text
 Alpine Meadow	hash	621b8296059f1a12	
-Alpine Meadow	0	-	(no mana cost) Snow Land — Mountain Plains
-Alpine Meadow	1	-	This land enters tapped.
+Alpine Meadow	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land — Mountain Plains
+Alpine Meadow	1	family:enters-tapped(this)	This land enters tapped.

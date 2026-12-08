@@ -11,9 +11,12 @@ namespace Majik.Bot.Tests.Invariants;
 /// <summary>
 /// CR 400.1 / 400.3 — every card is in exactly one zone, that zone is the one
 /// the card says it is in, a library, hand or graveyard holds only its owner's
-/// cards, and each player's cards are neither lost nor created. Tokens are not
+/// cards, a player's battlefield list holds exactly what that player controls
+/// (CR 110.2, #4955), and each player's cards are neither lost nor created. Tokens are not
 /// cards (CR 111.6); a back-face or face-down object is the card it stands for
-/// (CR 712.8a, 708.9).
+/// (CR 712.8a, 708.9). The cards of a player who left a game that went on have
+/// left it with them (CR 800.4a): they are in no zone, which
+/// <see cref="DepartedPlayerInvariant"/> checks.
 /// </summary>
 public sealed class CardZoneInvariant : IInvariant
 {
@@ -30,6 +33,8 @@ public sealed class CardZoneInvariant : IInvariant
             var real = StandsFor(card);
             if (card.Zone != zone)
                 findings.Add(new($"zone-field-differs|{zone}", $"{card.InstanceId}", $"{card.Name} is in the {zone} list but says {card.Zone}"));
+            if (zone == ZoneType.Battlefield && card.Controller is { } controller && !ReferenceEquals(controller, holder))
+                findings.Add(new($"not-on-its-controllers-side|{card.Name}", $"{card.InstanceId}", $"{card.Name} controlled by {controller.Name} is in {holder.Name}'s Battlefield"));
             if (zone is ZoneType.Library or ZoneType.Hand or ZoneType.Graveyard
                 && card.Owner is { } owner && !ReferenceEquals(owner, holder))
                 findings.Add(new($"in-another-players-zone|{zone}", $"{card.InstanceId}", $"{card.Name} owned by {owner.Name} is in {holder.Name}'s {zone}"));
@@ -47,7 +52,7 @@ public sealed class CardZoneInvariant : IInvariant
         }
 
         foreach (var (id, start) in game.StartingCards)
-            if (!seen.ContainsKey(id))
+            if (!seen.ContainsKey(id) && !game.LeftAGameThatWentOn(start.Owner))
                 findings.Add(new($"card-vanished|{start.Name}", $"{id}", $"{start.Owner.Name}'s {start.Name} is in no zone"));
         return findings;
     }
@@ -96,8 +101,11 @@ public sealed class CommanderInvariant : IInvariant
             if (owner?.Id != info.Owner)
                 findings.Add(new("commander-owner-changed", $"{info.Card}", $"{card.Name} is {owner?.Name}'s, not its owner's"));
         }
+        var gone = game.Players.Where(game.LeftAGameThatWentOn).Select(p => p.Id).ToHashSet();
         foreach (var (id, zones) in zonesOf)
         {
+            // CR 800.4a — a commander left the game with its owner.
+            if (zones.Count == 0 && state.Commanders.Any(c => c.Card == id && gone.Contains(c.Owner))) continue;
             if (zones.Count != 1)
                 findings.Add(new(zones.Count == 0 ? "commander-in-no-zone" : "commander-in-two-zones", $"{id}",
                     $"commander {id} is in {(zones.Count == 0 ? "no zone" : string.Join(" and ", zones))}"));
@@ -113,6 +121,74 @@ public sealed class CommanderInvariant : IInvariant
                 findings.Add(new("counted-for-a-non-commander", $"{commander}", $"a count is kept for {commander}, which is not a commander"));
             if (!players.Contains(player))
                 findings.Add(new("counted-for-nobody", $"{commander}:{player}", $"a count is kept for {player}, who is not seated"));
+        }
+        return findings;
+    }
+}
+
+/// <summary>
+/// CR 800.4a, 800.4k — a player who left a game that went on has nothing in
+/// it: no object they own is in any zone (a sideboard is outside the game),
+/// they control no permanent and no object on the stack, no turn begins for
+/// them and they are never asked for a priority action.
+/// </summary>
+public sealed class DepartedPlayerInvariant : IInvariant
+{
+    public string Rule => "800.4a";
+    public string Description => "A player who has left the game owns and controls nothing in it, and gets no turn and no priority";
+    public CheckPoint When => CheckPoint.All;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        var gone = game.Players.Where(game.LeftAGameThatWentOn).ToList();
+
+        foreach (var (player, turn) in game.TurnsBegunForAPlayerWhoHadLeft)
+            findings.Add(new("turn-of-a-player-who-left", $"{player.Name}:{turn}", $"turn {turn} began for {player.Name}, who has left the game"));
+        if (game.Point == CheckPoint.Priority && game.AskedForPriority is { } asked && gone.Contains(asked))
+            findings.Add(new("priority-of-a-player-who-left", $"{asked.Name}:{game.Where}", $"{asked.Name}, who has left the game, was asked for a priority action"));
+        if (gone.Count == 0) return findings;
+
+        foreach (var (holder, zone, card) in game.CardsInZones())
+        {
+            if (zone != ZoneType.Sideboard && card.Owner is { } owner && gone.Contains(owner))
+                findings.Add(new($"owned-by-a-player-who-left|{zone}", $"{card.InstanceId}", $"{owner.Name}'s {card.Name} is in {holder.Name}'s {zone}"));
+            else if (zone == ZoneType.Battlefield && card is Permanent permanent
+                     && (Controls(permanent.Controller) || Controls(game.Services.Effects.EffectiveController(permanent))))
+                findings.Add(new("controlled-by-a-player-who-left", $"{card.InstanceId}", $"{card.Name} is controlled by a player who has left the game"));
+        }
+        foreach (var onStack in game.Services.Stack.GetAll())
+            if (Controls(onStack.Controller))
+                findings.Add(new("stack-object-of-a-player-who-left", $"{onStack.GetType().Name}:{game.Where}", $"{onStack.Controller.Name} controls a {onStack.GetType().Name} on the stack"));
+        return findings;
+
+        bool Controls(Majik.Core.Players.Player? controller) => controller is not null && gone.Contains(controller);
+    }
+}
+
+/// <summary>
+/// CR 704.6d / 903.9a — when a player has priority, no commander is in a
+/// graveyard or in exile without its owner having been asked: each one there is
+/// the object its owner left there. A commander whose owner has left the game
+/// is nobody's to move.
+/// </summary>
+public sealed class CommanderLeftBehindInvariant : IInvariant
+{
+    public string Rule => "704.6d";
+    public string Description => "A commander is in a graveyard or in exile only if its owner left it there";
+    public CheckPoint When => CheckPoint.Priority;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        if (game.Commanders is not { } state) return findings;
+        foreach (var (_, zone, card) in game.CardsInZones())
+        {
+            if (zone is not (ZoneType.Graveyard or ZoneType.Exile)) continue;
+            if (!state.IsCommander(card) || card.Owner is not { HasLost: false }) continue;
+            if (!state.OwnerLeftItThere(card))
+                findings.Add(new("commander-owner-not-asked", $"{card.InstanceId}",
+                    $"{card.Name} is in {zone} and its owner was not asked about it"));
         }
         return findings;
     }
@@ -245,7 +321,7 @@ public sealed class CombatStateInvariant : IInvariant
         var findings = new List<Finding>();
         var inCombatPhase = game.Step is StepStateType.BeginningOfCombat or StepStateType.DeclareAttackers
             or StepStateType.DeclareBlockers or StepStateType.CombatDamage or StepStateType.EndOfCombat;
-        foreach (var p in CombatMembershipRegistryProvider.Current.AttackingOrBlocking())
+        foreach (var p in CombatStatus.AttackingOrBlocking(game.Players.FirstOrDefault()))
         {
             if (!inCombatPhase)
                 findings.Add(new("outside-combat", $"{p.InstanceId}:{game.Turn}", $"{p.Name} is still attacking or blocking in {game.Step}"));
@@ -270,9 +346,28 @@ public sealed class ManaPoolEmptiesInvariant : IInvariant
     {
         foreach (var p in game.Players)
         {
-            var left = p.ManaPool.Total - p.ManaProvenance.Count(s => s.DoesNotEmpty);
+            var left = p.ManaPool.Units.Count(u => u.Lasts == Majik.Core.Mana.ManaDuration.Step);
             if (left <= 0) continue;
             yield return new("floating-mana", $"{p.Name}:{game.Where}", $"{p.Name} keeps {left} mana after the {game.Step} step");
+        }
+    }
+}
+
+/// <summary>CR 106.3 — mana is produced by an object: every unit in a pool
+/// names the object that made it (#4598).</summary>
+public sealed class ManaUnitSourceInvariant : IInvariant
+{
+    public string Rule => "106.3";
+    public string Description => "Every unit of mana in a pool names the object that made it";
+    public CheckPoint When => CheckPoint.Priority | CheckPoint.StepEnd;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        foreach (var p in game.Players)
+        {
+            var unsourced = p.ManaPool.Units.Count(u => u.Source == default);
+            if (unsourced <= 0) continue;
+            yield return new("mana-without-source", $"{p.Name}:{game.Where}", $"{p.Name} has {unsourced} mana no object made");
         }
     }
 }

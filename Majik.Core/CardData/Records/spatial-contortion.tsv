@@ -1,4 +1,4 @@
 card	line	proved by	text
 Spatial Contortion	hash	fbb76f1ca5efd827	
-Spatial Contortion	0	-	{1}{C} Instant
-Spatial Contortion	1	-	Target creature gets +3/-3 until end of turn.
+Spatial Contortion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{C} Instant
+Spatial Contortion	1	family:target-creature-gets(+3/-3)	Target creature gets +3/-3 until end of turn.

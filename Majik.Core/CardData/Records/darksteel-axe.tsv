@@ -1,6 +1,6 @@
 card	line	proved by	text
 Darksteel Axe	hash	5ee3967b89116128	
 Darksteel Axe	0	-	{1} Artifact — Equipment
-Darksteel Axe	1	-	Indestructible
+Darksteel Axe	1	family:indestructible(this)	Indestructible
 Darksteel Axe	2	-	Equipped creature gets +2/+0.
-Darksteel Axe	3	-	Equip {2}
+Darksteel Axe	3	family:equip({2})	Equip {2}

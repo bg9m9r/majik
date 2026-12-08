@@ -1,6 +1,6 @@
 card	line	proved by	text
 Festering Gulch	hash	c74f486bba3fc976	
 Festering Gulch	0	-	(no mana cost) Land — Desert
-Festering Gulch	1	-	This land enters tapped.
+Festering Gulch	1	family:enters-tapped(this)	This land enters tapped.
 Festering Gulch	2	-	When this land enters, it deals 1 damage to target opponent.
-Festering Gulch	3	-	{T}: Add {B} or {G}.
+Festering Gulch	3	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

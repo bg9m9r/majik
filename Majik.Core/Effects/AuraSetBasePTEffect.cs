@@ -4,23 +4,21 @@ using Majik.Core.Zones;
 namespace Majik.Core.Effects;
 
 /// <summary>
-/// CR 613.7b — Layer 7b set-base-P/T effect for Tezzeret's Touch. While the
-/// aura is on the battlefield AND attached to an artifact, the enchanted
-/// artifact's base power and toughness become the supplied values (5/5).
-/// Reads the aura's <see cref="Permanent.AttachedTo"/> slot dynamically and
-/// does NOT expire at end of turn. Overrides <see cref="AppliesTo(Permanent)"/>
-/// so the effect is selected during the pre-upgrade <c>applicable</c> filter
-/// (the artifact is not yet a creature row at that point), mirroring
-/// <see cref="ManlandCycleBecomesPTEffect"/>.
+/// CR 613.4b — "enchanted permanent has base power and toughness N/M": a
+/// layer 7b effect read off the Aura's <see cref="Permanent.AttachedTo"/>
+/// while the Aura is on the battlefield (Tezzeret's Touch, the Cursed Role).
+/// It does not expire at end of turn. Overrides
+/// <see cref="AppliesTo(Permanent)"/> so a permanent that another effect makes
+/// a creature is selected too.
 /// </summary>
 public sealed class AuraSetBasePTEffect : StaticAbilityEffect
 {
     private readonly Permanent _aura;
 
-    /// <summary>CR 613.7b — base power the enchanted artifact becomes.</summary>
+    /// <summary>CR 613.4b — base power the enchanted permanent becomes.</summary>
     public int NewPower { get; }
 
-    /// <summary>CR 613.7b — base toughness the enchanted artifact becomes.</summary>
+    /// <summary>CR 613.4b — base toughness the enchanted permanent becomes.</summary>
     public int NewToughness { get; }
 
     public AuraSetBasePTEffect(Permanent aura, int power, int toughness)

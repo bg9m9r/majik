@@ -261,7 +261,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 using var game = new TestGame();
                 if (!Built(game, entity.Name, index, out var card, out var a, out var owner)) break;
                 var cost = a!.ExtraCost!.Mana!;
-                owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
+                owner!.AddManaToPool(all, restriction: spellOnly);
                 if (a.CanActivate())
                 {
                     wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} can be activated with only mana restricted to a spell floating");
@@ -271,9 +271,9 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 // A fresh card: the same mana restricted to a spell, and unrestricted mana too.
                 using var second = new TestGame();
                 Built(second, entity.Name, index, out card, out a, out owner);
-                owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
-                owner.AddManaToPool(all);
-                var restrictedBefore = owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None);
+                owner!.AddManaToPool(all, restriction: spellOnly);
+                owner!.AddManaToPool(all);
+                var restrictedBefore = owner!.SpendablePool(Majik.Core.Mana.ManaSpendContext.None);
                 if (!a!.CanActivate())
                 {
                     wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} cannot be activated with unrestricted mana floating");
@@ -294,10 +294,10 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 using var third = new TestGame();
                 Built(third, entity.Name, index, out card, out a, out owner);
                 var n = cost.CheapestTotal;
-                owner!.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{W}", n))), provenanceSource: this, restriction: spellOnly);
-                owner.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", n))));
+                owner!.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{W}", n))), restriction: spellOnly);
+                owner!.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", n))));
                 a!.Activate();
-                var restrictedLeft = owner.ManaPool.Total - owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None).Total;
+                var restrictedLeft = owner!.ManaPool.Total - owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None).Total;
                 if (restrictedLeft < n)
                     wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} spent {n - restrictedLeft} restricted {{W}} on its generic cost");
             }

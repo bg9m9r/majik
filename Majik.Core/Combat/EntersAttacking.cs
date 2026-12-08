@@ -16,15 +16,16 @@ namespace Majik.Core.Combat;
 /// #4431 — the one way a permanent is put onto the battlefield attacking (CR
 /// 508.4) or blocking (CR 509.4). Every card that says so goes through here:
 /// the creature joins the game's own combat
-/// (<see cref="CombatMembershipRegistry"/>, which <see cref="CombatFlow"/>
-/// reads for blocks and damage), so it can be blocked, deals combat damage and
-/// is an attacking creature for other abilities.
+/// (<see cref="CombatState"/>, which <see cref="CombatFlow"/> reads for
+/// blocks and damage), so it can be blocked, deals combat damage and is an
+/// attacking creature for other abilities.
 /// <list type="bullet">
 /// <item>It was never declared: no <see cref="CreatureAttacksEvent"/>, and
 /// attack restrictions, requirements and costs do not apply (CR 508.4, 508.4c).</item>
 /// <item>Its controller chooses the player or planeswalker it attacks, unless
-/// the effect says what it attacks (CR 508.4). The engine has no attackable
-/// battles yet.</item>
+/// the effect says what it attacks (CR 508.4): any defending player's, in a
+/// game of more than two (CR 802.2a). The engine has no attackable battles
+/// yet.</item>
 /// <item>"Tapped" is a status it enters with, not a tap (CR 110.5b). A card
 /// that says only "attacking" (Brimaz) leaves it untapped.</item>
 /// <item>With no combat, under a player who is not attacking, or against a
@@ -89,18 +90,18 @@ public static class EntersAttacking
         ArgumentNullException.ThrowIfNull(blocker);
         ArgumentNullException.ThrowIfNull(attacker);
 
-        var combat = CombatMembershipRegistryProvider.Current;
-        // CR 506.3a, 506.3c — only a creature of a defending player, blocking a
-        // creature that is still attacking.
-        if (combat.Parties is not { } parties
+        // CR 506.3a, 506.3d — only a creature, blocking a creature that is
+        // still attacking its controller, a planeswalker they control or a
+        // battle they protect.
+        if (CombatStatus.Of(blocker) is not { } combat
             || blocker.Zone != ZoneType.Battlefield
             || !blocker.IsEffectivelyCreature()
-            || ReferenceEquals(blocker.Controller, parties.AttackingPlayer)
-            || !combat.IsAttacking(attacker))
+            || !combat.IsAttacking(attacker)
+            || !ReferenceEquals(combat.DefendingPlayerOf(attacker), blocker.Controller))
         {
             return;
         }
-        combat.RecordPutBlocking(new Majik.Core.Players.Agents.BlockerDeclaration(blocker, attacker));
+        combat.PutBlocking(blocker, attacker);
     }
 
     /// <summary>"Exile that token at end of combat" (CR 511.2, 603.7).</summary>
@@ -115,9 +116,12 @@ public static class EntersAttacking
     {
         ArgumentNullException.ThrowIfNull(tokens);
         if (tokens.Count == 0 || ResolvingGame.Triggers(ctx, built) is not { } triggers) return;
+        // CR 603.7c / 400.7 — "those tokens" are these objects.
+        var created = About.Objects(tokens);
         triggers.RegisterDelayed(new DelayedTriggeredAbility(
             source: source,
             controller: controller,
+            about: created,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.EndOfCombat),
             effects: new IEffect[]
@@ -125,7 +129,7 @@ public static class EntersAttacking
                 new Effect($"{source.Name}: exile the token at end of combat", () =>
                 {
                     foreach (var token in tokens)
-                        if (token.Zone == ZoneType.Battlefield) Fx.MoveToExile(token);
+                        if (created.Names(token) && token.Zone == ZoneType.Battlefield) Fx.MoveToExile(token);
                 }),
             }));
     }
@@ -133,20 +137,21 @@ public static class EntersAttacking
     private static async ValueTask JoinAsync(
         ResolutionContext ctx, Permanent permanent, Player? against, object? defender)
     {
-        var combat = CombatMembershipRegistryProvider.Current;
         // CR 506.3a-b — only a creature, and only an attacking player's.
-        if (combat.Parties is not { } parties
+        if (CombatStatus.Of(permanent) is not { } combat
             || permanent.Zone != ZoneType.Battlefield
             || !permanent.IsEffectivelyCreature()
-            || !ReferenceEquals(permanent.Controller, parties.AttackingPlayer))
+            || permanent.Controller?.Id != combat.AttackingPlayerId)
         {
             return;
         }
+        var attackingPlayer = combat.AttackingPlayer;
 
-        var legal = CombatDeclarationRules.LegalDefenders(parties.AttackingPlayer, parties.Players)
+        // CR 508.4, 802.2a — any player the attacking player could attack, or
+        // a planeswalker of theirs; the first in turn order is the default
+        // answer.
+        var legal = CombatDeclarationRules.LegalDefenders(attackingPlayer, combat.Game.Players)
             .Where(d => against is null || ReferenceEquals(DefendingPlayerOf(d), against))
-            // The player the combat is against first: the default answer.
-            .OrderBy(d => ReferenceEquals(d, parties.DefendingPlayer) ? 0 : 1)
             .ToList();
         if (defender is not null)
         {
@@ -155,11 +160,11 @@ public static class EntersAttacking
         }
         else if (legal.Count > 0)
         {
-            defender = await ChooseDefenderAsync(ctx, parties.AttackingPlayer, permanent, legal)
+            defender = await ChooseDefenderAsync(ctx, attackingPlayer, permanent, legal)
                 .ConfigureAwait(false);
         }
-        if (defender is null) return;
-        combat.RecordPutAttacking(new Majik.Core.Players.Agents.AttackerDeclaration(permanent, defender));
+        if (AttackTarget.From(defender) is not { } target) return;
+        combat.PutAttacking(permanent, target);
     }
 
     private static Player? DefendingPlayerOf(object defender) =>

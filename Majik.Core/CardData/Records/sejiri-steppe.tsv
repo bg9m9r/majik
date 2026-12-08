@@ -1,6 +1,6 @@
 card	line	proved by	text
 Sejiri Steppe	hash	81081ad35660bc19	
 Sejiri Steppe	0	-	(no mana cost) Land
-Sejiri Steppe	1	-	This land enters tapped.
+Sejiri Steppe	1	family:enters-tapped(this)	This land enters tapped.
 Sejiri Steppe	2	-	When this land enters, target creature you control gains protection from the color of your choice until end of turn.
-Sejiri Steppe	3	-	{T}: Add {W}.
+Sejiri Steppe	3	family:tap-for-mana(W)	{T}: Add {W}.

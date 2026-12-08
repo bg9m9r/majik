@@ -224,13 +224,22 @@ public class Permanent : Card
     /// </summary>
     public void MarkFaceDown()
     {
+        // CR 613.7f — a permanent receives a new timestamp each time it is
+        // turned face down. One that enters face down is stamped as it enters.
+        if (!State.IsFaceDown && Zone == ZoneType.Battlefield)
+            StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = true;
+        State.FaceDownId ??= NewFaceDownId();
         // CR 708.2 — face-down flips the permanent to a 2/2 with no other
         // characteristics. Creature.GetPower/GetToughness short-circuit on
         // IsFaceDown, but the layer pipeline's seed (types/subtypes/keywords/
         // colours) also changes, so invalidate the memoization cache.
         ActiveEffects?.BumpGeneration();
     }
+
+    /// <summary>The <see cref="Card.FaceDownId"/> a permanent turned face down
+    /// gets: one no zone has shown for this card.</summary>
+    private protected virtual Guid NewFaceDownId() => Majik.Core.Game.DeterministicIdScope.NewId();
 
     /// <summary>
     /// CR 708.6 — turn this permanent face-up, restoring native
@@ -241,7 +250,12 @@ public class Permanent : Card
     /// </summary>
     public void TurnFaceUp()
     {
+        // CR 613.7f — a permanent receives a new timestamp each time it is
+        // turned face up.
+        if (State.IsFaceDown && Zone == ZoneType.Battlefield)
+            StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = false;
+        State.FaceDownId = null;
         // CR 708.6 — restoring native characteristics changes the layer
         // pipeline's seed; invalidate the memoization cache (see MarkFaceDown).
         ActiveEffects?.BumpGeneration();
@@ -362,8 +376,11 @@ public class Permanent : Card
         if (target.HasLeftTheBattlefield || (HasLeftTheBattlefield && Zone != ZoneType.Stack)) return;
 
         Unattach();
-        State.AttachedTo = target;
-        target.State.AttachmentList.Add(this);
+        State.Host = TrackedObject.Of(target);
+        target.State.AttachmentList.Add(TrackedObject.Of(this)!);
+        // CR 613.7e — an Aura, Equipment or Fortification receives a new
+        // timestamp each time it becomes attached: every attach comes here.
+        StampAgain(TimestampAuthority.For(this).ForAnAttachment());
         // CR 613 — equipment/aura attach changes which permanent a Layer-6
         // grant (Sword of Fire and Ice protection, etc.) reconciles onto. The
         // grant lifecycle runs as a side effect of the Compute pipeline, so a
@@ -376,15 +393,22 @@ public class Permanent : Card
     /// Used when bearer leaves the battlefield, attach is illegal, etc.</summary>
     public void Unattach()
     {
-        if (AttachedTo == null) return;
+        if (State.Host is null) return;
+        // The object it was attached to may be gone already (CR 400.7): then
+        // only the link itself is left to drop.
         var formerHost = AttachedTo;
-        formerHost.State.AttachmentList.Remove(this);
-        State.AttachedTo = null;
+        formerHost?.State.ForgetAttachment(this);
+        State.Host = null;
         // CR 613.6e — detach lifts grants the equipment fed onto its host;
         // invalidate so the next Compute re-runs the grant reconciliation.
         ActiveEffects?.BumpGeneration();
-        formerHost.ActiveEffects?.BumpGeneration();
+        formerHost?.ActiveEffects?.BumpGeneration();
     }
+
+    /// <summary>CR 704.5n — it is attached to an object that no longer exists
+    /// (the Equipment's creature left the battlefield): state-based actions
+    /// then unattach it.</summary>
+    internal bool IsAttachedToAnObjectThatIsGone => State.Host is { Current: null };
 
     /// <summary>
     /// Whether the permanent is tapped.
@@ -403,12 +427,6 @@ public class Permanent : Card
     /// <summary>Clear summoning sickness once this permanent has been
     /// controlled continuously since the controller's most recent untap step.</summary>
     public void ClearSummoningSickness() => State.HasSummoningSickness = false;
-
-    /// <summary>
-    /// Timestamp when this permanent entered the battlefield.
-    /// Used for Legend rule (Rule 704.5k).
-    /// </summary>
-    public DateTime? EnteredBattlefieldTimestamp => State.EnteredBattlefieldTimestamp;
 
     public Permanent(string name, string manaCost, IEnumerable<CardType> cardTypes, IEnumerable<CardSupertype>? supertypes = null, IEnumerable<CardSubtype>? subtypes = null)
         : base(name, manaCost, cardTypes, supertypes, subtypes)
@@ -463,7 +481,7 @@ public class Permanent : Card
         // point this clone at the cloned host.
         if (sp.AttachedTo is { } host && cards.TryGetValue(host.InstanceId, out var clonedHost))
         {
-            State.AttachedTo = (Permanent)clonedHost;
+            State.Host = TrackedObject.Of(clonedHost);
         }
 
         // Re-link the attachments list by looking up each source attachment in
@@ -473,28 +491,12 @@ public class Permanent : Card
         {
             if (cards.TryGetValue(attached.InstanceId, out var clonedAttached))
             {
-                State.AttachmentList.Add((Permanent)clonedAttached);
+                State.AttachmentList.Add(TrackedObject.Of(clonedAttached)!);
             }
         }
 
         // Abilities (mana abilities included) are given to the copy by
         // RebindBehaviour (#4148), after every card is relinked.
-    }
-
-    /// <summary>
-    /// Mark this permanent as having entered the battlefield.
-    /// Called when the permanent enters the battlefield.
-    /// </summary>
-    internal void MarkEnteredBattlefield()
-    {
-        if (State.EnteredBattlefieldTimestamp == null)
-        {
-            // Determinism (PLAN 08 prerequisite): the ETB timestamp that
-            // breaks the legend rule's default-keep tie (LegendRuleCheck) — a
-            // game-decision divergence on replay — comes from the per-game
-            // logical clock, not wall-clock. Assigned in ETB order.
-            State.EnteredBattlefieldTimestamp = LogicalClockScope.Current.NextTimestamp();
-        }
     }
 
     /// <summary>
@@ -545,6 +547,21 @@ public class Permanent : Card
     }
 
     /// <summary>
+    /// CR 110.2 — what a change of controller does to a permanent on the
+    /// battlefield. Called by the controller setter only
+    /// (<see cref="Card.ChangeController"/>).
+    /// </summary>
+    internal void ChangedControlOnBattlefield(Majik.Core.Zones.Zone held, Majik.Core.Players.Player controller)
+    {
+        held.HandOver(this, (Majik.Core.Zones.Zone)controller.Zones.Battlefield);
+        // CR 302.6 — its new controller has not controlled it continuously
+        // since their most recent turn began.
+        HasSummoningSickness = true;
+        // CR 506.4 — a permanent whose controller changes is removed from combat.
+        Majik.Core.Combat.CombatStatus.RemoveFromCombat(this);
+    }
+
+    /// <summary>
     /// CR 708.8 — a face-down permanent turned face up is the same permanent:
     /// the card it represented takes over its object as a whole, so all of its
     /// status comes with it, whatever <see cref="PermanentState"/> holds. Only
@@ -555,6 +572,9 @@ public class Permanent : Card
     {
         TakeObjectOf(faceDown);
         State.MoveLinks(faceDown, this);
+        // CR 613.7f — the permanent was turned face up: a new timestamp, which
+        // the effects of its static abilities have (CR 613.7a).
+        StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         ActiveEffects?.BumpGeneration();
         faceDown.ActiveEffects?.BumpGeneration();
     }
@@ -578,6 +598,7 @@ public class Permanent : Card
         {
             // CR 303.4a — a resolving Aura keeps its target.
             if (was is not null) Unlink(was, keepsHost: State.AttachedTo is not null);
+            NameAgainOnItsHost();
             // CR 716.2a — a Class enters as a level-1 Class.
             if (to == ZoneType.Battlefield) ClassState?.ResetToLevelOne();
             return null;
@@ -590,34 +611,44 @@ public class Permanent : Card
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
         // actions (704.5m/n) then deal with what was attached to it.
+        gone.EndLinks();
         Unlink(gone, keepsHost: false);
         ClassState?.ResetToLevelOne(); // CR 716.2a
         if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
-        // CR 506.4a — a permanent that leaves the battlefield is removed from
-        // combat, so an in-combat target gate (Eiganjo, Seat of the Empire's
-        // channel) never sees it as a stale attacker or blocker. The
-        // whole-combat Clear() only fires at combat end (CR 511.3).
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
+        // CR 506.4 — a permanent that leaves the battlefield is removed from
+        // combat. Nothing to do here: the game's combat names the object that
+        // was attacking or blocking (CombatState, by ObjectRef), and this is no
+        // longer that object (CR 400.7).
         return gone;
     }
 
-    // The links of an object that ended are taken off the other permanents; the
-    // ended state itself keeps them as they were.
+    /// <summary>CR 303.4a, 303.4f — what it is attached to as it enters (a
+    /// resolving Aura, a token created attached) names it as the object it is
+    /// now.</summary>
+    internal void NameAgainOnItsHost()
+    {
+        if (State.AttachedTo is not { } host) return;
+        host.State.ForgetAttachment(this);
+        host.State.AttachmentList.Add(TrackedObject.Of(this)!);
+    }
+
+    // An object that ended is no longer on the list of what it was attached to;
+    // the ended state itself keeps its links as they were. What was attached to
+    // it is not touched: each of those names an object that is gone now
+    // (CR 400.7), so it reads as attached to nothing, and state-based actions
+    // put the Aura into the graveyard and unattach the Equipment (CR 704.5m,
+    // 704.5n).
     private void Unlink(PermanentState was, bool keepsHost)
     {
         if (!keepsHost && was.AttachedTo is { } host)
         {
-            host.State.AttachmentList.Remove(this);
+            host.State.ForgetAttachment(this);
             ActiveEffects?.BumpGeneration();
             host.ActiveEffects?.BumpGeneration();
         }
 
-        foreach (var attached in was.AttachmentList.ToArray())
-        {
-            attached.State.AttachedTo = null;
-            attached.ActiveEffects?.BumpGeneration();
-        }
+        foreach (var attached in was.Attachments) attached.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>CR 603.10a — the power and toughness to record as it leaves;
@@ -1073,14 +1104,11 @@ public class Permanent : Card
         State.RegenerationShields--;
         Majik.Core.Primitives.Fx.Tap(this, Controller);
         OnRegenerationShieldConsumed();
-        // CR 701.15c — consuming a regeneration shield also removes the
-        // permanent from combat. The live combat-membership surface
-        // (CombatMembershipRegistry) is the queryable "who is attacking /
-        // blocking right now" set an in-combat target gate (Eiganjo, Seat of
-        // the Empire's channel) reads; drop this permanent from it so a
-        // regenerated attacker/blocker stops being a legal "attacking or
-        // blocking creature" without ending the rest of the combat.
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
+        // CR 701.19c, 506.4 — a creature that regenerates is removed from
+        // combat: it stops being an attacking or blocking creature (and a
+        // legal "attacking or blocking creature" target) without ending the
+        // rest of the combat.
+        Majik.Core.Combat.CombatStatus.RemoveFromCombat(this);
         return true;
     }
 

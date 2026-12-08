@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -21,7 +22,7 @@ namespace Majik.Core.Tests.Game;
 /// spent on an instant or sorcery spell, that spell can't be countered.")
 /// stamps <see cref="Card.PendingCastUncounterable"/> on the underlying card
 /// during the CR 601.2h mana payment (the
-/// <see cref="Majik.Core.Mana.ManaProvenanceSlot.OnSpent"/> reaction —
+/// <see cref="Majik.Core.Mana.ManaUnit.Rider"/> reaction —
 /// covered end-to-end through the resolver in
 /// <c>SpendRestrictionProvenanceGateTests</c>). This suite pins the half the
 /// resolver-level gate tests can't reach: that the cast flow then COPIES that
@@ -50,7 +51,7 @@ public class SpellCastFlowPayTimeUncounterableTests
     private async Task<Majik.Core.Spells.Spell> Cast(Card card)
     {
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         return await _flow.CastAsync(_alice, card,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()), agent, NewContext());
     }

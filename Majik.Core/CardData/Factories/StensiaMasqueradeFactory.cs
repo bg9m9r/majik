@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ContinuousEffectsService"/>; <see cref="CombatAbilities"/>
 ///   reads the effective keyword set, so an attacking creature gains first
 ///   strike for the combat-damage steps (CR 702.7c). Gated on the live combat
-///   membership via <see cref="Combat.CombatMembershipRegistryProvider"/>.
+///   membership via <see cref="Combat.CombatState"/>.
 ///
 /// ## Lifecycle
 /// The single-arg <see cref="Create(Player)"/> overload produces a shape-only
@@ -135,8 +135,8 @@ public static class StensiaMasqueradeFactory
         // ----------------------------------------------------------------
         // "Attacking creatures you control have first strike." — CR 702.7 /
         // CR 613.1f. A continuous Layer-6 keyword grant scoped to the
-        // controller's attacking creatures (read off the live combat
-        // membership registry). Only registered when a layers service is
+        // controller's attacking creatures (read off the game's combat,
+        // Game.Combat). Only registered when a layers service is
         // available (production GameFacade build path).
         // ----------------------------------------------------------------
         if (continuousEffects != null)

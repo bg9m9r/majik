@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -61,7 +62,7 @@ public class UnburialRitesFactoryTests
         giant.SetZone(ZoneType.Graveyard);
 
         var def = UnburialRitesFactory.BuildSpellDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { giant } }, Mana: ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { giant } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();
@@ -88,7 +89,7 @@ public class UnburialRitesFactoryTests
         bolt.SetZone(ZoneType.Graveyard);
 
         var def = UnburialRitesFactory.BuildSpellDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { bolt } }, Mana: ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { bolt } }, Mana: PaymentPlan.Empty);
         var act = () =>
         {
             foreach (var effect in def.EffectFactory(chosen))
@@ -117,7 +118,7 @@ public class UnburialRitesFactoryTests
         giant.SetZone(ZoneType.Graveyard);
 
         var def = UnburialRitesFactory.BuildSpellDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { giant } }, Mana: ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { giant } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();
@@ -144,7 +145,7 @@ public class UnburialRitesFactoryTests
         bear.SetZone(ZoneType.Graveyard);
 
         var def = UnburialRitesFactory.BuildSpellDefinition(alice, o => o, zoneService: zones);
-        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { bear } }, Mana: ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(ModeIndex: null, X: null, Targets: new[] { new object[] { bear } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();

@@ -287,7 +287,7 @@ public static class TokenFactory
 
     /// <summary>"for each enchantment you control": the Role's controller's.</summary>
     private static int EnchantmentsOfItsController(Permanent aura) =>
-        (aura.Controller ?? aura.Owner)?.Zones.Battlefield.GetCards().OfType<Permanent>()
+        aura.Controller?.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Count(p => CurrentTypes.HasType(p, CardType.Enchantment)) ?? 0;
 
     /// <summary>"ward {1}" (CR 702.21a).</summary>

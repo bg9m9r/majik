@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -90,7 +91,7 @@ public class SummonersPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -121,7 +122,7 @@ public class SummonersPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -139,7 +140,7 @@ public class SummonersPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -165,7 +166,7 @@ public class SummonersPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Pre-stage Alice's mana pool with {2}{G}{G} so PayMana succeeds.
@@ -198,7 +199,7 @@ public class SummonersPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Alice's mana pool is empty — PayMana({2}{G}{G}) will fail.
@@ -228,7 +229,7 @@ public class SummonersPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Bob's upkeep first — should NOT fire Alice's pact.

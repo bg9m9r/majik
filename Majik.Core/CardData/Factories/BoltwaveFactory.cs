@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -62,7 +63,7 @@ public static class BoltwaveFactory
                 $"{CardName}: deal {Damage} to each opponent",
                 () =>
                 {
-                    foreach (var opp in opponents)
+                    foreach (var opp in ApnapOrdering.PlayersThisTurn(opponents))
                     {
                         if (ReferenceEquals(opp, controller)) continue;
                         Fx.DealDamageAny(opp, Damage);

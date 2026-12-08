@@ -9,6 +9,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -30,7 +31,7 @@ public class TargetCollectionTests
     /// <summary>Agent that returns a fixed pick for the next ChooseTargetsAsync,
     /// and records the candidate pool it was offered. Only the targeting sink
     /// is exercised by these tests; the other members throw.</summary>
-    private sealed class FixedTargetAgent : IPlayerAgent
+    private sealed class FixedTargetAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public IReadOnlyList<object> OfferedCandidates { get; private set; } = System.Array.Empty<object>();
         private readonly IReadOnlyList<object> _pick;
@@ -48,7 +49,7 @@ public class TargetCollectionTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new System.NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new System.NotSupportedException();

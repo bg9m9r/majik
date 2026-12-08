@@ -24,12 +24,8 @@ public sealed class RoleCheck : IStateBasedActionCheck
                 && CurrentTypes.HasSubtype(p, CardSubtype.Role))
             .GroupBy(p => (Host: p.AttachedTo!, Controller: p.Controller!))
             .Where(roles => roles.Count() > 1)
-            // CR 613.7 — the most recent timestamp stays; among Roles that entered at once, the last made.
-            .SelectMany(roles => roles
-                .Select((role, made) => (role, made))
-                .OrderBy(r => r.role.EnteredBattlefieldTimestamp ?? DateTime.MinValue).ThenBy(r => r.made)
-                .Select(r => r.role)
-                .SkipLast(1))
+            // CR 613.7 — the one with the most recent timestamp stays.
+            .SelectMany(roles => roles.OrderBy(r => r.Timestamp).SkipLast(1))
             .ToList();
 
         foreach (var role in older)

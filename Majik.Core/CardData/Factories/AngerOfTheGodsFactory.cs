@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -139,7 +140,7 @@ public static class AngerOfTheGodsFactory
                     // this specific damage event).
                     // ---------------------------------------------------------
                     var damaged = new HashSet<Permanent>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                         {
@@ -175,16 +176,15 @@ public sealed class AngerOfTheGodsExileInsteadReplacement
 {
     string? IReplacementSource.SourceName => "Anger of the Gods";
 
-    // CR 400.7 — "that creature" is the object that was dealt damage: each
-    // is recorded with its zone-change count, so the same card back on the
-    // battlefield (flickered, or returned by undying) is a new object the
-    // replacement does not see.
-    private readonly Dictionary<Permanent, int> _damaged;
+    // CR 400.7 — "that creature" is the object that was dealt damage: the same
+    // card back on the battlefield (flickered, or returned by undying) is a new
+    // object the replacement does not see.
+    private readonly List<TrackedObject> _damaged;
 
     public AngerOfTheGodsExileInsteadReplacement(IEnumerable<Permanent> damaged)
     {
         ArgumentNullException.ThrowIfNull(damaged);
-        _damaged = damaged.ToDictionary(c => c, c => c is Card card ? card.ZoneChangeCount : 0);
+        _damaged = damaged.Select(TrackedObject.Of).OfType<TrackedObject>().ToList();
     }
 
     public bool OneShot => false;
@@ -192,15 +192,13 @@ public sealed class AngerOfTheGodsExileInsteadReplacement
     public bool ExpiresAtEndOfTurn => true;
 
     /// <summary>The "damaged this way" set the replacement is scoped to.</summary>
-    public IReadOnlyCollection<Permanent> Damaged => _damaged.Keys;
+    public IReadOnlyCollection<Permanent> Damaged => _damaged.Select(d => d.Card).OfType<Permanent>().ToList();
 
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         if (intent.FromZone != ZoneType.Battlefield) return false;
         if (intent.ToZone != ZoneType.Graveyard) return false;
-        return intent.Card is Permanent creature
-            && _damaged.TryGetValue(creature, out var incarnation)
-            && (creature is not Card card || card.ZoneChangeCount == incarnation);
+        return intent.Card is Permanent creature && _damaged.Any(d => d.Is(creature));
     }
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>

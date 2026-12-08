@@ -132,7 +132,7 @@ public class UnknownShoresFactoryTests
         mana.Generic.Should().Be(0, "the any-colour mode adds exactly one coloured mana");
 
         land.IsTapped.Should().BeTrue("{T} is part of the activation cost");
-        _alice.ManaPool.Generic.Should().Be(0, "the {1} additional cost was spent");
+        _alice.ManaPool.Colorless.Should().Be(0, "the {1} additional cost was spent");
     }
 
     // -----------------------------------------------------------------------

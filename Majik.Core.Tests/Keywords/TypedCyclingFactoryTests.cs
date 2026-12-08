@@ -10,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -384,7 +385,7 @@ public class TypedCyclingFactoryTests
     /// Throws on every other surface so an accidental unrelated prompt fails
     /// loudly.
     /// </summary>
-    private sealed class ScriptedLibraryPickAgent : Majik.Core.Players.Agents.IPlayerAgent
+    private sealed class ScriptedLibraryPickAgent : Majik.TestSupport.StubAgent, Majik.Core.Players.Agents.IPlayerAgent
     {
         private readonly ICard _pick;
         public int CallCount { get; private set; }
@@ -407,7 +408,7 @@ public class TypedCyclingFactoryTests
         public Task<int> ChooseXAsync(Majik.Core.Game.GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<int> ChooseModeAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(Majik.Core.Game.GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(Majik.Core.Game.GameContext ctx, PaymentRequest cost, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Majik.Core.Players.Agents.BlockPlan> DeclareBlockersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotImplementedException();

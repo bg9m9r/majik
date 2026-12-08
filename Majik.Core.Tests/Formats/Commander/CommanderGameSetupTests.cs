@@ -233,6 +233,7 @@ public class CommanderGameSetupTests
         var killer = game.Players[seats - 1];
         var murder = game.Place(killer, "Murder", ZoneType.Hand);
         game.AddMana(killer, "1BB");
+        game.Script(game.Alice).QueueYesNo(false); // CR 903.9a: its owner leaves it in the graveyard
         (await game.CastAsync(killer, murder, commander)).Should().BeTrue();
         await game.ResolveAsync();
 
@@ -259,6 +260,7 @@ public class CommanderGameSetupTests
         var path = game.Place(exiler, "Path to Exile", ZoneType.Hand);
         game.AddMana(exiler, "W");
         game.Script(game.Alice).QueueYesNo(false); // "may search for a basic land card"
+        game.Script(game.Alice).QueueYesNo(false); // CR 903.9a: its owner leaves it in exile
         (await game.CastAsync(exiler, path, commander)).Should().BeTrue();
         await game.ResolveAsync();
 
@@ -284,6 +286,10 @@ public class CommanderGameSetupTests
             ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile,
             ZoneType.Library, ZoneType.Battlefield, ZoneType.Command, ZoneType.Battlefield,
         ];
+        // CR 903.9b: its owner is asked for the hand and for the library, and
+        // takes it there.
+        game.Script(game.Bob).QueueYesNo(false);
+        game.Script(game.Bob).QueueYesNo(false);
         foreach (var zone in route)
         {
             Move(game, commander, zone, game.Bob);
@@ -308,6 +314,7 @@ public class CommanderGameSetupTests
     {
         using var game = Table(seats);
         var commander = game.CommandersOf(game.Alice)[0];
+        game.Script(game.Alice).QueueYesNo(false); // CR 903.9b: into the library it goes
         Move(game, commander, ZoneType.Library, game.Alice);
 
         ManifestedCreature? faceDown;
@@ -329,7 +336,7 @@ public class CommanderGameSetupTests
             alice: new(Commanders: ["Birgi, God of Storytelling"]),
             bob: new(Commanders: [CommanderNames[1]]), carol: new(Commanders: [CommanderNames[2]]));
         var birgi = game.CommandersOf(game.Alice)[0];
-        Move(game, birgi, ZoneType.Hand, game.Alice);
+        game.Place(game.Alice, birgi, ZoneType.Hand);
         game.AddMana(game.Alice, "4R");
         game.Script(game.Alice).QueueChoiceIndex(1); // the back face, Harnfel
 

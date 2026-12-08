@@ -131,7 +131,7 @@ public class Stack
         _objects.Push(stackObject);
         _entryIds.Push(entryId);
         // CR 400.7 / 603.3 — a triggered ability's per-firing source stamp
-        // follows its stack entry (TriggeredAbility.SourceZoneChangesWhenTriggered).
+        // follows its stack entry (TriggeredAbility.SourceObject).
         (stackObject as Majik.Core.Abilities.TriggeredAbility)?.OnPutOnStack(entryId);
         NameSourceObject(stackObject);
         _eventBus?.Publish(new StackObjectAddedEvent(stackObject) { EntryId = entryId });
@@ -371,9 +371,10 @@ public class Stack
             if (spell.GiftRecipient != null && playerMap.TryGetValue(spell.GiftRecipient, out var gr))
                 clonedSpell.GiftRecipient = gr;
 
-            // Remap raw ChosenTargets (flat list of objects used by resolution).
-            foreach (var raw in spell.ChosenTargets)
-                clonedSpell.ChosenTargets.Add(RemapRawTarget(raw, Copied, playerMap, spells, Own));
+            // Remap raw ChosenTargets (flat list of objects used by resolution),
+            // each as the object the live spell holds (CR 400.7): a target that
+            // is gone in the live game is gone in the copy.
+            spell.CopyTargetsInto(clonedSpell, raw => RemapRawTarget(raw, Copied, playerMap, spells, Own));
 
             spells[spell] = clonedSpell;
             clone._objects.Push(clonedSpell);

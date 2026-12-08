@@ -12,6 +12,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -292,7 +293,7 @@ public class PiecesOfThePuzzleFactoryTests : IDisposable
     /// card found in the candidates, or <c>null</c> (decline) once the sequence
     /// is exhausted. Other decision hooks throw to flag accidental calls.
     /// </summary>
-    private sealed class PickByNameAgent : IPlayerAgent
+    private sealed class PickByNameAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Queue<string> _names;
         public PickByNameAgent(params string[] names) => _names = new Queue<string>(names);
@@ -327,7 +328,7 @@ public class PiecesOfThePuzzleFactoryTests : IDisposable
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> a, CancellationToken ct = default)
             => throw new NotSupportedException();

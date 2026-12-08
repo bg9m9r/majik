@@ -1,4 +1,4 @@
 card	line	proved by	text
 Mahamoti Djinn	hash	71c5354d6e9fd800	
-Mahamoti Djinn	0	-	{4}{U}{U} Creature — Djinn 5/6
-Mahamoti Djinn	1	-	Flying
+Mahamoti Djinn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U}{U} Creature — Djinn 5/6
+Mahamoti Djinn	1	family:combat-keyword(flying)	Flying

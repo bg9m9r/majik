@@ -17,6 +17,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Services;
 
@@ -56,7 +57,7 @@ public class SpellCopyEffectsTests
 
         var caster = new ScriptedAgent();
         caster.QueueTargets(new object[] { _bob });
-        caster.QueueMana(ManaPayment.Empty);
+        caster.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, grapeshot, GrapeshotFactory.BuildSpellDefinition(x => x), caster, Ctx(), alternativeCost: null);
         var original = _stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
         turn.RecordSpellCast(_alice, new HashSet<ManaColor> { ManaColor.Red }); // Grapeshot itself
@@ -87,7 +88,7 @@ public class SpellCopyEffectsTests
         var grapeshot = _game.Place(_alice, "Grapeshot", ZoneType.Hand);
         var caster = new ScriptedAgent();
         caster.QueueTargets(new object[] { _bob });
-        caster.QueueMana(ManaPayment.Empty);
+        caster.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, grapeshot, GrapeshotFactory.BuildSpellDefinition(x => x), caster, Ctx(), alternativeCost: null);
         var original = _stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
 
@@ -108,7 +109,7 @@ public class SpellCopyEffectsTests
         var grapeshot = _game.Place(_alice, "Grapeshot", ZoneType.Hand);
         var caster = new ScriptedAgent();
         caster.QueueTargets(new object[] { _bob });
-        caster.QueueMana(ManaPayment.Empty);
+        caster.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, grapeshot, GrapeshotFactory.BuildSpellDefinition(x => x), caster, Ctx(), alternativeCost: null);
         var original = _stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
 

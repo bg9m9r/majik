@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -99,7 +100,7 @@ public class MastermindsAcquisitionTests : IDisposable
             ModeIndex: MastermindsAcquisitionFactory.ModeLibrary,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -120,7 +121,7 @@ public class MastermindsAcquisitionTests : IDisposable
             ModeIndex: MastermindsAcquisitionFactory.ModeLibrary,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -150,7 +151,7 @@ public class MastermindsAcquisitionTests : IDisposable
             ModeIndex: MastermindsAcquisitionFactory.ModeWishboard,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -172,7 +173,7 @@ public class MastermindsAcquisitionTests : IDisposable
             ModeIndex: MastermindsAcquisitionFactory.ModeWishboard,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -196,7 +197,7 @@ public class MastermindsAcquisitionTests : IDisposable
             ModeIndex: MastermindsAcquisitionFactory.ModeWishboard,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -224,7 +225,7 @@ public class MastermindsAcquisitionTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

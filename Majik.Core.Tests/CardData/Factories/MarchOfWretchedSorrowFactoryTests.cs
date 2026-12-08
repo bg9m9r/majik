@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -93,7 +94,7 @@ public class MarchOfWretchedSorrowFactoryTests
             ModeIndex: null,
             X: 3,
             Targets: new IReadOnlyList<object>[] { new object[] { ogre } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var aliceLifeBefore = _alice.LifeTotal;
 
@@ -118,7 +119,7 @@ public class MarchOfWretchedSorrowFactoryTests
             ModeIndex: null,
             X: 2,
             Targets: new IReadOnlyList<object>[] { new object[] { liliana } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var aliceLifeBefore = _alice.LifeTotal;
 
@@ -144,7 +145,7 @@ public class MarchOfWretchedSorrowFactoryTests
             ModeIndex: null,
             X: 0,
             Targets: new IReadOnlyList<object>[] { new object[] { ogre } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var aliceLifeBefore = _alice.LifeTotal;
         foreach (var e in def.EffectFactory(chosen)) e.Execute();

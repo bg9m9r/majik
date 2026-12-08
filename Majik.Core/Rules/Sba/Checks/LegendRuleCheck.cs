@@ -77,14 +77,14 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
     /// <summary>
     /// The same-named legends best first: the most counters (loyalty counts,
     /// -1/-1 counters count against), then untapped, then without summoning
-    /// sickness, then the oldest (CR 613.7d timestamp).
+    /// sickness, then the oldest (CR 613.7 timestamp).
     /// </summary>
     public static IReadOnlyList<Permanent> RankToKeep(IEnumerable<Permanent> legends) =>
         legends
             .OrderByDescending(CounterScore)
             .ThenBy(p => p.IsTapped)
             .ThenBy(p => p.HasSummoningSickness)
-            .ThenBy(p => p.EnteredBattlefieldTimestamp ?? DateTime.MaxValue)
+            .ThenBy(p => p.Timestamp)
             .ToList();
 
     private static int CounterScore(Permanent p)

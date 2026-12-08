@@ -119,8 +119,7 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
         // permanent (its Controller is the caster, but Owner stays put).
         var owner = _self.Owner ?? player;
 
-        // A stolen permanent is held in its owner's battlefield collection.
-        (owner.Zones.Battlefield.ContainsCard(_self) ? owner : player).Zones.Battlefield.RemoveCard(_self);
+        player.Zones.Battlefield.RemoveCard(_self);
         owner.Zones.Graveyard.AddCard(_self);
         // Zone.AddCard internally calls card.SetZone — no manual SetZone
         // needed.

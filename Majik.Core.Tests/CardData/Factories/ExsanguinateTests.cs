@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -157,7 +158,7 @@ public class ExsanguinateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: 4,
             Targets: System.Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 

@@ -173,7 +173,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
     {
         var hand = you.Zones.Hand.GetCards().ToList();
         if (token == PredefinedToken.Treasure || token == PredefinedToken.Gold) pool.Should().Contain("G", "one mana of the colour chosen");
-        else if (token == PredefinedToken.Powerstone) pool.Should().Contain("1", "one colorless mana");
+        else if (token == PredefinedToken.Powerstone) pool.Should().Contain("C", "one colorless mana (CR 106.1b)");
         else if (token == PredefinedToken.Food) you.LifeTotal.Should().Be(23);
         else if (token == PredefinedToken.Clue || token == PredefinedToken.Shard) hand.Should().HaveCount(handBefore + 1);
         else if (token == PredefinedToken.Blood)

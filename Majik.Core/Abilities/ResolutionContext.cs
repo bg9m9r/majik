@@ -97,19 +97,15 @@ public sealed record ResolutionContext(
             : AgentRegistry.Get(chooser);
 
     /// <summary>
-    /// CR 400.7 — the zone-change count the resolving TRIGGERED ability's
-    /// source had when it triggered (<see cref="TriggeredAbility.SourceZoneChangesWhenTriggered"/>).
-    /// Null on the spell and activated-ability paths and for an ability
-    /// resolved without triggering.
+    /// CR 101.4 — how this resolution asks a player a question: the decisions
+    /// channel of the game it resolves in, which finds who answers for each
+    /// player. An effect run by hand, with no game, asks each player's agent
+    /// as <see cref="AgentFor"/> gives it; a player with none takes the
+    /// decision's fallback.
     /// </summary>
-    public int? SourceZoneChangesWhenTriggered { get; init; }
-
-    /// <summary>
-    /// CR 400.7 — the same stamp for a resolving ACTIVATED ability
-    /// (<see cref="ActivatedAbility.SourceZoneChangesWhenActivated"/>). Null on
-    /// every other path.
-    /// </summary>
-    public int? SourceZoneChangesWhenActivated { get; init; }
+    public Majik.Core.Decisions.IDecisions Decisions =>
+        Controller?.Game?.Services.Decisions
+        ?? (Majik.Core.Decisions.IDecisions)new Majik.Core.Decisions.AgentDecisions(AgentFor);
 
     /// <summary>
     /// CR 701.27f — how many times the source of the resolving ACTIVATED
@@ -127,6 +123,15 @@ public sealed record ResolutionContext(
     /// resolved outside the stack.
     /// </summary>
     public ObjectRef? SourceObject { get; init; }
+
+    /// <summary>
+    /// CR 106.3 — the source of mana this resolving spell or ability adds: the
+    /// object it is about (<see cref="SourceObject"/>). An effect run outside
+    /// the stack names <paramref name="known"/>, the card it belongs to, when
+    /// it has one.
+    /// </summary>
+    public ObjectRef ManaSource(Card? known = null) =>
+        SourceObject ?? known?.Ref ?? Source?.Ref ?? (SourceCard as Card)?.Ref ?? default;
 
     /// <summary>What the resolving activated ability's cost sacrificed; null for
     /// anything else.</summary>
@@ -147,8 +152,12 @@ public sealed record ResolutionContext(
     /// <summary>CR 400.7 — <paramref name="card"/> is no longer the object this
     /// resolution is about: an instruction to do something to "it" does
     /// nothing to the new object.</summary>
-    public bool SourceHasLeft(Card card) =>
-        SourceObject is { } named && named.CardId == card.Ref.CardId && named != card.Ref;
+    public bool SourceHasLeft(Card card) => HasLeft(card, SourceObject);
+
+    // The one comparison of a source card with the object a spell or ability
+    // names as its source.
+    private static bool HasLeft(Card card, ObjectRef? source) =>
+        source is { } named && named.CardId == card.Ref.CardId && named != card.Ref;
 
     /// <summary>
     /// CR 607.2a — the cards exiled with the object of <paramref name="source"/>
@@ -168,13 +177,21 @@ public sealed record ResolutionContext(
 
     /// <summary>
     /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
-    /// object the resolving ability triggered for: on the battlefield, and not
-    /// moved since (a permanent flickered in response is back as a new object).
-    /// Without a stamp (an ability resolved without triggering) only the zone
-    /// is read.
+    /// permanent the resolving ability is about (<see cref="SourceObject"/>:
+    /// the object that triggered, or whose ability was activated): on the
+    /// battlefield, and not moved since (a permanent flickered in response is
+    /// back as a new object). Without a named object (an ability resolved
+    /// without triggering) only the zone is read.
     /// </summary>
-    public bool SourceIsTheObjectThatTriggered(Majik.Core.Cards.ICard source) =>
-        Majik.Core.Primitives.ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(source, SourceZoneChangesWhenTriggered);
+    public bool SourceIsStillThatPermanent(ICard source) => IsStillThatPermanent(source, SourceObject);
+
+    /// <summary><see cref="SourceIsStillThatPermanent"/> for an ability's
+    /// <paramref name="sourceObject"/>, where no resolution context is at hand.</summary>
+    internal static bool IsStillThatPermanent(ICard source, ObjectRef? sourceObject)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.Zone == ZoneType.Battlefield && !(source is Card card && HasLeft(card, sourceObject));
+    }
 
     /// <summary>
     /// STAGE 1 (re-sourceable abilities) — the battlefield permanent that is

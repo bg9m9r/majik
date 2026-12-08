@@ -216,6 +216,7 @@ public static class DalkovanEncampmentFactory
         var cleanup = new DelayedTriggeredAbility(
             source: land,
             controller: controller,
+            about: About.NoObject,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End
                           && e.Timestamp > resolvedAt),
@@ -234,6 +235,6 @@ public static class DalkovanEncampmentFactory
         Player controller,
         ICard self,
         CardSubtype subtype) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(subtype));
 }

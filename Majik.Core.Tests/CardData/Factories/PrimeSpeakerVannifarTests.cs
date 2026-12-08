@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -207,7 +208,7 @@ public class PrimeSpeakerVannifarTests
     /// Test agent that supplies a pre-canned library pick for Vannifar's tutor
     /// prompt; all other decision hooks throw to flag unexpected use.
     /// </summary>
-    private sealed class VannifarTestAgent : IPlayerAgent
+    private sealed class VannifarTestAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard? _libraryPick;
 
@@ -240,7 +241,7 @@ public class PrimeSpeakerVannifarTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

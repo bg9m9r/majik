@@ -64,20 +64,21 @@ namespace Majik.Core.CardData.Factories;
 ///   <b>"Activate only if this creature is attacking" (CR 602.5c)</b> — wired as
 ///   the ability's <c>canActivateCheck</c> gate, which re-reads the live combat
 ///   each call: the ability is activatable only while this creature is among the
-///   current combat's attackers (CR 508). The same combat-membership predicate
+///   current combat's attackers (CR 508). The same "is attacking" predicate
 ///   pattern Adanto Vanguard's while-attacking pump uses.
 ///
 /// ## Wiring overloads
 ///
 /// - <see cref="Create(Player)"/> — shape only. The discard trigger is attached
-///   as a marker (not registered; no event bus) and the loot ability is attached
-///   with a null combat source (so its "attacking" gate reports false). Suitable
-///   for dispatcher / shape / cost-stack tests.
-/// - <see cref="Create(Player, IEventBus?, TriggerManager?, CombatManager?)"/> —
+///   as a marker (not registered; no event bus). Suitable for dispatcher /
+///   shape / cost-stack tests.
+/// - <see cref="Create(Player, IEventBus?, TriggerManager?)"/> —
 ///   fully wired: the discard trigger registers with the
 ///   <see cref="TriggerManager"/> so a controller-scoped
-///   <see cref="DiscardedEvent"/> queues it, and the loot ability's
-///   "attacking" gate reads the live <see cref="CombatManager"/>.
+///   <see cref="DiscardedEvent"/> queues it.
+///
+/// Either way the loot ability's "attacking" gate asks the game's combat
+/// (<see cref="CombatStatus.IsAttacking"/>, CR 506.4).
 ///
 /// CR rule references: 205.3m (Minotaur / Pirate subtypes), 702.10 (Haste),
 /// 603.1 / 701.8 (discard trigger), 119.3 (damage to each opponent),
@@ -99,12 +100,11 @@ public static class GlintHornBuccaneerFactory
     /// <summary>
     /// Construct Glint-Horn Buccaneer with no live runtime services (the shape /
     /// dispatcher path). The discard trigger is attached as a marker (not
-    /// registered — no bus, so no ping accrues) and the loot ability is attached
-    /// with a null combat source, so its "activate only if attacking" gate
-    /// reports false. Suitable for factory-shape / dispatch / cost-stack tests.
+    /// registered — no bus, so no ping accrues). Suitable for factory-shape /
+    /// dispatch / cost-stack tests.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, eventBus: null, triggers: null, combat: null);
+        Create(owner, eventBus: null, triggers: null);
 
     /// <summary>
     /// Construct Glint-Horn Buccaneer with optional runtime services.
@@ -117,15 +117,10 @@ public static class GlintHornBuccaneerFactory
     /// so a controller-scoped <see cref="DiscardedEvent"/> queues it
     /// (CR 603.3). May be null — the trigger is still attached to the card
     /// shape.</param>
-    /// <param name="combat">Combat manager whose current attacker set the loot
-    /// ability's "activate only if this creature is attacking" gate consults
-    /// (CR 602.5c / 508). May be null — the gate then reports "not attacking"
-    /// (the ability is never activatable).</param>
     public static Creature Create(
         Player owner,
         IEventBus? eventBus,
-        TriggerManager? triggers,
-        CombatManager? combat)
+        TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -135,7 +130,7 @@ public static class GlintHornBuccaneerFactory
         card.SetController(owner);
 
         AddDiscardPingTrigger(card, owner, triggers);
-        AddAttackingLootAbility(card, owner, combat);
+        AddAttackingLootAbility(card, owner);
 
         _ = eventBus;
         return card;
@@ -189,8 +184,7 @@ public static class GlintHornBuccaneerFactory
     // -----------------------------------------------------------------------
     private static void AddAttackingLootAbility(
         Creature card,
-        Player owner,
-        CombatManager? combat)
+        Player owner)
     {
         var drawEffect = new Effect(
             $"{CardName}: draw a card (CR 121.3)",
@@ -208,27 +202,11 @@ public static class GlintHornBuccaneerFactory
                 new DiscardACardCost(),
             },
             effects: new IEffect[] { drawEffect },
-            // CR 602.5c — "Activate only if this creature is attacking." The
-            // gate re-reads the live combat each call (CR 508).
-            canActivateCheck: () => IsAttacking(combat, card));
+            // CR 602.5c — "Activate only if this creature is attacking." Asked
+            // of the game's combat each time (CR 508.1k, 506.4): the same read
+            // as Adanto Vanguard's while-attacking pump.
+            canActivateCheck: () => Majik.Core.Combat.CombatStatus.IsAttacking(card));
 
         card.AddAbility(loot);
-    }
-
-    /// <summary>
-    /// CR 508 — true iff <paramref name="creature"/> is among the current
-    /// combat's attackers. Null / ended-combat → not attacking (the loot
-    /// ability is not activatable). Same combat-membership read as Adanto
-    /// Vanguard's while-attacking pump.
-    /// </summary>
-    private static bool IsAttacking(CombatManager? combat, Creature creature)
-    {
-        var current = combat?.CurrentCombat;
-        if (current == null) return false;
-        foreach (var attacker in current.Attackers)
-        {
-            if (ReferenceEquals(attacker.Creature, creature)) return true;
-        }
-        return false;
     }
 }

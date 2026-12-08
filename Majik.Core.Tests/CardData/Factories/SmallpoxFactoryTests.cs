@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -195,7 +196,7 @@ public class SmallpoxFactoryTests
     {
         var def = SmallpoxFactory.BuildSpellDefinition();
         var chosen = new ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(chosen);
 
         // Resolve through a live GameContext so the each-player body reads

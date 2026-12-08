@@ -221,54 +221,27 @@ public static class PriestOfForgottenGodsFactory
                         // controller still in the game, read from the live context
                         // (ContextOpponents.Of returns empty on shape-only paths,
                         // so the each-opponent rider is a safe no-op there).
-                        foreach (var p in ContextOpponents.Of(ctx, controller))
-                        {
-                            // CR 119.3 — life loss happens regardless of whether
-                            // the player controls a creature to sacrifice.
-                            Fx.LoseLife(p, 2);
+                        var affected = ContextOpponents.Of(ctx, controller).ToList();
 
-                            // CR 701.16 — "sacrifice a creature of their choice".
-                            // CR 701.21a — every creature they control, whoever owns
-                            // it. (Kept synchronous: the explicit sacrificeAgent
-                            // test override drives the pick.)
-                            var creatures = SacrificeChoice.Eligible(p, SacrificeChoice.IsCreature)
-                                .Cast<ICard>()
-                                .ToList();
-                            if (creatures.Count == 0) continue;
+                        // CR 119.3 — life loss happens regardless of whether
+                        // the player controls a creature to sacrifice.
+                        foreach (var p in affected) Fx.LoseLife(p, 2);
 
-                            // The affected player's own agent makes the choice:
-                            // the explicit test override first, otherwise the
-                            // live per-seat agent registered in AgentRegistry.
-                            var agent = sacrificeAgent ?? AgentRegistry.Get(p);
-
-                            ICard pick;
-                            if (agent != null)
-                            {
-                                var chosen = await agent
-                                    .ChooseFromBattlefieldAsync(p, creatures, BotIntent.Sacrifice)
-                                    .ConfigureAwait(false);
-
-                                // Validate: a creature still on this player's
-                                // battlefield. Invalid → deterministic fallback.
-                                pick = (chosen != null
-                                        && chosen.Zone == ZoneType.Battlefield
-                                        && CurrentTypes.IsCreature(chosen)
-                                        && ReferenceEquals(chosen.Controller, p))
-                                    ? chosen
-                                    : creatures[0];
-                            }
-                            else
-                            {
-                                pick = creatures[0];
-                            }
-
-                            // CR 701.16 — sacrifice. With a bus, publish a
-                            // PermanentSacrificedEvent crediting the affected
-                            // player (CR 701.16a) for aristocrat payoffs.
-                            if (eventBusInPlay != null) Fx.Sacrifice(pick, p, eventBusInPlay);
-                            else Fx.Sacrifice(pick);
-                        }
-
+                        // CR 701.16 — "sacrifice a creature of their choice".
+                        // CR 101.4 — the affected players choose in APNAP order,
+                        // each on their own seat (the explicit sacrificeAgent
+                        // test override first), then the creatures are
+                        // sacrificed together. CR 701.21a — every creature they
+                        // control, whoever owns it; with none, nothing. With a
+                        // bus, each sacrifice publishes a PermanentSacrificedEvent
+                        // crediting the affected player (CR 701.16a).
+                        await EachPlayer.SacrificeAsync(
+                            ctx,
+                            affected,
+                            SacrificeChoice.IsCreature,
+                            "Choose a creature to sacrifice",
+                            eventBusInPlay,
+                            sacrificeAgent is null ? null : _ => sacrificeAgent).ConfigureAwait(false);
                     }),
 
                 // Effect 3: you add {B}{B} (CR 106.1). RE-SOURCE-SAFE — the "you"
@@ -281,7 +254,7 @@ public static class PriestOfForgottenGodsFactory
                     {
                         var controller =
                             ctx.Controller ?? ctx.Source?.Controller ?? owner;
-                        controller.AddManaToPool(ManaCost.Parse("{B}{B}"));
+                        controller.AddManaToPool(ManaCost.Parse("{B}{B}"), ctx.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
                         return ValueTask.CompletedTask;
                     }),
 

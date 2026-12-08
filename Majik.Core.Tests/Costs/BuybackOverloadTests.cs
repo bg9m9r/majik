@@ -15,21 +15,24 @@ public class BuybackOverloadTests
     [Fact]
     public void Buyback_PaysMana_OnSuccess()
     {
-        _alice.AddManaToPool(ManaCost.Parse("2"));
+        _alice.AddManaToPool(ManaCost.Parse("3U"));
         var card = _game.Place(_alice, new Instant("Capsize", "1U") { Owner = _alice }, ZoneType.Stack);
         var bb = new BuybackAdditionalCost(card, ManaCost.Parse("2"));
 
-        bb.Pay(_alice).Should().BeTrue();
-        _alice.ManaPool.Generic.Should().Be(0);
+        // CR 601.2f — {1}{U} and the buyback {2}, paid as one total.
+        TestPayments.PayCast(_alice, card, bb).Paid.Should().BeTrue();
+        _alice.ManaPool.IsEmpty.Should().BeTrue();
     }
 
     [Fact]
     public void Buyback_InsufficientMana_Fails()
     {
+        _alice.AddManaToPool(ManaCost.Parse("1U"));
         var card = _game.Place(_alice, new Instant("Capsize", "1U") { Owner = _alice }, ZoneType.Stack);
         var bb = new BuybackAdditionalCost(card, ManaCost.Parse("2"));
 
-        bb.Pay(_alice).Should().BeFalse();
+        TestPayments.PayCast(_alice, card, bb).Paid.Should().BeFalse();
+        _alice.ManaPool.Total.Should().Be(2);
     }
 
     [Fact]

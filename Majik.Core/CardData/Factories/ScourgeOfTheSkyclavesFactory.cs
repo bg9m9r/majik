@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -105,7 +106,7 @@ public static class ScourgeOfTheSkyclavesFactory
 
                 // CR 608.2 — snapshot the loss per player at resolution; each
                 // is an independent life-loss (CR 119.3, not damage).
-                foreach (var player in players)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (player == null) continue;
                     Fx.LoseLife(player, HalfRoundedUp(player.LifeTotal));

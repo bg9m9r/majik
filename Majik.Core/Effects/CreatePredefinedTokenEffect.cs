@@ -62,7 +62,7 @@ public sealed class CreatePredefinedTokenEffect(
     private Permanent? Host(ResolutionContext ctx) => host switch
     {
         // CR 400.7 — "it" is the object the ability is about, not a later one of the same card.
-        RoleHost.Source => ctx.Source is { } source && ctx.SourceIsTheObjectThatTriggered(source) ? source : null,
+        RoleHost.Source => ctx.Source is { } source && ctx.SourceIsStillThatPermanent(source) ? source : null,
         RoleHost.Target => targetIndex >= 0 && targetIndex < ctx.ChosenTargets.Count && ctx.ChosenTargets[targetIndex].Count > 0
             ? ctx.ChosenTargets[targetIndex][0] as Permanent
             : null,

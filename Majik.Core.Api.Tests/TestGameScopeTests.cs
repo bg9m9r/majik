@@ -32,6 +32,6 @@ public class TestGameScopeTests
     {
         ZoneServiceRegistry.Get(_game.Alice).Should().BeSameAs(_game.Services.Zones);
         EventBusRegistry.Get(_game.Alice).Should().BeSameAs(_game.Services.EventBus);
-        AgentRegistry.Get(_game.Alice).Should().BeSameAs(_game.Script(_game.Alice));
+        AgentRegistry.Registered(_game.Alice).Should().BeSameAs(_game.Script(_game.Alice));
     }
 }

@@ -38,7 +38,21 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
                 // is not printed as an Aura (BestowKeyword) and reverts to a
                 // creature instead (CR 702.103f). Equipment attached to
                 // nothing simply stays (CR 301.5c).
-                if (!isAura || CurrentTypes.HasSubtype(perm, CardSubtype.Curse)) continue;
+                if (!isAura)
+                {
+                    // CR 704.5n — an Equipment or Fortification attached to an
+                    // object that is gone (its creature left the battlefield,
+                    // CR 400.7) becomes unattached and stays. Nothing took the
+                    // link off as the creature left: this does.
+                    if (perm.IsAttachedToAnObjectThatIsGone)
+                    {
+                        perm.Unattach();
+                        ctx.EventBus?.Publish(new StateBasedActionExecutedEvent($"{perm.Name} unattached — bearer gone"));
+                        anyExecuted = true;
+                    }
+                    continue;
+                }
+                if (CurrentTypes.HasSubtype(perm, CardSubtype.Curse)) continue;
                 MoveAuraToGraveyard(ctx, perm, "not attached to anything");
                 anyExecuted = true;
                 continue;

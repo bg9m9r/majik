@@ -10,6 +10,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -48,7 +49,7 @@ public class ModeAvailabilityTests
     [Fact]
     public void AModeWithNoLegalTarget_IsUnavailable_WithAReason()
     {
-        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx, synthesize: false);
+        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx);
 
         reasons.Should().HaveCount(2);
         reasons[0].Should().Be("No legal target: target artifact.");
@@ -61,14 +62,14 @@ public class ModeAvailabilityTests
         var relic = new Artifact("Relic", "{1}");
         _game.Place(_bob, relic);
 
-        SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx, synthesize: false)
+        SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx)
             .Should().AllSatisfy(r => r.Should().BeNull());
     }
 
     [Fact]
     public void SparseModeIndexedRequests_MapToTheirOwnModes()
     {
-        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(sparse: true), Ctx, synthesize: false);
+        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(sparse: true), Ctx);
 
         reasons.Should().HaveCount(3);
         reasons[0].Should().NotBeNull();
@@ -106,7 +107,7 @@ public class ModeAvailabilityTests
         public override Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<object>>(new[] { target });
 
-        public override Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public override Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
     }
 }

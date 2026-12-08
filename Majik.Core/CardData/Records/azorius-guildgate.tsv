@@ -1,5 +1,5 @@
 card	line	proved by	text
 Azorius Guildgate	hash	8a13c3690e137ed8	
-Azorius Guildgate	0	-	(no mana cost) Land — Gate
-Azorius Guildgate	1	-	This land enters tapped.
-Azorius Guildgate	2	-	{T}: Add {W} or {U}.
+Azorius Guildgate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Gate
+Azorius Guildgate	1	family:enters-tapped(this)	This land enters tapped.
+Azorius Guildgate	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

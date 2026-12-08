@@ -1,6 +1,6 @@
 card	line	proved by	text
 Long-Bodied Grey Dog	hash	2b73de3d4a8f529a	
 Long-Bodied Grey Dog	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Creature — Dog 2/2
-Long-Bodied Grey Dog	1	KeywordLinesBesidePredefinedTokensInAGameTests.Flash_ItIsCastInTheUpkeep	Flash
-Long-Bodied Grey Dog	2	KeywordLinesBesidePredefinedTokensInAGameTests.Reach_ItBlocksACreatureWithFlying	Reach
+Long-Bodied Grey Dog	1	family:flash(this)	Flash
+Long-Bodied Grey Dog	2	family:combat-keyword(reach)	Reach
 Long-Bodied Grey Dog	3	family:treasure(you;1;tapped;this enters)	When this creature enters, create a tapped Treasure token.

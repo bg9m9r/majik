@@ -212,7 +212,7 @@ public static class MizzixsMasteryFactory
                     ModeIndex: null,
                     X: null,
                     Targets: Array.Empty<IReadOnlyList<object>>(),
-                    Mana: ManaPayment.Empty,
+                    Mana: Majik.Core.Payments.PaymentPlan.Empty,
                     Caster: caster);
                 var effects = def.EffectFactory(p);
                 foreach (var effect in effects)

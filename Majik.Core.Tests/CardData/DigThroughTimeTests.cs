@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -75,7 +76,7 @@ public class DigThroughTimeTests
 
         var delve = new DelveCost(dig, fodder);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _stack);
@@ -113,7 +114,7 @@ public class DigThroughTimeTests
         var dig = SeedInstantInHand(_alice, "Dig Through Time", "{6}{U}{U}");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _stack);
         var def = new SpellDefinition(

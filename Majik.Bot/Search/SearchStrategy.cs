@@ -530,9 +530,10 @@ internal sealed class SearchStrategy : IBotStrategy
     /// attack. The historical D1.5 problem — a sandbox resumed at Combat re-ran
     /// the opponent's attack declaration from scratch, so search could never
     /// see the real attack — is solved by the engine's combat-state resume:
-    /// the root <see cref="SimState"/> carries the live attack as an Id-level
-    /// <see cref="CombatResumeState"/> and every sandbox enters combat PAST
-    /// the declaration at the blocker ask (CR 509).
+    /// every copy of the game has its combat
+    /// (<see cref="Majik.Core.Game.Game.Combat"/>), the root
+    /// <see cref="SimState"/> says the attack is declared, and every sandbox
+    /// enters combat PAST the declaration at the blocker ask (CR 509).
     ///
     /// <para>Fallback guard (the D1.5 lesson): when the search fails, is
     /// gated out, or its chosen root move is not a block plan (a defender
@@ -561,13 +562,24 @@ internal sealed class SearchStrategy : IBotStrategy
         if (!_rootBlockSearch)
             return EvalBlocks(attackers, eligible, self);
 
+        // The search plays out the game's combat in copies of the game, and a
+        // copy has the combat its source has (Game.Combat). Asked about an
+        // attack the game is not in, it would search some other position and
+        // quietly answer from the fallback: say so instead.
+        if (self.Game?.Combat is not { } combat || attackers.Any(a => !combat.IsAttacking(a)))
+        {
+            throw new InvalidOperationException(
+                "The block search needs the declared attack in the defender's game (Game.Combat): "
+                + "these attackers are not attacking there.");
+        }
+
         var root = SimState.Capture(
             livePlayers: ctx.AllPlayers,
             activePlayer: ctx.ActivePlayer,          // the ATTACKING player
             turnNumber: ctx.TurnNumber,
             phase: PhaseStateType.Combat,
             searchedSeat: self,                      // the DEFENDER
-            preDeclaredAttack: Majik.Core.Combat.CombatResumeState.FromAttackers(attackers, self));
+            attackersDeclared: true);
 
         // Concurrency gate (live bots only — null gate is the ungated default).
         // Starvation guard: a bounded wait that times out degrades THIS pick to
@@ -925,7 +937,7 @@ internal sealed class SearchStrategy : IBotStrategy
     public int PickMode(GameContext ctx, Player self, IReadOnlyList<string> modes)
         => _heuristic.PickMode(ctx, self, modes);
 
-    public ManaPayment PickMana(GameContext ctx, Player self, ManaCost cost)
+    public IReadOnlyList<ICard> PickMana(GameContext ctx, Player self, ManaCost cost)
         => _heuristic.PickMana(ctx, self, cost);
 
     public IReadOnlyList<ITriggeredAbility> OrderTriggers(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine)

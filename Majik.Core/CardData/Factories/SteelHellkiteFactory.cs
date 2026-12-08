@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -246,7 +247,7 @@ public static class SteelHellkiteFactory
 
         var players = allPlayers ?? (IReadOnlyList<Player>)new[] { owner };
 
-        foreach (var p in players)
+        foreach (var p in ApnapOrdering.PlayersThisTurn(players))
         {
             if (p == null) continue;
             DestroyMatchingPermanents(p, x, combatVictims);

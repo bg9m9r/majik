@@ -1,4 +1,4 @@
 card	line	proved by	text
 Generous Stray	hash	78673e2977dd49cd	
-Generous Stray	0	-	{2}{G} Creature — Cat 1/2
-Generous Stray	1	-	When this creature enters, draw a card.
+Generous Stray	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Cat 1/2
+Generous Stray	1	family:enters-draw(1)	When this creature enters, draw a card.

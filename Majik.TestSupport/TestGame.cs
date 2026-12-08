@@ -198,7 +198,7 @@ public sealed class TestGame : IDisposable
     }
 
     /// <summary>Mana in <paramref name="player"/>'s pool, written as a mana cost ("RR", "2G").</summary>
-    public void AddMana(Player player, string mana) => player.AddManaToPool(ManaCost.Parse(mana));
+    public void AddMana(Player player, string mana) => StartingMana.AddManaToPool(player, ManaCost.Parse(mana));
 
     /// <summary>It is <paramref name="activePlayer"/>'s turn
     /// <paramref name="turn"/>, in <paramref name="step"/>. Announces nothing.</summary>
@@ -311,6 +311,19 @@ public sealed class TestGame : IDisposable
         if (index < 0) throw new ArgumentException($"{first.Name} is not seated in this game.", nameof(startingPlayer));
         using var scope = Game.EnterScope();
         return await _driver.RunGameAsync(maxTurns: turns, startingPlayerIndex: index);
+    }
+
+    /// <summary>
+    /// The game goes on in turn order from where it stands: the rest of
+    /// <paramref name="activePlayer"/>'s turn <paramref name="turn"/> from its
+    /// precombat main phase, then whole turns, until one player is left or turn
+    /// <paramref name="lastTurn"/> has been played. Give a deck to every seat
+    /// that will draw.
+    /// </summary>
+    public async Task<GameDriver.GameResult> PlayOnAsync(Player activePlayer, int turn, int lastTurn)
+    {
+        using var scope = Game.EnterScope();
+        return await _driver.ResumeGameAsync(PhaseStateType.PreCombatMain, activePlayer, turn, lastTurn);
     }
 
     /// <summary>Check state-based actions (CR 704) until none applies. True when any did.</summary>

@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -116,7 +117,7 @@ public class GrapeshotFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new[] { (IReadOnlyList<object>)new object[] { _bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var e in effects) e.Execute();
@@ -139,7 +140,7 @@ public class GrapeshotFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new[] { (IReadOnlyList<object>)new object[] { bear } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var e in effects) e.Execute();
@@ -163,7 +164,7 @@ public class GrapeshotFactoryTests
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             gs, _alice, targets: null, costs: null, effects: spellEffects);
         gs.SetZone(ZoneType.Stack);
@@ -210,7 +211,7 @@ public class GrapeshotFactoryTests
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             gs, _alice, targets: null, costs: null, effects: spellEffects);
         gs.SetZone(ZoneType.Stack);

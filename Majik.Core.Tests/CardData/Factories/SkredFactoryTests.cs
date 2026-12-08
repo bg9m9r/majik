@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -96,7 +97,7 @@ public class SkredFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new[] { (IReadOnlyList<object>)new object[] { bobBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(picks)) e.Execute();
 
         bobBear.Zone.Should().Be(ZoneType.Battlefield);
@@ -127,7 +128,7 @@ public class SkredFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new[] { (IReadOnlyList<object>)new object[] { bobBeast } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(picks)) e.Execute();
 
         bobBeast.Damage.Should().Be(4,
@@ -152,7 +153,7 @@ public class SkredFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new[] { (IReadOnlyList<object>)new object[] { deadBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(picks)) e.Execute();
 
         deadBear.Damage.Should().Be(0,

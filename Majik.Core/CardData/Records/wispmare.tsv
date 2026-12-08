@@ -1,6 +1,6 @@
 card	line	proved by	text
 Wispmare	hash	e17ebb345b068d9e	
 Wispmare	0	-	{2}{W} Creature — Elemental 1/3
-Wispmare	1	-	Flying
+Wispmare	1	family:combat-keyword(flying)	Flying
 Wispmare	2	-	When this creature enters, destroy target enchantment.
 Wispmare	3	-	Evoke {W}

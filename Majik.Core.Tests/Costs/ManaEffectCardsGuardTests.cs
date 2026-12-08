@@ -47,9 +47,9 @@ public sealed class ManaEffectCardsGuardTests
             var owner = game.Alice;
             var card = game.Game.CreateCard(owner, name);
 
-            var effects = card.Abilities.OfType<ManaAbility>().Where(a => a.ProvenanceReaction is not null).ToList();
+            var effects = card.Abilities.OfType<ManaAbility>().Where(a => a.Rider is not null).ToList();
             if (effects.Count == 0) noEffect.Add(name);
-            else if (effects.Any(a => a.ProvenanceAppliesTo is null && a.SpendRestriction is null)) noScope.Add(name);
+            else if (effects.Any(a => a.Rider is { HasScope: false } && a.SpendRestriction is null)) noScope.Add(name);
         }
 
         withWording.Should().Contain(

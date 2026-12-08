@@ -40,7 +40,7 @@ public class AgentRegistryWiringTests : IDisposable
         facade.ReplaceAliceAgent(swap);
         using var scope = facade.Game.EnterScope();
 
-        AgentRegistry.Get(facade.Alice).Should().BeSameAs(swap,
+        AgentRegistry.Registered(facade.Alice).Should().BeSameAs(swap,
             because: "swapping in a bot/test agent must update the registry so effect closures see the new agent");
     }
 

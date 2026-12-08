@@ -319,20 +319,14 @@ public partial class FactorySpellsInAGameTests
         var bob = new Seat { Lands = [CardSubtype.Forest], Battlefield = ["Grizzly Bears"], Blocks = [("Grizzly Bears", "Savannah Lions")] };
         var t = Build(alice, bob);
         var forest = t.Find(t.Bob, "Forest", ZoneType.Battlefield)!;
-        var faults = new List<string>();
-        void OnFault(Exception ex, string context) { lock (faults) faults.Add(context); }
-        GameFacade.ContainedFaultReported += OnFault;
-        try
-        {
-            await Play(t, alice, bob, 1, 0,
-                new Step(true, "Sundering Eruption", () => true) { OptionKind = "Normal", Targets = ["Forest"] });
-        }
-        finally { GameFacade.ContainedFaultReported -= OnFault; }
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Sundering Eruption", () => true) { OptionKind = "Normal", Targets = ["Forest"] });
 
         forest.Zone.Should().Be(ZoneType.Graveyard);
         t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull("it could not block, so it did not die");
         t.Bob.LifeTotal.Should().Be(18, "the unblocked Lions dealt 2");
-        faults.Where(f => f.Contains("layer pass")).Should().BeEmpty("the restriction is not part of the layer pass");
+        faults.Faults.Where(x => x.Context.Contains("layer pass")).Should().BeEmpty("the restriction is not part of the layer pass");
     }
 
     [Fact]

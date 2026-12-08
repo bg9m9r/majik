@@ -95,7 +95,7 @@ public static class ThornspireVergeFactory
                 // at least one permanent with subtype Mountain or Forest.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Mountain or Forest subtype qualifies.
-                return owner.Zones.Battlefield.GetCards()
+                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Mountain)
                            || c.HasSubtype(CardSubtype.Forest));
             }));

@@ -142,6 +142,9 @@ public static class DamageFunnel
             Depth.Value--;
         }
 
+        // CR 903.10a — before the damage is announced, so whatever reads the
+        // event sees the total that includes it.
+        if (combat && dealt > 0 && target is Player hit) CountCommanderDamage(source, hit, dealt);
         // CR 120.3 — one damage event per funnel call, published here, so a
         // "deals damage" / "is dealt damage" trigger does not depend on which
         // code dealt the damage.
@@ -150,6 +153,19 @@ public static class DamageFunnel
         // own event (CR 119.9): what a reader of the log sees caused first.
         foreach (var change in lifeChanges) change.Player.AnnounceLifeChange(change);
         return dealt;
+    }
+
+    /// <summary>
+    /// CR 903.10a — the game counts the combat damage each commander deals to
+    /// each player. Counted here, where the damage is dealt, so it is the
+    /// amount and the player left after prevention, replacement and
+    /// redirection (CR 614, 615). Being a commander is the card's (CR 903.3).
+    /// The loss is a state-based action (CR 704.6c).
+    /// </summary>
+    private static void CountCommanderDamage(object? source, Player player, int dealt)
+    {
+        if (source is ICard card && player.Game?.Commanders is { } commanders && commanders.IsCommander(card))
+            commanders.NoteCombatDamage(card, player, dealt);
     }
 
     /// <summary>The <see cref="DamageDealtEvent"/> for damage the funnel dealt
