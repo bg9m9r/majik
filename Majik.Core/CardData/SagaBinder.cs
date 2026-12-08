@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -293,8 +294,8 @@ public static class SagaBinder
     /// count to discard (the legacy / explicit-wiring contract); the count is
     /// clamped to [0, 2] and the hand size, the front N cards are discarded,
     /// and exactly N are drawn.</item>
-    /// <item>Otherwise the controller's <see cref="IPlayerAgent"/> (resolved
-    /// via <see cref="AgentRegistry"/>) is prompted to pick UP TO two cards to
+    /// <item>Otherwise the controller (through
+    /// their game's decisions) is prompted to pick UP TO two cards to
     /// discard, one at a time — declining (no pick) honours the "you may" and
     /// stops the loop. Exactly as many cards as were discarded are then drawn.
     /// No agent registered → discard nothing, draw nothing (the safe "may"
@@ -317,15 +318,13 @@ public static class SagaBinder
         // Unified agent path — "you may discard up to two cards." Prompt the
         // controller to pick which cards to discard (0, 1, or 2), declining to
         // stop. Draw exactly that many (CR 701.7).
-        var agent = Majik.Core.Players.Agents.AgentRegistry.Get(player);
         var discarded = 0;
         for (var i = 0; i < 2; i++)
         {
             var hand = player.Zones.Hand.GetCards().ToList();
             if (hand.Count == 0) break;
 
-            var pick = agent is null ? null : await agent
-                .ChooseFromHandAsync(player, hand, Majik.Core.Cards.BotIntent.Discard)
+            var pick = await MayChooseAsync(player, hand, DecisionReason.FromHand, Majik.Core.Cards.BotIntent.Discard)
                 .ConfigureAwait(false);
             if (pick == null) break; // declined → honour "you may", stop.
 
@@ -336,6 +335,21 @@ public static class SagaBinder
         }
 
         DrawCards(player, discarded);
+    }
+
+    /// <summary>
+    /// "You may" discard or sacrifice one of <paramref name="options"/>: null
+    /// declines. Nobody to ask is the safe opt-out (nothing is ever discarded
+    /// or sacrificed for a player).
+    /// </summary>
+    private static async ValueTask<ICard?> MayChooseAsync(
+        Player player, IReadOnlyList<ICard> options, DecisionReason reason, Majik.Core.Cards.BotIntent intent)
+    {
+        var decisions = PlayerDecisions.Of(player);
+        if (!decisions.IsSeated(player)) return null;
+        return await decisions.Ask(new ChooseOne<ICard>(
+            player, new DecisionContext(reason) { Intent = intent }, options, Optional: true))
+            .ConfigureAwait(false);
     }
 
     /// <summary>CR 701.7 — discard the front <paramref name="count"/> cards of
@@ -610,11 +624,7 @@ public static class SagaBinder
         Card? discard = null;
         if (hand.Count > 0)
         {
-            var agent = Majik.Core.Players.Agents.AgentRegistry.Get(controller);
-            // No agent → safe "may" opt-out (never auto-discards). With an
-            // agent, declining (null) honours the "you may".
-            discard = agent is null ? null : await agent
-                .ChooseFromHandAsync(controller, hand, Majik.Core.Cards.BotIntent.Discard)
+            discard = await MayChooseAsync(controller, hand, DecisionReason.FromHand, Majik.Core.Cards.BotIntent.Discard)
                 .ConfigureAwait(false) as Card;
         }
 
@@ -772,11 +782,7 @@ public static class SagaBinder
         Card? sacrifice = null;
         if (creatures.Count > 0)
         {
-            var agent = Majik.Core.Players.Agents.AgentRegistry.Get(controller);
-            // No agent → safe "may" opt-out (never auto-sacrifices). With an
-            // agent, declining (null) honours the "you may".
-            sacrifice = agent is null ? null : await agent
-                .ChooseFromBattlefieldAsync(controller, creatures, Majik.Core.Cards.BotIntent.None)
+            sacrifice = await MayChooseAsync(controller, creatures, DecisionReason.FromBattlefield, Majik.Core.Cards.BotIntent.None)
                 .ConfigureAwait(false) as Card;
         }
 

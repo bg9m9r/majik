@@ -217,12 +217,10 @@ public static class CardNameChoice
     }
 
     /// <summary>
-    /// CR 601.2c / CR 614.12 — prompt <paramref name="chooser"/>'s agent to name
-    /// a card. Resolves the agent off <paramref name="game"/> (via
-    /// <see cref="AgentRegistry"/>), builds the ranked suggestion pool
-    /// (<see cref="SuggestNames"/>), and awaits
-    /// <see cref="IPlayerAgent.ChooseCardNameAsync"/>. Returns the chosen name,
-    /// or <see cref="string.Empty"/> when no agent is available (the shape-only
+    /// CR 601.2c / CR 614.12 — ask <paramref name="chooser"/> to name
+    /// a card: a <see cref="Decisions.ChooseName"/> with the ranked suggestion
+    /// pool (<see cref="SuggestNames"/>). Returns the chosen name,
+    /// or <see cref="string.Empty"/> when nobody is seated (the shape-only
     /// path — the static stays inert, exactly the pre-surface posture). Land
     /// names are excluded from the suggestion pool when
     /// <paramref name="nonlandOnly"/> is set (Meddling Mage).
@@ -235,14 +233,14 @@ public static class CardNameChoice
         CancellationToken ct = default)
     {
         if (chooser is null) return string.Empty;
-        var agent = AgentRegistry.Get(chooser);
-        if (agent is null) return string.Empty;
+        var decisions = Decisions.PlayerDecisions.Of(chooser);
+        if (!decisions.IsSeated(chooser)) return string.Empty;
 
-        var suggested = SuggestNames(game, chooser, nonlandOnly);
-        var name = await agent
-            .ChooseCardNameAsync(game, suggested, constraintLabel, fallback: string.Empty, ct)
-            .ConfigureAwait(false);
-        return name ?? string.Empty;
+        return await decisions.Ask(new Decisions.ChooseName(
+            chooser,
+            new Decisions.DecisionContext(Decisions.DecisionReason.CardName, constraintLabel) { View = game },
+            SuggestNames(game, chooser, nonlandOnly),
+            nonlandOnly), ct).ConfigureAwait(false);
     }
 }
 

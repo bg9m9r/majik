@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -57,7 +58,7 @@ public static class ExploreAction
     /// <param name="controller">The exploring permanent's controller — whose
     /// library is revealed and who chooses keep-or-graveyard (CR 701.40b).</param>
     /// <param name="agent">Agent consulted for the keep-or-graveyard choice;
-    /// falls back to <see cref="AgentRegistry"/> then keep-on-top.</param>
+    /// falls back to the controller's seat then keep-on-top.</param>
     /// <param name="game">Live game context passed to the agent prompt
     /// (nullable on the v1 sync-over-async closure path).</param>
     /// <param name="replacements">Replacement bus for the +1/+1 counter
@@ -120,11 +121,19 @@ public static class ExploreAction
         // then keep on top OR put into graveyard (controller's choice).
         PlaceCounter(counterTarget, replacements, bus);
 
-        var chooser = agent ?? AgentRegistry.Get(controller);
-        var keepOnTop = chooser is null
-            ? true // No agent — keep on top (library-preserving default).
-            : await chooser.ChooseExploreKeepOnTopAsync(game, creature, revealed, ct)
-                .ConfigureAwait(false);
+        var decisions = PlayerDecisions.Of(controller, agent);
+        var keepOnTop = !decisions.IsSeated(controller)
+            // Nobody to ask — keep on top (library-preserving default).
+            || await decisions.Ask(new YesNo(
+                controller,
+                new DecisionContext(DecisionReason.Explore, $"Keep {revealed.Name} on top of your library?")
+                {
+                    View = game,
+                    Source = creature,
+                })
+            {
+                Card = revealed,
+            }, ct).ConfigureAwait(false);
 
         if (!keepOnTop)
         {

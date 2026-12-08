@@ -132,6 +132,11 @@ public sealed class DecisionChannel : IDecisions
         lock (_agents.Lock) return _agents.Agents.TryGetValue(player.Id, out var agent) ? agent : null;
     }
 
+    /// <summary><paramref name="player"/>'s own agent, asking through this
+    /// channel; null when none is registered (<see cref="PlayerDecisions.AgentOf"/>).</summary>
+    internal IPlayerAgent? AgentOf(Player player) =>
+        RegisteredAgent(player) is { } agent ? Through(player, agent) : null;
+
     public Task<TAnswer> Ask<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(decision);

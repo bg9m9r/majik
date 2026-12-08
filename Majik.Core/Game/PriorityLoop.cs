@@ -407,7 +407,7 @@ public sealed class PriorityLoop
             // PLAN 01 — resolve the top object on the async path so its
             // effects can await player prompts. The resolution context's
             // agent is looked up per the resolving object's controller
-            // (engine seat agents first, AgentRegistry fallback); the live
+            // (engine seat agents first, the game's own seats otherwise); the live
             // game context is built for the active player.
             await _stackResolver.ResolveTopAsync(
                 _stack,
@@ -704,14 +704,14 @@ public sealed class PriorityLoop
 
     // PLAN 01 — resolve the agent for a stack object's controller when
     // resolving its effects. Prefer the engine-supplied seat agents (this
-    // loop already holds them); fall back to the ambient AgentRegistry for
+    // loop already holds them); fall back to the game's own seats for
     // controllers not in the local map (e.g. tokens / effects that resolve
     // for a player the loop wasn't constructed with).
     private IPlayerAgent? ResolveAgentForController(Player controller)
     {
         if (controller == null) return null;
         if (_agents.TryGetValue(controller, out var seatAgent)) return seatAgent;
-        return AgentRegistry.Get(controller);
+        return Majik.Core.Decisions.PlayerDecisions.AgentOf(controller);
     }
 
     private static void WithdrawnLimitHit(Player actor) =>

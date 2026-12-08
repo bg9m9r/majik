@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -19,8 +20,8 @@ namespace Majik.Core.Keywords;
 /// equal to the number of NONLAND cards discarded this way.
 ///
 /// The discard pick is the controller's choice (CR 701.50a). It is routed
-/// through the controller's <see cref="IPlayerAgent.ChooseFromHandAsync"/>
-/// sink (resolved via <see cref="AgentRegistry"/>, tagged
+/// to the controller as a "from hand" decision (their
+/// <see cref="IPlayerAgent.ChooseFromHandAsync"/> sink, tagged
 /// <see cref="BotIntent.Discard"/>) — the same declarative discard surface
 /// Fable of the Mirror-Breaker's rummage (CR 701.7) and Faithless Looting use.
 /// When no agent is registered (shape / direct-call tests), the deterministic
@@ -54,19 +55,24 @@ public static class ConniveAction
         Fx.DrawCards(controller, n);
 
         // ---- Discard X cards (CR 701.50a — the controller's choice). ----
-        var agent = AgentRegistry.Get(controller);
+        var decisions = PlayerDecisions.Of(controller);
         var nonlandDiscarded = 0;
         for (var i = 0; i < n; i++)
         {
             var hand = controller.Zones.Hand.GetCards().ToList();
             if (hand.Count == 0) break; // nothing left to discard.
 
-            // Agent picks which card to discard; fall back to the last card in
-            // hand (the just-drawn-card preference) when no agent is wired.
-            ICard? pick = agent is null ? null : await agent
-                .ChooseFromHandAsync(controller, hand, BotIntent.Discard)
-                .ConfigureAwait(false);
-            pick ??= hand[^1];
+            // The controller picks which card to discard; the last card in
+            // hand (the just-drawn-card preference) when nobody is seated.
+            var pick = hand[^1];
+            if (decisions.IsSeated(controller))
+            {
+                pick = (await decisions.Ask(new ChooseOne<ICard>(
+                    controller, new DecisionContext(DecisionReason.FromHand) { Intent = BotIntent.Discard }, hand)
+                {
+                    Suggested = hand[^1],
+                }).ConfigureAwait(false))!;
+            }
 
             // CR 701.9a — a discard like any other: replaceable (madness,
             // Leyline of the Void) and seen by "whenever you discard".

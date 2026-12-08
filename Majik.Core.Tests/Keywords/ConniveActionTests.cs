@@ -117,7 +117,6 @@ public class ConniveActionTests
     [Fact]
     public void Apply_AgentChoosesWhichCardToDiscard()
     {
-        using var _ = AgentRegistry.PushScope();
         var alice = _game.Alice;
         var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
@@ -151,7 +150,6 @@ public class ConniveActionTests
     [Fact]
     public void ApplyN_DrawsAllThenDiscardsAll_AgentSeesEveryDrawnCard()
     {
-        using var _ = AgentRegistry.PushScope();
         var alice = _game.Alice;
         var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
