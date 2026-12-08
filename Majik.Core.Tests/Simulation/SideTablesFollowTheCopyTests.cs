@@ -34,8 +34,6 @@ public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
     /// <summary>Tables keyed by a card or player that a copy does not carry. Shrink-only (Majik-Gaming-LLC/majik#4180).</summary>
     private static readonly HashSet<string> KeyedByCardNotCarried = new(StringComparer.Ordinal)
     {
-        "Majik.Core.CardData.Factories.FestivalOfEmbersFactory._gates",
-        "Majik.Core.CardData.Factories.LurrusOfTheDreamDenFactory._gates",
         "Majik.Core.CardData.Factories.SplinterTwinLifecycleAccessor._lifecycles",
         "Majik.Core.CardData.GraveyardExileBinder.Bound",
         "Majik.Core.Cards.HandReveals.Lists",

@@ -4,10 +4,10 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Events;
 using Majik.Core.Players;
-using Majik.Core.Services;
+using Majik.Core.Rules;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -22,27 +22,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Identity (Creature, Naga Cleric, 2/3, {1}{G}{G}, owner/controller).
 ///   - <see cref="NamedCardFactory"/> dispatch.
 ///   - Static-ability marker (description, battlefield gate).
-///   - Per-card permission stamp: lands currently in the controller's
-///     graveyard at construction time get
-///     <see cref="Card.MayPlayFromGraveyard"/> = true.
-///   - Non-land cards in graveyard are NOT stamped.
-///   - Opponent's graveyard lands are NOT stamped (Excavator is
-///     "your"-scoped).
-///   - Bus-aware overload: lands entering the controller's graveyard
-///     after construction are stamped via <see cref="CardMovedEvent"/>.
+///   - The permission to play lands from the graveyard
+///     (<see cref="PlayPermissions.Lands"/>).
 /// </summary>
 [Trait("Color", "G")]
 public class RamunapExcavatorFactoryTests
 {
     private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-
-    public RamunapExcavatorFactoryTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -95,131 +81,37 @@ public class RamunapExcavatorFactoryTests
     }
 
     // -----------------------------------------------------------------------
-    // Snapshot per-card permission stamp
+    // The permission: lands from your graveyard, while on the battlefield
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Excavator_Snapshot_StampsLandsAlreadyInGraveyard()
+    public void Excavator_PermitsTheLandsOfItsControllersGraveyard_AndNothingElse()
     {
-        var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
-        forest.SetOwner(_alice);
-        var wasteland = new Land("Wasteland");
-        wasteland.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(forest);
-        _alice.Zones.Graveyard.AddCard(wasteland);
+        using var game = new TestGame();
+        game.Place(game.Alice, "Ramunap Excavator");
+        var forest = game.Place(game.Alice, "Forest", ZoneType.Graveyard);
+        game.Place(game.Alice, "Lightning Bolt", ZoneType.Graveyard);
+        game.Place(game.Bob, "Swamp", ZoneType.Graveyard);
 
-        forest.MayPlayFromGraveyard.Should().BeFalse("not stamped yet");
-        wasteland.MayPlayFromGraveyard.Should().BeFalse();
-
-        // Construct Excavator — snapshot path stamps current graveyard lands.
-        var _ = RamunapExcavatorFactory.Create(_alice);
-
-        forest.MayPlayFromGraveyard.Should().BeTrue();
-        wasteland.MayPlayFromGraveyard.Should().BeTrue();
+        Permitted(game).Should().Equal(forest);
+        PlayPermissions.Lands(game.Bob, game.Players, game.Bob).Should().BeEmpty("the permission says \"your\"");
     }
 
     [Fact]
-    public void Excavator_Snapshot_DoesNotStampNonLandCards()
+    public void Excavator_PermitsNothingBeforeItEntersOrAfterItLeaves()
     {
-        var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(bolt);
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, "Ramunap Excavator", ZoneType.Hand);
+        game.Place(game.Alice, "Forest", ZoneType.Graveyard);
+        Permitted(game).Should().BeEmpty();
 
-        var _ = RamunapExcavatorFactory.Create(_alice);
+        game.Services.Zones.MoveCardTo(source, ZoneType.Battlefield);
+        Permitted(game).Should().HaveCount(1);
 
-        bolt.MayPlayFromGraveyard.Should().BeFalse(
-            "Ramunap Excavator only applies to land cards");
+        game.Services.Zones.MoveCardTo(source, ZoneType.Graveyard);
+        Permitted(game).Should().BeEmpty();
     }
 
-    [Fact]
-    public void Excavator_Snapshot_DoesNotStampOpponentsGraveyardLands()
-    {
-        var bobForest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
-        bobForest.SetOwner(_bob);
-        _bob.Zones.Graveyard.AddCard(bobForest);
-
-        // Alice's Excavator doesn't stamp Bob's graveyard lands.
-        var _ = RamunapExcavatorFactory.Create(_alice);
-
-        bobForest.MayPlayFromGraveyard.Should().BeFalse();
-    }
-
-    // -----------------------------------------------------------------------
-    // Bus-aware permission stamp (lands entering graveyard after ETB)
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Excavator_BusAware_StampsLandsThatEnterGraveyardAfterEtb()
-    {
-        var excavator = RamunapExcavatorFactory.Create(_alice, _bus);
-        // Put excavator on the battlefield so the lifecycle gate accepts.
-        _alice.Zones.Battlefield.AddCard(excavator);
-        excavator.SetZone(ZoneType.Battlefield);
-
-        // Alice mills a land into her graveyard.
-        var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
-        forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
-
-        forest.MayPlayFromGraveyard.Should().BeFalse("before move");
-
-        _zones.MoveCard(forest, ZoneType.Library, ZoneType.Graveyard, _alice);
-
-        forest.MayPlayFromGraveyard.Should().BeTrue(
-            "bus-aware lifecycle stamps lands entering controller's graveyard");
-    }
-
-    [Fact]
-    public void Excavator_BusAware_DoesNotStampOpponentLandsEnteringGraveyard()
-    {
-        var excavator = RamunapExcavatorFactory.Create(_alice, _bus);
-        _alice.Zones.Battlefield.AddCard(excavator);
-        excavator.SetZone(ZoneType.Battlefield);
-
-        var bobForest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
-        bobForest.SetOwner(_bob);
-        _bob.Zones.Library.AddCard(bobForest);
-        bobForest.SetZone(ZoneType.Library);
-
-        _zones.MoveCard(bobForest, ZoneType.Library, ZoneType.Graveyard, _bob);
-
-        bobForest.MayPlayFromGraveyard.Should().BeFalse(
-            "Excavator scoped to controller's graveyard only");
-    }
-
-    [Fact]
-    public void Excavator_BusAware_DoesNotStampNonLandEntries()
-    {
-        var excavator = RamunapExcavatorFactory.Create(_alice, _bus);
-        _alice.Zones.Battlefield.AddCard(excavator);
-        excavator.SetZone(ZoneType.Battlefield);
-
-        var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
-
-        _zones.MoveCard(bolt, ZoneType.Library, ZoneType.Graveyard, _alice);
-
-        bolt.MayPlayFromGraveyard.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Excavator_BusAware_StaysSilentWhenExcavatorNotOnBattlefield()
-    {
-        // Bus-aware overload but Excavator never enters the battlefield.
-        var excavator = RamunapExcavatorFactory.Create(_alice, _bus);
-        // Excavator is in nowhere (default zone after construction).
-
-        var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
-        forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
-
-        _zones.MoveCard(forest, ZoneType.Library, ZoneType.Graveyard, _alice);
-
-        forest.MayPlayFromGraveyard.Should().BeFalse(
-            "Excavator isn't on battlefield → permission doesn't apply");
-    }
+    private static IReadOnlyList<ICard> Permitted(TestGame game) =>
+        PlayPermissions.Lands(game.Alice, game.Players, game.Alice).ToList();
 }
