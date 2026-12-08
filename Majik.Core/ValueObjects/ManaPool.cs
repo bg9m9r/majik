@@ -11,23 +11,27 @@ namespace Majik.Core.ValueObjects;
 /// (<see cref="Players.Player.AddManaToPool"/>), spent
 /// (<see cref="Players.Player.PayManaUnderSpendContext"/>), taken back
 /// (CR 732.1) or emptied (CR 500.4).
+/// <para>A value with no identity of its own: two games never share a pool,
+/// only (until a copy binds its own, <see cref="Players.Player"/>) the units
+/// in it.</para>
 /// </summary>
-public sealed class ManaPool : IEquatable<ManaPool>
+public readonly struct ManaPool : IEquatable<ManaPool>
 {
-    /// <summary>The units, in the order they were added.</summary>
-    public ImmutableArray<ManaUnit> Units { get; }
+    private readonly ImmutableArray<ManaUnit> _units;
 
-    private ManaPool(ImmutableArray<ManaUnit> units) => Units = units;
+    /// <summary>The units, in the order they were added.</summary>
+    public ImmutableArray<ManaUnit> Units => _units.IsDefault ? ImmutableArray<ManaUnit>.Empty : _units;
+
+    private ManaPool(ImmutableArray<ManaUnit> units) => _units = units;
 
     /// <summary>The pool with no mana.</summary>
-    public static ManaPool Empty { get; } = new(ImmutableArray<ManaUnit>.Empty);
+    public static ManaPool Empty => default;
 
     /// <summary>A pool of <paramref name="units"/>.</summary>
     public static ManaPool Of(IEnumerable<ManaUnit> units)
     {
         ArgumentNullException.ThrowIfNull(units);
-        var array = units.ToImmutableArray();
-        return array.IsEmpty ? Empty : new ManaPool(array);
+        return new ManaPool(units.ToImmutableArray());
     }
 
     public int White => Count(ManaColor.White);
@@ -133,9 +137,13 @@ public sealed class ManaPool : IEquatable<ManaPool>
     }
 
     /// <summary>The same units in the same order.</summary>
-    public bool Equals(ManaPool? other) => other is not null && Units.SequenceEqual(other.Units);
+    public bool Equals(ManaPool other) => Units.SequenceEqual(other.Units);
 
-    public override bool Equals(object? obj) => Equals(obj as ManaPool);
+    public override bool Equals(object? obj) => obj is ManaPool other && Equals(other);
+
+    public static bool operator ==(ManaPool left, ManaPool right) => left.Equals(right);
+
+    public static bool operator !=(ManaPool left, ManaPool right) => !left.Equals(right);
 
     public override int GetHashCode()
     {

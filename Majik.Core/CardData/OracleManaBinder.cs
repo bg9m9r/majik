@@ -155,7 +155,7 @@ public static class OracleManaBinder
     // Kamigawa). A {C}-producing mana ability with an additional "lose 2 life"
     // activation cost (CR 605.1a / 119.4). The "spent on an instant/sorcery →
     // can't be countered" rider (CR 701.5b / 106.4) is wired via the produced
-    // {C}'s ManaAbility.ProvenanceReaction (per-slot mana provenance →
+    // {C}'s ManaAbility.Rider (per-slot mana provenance →
     // PendingCastUncounterable → Spell.CannotBeCountered), in lock-step with
     // BoseijuWhoSheltersAllFactory. The pay-life cost prefix is
     // "{T}, Pay 2 life:" (NOT a bare {T}), so the bare tap-for-mana regexes
@@ -404,7 +404,7 @@ public static class OracleManaBinder
             // (CR 605.1a / 119.4) PLUS the pay-time uncounterable rider
             // (CR 701.5b / 106.4). Lands are never routed through their
             // [CardName] factory, so this binder is the only LIVE path — it must
-            // wire the same ManaAbility.ProvenanceReaction
+            // wire the same ManaAbility.Rider
             // BoseijuWhoSheltersAllFactory does: the produced {C} slot fires the
             // reaction when ManaPaymentResolver consumes it, and if the object it
             // paid for is an instant/sorcery card, stamps PendingCastUncounterable

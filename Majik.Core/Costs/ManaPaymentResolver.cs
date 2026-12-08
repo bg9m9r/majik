@@ -1124,16 +1124,12 @@ public sealed partial class ManaPaymentResolver
         Pay(payer, cost, payment, spentOn: null, spendAsAnyColor: false, out colorsSpent, out colorCounts);
 
     /// <summary>
-    /// Slot-level mana-provenance overload (CR 106.4 — deferral #1). Identical
-    /// to the count-reporting overload, but names <paramref name="spentOn"/>, the
-    /// card being cast (null: not a spell), so each tracked unit spent fires its
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot.OnSpent"/> reaction with it
-    /// (<see cref="Player.PayManaUnderSpendContext"/>).
-    /// This is the "if THAT mana (from this specific source) is spent on THIS
-    /// spell" mechanism: a card stamps its produced mana with a reaction
-    /// (Arena of Glory's exert → grant haste to a creature spell), and the
-    /// reaction fires precisely when one of its tagged units pays a cost —
-    /// strictly per-pip, not "the first spell after the source resolved".
+    /// The count-reporting overload, naming <paramref name="spentOn"/>, the
+    /// card being cast (null: not a spell), so each unit spent fires its
+    /// <see cref="Majik.Core.Mana.ManaUnit.Rider"/> with it (CR 106.6,
+    /// <see cref="Player.PayManaUnderSpendContext"/>): "if that mana is spent
+    /// on a creature spell, it gains haste" happens exactly when one of those
+    /// units pays, for the spell it paid for.
     /// </summary>
     public bool Pay(
         Player payer,
@@ -1145,7 +1141,7 @@ public sealed partial class ManaPaymentResolver
         Pay(payer, cost, payment, spentOn, spendAsAnyColor: false, out colorsSpent, out colorCounts);
 
     /// <summary>
-    /// Full overload — slot-level provenance (CR 106.4, deferral #1) PLUS the
+    /// Full overload — the riders of the units spent (CR 106.6) PLUS the
     /// CR 609.4b "spend mana as though it were mana of any color" permission
     /// (deferral: spend-mana-as-any-color-permission). When
     /// <paramref name="spendAsAnyColor"/> is set, the cost's colored pips are
@@ -1225,7 +1221,7 @@ public sealed partial class ManaPaymentResolver
 
         // Commit: tap each source through the same funnel a manual activation
         // uses (CR 605): it adds the mana the ability actually produced, stamped
-        // with its spend restriction / provenance (CR 106.4), and publishes
+        // as units carrying its source, restriction and rider (CR 106.6), and publishes
         // ManaAbilityActivatedEvent so "tapped for mana" triggers fire for
         // auto-paid mana too. Then pay.
         for (var i = 0; i < abilities.Count; i++)

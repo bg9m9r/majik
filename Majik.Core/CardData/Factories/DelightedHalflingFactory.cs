@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Read from the printed sentence by <see cref="Majik.Core.Mana.PrintedSpendRestriction"/>
 ///   and enforced by the payment resolver (per-slot mana provenance).
 /// - <b>"That spell can't be countered"</b> (CR 701.5b, #4299): the same
-///   reader yields a <see cref="ManaAbility.ProvenanceReaction"/> that stamps
+///   reader yields a <see cref="ManaAbility.Rider"/> that stamps
 ///   the spell this mana pays for as it is cast (same seam as Cavern of
 ///   Souls and Boseiju).
 /// </summary>

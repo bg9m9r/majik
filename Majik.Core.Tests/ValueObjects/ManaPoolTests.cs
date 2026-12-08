@@ -57,7 +57,19 @@ public class ManaPoolTests
     {
         var pool = ManaPool.Empty.Add([Unit(ManaColor.Green)]);
 
-        pool.Add([]).Should().BeSameAs(pool);
+        pool.Add([]).Should().Be(pool);
+    }
+
+    [Fact]
+    public void APoolNeverSetUp_IsTheEmptyPool()
+    {
+        // The pool is a value: one that was never assigned holds no mana.
+        ManaPool pool = default;
+
+        pool.IsEmpty.Should().BeTrue();
+        pool.Units.Should().BeEmpty();
+        pool.Should().Be(ManaPool.Empty);
+        pool.Add([Unit(ManaColor.Green)]).Total.Should().Be(1);
     }
 
     [Fact]

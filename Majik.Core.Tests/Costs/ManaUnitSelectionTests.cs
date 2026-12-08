@@ -290,6 +290,14 @@ public class ManaUnitSelectionTests
     }
 
     [Fact]
+    public void ARestrictionIsReadFromThePrintedSentence_OnlyWhenACardIsBuilt()
+    {
+        // #4598 — a restriction is data on the unit; no payment parses text.
+        EngineFilesWith(new Regex(@"PrintedSpendRestriction\.Parse\(")).Should()
+            .NotBeEmpty().And.OnlyContain(f => f.StartsWith("CardData/"));
+    }
+
+    [Fact]
     public void ManaLeavesThePoolUnspent_OnlyWhenItExpiresOrIsReversed()
     {
         // Expiry is Player.EmptyManaPool's, by ManaDuration (CR 500.4).

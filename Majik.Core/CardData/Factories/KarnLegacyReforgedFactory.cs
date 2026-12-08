@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///        (rejecting it atomically) and lets them pay an artifact spell.
 ///     2. <b>Doesn't-empty</b> (CR 500.4 exception) — "Until end of turn, you
 ///        don't lose this mana as steps and phases end." Each unit's
-///        <see cref="ManaProvenanceSlot.DoesNotEmpty"/> flag keeps it
+///        <see cref="ManaUnit.Lasts"/> keeps it
 ///        floating across step/phase-boundary empties; it lapses on the
 ///        end-of-turn empty (CR 514.2).
 ///
@@ -138,11 +138,9 @@ public static class KarnLegacyReforgedFactory
                 var artifacts = ArtifactsControlled(you);
                 if (artifacts <= 0) return;
 
-                // {C} × artifacts — colorless mana (CR 107.4c, a tagged subset
-                // of the Generic bucket per CR 106.1b), each unit carrying the
-                // artifact-spell spend-restriction (CR 106.4) AND the doesn't-
-                // empty rider (CR 500.4 exception). Built as N "C" pips so the
-                // produced mana is the colorless TYPE, not plain generic.
+                // {C} × artifacts — colorless mana (CR 106.1b), each unit
+                // carrying the artifact-spell restriction (CR 106.6) and lasting
+                // the turn (CR 500.4 exception).
                 var mana = ManaCost.Parse(new string('C', artifacts));
                 you.AddManaToPool(
                     mana,

@@ -49,9 +49,9 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1 — uncounterable rider)
 /// - <b>"If that mana is spent on an instant or sorcery spell, that spell
 ///   can't be countered."</b> (CR 701.5b / 106.4) — the {C} ability carries a
-///   <see cref="Majik.Core.Abilities.ManaAbility.ProvenanceReaction"/>. The
+///   <see cref="Majik.Core.Abilities.ManaAbility.Rider"/>. The
 ///   produced {C} rides a per-slot
-///   <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> in the colorless
+///   <see cref="Majik.Core.Mana.ManaUnit"/> in the colorless
 ///   dimension; when <see cref="Majik.Core.Costs.ManaPaymentResolver"/>
 ///   consumes that unit to pay a cost, it fires the reaction with the object
 ///   the mana was spent on. If that object is an instant or sorcery card, the
@@ -105,7 +105,7 @@ public static class BoseijuWhoSheltersAllFactory
         // can't be countered." (CR 701.5b / 106.4).
         //
         // The {C} is slot-tagged with this ability as its provenance source
-        // (ManaProvenanceSlot, deferral #1). When the payment resolver consumes
+        // (ManaUnit, deferral #1). When the payment resolver consumes
         // one of those colorless units to pay a cost, it fires this reaction
         // with the object the mana was spent on (the cast ICard, or null for a
         // non-spell context). If that object is an instant or sorcery card, we

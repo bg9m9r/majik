@@ -888,8 +888,8 @@ public class Player
             clone._otherCounters[type] = count;
 
         // ── Mana pool ────────────────────────────────────────────────────────
-        // The pool is immutable. Its units' restrictions and riders are bound
-        // to the copy's cards in RebindBehaviour.
+        // The copy's own units, their restrictions and riders bound to the
+        // copy's cards, are made in RebindBehaviour.
         clone._manaPool = _manaPool;
 
         // ── Boolean / flag bits ──────────────────────────────────────────────
@@ -918,16 +918,16 @@ public class Player
     }
 
     /// <summary>
-    /// #4148 — simulation pass 2d: the restrictions and riders of the mana in
-    /// this copy's pool, and its emblems, are the copy's own, bound to the
-    /// copy's cards and players.
+    /// #4148 — simulation pass 2d: the units of mana in this copy's pool (with
+    /// their restrictions and riders) and its emblems are the copy's own, bound
+    /// to the copy's cards and players.
     /// </summary>
     internal void RebindBehaviour(Simulation.SimRebinder rebinder)
     {
-        if (_manaPool.Units.Any(static u => u.Restriction is not null || u.Rider is not null))
+        if (!_manaPool.IsEmpty)
         {
-            _manaPool = ValueObjects.ManaPool.Of(_manaPool.Units.Select(u =>
-                u.Restriction is null && u.Rider is null ? u : (Mana.ManaUnit)rebinder.Rebind(u)!));
+            _manaPool = ValueObjects.ManaPool.Of(
+                _manaPool.Units.Select(u => (Mana.ManaUnit)rebinder.Rebind(u)!));
         }
         for (var i = 0; i < _emblems.Count; i++)
             _emblems[i] = (Majik.Core.Cards.Emblem)rebinder.Rebind(_emblems[i])!;

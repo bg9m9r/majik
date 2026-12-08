@@ -521,7 +521,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// "spend as any color" permission doesn't change how many mana / life they
     /// demand, only the color the colored alternative accepts (out of scope for
     /// this folded-cost shortcut; the colored pips it folds are the ones the
-    /// bucketed <see cref="Majik.Core.ValueObjects.ManaPool"/> color-matches).
+    /// pool's <see cref="Majik.Core.ValueObjects.ManaCounts"/> color-match).
     /// <para>A hybrid pip folds too (CR 107.4e): with any mana able to pay its
     /// coloured half, it is one generic mana ({2/W} included, paid as its {W}).
     /// A hybrid pip with a {C} half keeps that half's choice and is not folded.</para>

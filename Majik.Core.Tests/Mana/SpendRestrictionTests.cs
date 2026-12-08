@@ -11,7 +11,7 @@ namespace Majik.Core.Tests.Mana;
 
 /// <summary>
 /// Unit tests for the spend-restriction mana primitive
-/// (<see cref="ManaTag"/> + <see cref="SpendRestriction"/>). The primitive
+/// (<see cref="ManaUnit"/> + <see cref="SpendRestriction"/>). The primitive
 /// ships in two pieces:
 ///
 ///   1. <b>Data type</b> (this file): the value-object surface that

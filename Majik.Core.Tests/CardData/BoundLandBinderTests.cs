@@ -134,7 +134,7 @@ public class BoundLandBinderTests
     }
 
     [Fact]
-    public void BoseijuWhoSheltersAll_BinderPath_WiresUncounterableProvenanceReaction()
+    public void BoseijuWhoSheltersAll_BinderPath_WiresUncounterableRider()
     {
         // CR 701.5b / 106.4 — the prod load path for lands is the binder chain,
         // NOT the [CardName] factory (lands are never routed through it). So the

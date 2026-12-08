@@ -697,12 +697,9 @@ public sealed class SpellCastFlow
         // CR 702.27a — buyback paid: to hand as it resolves (SpellStackExit).
         spell.ReturnToHandOnResolution = mergedAdditional.OfType<BuybackAdditionalCost>().Any();
 
-        // CR 702.10 / 106.4 — the mana-provenance haste rider (Arena of Glory)
-        // is now applied at PAY time by ManaPaymentResolver firing the tagged
-        // mana's OnSpent reaction (slot-level provenance, deferral #1), so it
-        // attaches strictly to the creature the exert mana paid for — not to
-        // "the first spell cast after the exert" as the old player-scoped
-        // counter did. No cast-time provenance step is needed here.
+        // CR 106.6 — a rider on the mana spent (Arena of Glory's haste) has
+        // already happened: each unit's ManaRider fires as the unit is spent
+        // (Player.PayManaUnderSpendContext), for the spell it paid for.
 
         // CR 601.2c / 115.7 / 608.2b — the announced targets become the spell's
         // current targets (Spell.ChosenTargets, the one list redirects rewrite
