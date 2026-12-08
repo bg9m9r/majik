@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -27,112 +28,54 @@ public sealed class BannedApiBaselineTests
         { "Majik.Bot.Tests.Integration", "BannedApi.Tests.props" },
     };
 
-    /// <summary>The engine and the bot share one set of ceilings; each test
-    /// project has its own.</summary>
+    /// <summary>The engine and the bot are counted together; each test
+    /// project on its own.</summary>
     private const string Production = "production";
 
     private static string CeilingGroup(string project) =>
         project is "Majik.Core" or "Majik.Core.Api" or "Majik.Bot" ? Production : project;
 
-    private const string SetZone = "CardInternalExtensions.SetZone(ICard, ZoneType)";
-    private const string PushForGame = "GameRegistryScope.PushForGame()";
-
     /// <summary>
-    /// Uses per banned symbol. Lower a number when a change removes uses; never
-    /// raise one. A newly banned member adds a line. A group or symbol with no
-    /// line allows none.
+    /// #4869 — uses per banned symbol, summed over a group's baselines, against
+    /// the same sum on main: no total is checked in, so two changes that each
+    /// lower one never meet on a line. A rise fails; a newly banned member is a
+    /// row in <c>ratchet-growth.tsv</c> (see <see cref="Ratchet"/>).
     /// </summary>
-    private static readonly Dictionary<string, Dictionary<string, int>> Ceilings = new()
-    {
-        [Production] = new()
-        {
-            // Game construction (#4512). All in Majik.Core, all removed by #4669:
-            // ContinuousEffectsService fallbacks in six factories and RingState;
-            // TurnDriver's two bus fallbacks; the empty stacks of two contexts
-            // (GameDriver mulligan, SearchSpellFactory); CardDefRuntime's two
-            // stand-in controllers and PlayerService.CreatePlayer; the one read of
-            // a registry fallback (CastingRestrictions, with #4519).
-            ["new ContinuousEffectsService"] = 10,
-            ["new EventBus"] = 2,
-            ["new Stack"] = 2,
-            ["new Player"] = 3,
-            ["AmbientRegistryStore<TStore>.Fallback"] = 1,
-            // Counters and damage have no raw uses left (#4618).
-            // Life
-            ["Player.GainLife(int)"] = 80,
-            ["Player.LoseLife(int)"] = 101,
-            ["Player.LifeTotal.set"] = 3,
-            // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
-            // Printed power and toughness
-            ["Creature.BasePower"] = 21,
-            ["Creature.BaseToughness"] = 15,
-            // Printed types
-            ["ICard.HasType(CardType)"] = 1091,
-            ["Card.HasType(CardType)"] = 547,
-            ["ICard.HasSubtype(CardSubtype)"] = 217,
-            ["Card.HasSubtype(CardSubtype)"] = 135,
-            ["ICard.CardTypes"] = 13,
-            ["Card.CardTypes"] = 2,
-            ["Card.PrintedCardTypes"] = 3,
-            ["ICard.Subtypes"] = 6,
-            ["Card.Subtypes"] = 25,
-            ["Card.PrintedSubtypes"] = 6,
-            // Class type tests
-            ["class test: Creature"] = 476,
-            ["class test: Planeswalker"] = 19,
-            ["class test: Land"] = 50,
-            ["class test: Enchantment"] = 17,
-            ["class test: Artifact"] = 10,
-            // Object identity (CR 400.7, #4574): hold an ObjectRef instead
-            ["Card.ZoneChangeCount"] = 21,
-            ["ConditionalWeakTable keyed by a card"] = 12,
-            // Blocking on a task (#4614): the choices made inside a synchronous
-            // zone move or replacement (22 enters-tapped lands, the card name
-            // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
-            // or async void is left.
-            ["GetAwaiter().GetResult()"] = 24,
-        },
-        // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
-        // 4.12 lower these.
-        ["Majik.Core.Tests"] = new()
-        {
-            [SetZone] = 9849,
-            ["Card.Zone.set"] = 1250,
-            ["new Player"] = 7083,
-            ["new EventBus"] = 1941,
-            ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1723,
-            ["new Stack"] = 1489,
-            ["new TriggerManager"] = 989,
-            ["new ReplacementBus"] = 931,
-            ["new ZoneService"] = 959,
-            ["new StackResolver"] = 247,
-            ["new CombatFlow"] = 80,
-            ["new StateBasedActions"] = 76,
-            ["new PriorityManager"] = 60,
-            ["new TurnDriver"] = 34,
-            ["new PriorityLoop"] = 16,
-            ["new GameDriver"] = 10,
-            [PushForGame] = 3,
-        },
-    };
-
     [Fact]
     public void Baseline_NeverGrows()
     {
-        var grown = Projects()
-            .GroupBy(CeilingGroup)
-            .SelectMany(group => group
-                .SelectMany(p => Rows(p, "BannedApiBaseline.tsv"))
-                .GroupBy(r => r[0])
-                .Select(g => (
-                    Symbol: g.Key,
-                    Uses: g.Sum(r => int.Parse(r[2])),
-                    Ceiling: Ceilings.GetValueOrDefault(group.Key)?.GetValueOrDefault(g.Key) ?? 0))
-                .Where(s => s.Uses > s.Ceiling)
-                .Select(s => $"{group.Key}: {s.Symbol}: {s.Uses} uses, ceiling {s.Ceiling}"));
+        Ratchet.Rises("banned-api", Totals).Should().BeEmpty(
+            "the baseline only shrinks: use the replacement that the build error names");
+    }
 
-        grown.Should().BeEmpty("the baseline only shrinks: use the replacement that the build error names");
+    /// <summary>"group: symbol" to its uses in a tree's baselines.</summary>
+    private static IReadOnlyDictionary<string, int> Totals(Ratchet.ITree tree) =>
+        Projects()
+            .SelectMany(p => Ratchet.Rows(tree.Read($"{p}/BannedApiBaseline.tsv"))
+                .Select(r => (Key: $"{CeilingGroup(p)}: {r[0]}", Uses: int.Parse(r[2]))))
+            .GroupBy(r => r.Key)
+            .ToDictionary(g => g.Key, g => g.Sum(r => r.Uses));
+
+    /// <summary>The comparison with main fails on a rise, takes a growth row
+    /// for exactly that rise and asks for the row back once it is spent.</summary>
+    [Fact]
+    public void TheComparisonWithMain_FailsOnARise_AndTakesAGrowthRowOnce()
+    {
+        var main = new Dictionary<string, int> { ["a"] = 5, ["b"] = 2 };
+        IReadOnlyList<string> Compare(Dictionary<string, int> now, params Ratchet.Growth[] growth) =>
+            Ratchet.Compare("test", now, main, growth);
+
+        Compare(new() { ["a"] = 5, ["b"] = 1 }).Should().BeEmpty("level and lower pass");
+        Compare(new() { ["b"] = 2 }).Should().BeEmpty("a key that is gone passes");
+        Compare(new() { ["a"] = 6, ["b"] = 2 }).Should().ContainSingle().Which.Should().Contain("a: 6, and 5 on main");
+        Compare(new() { ["a"] = 5, ["b"] = 2, ["c"] = 1 }).Should().ContainSingle("a new key is a rise from none");
+
+        Compare(new() { ["a"] = 7, ["b"] = 2 }, new Ratchet.Growth("a", 5, 7)).Should().BeEmpty();
+        Compare(new() { ["a"] = 8, ["b"] = 2 }, new Ratchet.Growth("a", 5, 7)).Should().ContainSingle("over the row");
+        Compare(new() { ["a"] = 7, ["b"] = 2 }, new Ratchet.Growth("a", 4, 7)).Should().ContainSingle("the row is for another main");
+        Compare(new() { ["a"] = 5, ["b"] = 2, ["c"] = 3 }, new Ratchet.Growth("c", 0, 3)).Should().BeEmpty("a newly banned member");
+        Compare(new() { ["a"] = 5, ["b"] = 2 }, new Ratchet.Growth("a", 5, 7)).Should().ContainSingle()
+            .Which.Should().Contain("spent");
     }
 
     [Theory]
@@ -242,6 +185,15 @@ public sealed class BannedApiBaselineTests
             .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
     }
 
+    /// <summary>#4782 — the ban finds the player type by metadata name and
+    /// reports nothing when it is missing, so a rename would lift it silently.</summary>
+    [Fact]
+    public void OnePlayerPickAnalyzer_PlayerTypeResolves()
+    {
+        typeof(Majik.Core.Cards.Card).Assembly.GetType(Majik.Core.Analyzers.OnePlayerPickAnalyzer.PlayerType)
+            .Should().Be(typeof(Majik.Core.Players.Player));
+    }
+
     /// <summary>#4458 — MJKB07 finds the move event by metadata name and reports
     /// nothing when it is missing, so a rename would lift the ban silently.</summary>
     [Fact]
@@ -254,6 +206,32 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty();
         core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Zones)!
             .GetField("Battlefield").Should().NotBeNull();
+    }
+
+    /// <summary>#4624 — MJKB09 finds card code by namespace and the types it
+    /// treats specially by name, so a rename or a factory elsewhere would lift
+    /// the ban silently.</summary>
+    [Fact]
+    public void CardLambdaAnalyzer_NamesResolve_AndCoversEveryCardFactory()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+
+        Majik.Core.Analyzers.CardLambdaAnalyzer.BehaviourInterfaces
+            .Where(name => core.GetType(name) is null)
+            .Should().BeEmpty();
+        Majik.Core.Analyzers.CardLambdaAnalyzer.ValueReturningKeepers
+            .Where(name => core.GetType(name[..name.LastIndexOf('.')])
+                ?.GetMethods().Any(m => m.Name == name[(name.LastIndexOf('.') + 1)..]) != true)
+            .Should().BeEmpty();
+
+        var factories = core.GetTypes()
+            .Where(t => t.GetCustomAttributes(inherit: false).Any(a => a.GetType().Name == "CardNameAttribute"))
+            .ToList();
+        factories.Should().NotBeEmpty();
+        factories
+            .Where(t => !t.Namespace!.StartsWith(
+                Majik.Core.Analyzers.CardLambdaAnalyzer.CardNamespace, StringComparison.Ordinal))
+            .Should().BeEmpty("a card factory outside the card namespaces is not checked");
     }
 
     /// <summary>

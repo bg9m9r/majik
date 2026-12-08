@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -104,7 +105,7 @@ public static class ManaCryptFactory
                 var controller = card.Controller ?? owner;
                 if (flipLoses())
                 {
-                    controller.LoseLife(3);
+                    Fx.DealDamageFrom(card, controller, 3);
                 }
             });
 

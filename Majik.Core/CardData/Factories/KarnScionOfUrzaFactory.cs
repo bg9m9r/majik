@@ -72,10 +72,6 @@ public static class KarnScionOfUrzaFactory
     public const string Cost = "{4}";
     public const int StartingLoyalty = 5;
 
-    /// <summary>"This token gets +1/+1 for each artifact you control."</summary>
-    private static readonly PowerToughnessModifier PerArtifactYouControl =
-        PowerToughnessModifier.Each(ctx => ctx.PermanentsYouControl(CardType.Artifact).Count());
-
     /// <summary>
     /// Construct Karn, Scion of Urza with no live runtime services. The
     /// +1 still operates on the controller's library directly; the -2
@@ -193,30 +189,7 @@ public static class KarnScionOfUrzaFactory
         ZoneService? zoneService,
         ContinuousEffectsService? effects)
     {
-        if (controller == null) throw new ArgumentNullException(nameof(controller));
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: "Construct",
-            Power: 0,
-            Toughness: 0,
-            Subtypes: new[] { CardSubtype.Construct },
-            // CR 105.2c / CR 111.4 — printed "0/0 colorless Construct
-            // artifact creature token". Empty Colors = explicit colourless.
-            Colors: Array.Empty<Majik.Core.ValueObjects.ManaColor>(),
-            OwnModifier: PerArtifactYouControl);
-
-        var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
-
-        // CR 301.1 / 302.1 — "0/0 colorless Construct artifact creature
-        // token". The base Creature constructor stamps CardType.Creature
-        // only; additively flag Artifact so HasType lookups match both
-        // types (mirrors Wurmcoil Engine's Phyrexian Wurm tokens).
-        token.AddCardType(CardType.Artifact);
-
-        // Wire the token to consult the layer system for its characteristics.
-        if (effects != null) token.ActiveEffects = effects;
-
-        return token;
+        return TokenFactory.CreateConstruct(controller, zoneService, effects);
     }
 
     /// <summary>Mana value used by the +1 split-pick. Reads the card's

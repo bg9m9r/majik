@@ -81,6 +81,15 @@ public sealed class EntersWithCountersReplacement : IReplacementEffect<ZoneMoveI
         _amount = amount ?? throw new ArgumentNullException(nameof(amount));
     }
 
+    /// <summary>
+    /// CR 702.138c — "escapes with N counters": <paramref name="card"/> enters
+    /// with them when the spell it was had escaped (cast from a graveyard for
+    /// its escape cost, CR 702.138b), and with none on any other entry.
+    /// </summary>
+    public static EntersWithCountersReplacement WhenEscaped(ICard card, CounterType type, int amount) =>
+        new(card, _ => type,
+            intent => intent.FromZone == ZoneType.Stack && intent.Card is Card { WasCastForEscape: true } ? amount : 0);
+
     public bool OneShot => false;
     public object? Tag => this;
 

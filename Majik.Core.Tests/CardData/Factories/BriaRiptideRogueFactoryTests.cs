@@ -106,18 +106,19 @@ public class BriaRiptideRogueFactoryTests
     public void BriaRiptideRogue_OwnProwess_PumpsOnNoncreatureCast()
     {
         // CR 702.108 — Bria has prowess: +1/+1 on a noncreature cast.
-        // The factory's typed values are asserted; a game takes the printed ones (#4701).
-        var bria = BriaRiptideRogueFactory.Create(_alice, _effects, _triggers);
+        var bria = (Creature)_game.Game.CreateCard(_alice, "Bria, Riptide Rogue");
         PutOnBattlefield(bria, _alice);
+        var power = bria.GetPower();
+        var toughness = bria.GetToughness();
 
         CastNoncreatureSpell(_alice);
 
-        bria.GetPower().Should().Be(3, "Bria's own prowess pumps +1/+1.");
-        bria.GetToughness().Should().Be(3);
+        bria.GetPower().Should().Be(power + 1, "Bria's own prowess pumps +1/+1, once.");
+        bria.GetToughness().Should().Be(toughness + 1);
 
         // CR 514.2 — the pump expires at end of turn.
         _effects.ExpireEndOfTurn();
-        bria.GetPower().Should().Be(2);
+        bria.GetPower().Should().Be(power);
     }
 
     // ── "Other creatures you control have prowess" ───────────────────────
@@ -139,18 +140,15 @@ public class BriaRiptideRogueFactoryTests
         var granted = bear.Abilities.OfType<ITriggeredAbility>()
             .Where(t => t.Condition is EventTriggerCondition<SpellCastEvent>)
             .ToList();
-        ExpectedFailure.Because(4729, () =>
-        {
-            granted.Should().HaveCount(1,
-                "Bria grants prowess to another creature Alice controls.");
-            _triggers.IsRegistered(granted[0]).Should().BeTrue(
-                "the granted prowess trigger must be registered so it fires.");
+        granted.Should().HaveCount(1,
+            "Bria grants prowess to another creature Alice controls.");
+        _triggers.IsRegistered(granted[0]).Should().BeTrue(
+            "the granted prowess trigger must be registered so it fires.");
 
-            // A noncreature cast pumps the granted creature +1/+1.
-            CastNoncreatureSpell(_alice);
-            bear.GetPower().Should().Be(3, "granted prowess pumps the bear +1/+1.");
-            bear.GetToughness().Should().Be(3);
-        });
+        // A noncreature cast pumps the granted creature +1/+1.
+        CastNoncreatureSpell(_alice);
+        bear.GetPower().Should().Be(3, "granted prowess pumps the bear +1/+1.");
+        bear.GetToughness().Should().Be(3);
     }
 
     [Fact]

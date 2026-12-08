@@ -212,6 +212,7 @@ public static class BristlebudFarmerFactory
                     label: "Permanent card to put into hand",
                     pickedDestination: ZoneType.Hand,
                     restDestination: ZoneType.Graveyard,
+                    reveals: false,
                     sourceTag: Slug).ConfigureAwait(false);
             });
 

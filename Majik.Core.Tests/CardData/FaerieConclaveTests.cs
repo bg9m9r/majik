@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FaerieConclaveTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -40,7 +42,7 @@ public class FaerieConclaveTests
     [Fact]
     public void FaerieConclave_IsLand_NoSubtypes_NoSupertypes()
     {
-        var land = FaerieConclaveFactory.Create(_alice);
+        var land = (Land)_game.Place(_alice, "Faerie Conclave");
 
         land.Name.Should().Be("Faerie Conclave");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -73,7 +75,7 @@ public class FaerieConclaveTests
     [Fact]
     public void FaerieConclave_TapForBlue_TapsLandAndProducesBlue()
     {
-        var land = FaerieConclaveFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Faerie Conclave");
         var manaAbility = land.Abilities.OfType<ManaAbility>().Single();
 
         manaAbility.CanActivate().Should().BeTrue();
@@ -95,9 +97,11 @@ public class FaerieConclaveTests
     [Fact]
     public void Animate_RegistersLayer4AndLayer7b_EotExpiring_OnTheLand()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
+        // The subject is the factory's own effect classes; a game animates this land
+        // from its printed text.
         var land = FaerieConclaveFactory.Create(_alice, effects, replacements: null);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
@@ -134,9 +138,9 @@ public class FaerieConclaveTests
     [Fact]
     public void Animate_EndOfTurnExpiration_RevertsLand()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = FaerieConclaveFactory.Create(_alice, effects, replacements: null);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
@@ -166,7 +170,8 @@ public class FaerieConclaveTests
         // Single-arg dispatcher path — no service wired. Resolve must not
         // throw, and the printed shape is unchanged.
         var land = FaerieConclaveFactory.Create(_alice);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
+        land.ActiveEffects = null;
 
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
@@ -186,9 +191,7 @@ public class FaerieConclaveTests
     [Fact]
     public void EntersTappedReplacement_IsRegistered_WhenReplacementBusSupplied()
     {
-        var replacements = new ReplacementBus();
-        var act = () => FaerieConclaveFactory.Create(
-            _alice, effects: null, replacements: replacements);
+        var act = () => (Land)_game.Game.CreateCard(_alice, "Faerie Conclave");
 
         // Smoke test — factory accepts a ReplacementBus and registers the
         // ETB-tapped replacement without throwing. ReplacementBus internals

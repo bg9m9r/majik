@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class PersistTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Creature MakePersistBeast(string name, Player owner,
         ReplacementBus? replacements = null)
@@ -43,10 +45,9 @@ public class PersistTests
         return c;
     }
 
-    private static void PutOnBattlefield(Player owner, Permanent perm)
+    private void PutOnBattlefield(Player owner, Permanent perm)
     {
-        owner.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, perm);
         perm.SetController(owner);
     }
 
@@ -90,10 +91,10 @@ public class PersistTests
     [Fact]
     public void DiesWithNoCounter_ReturnsToBattlefieldWithMinusCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var beast = MakePersistBeast("Persist Test", _alice);
         PutOnBattlefield(_alice, beast);
@@ -121,10 +122,10 @@ public class PersistTests
     [Fact]
     public void DiesWithMinusCounter_InterveningIfFails_StaysInGraveyard()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var beast = MakePersistBeast("Persist Test", _alice);
         PutOnBattlefield(_alice, beast);
@@ -144,10 +145,10 @@ public class PersistTests
     [Fact]
     public void SecondDeathAfterPersistReturn_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var beast = MakePersistBeast("Persist Test", _alice);
         PutOnBattlefield(_alice, beast);
@@ -180,10 +181,10 @@ public class PersistTests
     [Fact]
     public void MultiplePersistDeaths_EachReturnsIndependently()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var first = MakePersistBeast("Persist A", _alice);
         var second = MakePersistBeast("Persist B", _alice);
@@ -222,14 +223,12 @@ public class PersistTests
         // CountersService.Add with the supplied bus. No -1/-1 counter
         // replacement exists today; this test pins the placeholder route so
         // future Hardened-Scales-equivalent bumps will be picked up.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var beast = MakePersistBeast("Persist Test", _alice, replacements: bus);
 
         PutOnBattlefield(_alice, beast);
         // Simulate death (raw zone-move, no need to spin the full pipeline).
-        _alice.Zones.Battlefield.RemoveCard(beast);
-        _alice.Zones.Graveyard.AddCard(beast);
-        beast.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var persist = beast.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in persist.Effects) e.Execute();

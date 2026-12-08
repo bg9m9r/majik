@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -170,7 +171,7 @@ public static class MurderousRiderFactory
                         // resolution. We pay this even if the destroy half
                         // fizzled (printed wording is two consecutive
                         // sentences, no conditional gate).
-                        caster.LoseLife(AdventureSelfLifeLoss);
+                        Fx.LoseLife(caster, AdventureSelfLifeLoss);
                     }),
                 };
             });

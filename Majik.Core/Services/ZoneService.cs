@@ -536,6 +536,35 @@ public class ZoneService
         else Place();
     }
 
+    /// <summary>
+    /// #4710 — an effect puts <paramref name="card"/> onto the battlefield
+    /// from the zone it is in, on the awaited move
+    /// (<see cref="MoveCardAsync"/>): a choice made as it enters (CR 614.1c
+    /// "you may pay 2 life / reveal a card, or it enters tapped", CR 614.12 "as
+    /// this enters, choose") is asked through <paramref name="ctx"/>.
+    /// <paramref name="zones"/> defaults to <paramref name="controller"/>'s
+    /// zone service; with none (a card built outside a game) the card is moved
+    /// between the lists, as <see cref="PutOntoBattlefieldTapped"/> does.
+    /// <paramref name="tapped"/> is "put onto the battlefield tapped" (CR
+    /// 110.5b). Every effect that can put a card with such a choice onto the
+    /// battlefield uses this, not the synchronous move (#4801).
+    /// </summary>
+    public static async ValueTask PutOntoBattlefieldAsync(
+        ICard card, Player controller, ResolutionContext ctx, ZoneService? zones = null, bool tapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(ctx);
+        zones ??= ZoneServiceRegistry.Get(controller);
+        if (zones == null)
+        {
+            PutOntoBattlefieldTapped(card, controller, zones: null, tapped);
+            return;
+        }
+
+        await zones.MoveCardAsync(card, card.Zone, ZoneType.Battlefield, ctx, controller, tapped).ConfigureAwait(false);
+    }
+
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a
     /// direct add and was not applied (see <see cref="CommitDirectMove"/>).</summary>
     internal event Action<ICard, object>? ChoiceReplacementSkipped;

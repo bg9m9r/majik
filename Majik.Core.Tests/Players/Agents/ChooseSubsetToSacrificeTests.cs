@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -30,7 +31,8 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class ChooseSubsetToSacrificeTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Land MakeLand(string name, Player owner, CardSubtype subtype)
     {
@@ -159,14 +161,14 @@ public class ChooseSubsetToSacrificeTests
         var f1 = MakeLand("Forest", _alice, CardSubtype.Forest);
         var f2 = MakeLand("Forest", _alice, CardSubtype.Forest);
         var f3 = MakeLand("Forest", _alice, CardSubtype.Forest);
-        _alice.Zones.Battlefield.AddCard(f1);
-        _alice.Zones.Battlefield.AddCard(f2);
-        _alice.Zones.Battlefield.AddCard(f3);
+        _game.Place(_alice, f1);
+        _game.Place(_alice, f2);
+        _game.Place(_alice, f3);
 
         var m1 = MakeLand("Mountain", _alice, CardSubtype.Mountain);
         var m2 = MakeLand("Mountain", _alice, CardSubtype.Mountain);
-        _alice.Zones.Library.AddCard(m1);
-        _alice.Zones.Library.AddCard(m2);
+        _game.Place(_alice, m1, ZoneType.Library);
+        _game.Place(_alice, m2, ZoneType.Library);
 
         // Agent sacrifices f1 + f2 (leaving f3), and tutors the two Mountains
         // via the default library-pick (first-candidate) loop.
@@ -190,11 +192,12 @@ public class ChooseSubsetToSacrificeTests
     public async Task Scapeshift_AgentPath_NoAgent_IsCleanNoOp()
     {
         var f1 = MakeLand("Forest", _alice, CardSubtype.Forest);
-        _alice.Zones.Battlefield.AddCard(f1);
+        _game.Place(_alice, f1);
         var m1 = MakeLand("Mountain", _alice, CardSubtype.Mountain);
-        _alice.Zones.Library.AddCard(m1);
+        _game.Place(_alice, m1, ZoneType.Library);
 
         // No agent on the context, none in the registry → sacrifice nothing.
+        AgentRegistry.Remove(_alice);
         var ctx = ResolutionContext.For(
             _alice, agent: null, game: null, chosenTargets: null);
 

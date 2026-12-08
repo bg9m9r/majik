@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -20,11 +21,12 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DfcBackFaceCharacteristicsTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static ContinuousEffectsService Wire(Creature c)
+    private ContinuousEffectsService Wire(Creature c)
     {
-        var ces = new ContinuousEffectsService();
+        var ces = _game.Services.Effects;
         c.ActiveEffects = ces;
         return ces;
     }
@@ -36,7 +38,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void Delver_FrontFace_Computes_OneOne_NoFlying()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         var ces = Wire(delver);
 
         var chars = (CreatureCharacteristics)ces.Compute((Permanent)delver);
@@ -48,7 +50,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void Delver_BackFace_Computes_ThreeTwo_Flying()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         var ces = Wire(delver);
 
         delver.MdfcState!.Transform(); // → Insectile Aberration
@@ -64,7 +66,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void Delver_BackFace_CombatPT_IsThreeTwo_AndRevertsOnFlipBack()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         Wire(delver);
 
         delver.MdfcState!.Transform();
@@ -79,7 +81,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void Delver_BackFace_AnthemAndCountersLayerOnTopOfBackPT()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         var ces = Wire(delver);
         delver.MdfcState!.Transform(); // 3/2 back
 
@@ -114,7 +116,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void Delver_BackFace_FaceDownStillWins_TwoTwo()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         Wire(delver);
         delver.MdfcState!.Transform(); // back 3/2
         delver.MarkFaceDown();         // CR 708.2 — 2/2 vanilla wins
@@ -130,7 +132,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void GraveyardTrespasser_BackFace_Computes_FourFour_Werewolf_Black()
     {
-        var gt = GraveyardTrespasserFactory.Create(_alice);
+        var gt = (Creature)_game.Game.CreateCard(_alice, "Graveyard Trespasser");
         var ces = Wire(gt);
 
         gt.MdfcState!.Transform(); // → Graveyard Glutton
@@ -145,7 +147,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void GraveyardTrespasser_TransformViaDayNight_YieldsFourFourBackBody()
     {
-        var gt = GraveyardTrespasserFactory.Create(_alice);
+        var gt = (Creature)_game.Game.CreateCard(_alice, "Graveyard Trespasser");
         Wire(gt);
 
         Majik.Core.Keywords.DayboundNightbound.OnDayNightChanged(
@@ -159,7 +161,7 @@ public class DfcBackFaceCharacteristicsTests
     [Fact]
     public void TransformBumpsGenerationCache()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
         var ces = Wire(delver);
 
         // Prime the cache on the front face.

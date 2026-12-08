@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using MajikStack = Majik.Core.Stack.Stack;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,8 +32,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BloodghastTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -41,7 +43,7 @@ public class BloodghastTests
     [Fact]
     public void Bloodghast_Identity_VampireSpirit_2_1_AtCostBB()
     {
-        var card = BloodghastFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodghast");
 
         card.Name.Should().Be("Bloodghast");
         card.ManaCost.Should().Be("{B}{B}");
@@ -69,7 +71,7 @@ public class BloodghastTests
     [Fact]
     public void Bloodghast_HasLandfallTrigger_AttachedToCard()
     {
-        var card = BloodghastFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodghast");
 
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "one landfall trigger is attached in shape (CR 603.6d)");
@@ -82,8 +84,9 @@ public class BloodghastTests
     [Fact]
     public void Bloodghast_CantBlockRestriction_RegisteredOnContinuousEffectsService()
     {
-        var effects = new ContinuousEffectsService();
-        var card = BloodghastFactory.Create(_alice, effects, zoneService: null, triggers: null, opponentLifeProvider: null);
+        var effects = _game.Services.Effects;
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodghast");
+        _game.Place(_alice, card);
 
         var restriction = GetRegisteredEffects(effects)
             .OfType<CombatRestrictionEffect>()
@@ -106,23 +109,15 @@ public class BloodghastTests
         var (zones, stack, triggers, _) = BuildEngine();
 
         // Place Bloodghast in Alice's graveyard.
-        var card = BloodghastFactory.Create(
-            _alice,
-            effects: null,
-            zoneService: zones,
-            triggers: triggers,
-            opponentLifeProvider: null);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodghast");
 
-        _alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, card, ZoneType.Graveyard);
 
         // Play a land from Alice's hand via ZoneService — publishes a
         // CardMovedEvent that the graveyard-resident trigger watches.
         var land = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
-        land.SetOwner(_alice);
         land.SetController(_alice);
-        _alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: _alice);
 
@@ -132,6 +127,7 @@ public class BloodghastTests
         // Drain the pending trigger onto the stack and resolve it.
         triggers.PutPendingTriggersOnStack(activePlayer: _alice);
         var triggerOnStack = (TriggeredAbility)stack.Pop()!;
+        _game.Script(_alice).QueueYesNo(true);
         triggerOnStack.Resolve();
 
         card.Zone.Should().Be(ZoneType.Battlefield,
@@ -145,22 +141,14 @@ public class BloodghastTests
     {
         var (zones, _, triggers, _) = BuildEngine();
 
-        var card = BloodghastFactory.Create(
-            _alice,
-            effects: null,
-            zoneService: zones,
-            triggers: triggers,
-            opponentLifeProvider: null);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodghast");
 
-        _alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, card, ZoneType.Graveyard);
 
         // Bob plays a land — should NOT trigger Alice's Bloodghast.
         var bobLand = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
-        bobLand.SetOwner(_bob);
         bobLand.SetController(_bob);
-        _bob.Zones.Hand.AddCard(bobLand);
-        bobLand.SetZone(ZoneType.Hand);
+        _game.Place(_bob, bobLand, ZoneType.Hand);
 
         zones.MoveCardTo(bobLand, ZoneType.Battlefield, controller: _bob);
 
@@ -175,21 +163,13 @@ public class BloodghastTests
         var (zones, _, triggers, _) = BuildEngine();
 
         // Bloodghast is on the battlefield, NOT in the graveyard.
-        var card = BloodghastFactory.Create(
-            _alice,
-            effects: null,
-            zoneService: zones,
-            triggers: triggers,
-            opponentLifeProvider: null);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodghast");
 
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
 
         var land = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
-        land.SetOwner(_alice);
         land.SetController(_alice);
-        _alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: _alice);
 
@@ -201,13 +181,12 @@ public class BloodghastTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, MajikStack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
+    private (ZoneService zones, MajikStack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new MajikStack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers, rep);
     }
 

@@ -139,7 +139,9 @@ public class GameScopeTests
             wrote.AddRange(after.Where(r => !r.Value.SequenceEqual(before[r.Key])).Select(r => $"{name}: {r.Key}"));
         }
 
-        wrote.Should().BeEquivalentTo("Necrodominance: SkipDrawRegistry", "Solitary Confinement: SkipDrawRegistry");
+        // Necropotence is refused as not playable (#4798); its entry asks where the card is, as the others do.
+        wrote.Should().BeEquivalentTo(
+            "Necrodominance: SkipDrawRegistry", "Necropotence: SkipDrawRegistry", "Solitary Confinement: SkipDrawRegistry");
 
         static Dictionary<string, IReadOnlyList<(string Field, object? Value)>> InGame(Game.Game game)
         {

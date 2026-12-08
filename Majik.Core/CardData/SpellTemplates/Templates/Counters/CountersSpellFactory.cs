@@ -49,24 +49,41 @@ internal static class CountersSpellFactory
             }
         }) });
 
-    internal static SpellDefinition PumpSpell(int p, int t, Func<object, object> resolver) => new(
+    /// <summary>"<paramref name="targetPhrase"/> gets +p/+t [and gains
+    /// <paramref name="keywords"/>] until end of turn": one continuous effect
+    /// from the resolving spell (CR 611.2a), the pump in layer 7c and each
+    /// keyword in layer 6 (CR 613.1f, 613.4c), ending at cleanup (CR 514.2).</summary>
+    internal static SpellDefinition PumpSpell(int p, int t, Func<object, object> resolver,
+        string targetPhrase = "target creature", IReadOnlyList<string>? keywords = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetPhrase)) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
-            return new IEffect[] { new Effect($"+{p}/+{t} EOT", () =>
+            return new IEffect[] { new Effect($"+{p}/+{t}{Gaining(keywords)} EOT", () =>
             {
                 if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
                     c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    GrantUntilEndOfTurn(c, keywords);
                 }
             }) };
         });
 
-    internal static SpellDefinition GrantKeywordSpell(string keyword, Func<object, object> resolver) => new(
+    private static string Gaining(IReadOnlyList<string>? keywords) =>
+        keywords is { Count: > 0 } ? " and " + string.Join(", ", keywords) : string.Empty;
+
+    private static void GrantUntilEndOfTurn(Permanent c, IReadOnlyList<string>? keywords)
+    {
+        if (keywords is null) return;
+        foreach (var keyword in keywords)
+            c.ActiveEffects!.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
+    }
+
+    internal static SpellDefinition GrantKeywordSpell(string keyword, Func<object, object> resolver,
+        string targetPhrase = "target creature") => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetPhrase)) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
@@ -137,10 +154,11 @@ internal static class CountersSpellFactory
     // be X. Negative-sign X (e.g. Toxic Deluge) supported.
     internal static SpellDefinition PumpSpellX(
         string pToken, string tToken,
-        Func<object, object> resolver) => new(
+        Func<object, object> resolver,
+        string targetPhrase = "target creature", IReadOnlyList<string>? keywords = null) => new(
         Modes: Array.Empty<string>(),
         HasVariableX: true,
-        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetPhrase)) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
@@ -152,6 +170,7 @@ internal static class CountersSpellFactory
                 if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
                     c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    GrantUntilEndOfTurn(c, keywords);
                 }
             }) };
         });

@@ -30,9 +30,7 @@ public class PromptAnswerDataTests
     public PromptAnswerDataTests()
     {
         _sub = _facade.SubscribePrompts(_prompts.Add);
-        _agent = (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(_facade)!;
+        _agent = _facade.AliceAgent();
     }
 
     private Player Alice => _facade.Alice;

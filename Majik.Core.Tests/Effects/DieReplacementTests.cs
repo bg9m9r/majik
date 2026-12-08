@@ -6,22 +6,21 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class DieReplacementTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void IfCreatureWouldDie_ExileInstead_LandsInExileNotGraveyard()
     {
-        var eventBus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(eventBus, rep);
-        var sba = new StateBasedActions(eventBus, zones);
+        var rep = _game.Services.Replacements;
+        var sba = _game.Services.StateBasedActions;
 
-        var alice = new Player("Alice", 20);
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
-        bear.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bear);
+        var alice = _game.Alice;
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
         bear.TakeDamage(5);
 
         // Register: "if Bear would be put into a graveyard from the battlefield, exile it instead"

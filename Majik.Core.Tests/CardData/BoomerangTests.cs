@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,20 +26,18 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BoomerangTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public BoomerangTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // ── Identity ──────────────────────────────────────────────────────────
@@ -46,7 +45,7 @@ public class BoomerangTests
     [Fact]
     public void Create_HasInstantShape_Blue_TwoMana()
     {
-        var card = BoomerangFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Boomerang");
 
         card.Name.Should().Be("Boomerang");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -71,12 +70,10 @@ public class BoomerangTests
     public async Task ReturnsTargetCreatureToOwnersHand()
     {
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
-        var card = BoomerangFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Boomerang");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
@@ -99,12 +96,10 @@ public class BoomerangTests
     public async Task ReturnsTargetEnchantmentToOwnersHand()
     {
         var enchantment = new Enchantment("Blood Moon", "{2}{R}") { Owner = _bob, Controller = _bob };
-        enchantment.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(enchantment);
+        _game.Place(_bob, enchantment);
 
-        var card = BoomerangFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Boomerang");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)enchantment });
@@ -127,12 +122,10 @@ public class BoomerangTests
     public async Task ReturnsTargetLandToOwnersHand()
     {
         var land = new Land("Island") { Owner = _bob, Controller = _bob };
-        land.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(land);
+        _game.Place(_bob, land);
 
-        var card = BoomerangFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Boomerang");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)land });
@@ -157,12 +150,10 @@ public class BoomerangTests
         // Target starts in graveyard — simulates a permanent that died before
         // Boomerang resolved (CR 608.2b: illegal / no longer on battlefield → no-op).
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
 
-        var card = BoomerangFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Boomerang");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });

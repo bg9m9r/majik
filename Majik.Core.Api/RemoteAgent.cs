@@ -182,7 +182,7 @@ public sealed class RemoteAgent : IPlayerAgent
         lock (_closeLock)
         {
             // CR 104.3a — once a concession closed the seats, nothing is
-            // accepted from either player (checked under the same lock Close
+            // accepted from any player (checked under the same lock Close
             // takes, so a Submit is either wholly before the concession or
             // rejected).
             if (_closed)
@@ -474,7 +474,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 // when GameFacade.DispatchActivate runs the activation.
                 var source = ResolveCard(aac.PermanentInstanceId);
                 IActivatedAbility? ability;
-                if (source.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard)
+                if (source.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard
+                    or Majik.Core.Zones.ZoneType.Command)
                 {
                     // CR 113.6 / 602.1 — a card in its owner's hand or
                     // graveyard: only an ability whose cost names that zone
@@ -487,7 +488,7 @@ public sealed class RemoteAgent : IPlayerAgent
                     }
                     ability = source.Abilities
                         .OfType<IActivatedAbility>()
-                        .Where(a => a is not IManaAbility && Majik.Core.Abilities.ActivationZone.Of(a) == source.Zone)
+                        .Where(a => a is not IManaAbility && Majik.Core.Abilities.ActivationZone.WorksFrom(a, source.Zone))
                         .FirstOrDefault(a => a.Id == aac.AbilityId);
                     if (ability == null)
                     {

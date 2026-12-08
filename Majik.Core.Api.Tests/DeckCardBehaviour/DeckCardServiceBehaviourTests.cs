@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -20,6 +21,9 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// behaviour that overload carries. A card whose check fails is listed in
 /// <see cref="Broken"/> with what is wrong; the list is exact and may only
 /// shrink, so a fix must remove its entry and a new failure fails the test.
+/// A card the engine refuses as a cast (<see cref="CardImplementation"/>) is
+/// not listed: its check cannot pass while it is refused, and must pass
+/// again the day it is playable.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
@@ -36,7 +40,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
         ["Tameshi, Reality Architect"] = "its ability did not return Mishra's Bauble to the battlefield (Graveyard); Alice has 0 cards in hand after returning a land, should be 2 (the land and a draw); the activation is offered but does nothing",
-        ["Territorial Kavu"] = "refused as a cast: the attack trigger's second mode is not built (#4353)",
     };
 
     [Fact]
@@ -55,6 +58,9 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         output.WriteLine($"BEHAVIOUR {card}: {failure ?? "ok"}");
         if (Broken.ContainsKey(card))
             failure.Should().NotBeNull($"{card} is listed as broken but now works: remove it from the list");
+        // The check plays a game that casts a card that is only unproved (#4884).
+        else if (!CardImplementation.IsImplementedInFull(card, out var refusal))
+            failure.Should().NotBeNull($"{card} is refused as a cast ({refusal}), so its check cannot pass; it must pass again the day the card is playable");
         else
             failure.Should().BeNull($"{card} must keep its printed behaviour in a real game");
     }

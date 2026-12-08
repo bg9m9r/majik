@@ -170,7 +170,7 @@ internal static class LibrarySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("reanimate to battlefield", () =>
+            return new IEffect[] { new Effect("reanimate to battlefield", async rc =>
             {
                 if (target is not ICard card) return;
                 var owner = card.Owner;
@@ -180,21 +180,13 @@ internal static class LibrarySpellFactory
                 // (CR 110.2) — the caster of the reanimation spell, not the
                 // graveyard's owner. Owner is unchanged.
                 //
-                // CR 603.6a — route through ZoneService when available so
-                // ETB triggers fire on the reanimated permanent. Direct
-                // zone mutation (the fallback below) bypasses CardMovedEvent
-                // and the trigger manager never observes the move.
-                if (zones != null)
-                {
-                    zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, caster);
-                }
-                else
-                {
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    caster.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(caster);
-                }
+                // #4710 — the awaited move: a choice the returned permanent
+                // makes as it enters (CR 614.1c "you may pay life / reveal a
+                // card, or it enters tapped", CR 614.12 "as this enters,
+                // choose") is asked, and its enters abilities trigger (CR
+                // 603.6a).
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, caster, rc, zones)
+                    .ConfigureAwait(false);
             }) };
         });
 
@@ -204,7 +196,7 @@ internal static class LibrarySpellFactory
         Majik.Core.Services.ZoneService? zones = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"return all {kindRaw} from gy", () =>
+        EffectFactory: _ => new IEffect[] { new Effect($"return all {kindRaw} from gy", async rc =>
         {
             // Lossy v1: every card in the caster's graveyard returns to the
             // caster's battlefield. Type/subtype/supertype filter from the
@@ -222,17 +214,10 @@ internal static class LibrarySpellFactory
             var snapshot = caster.Zones.Graveyard.GetCards().ToList();
             foreach (var card in snapshot)
             {
-                if (zones != null)
-                {
-                    zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, caster);
-                }
-                else
-                {
-                    caster.Zones.Graveyard.RemoveCard(card);
-                    caster.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(caster);
-                }
+                // #4710 — the awaited move, so a choice made as each one
+                // enters (CR 614.1c, 614.12) is asked.
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, caster, rc, zones)
+                    .ConfigureAwait(false);
             }
         }) });
 
@@ -285,6 +270,7 @@ internal static class LibrarySpellFactory
                 label: "Card to put into your hand",
                 pickedDestination: ZoneType.Hand,
                 restDestination: restDestination,
+                reveals: false,
                 sourceTag: $"impulse-{n}").ConfigureAwait(false);
         }) });
 

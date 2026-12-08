@@ -89,11 +89,8 @@ public class AbzanFalconerFactoryTests
         var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
         _game.Place(_alice, falconer);
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            ally.HasEffectiveKeyword("Flying").Should().BeTrue(
-                "a creature you control with a +1/+1 counter on it has flying.");
-        });
+        ally.HasEffectiveKeyword("Flying").Should().BeTrue(
+            "a creature you control with a +1/+1 counter on it has flying.");
     }
 
     [Fact]
@@ -105,11 +102,8 @@ public class AbzanFalconerFactoryTests
         _game.Place(_alice, falconer);
         falconer.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            falconer.HasEffectiveKeyword("Flying").Should().BeTrue(
-                "the Falconer itself is a creature you control with a +1/+1 counter.");
-        });
+        falconer.HasEffectiveKeyword("Flying").Should().BeTrue(
+            "the Falconer itself is a creature you control with a +1/+1 counter.");
     }
 
     [Fact]
@@ -156,14 +150,11 @@ public class AbzanFalconerFactoryTests
         var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
         _game.Place(_alice, falconer);
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            ally.HasEffectiveKeyword("Flying").Should().BeTrue();
+        ally.HasEffectiveKeyword("Flying").Should().BeTrue();
 
-            ally.Counters.Remove(CounterType.PlusOnePlusOne, 1);
-            ally.HasEffectiveKeyword("Flying").Should().BeFalse(
-                "once the +1/+1 counter is gone the creature no longer has flying.");
-        });
+        ally.Counters.Remove(CounterType.PlusOnePlusOne, 1);
+        ally.HasEffectiveKeyword("Flying").Should().BeFalse(
+            "once the +1/+1 counter is gone the creature no longer has flying.");
     }
 
     // ── Outlast activated ability ───────────────────────────────────────

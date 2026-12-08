@@ -15,6 +15,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Artifact = Majik.Core.Cards.Artifact;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -43,15 +44,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AnimationModuleFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
-        card.SetOwner(owner);
-        card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     // -----------------------------------------------------------------------
@@ -61,7 +60,7 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void AnimationModule_Identity()
     {
-        var c = AnimationModuleFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
 
         c.Name.Should().Be("Animation Module");
         c.ManaCost.Should().Be("{1}");
@@ -92,7 +91,7 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void ActivatedAbility_HasManaAndTapCosts()
     {
-        var mod = AnimationModuleFactory.Create(_alice);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
 
         var activated = mod.Abilities.OfType<ActivatedAbility>().Single();
         activated.Costs.Should().HaveCount(2,
@@ -104,7 +103,7 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void Activated_Resolve_PutsCounterOnChosenCreature()
     {
-        var mod = AnimationModuleFactory.Create(_alice);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         PutOnBattlefield(_alice, mod);
 
         var target = new Creature("Memnite", "{0}", 1, 1);
@@ -124,12 +123,10 @@ public class AnimationModuleFactoryTests
         // Hardened Scales bumps every +1/+1 placement on Alice's
         // creatures by 1. Animation Module's {1},{T} should produce 2
         // counters instead of 1.
-        var bus = new ReplacementBus();
-        var mod = AnimationModuleFactory.Create(_alice, triggers: null,
-            replacements: bus, eventBus: null, zones: null);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         PutOnBattlefield(_alice, mod);
 
-        var scales = HardenedScalesFactory.Create(_alice, bus);
+        var scales = (Enchantment)_game.Game.CreateCard(_alice, "Hardened Scales");
         PutOnBattlefield(_alice, scales);
 
         var target = new Creature("Memnite", "{0}", 1, 1);
@@ -147,7 +144,7 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void Activated_Resolve_NoTarget_IsSilentNoOp()
     {
-        var mod = AnimationModuleFactory.Create(_alice);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         PutOnBattlefield(_alice, mod);
 
         var activated = mod.Abilities.OfType<ActivatedAbility>().Single();
@@ -162,13 +159,13 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void Activated_Resolve_TargetOffBattlefield_NoOp()
     {
-        var mod = AnimationModuleFactory.Create(_alice);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         PutOnBattlefield(_alice, mod);
 
         var target = new Creature("Memnite", "{0}", 1, 1);
         target.SetOwner(_alice);
         target.SetController(_alice);
-        target.SetZone(ZoneType.Graveyard); // off battlefield
+        _game.Place(_alice, target, ZoneType.Graveyard);
 
         var activated = mod.Abilities.OfType<ActivatedAbility>().Single();
         activated.SetChosenTargets(new[] { new object[] { target } });
@@ -186,7 +183,7 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void Trigger_ConditionMatches_PlusOnePlusOneOnControlledPermanent()
     {
-        var mod = AnimationModuleFactory.Create(_alice);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         var trig = mod.Abilities.OfType<TriggeredAbility>().Single();
 
         var target = new Creature("Memnite", "{0}", 1, 1);
@@ -200,7 +197,7 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void Trigger_ConditionDoesNotMatch_MinusOneMinusOne()
     {
-        var mod = AnimationModuleFactory.Create(_alice);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         var trig = mod.Abilities.OfType<TriggeredAbility>().Single();
 
         var target = new Creature("Memnite", "{0}", 1, 1);
@@ -215,7 +212,7 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void Trigger_ConditionDoesNotMatch_OpponentsPermanent()
     {
-        var mod = AnimationModuleFactory.Create(_alice);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         var trig = mod.Abilities.OfType<TriggeredAbility>().Single();
 
         var target = new Creature("Memnite", "{0}", 1, 1);
@@ -234,12 +231,11 @@ public class AnimationModuleFactoryTests
     [Fact]
     public void EndToEnd_ActivatedAbilityBumpsCreature_TriggerObservesEvent()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var observed = new List<CounterAddedEvent>();
         bus.Subscribe<CounterAddedEvent>(observed.Add);
 
-        var mod = AnimationModuleFactory.Create(_alice, triggers: null,
-            replacements: null, eventBus: bus, zones: null);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         PutOnBattlefield(_alice, mod);
 
         var target = new Creature("Memnite", "{0}", 1, 1);
@@ -265,9 +261,7 @@ public class AnimationModuleFactoryTests
         // Give Alice {1} of mana so PayMana({1}) succeeds.
         _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("1"));
 
-        var bus = new EventBus();
-        var mod = AnimationModuleFactory.Create(_alice, triggers: null,
-            replacements: null, eventBus: bus, zones: null);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         PutOnBattlefield(_alice, mod);
 
         var target = new Creature("Memnite", "{0}", 1, 1);
@@ -282,6 +276,7 @@ public class AnimationModuleFactoryTests
         // (mirrors LightningRift / Heliod tests; manager-driven resolve
         // path is exercised in dedicated TriggerManager tests).
         var trigger = mod.Abilities.OfType<TriggeredAbility>().Single();
+        _game.Script(_alice).QueueYesNo(true);
         foreach (var e in trigger.Effects) e.Execute();
 
         // Alice's battlefield should now contain the Servo token.
@@ -306,9 +301,7 @@ public class AnimationModuleFactoryTests
     {
         // Alice has no mana; PayMana({1}) returns false → trigger fizzles
         // harmlessly (CR 117.5).
-        var bus = new EventBus();
-        var mod = AnimationModuleFactory.Create(_alice, triggers: null,
-            replacements: null, eventBus: bus, zones: null);
+        var mod = (Artifact)_game.Game.CreateCard(_alice, "Animation Module");
         PutOnBattlefield(_alice, mod);
 
         var trigger = mod.Abilities.OfType<TriggeredAbility>().Single();
@@ -335,6 +328,7 @@ public class AnimationModuleFactoryTests
         // NOT publish CounterAddedEvent from the activated ability —
         // exercise the activated ability and confirm no exceptions
         // and no event observers fire.
+        // The premise is the single-argument factory, which wires no services.
         var mod = AnimationModuleFactory.Create(_alice);
         PutOnBattlefield(_alice, mod);
 

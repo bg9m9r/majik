@@ -20,7 +20,7 @@ namespace Majik.Core.SourceGen;
 [Generator(LanguageNames.CSharp)]
 public sealed class NamedSpellDefinitionGenerator : IIncrementalGenerator
 {
-    private const string AttributeFullName = "Majik.Core.CardData.Factories.CardNameAttribute";
+    private const string AttributeFullName = "Majik.Core.CardData.CardNameAttribute";
 
     private static readonly DiagnosticDescriptor DuplicateDescriptor = new(
         id: "MJK004",

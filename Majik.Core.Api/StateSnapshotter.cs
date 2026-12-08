@@ -237,8 +237,8 @@ public static class StateSnapshotter
         var playable = CardPlayability.Of(card);
         return new CardSnapshotDto(
             IsPlayable: playable.IsPlayable,
-            NotPlayableReason: playable.IsPlayable ? null : playable.Reason,
-            PlayNote: playable.IsPlayable ? playable.Reason : null,
+            NotPlayableReason: playable.Reason,
+            NotPlayableSummary: playable.Summary,
             InstanceId: card.InstanceId,
             Name: card.Name,
             ManaCost: WireMana.Cost(card),

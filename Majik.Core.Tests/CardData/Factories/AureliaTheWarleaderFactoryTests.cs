@@ -82,7 +82,7 @@ public class AureliaTheWarleaderFactoryTests
         _game.Place(_bob, enemy);
         enemy.Tap();
 
-        Fire(aurelia, AttackWith(aurelia));
+        Fire(aurelia, aurelia);
 
         other.IsTapped.Should().BeFalse("untap ALL creatures you control (CR 701.20a)");
         aurelia.IsTapped.Should().BeFalse(
@@ -93,18 +93,17 @@ public class AureliaTheWarleaderFactoryTests
     }
 
     [Fact]
-    public void OnlyAttackingControllerTriggers_OpponentAttackDoesNothing()
+    public void OnlyAureliaAttackingTriggers_AnotherAttackerDoesNothing()
     {
         var aurelia = (Creature)_game.Game.CreateCard(_alice, "Aurelia, the Warleader");
         _game.Place(_alice, aurelia);
+        var other = NonAurelia("Grizzly Bears", _alice, 2, 2);
+        _game.Place(_alice, other);
 
-        // Bob is the attacking player — Aurelia's controller (Alice) is not
-        // attacking, so the trigger must not fire.
-        var combat = new Majik.Core.Combat.Combat(attackingPlayer: _bob, defendingPlayer: _alice);
-        Fire(aurelia, combat);
+        Fire(aurelia, other);
 
         AdditionalCombatRegistryProvider.Current.Pending.Should().Be(0,
-            "trigger fires only when Aurelia's controller attacks");
+            "the trigger is Aurelia's own attack");
     }
 
     [Fact]
@@ -114,13 +113,13 @@ public class AureliaTheWarleaderFactoryTests
         _game.Place(_alice, aurelia);
 
         // First attack — enqueues one additional combat.
-        Fire(aurelia, AttackWith(aurelia));
+        Fire(aurelia, aurelia);
         AdditionalCombatRegistryProvider.Current.Pending.Should().Be(1);
 
         // Second attack the same turn (the additional combat it just made) — the
         // trigger only fires for the FIRST attack each turn (CR 603.2), so no
         // second additional combat is enqueued.
-        Fire(aurelia, AttackWith(aurelia));
+        Fire(aurelia, aurelia);
         AdditionalCombatRegistryProvider.Current.Pending.Should().Be(1,
             "attacks for the first time each turn only (CR 603.2)");
     }
@@ -132,18 +131,15 @@ public class AureliaTheWarleaderFactoryTests
         var aurelia = (Creature)_game.Game.CreateCard(_alice, "Aurelia, the Warleader");
         _game.Place(_alice, aurelia);
 
-        Fire(aurelia, AttackWith(aurelia));
+        Fire(aurelia, aurelia);
         AdditionalCombatRegistryProvider.Current.Pending.Should().Be(1);
 
         // New turn resets the "first time each turn" gate (CR 603.2).
         bus.Publish(new TurnStartedEvent(_alice, turnNumber: 3));
 
-        Fire(aurelia, AttackWith(aurelia));
-        ExpectedFailure.Because(4729, () =>
-        {
-            AdditionalCombatRegistryProvider.Current.Pending.Should().Be(2,
-                "the first-attack-each-turn gate reset on the new turn");
-        });
+        Fire(aurelia, aurelia);
+        AdditionalCombatRegistryProvider.Current.Pending.Should().Be(2,
+            "the first-attack-each-turn gate reset on the new turn");
     }
 
     // -------------------------------------------------------------------------
@@ -158,18 +154,10 @@ public class AureliaTheWarleaderFactoryTests
         return c;
     }
 
-    private Majik.Core.Combat.Combat AttackWith(Creature attacker)
-    {
-        var combat = new Majik.Core.Combat.Combat(attackingPlayer: _alice, defendingPlayer: _bob);
-        combat.AddAttacker(new Attacker(attacker, targetPlayer: _bob));
-        return combat;
-    }
-
-    private void Fire(Creature aurelia, Majik.Core.Combat.Combat combat)
+    private void Fire(Creature aurelia, Creature attacker)
     {
         var trigger = aurelia.Abilities.OfType<TriggeredAbility>().Single();
-        var fired = trigger.Condition.Matches(
-            new AttackersDeclaredEvent(combat), trigger);
+        var fired = trigger.Condition.Matches(new CreatureAttacksEvent(attacker, _bob), trigger);
         if (!fired) return;
         foreach (var e in trigger.Effects) e.Execute();
     }

@@ -21,12 +21,17 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 
     [Fact]
-    public void EveryValidatesAttribute_NamesALineOfAValidatedDeck()
+    public void EveryValidatesAttribute_NamesAPrintedLineOfACardWithADefinition()
     {
-        var known = DeckValidation.Decks.SelectMany(DeckValidation.Rows).Select(r => (r.Card, r.Line)).ToHashSet();
+        // #4886: a card outside the validated decks is proved the same way,
+        // for its done record.
+        var known = DeckValidation.Decks.SelectMany(DeckValidation.Rows).Select(r => (r.Card, r.Line))
+            .Concat(Majik.Core.CardData.CardRecords.CardsWithADefinition()
+                .SelectMany(row => DeckValidation.Lines(row).Select(l => (row.Name, l.Line))))
+            .ToHashSet();
         DeckValidation.Proofs().Select(g => g.Key).Where(k => !known.Contains(k))
             .Select(k => $"{k.Card} line {k.Line}")
-            .Should().BeEmpty("a [Validates] must name a printed line of a validated deck's card");
+            .Should().BeEmpty("a [Validates] must name a printed line of a card with a definition, by the card's name in the card data");
     }
 
     [Theory]
@@ -84,7 +89,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         var closed = new List<int>();
         foreach (var n in issues)
         {
-            var psi = new System.Diagnostics.ProcessStartInfo("gh", $"issue view {n} -R bg9m9r/majik --json state --jq .state")
+            var psi = new System.Diagnostics.ProcessStartInfo("gh", $"issue view {n} -R Majik-Gaming-LLC/majik --json state --jq .state")
             { RedirectStandardOutput = true, UseShellExecute = false };
             using var p = System.Diagnostics.Process.Start(psi)!;
             var state = p.StandardOutput.ReadToEnd().Trim();

@@ -26,13 +26,14 @@ internal static class EmptySpellRule
     /// <summary>
     /// Whether casting <paramref name="card"/> now would do nothing and gain
     /// nothing. <paramref name="free"/>: the cast pays no mana cost (an
-    /// alternative or free cast), so X is 0 (CR 107.3b).
+    /// alternative or free cast), so X is 0 (CR 107.3b), or
+    /// <paramref name="freeX"/> when the alternative cost defines it.
     /// </summary>
-    public static bool DoesNothing(GameContext ctx, Player self, ICard card, bool free)
+    public static bool DoesNothing(GameContext ctx, Player self, ICard card, bool free, int? freeX = null)
     {
         if (ctx.SpellDefinitions?.Invoke(card, self) is not { WouldChangeSomething: not null } definition) return false;
         int? x = definition.HasVariableX
-            ? (free || !XCastRule.HasX(card) ? 0 : XCastRule.ChooseX(ctx, self, card))
+            ? (free || !XCastRule.HasX(card) ? freeX ?? 0 : XCastRule.ChooseX(ctx, self, card))
             : null;
         if (definition.WouldChange(new SpellEmptinessProbe(ctx, self, x))) return false;
         return !HasCastTrigger(self);

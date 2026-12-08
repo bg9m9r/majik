@@ -5,7 +5,8 @@ namespace Majik.Bot.Decks;
 /// splash. Utopia Sprawl + Talisman of Impulse + Ugin's Labyrinth power out
 /// Sowing Mycospawn / Writhing Chrysalis early, then Emrakul, the Promised
 /// End / Sire of Seven Deaths / Ugin, Eye of the Storms close. Kozilek's
-/// Command / Malevolent Rumble dig and disrupt. Sideboard NOT wired in v1.
+/// Command and Dredger's Insight dig and disrupt; Insight also fills the
+/// graveyard for Emrakul's discount. Sideboard NOT wired in v1.
 ///
 /// Source: MTGGoldfish Modern metagame (verified 2026-05 against current
 /// archetype top-3 mainboards; representative list snapshotted).
@@ -22,13 +23,13 @@ internal static class EldraziRampDeck
         "Cavern of Souls",
         "Commercial District",
         "Devourer of Destiny", "Devourer of Destiny",
+        "Dredger's Insight", "Dredger's Insight", "Dredger's Insight", "Dredger's Insight",
         "Eldrazi Temple", "Eldrazi Temple", "Eldrazi Temple", "Eldrazi Temple",
         "Emrakul, the Promised End", "Emrakul, the Promised End", "Emrakul, the Promised End",
         "Forest", "Forest", "Forest",
         "Ghost Quarter",
         "Kozilek's Command", "Kozilek's Command", "Kozilek's Command", "Kozilek's Command",
         "Kozilek's Return", "Kozilek's Return",
-        "Malevolent Rumble", "Malevolent Rumble", "Malevolent Rumble", "Malevolent Rumble",
         "Mutable Explorer",
         "Shifting Woodland",
         "Sire of Seven Deaths", "Sire of Seven Deaths", "Sire of Seven Deaths",

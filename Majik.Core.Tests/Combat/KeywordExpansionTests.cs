@@ -9,19 +9,21 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class KeywordExpansionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---------- Hexproof / Shroud ----------
 
     [Fact]
     public void Hexproof_OpponentCannotTarget()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2)
+        { Owner = _alice, Controller = _alice });
         bear.AddAbility(new KeywordAbility("Hexproof"));
 
         TargetLegality.CanBeTargetedBy(bear, _bob).Should().BeFalse();
@@ -31,8 +33,8 @@ public class KeywordExpansionTests
     [Fact]
     public void Shroud_NoOneCanTarget()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2)
+        { Owner = _alice, Controller = _alice });
         bear.AddAbility(new KeywordAbility("Shroud"));
 
         TargetLegality.CanBeTargetedBy(bear, _bob).Should().BeFalse();

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -172,7 +173,7 @@ public static class MassacreWurmFactory
                 // "that player" = the dying creature's controller, stamped onto
                 // the ability by the condition (CR 603.3) and read off the live
                 // resolution context.
-                ctx.TriggeringPlayer?.LoseLife(2);
+                if (ctx.TriggeringPlayer is not null) Fx.LoseLife(ctx.TriggeringPlayer, 2);
                 return ValueTask.CompletedTask;
             });
 

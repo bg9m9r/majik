@@ -1,13 +1,14 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -19,12 +20,10 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class ModeAvailabilityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public ModeAvailabilityTests() => _stack = new Majik.Core.Stack.Stack(_bus);
+    private readonly TestGame _game = new();
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext Ctx => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -60,8 +59,7 @@ public class ModeAvailabilityTests
     public void OnceATargetExists_TheModeIsAvailable()
     {
         var relic = new Artifact("Relic", "{1}");
-        relic.SetOwner(_bob); relic.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(relic);
+        _game.Place(_bob, relic);
 
         SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx, synthesize: false)
             .Should().AllSatisfy(r => r.Should().BeNull());
@@ -82,10 +80,9 @@ public class ModeAvailabilityTests
     public async Task TheCastFlow_HandsTheAgentTheReasons_WithTheModePrompt()
     {
         var card = new Instant("Test Charm", "{0}");
-        card.SetOwner(_alice); card.SetController(_alice);
-        _alice.Zones.Hand.AddCard(card); card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
         var agent = new ModeProbe(_bob);
-        var flow = new SpellCastFlow(_stack, new Majik.Core.Services.ZoneService(_bus), _bus);
+        var flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
 
         await flow.CastAsync(_alice, card, Charm(), agent, Ctx);
 

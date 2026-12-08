@@ -1,9 +1,11 @@
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -78,6 +80,13 @@ public static class StargazeFactory
         return (Sorcery)CardDefinitionFactory.Build(def, owner);
     }
 
+    /// <summary>The spell in a game (CR 608.2).</summary>
+    public static SpellDefinition Definition(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return BuildSpellDefinition(ctx.Caster);
+    }
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Stargaze — a variable-X
     /// spell with no modes and no targets. The resolve body reads the chosen
@@ -148,7 +157,7 @@ public static class StargazeFactory
 
                     // CR 119.3 — "You lose X life" is a separate life-change
                     // event, applied after the cards move.
-                    caster.LoseLife(x);
+                    Fx.LoseLife(caster, x);
                 }),
         };
     }

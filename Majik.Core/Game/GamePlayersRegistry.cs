@@ -17,7 +17,7 @@ namespace Majik.Core.Game;
 /// <c>opponentResolver</c> that the production binder path
 /// (<see cref="Majik.Core.CardData.OracleManaBinder"/>) never supplied — it was
 /// inert in real games. This registry is the mana-ability analogue of
-/// <see cref="Majik.Core.CardData.Factories.ContextOpponents"/>: it reads the
+/// <see cref="Majik.Core.CardData.ContextOpponents"/>: it reads the
 /// opponent set from live game state at activation time instead.
 /// </para>
 ///
@@ -82,7 +82,7 @@ public static class GamePlayersRegistry
     /// CR 102.1 / 102.4 — every opponent of <paramref name="controller"/> still
     /// in the game (not the controller, not a player who has left). The
     /// mana-ability analogue of
-    /// <see cref="Majik.Core.CardData.Factories.ContextOpponents.Of"/>: reads the
+    /// <see cref="Majik.Core.CardData.ContextOpponents.Of"/>: reads the
     /// live player set off this ambient registry at activation. Returns an empty
     /// sequence when no player set is installed, so an "each opponent" mana-
     /// ability rider is a safe no-op on shape-only paths.

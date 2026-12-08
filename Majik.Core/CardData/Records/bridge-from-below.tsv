@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bridge from Below	hash	a0813bf31b14452d	
+Bridge from Below	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{B}{B} Enchantment
+Bridge from Below	1	PoolWideningCardsInAGameTests.BridgeFromBelow_MakesZombiesForYourDeaths_AndIsExiledByTheirs	Whenever a nontoken creature is put into your graveyard from the battlefield, if this card is in your graveyard, create a 2/2 black Zombie creature token.
+Bridge from Below	2	PoolWideningCardsInAGameTests.BridgeFromBelow_MakesZombiesForYourDeaths_AndIsExiledByTheirs, PoolWideningCardsInAGameTests.BridgeFromBelow_ReadsWhoseGraveyard_NotWhoControlledTheCreature	When a creature is put into an opponent's graveyard from the battlefield, if this card is in your graveyard, exile this card.

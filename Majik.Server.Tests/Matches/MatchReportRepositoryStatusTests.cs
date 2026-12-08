@@ -28,10 +28,10 @@ public class MatchReportRepositoryStatusTests : IClassFixture<TestMongoFixture>
         var found = await repo.GetByIssueNumberAsync(50, default);
         found.Should().NotBeNull();
 
-        await repo.MarkMergedAsync(found!.Id, "bg9m9r/majik", now, default);
+        await repo.MarkMergedAsync(found!.Id, "Majik-Gaming-LLC/majik", now, default);
 
         var merged = await repo.ListByStatusAsync(ReportStatus.Merged, default);
-        merged.Should().ContainSingle(r => r.IssueNumber == 50 && r.Repo == "bg9m9r/majik"
+        merged.Should().ContainSingle(r => r.IssueNumber == 50 && r.Repo == "Majik-Gaming-LLC/majik"
             && r.FixMergedAt != null);
     }
 
@@ -46,7 +46,7 @@ public class MatchReportRepositoryStatusTests : IClassFixture<TestMongoFixture>
         {
             Id = id, ReporterSub = "bob", MatchId = Guid.NewGuid(),
             Title = "wedge2", Status = ReportStatus.Merged, IssueNumber = 51,
-            Repo = "bg9m9r/majik", FixMergedAt = now, CreatedAt = now, UpdatedAt = now,
+            Repo = "Majik-Gaming-LLC/majik", FixMergedAt = now, CreatedAt = now, UpdatedAt = now,
         }, default);
 
         await repo.MarkDeliveredAsync(id, default);

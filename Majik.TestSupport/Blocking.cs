@@ -98,10 +98,11 @@ public static class SyncLibrary
         ZoneType pickedDestination,
         ZoneType restDestination,
         string sourceTag,
-        IReadOnlyCollection<Player>? pickedFaceDownLookers = null) =>
+        IReadOnlyCollection<Player>? pickedFaceDownLookers = null,
+        bool reveals = false) =>
         RevealAndChoose.RevealTopAndChooseAsync(
             ContextFor(caster), caster, count, eligiblePredicate, optional, label,
-            pickedDestination, restDestination, sourceTag, pickedFaceDownLookers).Sync();
+            pickedDestination, restDestination, sourceTag, reveals, pickedFaceDownLookers).Sync();
 
     public static ICard? TutorTypedCard(
         Player owner, Func<ICard, bool> predicate, string kindLabel, string shuffleReason) =>

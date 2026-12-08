@@ -1,0 +1,7 @@
+card	line	proved by	text
+Mana Vault	hash	c2f170af7bc9f0f2	
+Mana Vault	0	-	{1} Artifact
+Mana Vault	1	-	This artifact doesn't untap during your untap step.
+Mana Vault	2	-	At the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.
+Mana Vault	3	-	At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.
+Mana Vault	4	-	{T}: Add {C}{C}{C}.

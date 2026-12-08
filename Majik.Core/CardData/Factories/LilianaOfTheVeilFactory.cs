@@ -194,11 +194,10 @@ public static class LilianaOfTheVeilFactory
             {
                 Fx.Inline("Target player sacrifices a creature", async rc =>
                 {
-                    var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+                    // CR 608.2b — no target, nothing happens.
+                    var target = rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
-                        : null)
-                        ?? ContextOpponents.Of(rc, rc.Controller)
-                            .FirstOrDefault(p => SacrificeChoice.Eligible(p, SacrificeChoice.IsCreature).Count > 0);
+                        : null;
                     if (target == null) return;
 
                     // CR 701.21a — the target player chooses among every
@@ -227,9 +226,7 @@ public static class LilianaOfTheVeilFactory
         //      IPlayerAgent.ChoosePileAsync (PickOne over the two piles).
         //   3. The target player sacrifices every permanent in the chosen pile
         //      via Fx.Sacrifice (CR 701.16 — bypasses indestructible/regen).
-        // The target player is read off the ResolutionContext (slot 0), falling
-        // back to the first opponent read off ContextOpponents (live game
-        // context — no captured resolver) on the legacy direct-activation path.
+        // The target player is read off the ResolutionContext (slot 0).
         // Each agent is resolved in the same priority order the +1 uses:
         // explicit agentSelector, then rc.Agent for the activating controller,
         // then the per-game AgentRegistry seam for the other seat(s). A seat
@@ -258,13 +255,11 @@ public static class LilianaOfTheVeilFactory
                     {
                         if (rc.Game == null) return;
 
-                        // CR 115 — the target player (slot 0), or the first
-                        // opponent with permanents on the legacy path.
-                        var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+                        // CR 115 / 608.2b — the target player (slot 0); no
+                        // target, nothing happens.
+                        var target = rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                             ? rc.ChosenTargets[0][0] as Player
-                            : null)
-                            ?? ContextOpponents.Of(rc, rc.Controller)
-                                .FirstOrDefault(p => p.Zones.Battlefield.GetCards().Any());
+                            : null;
                         if (target == null) return;
 
                         // CR 700.6 — "all permanents target player controls".

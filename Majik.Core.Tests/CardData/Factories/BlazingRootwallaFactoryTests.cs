@@ -160,10 +160,7 @@ public class BlazingRootwallaFactoryTests
         // CR 500.1 — a new turn resets the once-per-turn lock.
         bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            pump.CanActivateNow().Should().BeTrue(
-                "the lock resets at the start of each turn");
-        });
+        pump.CanActivateNow().Should().BeTrue(
+            "the lock resets at the start of each turn");
     }
 }

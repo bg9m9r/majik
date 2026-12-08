@@ -34,7 +34,7 @@ public class InvariantSoakTests
     /// seat through the deck's own, the opponent's and both.</summary>
     public static IReadOnlyList<GateGame> Games(int perDeck)
     {
-        var decks = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        var decks = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
         var games = new List<GateGame>();
         for (var d = 0; d < decks.Count; d++)
             for (var i = 0; i < perDeck; i++)

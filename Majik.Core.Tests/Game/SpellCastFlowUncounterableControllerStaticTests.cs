@@ -4,13 +4,14 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -25,18 +26,15 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class SpellCastFlowUncounterableControllerStaticTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowUncounterableControllerStaticTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     private GameContext NewContext() =>
@@ -55,9 +53,9 @@ public class SpellCastFlowUncounterableControllerStaticTests
     public async Task CoveredCreatureSpell_FromController_IsStampedUncounterable()
     {
         var source = MakeSource(_alice, CardType.Creature, CardType.Enchantment);
-        _alice.Zones.Battlefield.AddCard(source);
+        _game.Place(_alice, source);
 
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
+        var bear = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
 
@@ -73,9 +71,9 @@ public class SpellCastFlowUncounterableControllerStaticTests
     {
         // Destiny Spinner only covers Creature + Enchantment; an instant slips through.
         var source = MakeSource(_alice, CardType.Creature, CardType.Enchantment);
-        _alice.Zones.Battlefield.AddCard(source);
+        _game.Place(_alice, source);
 
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
 
@@ -91,9 +89,9 @@ public class SpellCastFlowUncounterableControllerStaticTests
     {
         // The static is controller-scoped: Bob's spell is unaffected by Alice's source.
         var source = MakeSource(_alice, CardType.Creature, CardType.Enchantment);
-        _alice.Zones.Battlefield.AddCard(source);
+        _game.Place(_alice, source);
 
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Zone = ZoneType.Hand };
+        var bear = _game.Place(_bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
 
@@ -110,9 +108,9 @@ public class SpellCastFlowUncounterableControllerStaticTests
     {
         // Marker source lives in hand, not the battlefield — the static is inactive.
         var source = MakeSource(_alice, CardType.Creature, CardType.Enchantment);
-        _alice.Zones.Hand.AddCard(source);
+        _game.Place(_alice, source, ZoneType.Hand);
 
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
+        var bear = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
 
@@ -128,9 +126,9 @@ public class SpellCastFlowUncounterableControllerStaticTests
     {
         // Empty covered set = "spells you control can't be countered" (no type filter).
         var source = MakeSource(_alice /* no covered types -> unrestricted */);
-        _alice.Zones.Battlefield.AddCard(source);
+        _game.Place(_alice, source);
 
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
 

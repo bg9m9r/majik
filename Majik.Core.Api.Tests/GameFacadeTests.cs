@@ -166,10 +166,7 @@ public class GameFacadeTests
         var prompts = new List<PromptDto>();
         using var _ = facade.SubscribePrompts(prompts.Add);
 
-        var aliceAgent = (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var aliceAgent = facade.AliceAgent();
 
         // Simulate the post-mulligan "put 2 on the bottom" prompt.
         var task = aliceAgent.ChooseCardsToBottomAsync(

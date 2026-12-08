@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mystical Tutor	hash	a5917d1172729052	
+Mystical Tutor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Mystical Tutor	1	PoolWideningCardsInAGameTests.ATutor_PutsTheCardTheControllerPicksOnTop, PoolWideningCardsInAGameTests.ATutor_ThatFindsNothing_StillShuffles	Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.

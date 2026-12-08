@@ -1,18 +1,14 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
-using Majik.Core.Combat;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -26,50 +22,23 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class LoyaltyAbilityDispatchTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public LoyaltyAbilityDispatchTests()
+    private Task RunTurnAsync(IPlayerAgent aliceAgent, IPlayerAgent bobAgent)
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
+        _game.SetAgent(_alice, aliceAgent);
+        _game.SetAgent(_bob, bobAgent);
+        return _game.RunTurnAsync(_alice, turn: 2);
     }
 
-    private TurnDriver NewDriver(IPlayerAgent aliceAgent, IPlayerAgent bobAgent)
-        => new(
-            players: new[] { _alice, _bob },
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = aliceAgent,
-                [_bob] = bobAgent,
-            },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
-            eventBus: _bus);
-
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
-            var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, "Mountain", ZoneType.Library);
         }
     }
 
@@ -81,16 +50,11 @@ public class LoyaltyAbilityDispatchTests
 
         var tokenCreated = false;
         var pw = new Planeswalker("Test Walker", "{2}{U}", 3);
-        pw.ChangeOwner(_alice);
-        pw.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, pw);
         pw.AddAbility(new LoyaltyAbility(pw, +1, () => tokenCreated = true));
 
         var alice = new LoyaltyActivatingAgent(pw, loyaltyChange: +1);
-        var driver = NewDriver(alice, new PassAgent());
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync(alice, new PassAgent());
 
         pw.Loyalty.Should().Be(4, "+1 raises loyalty 3 -> 4 (paid as it went on the stack)");
         tokenCreated.Should().BeTrue("the effect resolved off the stack");
@@ -105,16 +69,11 @@ public class LoyaltyAbilityDispatchTests
         SeedLibrary(_bob, 5);
 
         var pw = new Planeswalker("Test Walker", "{2}{U}", 4);
-        pw.ChangeOwner(_alice);
-        pw.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, pw);
         pw.AddAbility(new LoyaltyAbility(pw, -2, () => { }));
 
         var alice = new LoyaltyActivatingAgent(pw, loyaltyChange: -2);
-        var driver = NewDriver(alice, new PassAgent());
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync(alice, new PassAgent());
 
         pw.Loyalty.Should().Be(2, "−2 lowers loyalty 4 -> 2");
     }
@@ -125,26 +84,16 @@ public class LoyaltyAbilityDispatchTests
         SeedLibrary(_alice, 5);
         SeedLibrary(_bob, 5);
 
-        var liliana = LilianaOfTheVeilFactory.Create(_alice);
-        liliana.ChangeOwner(_alice);
-        liliana.ChangeController(_alice);
+        var liliana = (Planeswalker)_game.Place(_alice, "Liliana of the Veil");
         liliana.AddLoyalty(0); // ensure at base loyalty 3 (>= 2 for the −2).
-        _alice.Zones.Battlefield.AddCard(liliana);
-        liliana.SetZone(ZoneType.Battlefield);
 
         // Bob has a creature to sacrifice.
-        var victim = new Creature("Tarmogoyf", "{1}{G}", 4, 5);
-        victim.ChangeOwner(_bob);
-        victim.ChangeController(_bob);
-        _bob.Zones.Battlefield.AddCard(victim);
-        victim.SetZone(ZoneType.Battlefield);
+        var victim = _game.Place(_bob, new Creature("Tarmogoyf", "{1}{G}", 4, 5));
 
         // Agent activates the −2 and chooses Bob as the target player.
         var alice = new LoyaltyActivatingAgent(liliana, loyaltyChange: -2)
         { TargetChoice = _bob };
-        var driver = NewDriver(alice, new PassAgent());
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync(alice, new PassAgent());
 
         liliana.Loyalty.Should().Be(1, "−2 lowers loyalty 3 -> 1");
         _bob.Zones.Graveyard.GetCards().Should().Contain(victim,
@@ -157,34 +106,22 @@ public class LoyaltyAbilityDispatchTests
         SeedLibrary(_alice, 5);
         SeedLibrary(_bob, 5);
 
-        var koth = KothOfTheHammerFactory.Create(_alice);
-        koth.ChangeOwner(_alice);
-        koth.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(koth);
-        koth.SetZone(ZoneType.Battlefield);
+        var koth = (Planeswalker)_game.Place(_alice, "Koth of the Hammer");
 
         // Two Mountains; the agent will choose the second one. They are
         // re-tapped by the agent just before it activates the +1 (the turn's
         // untap step would otherwise have untapped both) so the resolution-time
         // untap of the CHOSEN Mountain is observable.
-        var mtn1 = (Land)NamedCardFactory.Create("Mountain", _alice);
-        mtn1.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(mtn1);
-        mtn1.SetZone(ZoneType.Battlefield);
+        var mtn1 = (Land)_game.Place(_alice, "Mountain");
 
-        var mtn2 = (Land)NamedCardFactory.Create("Mountain", _alice);
-        mtn2.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(mtn2);
-        mtn2.SetZone(ZoneType.Battlefield);
+        var mtn2 = (Land)_game.Place(_alice, "Mountain");
 
         var alice = new LoyaltyActivatingAgent(koth, loyaltyChange: +1)
         {
             TargetChoice = mtn2,
             BeforeActivation = () => { mtn1.Tap(); mtn2.Tap(); },
         };
-        var driver = NewDriver(alice, new PassAgent());
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync(alice, new PassAgent());
 
         koth.Loyalty.Should().Be(4, "+1 raises loyalty 3 -> 4");
         mtn2.IsTapped.Should().BeFalse("the CHOSEN Mountain untapped");
@@ -199,44 +136,25 @@ public class LoyaltyAbilityDispatchTests
 
         // Alice controls a creature to sacrifice (supplied via the resolver —
         // "you may sacrifice" is a choice, not a target).
-        var sac = new Creature("Sakura-Tribe Elder", "{1}{G}", 1, 1);
-        sac.ChangeOwner(_alice);
-        sac.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(sac);
-        sac.SetZone(ZoneType.Battlefield);
+        var sac = _game.Place(_alice, new Creature("Sakura-Tribe Elder", "{1}{G}", 1, 1));
 
         var grist = GristFactory.Create(
             _alice,
-            zones: _zones,
+            zones: _game.Services.Zones,
             sacrificeResolver: () => new[] { sac },
             destroyTargetResolver: null);
-        grist.ChangeOwner(_alice);
-        grist.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(grist);
-        grist.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, grist);
 
         // Bob controls two creatures; the agent will choose the second to destroy.
-        var decoy = new Creature("Llanowar Elves", "{G}", 1, 1);
-        decoy.ChangeOwner(_bob);
-        decoy.ChangeController(_bob);
-        _bob.Zones.Battlefield.AddCard(decoy);
-        decoy.SetZone(ZoneType.Battlefield);
+        var decoy = _game.Place(_bob, new Creature("Llanowar Elves", "{G}", 1, 1));
 
-        var victim = new Creature("Tarmogoyf", "{1}{G}", 4, 5);
-        victim.ChangeOwner(_bob);
-        victim.ChangeController(_bob);
-        _bob.Zones.Battlefield.AddCard(victim);
-        victim.SetZone(ZoneType.Battlefield);
+        var victim = _game.Place(_bob, new Creature("Tarmogoyf", "{1}{G}", 4, 5));
 
         var alice = new LoyaltyActivatingAgent(grist, loyaltyChange: -2)
         { TargetChoice = victim };
-        var driver = NewDriver(alice, new PassAgent());
         // CR 603.12 — the destroy is a reflexive trigger, queued on the game's
-        // trigger manager (GameDriver registers it; a bare TurnDriver does not).
-        using var registry = TriggerManagerRegistry.PushScope();
-        TriggerManagerRegistry.Set(_triggers);
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        // trigger manager.
+        await RunTurnAsync(alice, new PassAgent());
 
         grist.Loyalty.Should().Be(1, "−2 lowers loyalty 3 -> 1");
         _alice.Zones.Graveyard.GetCards().Should().Contain(sac, "the chosen creature was sacrificed");
@@ -249,35 +167,19 @@ public class LoyaltyAbilityDispatchTests
     {
         SeedLibrary(_alice, 5);
         // Bob's library: two cards on top so "third from the top" is observable.
-        var libTop = NamedCardFactory.Create("Mountain", _bob);
-        var libSecond = NamedCardFactory.Create("Mountain", _bob);
-        _bob.Zones.Library.AddCard(libTop); libTop.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(libSecond); libSecond.SetZone(ZoneType.Library);
+        var libTop = _game.Place(_bob, "Mountain", ZoneType.Library);
+        var libSecond = _game.Place(_bob, "Mountain", ZoneType.Library);
 
-        var teferi = TeferiHeroOfDominariaFactory.Create(_alice, _triggers);
-        teferi.ChangeOwner(_alice);
-        teferi.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(teferi);
-        teferi.SetZone(ZoneType.Battlefield);
+        var teferi = (Planeswalker)_game.Place(_alice, "Teferi, Hero of Dominaria");
 
         // Bob controls two nonland permanents; the agent chooses the SECOND.
-        var decoy = new Creature("Llanowar Elves", "{G}", 1, 1);
-        decoy.ChangeOwner(_bob);
-        decoy.ChangeController(_bob);
-        _bob.Zones.Battlefield.AddCard(decoy);
-        decoy.SetZone(ZoneType.Battlefield);
+        var decoy = _game.Place(_bob, new Creature("Llanowar Elves", "{G}", 1, 1));
 
-        var victim = new Creature("Tarmogoyf", "{1}{G}", 4, 5);
-        victim.ChangeOwner(_bob);
-        victim.ChangeController(_bob);
-        _bob.Zones.Battlefield.AddCard(victim);
-        victim.SetZone(ZoneType.Battlefield);
+        var victim = _game.Place(_bob, new Creature("Tarmogoyf", "{1}{G}", 4, 5));
 
         var alice = new LoyaltyActivatingAgent(teferi, loyaltyChange: -3)
         { TargetChoice = victim };
-        var driver = NewDriver(alice, new PassAgent());
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync(alice, new PassAgent());
 
         teferi.Loyalty.Should().Be(1, "−3 lowers loyalty 4 -> 1");
         _bob.Zones.Battlefield.GetCards().Should().Contain(decoy, "the non-chosen permanent survived");
@@ -296,38 +198,23 @@ public class LoyaltyAbilityDispatchTests
         SeedLibrary(_alice, 5);
         SeedLibrary(_bob, 5);
 
-        var teferi = TeferiHeroOfDominariaFactory.Create(_alice, _triggers);
-        teferi.ChangeOwner(_alice);
-        teferi.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(teferi);
-        teferi.SetZone(ZoneType.Battlefield);
+        var teferi = (Planeswalker)_game.Place(_alice, "Teferi, Hero of Dominaria");
 
         // Three lands; the agent chooses two of them. They are re-tapped just
         // before activation (the untap step would otherwise have untapped them)
         // so the next-end-step untap of the CHOSEN lands is observable.
-        var land1 = (Land)NamedCardFactory.Create("Island", _alice);
-        land1.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(land1);
-        land1.SetZone(ZoneType.Battlefield);
+        var land1 = (Land)_game.Place(_alice, "Island");
 
-        var land2 = (Land)NamedCardFactory.Create("Plains", _alice);
-        land2.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(land2);
-        land2.SetZone(ZoneType.Battlefield);
+        var land2 = (Land)_game.Place(_alice, "Plains");
 
-        var land3 = (Land)NamedCardFactory.Create("Swamp", _alice);
-        land3.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(land3);
-        land3.SetZone(ZoneType.Battlefield);
+        var land3 = (Land)_game.Place(_alice, "Swamp");
 
         var alice = new LoyaltyActivatingAgent(teferi, loyaltyChange: +1)
         {
             TargetChoices = new object[] { land1, land2 },
             BeforeActivation = () => { land1.Tap(); land2.Tap(); land3.Tap(); },
         };
-        var driver = NewDriver(alice, new PassAgent());
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync(alice, new PassAgent());
 
         teferi.Loyalty.Should().Be(5, "+1 raises loyalty 4 -> 5");
         teferi.Abilities.OfType<DelayedTriggeredAbility>().Should()
@@ -348,21 +235,15 @@ public class LoyaltyAbilityDispatchTests
         SeedLibrary(_alice, 5);
         SeedLibrary(_bob, 5);
 
-        var teferi = TeferiHeroOfDominariaFactory.Create(_alice, _triggers);
-        teferi.ChangeOwner(_alice);
-        teferi.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(teferi);
-        teferi.SetZone(ZoneType.Battlefield);
+        var teferi = (Planeswalker)_game.Place(_alice, "Teferi, Hero of Dominaria");
 
         // A land that exists only AFTER the +1 — it is added to the battlefield
         // (tapped) by a side-effect that runs once the +1 ability has resolved.
-        var lateLand = (Land)NamedCardFactory.Create("Island", _alice);
+        var lateLand = (Land)_game.Game.CreateCard(_alice, "Island");
         lateLand.ChangeController(_alice);
 
         var alice = new EndStepChoosesLateLandAgent(teferi, lateLand, _alice);
-        var driver = NewDriver(alice, new PassAgent());
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync(alice, new PassAgent());
 
         teferi.Loyalty.Should().Be(5, "+1 raises loyalty 4 -> 5");
         lateLand.Zone.Should().Be(ZoneType.Battlefield,
@@ -475,7 +356,6 @@ public class LoyaltyAbilityDispatchTests
             {
                 _landDropped = true;
                 _controller.Zones.Battlefield.AddCard(_lateLand);
-                _lateLand.SetZone(ZoneType.Battlefield);
                 _lateLand.Tap();
             }
 

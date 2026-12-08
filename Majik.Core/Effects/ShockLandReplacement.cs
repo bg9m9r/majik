@@ -70,9 +70,21 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         // No context to prompt on — decline the optional payment (CR 614.1c:
-        // "if you don't [pay], it enters tapped"). Never auto-pay sync.
+        // "if you don't [pay], it enters tapped"). Never auto-pay sync. The
+        // skipped choice is reported (#4142, #4710), as the other "or it enters
+        // tapped" lands report it.
+        if ((intent.Controller ?? _land.Owner) is { } controller)
+            Majik.Core.Services.ZoneServiceRegistry.Get(controller)?.ReportChoiceSkipped(_land, this);
         return intent with { EntersTapped = true };
     }
+
+    /// <summary>What <see cref="Replace"/> would do, without reporting.</summary>
+    public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
+
+    /// <summary>#4710 — not asked: "if you don't, it enters tapped" (CR 614.1c).</summary>
+    public ZoneMoveIntent? IfNotAsked(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
 
     /// <summary>
     /// PLAN 08 — async path (<see cref="ReplacementBus.ApplyAsync{TIntent}"/>).
@@ -132,8 +144,8 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
 
     /// <summary>
     /// CR 118.8 — apply the controller's pay/decline decision. On YES debit 2
-    /// life via <see cref="Player.LoseLife"/> (so SBA / combat listeners
-    /// observe it) and enter untapped; on NO enter tapped, no payment.
+    /// life (<see cref="Primitives.Fx.PayLife"/>)
+    /// and enter untapped; on NO enter tapped, no payment.
     /// </summary>
     private static ZoneMoveIntent ApplyDecision(
         ZoneMoveIntent intent, Player controller, bool wantsToPay)
@@ -143,17 +155,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
             return intent with { EntersTapped = true };
         }
 
-        controller.LoseLife(2);
-
-        // CR 118.8 — the 2 life is paid as a cost for the land to enter
-        // untapped. Publish a LifePaidEvent (life-payment provenance, distinct
-        // from a LifeChangedEvent decrease) so a "whenever a player pays life …"
-        // payoff fires. The bus is looked up best-effort via EventBusRegistry
-        // (this replacement has no IEventBus in scope) — no publish if none is
-        // registered (direct-construction unit tests), mirroring the
-        // Fx.DiscardCard / Fx.Sacrifice best-effort posture.
-        EventBusRegistry.Get(controller)?.Publish(
-            new LifePaidEvent(controller, 2, wasCost: true));
+        Majik.Core.Primitives.Fx.PayLife(controller, 2);
 
         // Paying only avoids this land's own "enters tapped": an effect that
         // puts it onto the battlefield tapped, or another replacement, stands.

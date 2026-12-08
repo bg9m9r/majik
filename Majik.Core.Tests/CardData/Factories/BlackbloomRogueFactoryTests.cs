@@ -140,12 +140,8 @@ public class BlackbloomRogueFactoryTests
         var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 8); // exactly 8
 
-        // #4729: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(4729, () =>
-        {
-            c.Power.Should().Be(5, "2 + 3 when an opponent has eight cards in their graveyard");
-            c.Toughness.Should().Be(3, "the bonus is +3/+0 — toughness is unchanged");
-        });
+        c.Power.Should().Be(5, "2 + 3 when an opponent has eight cards in their graveyard");
+        c.Toughness.Should().Be(3, "the bonus is +3/+0 — toughness is unchanged");
     }
 
     [Fact]
@@ -154,12 +150,8 @@ public class BlackbloomRogueFactoryTests
         var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 12);
 
-        // #4729: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(4729, () =>
-        {
-            c.Power.Should().Be(5);
-            c.Toughness.Should().Be(3);
-        });
+        c.Power.Should().Be(5);
+        c.Toughness.Should().Be(3);
     }
 
     [Fact]
@@ -186,20 +178,16 @@ public class BlackbloomRogueFactoryTests
         // Bob's graveyard crosses the threshold → bonus flips on. The cards are
         // added via raw zone ops, so invalidate the layer-system cache
         // explicitly via Clear() — production's CardMovedEvent does this.
-        // #4729: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(4729, () =>
-        {
-            FillGraveyard(_bob, 8);
-            c.ActiveEffects!.Clear();
-            c.Power.Should().Be(5);
+        FillGraveyard(_bob, 8);
+        c.ActiveEffects!.Clear();
+        c.Power.Should().Be(5);
 
-            // Bob's graveyard drops back below the threshold → bonus flips off.
-            var last = _bob.Zones.Graveyard.GetCards().First();
-            _bob.Zones.Graveyard.RemoveCard(last);
-            c.ActiveEffects!.Clear();
-            c.Power.Should().Be(2, "an opponent dropping below eight cards turns the bonus off");
-            c.Toughness.Should().Be(3);
-        });
+        // Bob's graveyard drops back below the threshold → bonus flips off.
+        var last = _bob.Zones.Graveyard.GetCards().First();
+        _bob.Zones.Graveyard.RemoveCard(last);
+        c.ActiveEffects!.Clear();
+        c.Power.Should().Be(2, "an opponent dropping below eight cards turns the bonus off");
+        c.Toughness.Should().Be(3);
     }
 
     [Fact]

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,22 +26,21 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DeathsShadowTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
+    private ZoneService _zones => _game.Services.Zones;
 
     public DeathsShadowTests()
     {
         // Wire the effects service to the bus so its CR-613 memoization cache
         // invalidates on game events (matches the live ContinuousEffectsService bus wiring).
-        _effects = new ContinuousEffectsService(_bus);
-        _zones = new ZoneService(_bus);
     }
 
     private Creature WireShadow(Player owner)
     {
-        var shadow = DeathsShadowFactory.Create(owner);
+        var shadow = (Creature)_game.Game.CreateCard(owner, "Death's Shadow");
         shadow.ActiveEffects = _effects;
         return shadow;
     }
@@ -52,7 +52,7 @@ public class DeathsShadowTests
     [Fact]
     public void DeathsShadow_IsAvatarCreature_AtCostB()
     {
-        var shadow = DeathsShadowFactory.Create(_alice);
+        var shadow = (Creature)_game.Game.CreateCard(_alice, "Death's Shadow");
 
         shadow.Name.Should().Be("Death's Shadow");
         shadow.HasType(CardType.Creature).Should().BeTrue();
@@ -115,10 +115,9 @@ public class DeathsShadowTests
 
         shadow.Power.Should().Be(-7);
 
-        // In production life loss flows through PlayerService, which fires a
-        // LifeChangedEvent that invalidates the memoization cache. This test
-        // pokes Player.LoseLife directly (no service/bus), so publish the
-        // event the production path would emit so the value is re-read.
+        // In a game every life change fires a LifeChangedEvent that invalidates
+        // the memoization cache. This test's player is in no game, so publish
+        // that event so the value is re-read.
         var beforeFirst = _alice.LifeTotal;
         _alice.LoseLife(15); // 20 -> 5
         _bus.Publish(new LifeChangedEvent(_alice, beforeFirst, _alice.LifeTotal));

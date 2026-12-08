@@ -4,6 +4,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -13,12 +14,14 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public sealed class CurrentTypesReadTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void PermanentOnBattlefield_AnswersFromTheLayers()
     {
-        var alice = new Player("Alice");
-        var effects = new ContinuousEffectsService();
-        var land = new Land("Mutavault") { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield, ActiveEffects = effects };
+        var alice = _game.Alice;
+        var effects = _game.Services.Effects;
+        var land = _game.Place(alice, new Land("Mutavault") { Owner = alice, Controller = alice, ActiveEffects = effects });
 
         CurrentTypes.HasType(land, CardType.Creature).Should().BeFalse();
 
@@ -32,12 +35,11 @@ public sealed class CurrentTypesReadTests
     [Fact]
     public void CardOffTheBattlefield_AnswersFromTheCard()
     {
-        var alice = new Player("Alice");
-        var bears = new Creature("Grizzly Bears", "1G", 2, 2, subtypes: new[] { CardSubtype.Bear })
+        var alice = _game.Alice;
+        var bears = _game.Place(alice, new Creature("Grizzly Bears", "1G", 2, 2, subtypes: new[] { CardSubtype.Bear })
         {
             Owner = alice,
-            Zone = ZoneType.Graveyard,
-        };
+        }, ZoneType.Graveyard);
 
         CurrentTypes.HasType(bears, CardType.Creature).Should().BeTrue();
         CurrentTypes.HasType(bears, CardType.Land).Should().BeFalse();

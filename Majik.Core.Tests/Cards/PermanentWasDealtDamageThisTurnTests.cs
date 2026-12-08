@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -20,20 +21,21 @@ namespace Majik.Core.Tests.Cards;
 [Trait("Rules", "120.3")]
 public class PermanentWasDealtDamageThisTurnTests
 {
-    private static Creature Bear(Player owner, int power = 2, int toughness = 2)
+    private readonly TestGame _game = new();
+
+    private Creature Bear(Player owner, int power = 2, int toughness = 2)
     {
         var c = new Creature("Grizzly Bears", "{1}{G}", power, toughness);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
     [Fact]
     public void Creature_TakeDamage_StampsFlag()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = Bear(alice);
 
         bear.WasDealtDamageThisTurn.Should().BeFalse("no damage yet");
@@ -47,7 +49,7 @@ public class PermanentWasDealtDamageThisTurnTests
     [Fact]
     public void Creature_ZeroDamage_DoesNotStampFlag()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = Bear(alice);
 
         bear.TakeDamage(0);
@@ -60,7 +62,7 @@ public class PermanentWasDealtDamageThisTurnTests
     {
         // CR 120.3 — "was dealt damage this turn" is distinct from currently-
         // marked damage: removing the marked damage does NOT un-set the flag.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = Bear(alice);
 
         bear.TakeDamage(2);
@@ -73,7 +75,7 @@ public class PermanentWasDealtDamageThisTurnTests
     [Fact]
     public void Fx_DealDamageAny_ToCreature_StampsFlag()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = Bear(alice);
 
         Fx.DealDamageAny(bear, 1);
@@ -87,12 +89,11 @@ public class PermanentWasDealtDamageThisTurnTests
         // CR 120.3 / CR 306.7 — a planeswalker dealt damage (loyalty removal)
         // "was dealt damage this turn"; the flag is stamped at the damage seam,
         // not in RemoveLoyalty (which is shared with loyalty-ability costs).
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var pw = new Planeswalker("Test Walker", "{4}", 5);
         pw.SetOwner(alice);
         pw.SetController(alice);
-        pw.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(pw);
+        _game.Place(alice, pw);
 
         Fx.DealDamageAny(pw, 2);
 
@@ -105,9 +106,9 @@ public class PermanentWasDealtDamageThisTurnTests
     {
         // RemoveLoyalty is also a loyalty-ability cost (NOT damage) — paying it
         // must NOT set the damage flag (CR 606.5 vs CR 120.3).
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var pw = new Planeswalker("Test Walker", "{4}", 5);
-        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(alice, pw);
 
         pw.RemoveLoyalty(1); // simulate a -1 loyalty ability cost
 
@@ -121,14 +122,14 @@ public class PermanentWasDealtDamageThisTurnTests
         // CR 702.90b — wither redirects the FORM to -1/-1 counters, but the
         // creature was still dealt damage this turn (CR 120.3). Goes through
         // Fx.Fight (noncombat) so the wither counter branch is exercised.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var wither = new Creature("Wither Source", "{R}", 2, 2);
         wither.AddAbility(new Majik.Core.Abilities.KeywordAbility("Wither"));
         wither.SetOwner(alice);
         wither.SetController(alice);
-        wither.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, wither);
 
         var victim = Bear(bob, 0, 4);
 
@@ -145,7 +146,7 @@ public class PermanentWasDealtDamageThisTurnTests
     [Fact]
     public void ClearWasDealtDamageThisTurn_ResetsFlag()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = Bear(alice);
 
         bear.TakeDamage(1);

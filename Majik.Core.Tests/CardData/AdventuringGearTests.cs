@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,12 +33,13 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "C")]
 public class AdventuringGearTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void AdventuringGear_Identity()
     {
-        var c = AdventuringGearFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Adventuring Gear");
 
         c.Name.Should().Be("Adventuring Gear");
         c.HasType(CardType.Artifact).Should().BeTrue();
@@ -51,7 +53,7 @@ public class AdventuringGearTests
     [Fact]
     public void AdventuringGear_EquipAbility_HasGenericOneCost()
     {
-        var c = AdventuringGearFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Adventuring Gear");
 
         var ability = c.Abilities.OfType<EquipActivatedAbility>().Single();
 
@@ -61,17 +63,17 @@ public class AdventuringGearTests
     [Fact]
     public void AdventuringGear_Landfall_PumpsEquippedCreature_Plus2Plus2()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
+        _game.Place(_alice, bear);
 
-        var gear = AdventuringGearFactory.Create(_alice);
-        gear.Zone = ZoneType.Battlefield;
+        var gear = (Artifact)_game.Game.CreateCard(_alice, "Adventuring Gear");
+        _game.Place(_alice, gear);
         gear.AttachTo(bear);
 
         // Resolve the landfall ability's effect directly (CR 603.6a — no
@@ -90,17 +92,17 @@ public class AdventuringGearTests
     [Fact]
     public void AdventuringGear_LandfallPump_ExpiresAtEndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
+        _game.Place(_alice, bear);
 
-        var gear = AdventuringGearFactory.Create(_alice);
-        gear.Zone = ZoneType.Battlefield;
+        var gear = (Artifact)_game.Game.CreateCard(_alice, "Adventuring Gear");
+        _game.Place(_alice, gear);
         gear.AttachTo(bear);
 
         var landfall = gear.Abilities.OfType<TriggeredAbility>().Single();
@@ -121,8 +123,8 @@ public class AdventuringGearTests
     [Fact]
     public void AdventuringGear_Landfall_Unattached_IsNoOp()
     {
-        var gear = AdventuringGearFactory.Create(_alice);
-        gear.Zone = ZoneType.Battlefield;
+        var gear = (Artifact)_game.Game.CreateCard(_alice, "Adventuring Gear");
+        _game.Place(_alice, gear);
         // intentionally not equipped — no equipped creature to pump.
 
         var landfall = gear.Abilities.OfType<TriggeredAbility>().Single();

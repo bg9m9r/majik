@@ -248,6 +248,11 @@ public static class SpellTemplateBindHelper
 
     private readonly record struct TemplateTextKey(ISpellTemplate Template, string Text);
 
+    /// <summary>The texts with a kept result (#4857 guard).</summary>
+    internal static IEnumerable<string> KeptTexts => ExtractCache.Keys.Select(k => k.Text);
+
+    internal static void ForgetForTests() => ExtractCache.Clear();
+
     /// <summary>
     /// Memoized <see cref="ISpellTemplate.TryExtractParams(string)"/> — same
     /// contract, same result, computed once per (template, text) pair. Used
@@ -262,6 +267,15 @@ public static class SpellTemplateBindHelper
 
         var key = new TemplateTextKey(template, text);
         if (ExtractCache.TryGetValue(key, out var hit)) return hit;
+
+        // #4857 — a removal candidate of the whole-text check is no card's
+        // text: what is read for it is kept for that check only.
+        if (SpellTemplateCoverage.Probing is { } probe)
+        {
+            if (!probe.Extracted.TryGetValue((template, text), out var tried))
+                probe.Extracted[(template, text)] = tried = template.TryExtractParams(text);
+            return tried;
+        }
 
         var @params = template.TryExtractParams(text);
         if (ExtractCache.Count < ExtractCacheCapacity)

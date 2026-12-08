@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -154,7 +155,7 @@ public static class AuthorityOfTheConsulsFactory
             // CR 119.3 — direct life gain routed through Player.GainLife so
             // lifegain observers (Ajani's Pridemate / Heliod) see it. Resolve
             // the controller live in case Authority changed hands.
-            () => (card.Controller ?? owner).GainLife(LifeGainAmount));
+            () => Fx.GainLife(card.Controller ?? owner, LifeGainAmount));
 
         var trigger = new TriggeredAbility(
             source: card,

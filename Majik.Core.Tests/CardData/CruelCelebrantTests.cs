@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,13 +36,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CruelCelebrantTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CruelCelebrant_Identity()
     {
-        var c = CruelCelebrantFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Cruel Celebrant");
 
         c.Name.Should().Be("Cruel Celebrant");
         c.ManaCost.Should().Be("{W}{B}");
@@ -68,10 +70,9 @@ public class CruelCelebrantTests
     [Fact]
     public void CruelCelebrant_OwnCreatureDies_DrainsAndGains()
     {
-        var celebrant = CruelCelebrantFactory.Create(_alice);
+        var celebrant = (Creature)_game.Game.CreateCard(_alice, "Cruel Celebrant");
 
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         // Alice's own creature dies (CR 700.4 — Battlefield → Graveyard).
         var aliceBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -97,11 +98,10 @@ public class CruelCelebrantTests
     [Fact]
     public void CruelCelebrant_DrainsEachOpponent_OnProdBuild()
     {
-        var built = NamedCardFactory.Create("Cruel Celebrant", _alice);
+        var built = _game.Game.CreateCard(_alice, "Cruel Celebrant");
         var celebrant = (Creature)built;
 
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         var aliceBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         aliceBear.SetOwner(_alice);
@@ -125,10 +125,9 @@ public class CruelCelebrantTests
         // is put into a graveyard" but the printed text bundles them
         // together for trigger purposes. The condition fires on a
         // controlled planeswalker moving Battlefield → Graveyard.
-        var celebrant = CruelCelebrantFactory.Create(_alice);
+        var celebrant = (Creature)_game.Game.CreateCard(_alice, "Cruel Celebrant");
 
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         var pw = new Planeswalker("Liliana of the Veil", "{1}{B}{B}",
             startingLoyalty: 3, subtypes: new[] { CardSubtype.Liliana });
@@ -150,10 +149,9 @@ public class CruelCelebrantTests
     [Fact]
     public void CruelCelebrant_OpponentCreatureDies_DoesNotFire()
     {
-        var celebrant = CruelCelebrantFactory.Create(_alice);
+        var celebrant = (Creature)_game.Game.CreateCard(_alice, "Cruel Celebrant");
 
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         // Bob's creature dies — NOT controlled by Alice.
         var bobsBear = new Creature("Runeclaw Bear", "{1}{G}", 2, 2);
@@ -170,10 +168,9 @@ public class CruelCelebrantTests
     [Fact]
     public void CruelCelebrant_NonCreatureNonPlaneswalkerDies_DoesNotFire()
     {
-        var celebrant = CruelCelebrantFactory.Create(_alice);
+        var celebrant = (Creature)_game.Game.CreateCard(_alice, "Cruel Celebrant");
 
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         // An artifact moving Battlefield → Graveyard — not creature, not
         // planeswalker, so the trigger predicate must reject it.
@@ -191,10 +188,9 @@ public class CruelCelebrantTests
     [Fact]
     public void CruelCelebrant_NonGraveyardDestination_DoesNotFire()
     {
-        var celebrant = CruelCelebrantFactory.Create(_alice);
+        var celebrant = (Creature)_game.Game.CreateCard(_alice, "Cruel Celebrant");
 
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
@@ -215,10 +211,9 @@ public class CruelCelebrantTests
         // No live GameContext → no opponents to read. The opponent-drain side
         // silently no-ops but the controller's lifegain still fires (Celebrant's
         // lifegain side is unconditional).
-        var celebrant = CruelCelebrantFactory.Create(_alice);
+        var celebrant = (Creature)_game.Game.CreateCard(_alice, "Cruel Celebrant");
 
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         var aliceBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         aliceBear.SetOwner(_alice);
@@ -235,7 +230,7 @@ public class CruelCelebrantTests
         _bob.LifeTotal.Should().Be(20, "no live game ⇒ opponent-drain silently no-ops");
     }
 
-    private static void ResolveWithGame(
+    private void ResolveWithGame(
         TriggeredAbility trigger, Player controller, params Player[] players)
     {
         var game = new GameContext(
@@ -244,7 +239,7 @@ public class CruelCelebrantTests
             activePlayer: controller,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(new EventBus()));
+            stack: _game.Services.Stack);
 
         trigger.ResolveAsync(agent: null, game: game).AsTask().GetAwaiter().GetResult();
     }

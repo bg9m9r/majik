@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Costs;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -76,25 +77,16 @@ public class AdantoVanguardFactoryTests
     public void AdantoVanguard_WhileAttacking_Gets3_1()
     {
         var svc = _game.Services.Effects;
-        var combat = new CombatManager();
         var c = (Creature)_game.Game.CreateCard(_alice, "Adanto Vanguard");
         _game.Place(_alice, c);
-        c.ClearSummoningSickness(); // CR 302.6 — eligible to attack.
 
-        // Declare the Vanguard as an attacker against Bob.
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(c, targetPlayer: _bob),
-        });
+        // What the game's combat records as the Vanguard is declared (CR 508.1).
+        CombatMembershipRegistryProvider.Current.RecordAttacker(c);
+        _game.Services.EventBus.Publish(new CreatureAttacksEvent(c, _bob));
 
-        // #4729: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(4729, () =>
-        {
-            var chars = svc.Compute(c);
-            chars.Power.Should().Be(3, "attacking it gets +2/+0");
-            chars.Toughness.Should().Be(1);
-        });
+        var chars = svc.Compute(c);
+        chars.Power.Should().Be(3, "attacking it gets +2/+0");
+        chars.Toughness.Should().Be(1);
     }
 
     [Fact]

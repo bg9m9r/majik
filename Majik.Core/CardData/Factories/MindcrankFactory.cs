@@ -82,47 +82,26 @@ public static class MindcrankFactory
         //   "Whenever an opponent loses life, that player puts that many
         //    cards from the top of their library into their graveyard."
         //
-        // Predicate gates on:
-        //   - LifeChangedEvent.Player is NOT Mindcrank's controller
-        //     (i.e. an opponent in a 1v1 game; the engine's two-player
-        //     scope makes "an opponent" equivalent to "not the controller").
-        //   - NewLife < PreviousLife (strictly negative delta — life loss,
-        //     not life gain).
-        //
-        // Resolution reads the triggering event's Player + delta off a
-        // closure-captured slot that the predicate stamps at trigger
-        // evaluation time. The slot is overwritten on each evaluation —
-        // for the engine's one-trigger-per-life-loss model this is
-        // sufficient (each life-loss event triggers + resolves before
-        // the next one fires).
+        // "That player" and "that many" are the firing's own
+        // TriggeringPlayer and TriggeringAmount.
         // ----------------------------------------------------------------
-        Player? lastTriggeredOpponent = null;
-        int lastTriggeredAmount = 0;
+        TriggeredAbility? trigger = null;
 
         var millEffect = new Effect(
             $"{CardName}: opponent mills cards equal to life lost (CR 701.13)",
             () =>
             {
-                var opponent = lastTriggeredOpponent;
-                var amount = lastTriggeredAmount;
+                var opponent = trigger?.TriggeringPlayer;
+                var amount = trigger?.TriggeringAmount ?? 0;
                 if (opponent == null || amount <= 0) return;
                 MillAction.Apply(opponent, amount);
             });
 
-        var trigger = new TriggeredAbility(
+        trigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-            {
-                // Opponent = not the (live) controller of Mindcrank.
-                var ctrl = card.Controller ?? owner;
-                if (ReferenceEquals(e.Player, ctrl)) return false;
-                if (e.NewLife >= e.PreviousLife) return false; // not a loss
-
-                lastTriggeredOpponent = e.Player;
-                lastTriggeredAmount = e.PreviousLife - e.NewLife;
-                return true;
-            }),
+            // Opponent = not the (live) controller of Mindcrank.
+            condition: Triggers.OnLifeLost(p => !ReferenceEquals(p, card.Controller ?? owner)),
             effects: new IEffect[] { millEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

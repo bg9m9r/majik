@@ -11,6 +11,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,15 +32,15 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ContainmentPriestTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly ReplacementBus _replacements = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Effects.ReplacementBus _replacements => _game.Services.Replacements;
 
     public ContainmentPriestTests()
     {
-        _zones = new ZoneService(_bus);
         CastingRestrictions.Clear();
     }
 
@@ -55,7 +56,7 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_HasCorrectIdentity_AndPT_AndSubtypes()
     {
-        var priest = ContainmentPriestFactory.Create(_alice);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Containment Priest");
 
         priest.Name.Should().Be("Containment Priest");
         priest.ManaCost.Should().Be("{1}{W}");
@@ -71,7 +72,7 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_HasFlashKeyword()
     {
-        var priest = ContainmentPriestFactory.Create(_alice);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Containment Priest");
 
         priest.Abilities
             .OfType<KeywordAbility>()
@@ -99,11 +100,10 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_WithReplacementBus_RegistrationActiveWhenOnBattlefield()
     {
-        var priest = ContainmentPriestFactory.Create(_alice, _replacements, _bus);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Containment Priest");
 
         // Move onto the battlefield so the lifecycle picks it up.
-        _alice.Zones.Library.AddCard(priest);
-        priest.SetZone(ZoneType.Library);
+        _game.Place(_alice, priest, ZoneType.Library);
         _zones.MoveCard(priest, ZoneType.Library, ZoneType.Battlefield);
 
         // The replacement must now intercept a non-cast, non-token
@@ -125,9 +125,8 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_DoesNotExile_CastCreatures()
     {
-        var priest = ContainmentPriestFactory.Create(_alice, _replacements, _bus);
-        _alice.Zones.Library.AddCard(priest);
-        priest.SetZone(ZoneType.Library);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Containment Priest");
+        _game.Place(_alice, priest, ZoneType.Library);
         _zones.MoveCard(priest, ZoneType.Library, ZoneType.Battlefield);
 
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
@@ -147,9 +146,8 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_DoesNotExile_Tokens()
     {
-        var priest = ContainmentPriestFactory.Create(_alice, _replacements, _bus);
-        _alice.Zones.Library.AddCard(priest);
-        priest.SetZone(ZoneType.Library);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Containment Priest");
+        _game.Place(_alice, priest, ZoneType.Library);
         _zones.MoveCard(priest, ZoneType.Library, ZoneType.Battlefield);
 
         var tokenCreature = new Creature("Rhino Warrior", "{0}", 4, 4);
@@ -170,9 +168,8 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_DoesNotExile_NonCreatures()
     {
-        var priest = ContainmentPriestFactory.Create(_alice, _replacements, _bus);
-        _alice.Zones.Library.AddCard(priest);
-        priest.SetZone(ZoneType.Library);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Containment Priest");
+        _game.Place(_alice, priest, ZoneType.Library);
         _zones.MoveCard(priest, ZoneType.Library, ZoneType.Battlefield);
 
         var artifact = new Artifact("Mox Opal", "{0}");
@@ -191,9 +188,8 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_LeavingBattlefield_UnregistersReplacement()
     {
-        var priest = ContainmentPriestFactory.Create(_alice, _replacements, _bus);
-        _alice.Zones.Library.AddCard(priest);
-        priest.SetZone(ZoneType.Library);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Containment Priest");
+        _game.Place(_alice, priest, ZoneType.Library);
         _zones.MoveCard(priest, ZoneType.Library, ZoneType.Battlefield);
 
         // Verify it fires while on the battlefield.
@@ -214,6 +210,7 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void ContainmentPriest_SingleArgPath_DoesNotRegisterReplacement()
     {
+        // The premise is the single-argument factory, which wires no services.
         var priest = ContainmentPriestFactory.Create(_alice);
 
         // Single-arg path — no replacement bus, so no registration.
@@ -221,7 +218,7 @@ public class ContainmentPriestTests : IDisposable
         var intent = new ZoneMoveIntent(goyf, ZoneType.Graveyard, ZoneType.Battlefield, WasCast: false);
 
         // An empty bus should pass through unchanged.
-        var emptyBus = new ReplacementBus();
+        var emptyBus = _game.Services.Replacements;
         emptyBus.Apply(intent)!.ToZone.Should().Be(ZoneType.Battlefield,
             "No replacement is registered on the single-arg path");
     }
@@ -233,7 +230,7 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void MeddlingMage_HasCorrectIdentity_AndPT_AndSubtypes()
     {
-        var mage = MeddlingMageFactory.Create(_alice);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Meddling Mage");
 
         mage.Name.Should().Be("Meddling Mage");
         mage.ManaCost.Should().Be("{W}{U}");
@@ -264,14 +261,9 @@ public class ContainmentPriestTests : IDisposable
     // =========================================================================
 
     [Fact]
-    public void MeddlingMage_WithChosenName_BlocksCastOfNamedCard()
+    public async Task MeddlingMage_WithChosenName_BlocksCastOfNamedCard()
     {
-        var mage = MeddlingMageFactory.Create(_alice, "Lightning Bolt", _bus);
-
-        // Move onto the battlefield so the lifecycle registers the block.
-        _alice.Zones.Library.AddCard(mage);
-        mage.SetZone(ZoneType.Library);
-        _zones.MoveCard(mage, ZoneType.Library, ZoneType.Battlefield);
+        var mage = await CastMeddlingMage("Lightning Bolt");
 
         // Bob tries to cast Lightning Bolt — rejected.
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
@@ -283,12 +275,9 @@ public class ContainmentPriestTests : IDisposable
     }
 
     [Fact]
-    public void MeddlingMage_WithChosenName_DoesNotBlockOtherCards()
+    public async Task MeddlingMage_WithChosenName_DoesNotBlockOtherCards()
     {
-        var mage = MeddlingMageFactory.Create(_alice, "Lightning Bolt", _bus);
-        _alice.Zones.Library.AddCard(mage);
-        mage.SetZone(ZoneType.Library);
-        _zones.MoveCard(mage, ZoneType.Library, ZoneType.Battlefield);
+        var mage = await CastMeddlingMage("Lightning Bolt");
 
         // Bob tries to cast Path to Exile — different name, should be fine.
         var path = new Instant("Path to Exile", "{W}") { Owner = _bob };
@@ -300,13 +289,10 @@ public class ContainmentPriestTests : IDisposable
     }
 
     [Fact]
-    public void MeddlingMage_WithEmptyChosenName_NoRestriction()
+    public async Task MeddlingMage_WithEmptyChosenName_NoRestriction()
     {
         // Single-arg or empty-string path — no restriction at all.
-        var mage = MeddlingMageFactory.Create(_alice, string.Empty, _bus);
-        _alice.Zones.Library.AddCard(mage);
-        mage.SetZone(ZoneType.Library);
-        _zones.MoveCard(mage, ZoneType.Library, ZoneType.Battlefield);
+        var mage = await CastMeddlingMage(string.Empty);
 
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
         var action = new CastSpellAction(bolt, _bob, sorcerySpeedAvailable: true);
@@ -317,12 +303,9 @@ public class ContainmentPriestTests : IDisposable
     }
 
     [Fact]
-    public void MeddlingMage_LeavingBattlefield_RemovesRestriction()
+    public async Task MeddlingMage_LeavingBattlefield_RemovesRestriction()
     {
-        var mage = MeddlingMageFactory.Create(_alice, "Lightning Bolt", _bus);
-        _alice.Zones.Library.AddCard(mage);
-        mage.SetZone(ZoneType.Library);
-        _zones.MoveCard(mage, ZoneType.Library, ZoneType.Battlefield);
+        var mage = await CastMeddlingMage("Lightning Bolt");
 
         // Block is in effect.
         CastingRestrictions.IsCardNameBlocked("Lightning Bolt").Should().BeTrue();
@@ -342,6 +325,7 @@ public class ContainmentPriestTests : IDisposable
     [Fact]
     public void MeddlingMage_SingleArgPath_NoBlock()
     {
+        // The premise is the single-argument factory, which wires no services.
         var mage = MeddlingMageFactory.Create(_alice);
 
         // Single-arg path defaults to empty name — nothing blocked.
@@ -349,16 +333,23 @@ public class ContainmentPriestTests : IDisposable
     }
 
     [Fact]
-    public void MeddlingMage_NameMatchIsCaseInsensitive()
+    public async Task MeddlingMage_NameMatchIsCaseInsensitive()
     {
         // Card names use the normalised Scryfall casing but comparison
         // should be ordinal-case-insensitive for safety.
-        var mage = MeddlingMageFactory.Create(_alice, "lightning bolt", _bus);
-        _alice.Zones.Library.AddCard(mage);
-        mage.SetZone(ZoneType.Library);
-        _zones.MoveCard(mage, ZoneType.Library, ZoneType.Battlefield);
+        var mage = await CastMeddlingMage("lightning bolt");
 
         CastingRestrictions.IsCardNameBlocked("Lightning Bolt").Should().BeTrue();
         CastingRestrictions.IsCardNameBlocked("LIGHTNING BOLT").Should().BeTrue();
+    }
+
+    /// <summary>Meddling Mage resolves: its name is chosen as it enters (CR 614.12).</summary>
+    private async Task<Creature> CastMeddlingMage(string name)
+    {
+        _game.Script(_alice).QueueCardName(name);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Meddling Mage");
+        _game.PushSpell(_alice, mage);
+        await _game.ResolveAsync();
+        return mage;
     }
 }

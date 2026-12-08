@@ -164,7 +164,7 @@ public static class AsylumVisitorFactory
                 // (replacement-aware; marks empty-library draw for SBA).
                 Fx.DrawCards(controller, 1);
                 // CR 119.3 — "you lose 1 life" (life loss, not damage).
-                controller.LoseLife(LifeLoss);
+                Fx.LoseLife(controller, LifeLoss);
             });
 
         var upkeepTrigger = new TriggeredAbility(

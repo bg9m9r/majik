@@ -17,9 +17,8 @@ Agna Qel'a	2	Mana	present	mana ability	{T}: Add {U}.
 Agna Qel'a	3	Activated	present	activated: resolved and changed the game	{2}{U}, {T}: Draw a card, then discard a card.
 Ajani, Nacatl Pariah	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 All Is Dust	1	SpellText	judged by the cast	spell text: judged by the cast	Each player sacrifices all permanents they control that are one or more colors.
-Allosaurus Rider	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile two green cards from your hand rather than pay this spell's mana cost.
+Allosaurus Rider	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile two green cards from your hand rather than pay this spell's mana cost.
 Allosaurus Rider	2	Static	present	applied (23/23)	Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control.
-Ancient Stirrings	1	SpellText	judged by the cast	spell text: judged by the cast	Look at the top five cards of your library. You may reveal a colorless card from among them and put it into your hand. Then put the rest on the bottom of your library in any order.
 Anger of the Gods	1	SpellText	judged by the cast	spell text: judged by the cast	Anger of the Gods deals 3 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.
 Arcbound Ravager	1	Activated	present	activated: resolved and changed the game	Sacrifice an artifact: Put a +1/+1 counter on this creature.
 Arcbound Ravager	2	Keyword:Modular	present	keyword enforced by keyword trigger	Modular 1
@@ -48,14 +47,9 @@ Badgermole Cub	1	Triggered	present	triggered ability	When this creature enters, 
 Badgermole Cub	2	Triggered	present	triggered ability	Whenever you tap a creature for mana, add an additional {G}.
 Barbarian Ring	1	Mana	present	mana ability	{T}: Add {R}. This land deals 1 damage to you.
 Barbarian Ring	2	Activated	cannot tell	activated: not offered, even with mana for its cost in Alice's pool	Threshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.
-Basking Broodscale	1	Keyword:Devoid	present	colourless	Devoid
-Basking Broodscale	2	Activated	present	activated: resolved and changed the game	{1}{G}: Adapt 1.
-Basking Broodscale	3	Triggered	present	triggered ability	Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
 Birthing Ritual	1	Triggered	present	triggered ability	At the beginning of your end step, if you control a creature, look at the top seven cards of your library. Then you may sacrifice a creature. If you do, you may put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value. Put the rest on the bottom of your library in a random order.
 Bitter Triumph	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, discard a card or pay 3 life.
 Bitter Triumph	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy target creature or planeswalker.
-Blade of the Bloodchief	1	Triggered	present	triggered ability	Whenever a creature dies, put a +1/+1 counter on equipped creature. If equipped creature is a Vampire, put two +1/+1 counters on it instead.
-Blade of the Bloodchief	2	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}
 Blood Crypt	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Blood Moon	1	Static	present	static ability or continuous effect	Nonbasic lands are Mountains.
 Bloodstained Mire	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
@@ -96,8 +90,6 @@ Chalice of the Void	2	Triggered	present	triggered ability	Whenever a player cast
 Chancellor of the Tangle	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	You may reveal this card from your opening hand. If you do, at the beginning of your first main phase of the game, add {G}.
 Chancellor of the Tangle	2	Keyword:Reach	present	on the creature in play	Reach, vigilance
 Chancellor of the Tangle	2	Keyword:Vigilance	present	on the creature in play	Reach, vigilance
-Chromatic Star	1	Mana	present	mana ability	{1}, {T}, Sacrifice this artifact: Add one mana of any color.
-Chromatic Star	2	Triggered	present	triggered ability	When this artifact is put into a graveyard from the battlefield, draw a card.
 Claws of Gix	1	Activated	present	activated: resolved and changed the game	{1}, Sacrifice a permanent: You gain 1 life.
 Cling to Dust	1	SpellText	judged by the cast	spell text: judged by the cast	Exile target card from a graveyard. If it was a creature card, you gain 3 life. Otherwise, you draw a card.
 Cling to Dust	2	SpellText	judged by the cast	spell text: judged by the cast	Escape—{3}{B}, Exile five other cards from your graveyard.
@@ -112,8 +104,6 @@ Consign to Memory	1	Keyword:Replicate	absent	Replicate: a player seat is never o
 Consign to Memory	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target triggered ability or colorless spell.
 Consult the Star Charts	1	Keyword:Kicker	present	kicked cast option	Kicker {1}{U}
 Consult the Star Charts	2	SpellText	judged by the cast	spell text: judged by the cast	Look at the top X cards of your library, where X is the number of lands you control. Put one of those cards into your hand. If this spell was kicked, put two of those cards into your hand instead. Put the rest on the bottom of your library in a random order.
-Copperline Gorge	1	Static	present	entered tapped (Alice has many lands)	This land enters tapped unless you control two or fewer other lands.
-Copperline Gorge	2	Mana	present	mana ability	{T}: Add {R} or {G}.
 Cori-Steel Cutter	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	Equipped creature gets +1/+1 and has trample and haste.
 Cori-Steel Cutter	2	Triggered	present	triggered ability	Flurry — Whenever you cast your second spell each turn, create a 1/1 white Monk creature token with prowess. You may attach this Equipment to it.
 Cori-Steel Cutter	3	Keyword:Equip	present	activated: resolved and changed the game	Equip {1}{R}
@@ -147,7 +137,7 @@ Devourer of Destiny	2	Triggered	present	triggered ability	When you cast this spe
 Disenchant	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target artifact or enchantment.
 Dismember	1	SpellText	judged by the cast	spell text: judged by the cast	Target creature gets -5/-5 until end of turn.
 Dispel	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target instant spell.
-Disrupting Shoal	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile a blue card with mana value X from your hand rather than pay this spell's mana cost.
+Disrupting Shoal	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile a blue card with mana value X from your hand rather than pay this spell's mana cost.
 Disrupting Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell if its mana value is X.
 Dovin's Veto	1	SpellText	judged by the cast	spell text: judged by the cast	This spell can't be countered.
 Dovin's Veto	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell.
@@ -208,7 +198,7 @@ Fell the Profane	1	Static	cannot tell	multi-faced card: the card data has no ora
 Fiery Islet	1	Mana	present	mana ability	{T}, Pay 1 life: Add {U} or {R}.
 Fiery Islet	2	Activated	present	activated: resolved and changed the game	{1}, {T}, Sacrifice this land: Draw a card.
 Fire // Ice	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
-Flare of Denial	1	CastCost	cannot tell	a cost written in text: not visible as an object	You may sacrifice a nontoken blue creature rather than pay this spell's mana cost.
+Flare of Denial	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may sacrifice a nontoken blue creature rather than pay this spell's mana cost.
 Flare of Denial	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell.
 Flashback	1	SpellText	judged by the cast	spell text: judged by the cast	Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.
 Flickerwisp	1	Keyword:Flying	present	on the creature in play	Flying
@@ -216,11 +206,11 @@ Flickerwisp	2	Triggered	present	triggered ability	When this creature enters, exi
 Flooded Strand	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.
 Flusterstorm	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target instant or sorcery spell unless its controller pays {1}.
 Flusterstorm	2	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
-Force of Despair	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a black card from your hand rather than pay this spell's mana cost.
+Force of Despair	1	CastCost	present	alternative cost read from the card text and offered as a cast option	If it's not your turn, you may exile a black card from your hand rather than pay this spell's mana cost.
 Force of Despair	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures that entered this turn.
 Force of Negation	1	CastCost	present	offered as a pitch cast	If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.
 Force of Negation	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.
-Force of Vigor	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.
+Force of Vigor	1	CastCost	present	alternative cost read from the card text and offered as a cast option	If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.
 Force of Vigor	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy up to two target artifacts and/or enchantments.
 Fulminator Mage	1	Activated	cannot tell	activated: never offered while it was on the battlefield	Sacrifice this creature: Destroy target nonbasic land.
 Galvanic Blast	1	SpellText	judged by the cast	spell text: judged by the cast	Galvanic Blast deals 2 damage to any target.
@@ -234,8 +224,6 @@ Generous Ent	3	Keyword:Cycling	present	activated: resolved and changed the game	
 Get Lost	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target creature, enchantment, or planeswalker. Its controller creates two Map tokens.
 Ghost Quarter	1	Mana	present	mana ability	{T}: Add {C}.
 Ghost Quarter	2	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this land: Destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.
-Glaring Fleshraker	1	Triggered	present	triggered ability	Whenever you cast a colorless spell, create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
-Glaring Fleshraker	2	Triggered	present	triggered ability	Whenever another colorless creature you control enters, this creature deals 1 damage to each opponent.
 Glimpse of Tomorrow	1	Keyword:Suspend	present	suspend option	Suspend 3—{R}{R}
 Glimpse of Tomorrow	2	SpellText	judged by the cast	spell text: judged by the cast	Shuffle all permanents you own into your library, then reveal that many cards from the top of your library. Put all non-Aura permanent cards revealed this way onto the battlefield, then do the same for Aura cards, then put the rest on the bottom of your library in a random order.
 Glimpse the Impossible	1	SpellText	judged by the cast	spell text: judged by the cast	Exile the top three cards of your library. You may play those cards this turn. At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then create a 0/1 colorless Eldrazi Spawn creature token for each card put into your graveyard this way. Those tokens have "Sacrifice this token: Add {C}."
@@ -262,8 +250,6 @@ Grist, the Hunger Tide	1	Static	cannot tell	no object of its shape; left over: 2
 Grist, the Hunger Tide	2	Loyalty	present	loyalty ability	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
 Grist, the Hunger Tide	3	Loyalty	present	loyalty ability	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
 Grist, the Hunger Tide	4	Loyalty	present	loyalty ability	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
-Grove of the Burnwillows	1	Mana	present	mana ability	{T}: Add {C}.
-Grove of the Burnwillows	2	Mana	present	mana ability	{T}: Add {R} or {G}. Each opponent gains 1 life.
 Guide of Souls	1	Triggered	present	triggered ability	Whenever another creature you control enters, you gain 1 life and get {E} .
 Guide of Souls	2	Triggered	cannot tell	no object of its shape; left over: 1 unmatched activated, 2 event handlers	Whenever you attack, you may pay {E}{E}{E}. When you do, put two +1/+1 counters and a flying counter on target attacking creature. It becomes an Angel in addition to its other types.
 Hall of Storm Giants	1	Static	present	entered tapped (Alice has many lands)	If you control two or more other lands, this land enters tapped.
@@ -271,8 +257,6 @@ Hall of Storm Giants	2	Mana	present	mana ability	{T}: Add {U}.
 Hall of Storm Giants	3	Activated	present	activated: resolved and changed the game	{5}{U}: Until end of turn, this land becomes a 7/7 blue Giant creature with ward {3}. It's still a land.
 Hallowed Fountain	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Harbinger of the Seas	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	Nonbasic lands are Islands.
-Haywire Mite	1	Triggered	present	triggered ability	When this creature dies, you gain 2 life.
-Haywire Mite	2	Activated	present	activated: resolved and changed the game	{G}, Sacrifice this creature: Exile target noncreature artifact or noncreature enchantment.
 Hedge Maze	1	Static	present	entered tapped	This land enters tapped.
 Hedge Maze	2	Triggered	present	triggered ability	When this land enters, surveil 1.
 Hurkyl's Recall	1	SpellText	judged by the cast	spell text: judged by the cast	Return all artifacts target player owns to their hand.
@@ -290,7 +274,7 @@ Irencrag Feat	1	SpellText	judged by the cast	spell text: judged by the cast	Add 
 Isochron Scepter	1	Triggered	present	triggered ability	Imprint — When this artifact enters, you may exile an instant card with mana value 2 or less from your hand.
 Isochron Scepter	2	Activated	absent	activated: resolved with no change	{2}, {T}: You may copy the exiled card. If you do, you may cast the copy without paying its mana cost.
 Jwari Disruption	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
-Kaito, Bane of Nightmares	1	Keyword:Ninjutsu	absent	Ninjutsu: no activated ability for it that works from the hand or a graveyard	Ninjutsu {1}{U}{B}
+Kaito, Bane of Nightmares	1	Keyword:Ninjutsu	present	keyword enforced by ninjutsu	Ninjutsu {1}{U}{B}
 Kaito, Bane of Nightmares	2	Static	present	static ability or continuous effect	During your turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof.
 Kaito, Bane of Nightmares	3	Loyalty	present	loyalty ability	+1: You get an emblem with "Ninjas you control get +1/+1."
 Kaito, Bane of Nightmares	4	Loyalty	present	loyalty ability	0: Surveil 2. Then draw a card for each opponent who lost life this turn.
@@ -343,7 +327,6 @@ Lush Portico	2	Triggered	present	triggered ability	When this land enters, survei
 Lórien Revealed	1	SpellText	judged by the cast	spell text: judged by the cast	Draw three cards.
 Lórien Revealed	2	Keyword:Cycling	present	activated: resolved and changed the game	Islandcycling {1}
 Magus of the Moon	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	Nonbasic lands are Mountains.
-Malevolent Rumble	1	SpellText	judged by the cast	spell text: judged by the cast	Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
 Mana Tithe	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell unless its controller pays {1}.
 Manamorphose	1	SpellText	judged by the cast	spell text: judged by the cast	Add two mana in any combination of colors.
 Manamorphose	2	SpellText	judged by the cast	spell text: judged by the cast	Draw a card.
@@ -394,7 +377,7 @@ Neoform	1	CastCost	present	paid as it was cast	As an additional cost to cast thi
 Neoform	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle.
 Nishoba Brawler	1	Keyword:Trample	present	on the creature in play	Trample
 Nishoba Brawler	2	Static	present	applied (5/3)	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.
-Nourishing Shoal	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.
+Nourishing Shoal	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.
 Nourishing Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	You gain X life.
 Ocelot Pride	1	Keyword:First strike	present	on the creature in play	First strike, lifelink
 Ocelot Pride	1	Keyword:Lifelink	present	on the creature in play	First strike, lifelink
@@ -411,7 +394,7 @@ Otawara, Soaring City	1	Mana	present	mana ability	{T}: Add {U}.
 Otawara, Soaring City	2	Keyword:Channel	present	activated: resolved and changed the game	Channel — {3}{U}, Discard this card: Return target artifact, creature, enchantment, or planeswalker to its owner's hand. This ability costs {1} less to activate for each legendary creature you control.
 Overgrown Tomb	1	Static	present	2 life paid, entered untapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
 Overlord of the Balemurk	1	Keyword:Impending	absent	Impending: a player seat is never offered this way to cast	Impending 5—{1}{B}
-Overlord of the Balemurk	2	Triggered	present	triggered ability	Whenever this permanent enters or attacks, mill four cards, then you may return a non-Avatar creature card or a planeswalker card from your graveyard to your hand.
+Overlord of the Balemurk	2	Triggered	cannot tell	the permanent never reached the battlefield	Whenever this permanent enters or attacks, mill four cards, then you may return a non-Avatar creature card or a planeswalker card from your graveyard to your hand.
 Pact of Negation	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell.
 Pact of Negation	2	Triggered	cannot tell	no object of its shape; left over: 2 event handlers	At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game.
 Past in Flames	1	SpellText	judged by the cast	spell text: judged by the cast	Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.
@@ -425,7 +408,7 @@ Pick Your Poison	2	SpellText	judged by the cast	spell text: judged by the cast	�
 Pick Your Poison	3	SpellText	judged by the cast	spell text: judged by the cast	• Each opponent sacrifices an enchantment of their choice.
 Pick Your Poison	4	SpellText	judged by the cast	spell text: judged by the cast	• Each opponent sacrifices a creature with flying of their choice.
 Pillage	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target artifact or land. It can't be regenerated.
-Pinnacle Emissary	1	Triggered	present	triggered ability	Whenever you cast an artifact spell, create a 1/1 colorless Drone artifact creature token with flying and "This token can block only creatures with flying."
+Pinnacle Emissary	1	Triggered	cannot tell	the permanent never reached the battlefield	Whenever you cast an artifact spell, create a 1/1 colorless Drone artifact creature token with flying and "This token can block only creatures with flying."
 Pinnacle Emissary	2	Keyword:Warp	absent	Warp: a player seat is never offered this way to cast	Warp {U/R}
 Pinnacle Monk	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Pithing Needle	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	As this artifact enters, choose a card name.
@@ -440,7 +423,6 @@ Prismari Charm	2	SpellText	judged by the cast	spell text: judged by the cast	•
 Prismari Charm	3	SpellText	judged by the cast	spell text: judged by the cast	• Prismari Charm deals 1 damage to each of one or two targets.
 Prismari Charm	4	SpellText	judged by the cast	spell text: judged by the cast	• Return target nonland permanent to its owner's hand.
 Prismatic Ending	1	SpellText	judged by the cast	spell text: judged by the cast	Converge — Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell.
-Prismatic Vista	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield, then shuffle.
 Psychic Frog	1	Triggered	present	triggered ability	Whenever this creature deals combat damage to a player or planeswalker, draw a card.
 Psychic Frog	2	Activated	present	activated: resolved and changed the game	Discard a card: Put a +1/+1 counter on this creature.
 Psychic Frog	3	Activated	present	activated: resolved and changed the game	Exile three cards from your graveyard: This creature gains flying until end of turn.
@@ -448,11 +430,11 @@ Pyretic Ritual	1	SpellText	judged by the cast	spell text: judged by the cast	Add
 Pyroclasm	1	SpellText	judged by the cast	spell text: judged by the cast	Pyroclasm deals 2 damage to each creature.
 Pyromancer Ascension	1	Triggered	present	triggered ability	Whenever you cast an instant or sorcery spell that has the same name as a card in your graveyard, you may put a quest counter on this enchantment.
 Pyromancer Ascension	2	Triggered	present	triggered ability	Whenever you cast an instant or sorcery spell while this enchantment has two or more quest counters on it, you may copy that spell. You may choose new targets for the copy.
-Quantum Riddler	1	Keyword:Flying	present	on the creature in play	Flying
-Quantum Riddler	2	Triggered	present	triggered ability	When this creature enters, draw a card.
-Quantum Riddler	3	Static	present	static ability or continuous effect	As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one instead.
+Quantum Riddler	1	Keyword:Flying	present	keyword enforced by combat	Flying
+Quantum Riddler	2	Triggered	cannot tell	the permanent never reached the battlefield	When this creature enters, draw a card.
+Quantum Riddler	3	Static	cannot tell	the permanent never reached the battlefield	As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one instead.
 Quantum Riddler	4	Keyword:Warp	absent	Warp: a player seat is never offered this way to cast	Warp {1}{U}
-Ragavan, Nimble Pilferer	1	Triggered	present	triggered ability	Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.
+Ragavan, Nimble Pilferer	1	Triggered	cannot tell	the permanent never reached the battlefield	Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.
 Ragavan, Nimble Pilferer	2	Keyword:Dash	absent	Dash: a player seat is never offered this way to cast	Dash {1}{R}
 Ral, Monsoon Mage	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Ranger-Captain of Eos	1	Triggered	present	triggered ability	When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.
@@ -481,6 +463,7 @@ Sanctifier en-Vec	2	Triggered	present	triggered ability	When this creature enter
 Sanctifier en-Vec	3	Static	cannot tell	no object of its shape; left over: 3 event handlers	If a black or red permanent, spell, or card not on the battlefield would be put into a graveyard, exile it instead.
 Sanctum of Ugin	1	Mana	present	mana ability	{T}: Add {C}.
 Sanctum of Ugin	2	Triggered	present	triggered ability	Whenever you cast a colorless spell with mana value 7 or greater, you may sacrifice this land. If you do, search your library for a colorless creature card, reveal it, put it into your hand, then shuffle.
+Satyr Wayfinder	1	Triggered	present	triggered ability	When this creature enters, reveal the top four cards of your library. You may put a land card from among them into your hand. Put the rest into your graveyard.
 Scalding Tarn	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
 Scion of Draco	1	CastCost	cannot tell	a cost written in text: not visible as an object	Domain — This spell costs {2} less to cast for each basic land type among lands you control.
 Scion of Draco	2	Keyword:Flying	present	on the creature in play	Flying
@@ -525,16 +508,16 @@ Skateboard	3	Keyword:Equip	present	activated: resolved and changed the game	Equi
 Skewer the Critics	1	Keyword:Spectacle	present	spectacle cast option	Spectacle {R}
 Skewer the Critics	2	SpellText	judged by the cast	spell text: judged by the cast	Skewer the Critics deals 3 damage to any target.
 Skullcrack	1	SpellText	judged by the cast	spell text: judged by the cast	Players can't gain life this turn. Damage can't be prevented this turn. Skullcrack deals 3 damage to target player or planeswalker.
-Slickshot Show-Off	1	Keyword:Flying	present	on the creature in play	Flying, haste
-Slickshot Show-Off	1	Keyword:Haste	present	on the creature in play	Flying, haste
-Slickshot Show-Off	2	Triggered	present	triggered ability	Whenever you cast a noncreature spell, this creature gets +2/+0 until end of turn.
+Slickshot Show-Off	1	Keyword:Flying	present	keyword enforced by combat	Flying, haste
+Slickshot Show-Off	1	Keyword:Haste	present	keyword enforced by combat	Flying, haste
+Slickshot Show-Off	2	Triggered	cannot tell	the permanent never reached the battlefield	Whenever you cast a noncreature spell, this creature gets +2/+0 until end of turn.
 Slickshot Show-Off	3	Keyword:Plot	absent	Plot: a player seat is never offered this way to cast	Plot {1}{R}
 Smash to Smithereens	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target artifact. Smash to Smithereens deals 3 damage to that artifact's controller.
 Solitude	1	Keyword:Flash	present	offered as a response	Flash
 Solitude	2	Keyword:Lifelink	present	on the creature in play	Lifelink
 Solitude	3	Triggered	present	triggered ability	When this creature enters, exile up to one other target creature. That creature's controller gains life equal to its power.
 Solitude	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a white card from your hand.
-Soul Spike	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile two black cards from your hand rather than pay this spell's mana cost.
+Soul Spike	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile two black cards from your hand rather than pay this spell's mana cost.
 Soul Spike	2	SpellText	judged by the cast	spell text: judged by the cast	Soul Spike deals 4 damage to any target and you gain 4 life.
 Soul-Guide Lantern	1	Triggered	present	triggered ability	When this artifact enters, exile target card from a graveyard.
 Soul-Guide Lantern	2	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this artifact: Exile each opponent's graveyard.
@@ -550,7 +533,6 @@ Spellstutter Sprite	2	Keyword:Flying	present	on the creature in play	Flying
 Spellstutter Sprite	3	Triggered	present	triggered ability	When this creature enters, counter target spell with mana value X or less, where X is the number of Faeries you control.
 Spirebluff Canal	1	Static	present	entered tapped (Alice has many lands)	This land enters tapped unless you control two or fewer other lands.
 Spirebluff Canal	2	Mana	present	mana ability	{T}: Add {U} or {R}.
-Springleaf Drum	1	Mana	present	mana ability	{T}, Tap an untapped creature you control: Add one mana of any color.
 Spymaster's Vault	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Swamp.
 Spymaster's Vault	2	Mana	present	mana ability	{T}: Add {B}.
 Spymaster's Vault	3	Activated	absent	activated: resolved with no change	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
@@ -624,7 +606,7 @@ Thraben Charm	4	SpellText	judged by the cast	spell text: judged by the cast	• 
 Thundering Falls	1	Static	present	entered tapped	This land enters tapped.
 Thundering Falls	2	Triggered	present	triggered ability	When this land enters, surveil 1.
 Thundertrap Trainer	1	Keyword:Offspring	absent	Offspring: a player seat is never offered this way to cast	Offspring {4}
-Thundertrap Trainer	2	Triggered	present	triggered ability	When this creature enters, look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
+Thundertrap Trainer	2	Triggered	cannot tell	the permanent never reached the battlefield	When this creature enters, look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
 Tormod's Crypt	1	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this artifact: Exile target player's graveyard.
 Toxic Deluge	1	CastCost	present	paid as it was cast	As an additional cost to cast this spell, pay X life.
 Toxic Deluge	2	SpellText	judged by the cast	spell text: judged by the cast	All creatures get -X/-X until end of turn.
@@ -668,8 +650,6 @@ Vendilion Clique	3	Triggered	present	triggered ability	When Vendilion Clique ent
 Venser, Shaper Savant	1	Keyword:Flash	present	offered as a response	Flash
 Venser, Shaper Savant	2	Triggered	present	triggered ability	When Venser enters, return target spell or permanent to its owner's hand.
 Verdant Catacombs	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
-Vexing Bauble	1	Triggered	present	triggered ability	Whenever a player casts a spell, if no mana was spent to cast it, counter that spell.
-Vexing Bauble	2	Activated	present	activated: resolved and changed the game	{1}, {T}, Sacrifice this artifact: Draw a card.
 Vibrance	1	Triggered	present	triggered ability	When this creature enters, if {R}{R} was spent to cast it, this creature deals 3 damage to any target.
 Vibrance	2	Triggered	present	triggered ability	When this creature enters, if {G}{G} was spent to cast it, search your library for a land card, reveal it, put it into your hand, then shuffle. You gain 2 life.
 Vibrance	3	Keyword:Evoke	present	evoke cast option	Evoke {R/G}{R/G}

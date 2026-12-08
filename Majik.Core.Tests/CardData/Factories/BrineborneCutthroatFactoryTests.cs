@@ -125,16 +125,12 @@ public class BrineborneCutthroatFactoryTests
         var bc = (Creature)_game.Game.CreateCard(_alice, "Brineborn Cutthroat");
         _game.Place(_alice, bc);
 
-        // #4729: no game passes the turn manager, so the deck card also triggers on its own turn.
-        ExpectedFailure.Because(4729, () =>
-        {
-            bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Opt")));
+        bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Opt")));
 
-            triggers.PendingCount.Should().Be(0);
-            bc.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
-            bc.Power.Should().Be(2);
-            bc.Toughness.Should().Be(1);
-        });
+        triggers.PendingCount.Should().Be(0);
+        bc.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
+        bc.Power.Should().Be(2);
+        bc.Toughness.Should().Be(1);
     }
 
     // -----------------------------------------------------------------------

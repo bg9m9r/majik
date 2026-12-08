@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -177,7 +178,7 @@ public static class LightOfHopeFactory
         new Effect($"{CardName} — you gain {LifeGain} life", () =>
         {
             // CR 119.3 — gaining life.
-            caster.GainLife(LifeGain);
+            Fx.GainLife(caster, LifeGain);
         });
 
     // -----------------------------------------------------------------------

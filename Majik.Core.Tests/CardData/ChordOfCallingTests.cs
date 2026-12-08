@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -37,6 +38,7 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ChordOfCallingTests
 {
+    private readonly TestGame _game = new();
     private static ChosenSpellParams Choose(int? x) =>
         new(ModeIndex: null, X: x,
             Targets: Array.Empty<IReadOnlyList<object>>(),
@@ -50,13 +52,11 @@ public class ChordOfCallingTests
         }
     }
 
-    private static Creature MakeCreatureInLibrary(string name, string manaCost, Player owner)
+    private Creature MakeCreatureInLibrary(string name, string manaCost, Player owner)
     {
         var c = new Creature(name, manaCost, 1, 1);
-        c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(owner, c, ZoneType.Library);
         return c;
     }
 
@@ -65,8 +65,8 @@ public class ChordOfCallingTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var owner = new Player("Alice", 20);
-        var card = ChordOfCallingFactory.Create(owner);
+        var owner = _game.Alice;
+        var card = (Instant)_game.Game.CreateCard(owner, "Chord of Calling");
 
         card.Name.Should().Be("Chord of Calling");
         card.ManaCost.Should().Be("{X}{G}{G}{G}");
@@ -82,7 +82,7 @@ public class ChordOfCallingTests
     [Fact]
     public void NamedCardFactory_DispatchesChordOfCalling()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var card = NamedCardFactory.Create("Chord of Calling", owner);
 
         card.Should().BeOfType<Instant>();
@@ -124,7 +124,7 @@ public class ChordOfCallingTests
     [Fact]
     public void Resolve_XEquals3_TutorsCreatureWithManaValue3OrLess_OntoBattlefield()
     {
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
         var bear = MakeCreatureInLibrary("Bear", "1G", caster);          // mv 2
         var elf = MakeCreatureInLibrary("Llanowar Elf", "G", caster);    // mv 1
         var giant = MakeCreatureInLibrary("Giant", "4GGG", caster);      // mv 7 — out
@@ -147,7 +147,7 @@ public class ChordOfCallingTests
     [Fact]
     public void Resolve_XEqualsZero_OnlyAcceptsManaValueZeroCreatures()
     {
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
         var elf = MakeCreatureInLibrary("Llanowar Elf", "G", caster);             // mv 1 — out
         var memnite = MakeCreatureInLibrary("Memnite", "", caster);               // mv 0 — eligible
 
@@ -163,7 +163,7 @@ public class ChordOfCallingTests
     [Fact]
     public void Resolve_OutOfRangeCreaturesUntouched_NoOpWhenNoEligible()
     {
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
         var giant = MakeCreatureInLibrary("Giant", "4GGG", caster);      // mv 7 — out at X=2
 
         AgentRegistry.Set(caster, new DeterministicBotAgent());
@@ -184,15 +184,13 @@ public class ChordOfCallingTests
         // Library → Battlefield move publishes CardMovedEvent so an ETB
         // trigger attached to the tutored creature fires (CR 603.6a).
         // Mirrors LivingEndTests' reanimate-then-trigger pattern.
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var caster = new Player("Alice", 20);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var caster = _game.Alice;
 
         var etbBear = new Creature("ETB Drawer", "1G", 1, 1);
-        etbBear.SetOwner(caster);
         etbBear.SetController(caster);
-        caster.Zones.Library.AddCard(etbBear);
-        etbBear.SetZone(ZoneType.Library);
+        _game.Place(caster, etbBear, ZoneType.Library);
 
         // Self-ETB trigger that increments a counter on resolve — we just
         // observe that the bus published a Library→Battlefield event so a

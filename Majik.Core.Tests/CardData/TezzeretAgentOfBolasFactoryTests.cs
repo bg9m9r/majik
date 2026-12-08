@@ -193,7 +193,7 @@ public class TezzeretAgentOfBolasFactoryTests
         var tezz = TezzeretAgentOfBolasFactory.Create(
             _alice,
             targetArtifactResolver: null,
-            targetPlayerResolver: () => new[] { _bob },
+            targetPlayerResolver: () => _bob,
             effects: null);
         _alice.Zones.Battlefield.AddCard(tezz);
 

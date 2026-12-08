@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -38,6 +39,7 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BoneShardsTests
 {
+    private readonly TestGame _game = new();
     // -----------------------------------------------------------------------
     // Identity + dispatch
     // -----------------------------------------------------------------------
@@ -45,8 +47,8 @@ public class BoneShardsTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var owner = new Player("Alice", 20);
-        var card = BoneShardsFactory.Create(owner);
+        var owner = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(owner, "Bone Shards");
 
         card.Name.Should().Be("Bone Shards");
         card.ManaCost.Should().Be("{B}");
@@ -58,7 +60,7 @@ public class BoneShardsTests
     [Fact]
     public void NamedCardFactory_Dispatches_BoneShards()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var card = NamedCardFactory.Create("Bone Shards", owner);
 
         card.Should().BeOfType<Sorcery>();
@@ -95,12 +97,9 @@ public class BoneShardsTests
     [Fact]
     public void Resolve_DestroysTargetCreature()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(bob);
-        bear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bear);
 
         Resolve(bear);
 
@@ -113,12 +112,9 @@ public class BoneShardsTests
     [Fact]
     public void Resolve_DestroysTargetPlaneswalker()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var liliana = new Planeswalker("Liliana of the Veil", "{1}{B}{B}", 3);
-        liliana.SetOwner(bob);
-        liliana.SetController(bob);
-        bob.Zones.Battlefield.AddCard(liliana);
-        liliana.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, liliana);
 
         Resolve(liliana);
 
@@ -131,12 +127,10 @@ public class BoneShardsTests
     public void Resolve_TargetNotOnBattlefield_DoesNothing()
     {
         // Target leaves battlefield before resolution (CR 608.2b).
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 1, 1);
-        goyf.SetOwner(bob);
         goyf.SetController(bob);
-        bob.Zones.Graveyard.AddCard(goyf);
-        goyf.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, goyf, ZoneType.Graveyard);
 
         Resolve(goyf);
 
@@ -151,16 +145,11 @@ public class BoneShardsTests
     [Fact]
     public void Cost_PrefersSacrificeWhenCreatureAvailable()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(alice);
-        bear.SetController(alice);
-        alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bear);
         var spareCard = new Sorcery("Bogus Spell", "{B}");
-        spareCard.SetOwner(alice);
-        alice.Zones.Hand.AddCard(spareCard);
-        spareCard.SetZone(ZoneType.Hand);
+        _game.Place(alice, spareCard, ZoneType.Hand);
 
         var cost = new SacrificeCreatureOrDiscardCardAdditionalCost();
         cost.CanPay(alice).Should().BeTrue();
@@ -175,11 +164,9 @@ public class BoneShardsTests
     [Fact]
     public void Cost_FallsBackToDiscardWhenNoCreature()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var spareCard = new Sorcery("Bogus Spell", "{B}");
-        spareCard.SetOwner(alice);
-        alice.Zones.Hand.AddCard(spareCard);
-        spareCard.SetZone(ZoneType.Hand);
+        _game.Place(alice, spareCard, ZoneType.Hand);
 
         var cost = new SacrificeCreatureOrDiscardCardAdditionalCost();
         cost.CanPay(alice).Should().BeTrue();
@@ -194,7 +181,7 @@ public class BoneShardsTests
     [Fact]
     public void Cost_CanPay_FalseWhenNoCreatureAndEmptyHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var cost = new SacrificeCreatureOrDiscardCardAdditionalCost();
         cost.CanPay(alice).Should().BeFalse(
             "neither mode can be paid (CR 117.1)");
@@ -208,16 +195,15 @@ public class BoneShardsTests
     public async Task SpellCastFlow_RejectsCast_WhenNeitherSacNorDiscardPossible()
     {
         // CR 601.2g — additional cost can't be paid → cast is illegal.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, bus);
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var card = BoneShardsFactory.Create(alice);
-        alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var card = (Sorcery)_game.Game.CreateCard(alice, "Bone Shards");
+        _game.Place(alice, card, ZoneType.Hand);
         // Hand is now {Bone Shards} — Bone Shards itself is the only card,
         // and Pay's discard picker would pick the first card in hand. We
         // need to remove Bone Shards from the hand AFTER the cast flow
@@ -231,10 +217,7 @@ public class BoneShardsTests
         // Bob has a creature to target, but Alice controls no creature AND
         // has no card in hand — neither mode payable.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(bob);
-        bear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bear);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);

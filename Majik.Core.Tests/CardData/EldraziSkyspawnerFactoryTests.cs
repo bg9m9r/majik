@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,7 +31,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EldraziSkyspawnerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -39,7 +41,7 @@ public class EldraziSkyspawnerFactoryTests
     [Fact]
     public void EldraziSkyspawner_Identity()
     {
-        var card = EldraziSkyspawnerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Skyspawner");
 
         card.Name.Should().Be("Eldrazi Skyspawner");
         card.ManaCost.Should().Be("{2}{U}");
@@ -66,7 +68,7 @@ public class EldraziSkyspawnerFactoryTests
     [Fact]
     public void EldraziSkyspawner_HasFlyingKeywordMarker()
     {
-        var card = EldraziSkyspawnerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Skyspawner");
 
         card.Abilities.OfType<KeywordAbility>()
             .Where(k => k.Keyword == "Flying")
@@ -77,7 +79,7 @@ public class EldraziSkyspawnerFactoryTests
     [Fact]
     public void EldraziSkyspawner_HasOneEtbTrigger()
     {
-        var card = EldraziSkyspawnerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Skyspawner");
 
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "the ETB Scion-token trigger is attached");
@@ -160,9 +162,8 @@ public class EldraziSkyspawnerFactoryTests
     [Fact]
     public void EldraziSkyspawner_EtbEffect_CreatesEldraziScionUnderController()
     {
-        var skyspawner = EldraziSkyspawnerFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(skyspawner);
-        skyspawner.SetZone(ZoneType.Battlefield);
+        var skyspawner = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Skyspawner");
+        _game.Place(_alice, skyspawner);
 
         var trigger = skyspawner.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();

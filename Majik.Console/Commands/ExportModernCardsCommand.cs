@@ -8,8 +8,8 @@ namespace Majik.Console.Commands;
 
 /// <summary>
 /// Streams a Scryfall bulk card export (JSON Lines or a JSON array, gzipped or
-/// not), filters down to Modern-legal printings, dedupes by card name, and
-/// writes the canonical <c>Majik.Core/CardData/Embedded/modern-cards.json.gz</c>
+/// not), filters down to the cards of the pool (<see cref="PoolFormats"/>),
+/// dedupes by card name, and writes the canonical <c>Majik.Core/CardData/Embedded/modern-cards.json.gz</c>
 /// seed consumed by <see cref="EmbeddedCardRepository"/> (format:
 /// <see cref="CardSeed"/>). With <c>--diff</c> it also reports what changed
 /// against an older seed (<see cref="SeedDiff"/>).
@@ -43,14 +43,24 @@ namespace Majik.Console.Commands;
 /// ## What gets dropped
 ///
 /// <list type="bullet">
-/// <item><c>legalities.modern</c> = <c>not_legal</c>.</item>
-/// <item>A <c>banned</c> card, unless <see cref="BannedRows"/> says to keep
-/// it: by default it keeps the row it had in the previous seed (#4639).</item>
+/// <item>A card none of <see cref="PoolFormats"/> has (<c>not_legal</c> in each).</item>
 /// <item>Tokens / emblems / cards without a printed <c>name</c>.</item>
+/// <item>A sticker sheet (type line <c>Stickers</c>): it is no card and has no
+/// characteristics (CR 123.2), so it is no card of any deck and its name is no
+/// card name a player may choose (CR 201.4), whatever legality the input gives it.</item>
 /// <item>A new row for a reversible printing ("A // A", no characteristics of
 /// its own) of a card that has an ordinary row. Those the previous seed has
 /// stay until #4642.</item>
 /// </list>
+///
+/// No card is dropped for being banned or restricted anywhere (#4677).
+///
+/// ## Legalities
+///
+/// Every format Scryfall reports for the card, without the <c>not_legal</c>
+/// ones. Scryfall rates a format per card, except one that goes by printing
+/// (<c>oldschool</c>), so the printings of an Oracle id are put together: a
+/// card is in a format when any printing of it is.
 /// </summary>
 public static class ExportModernCardsCommand
 {
@@ -59,36 +69,31 @@ public static class ExportModernCardsCommand
     public const string DefaultOutputPath =
         "Majik.Core/CardData/Embedded/modern-cards.json.gz";
 
+    /// <summary>The formats whose cards the pool holds (#4700): a card legal,
+    /// restricted or banned in any of them has a row. Legacy and Vintage hold
+    /// every card of the other constructed formats, Pauper's among them;
+    /// Modern and Commander (#4882) are named so that their cards never depend
+    /// on that.</summary>
+    internal static readonly IReadOnlyList<string> PoolFormats = ["modern", "legacy", "vintage", "commander"];
+
+    /// <summary>The type line the input gives a sticker sheet, which the pool
+    /// leaves out (CR 123.2: "Sticker sheets are not cards").</summary>
+    internal const string StickerSheetTypeLine = "Stickers";
+
     /// <summary>Where <c>--diff</c> writes, without the <c>.md</c> / <c>.tsv</c> extension.</summary>
     public const string DefaultReportPath = "seed-diff";
 
-    /// <summary>Which banned cards get a row. The owner's decision is open
-    /// (#4639); the default drops nothing the pool already has.</summary>
-    internal enum BannedRows
-    {
-        /// <summary>A banned card keeps its row if the previous seed has one.</summary>
-        Keep,
-
-        /// <summary>Every banned card gets a row.</summary>
-        All,
-
-        /// <summary>No banned card gets a row.</summary>
-        Drop,
-    }
-
     /// <param name="DiffAgainst">Older seed to report changes against.</param>
     /// <param name="ReportPath">Report path without extension.</param>
-    /// <param name="Banned">Which banned cards get a row.</param>
     /// <param name="FieldsOnly">Seed whose cards and printed fields are kept
     /// as they are; only the descriptive fields come from the bulk file.</param>
     internal sealed record Options(
         string? DiffAgainst = null,
         string ReportPath = DefaultReportPath,
-        BannedRows Banned = BannedRows.Keep,
         string? FieldsOnly = null);
 
     /// <summary>Cards the verification step asserts a fragment of oracle
-    /// text for. Defaults guard the canonical Modern pool — overridable
+    /// text for. Defaults guard the canonical pool — overridable
     /// for unit tests that drive the exporter with a synthetic input
     /// missing some of these names.</summary>
     internal static readonly IReadOnlyList<(string Name, string MustContain)>
@@ -121,9 +126,6 @@ public static class ExportModernCardsCommand
                 ("--diff", _) => options with { DiffAgainst = value },
                 ("--report", _) => options with { ReportPath = value },
                 ("--fields-only", _) => options with { FieldsOnly = value },
-                ("--banned", "keep") => options with { Banned = BannedRows.Keep },
-                ("--banned", "all") => options with { Banned = BannedRows.All },
-                ("--banned", "drop") => options with { Banned = BannedRows.Drop },
                 _ => null,
             };
             if (next is null)
@@ -192,25 +194,25 @@ public static class ExportModernCardsCommand
             baseRows?.Select(r => r.ScryfallId ?? "").ToHashSet(StringComparer.Ordinal),
             stats);
 
-        log.WriteLine($"  {stats.TotalSeen} cards seen, {stats.ModernKept} Modern printings kept");
+        log.WriteLine($"  {stats.TotalSeen} cards seen, {stats.Kept} pool printings kept");
         log.WriteLine($"  {stats.DuplicateReplacements} dedupe replacements, {stats.DuplicateSkipped} dedupe skips");
         log.WriteLine($"  {pool.ByName.Count} distinct names");
 
         var problems = new List<string>();
         var rows = baseRows is null
-            ? SelectRows(pool, options.Banned, previous)
+            ? SelectRows(pool, previous)
             : AddFields(baseRows, pool, problems);
 
         // Checked before writing, so bad input never replaces the seed.
         foreach (var row in rows)
         {
             if (row.OracleId is null || row.FirstSet is null || row.FirstReleased is null
-                || row.LatestSet is null || row.Layout is null || row.Legality is null)
+                || row.LatestSet is null || row.Layout is null || row.Legalities is not { Count: > 0 })
                 problems.Add($"{row.Name}: no oracle id, set, release date, layout or legality in the input");
         }
         if (problems.Count > 0) return Fail(log, problems);
 
-        log.WriteLine($"  {rows.Count} rows, {rows.Count(r => r.Legality == "banned")} banned, " +
+        log.WriteLine($"  {rows.Count} rows, {rows.Count(r => r.Legalities!.GetValueOrDefault("modern") == "banned")} banned in Modern, " +
             $"{rows.Count(r => EmbeddedCardRepository.HasFactory(r.Name))} with a card definition");
 
         var outDir = Path.GetDirectoryName(outputPath);
@@ -275,20 +277,9 @@ public static class ExportModernCardsCommand
 
     // ----- rows -----
 
-    private static List<CardSeedRow> SelectRows(
-        ScryfallPool pool, BannedRows banned, IReadOnlyList<CardSeedRow>? previous)
+    private static List<CardSeedRow> SelectRows(ScryfallPool pool, IReadOnlyList<CardSeedRow>? previous)
     {
         var hadName = (previous ?? []).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
-        var hadOracleId = (previous ?? []).Select(r => r.OracleId).OfType<string>()
-            .ToHashSet(StringComparer.Ordinal);
-
-        bool Keeps(CardSeedRow row) => row.Legality != "banned" || banned switch
-        {
-            BannedRows.All => true,
-            BannedRows.Drop => false,
-            _ => hadName.Contains(row.Name)
-                 || (row.OracleId is { } id && hadOracleId.Contains(id)),
-        };
 
         var ordinary = pool.ByName.Values
             .Where(r => r.Card.Layout != ReversibleLayout)
@@ -302,7 +293,7 @@ public static class ExportModernCardsCommand
 
         return pool.ByName.Values
             .Select(r => r.Card)
-            .Where(r => Keeps(r) && !NewDuplicate(r))
+            .Where(r => !NewDuplicate(r))
             .OrderBy(r => r.Name, StringComparer.Ordinal)
             .Select(pool.WithHistory)
             .Select(JoinedPoolFrom(previous))
@@ -353,7 +344,7 @@ public static class ExportModernCardsCommand
                 OracleId = source.Card.OracleId,
                 Layout = source.Card.Layout,
                 Keywords = source.Card.Keywords,
-                Legality = source.Card.Legality,
+                Legalities = source.Card.Legalities,
                 Faces = source.Card.Faces,
             }));
         }
@@ -366,9 +357,9 @@ public static class ExportModernCardsCommand
         string path, IReadOnlySet<string>? wantedIds, ExportStats stats)
     {
         var pool = new ScryfallPool();
-        foreach (var row in StreamModernRows(path, stats))
+        foreach (var row in StreamPoolRows(path, stats))
         {
-            stats.ModernKept++;
+            stats.Kept++;
             pool.AddPrinting(row);
             if (row.Card.ScryfallId is { } id && wantedIds?.Contains(id) == true)
                 pool.ById[id] = row;
@@ -390,14 +381,14 @@ public static class ExportModernCardsCommand
         return pool;
     }
 
-    private static IEnumerable<ExportRow> StreamModernRows(string path, ExportStats stats)
+    private static IEnumerable<ExportRow> StreamPoolRows(string path, ExportStats stats)
     {
         foreach (var handle in StreamCards(path))
         {
             using (handle)
             {
                 stats.TotalSeen++;
-                var row = ProjectIfInModernPool(handle.Document.RootElement);
+                var row = ProjectIfInPool(handle.Document.RootElement);
                 if (row != null) yield return row;
             }
         }
@@ -662,15 +653,18 @@ public static class ExportModernCardsCommand
         return results;
     }
 
-    internal static ExportRow? ProjectIfInModernPool(JsonElement card)
+    internal static ExportRow? ProjectIfInPool(JsonElement card)
     {
         var name = TryGetString(card, "name");
         if (string.IsNullOrWhiteSpace(name)) return null;
 
+        // CR 123.2 — a sticker sheet is not a card (#4882).
+        if (TryGetString(card, "type_line") == StickerSheetTypeLine) return null;
+
         if (!card.TryGetProperty("legalities", out var legalities)
             || legalities.ValueKind != JsonValueKind.Object) return null;
-        var modern = TryGetString(legalities, "modern");
-        if (modern is not ("legal" or "restricted" or "banned")) return null;
+        if (!PoolFormats.Any(format => TryGetString(legalities, format) is "legal" or "restricted" or "banned"))
+            return null;
 
         var faces = card.TryGetProperty("card_faces", out var f) && f.ValueKind == JsonValueKind.Array
             ? f.EnumerateArray().ToList()
@@ -694,7 +688,7 @@ public static class ExportModernCardsCommand
                        ?? (faces is [var first, ..] ? TryGetString(first, "oracle_id") : null),
             Layout = TryGetString(card, "layout"),
             Keywords = TryGetStringList(card, "keywords") ?? [],
-            Legality = modern,
+            Legalities = ProjectLegalities(legalities),
             Faces = faces is { Count: > 1 } ? faces.Select(ProjectFace).ToList() : null,
         };
 
@@ -703,6 +697,18 @@ public static class ExportModernCardsCommand
             Released: TryGetString(card, "released_at") ?? "",
             Digital: IsTrue(card, "digital"),
             SetRank: SetRank(TryGetString(card, "set_type"))));
+    }
+
+    private static SortedDictionary<string, string> ProjectLegalities(JsonElement legalities)
+    {
+        var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var format in legalities.EnumerateObject())
+        {
+            if (format.Value.ValueKind == JsonValueKind.String
+                && format.Value.GetString() is { } status && status != "not_legal")
+                map[format.Name] = status;
+        }
+        return map;
     }
 
     private static CardEntityFace ProjectFace(JsonElement face) => new(
@@ -802,11 +808,12 @@ public static class ExportModernCardsCommand
         """
         export-modern-cards <scryfall-bulk-file> [output-path]
             [--diff <old-seed.json.gz>] [--report <path>]
-            [--banned keep|all|drop] [--fields-only <seed.json.gz>]
+            [--fields-only <seed.json.gz>]
 
           Stream-parses a Scryfall bulk card export (JSON Lines or a JSON
-          array, gzipped or not), keeps printings with legalities.modern in
-          {legal, restricted, banned}, dedupes by card name (preferring the
+          array, gzipped or not), keeps printings with legalities.modern,
+          .legacy or .vintage in {legal, restricted, banned}, so a banned card
+          keeps its row, stores every format's legality, dedupes by card name (preferring the
           printing with the highest released_at), and writes
           Majik.Core/CardData/Embedded/modern-cards.json.gz (or the supplied
           output-path) in the schema consumed by EmbeddedCardRepository.
@@ -815,13 +822,10 @@ public static class ExportModernCardsCommand
                     first set) and removed, changed text, type line, cost,
                     power, toughness, loyalty, layout and legality. Cards
                     are matched by Oracle id. <report> is seed-diff by default.
-          --banned  which banned cards get a row. keep (default): those the
-                    previous seed has (the --diff seed, else the file at
-                    output-path). all: every one. drop: none.
           --fields-only
                     keep that seed's cards and printed fields as they are and
                     take only oracleId, sets, release date, layout, keywords,
-                    legality and faces from the bulk file.
+                    legalities and faces from the bulk file.
 
           After writing, the seed is round-tripped through
           EmbeddedCardRepository and sanity-checked (Lightning Bolt, Forest,
@@ -857,9 +861,31 @@ public static class ExportModernCardsCommand
         private readonly Dictionary<string, (Printing First, Printing Latest)> _history =
             new(StringComparer.Ordinal);
 
+        private readonly Dictionary<string, SortedDictionary<string, string>> _legalities =
+            new(StringComparer.Ordinal);
+
+        private void AddLegalities(string id, IReadOnlyDictionary<string, string> printed)
+        {
+            if (!_legalities.TryGetValue(id, out var merged))
+                _legalities[id] = merged = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (format, status) in printed)
+            {
+                if (!merged.TryGetValue(format, out var held) || Strength(status) > Strength(held))
+                    merged[format] = status;
+            }
+
+            static int Strength(string status) => status switch
+            {
+                "banned" => 2,
+                "restricted" => 1,
+                _ => 0,
+            };
+        }
+
         public void AddPrinting(ExportRow row)
         {
             var p = row.Printing;
+            if (row.Card.OracleId is { } oracleId) AddLegalities(oracleId, row.Card.Legalities!);
             if (row.Card.OracleId is not { } id || p.Set is null || p.Released.Length == 0) return;
             if (!_history.TryGetValue(id, out var h))
             {
@@ -871,8 +897,13 @@ public static class ExportModernCardsCommand
                 Compare(p, h.Latest, newestWins: true) < 0 ? p : h.Latest);
         }
 
-        public CardSeedRow WithHistory(CardSeedRow row) =>
-            row.OracleId is { } id && _history.TryGetValue(id, out var h)
+        /// <summary><paramref name="row"/> with what every printing of its
+        /// card says: the set history and the legalities.</summary>
+        public CardSeedRow WithHistory(CardSeedRow row)
+        {
+            if (row.OracleId is not { } id) return row;
+            if (_legalities.TryGetValue(id, out var legalities)) row = row with { Legalities = legalities };
+            return _history.TryGetValue(id, out var h)
                 ? row with
                 {
                     FirstSet = h.First.Set,
@@ -880,6 +911,7 @@ public static class ExportModernCardsCommand
                     LatestSet = h.Latest.Set,
                 }
                 : row;
+        }
 
         // Negative when a is the better choice. The first printing goes by set
         // rank and then date, the latest by date and then rank. The set code
@@ -901,7 +933,7 @@ public static class ExportModernCardsCommand
     internal sealed class ExportStats
     {
         public int TotalSeen;
-        public int ModernKept;
+        public int Kept;
         public int DuplicateReplacements;
         public int DuplicateSkipped;
     }

@@ -152,7 +152,7 @@ public sealed record ArchetypeWeights(
     /// hand-tuned weight table. Balanced across board / life / tempo so an
     /// untuned bot plays competently rather than crashing.
     ///
-    /// <para>Every name in <see cref="Decks.BotDeckCatalog.Archetypes"/> is
+    /// <para>Every name in <see cref="Decks.BotDeckCatalog.AllArchetypes"/> is
     /// surfaced to the create-match bot picker (<c>GET /matches/archetypes</c>)
     /// and accepted by <c>MatchService</c>, so <see cref="ForArchetype"/> MUST
     /// return a usable table for all of them — throwing would turn a selectable

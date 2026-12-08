@@ -13,6 +13,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,8 +34,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EarthbendBinderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly EmbeddedCardRepository _repo = new();
 
     private Land MakeBaSingSe(ContinuousEffectsService effects)
@@ -45,8 +47,7 @@ public class EarthbendBinderTests
         var land = new Land("Ba Sing Se", parsed.Supertypes, parsed.Subtypes);
         land.SetOwner(_alice);
         land.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         LandActivatedAbilityBinder.Bind(land, entity, _alice, effects);
         return land;
     }
@@ -57,15 +58,14 @@ public class EarthbendBinderTests
         land.SetOwner(p);
         land.SetController(p);
         land.ActiveEffects = effects;
-        p.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(p, land);
         return land;
     }
 
-    private static GameContext Ctx(Player active, params Player[] players)
+    private GameContext Ctx(Player active, params Player[] players)
         => new(active, players, active, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+            _game.Services.Stack);
 
     private static ActivatedAbility EarthbendAbility(Land land)
         => land.Abilities
@@ -80,7 +80,7 @@ public class EarthbendBinderTests
     [Fact]
     public void BaSingSe_BindsEarthbendActivatedAbility_SorcerySpeed_TargetLandYouControl()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeBaSingSe(effects);
 
         var ability = EarthbendAbility(land);
@@ -99,7 +99,7 @@ public class EarthbendBinderTests
     [Fact]
     public void EarthbendGatherer_OffersOnlyLandsYouControl()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeBaSingSe(effects);
         var myForest = AddPlainLand(_alice, effects);
         var oppForest = AddPlainLand(_bob, effects);
@@ -120,7 +120,7 @@ public class EarthbendBinderTests
     [Fact]
     public void Resolve_AnimatesChosenLandToTwoTwoWithHaste_StillALand()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeBaSingSe(effects);
         var target = AddPlainLand(_alice, effects);
 
@@ -151,7 +151,7 @@ public class EarthbendBinderTests
         // CR 608.2b — resolve-time legality recheck: a chosen land that is no
         // longer one the controller controls is an illegal target; Earthbend
         // does nothing to it.
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeBaSingSe(effects);
         var oppForest = AddPlainLand(_bob, effects);
 
@@ -166,7 +166,7 @@ public class EarthbendBinderTests
     [Fact]
     public void Resolve_CanTargetBaSingSeItself()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeBaSingSe(effects);
 
         var ability = EarthbendAbility(land);
@@ -203,10 +203,9 @@ public class EarthbendBinderTests
     [Fact]
     public void Factory_EarthbendAbility_AnimatesChosenLand()
     {
-        var effects = new ContinuousEffectsService();
-        var land = BaSingSeFactory.Create(_alice, effects);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Ba Sing Se");
+        _game.Place(_alice, land);
 
         var target = AddPlainLand(_alice, effects);
 

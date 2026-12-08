@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players;
 
@@ -35,20 +36,18 @@ namespace Majik.Core.Tests.Players;
 /// </summary>
 public class SideboardCompanionTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SideboardCompanionTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     private GameContext MainPhaseCtx(Player active) =>
@@ -65,8 +64,7 @@ public class SideboardCompanionTests
         _alice.Sideboard.Count.Should().Be(0);
 
         var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
-        lurrus.SetZone(ZoneType.Sideboard);
-        _alice.Zones.Sideboard.AddCard(lurrus);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
 
         _alice.Sideboard.Count.Should().Be(1);
         _alice.Sideboard.ContainsCard(lurrus).Should().BeTrue();
@@ -81,8 +79,7 @@ public class SideboardCompanionTests
     public async Task CastCompanion_PaysThreeTaxAndMovesCardToHand()
     {
         var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
-        lurrus.SetZone(ZoneType.Sideboard);
-        _alice.Zones.Sideboard.AddCard(lurrus);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
 
         // Pre-pay {3} into Alice's pool.
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
@@ -103,8 +100,7 @@ public class SideboardCompanionTests
     public async Task CastCompanion_SecondAttemptSameGame_Rejected()
     {
         var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
-        lurrus.SetZone(ZoneType.Sideboard);
-        _alice.Zones.Sideboard.AddCard(lurrus);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
 
         await _flow.CastCompanionAsync(_alice, lurrus, MainPhaseCtx(_alice));
@@ -113,8 +109,7 @@ public class SideboardCompanionTests
         // Even after re-registering another would-be companion in the
         // sideboard, the once-per-game ledger blocks a second cast.
         var second = LurrusOfTheDreamDenFactory.Create(_alice);
-        second.SetZone(ZoneType.Sideboard);
-        _alice.Zones.Sideboard.AddCard(second);
+        _game.Place(_alice, second, ZoneType.Sideboard);
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
 
         Func<Task> act = () => _flow.CastCompanionAsync(_alice, second, MainPhaseCtx(_alice));
@@ -130,8 +125,7 @@ public class SideboardCompanionTests
     public async Task CastCompanion_SorcerySpeedEnforced_NotMainPhaseRejected()
     {
         var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
-        lurrus.SetZone(ZoneType.Sideboard);
-        _alice.Zones.Sideboard.AddCard(lurrus);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
 
         // Wrong phase — declare attackers is not main.
@@ -152,8 +146,7 @@ public class SideboardCompanionTests
     public async Task CastCompanion_OnOpponentsTurn_Rejected()
     {
         var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
-        lurrus.SetZone(ZoneType.Sideboard);
-        _alice.Zones.Sideboard.AddCard(lurrus);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
 
         // Bob is the active player; Alice trying to invoke companion.
@@ -170,8 +163,7 @@ public class SideboardCompanionTests
     {
         var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
         // Placed in hand directly — wrong starting zone.
-        lurrus.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(lurrus);
+        _game.Place(_alice, lurrus, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
 
         Func<Task> act = () =>
@@ -185,8 +177,7 @@ public class SideboardCompanionTests
     public async Task CastCompanion_CannotPayThreeTax_Rejected()
     {
         var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
-        lurrus.SetZone(ZoneType.Sideboard);
-        _alice.Zones.Sideboard.AddCard(lurrus);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
         // Only two mana — insufficient for {3}.
         _alice.AddManaToPool(ManaCost.Parse("{2}"));
 
@@ -211,8 +202,7 @@ public class SideboardCompanionTests
         // here we place the card in the sideboard directly, as the cast flow sees it.)
         var alice = _alice;
         var lurrus = LurrusOfTheDreamDenFactory.Create(alice, _bus);
-        lurrus.SetZone(ZoneType.Sideboard);
-        alice.Zones.Sideboard.AddCard(lurrus);
+        _game.Place(alice, lurrus, ZoneType.Sideboard);
 
         lurrus.Zone.Should().Be(ZoneType.Sideboard);
         alice.Sideboard.ContainsCard(lurrus).Should().BeTrue();

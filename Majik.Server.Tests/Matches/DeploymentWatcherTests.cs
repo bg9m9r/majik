@@ -29,12 +29,12 @@ public class DeploymentWatcherTests
     public async Task Sweep_delivers_core_report_when_api_started_after_merge_and_notifies()
     {
         var apiBootedAt = DateTime.UtcNow;
-        var report = Merged("bg9m9r/majik", apiBootedAt.AddMinutes(-5)); // merged before boot ⇒ included
+        var report = Merged("Majik-Gaming-LLC/majik", apiBootedAt.AddMinutes(-5)); // merged before boot ⇒ included
         var reports = RepoWith(report);
         var probe = new Mock<IPortalVersionProbe>();
         probe.Setup(p => p.GetBuildTimeAsync(It.IsAny<CancellationToken>())).ReturnsAsync((DateTime?)null);
         var notif = new Mock<INotificationsPublisher>();
-        var opts = new DeploymentOptions { CoreRepo = "bg9m9r/majik", PortalRepo = "bg9m9r/majik.portal" };
+        var opts = new DeploymentOptions { CoreRepo = "Majik-Gaming-LLC/majik", PortalRepo = "bg9m9r/majik.portal" };
 
         var sweeper = new DeploymentSweeper(reports.Object, probe.Object, notif.Object, opts, apiBootedAt);
         await sweeper.SweepOnceAsync(default);
@@ -52,7 +52,7 @@ public class DeploymentWatcherTests
         probe.Setup(p => p.GetBuildTimeAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(report.FixMergedAt!.Value.AddMinutes(-1)); // portal still on the OLD build
         var notif = new Mock<INotificationsPublisher>();
-        var opts = new DeploymentOptions { CoreRepo = "bg9m9r/majik", PortalRepo = "bg9m9r/majik.portal" };
+        var opts = new DeploymentOptions { CoreRepo = "Majik-Gaming-LLC/majik", PortalRepo = "bg9m9r/majik.portal" };
 
         var sweeper = new DeploymentSweeper(reports.Object, probe.Object, notif.Object, opts, DateTime.UtcNow);
         await sweeper.SweepOnceAsync(default);
@@ -71,7 +71,7 @@ public class DeploymentWatcherTests
         probe.Setup(p => p.GetBuildTimeAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(mergedAt.AddMinutes(5)); // portal redeployed AFTER the fix
         var notif = new Mock<INotificationsPublisher>();
-        var opts = new DeploymentOptions { CoreRepo = "bg9m9r/majik", PortalRepo = "bg9m9r/majik.portal" };
+        var opts = new DeploymentOptions { CoreRepo = "Majik-Gaming-LLC/majik", PortalRepo = "bg9m9r/majik.portal" };
 
         // API booted BEFORE the portal merge — proves the portal branch is what delivered.
         var sweeper = new DeploymentSweeper(reports.Object, probe.Object, notif.Object, opts, mergedAt.AddMinutes(-1));

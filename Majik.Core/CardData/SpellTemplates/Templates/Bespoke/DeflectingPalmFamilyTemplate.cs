@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -134,7 +135,7 @@ public sealed class DeflectingPalmFamilyTemplate : ISpellTemplate
             RiderRedBounce => null, // lossy — needs source-color introspection
             RiderGainLife => (amount, _) =>
             {
-                if (amount > 0) caster.GainLife(amount);
+                if (amount > 0) Fx.GainLife(caster, amount);
             },
             _ => null,
         };

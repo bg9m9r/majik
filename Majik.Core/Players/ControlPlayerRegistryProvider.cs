@@ -17,7 +17,7 @@ namespace Majik.Core.Players;
 /// <see cref="Majik.Core.Services.ZoneServiceRegistry"/> /
 /// <see cref="Majik.Core.Events.EventBusRegistry"/>: closures call
 /// <see cref="Get"/> at runtime. Nothing in a real game registers the game's
-/// registry yet (bg9m9r/majik#4569). Returns
+/// registry yet (Majik-Gaming-LLC/majik#4569). Returns
 /// <see langword="null"/> when nothing is registered — callers fall back to a
 /// no-op (suitable for shape / dispatcher-test paths that don't drive a full
 /// game), or a supplied test sink.

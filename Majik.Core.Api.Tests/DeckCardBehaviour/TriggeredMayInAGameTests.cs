@@ -47,7 +47,10 @@ public sealed class TriggeredMayInAGameTests
     }
 
     [Fact]
-    public async Task ThundertrapTrainer_Enters_ThePersonChoosesWhichNoncreatureNonlandCard_NotTheFirst()
+    public Task ThundertrapTrainer_Enters_ThePersonChoosesWhichNoncreatureNonlandCard_NotTheFirst() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Thundertrap Trainer", ThundertrapTrainer_Enters_ThePersonChoosesWhichNoncreatureNonlandCard_NotTheFirst_WhenCast);
+
+    private async Task ThundertrapTrainer_Enters_ThePersonChoosesWhichNoncreatureNonlandCard_NotTheFirst_WhenCast()
     {
         // Top four: Memnite (creature), Lightning Bolt and Mind Stone (eligible), Mountain (land).
         var t = LiveTable.Create(

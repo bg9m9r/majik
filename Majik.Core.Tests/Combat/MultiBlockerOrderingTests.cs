@@ -26,18 +26,13 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class MultiBlockerOrderingTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly ScriptedAgent _atk = new();
-
-    public MultiBlockerOrderingTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
 
     [Fact]
     public async Task FourPower_VsTwoTwoBlockers_Default_KillsBoth()
@@ -144,16 +139,14 @@ public class MultiBlockerOrderingTests
 
     private async Task RunCombat(Creature attacker, IReadOnlyList<Creature> blockers)
     {
-        attacker.SetZone(ZoneType.Battlefield);
         attacker.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(attacker);
+        _game.Place(_alice, attacker);
         foreach (var b in blockers)
         {
-            b.SetZone(ZoneType.Battlefield);
-            _bob.Zones.Battlefield.AddCard(b);
+            _game.Place(_bob, b);
         }
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atk = _atk;
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -164,7 +157,7 @@ public class MultiBlockerOrderingTests
             blockers.Select(b => new Majik.Core.Players.Agents.BlockerDeclaration(b, attacker)).ToList()));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
             new[] { attacker }, ctx);

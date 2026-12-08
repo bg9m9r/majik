@@ -260,27 +260,11 @@ public static class SneakAttackFactory
             $"{CardName}: sacrifice {pick.Name} at next end step",
             rc =>
             {
-                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
+                // CR 701.21a — only a permanent you control can be sacrificed.
                 if (pick.Zone != ZoneType.Battlefield) return;
-                var battlefield = pick.Controller?.Zones.Battlefield;
-                if (battlefield == null) return;
-                if (!battlefield.GetCards().Contains(pick)) return;
-
-                // CR 701.16 — sacrifice: controller's battlefield → owner's
-                // graveyard. ZoneService routes the publish when supplied.
-                var bfPlayer = pick.Controller!;
-                var graveyardOwner = pick.Owner ?? controller;
-                if (zoneServiceInPlay != null)
-                {
-                    zoneServiceInPlay.MoveCard(
-                        pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
-                }
-                else
-                {
-                    bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                    graveyardOwner.Zones.Graveyard.AddCard(pick);
-                    pick.SetZone(ZoneType.Graveyard);
-                }
+                if (!ReferenceEquals(pick.Controller, controller)) return;
+                if (ResolvingGame.EventBus(rc, null) is { } bus) Majik.Core.Primitives.Fx.Sacrifice(pick, controller, bus);
+                else Majik.Core.Primitives.Fx.Sacrifice(pick);
             });
 
         var delayed = new DelayedTriggeredAbility(

@@ -18,10 +18,13 @@ public class SeedDiffTests
         Power = "1",
         Toughness = "1",
         Layout = oracleId is null ? null : "normal",
-        Legality = oracleId is null ? null : "legal",
+        Legalities = oracleId is null ? null : Formats(("modern", "legal"), ("legacy", "legal")),
         FirstSet = "tst",
         FirstReleased = "2024-01-01",
     };
+
+    private static Dictionary<string, string> Formats(params (string Format, string Status)[] entries) =>
+        entries.ToDictionary(e => e.Format, e => e.Status);
 
     private static SeedDiff Diff(IReadOnlyList<CardSeedRow> before, IReadOnlyList<CardSeedRow> after) =>
         SeedDiff.Compare(before, after, name => name.StartsWith("Made ", StringComparison.Ordinal));
@@ -93,12 +96,14 @@ public class SeedDiffTests
             old with
             {
                 TypeLine = "Creature — Spirit", ManaCost = "{1}{W}", Power = "2",
-                Toughness = "3", Loyalty = 4, Layout = "saga", Legality = "banned",
+                Toughness = "3", Loyalty = 4, Layout = "saga",
+                // Penny is no format a game is played in, so it is not reported.
+                Legalities = Formats(("modern", "banned"), ("legacy", "legal"), ("penny", "legal")),
             },
         ]);
 
         diff.Changes.Select(c => c.Field).Should().Equal(
-            "type line", "mana cost", "power", "toughness", "loyalty", "layout", "legality");
+            "type line", "mana cost", "power", "toughness", "loyalty", "layout", "legality (modern)");
         diff.ToMarkdown().Should().Contain("loyalty or layout (6)").And.Contain("## Changed legality (1)");
     }
 
@@ -120,11 +125,11 @@ public class SeedDiffTests
     [Fact]
     public void ASeedWrittenBeforeTheOracleId_IsMatchedByName()
     {
-        // Such a seed held only legal cards, no layout, and no face text.
+        // Such a seed held no legalities, no layout, and no face text.
         var diff = Diff(
             [Card("Bird", null), Card("Front // Back", null) with { OracleText = null }],
             [
-                Card("Bird", "o-1") with { Legality = "banned" },
+                Card("Bird", "o-1") with { Legalities = Formats(("modern", "banned")) },
                 Card("Front // Back", "o-2") with
                 {
                     OracleText = null,
@@ -134,7 +139,9 @@ public class SeedDiffTests
 
         diff.Added.Should().BeEmpty();
         diff.Removed.Should().BeEmpty();
-        diff.Changes.Should().ContainSingle().Which.Field.Should().Be("legality");
+        diff.Changes.Should().BeEmpty();
+        diff.LegalityNotCompared.Should().Be(2);
+        diff.ToMarkdown().Should().Contain("Not compared for 2 cards");
         diff.TextNotCompared.Should().Equal("Front // Back");
         diff.ToMarkdown().Should().Contain("## Text not compared (1)");
     }

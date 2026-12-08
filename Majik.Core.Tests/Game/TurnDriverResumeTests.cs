@@ -1,16 +1,12 @@
 using FluentAssertions;
-using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
-using Majik.Core.Combat;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -23,52 +19,37 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class TurnDriverResumeTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public TurnDriverResumeTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-    }
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private TurnDriver NewDriver()
     {
         return new TurnDriver(
-            players: new[] { _alice, _bob },
+            players: _game.Players,
             agents: new Dictionary<Player, IPlayerAgent>
             {
                 [_alice] = new DeterministicBotAgent(),
                 [_bob] = new DeterministicBotAgent(),
             },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
+            stack: _game.Services.Stack,
+            zoneService: _game.Services.Zones,
+            triggerManager: _game.Services.Triggers,
+            stackResolver: _game.Services.Resolver,
+            stateBasedActions: _game.Services.StateBasedActions,
+            priorityManager: _game.Services.Priority,
+            combatFlow: _game.Services.Combat,
+            continuousEffects: _game.Services.Effects,
+            landDropTracker: _game.Services.LandDrops,
             eventBus: _bus);
     }
 
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
-            var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, "Mountain", ZoneType.Library);
         }
     }
 
@@ -188,9 +169,7 @@ public class TurnDriverResumeTests
         SeedLibrary(_bob, 5);
 
         // Put a tapped land on the battlefield.
-        var mountain = (Permanent)NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        var mountain = (Permanent)_game.Place(_alice, "Mountain");
         mountain.Tap();
         mountain.IsTapped.Should().BeTrue("precondition");
 

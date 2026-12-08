@@ -97,11 +97,8 @@ public class ArdentRecruitFactoryTests
         NewArtifact(_alice, "A2");
         NewArtifact(_alice, "A3");
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            ar.Power.Should().Be(3, "1 + 2 Metalcraft bonus");
-            ar.Toughness.Should().Be(3);
-        });
+        ar.Power.Should().Be(3, "1 + 2 Metalcraft bonus");
+        ar.Toughness.Should().Be(3);
     }
 
     [Fact]
@@ -110,11 +107,8 @@ public class ArdentRecruitFactoryTests
         var (ar, _) = NewRecruitOnBattlefield();
         for (int i = 0; i < 5; i++) NewArtifact(_alice, $"A{i}");
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            ar.Power.Should().Be(3, "+2 is a flat bonus, not per-artifact");
-            ar.Toughness.Should().Be(3);
-        });
+        ar.Power.Should().Be(3, "+2 is a flat bonus, not per-artifact");
+        ar.Toughness.Should().Be(3);
     }
 
     [Fact]
@@ -127,23 +121,20 @@ public class ArdentRecruitFactoryTests
         // Below threshold.
         ar.Power.Should().Be(1);
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            // Third artifact arrives → Metalcraft flips on. Bystander artifacts
-            // are added via raw zone ops (no ActiveEffects wired); invalidate the
-            // layer-system cache explicitly via Clear() — production's
-            // CardMovedEvent does this.
-            var a3 = NewArtifact(_alice, "A3");
-            ar.ActiveEffects!.Clear();
-            ar.Power.Should().Be(3);
-            ar.Toughness.Should().Be(3);
+        // Third artifact arrives → Metalcraft flips on. Bystander artifacts
+        // are added via raw zone ops (no ActiveEffects wired); invalidate the
+        // layer-system cache explicitly via Clear() — production's
+        // CardMovedEvent does this.
+        var a3 = NewArtifact(_alice, "A3");
+        ar.ActiveEffects!.Clear();
+        ar.Power.Should().Be(3);
+        ar.Toughness.Should().Be(3);
 
-            // Remove the third → Metalcraft flips off.
-            _game.Place(a3.Owner!, a3, ZoneType.Graveyard);
-            ar.ActiveEffects!.Clear();
-            ar.Power.Should().Be(1);
-            ar.Toughness.Should().Be(1);
-        });
+        // Remove the third → Metalcraft flips off.
+        _game.Place(a3.Owner!, a3, ZoneType.Graveyard);
+        ar.ActiveEffects!.Clear();
+        ar.Power.Should().Be(1);
+        ar.Toughness.Should().Be(1);
     }
 
     [Fact]

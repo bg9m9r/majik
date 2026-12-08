@@ -183,7 +183,7 @@ public class BecomeImmenseFactoryTests
             _alice, bi,
             BecomeImmenseFactory.BuildSpellDefinition(t => t),
             agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         // Delve payment exiled all 5 graveyard cards.
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();

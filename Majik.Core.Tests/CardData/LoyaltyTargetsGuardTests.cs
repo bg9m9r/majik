@@ -35,6 +35,9 @@ public class LoyaltyTargetsGuardTests(ITestOutputHelper output)
     {
         // #3978 — the factory builds abilities that are not the printed ones.
         "Wrenn and Realmbreaker|+1",
+        // #4797 — no target is asked for; refused as not playable.
+        "Oko, Thief of Crowns|+1",
+        "Oko, Thief of Crowns|−5",
     };
 
     /// <summary>The (card, line) pairs of the inventory: the built card's

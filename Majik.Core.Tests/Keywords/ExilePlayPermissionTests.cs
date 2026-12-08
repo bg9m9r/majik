@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -22,15 +23,15 @@ namespace Majik.Core.Tests.Keywords;
 [Trait("Color", "R")]
 public class ExilePlayPermissionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Card NewExiled(Player owner, string name = "Top", string cost = "{1}{R}")
+    private Card NewExiled(Player owner, string name = "Top", string cost = "{1}{R}")
     {
         var c = new Card(name, cost);
         c.SetOwner(owner);
-        owner.Zones.Exile.AddCard(c);
-        c.SetZone(ZoneType.Exile);
+        _game.Place(owner, c, ZoneType.Exile);
         return c;
     }
 
@@ -59,7 +60,7 @@ public class ExilePlayPermissionTests
     [Fact]
     public void GrantUntil_EndOfTurn_ClearsAtTheCleanupOfTheCurrentTurn()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var card = NewExiled(_alice);
 
         ExilePlayPermission.GrantUntil(
@@ -74,7 +75,7 @@ public class ExilePlayPermissionTests
     [Fact]
     public void GrantUntil_EndOfTurn_GrantedOnAnOpponentsTurn_ClearsAtThatTurnsCleanup()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var card = NewExiled(_alice);
 
         // Alice's grant is made during Bob's turn (an instant-speed impulse).
@@ -91,7 +92,7 @@ public class ExilePlayPermissionTests
     [Fact]
     public void GrantUntil_EndOfYourNextTurn_OnOwnTurn_SurvivesThisCleanup_ClearsAtNextTurns()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var card = NewExiled(_alice);
 
         ExilePlayPermission.GrantUntil(
@@ -117,7 +118,7 @@ public class ExilePlayPermissionTests
     [Fact]
     public void GrantUntil_EndOfYourNextTurn_GrantedOnAnOpponentsTurn_ClearsAtTheCastersVeryNextTurn()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var card = NewExiled(_alice);
 
         // Granted during Bob's turn 2 (an instant: March of Reckless Joy).
@@ -157,7 +158,7 @@ public class ExilePlayPermissionTests
     [Fact]
     public void ScheduleRevocation_SharedWindow_ClearsAllCardsAtOnce()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var c1 = NewExiled(_alice, "A");
         var c2 = NewExiled(_alice, "B");
 
@@ -206,7 +207,7 @@ public class ExilePlayPermissionTests
         // #3613 — a card built by the card-name dispatcher has no captured
         // bus; the bus registered for the player at game start is used.
         using var scope = EventBusRegistry.PushScope();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         EventBusRegistry.Set(_alice, bus);
         var card = NewExiled(_alice);
         card.GrantRuntimeExileCast(_alice, card.ManaCostValue);
@@ -220,12 +221,11 @@ public class ExilePlayPermissionTests
 
     // ── land-play half of CR 305.2 (Harnfel) ────────────────────────────────
 
-    private static Land NewExiledLand(Player owner, string name = "Forest")
+    private Land NewExiledLand(Player owner, string name = "Forest")
     {
         var land = new Land(name);
         land.SetOwner(owner);
-        owner.Zones.Exile.AddCard(land);
-        land.SetZone(ZoneType.Exile);
+        _game.Place(owner, land, ZoneType.Exile);
         return land;
     }
 
@@ -252,7 +252,7 @@ public class ExilePlayPermissionTests
     [Fact]
     public void GrantUntil_OnExiledLand_EndOfTurn_RevokesLandPlayPermission()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var land = NewExiledLand(_alice);
 
         ExilePlayPermission.GrantUntil(

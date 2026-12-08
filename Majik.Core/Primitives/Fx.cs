@@ -208,26 +208,49 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
-    // Life (CR 119.3 / 119.4) — passthroughs to Player.
+    // Life (CR 119) — the one funnel for life changes (#4617). Gain, loss
+    // and payment all go through the player's replacement step and publish
+    // one LifeChangedEvent per change. Damage reaches the same step from
+    // DamageFunnel (CR 120.3a, 702.15b).
     // ------------------------------------------------------------------
 
     /// <summary>CR 119.3 — <paramref name="player"/> gains
-    /// <paramref name="amount"/> life. Negative amounts no-op (matching
-    /// <see cref="Player.GainLife"/>'s contract).</summary>
+    /// <paramref name="amount"/> life, as replaced (CR 614, 616.1; "can't gain
+    /// life", CR 119.7). Zero or less is no event.</summary>
     public static void GainLife(Player player, int amount)
     {
-        if (player is null) throw new ArgumentNullException(nameof(player));
+        ArgumentNullException.ThrowIfNull(player);
         if (amount <= 0) return;
         player.GainLife(amount);
     }
 
     /// <summary>CR 119.3 — <paramref name="player"/> loses
-    /// <paramref name="amount"/> life. Negative amounts no-op.</summary>
+    /// <paramref name="amount"/> life, as replaced (CR 614, 616.1; "can't lose
+    /// life", CR 119.8). Zero or less is no event.</summary>
     public static void LoseLife(Player player, int amount)
     {
-        if (player is null) throw new ArgumentNullException(nameof(player));
+        ArgumentNullException.ThrowIfNull(player);
         if (amount <= 0) return;
         player.LoseLife(amount);
+    }
+
+    /// <summary>
+    /// CR 119.4 — <paramref name="player"/> pays <paramref name="amount"/> life
+    /// for a cost or a "you may pay": they lose that much life and one
+    /// <see cref="LifePaidEvent"/> is published. Paying 0 is no event. The
+    /// caller asks <see cref="Rules.LifePayment.CanPay"/> first (CR 118.3,
+    /// 119.4): costs are checked before any of them is paid.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">CR 119.8 — the player can't
+    /// lose life, so nothing can be paid.</exception>
+    public static void PayLife(Player player, int amount, IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (amount <= 0) return;
+        if (player.Replacements?.Prohibits(new Majik.Core.Effects.LifeLossIntent(player, amount)) == true)
+            throw new InvalidOperationException($"{player.Name} can't lose life, so can't pay it");
+        player.LoseLife(amount);
+        (eventBus ?? player.Bus)?.Publish(new LifePaidEvent(player, amount, wasCost: true));
     }
 
     // ------------------------------------------------------------------
@@ -735,6 +758,33 @@ public static class Fx
         newController.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
         if (card is Permanent perm) perm.SetController(newController);
+    }
+
+    /// <summary>
+    /// <see cref="ReturnFromGraveyardToBattlefield"/> on the awaited move
+    /// (#4710): a choice the returning permanent makes as it enters (CR
+    /// 614.1c "you may pay 2 life or it enters tapped", CR 614.12 "as this
+    /// enters, choose") is asked through <paramref name="ctx"/>. An effect that
+    /// can return a card with such a choice uses this one.
+    /// </summary>
+    public static async ValueTask ReturnFromGraveyardToBattlefieldAsync(
+        ICard card,
+        Player newController,
+        ResolutionContext ctx,
+        ZoneService? zones = null,
+        bool entersTapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (zones is null)
+        {
+            ReturnFromGraveyardToBattlefield(card, newController, zones, entersTapped);
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(newController);
+        await zones.MoveCardAsync(card, ZoneType.Graveyard, ZoneType.Battlefield, ctx, newController, entersTapped)
+            .ConfigureAwait(false);
     }
 
     /// <summary>

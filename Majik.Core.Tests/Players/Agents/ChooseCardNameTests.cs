@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -41,8 +42,9 @@ namespace Majik.Core.Tests.Players.Agents;
 [Collection(nameof(ActivatedAbilityRestrictionsCollection))]
 public class ChooseCardNameTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public void Dispose()
     {
@@ -56,7 +58,7 @@ public class ChooseCardNameTests : IDisposable
         activePlayer: _alice,
         turnNumber: 1,
         currentPhase: null,
-        stack: new Majik.Core.Stack.Stack());
+        stack: _game.Services.Stack);
 
     // ── Bare agent: only the mandatory abstract members; everything else
     //    falls through to the default interface implementations. ──────────
@@ -155,12 +157,12 @@ public class ChooseCardNameTests : IDisposable
     public void SuggestNames_RanksOpponentsBattlefield_MostThreateningFirst()
     {
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
-        goyf.SetOwner(_bob); goyf.SetController(_bob); goyf.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(goyf);
+        goyf.SetOwner(_bob); goyf.SetController(_bob);
+        _game.Place(_bob, goyf);
 
         var grim = new Creature("Griselbrand", "{4}{B}{B}{B}{B}", 7, 7);
-        grim.SetOwner(_bob); grim.SetController(_bob); grim.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(grim);
+        grim.SetOwner(_bob); grim.SetController(_bob);
+        _game.Place(_bob, grim);
 
         var game = MakeGame();
 
@@ -174,12 +176,12 @@ public class ChooseCardNameTests : IDisposable
     public void SuggestNames_NonlandFilter_DropsLands()
     {
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
-        goyf.SetOwner(_bob); goyf.SetController(_bob); goyf.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(goyf);
+        goyf.SetOwner(_bob); goyf.SetController(_bob);
+        _game.Place(_bob, goyf);
 
         var land = new Land("Ghost Quarter", null, null);
-        land.SetOwner(_bob); land.SetController(_bob); land.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(land);
+        land.SetOwner(_bob); land.SetController(_bob);
+        _game.Place(_bob, land);
 
         var game = MakeGame();
 
@@ -201,26 +203,22 @@ public class ChooseCardNameTests : IDisposable
     // ────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void PithingNeedle_ProductionBuild_PromptsAgent_AndRegistersChosenName()
+    public async Task PithingNeedle_ProductionBuild_PromptsAgent_AndRegistersChosenName()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
 
         // Bob has Walking Ballista on the battlefield — the known threat the
         // Needle should name. Alice's agent picks the top suggestion.
         var ballista = NamedCardFactory.Create("Walking Ballista", _bob);
         ballista.SetController(_bob);
-        ballista.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(ballista);
+        _game.Place(_bob, ballista);
 
-        var game = MakeGame();
-        AgentRegistry.Set(_alice, new BareAgent()); // default ChooseAsync → top suggestion
+        _game.SetAgent(_alice, new BareAgent()); // default ChooseAsync → top suggestion
 
         try
         {
-            // Production-shaped overload: NO test-only name parameter.
-            var needle = PithingNeedleFactory.Create(_alice, game, bus);
-            needle.SetZone(ZoneType.Battlefield);
-            bus.Publish(new CardMovedEvent(needle, ZoneType.Hand, ZoneType.Battlefield));
+            // #4710 — the live build, asked on the awaited entering move.
+            await _game.EnterAsync(_alice, "Pithing Needle");
 
             ActivatedAbilityRestrictions.IsNameRestricted("Walking Ballista")
                 .Should().BeTrue("the agent named the most-threatening known card via the new surface");
@@ -234,33 +232,31 @@ public class ChooseCardNameTests : IDisposable
     [Fact]
     public void PithingNeedle_ProductionBuild_NoAgent_StaysInert()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
+        // A TestGame registers a script for each seat; this test has none.
+        AgentRegistry.Remove(_alice);
         // No agent registered, no game → empty suggestion pool, empty name.
         var needle = PithingNeedleFactory.Create(_alice);
-        needle.SetZone(ZoneType.Battlefield);
-        bus.Publish(new CardMovedEvent(needle, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, needle);
 
         ActivatedAbilityRestrictions.IsNameRestricted("Walking Ballista").Should().BeFalse();
     }
 
     [Fact]
-    public void SorcerousSpyglass_ProductionBuild_PromptsAgent_AndRegistersChosenName()
+    public async Task SorcerousSpyglass_ProductionBuild_PromptsAgent_AndRegistersChosenName()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
 
         var ballista = NamedCardFactory.Create("Walking Ballista", _bob);
         ballista.SetController(_bob);
-        ballista.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(ballista);
+        _game.Place(_bob, ballista);
 
-        var game = MakeGame();
-        AgentRegistry.Set(_alice, new BareAgent());
+        _game.SetAgent(_alice, new BareAgent());
 
         try
         {
-            var spyglass = SorcerousSpyglassFactory.Create(_alice, game, bus);
-            spyglass.SetZone(ZoneType.Battlefield);
-            bus.Publish(new CardMovedEvent(spyglass, ZoneType.Hand, ZoneType.Battlefield));
+            // #4710 — the live build, asked on the awaited entering move.
+            await _game.EnterAsync(_alice, "Sorcerous Spyglass");
 
             ActivatedAbilityRestrictions.IsNameRestricted("Walking Ballista")
                 .Should().BeTrue("the agent named the most-threatening known card via the new surface");
@@ -272,24 +268,21 @@ public class ChooseCardNameTests : IDisposable
     }
 
     [Fact]
-    public void MeddlingMage_ProductionBuild_PromptsAgent_AndBlocksNamedSpell()
+    public async Task MeddlingMage_ProductionBuild_PromptsAgent_AndBlocksNamedSpell()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
 
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
-        goyf.SetOwner(_bob); goyf.SetController(_bob); goyf.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(goyf);
+        goyf.SetOwner(_bob); goyf.SetController(_bob);
+        _game.Place(_bob, goyf);
 
-        var game = MakeGame();
-        AgentRegistry.Set(_alice, new BareAgent());
+        _game.SetAgent(_alice, new BareAgent());
 
         try
         {
-            var mage = MeddlingMageFactory.Create(_alice, game, bus);
-
-            // Move onto the battlefield so the lifecycle registers the block.
-            mage.SetZone(ZoneType.Battlefield);
-            bus.Publish(new CardMovedEvent(mage, ZoneType.Hand, ZoneType.Battlefield));
+            // #4710 — the live build, asked on the awaited entering move, so
+            // the lifecycle registers the block.
+            await _game.EnterAsync(_alice, "Meddling Mage");
 
             CastingRestrictions.IsCardNameBlocked("Tarmogoyf")
                 .Should().BeTrue("the agent named the most-threatening visible nonland card");

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lightning Rift	hash	0bc30dbfd78ae902	
+Lightning Rift	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Enchantment
+Lightning Rift	1	PoolWideningCardsInAGameTests.LightningRift_PaysOneOnACycle_ForTwoDamage	Whenever a player cycles a card, you may pay {1}. If you do, this enchantment deals 2 damage to any target.

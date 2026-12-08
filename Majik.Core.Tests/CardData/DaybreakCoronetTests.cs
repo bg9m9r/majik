@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,12 +31,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DaybreakCoronetTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void DaybreakCoronet_Identity()
     {
-        var c = DaybreakCoronetFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Daybreak Coronet");
 
         c.Name.Should().Be("Daybreak Coronet");
         c.ManaCost.Should().Be("{W}{W}");
@@ -60,15 +62,14 @@ public class DaybreakCoronetTests
     [Fact]
     public void Static_PlusThreePlusThree_AppliesToAttachedCreature()
     {
-        var effects = new ContinuousEffectsService();
-        var coronet = DaybreakCoronetFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var coronet = (Enchantment)_game.Game.CreateCard(_alice, "Daybreak Coronet");
         PlaceOnBattlefield(coronet, _alice);
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
         coronet.AttachTo(bear);
 
@@ -80,15 +81,14 @@ public class DaybreakCoronetTests
     [Fact]
     public void Static_GrantsFirstStrikeVigilanceLifelink()
     {
-        var effects = new ContinuousEffectsService();
-        var coronet = DaybreakCoronetFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var coronet = (Enchantment)_game.Game.CreateCard(_alice, "Daybreak Coronet");
         PlaceOnBattlefield(coronet, _alice);
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
         coronet.AttachTo(bear);
 
@@ -101,15 +101,14 @@ public class DaybreakCoronetTests
     [Fact]
     public void Static_Inert_WhileUnattached()
     {
-        var effects = new ContinuousEffectsService();
-        var coronet = DaybreakCoronetFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var coronet = (Enchantment)_game.Game.CreateCard(_alice, "Daybreak Coronet");
         PlaceOnBattlefield(coronet, _alice);
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
         // Don't attach.
         var chars = effects.Compute(bear);
@@ -167,7 +166,7 @@ public class DaybreakCoronetTests
     [Fact]
     public void BuildSpellDefinition_FiltersOnlyEligibleTargets()
     {
-        var coronet = DaybreakCoronetFactory.Create(_alice);
+        var coronet = (Enchantment)_game.Game.CreateCard(_alice, "Daybreak Coronet");
 
         var enchantedBear = NewCreature("Enchanted Bear");
         var pacifism = new Enchantment("Pacifism", "{1}{W}",
@@ -197,11 +196,10 @@ public class DaybreakCoronetTests
         return new Creature(name, "{1}{G}", 2, 2);
     }
 
-    private static void PlaceOnBattlefield(Enchantment coronet, Player owner)
+    private void PlaceOnBattlefield(Enchantment coronet, Player owner)
     {
         coronet.SetOwner(owner);
         coronet.SetController(owner);
-        owner.Zones.Battlefield.AddCard(coronet);
-        coronet.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, coronet);
     }
 }

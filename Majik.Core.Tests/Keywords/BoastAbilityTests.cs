@@ -10,6 +10,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -34,8 +35,9 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class BoastAbilityTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Creature MakeBerserker(IEventBus bus, out EventBus typed)
     {
@@ -45,8 +47,7 @@ public class BoastAbilityTests
             Owner = _alice,
             Controller = _alice,
         };
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        _game.Place(_alice, c);
         return c;
     }
 
@@ -60,7 +61,7 @@ public class BoastAbilityTests
     [Fact]
     public void Build_ReturnsActivatedAbility_WithProvidedCost_AndStampsKeyword()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var berserker = MakeBerserker(bus, out _);
 
         var ability = BoastAbility.Build(
@@ -75,7 +76,7 @@ public class BoastAbilityTests
     [Fact]
     public void Gate_IsFalse_BeforeCreatureAttacks()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var berserker = MakeBerserker(bus, out _);
 
         var ability = BoastAbility.Build(
@@ -88,7 +89,7 @@ public class BoastAbilityTests
     [Fact]
     public void Gate_BecomesTrue_AfterCreatureDeclaredAsAttacker()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var berserker = MakeBerserker(bus, out var typed);
 
         var ability = BoastAbility.Build(
@@ -102,14 +103,14 @@ public class BoastAbilityTests
     [Fact]
     public void Gate_IgnoresAttacksByOtherCreatures()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var berserker = MakeBerserker(bus, out var typed);
         var other = new Creature("Other", "{G}", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
         };
-        other.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, other);
 
         var ability = BoastAbility.Build(
             berserker, "{1}", new IEffect[] { new Effect("noop", () => { }) }, bus);
@@ -123,7 +124,7 @@ public class BoastAbilityTests
     [Fact]
     public void Gate_ClosesAfterOneActivation_SameTurn()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var berserker = MakeBerserker(bus, out var typed);
 
         var ability = BoastAbility.Build(
@@ -142,7 +143,7 @@ public class BoastAbilityTests
     [Fact]
     public void TurnStart_ResetsAttackedAndPerTurnCount()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var berserker = MakeBerserker(bus, out var typed);
 
         var ability = BoastAbility.Build(
@@ -163,7 +164,7 @@ public class BoastAbilityTests
     [Fact]
     public void CapOverride_AllowsBoastingTwicePerTurn()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var berserker = MakeBerserker(bus, out var typed);
 
         // Birgi's "creatures you control can boast twice each turn" raises the

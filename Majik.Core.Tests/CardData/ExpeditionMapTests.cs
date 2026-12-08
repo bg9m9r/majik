@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,7 +31,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ExpeditionMapTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void SacSelf_OnProdPath_PublishesPermanentSacrificedEvent()
@@ -39,8 +41,8 @@ public class ExpeditionMapTests
         // Create(Player, ContinuousEffectsService) overload the source-gen
         // routes on the prod GameFacade build threads effects.EventBus so the
         // self-sacrifice ability publishes PermanentSacrificedEvent (CR 701.16a).
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
 
         var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
         bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
@@ -48,8 +50,7 @@ public class ExpeditionMapTests
         var built = NamedCardFactory.Create("Expedition Map", _alice, effects);
         built.Should().BeOfType<Artifact>();
         var map = (Artifact)built;
-        _alice.Zones.Battlefield.AddCard(map);
-        map.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, map);
 
         var sac = map.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -68,7 +69,7 @@ public class ExpeditionMapTests
     [Fact]
     public void ExpeditionMap_IsArtifact_OneCost()
     {
-        var map = ExpeditionMapFactory.Create(_alice);
+        var map = (Artifact)_game.Game.CreateCard(_alice, "Expedition Map");
 
         map.Name.Should().Be("Expedition Map");
         map.HasType(CardType.Artifact).Should().BeTrue();
@@ -95,7 +96,7 @@ public class ExpeditionMapTests
     [Fact]
     public void ExpeditionMap_HasOneActivatedAbility_NoManaAbilities()
     {
-        var map = ExpeditionMapFactory.Create(_alice);
+        var map = (Artifact)_game.Game.CreateCard(_alice, "Expedition Map");
 
         map.Abilities.OfType<ManaAbility>().Should().BeEmpty();
         map.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -104,7 +105,7 @@ public class ExpeditionMapTests
     [Fact]
     public void TutorAbility_Has_OneMana_Tap_AndSacrifice_NoTargets()
     {
-        var map = ExpeditionMapFactory.Create(_alice);
+        var map = (Artifact)_game.Game.CreateCard(_alice, "Expedition Map");
         var tutor = map.Abilities.OfType<ActivatedAbility>().Single();
 
         tutor.TargetRequests.Should().BeEmpty();
@@ -130,18 +131,15 @@ public class ExpeditionMapTests
         var forest = new Land("Forest",
             subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(_alice, forest, ZoneType.Library);
 
         var bolt = new Card("Lightning Bolt", "{R}");
         bolt.AddCardType(CardType.Instant);
         bolt.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
-        var map = ExpeditionMapFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(map);
-        map.SetZone(ZoneType.Battlefield);
+        var map = (Artifact)_game.Game.CreateCard(_alice, "Expedition Map");
+        _game.Place(_alice, map);
 
         var tutor = map.Abilities.OfType<ActivatedAbility>().Single();
         tutor.Resolve();
@@ -162,12 +160,10 @@ public class ExpeditionMapTests
         var bolt = new Card("Lightning Bolt", "{R}");
         bolt.AddCardType(CardType.Instant);
         bolt.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
-        var map = ExpeditionMapFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(map);
-        map.SetZone(ZoneType.Battlefield);
+        var map = (Artifact)_game.Game.CreateCard(_alice, "Expedition Map");
+        _game.Place(_alice, map);
 
         var tutor = map.Abilities.OfType<ActivatedAbility>().Single();
         tutor.Resolve();
@@ -189,12 +185,10 @@ public class ExpeditionMapTests
         // Urza-style lands, not just basics.
         var urzaTower = new Land("Urza's Tower");
         urzaTower.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(urzaTower);
-        urzaTower.SetZone(ZoneType.Library);
+        _game.Place(_alice, urzaTower, ZoneType.Library);
 
-        var map = ExpeditionMapFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(map);
-        map.SetZone(ZoneType.Battlefield);
+        var map = (Artifact)_game.Game.CreateCard(_alice, "Expedition Map");
+        _game.Place(_alice, map);
 
         var tutor = map.Abilities.OfType<ActivatedAbility>().Single();
         tutor.Resolve();

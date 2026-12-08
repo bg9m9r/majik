@@ -1,0 +1,5 @@
+card	line	proved by	text
+Devourer of Destiny	hash	c04e53fd45834f7a	
+Devourer of Destiny	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{C}{C} Creature — Eldrazi 6/6
+Devourer of Destiny	1	EldraziTronCreaturesInAGameTests.DevourerOfDestiny_NotRevealed_ExilesNothingAtTheFirstUpkeep, EldraziTronCreaturesInAGameTests.DevourerOfDestiny_RevealedFromTheOpeningHand_AtTheFirstUpkeepLooksAtFour_KeepsOneOnTop_AndExilesTheRest	You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at the top four cards of your library. You may put one of those cards back on top of your library. Exile the rest.
+Devourer of Destiny	2	EldraziTronCreaturesInAGameTests.DevourerOfDestiny_WhenCast_ExilesTargetColoredPermanent_ColorlessAndLandsAreNotOffered	When you cast this spell, exile target permanent that's one or more colors.

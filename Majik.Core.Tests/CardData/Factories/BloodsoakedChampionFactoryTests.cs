@@ -71,7 +71,7 @@ public class BloodsoakedChampionFactoryTests
     }
 
     // -----------------------------------------------------------------------
-    // Can't block — CR 509.1c
+    // Can't block — CR 509.1b
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -89,13 +89,11 @@ public class BloodsoakedChampionFactoryTests
     {
         var effects = _game.Services.Effects;
         var c = (Creature)_game.Game.CreateCard(_alice, "Bloodsoaked Champion");
+        _game.Place(_alice, c);
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            effects.HasRestriction(c, CombatRestriction.CannotBlock).Should().BeTrue(
-                "CR 509.1c — Bloodsoaked Champion's static 'can't block' rider is " +
-                "registered as a non-expiring CombatRestrictionEffect");
-        });
+        effects.HasRestriction(c, CombatRestriction.CannotBlock).Should().BeTrue(
+            "CR 509.1b — Bloodsoaked Champion's static 'can't block' rider is " +
+            "registered as a non-expiring CombatRestrictionEffect");
     }
 
     [Fact]
@@ -103,15 +101,13 @@ public class BloodsoakedChampionFactoryTests
     {
         var effects = _game.Services.Effects;
         var c = (Creature)_game.Game.CreateCard(_alice, "Bloodsoaked Champion");
+        _game.Place(_alice, c);
 
         effects.ExpireEndOfTurn();
         effects.Prune();
 
-        ExpectedFailure.Because(4729, () =>
-        {
-            effects.HasRestriction(c, CombatRestriction.CannotBlock).Should().BeTrue(
-                "the can't-block is a permanent static — it does NOT expire at end of turn");
-        });
+        effects.HasRestriction(c, CombatRestriction.CannotBlock).Should().BeTrue(
+            "the can't-block is a permanent static — it does NOT expire at end of turn");
     }
 
     // -----------------------------------------------------------------------
@@ -160,11 +156,8 @@ public class BloodsoakedChampionFactoryTests
         bus.Publish(new CreatureAttacksEvent(attacker, _bob));
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
-        ExpectedFailure.Because(4729, () =>
-        {
-            ability.CanActivateNow().Should().BeTrue(
-                "Raid — the owner attacked this turn, so the return is activatable");
-        });
+        ability.CanActivateNow().Should().BeTrue(
+            "Raid — the owner attacked this turn, so the return is activatable");
     }
 
     [Fact]
@@ -196,33 +189,13 @@ public class BloodsoakedChampionFactoryTests
         bus.Publish(new CreatureAttacksEvent(attacker, _bob));
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
-        ExpectedFailure.Because(4729, () =>
-        {
-            ability.CanActivateNow().Should().BeTrue();
+        ability.CanActivateNow().Should().BeTrue();
 
-            // New turn for the owner — "this turn" resets.
-            bus.Publish(new TurnStartedEvent(_alice, turnNumber: 3));
+        // New turn for the owner — "this turn" resets.
+        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 3));
 
-            ability.CanActivateNow().Should().BeFalse(
-                "Raid — the attacked-this-turn fact resets at the start of the owner's turn");
-        });
-    }
-
-    [Fact]
-    public void BloodsoakedChampion_RaidGate_UsesFallbackPredicateWithoutBus()
-    {
-        var attacked = new[] { false };
-        // The overload's fallback predicate is the subject.
-        var c = BloodsoakedChampionFactory.Create(
-            _alice, effects: null, zoneService: null, eventBus: null,
-            attackedThisTurn: () => attacked[0]);
-
-        var ability = c.Abilities.OfType<ActivatedAbility>().Single();
-        ability.CanActivateNow().Should().BeFalse();
-
-        attacked[0] = true;
-        ability.CanActivateNow().Should().BeTrue(
-            "without a bus, the caller-supplied attacked-this-turn predicate gates the Raid");
+        ability.CanActivateNow().Should().BeFalse(
+            "Raid — the attacked-this-turn fact resets at the start of each turn");
     }
 
     // -----------------------------------------------------------------------

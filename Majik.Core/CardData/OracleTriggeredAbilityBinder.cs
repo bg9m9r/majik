@@ -85,11 +85,8 @@ public static class OracleTriggeredAbilityBinder
     // EmbeddedCardRepository.GetByName(...).OracleText. Targeting follows the
     // established binder posture: "target creature" effects consult the agent
     // via ChooseFromBattlefieldAsync with a deterministic first-eligible
-    // fallback (mirrors the Karoo bounce-land path); "target player" effects
-    // hit the first opponent with a controller fallback (mirrors Endurance /
-    // Bojuka Bog). Real TargetRequest-driven targeting for binder-bound
-    // triggers is deferred engine-wide (the named factories carry the rich
-    // TargetRequest shape for the test path).
+    // fallback (mirrors the Karoo bounce-land path). An effect that targets a
+    // player carries a real TargetRequest (PlayerTargets below).
     // ------------------------------------------------------------------
 
     // Khalni Garden (Worldwake): "create a 0/1 green Plant creature token."
@@ -255,17 +252,8 @@ public static class OracleTriggeredAbilityBinder
         RegexOptions.IgnoreCase);
 
     // Abraded Bluffs (Outlaws of Thunder Junction): "When this land enters, it
-    // deals N damage to target opponent." ETB damage to an opponent (CR
-    // 119.1d). This is a LAND — only this binder binds it in prod. The existing
-    // DealDamageOpponent regex handles "that player|any opponent" but not
-    // "target opponent"; this whole-text pattern captures the Abraded Bluffs
-    // wording. First-opponent resolution (binder posture — same as Piranha
-    // Marsh / Sunscorched Desert). Ports AbradedBluffsFactory's ETB damage.
-    // Abraded Bluffs (Outlaws of Thunder Junction): "When this land enters, it
     // deals N damage to target opponent." (CR 119.1d.) Matched against the
-    // EtbLine effect group (no "When … enters," prefix) inside
-    // TryBuildTargetedEtbTrigger, which binds it as a real 1..1 "target
-    // opponent" TargetRequest (agent-chosen, first-opponent fallback).
+    // EtbLine effect group (no "When … enters," prefix).
     private static readonly Regex EtbDealsDamageToTargetOpponentFragment = new(
         @"it\s+deals\s+(?<n>\d+|one|two|three|four|five|six|seven)\s+damage\s+to\s+target\s+opponent",
         RegexOptions.IgnoreCase);
@@ -362,8 +350,8 @@ public static class OracleTriggeredAbilityBinder
         {
             var etbEffectText = m.Groups["effect"].Value;
 
-            // Utility-land ETB targets (Piranha Marsh / Teetering Peaks / Sejiri
-            // Steppe / Soaring Seacliff / Mortuary Mire / Abraded Bluffs) bind as
+            // Utility-land ETB card targets (Teetering Peaks / Sejiri Steppe /
+            // Soaring Seacliff / Mortuary Mire) bind as
             // a real TargetRequest-carrying trigger so the agent CHOOSES the
             // target via the standard CR 603.3 collection pipeline. A no-agent
             // fallback (first-eligible) keeps the existing non-interactive tests
@@ -380,7 +368,8 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnEnterBattlefieldSelf(source),
-                effects: effects);
+                effects: effects,
+                targetRequests: PlayerTargets(etbEffectText, source, ctrl));
         }
 
         foreach (Match m in DiesLine.Matches(text))
@@ -399,7 +388,8 @@ public static class OracleTriggeredAbilityBinder
                 source, ctrl,
                 Triggers.OnDies(source),
                 effects: effects,
-                activeZones: activeZones);
+                activeZones: activeZones,
+                targetRequests: PlayerTargets(effectText, source, ctrl));
         }
 
         foreach (Match m in CombatDamagePlayer.Matches(text))
@@ -441,7 +431,8 @@ public static class OracleTriggeredAbilityBinder
                     capturedDamaged = e.TargetPlayer;
                     return true;
                 }),
-                effects: effects);
+                effects: effects,
+                targetRequests: PlayerTargets(effectText, source, ctrl));
         }
 
         // "Whenever ~ attacks, ..." per-attacker trigger (CR 508.1f).
@@ -452,7 +443,8 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnAttackSelf(source),
-                effects: effects);
+                effects: effects,
+                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // Goblin Guide attack pattern (CR 508.1f). Whole-text match because
@@ -586,8 +578,7 @@ public static class OracleTriggeredAbilityBinder
                     var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                     var victim = capturedVictim;
                     if (victim == null || eventBusInPlay == null) return;
-                    Majik.Core.CardData.Factories.FrostwalkBastionFactory
-                        .ApplyCombatRider(victim, eventBusInPlay, rc.Controller);
+                    Majik.Core.Effects.UntapStepRestrictions.TapAndSkipNextUntapStep(victim, eventBusInPlay, rc.Controller);
                 });
 
             yield return new TriggeredAbility(
@@ -607,10 +598,8 @@ public static class OracleTriggeredAbilityBinder
         // "Whenever a player casts a spell with mana value N or less, ~ deals
         // X damage to that player." (Eidolon of the Great Revel, CR 603.1.)
         // The trigger fires globally on SpellCastEvent filtered by CMC and
-        // resolves with the spell's caster as "that player". BuildEffects
-        // doesn't know how to resolve "that player" symbolically — we
-        // build the damage effect inline so the closure captures the caster
-        // from the event.
+        // resolves with the spell's caster as "that player" (CR 603.3), whoever
+        // at the table cast it.
         foreach (Match m in PlayerCastsCheapSpellLine.Matches(text))
         {
             var cmcCeiling = WordToInt(m.Groups["cmc"].Value);
@@ -621,30 +610,21 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 new EventTriggerCondition<Majik.Core.Domain.DomainEvents.SpellCastEvent>(
-                    (e, _) =>
+                    (e, ability) =>
                     {
                         var costString = e.Spell.Card.ManaCost ?? "";
                         var cost = Majik.Core.ValueObjects.ManaCost.Parse(costString);
-                        return cost.TotalValue <= cmcCeiling;
+                        if (cost.TotalValue > cmcCeiling) return false;
+                        (ability as TriggeredAbility)?.SetTriggeringPlayer(e.Spell.Controller);
+                        return true;
                     }),
-                effects: new[]
+                effects: new IEffect[]
                 {
-                    new Effect($"~ deals {dmg} to spell caster", () =>
+                    new Effect($"~ deals {dmg} to spell caster", ctx =>
                     {
-                        // Effect closures don't get the event; the trigger
-                        // captures the relevant caster via TriggeredAbility's
-                        // event-context plumbing. v1 simplification: each
-                        // creature controller targets each opponent equally —
-                        // pulled via allPlayers from the binder. Damage goes
-                        // to ALL non-controller players, which matches the
-                        // common 2-player case (Eidolon hits the opponent who
-                        // cast); multiplayer correctness deferred.
-                        if (allPlayers == null) return;
-                        foreach (var pl in allPlayers)
-                        {
-                            if (ReferenceEquals(pl, ctrl)) continue;
-                            Majik.Core.Primitives.Fx.DealDamageFrom(source, pl, dmg); // #3991
-                        }
+                        if (ctx.TriggeringPlayer is { } caster)
+                            Majik.Core.Primitives.Fx.DealDamageFrom(source, caster, dmg); // #3991
+                        return ValueTask.CompletedTask;
                     }),
                 });
         }
@@ -753,7 +733,8 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnStepBegin(ctrl, Majik.Core.StateMachine.StepStateType.Upkeep),
-                effects: effects);
+                effects: effects,
+                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // "At the beginning of your end step, …"
@@ -764,7 +745,8 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnStepBegin(ctrl, Majik.Core.StateMachine.StepStateType.End),
-                effects: effects);
+                effects: effects,
+                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // Glimmervoid: "At the beginning of the end step, if you control no
@@ -809,12 +791,6 @@ public static class OracleTriggeredAbilityBinder
             break; // one trigger per card
         }
 
-        // Abraded Bluffs' "When this land enters, it deals N damage to target
-        // opponent." is bound by the EtbLine loop above via
-        // TryBuildTargetedEtbTrigger (a real 1..1 "target opponent"
-        // TargetRequest, agent-chosen with a first-opponent fallback), so the
-        // former dedicated first-opponent loop here is gone.
-
         // Witch's Cottage: "When this land enters untapped, you may put target
         // creature card from your graveyard on top of your library." (CR
         // 603.6e.) An ENTERS-UNTAPPED trigger (CardMovedEvent → Battlefield for
@@ -846,7 +822,8 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnLandEntersUnderControl(ctrl),
-                effects: effects);
+                effects: effects,
+                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // "Whenever another creature you control enters, ..." — Soul Warden,
@@ -858,7 +835,8 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnAnotherCreatureYouControlEnters(ctrl, source),
-                effects: effects);
+                effects: effects,
+                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // City of Brass: "Whenever this land becomes tapped, it deals N damage
@@ -890,10 +868,7 @@ public static class OracleTriggeredAbilityBinder
         // opponent creates a 1/1 colorless Spirit creature token." (CR 605 —
         // mana abilities surface ManaAbilityActivatedEvent.) Scoped to THIS
         // land's mana (e.Source == source). The targeted OPPONENT creates the
-        // token; in a 2-player game the opponent is unambiguous and resolved
-        // from the live game's player list at resolution time (same posture as
-        // Endurance / Bojuka Bog's binder-bound target resolution). No agent
-        // multiplayer prompt yet — first opponent is chosen deterministically.
+        // token (CR 111.2 — it owns and controls it).
         foreach (Match _orchard in TapThisLandForManaOpponentSpirit.Matches(text))
         {
             yield return new TriggeredAbility(
@@ -907,14 +882,7 @@ public static class OracleTriggeredAbilityBinder
                         ctx =>
                         {
                             var youController = (source as Permanent)?.Controller ?? ctrl;
-                            // CR 109.5 — an opponent is any other player. Resolve
-                            // from the live game (prod) or the binder's allPlayers
-                            // (test); no opponent available → clean no-op.
-                            var opponent =
-                                ctx.Game?.AllPlayers
-                                    .FirstOrDefault(p => !ReferenceEquals(p, youController))
-                                ?? allPlayers?
-                                    .FirstOrDefault(p => !ReferenceEquals(p, youController));
+                            var opponent = ContextOpponents.Target(ctx.ChosenTargets, youController);
                             if (opponent == null) return ValueTask.CompletedTask;
 
                             // CR 111 / 111.4 — the OPPONENT owns + controls the
@@ -930,7 +898,8 @@ public static class OracleTriggeredAbilityBinder
                             return ValueTask.CompletedTask;
                         }),
                 },
-                activeZones: new[] { ZoneType.Battlefield });
+                activeZones: new[] { ZoneType.Battlefield },
+                targetRequests: new[] { TargetOpponent(source, ctrl, Majik.Core.Cards.BotIntent.Token) });
             break; // one trigger per card
         }
     }
@@ -943,7 +912,7 @@ public static class OracleTriggeredAbilityBinder
         if (m.Success)
         {
             var n = WordToInt(m.Groups["n"].Value);
-            yield return new Effect($"gain {n} life", () => controller.GainLife(n));
+            yield return new Effect($"gain {n} life", () => Fx.GainLife(controller, n));
         }
 
         m = DrawCards.Match(effectText);
@@ -1034,19 +1003,13 @@ public static class OracleTriggeredAbilityBinder
 
         // "target player puts all the cards from their graveyard on the bottom
         // of their library in a random order" — Endurance (MH2).
-        // CR 701.19c: random order = shuffle. v1 simplification: target is the
-        // first opponent found in allPlayers; falls back to controller when no
-        // opponent is available (e.g. factory path without game context).
-        // Real player-choice targeting awaits the agent prompt system.
+        // CR 701.19c: random order = shuffle. The player is the chosen target
+        // (PlayerTargets); none chosen ("up to one") means nothing happens.
         if (EtbGraveyardToLibraryBottom.IsMatch(effectText))
         {
-            var players = allPlayers;
-            yield return new Effect("graveyard to library bottom", () =>
+            yield return new Effect("graveyard to library bottom", ctx =>
             {
-                Player? target = null;
-                if (players != null)
-                    target = players.FirstOrDefault(p => !ReferenceEquals(p, controller));
-                target ??= controller;
+                if (ChosenObject(ctx) is not Player target) return ValueTask.CompletedTask;
 
                 var gyCards = target.Zones.Graveyard.GetCards().ToList();
                 foreach (var c in gyCards)
@@ -1057,26 +1020,17 @@ public static class OracleTriggeredAbilityBinder
                 }
                 // TODO: shuffle for true random order once ZoneService exposes
                 // a Shuffle method (CR 701.19c).
+                return ValueTask.CompletedTask;
             });
         }
 
-        // "exile target player's graveyard" — Bojuka Bog (CR 406.6). v1
-        // simplification mirrors the EtbGraveyardToLibraryBottom branch above:
-        // target is the first opponent found in allPlayers; falls back to the
-        // controller when no opponent is available (e.g. the prod
-        // GameFacade.BindCardAbilities call passes only the controller).
-        // CR 608.2b — empty graveyard is a clean no-op. Real player-choice
-        // targeting awaits the agent prompt system (deferred engine-wide for
-        // binder-bound triggers — same posture as Endurance).
+        // "exile target player's graveyard" — Bojuka Bog (CR 406.6).
+        // CR 608.2b — empty graveyard is a clean no-op.
         if (ExileTargetPlayersGraveyard.IsMatch(effectText))
         {
-            var players = allPlayers;
-            yield return new Effect("exile target player's graveyard", () =>
+            yield return new Effect("exile target player's graveyard", ctx =>
             {
-                Player? target = null;
-                if (players != null)
-                    target = players.FirstOrDefault(p => !ReferenceEquals(p, controller));
-                target ??= controller;
+                if (ChosenObject(ctx) is not Player target) return ValueTask.CompletedTask;
 
                 var gyCards = target.Zones.Graveyard.GetCards().ToList();
                 foreach (var c in gyCards)
@@ -1085,6 +1039,7 @@ public static class OracleTriggeredAbilityBinder
                     target.Zones.Exile.AddCard(c);
                     c.SetZone(ZoneType.Exile);
                 }
+                return ValueTask.CompletedTask;
             });
         }
 
@@ -1197,28 +1152,24 @@ public static class OracleTriggeredAbilityBinder
         // ------------------------------------------------------------------
 
         // Khalni Garden — "create a 0/1 green Plant creature token." Mints one
-        // 0/1 green Plant under the controller (CR 111 / 111.4). Reuses the
-        // named factory's public token spec so the token shape stays single-
-        // sourced.
+        // 0/1 green Plant under the controller (CR 111 / 111.4), the token
+        // TokenFactory defines.
         if (CreatePlantToken.IsMatch(effectText))
         {
             yield return new Effect("create a 0/1 green Plant creature token", () =>
-                Majik.Core.CardData.Factories.KhalniGardenFactory.CreatePlantToken(controller));
+                Majik.Core.Tokens.TokenFactory.CreatePlant(controller));
         }
 
         // Piranha Marsh — "target player loses N life." Life loss (CR 119.3),
-        // not damage. First-opponent target with controller fallback (mirrors
-        // Endurance / Bojuka Bog binder posture).
+        // not damage.
         m = TargetPlayerLosesLife.Match(effectText);
         if (m.Success)
         {
             var n = WordToInt(m.Groups["n"].Value);
-            var players = allPlayers;
-            yield return new Effect($"target player loses {n} life", () =>
+            yield return new Effect($"target player loses {n} life", ctx =>
             {
-                var target = players?.FirstOrDefault(p => !ReferenceEquals(p, controller))
-                             ?? controller;
-                target.LoseLife(n);
+                if (ChosenObject(ctx) is Player target) Fx.LoseLife(target, n);
+                return ValueTask.CompletedTask;
             });
         }
 
@@ -1357,19 +1308,29 @@ public static class OracleTriggeredAbilityBinder
         }
 
         // Sunscorched Desert — "it deals N damage to target player or
-        // planeswalker." Damage (CR 119.1d). First-opponent target with
-        // controller fallback (binder posture). Uses Fx.DealDamageAny so a
-        // Player target loses life via the damage path.
+        // planeswalker." Damage (CR 119.1d).
         m = DealsDamageToTargetPlayerOrPw.Match(effectText);
         if (m.Success)
         {
             var n = WordToInt(m.Groups["n"].Value);
-            var players = allPlayers;
-            yield return new Effect($"deal {n} damage to target player or planeswalker", () =>
+            yield return new Effect($"deal {n} damage to target player or planeswalker", ctx =>
             {
-                var target = players?.FirstOrDefault(p => !ReferenceEquals(p, controller))
-                             ?? controller;
-                Majik.Core.Primitives.Fx.DealDamageAny(target, n);
+                if (ChosenObject(ctx) is { } target)
+                    Majik.Core.Primitives.Fx.DealDamageAny(target, n);
+                return ValueTask.CompletedTask;
+            });
+        }
+
+        // Abraded Bluffs — "it deals N damage to target opponent."
+        m = EtbDealsDamageToTargetOpponentFragment.Match(effectText);
+        if (m.Success)
+        {
+            var n = WordToInt(m.Groups["n"].Value);
+            yield return new Effect($"deal {n} damage to target opponent", ctx =>
+            {
+                if (ChosenObject(ctx) is Player target)
+                    Majik.Core.Primitives.Fx.DealDamageAny(target, n);
+                return ValueTask.CompletedTask;
             });
         }
 
@@ -1411,23 +1372,22 @@ public static class OracleTriggeredAbilityBinder
         {
             yield return new Effect("add one mana of any color", () =>
                 controller.AddManaToPool(
-                    Majik.Core.CardData.Factories.LotusCobraFactory.BuildOneManaOfColor(
-                        Majik.Core.ValueObjects.ManaColor.Green)));
+                    Majik.Core.ValueObjects.ManaCost.OneOf(Majik.Core.ValueObjects.ManaColor.Green)));
         }
     }
 
     /// <summary>
     /// Build a real <see cref="TargetRequest"/>-carrying ETB
-    /// <see cref="TriggeredAbility"/> for the six utility lands whose ETB
-    /// targets (Piranha Marsh / Teetering Peaks / Sejiri Steppe / Soaring
-    /// Seacliff / Mortuary Mire / Abraded Bluffs). The agent CHOOSES the target
+    /// <see cref="TriggeredAbility"/> for the four utility lands whose ETB
+    /// targets a card (Teetering Peaks / Sejiri Steppe / Soaring
+    /// Seacliff / Mortuary Mire). The agent CHOOSES the target
     /// through the standard CR 603.3 collection pipeline (the live
     /// <see cref="TriggerManager"/> calls <c>TargetCollection.CollectAsync</c>
     /// and stamps <see cref="TriggeredAbility.ChosenTargets"/>). Every effect
     /// reads <c>ChosenTargets</c> first and, when empty (no agent registered —
     /// the non-interactive test posture), falls back to the FIRST eligible
     /// candidate from the same gatherer so existing tests stay green. Returns
-    /// null when <paramref name="effectText"/> is not one of the six.
+    /// null when <paramref name="effectText"/> is not one of the four.
     /// </summary>
     private static TriggeredAbility? TryBuildTargetedEtbTrigger(
         string effectText, ICard source, Player ctrl,
@@ -1442,25 +1402,6 @@ public static class OracleTriggeredAbilityBinder
         // green; a real agent's choice flows through ChosenTargets instead.
         IReadOnlyList<Player> Players(Majik.Core.Game.GameContext? ctx) =>
             ctx?.AllPlayers ?? allPlayers ?? Array.Empty<Player>();
-
-        // ---- Piranha Marsh — "target player loses N life." (CR 119.3) ----
-        var lifeM = TargetPlayerLosesLife.Match(effectText);
-        if (lifeM.Success)
-        {
-            var n = WordToInt(lifeM.Groups["n"].Value);
-            TriggeredAbility? trig = null;
-            var eff = new Effect($"~: target player loses {n} life", ctx =>
-            {
-                var target = ChosenPlayer(trig)
-                    ?? FirstOpponent(Players(ctx.Game), You());
-                target?.LoseLife(n);
-                return ValueTask.CompletedTask;
-            });
-            return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(
-                "target player", 1, 1, Array.Empty<object>(),
-                Majik.Core.Cards.BotIntent.Removal,
-                CandidateGatherer: c => c.AllPlayers.Cast<object>().ToList()));
-        }
 
         // ---- Teetering Peaks — "target creature gets +P/+0 until EOT." ----
         var pumpM = TargetCreatureGetsPump.Match(effectText);
@@ -1556,27 +1497,6 @@ public static class OracleTriggeredAbilityBinder
                     .Where(x => x.HasType(CardType.Creature)).Cast<object>().ToList()));
         }
 
-        // ---- Abraded Bluffs — "it deals N damage to target opponent." -----
-        var dmgM = EtbDealsDamageToTargetOpponentFragment.Match(effectText);
-        if (dmgM.Success)
-        {
-            var n = WordToInt(dmgM.Groups["n"].Value);
-            if (n <= 0) return null;
-            TriggeredAbility? trig = null;
-            var eff = new Effect($"~: deal {n} damage to target opponent", ctx =>
-            {
-                var target = ChosenPlayer(trig)
-                    ?? FirstOpponent(Players(ctx.Game), You());
-                if (target != null) Majik.Core.Primitives.Fx.DealDamageAny(target, n);
-                return ValueTask.CompletedTask;
-            });
-            return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(
-                "target opponent", 1, 1, Array.Empty<object>(),
-                Majik.Core.Cards.BotIntent.Removal,
-                CandidateGatherer: c => c.AllPlayers
-                    .Where(p => !ReferenceEquals(p, You())).Cast<object>().ToList()));
-        }
-
         return null;
     }
 
@@ -1596,15 +1516,61 @@ public static class OracleTriggeredAbilityBinder
         return chosen[0][0];
     }
 
-    private static Player? ChosenPlayer(TriggeredAbility? trig) =>
-        FirstChosenObject(trig) as Player;
     private static Creature? ChosenCreature(TriggeredAbility? trig) =>
         FirstChosenObject(trig) as Creature;
     private static ICard? ChosenCard(TriggeredAbility? trig) =>
         FirstChosenObject(trig) as ICard;
 
-    private static Player? FirstOpponent(IReadOnlyList<Player> players, Player you) =>
-        players.FirstOrDefault(p => !ReferenceEquals(p, you));
+    private static object? ChosenObject(ResolutionContext ctx) =>
+        ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0 ? ctx.ChosenTargets[0][0] : null;
+
+    private static TargetRequest TargetOpponent(
+        ICard source, Player ctrl, Majik.Core.Cards.BotIntent intent) =>
+        new("target opponent", 1, 1, Array.Empty<object>(), intent,
+            CandidateGatherer: c => ContextOpponents
+                .Of(c.AllPlayers, (source as Permanent)?.Controller ?? ctrl)
+                .Cast<object>().ToList());
+
+    /// <summary>
+    /// The player an effect line targets, as a real <see cref="TargetRequest"/>
+    /// (CR 603.3d), so its controller chooses among every seat; null when the
+    /// line targets none. The matching effects read it from the resolution
+    /// context.
+    /// </summary>
+    private static TargetRequest[]? PlayerTargets(string effectText, ICard source, Player ctrl)
+    {
+        static IReadOnlyList<object> Players(Majik.Core.Game.GameContext c) =>
+            c.AllPlayers.Cast<object>().ToList();
+
+        if (EtbDealsDamageToTargetOpponentFragment.IsMatch(effectText))
+            return new[] { TargetOpponent(source, ctrl, Majik.Core.Cards.BotIntent.Burn) };
+
+        if (DealsDamageToTargetPlayerOrPw.IsMatch(effectText))
+            return new[]
+            {
+                new TargetRequest("target player or planeswalker", 1, 1, Array.Empty<object>(),
+                    Majik.Core.Cards.BotIntent.Burn,
+                    CandidateGatherer: c => Players(c)
+                        .Concat(c.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(Majik.Core.Targeting.DamageTargeting.IsPlaneswalkerDamageTarget))
+                        .ToList()),
+            };
+
+        var graveyardToLibrary = EtbGraveyardToLibraryBottom.IsMatch(effectText);
+        if (!graveyardToLibrary
+            && !TargetPlayerLosesLife.IsMatch(effectText)
+            && !ExileTargetPlayersGraveyard.IsMatch(effectText))
+            return null;
+
+        var upToOne = graveyardToLibrary
+            && effectText.Contains("up to one target player", StringComparison.OrdinalIgnoreCase);
+        return new[]
+        {
+            new TargetRequest("target player", upToOne ? 0 : 1, 1, Array.Empty<object>(),
+                Majik.Core.Cards.BotIntent.Removal, CandidateGatherer: Players),
+        };
+    }
 
     private static IReadOnlyList<object> GatherCreatures(
         Majik.Core.Game.GameContext ctx, bool controllerOnly, Player you)
