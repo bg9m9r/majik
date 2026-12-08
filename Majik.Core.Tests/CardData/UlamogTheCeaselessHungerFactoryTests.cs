@@ -202,6 +202,7 @@ public class UlamogTheCeaselessHungerFactoryTests
     public void Ulamog_AttackTriggerEffect_ExilesTopTwentyFromDefendingPlayer()
     {
         var ulamog = UlamogTheCeaselessHungerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(ulamog);
         var attackTrigger = GetAttackTrigger(ulamog);
 
         // Seed Bob's library with 25 cards.
@@ -215,11 +216,11 @@ public class UlamogTheCeaselessHungerFactoryTests
             seeded.Add(c);
         }
 
-        // Drive the predicate evaluation so the captured defender is set.
-        attackTrigger.Condition.Matches(new CreatureAttacksEvent(ulamog, _bob), attackTrigger)
+        // The firing keeps the attack it triggered on.
+        attackTrigger.IsTriggered(new CreatureAttacksEvent(ulamog, _bob))
             .Should().BeTrue();
 
-        foreach (var effect in attackTrigger.Effects) effect.Execute();
+        attackTrigger.Resolve();
 
         // First 20 exiled; bottom 5 remain in library.
         var exiled = seeded.Take(UlamogTheCeaselessHungerFactory.AttackTriggerExileCount).ToList();
@@ -235,6 +236,7 @@ public class UlamogTheCeaselessHungerFactoryTests
     public void Ulamog_AttackTriggerEffect_ShortLibrary_ExilesAllAndStops()
     {
         var ulamog = UlamogTheCeaselessHungerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(ulamog);
         var attackTrigger = GetAttackTrigger(ulamog);
 
         // Bob has only 3 cards in library.
@@ -248,9 +250,9 @@ public class UlamogTheCeaselessHungerFactoryTests
             seeded.Add(c);
         }
 
-        attackTrigger.Condition.Matches(new CreatureAttacksEvent(ulamog, _bob), attackTrigger)
+        attackTrigger.IsTriggered(new CreatureAttacksEvent(ulamog, _bob))
             .Should().BeTrue();
-        foreach (var effect in attackTrigger.Effects) effect.Execute();
+        attackTrigger.Resolve();
 
         foreach (var c in seeded) c.Zone.Should().Be(ZoneType.Exile);
         _bob.Zones.Library.GetCards().Should().BeEmpty();

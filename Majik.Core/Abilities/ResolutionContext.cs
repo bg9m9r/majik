@@ -79,6 +79,20 @@ public sealed record ResolutionContext(
     /// <see cref="TriggeredAbility.TriggeringAmount"/>; else null.</summary>
     public int? TriggeringAmount { get; init; }
 
+    /// <summary>CR 508.1b, 802.2a — the attack the resolving TRIGGERED
+    /// ability's event named, from
+    /// <see cref="TriggeredAbility.TriggeringAttack"/>; else null.</summary>
+    public TriggeringAttack? TriggeringAttack { get; init; }
+
+    /// <summary>
+    /// CR 508.5, 802.2a — "defending player" for what is resolving: that of the
+    /// attack it triggered on, else that of its source, the attacking creature
+    /// the ability belongs to (the one it was attacking, once it has left
+    /// combat). Null when neither is attacking.
+    /// </summary>
+    public Player? DefendingPlayer => TriggeringAttack?.DefendingPlayer
+        ?? (SourceObject is { } self ? Majik.Core.Combat.CombatStatus.Of(Controller)?.DefendingPlayerOf(self) : null);
+
     /// <summary>
     /// #4225 — "you" for an ability of <paramref name="source"/>: the
     /// resolving ability's controller (CR 603.3a). A context with no

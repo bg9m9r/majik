@@ -223,22 +223,18 @@ public sealed class RingState
     /// <see cref="TemptCount"/> threshold at fire time.</summary>
     private void RegisterAttackDrawDiscardTrigger()
     {
-        Permanent? attackingBearer = null;
         var attackTrigger = new TriggeredAbility(
             source: _owner,
             controller: _owner,
             condition: new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
             {
                 if (TemptCount < 2) return false;
-                if (!IsRingBearer(e.Attacker)) return false;
-                attackingBearer = e.Attacker;
-                return true;
+                return IsRingBearer(e.Attacker);
             }),
             effects: new IEffect[]
             {
                 new Effect("The Ring (2+): draw a card, then discard a card", () =>
                 {
-                    attackingBearer = null;
                     var drawn = Majik.Core.Primitives.Fx.DrawCards(_owner, 1);
                     if (drawn.Count == 0) return;
                     Majik.Core.Primitives.Fx.Discard(_owner, 1);

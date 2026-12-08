@@ -115,6 +115,20 @@
           },
           "mustAttack": {
             "type": "boolean"
+          },
+          "requirementsByDefender": {
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [

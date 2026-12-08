@@ -455,14 +455,12 @@ public static class OracleTriggeredAbilityBinder
         // Goblin Guide attack pattern (CR 508.1f). Whole-text match because
         // the effect spans two sentences ("reveals … library. If it's a
         // land …"), which the single-sentence AttackLine regex truncates.
-        // Predicate captures the defending player from CreatureAttacksEvent
-        // so the effect closure resolves against the correct library.
+        // "Defending player" is the firing's (CR 508.5, 802.2a).
         foreach (Match _gg in GoblinGuideFullPattern.Matches(text))
         {
-            Player? capturedDefender = null;
-            var effect = new Effect("Goblin Guide: defender reveals top; land → hand", () =>
+            var effect = Effect.WithContext("Goblin Guide: defender reveals top; land → hand", static rc =>
             {
-                var def = capturedDefender;
+                var def = rc.DefendingPlayer;
                 if (def == null) return;
                 var top = def.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;
@@ -477,12 +475,7 @@ public static class OracleTriggeredAbilityBinder
 
             yield return new TriggeredAbility(
                 source, ctrl,
-                new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
-                {
-                    if (!ReferenceEquals(e.Attacker, source)) return false;
-                    capturedDefender = e.DefendingPlayerOrPlaneswalker as Player;
-                    return true;
-                }),
+                Triggers.OnAttackSelf(source),
                 effects: new IEffect[] { effect });
             // Only one Goblin Guide trigger per card; break after the first
             // match to avoid double-binding if the regex matches twice.

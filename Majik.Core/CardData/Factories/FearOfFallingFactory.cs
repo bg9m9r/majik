@@ -30,9 +30,8 @@ namespace Majik.Core.CardData.Factories;
 ///   shape as <see cref="ColossalSkyturtleFactory"/> / Air Elemental.
 /// - <b>Attacks-trigger debuff (CR 508.1f + CR 603.2 + CR 613)</b>: a
 ///   <see cref="TriggeredAbility"/> on <see cref="Triggers.OnAttackSelf"/>.
-///   It targets a creature the <i>defending player</i> controls (the player
-///   being attacked, read from
-///   <see cref="CreatureAttacksEvent.DefendingPlayerOrPlaneswalker"/>). On
+///   It targets a creature the <i>defending player</i> controls
+///   (<see cref="DefendingPlayerTargets"/>, CR 508.5, 802.2a). On
 ///   resolution the chosen creature:
 ///     * gets -2/-0 (CR 613 Layer 7c) via
 ///       <see cref="UntilControllerNextTurnPumpEffect"/>, and
@@ -105,18 +104,7 @@ public static class FearOfFallingFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        // The defending player snapshotted from the attack event; the
-        // target-candidate gatherer scopes to creatures THAT player controls
-        // (CR 509.1a — "defending player" = the player being attacked).
-        Player? defendingPlayer = null;
-
-        var attackCondition = new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
-        {
-            if (!ReferenceEquals(e.Attacker, card)) return false;
-            // CR 509.1a — capture the defending player for target scoping.
-            defendingPlayer = e.DefendingPlayerOrPlaneswalker as Player;
-            return true;
-        });
+        var attackCondition = Triggers.OnAttackSelf(card);
 
         var debuffEffect = Effect.WithContext(
             $"{CardName}: target creature defending player controls gets -2/-0 and loses flying until your next turn",
@@ -176,36 +164,10 @@ public static class FearOfFallingFactory
             condition: attackCondition,
             effects: new IEffect[] { debuffEffect },
             activeZones: new[] { ZoneType.Battlefield },
-            targetRequests: new[]
-            {
-                // "target creature defending player controls" (CR 509.1a).
-                new TargetRequest(
-                    Description: "target creature defending player controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // No "debuff/shrink" BotIntent exists; a -2/-0 +
-                    // lose-flying on an opposing creature is a weakening /
-                    // removal-style effect, so flag it Removal for the ranker.
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx =>
-                    {
-                        // Prefer the captured defending player; fall back to
-                        // every opponent of the controller when the event
-                        // wasn't observed (direct test/bot probe path).
-                        var controller = card.Controller ?? owner;
-                        var defenders = defendingPlayer != null
-                            ? new[] { defendingPlayer }
-                            : ctx.AllPlayers
-                                .Where(p => !ReferenceEquals(p, controller))
-                                .ToArray();
-                        return defenders
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .Creatures()
-                            .Cast<object>()
-                            .ToList();
-                    }),
-            });
+            // "target creature defending player controls": this firing's
+            // defending player (CR 508.5, 802.2a). A -2/-0 and lose-flying on
+            // their creature is removal-style for the bot's ranking.
+            targetRequestsFor: DefendingPlayerTargets.Creature(BotIntent.Removal));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);

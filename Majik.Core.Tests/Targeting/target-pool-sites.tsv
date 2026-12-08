@@ -161,7 +161,6 @@ gatherer	CardData/Factories/CranialPlatingFactory.cs	1
 gatherer	CardData/Factories/DesertFactory.cs	1
 gatherer	CardData/Factories/DevourerOfDestinyFactory.cs	1
 gatherer	CardData/Factories/ElspethsSmiteFactory.cs	1
-gatherer	CardData/Factories/FearOfFallingFactory.cs	1
 gatherer	CardData/Factories/FerventChampionFactory.cs	1
 gatherer	CardData/Factories/GraveScrabblerFactory.cs	1
 gatherer	CardData/Factories/HivespineWolverineFactory.cs	1
@@ -342,7 +341,6 @@ request	CardData/Factories/DowsingShamanFactory.cs	1
 request	CardData/Factories/ElspethsSmiteFactory.cs	1
 request	CardData/Factories/EternalWitnessFactory.cs	1
 request	CardData/Factories/ExtirpateFactory.cs	1
-request	CardData/Factories/FearOfFallingFactory.cs	1
 request	CardData/Factories/FerventChampionFactory.cs	1
 request	CardData/Factories/GiverOfRunesFactory.cs	1
 request	CardData/Factories/GraveScrabblerFactory.cs	1

@@ -106,7 +106,7 @@ public static class PreacherOfTheSchismFactory
     /// <summary>
     /// CR 508.1f — "Whenever this creature attacks the player with the most life
     /// or tied for most life, create a 1/1 white Vampire creature token with
-    /// lifelink." The defending player is captured at attack declaration; the
+    /// lifelink." The defending player is the firing's (CR 802.2a); the
     /// most-life comparison runs at resolution against the live player snapshot.
     /// </summary>
     private static void AttachMostLifeDefenderTrigger(
@@ -115,16 +115,12 @@ public static class PreacherOfTheSchismFactory
         ZoneService? zoneService,
         TriggerManager? triggers)
     {
-        // CR 506.2 / 508.4d — capture the defending player off the live attack
-        // event (closure idiom from Restless Fortress).
-        Player? capturedDefender = null;
-
         var makeVampire = new Effect(
             $"{CardName}: create a 1/1 white Vampire token with lifelink if the defending player has the most life",
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                var defender = capturedDefender;
+                var defender = ctx.DefendingPlayer;
 
                 // CR 508.1f wording is checked here against the live snapshot —
                 // "the player with the most life or tied for most life".
@@ -149,15 +145,8 @@ public static class PreacherOfTheSchismFactory
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) =>
-                {
-                    // CR 506.2 / 508.4d — capture the defending player (attacked
-                    // player OR the controller of the attacked planeswalker).
-                    capturedDefender = e.DefendingPlayer;
-                    // CR 508.1f — fires when THIS creature is the attacker.
-                    return ReferenceEquals(e.Attacker, card);
-                }),
+            // CR 508.1m — fires when THIS creature is the attacker.
+            condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { makeVampire },
             activeZones: new[] { ZoneType.Battlefield });
 
