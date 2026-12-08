@@ -43,14 +43,16 @@ public class FullGameGateTests
     private static readonly int[] Seeds = { 0, 1 };
     private static readonly TimeSpan GameTimeout = TimeSpan.FromSeconds(20);
 
-    /// <summary>Every Nth bot game is shadowed. Odd, so both seeds are taken.</summary>
-    private const int ShadowEvery = 11;
+    private static readonly Lazy<IReadOnlySet<GateGame>> ShadowedBotGames = new(() =>
+    {
+        // One game for each deck, against the deck half the list further on, the seeds in turn.
+        var archetypes = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        return archetypes.Select((a, i) =>
+            new GateGame(a, archetypes[(i + archetypes.Count / 2) % archetypes.Count], Seeds[i % Seeds.Length])).ToHashSet();
+    });
 
-    private static readonly Lazy<IReadOnlySet<GateGame>> ShadowedBotGames = new(
-        () => AllGames().Where((_, i) => i % ShadowEvery == 0).ToHashSet());
-
-    /// <summary>Whether the gate shadows this game: every chaos game, and every
-    /// <see cref="ShadowEvery"/>th of <see cref="AllGames"/>.</summary>
+    /// <summary>Whether the gate shadows this game: every chaos game, and one
+    /// of <see cref="AllGames"/> for each deck.</summary>
     public static bool IsShadowed(GateGame game) => game.Chaos.Length > 0 || ShadowedBotGames.Value.Contains(game);
 
     /// <summary>One game as the gate plays it, shadowed or not by <see cref="IsShadowed"/>.</summary>
