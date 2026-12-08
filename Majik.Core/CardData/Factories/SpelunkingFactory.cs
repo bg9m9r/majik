@@ -239,7 +239,10 @@ public static class SpelunkingFactory
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
         if (effectiveZones != null)
         {
-            effectiveZones.MoveCard(land, ZoneType.Hand, ZoneType.Battlefield, controller);
+            // #4710 — the awaited move: the land's own "pay life or reveal,
+            // or it enters tapped" asks the controller.
+            await effectiveZones.MoveCardAsync(land, ZoneType.Hand, ZoneType.Battlefield, ctx, controller)
+                .ConfigureAwait(false);
         }
         else
         {

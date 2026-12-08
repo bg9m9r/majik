@@ -52,6 +52,18 @@ public interface IReplacementEffect<TIntent>
     /// </summary>
     bool RequiresChoice => false;
 
+    /// <summary>
+    /// #4710 — what a move that cannot ask (a synchronous direct add,
+    /// <see cref="ReplacementBus.ApplyWithoutChoices{TIntent}"/>) does with a
+    /// replacement that <see cref="RequiresChoice"/>. A choice whose text says
+    /// what happens when it is not taken ("you may pay 2 life. If you don't,
+    /// it enters tapped", CR 614.1c) returns that event: nothing is paid or
+    /// revealed. A choice with no such branch (a card name, a creature type,
+    /// "you may have it enter as a copy") is not applied: the event unchanged,
+    /// which is the default. Either way the skipped choice is reported.
+    /// </summary>
+    TIntent? IfNotAsked(TIntent intent, IReadOnlyList<object> history) => intent;
+
     /// <summary>CR 614.17 — this is a "can't" ("can't gain life", "can't
     /// enter the battlefield"): it holds before anything else applies and is
     /// never part of the affected player's choice.</summary>

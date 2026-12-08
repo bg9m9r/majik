@@ -45,26 +45,15 @@ public static class PithingNeedleFactory
     public const string Cost = "{1}";
 
     /// <summary>
-    /// Construct a Pithing Needle whose ETB name choice is resolved through
-    /// the controller's <see cref="Majik.Core.Players.Agents.IPlayerAgent"/>
-    /// (the production posture — pays down the
-    /// <c>choose-card-name-agent-surface</c> deferral). The printed static
-    /// prompts <see cref="Majik.Core.Players.Agents.IPlayerAgent.ChooseCardNameAsync"/>
-    /// at resolution via <see cref="CardNameChoice"/>. When no agent is
-    /// registered for the owner (a pure shape / dispatcher test with no game),
-    /// the choice returns empty and the static stays inert — the same
-    /// observable behaviour the old null-selector single-arg build had.
+    /// Construct a Pithing Needle with no name choice wired (a shape /
+    /// dispatcher build outside a game): the printed static stays inert. The
+    /// live game's build is <see cref="Create(CardBuildContext)"/>, which asks
+    /// the controller on the entering move (#4710: the synchronous name bridge
+    /// that this overload used is gone).
     /// </summary>
     public static Artifact Create(Player owner) =>
-        Create(owner, game: null, eventBus: null);
+        Create(owner, nameSelector: null, eventBus: null);
 
-    /// <summary>
-    /// Production-shaped overload: resolve the chosen name through the owner's
-    /// agent at ETB. <paramref name="game"/> is threaded into
-    /// <see cref="CardNameChoice"/> so the agent's suggestion pool is the
-    /// opponents' visible "known threats" (most-threatening first). May be null
-    /// (no live game → empty suggestion pool, agent falls back).
-    /// </summary>
     /// <summary>
     /// The live game's build (#3654). "As this artifact enters, choose a card
     /// name" (CR 614.12): the choice is made on the entering move (the async
@@ -88,14 +77,6 @@ public static class PithingNeedleFactory
             return () => ActivatedAbilityRestrictions.RemoveNameRestriction(token);
         });
         return needle;
-    }
-
-    internal static Artifact Create(Player owner, GameContext? game, IEventBus? eventBus)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-        Func<Player, string> selector = chooser =>
-            CardNameChoice.ChooseSync(game, chooser, CardNameChoice.AnyCardNameLabel);
-        return Create(owner, nameSelector: selector, eventBus: eventBus);
     }
 
     /// <summary>
