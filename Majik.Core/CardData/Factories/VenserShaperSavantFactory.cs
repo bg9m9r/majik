@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Stack;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -165,26 +166,10 @@ public static class VenserShaperSavantFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell or permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Any spell on the stack + any battlefield permanent
-                    // across all players. The Bounce intent scopes the bot
-                    // ranker toward opponents' objects.
-                    CandidateGatherer: ctx =>
-                    {
-                        var candidates = new List<object>();
-                        candidates.AddRange(
-                            ctx.Stack.GetAll().OfType<ISpell>().Cast<object>());
-                        candidates.AddRange(ctx.AllPlayers
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Permanent>()
-                            .Cast<object>());
-                        return candidates;
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target spell or permanent"),
+                    BotIntent.Bounce,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);

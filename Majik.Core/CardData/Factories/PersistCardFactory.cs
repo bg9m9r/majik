@@ -9,6 +9,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -121,16 +122,10 @@ public static class PersistCardFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonlegendary creature card from your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
-                        .Where(c => Eligible(c, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonlegendary creature card from your graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {

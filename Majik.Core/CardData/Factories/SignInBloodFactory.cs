@@ -4,6 +4,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -81,7 +82,7 @@ public static class SignInBloodFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             },
             EffectFactory: chosen =>
             {

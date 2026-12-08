@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -135,23 +136,13 @@ public static class EsperCharmFactory
                     .ToList()),
 
             // Mode 1 — draw two cards (no target).
-            new TargetRequest(
-                Description: "no target",
-                MinTargets: 0,
-                MaxTargets: 0,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Draw),
 
             // Mode 2 — target player discards two cards.
-            new TargetRequest(
-                Description: "target player",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Discard,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Target("target player", min: 0, max: 1),
+                BotIntent.Discard,
+                bringsItsPool: true),
         };
 
         return new SpellDefinition(

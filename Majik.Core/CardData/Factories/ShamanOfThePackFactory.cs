@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -136,11 +137,7 @@ public static class ShamanOfThePackFactory
                 Fx.LoseLife(opponent, elfCount);
             });
 
-        var targetRequest = new TargetRequest(
-            Description: "target opponent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>());
+        var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
         etbTrigger = new TriggeredAbility(
             source: card,

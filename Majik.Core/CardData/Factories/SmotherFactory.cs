@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -77,21 +78,10 @@ public static class SmotherFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with mana value 3 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Gather every creature on any battlefield whose mana value
-                    // is ≤ 3 (CR 202.3). Removal intent in the bot's ranker
-                    // pushes the opponent's biggest qualifying threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => ManaCost.Parse(c.ManaCost).TotalValue <= ManaValueCap)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature with mana value 3 or less"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -135,11 +136,7 @@ public static class CauldronOfSoulsFactory
             effects: new IEffect[] { tapEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target creatures",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("any number of target creatures", min: 0, max: int.MaxValue)),
             });
 
         card.AddAbility(tapAbility);

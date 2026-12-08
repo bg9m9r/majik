@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -300,14 +301,7 @@ public sealed class SlingGangLieutenantAbility : ActivatedAbility
             },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR — the drain is a direct life-loss attack on a
-                    // player; Burn is the closest bot intent classifier.
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Burn),
             })
     {
         SacrificeChoice = sacCost;

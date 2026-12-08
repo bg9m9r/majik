@@ -197,11 +197,7 @@ public static class BorborygmosEnragedFactory
             effects: new IEffect[] { burnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(burnAbility);

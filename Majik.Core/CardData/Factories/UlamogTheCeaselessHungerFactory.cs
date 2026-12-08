@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -171,12 +172,9 @@ public static class UlamogTheCeaselessHungerFactory
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "two target permanents",
-                    MinTargets: CastTriggerTargetCount,
-                    MaxTargets: CastTriggerTargetCount,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target("two target permanents", min: CastTriggerTargetCount, max: CastTriggerTargetCount),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(castTrigger);

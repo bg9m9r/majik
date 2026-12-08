@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -236,18 +237,7 @@ public static class EmrakulThePromisedEndFactory
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR 109.5 / 720.1 — "target opponent": every player in
-                    // the game except Emrakul's controller (ctx.Self is the
-                    // trigger's controller when the agent is prompted).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, ctx.Self))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Opponent(), bringsItsPool: true),
             },
             // CR 702.85-style on-cast trigger — active while the spell is on
             // the stack (mirrors Bloodbraid Elf's cascade). The TriggerManager

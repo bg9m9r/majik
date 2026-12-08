@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -204,12 +205,7 @@ public static class OrcishBowmastersFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.AnyTarget(), BotIntent.Burn),
             });
 
         card.AddAbility(etbTrigger);
@@ -243,12 +239,7 @@ public static class OrcishBowmastersFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.AnyTarget(), BotIntent.Burn),
             });
 
         card.AddAbility(drawTrigger);

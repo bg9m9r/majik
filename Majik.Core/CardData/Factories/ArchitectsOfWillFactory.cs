@@ -192,12 +192,7 @@ public static class ArchitectsOfWillFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.LibraryReorder),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.LibraryReorder),
             });
 
         card.AddAbility(etbTrigger);

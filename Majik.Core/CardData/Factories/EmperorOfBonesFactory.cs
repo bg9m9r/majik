@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -178,12 +179,9 @@ public static class EmperorOfBonesFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target card in a graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate | BotIntent.CardAdvantage),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target card in a graveyard", min: 0, max: 1),
+                    BotIntent.Reanimate | BotIntent.CardAdvantage),
             });
 
         card.AddAbility(combatTrigger);

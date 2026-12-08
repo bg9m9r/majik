@@ -193,17 +193,10 @@ public static class GlissaSunslayerFactory
                 // targeting is relevant). Candidate gatherer offers any
                 // battlefield permanent; resolution-time legality is
                 // re-checked per mode (CR 608.2b).
-                new TargetRequest(
-                    Description: "target enchantment / target permanent",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target enchantment / target permanent", min: 0, max: 1),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(trigger);

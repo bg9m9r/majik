@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -94,11 +95,11 @@ public static class SearingBlazeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player or planeswalker", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target player or planeswalker")),
                 // "target creature that player or that planeswalker's
                 // controller controls" (CR 601.2c): only creatures controlled
                 // by the first target's player are candidates.
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>(), ControlledByRequest: 0),
+                TargetRequest.For(TargetSpec.Creature().ControlledByPickOf(0)),
             },
             EffectFactory: chosen =>
             {

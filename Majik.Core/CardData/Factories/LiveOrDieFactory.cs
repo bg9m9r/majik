@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -113,15 +114,10 @@ public static class LiveOrDieFactory
         {
             // Mode 0 — return a creature card from the caster's own graveyard
             // ("your graveyard"). CR 608.2b re-checked at resolution.
-            new TargetRequest(
-                "target creature card from your graveyard",
-                0, 1,
-                Array.Empty<object>(),
+            TargetRequest.For(
+                TargetSpec.Target("target creature card from your graveyard", min: 0, max: 1),
                 BotIntent.Reanimate,
-                CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
-                    .OfType<Creature>()
-                    .Cast<object>()
-                    .ToList()),
+                bringsItsPool: true),
             // Mode 1 — destroy any creature on the battlefield (CR 302).
             new TargetRequest(
                 "target creature",

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -161,27 +162,12 @@ public static class DrakusethMawOfFlamesFactory
             targetRequests: new[]
             {
                 // "it deals 4 damage to any target"
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.AnyTarget(), BotIntent.Removal),
                 // "and 3 damage to each of up to two other targets" — two
                 // independent 0..1 requests. Distinctness from the major target
                 // (and each other) is caller-enforced (V1), see class remarks.
-                new TargetRequest(
-                    Description: "any other target",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
-                new TargetRequest(
-                    Description: "any other target",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("any other target", min: 0, max: 1), BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("any other target", min: 0, max: 1), BotIntent.Removal),
             });
 
         return ability;

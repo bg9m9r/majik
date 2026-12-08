@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -130,20 +131,10 @@ public static class HelpingHandFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card with mana value 3 or less from your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    // "your graveyard" + MV ≤ 3 (CR 202.3b) — only the caster's
-                    // graveyard creature cards within the cap are legal sources
-                    // (CR 608.2b re-checked at resolution).
-                    CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
-                        .OfType<Creature>()
-                        .Where(c => c.ManaCostValue.TotalValue <= MaxManaValue)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card with mana value 3 or less from your graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen => new IEffect[]
             {

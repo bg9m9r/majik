@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 
@@ -119,8 +120,8 @@ public static class GoblinSurpriseFactory
         // zero-target placeholder; the cast never prompts for a target.
         var targetRequests = new[]
         {
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Buff),
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Token),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Buff),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Token),
         };
 
         return new SpellDefinition(

@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -172,18 +173,10 @@ public static class CoilingRebirthFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature card from your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    // "your graveyard" — only the caster's graveyard is a legal
-                    // source (CR 608.2b re-checked at resolution).
-                    CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card from your graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen => new IEffect[]
             {

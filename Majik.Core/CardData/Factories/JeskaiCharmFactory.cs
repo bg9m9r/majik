@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -162,12 +163,7 @@ public static class JeskaiCharmFactory
                 }),
 
             // Mode 2 — no target (creatures you control).
-            new TargetRequest(
-                Description: "no target",
-                MinTargets: 0,
-                MaxTargets: 0,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.CombatTrick),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.CombatTrick),
         };
 
         return new SpellDefinition(

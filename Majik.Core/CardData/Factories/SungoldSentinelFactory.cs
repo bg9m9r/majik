@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Creature = Majik.Core.Cards.Creature;
@@ -172,12 +173,9 @@ public static class SungoldSentinelFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target card in a graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target card in a graveyard", min: 0, max: 1),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(trigger);

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -149,13 +150,7 @@ public static class FalkenrathNobleFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList()),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Burn, bringsItsPool: true),
             });
 
         card.AddAbility(diesTrigger);

@@ -7,6 +7,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -63,7 +64,7 @@ public static class MagmaJetFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("any target", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             },
             EffectFactory: chosen =>
             {

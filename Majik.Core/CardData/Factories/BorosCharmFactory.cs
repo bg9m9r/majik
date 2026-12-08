@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -115,11 +116,11 @@ public static class BorosCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — 4 damage to target player or planeswalker.
-            new TargetRequest("target player or planeswalker", 0, 1, Array.Empty<object>(), BotIntent.Burn),
+            TargetRequest.For(TargetSpec.Target("target player or planeswalker", min: 0, max: 1), BotIntent.Burn),
             // Mode 1 — no target (permanents you control).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Protection),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Protection),
             // Mode 2 — target creature gains double strike.
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.CombatTrick),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.CombatTrick),
         };
 
         return new SpellDefinition(

@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -152,21 +153,7 @@ public static class EldraziDisplacerFactory
             sorcerySpeed: false,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // "another target creature" — every creature on any
-                    // battlefield except Eldrazi Displacer itself
-                    // (CR 115.5b).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("another target creature"), BotIntent.Bounce, bringsItsPool: true),
             });
 
         card.AddAbility(ability);

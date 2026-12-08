@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -125,12 +126,7 @@ public static class CatharticPyreFactory
                     .Cast<object>()
                     .ToList()),
             // Mode 1 — discard up to two, then draw that many (no target).
-            new TargetRequest(
-                Description: "no target",
-                MinTargets: 0,
-                MaxTargets: 0,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Draw),
         };
 
         return new SpellDefinition(

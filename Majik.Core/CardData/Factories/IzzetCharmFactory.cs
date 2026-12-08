@@ -9,6 +9,7 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -97,11 +98,11 @@ public static class IzzetCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — counter noncreature spell unless pay {2}.
-            new TargetRequest("target noncreature spell", 0, 1, Array.Empty<object>(), BotIntent.Counter),
+            TargetRequest.For(TargetSpec.Target("target noncreature spell", min: 0, max: 1), BotIntent.Counter),
             // Mode 1 — 2 damage to any target.
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Burn),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.Burn),
             // Mode 2 — draw two, discard two (no target).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Draw),
         };
 
         return new SpellDefinition(

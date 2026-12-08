@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -168,12 +169,7 @@ public static class MirrorpoolFactory
             effects: new IEffect[] { BuildCopySpellEffect(land, owner) },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery spell you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter),
+                TargetRequest.For(TargetSpec.Target("target instant or sorcery spell you control"), BotIntent.Counter),
             }));
 
         // ----------------------------------------------------------------
@@ -205,12 +201,7 @@ public static class MirrorpoolFactory
             effects: new IEffect[] { copyCreatureEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Token),
+                TargetRequest.For(TargetSpec.CreatureYouControl(), BotIntent.Token),
             });
 
         land.AddAbility(copyCreatureAbility);

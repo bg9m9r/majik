@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -183,18 +184,12 @@ public static class KutzilsFlankerFactory
                 // Mode 2 target slot. MinTargets=0 so modes 0 and 1 don't
                 // require a target (CR 700.2d — only the chosen mode's
                 // targeting is relevant).
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 2; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 2,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target player", min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 2,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

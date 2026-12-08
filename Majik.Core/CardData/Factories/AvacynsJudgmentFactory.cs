@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -125,11 +126,7 @@ public static class AvacynsJudgmentFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of targets",
-                    MinTargets: 1,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("any number of targets", min: 1, max: int.MaxValue)),
             },
             EffectFactory: chosen =>
             {

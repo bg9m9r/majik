@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -146,18 +147,7 @@ public static class MistbindCliqueFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // No specialised intent — bot's player-targeting picker
-                    // defaults to choosing an opponent for a tempo-negative
-                    // effect like "tap all your lands".
-                    Intent: BotIntent.None,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Player(), bringsItsPool: true),
             });
 
         card.AddAbility(etb);

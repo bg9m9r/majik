@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -159,13 +160,7 @@ public static class SpikeFeederFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: ctx => GatherCreatures(ctx),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Buff, bringsItsPool: true),
             },
             rebindSafe: true);
 
@@ -206,17 +201,6 @@ public static class SpikeFeederFactory
         card.AddAbility(gainAbility);
 
         return card;
-    }
-
-    /// <summary>CR 115.1 — "target creature" candidate pool: every creature
-    /// on the battlefield across all players in the live game.</summary>
-    private static IReadOnlyList<object> GatherCreatures(Majik.Core.Game.GameContext ctx)
-    {
-        return ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())
-            .Distinct()
-            .Cast<object>()
-            .ToList();
     }
 
     /// <summary>

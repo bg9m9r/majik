@@ -44,7 +44,6 @@ public class TargetSpecGuardTests(ITestOutputHelper output)
         // Reads the pool of a prompt the engine already built (OfferOnly): the highlight, not a judgement.
         ["Majik.Core.Api/RemoteAgent.cs"] = 2,
         ["Majik.Core/Players/Agents/ChoiceRequest.cs"] = 1,
-        ["Majik.Core/Players/Agents/SacrificeTradePolicy.cs"] = 1,
         ["Majik.Core/Players/Agents/TargetPoolDefaults.cs"] = 2,
         // A card's own prompt over a hand-made pool (step 7.5, #4602).
         ["Majik.Core/CardData/Factories/BloodthirstyAdversaryFactory.cs"] = 1,

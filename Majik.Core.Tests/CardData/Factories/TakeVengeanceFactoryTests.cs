@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -99,7 +100,7 @@ public class TakeVengeanceFactoryTests
         var def = TakeVengeanceFactory.BuildDefinition(targetResolver: o => o);
         var tr  = def.TargetRequests[0];
 
-        var candidates = tr.ResolveCandidates(ctx);
+        var candidates = tr.CandidatesIn(ctx);
 
         candidates.Should().Contain(tappedBear,
             "a tapped creature is a legal target for Take Vengeance");
@@ -117,7 +118,7 @@ public class TakeVengeanceFactoryTests
         var def = TakeVengeanceFactory.BuildDefinition(targetResolver: o => o);
         var tr  = def.TargetRequests[0];
 
-        var candidates = tr.ResolveCandidates(ctx);
+        var candidates = tr.CandidatesIn(ctx);
 
         candidates.Should().NotContain(untappedBear);
     }

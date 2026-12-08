@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.CardData.Factories;
@@ -155,16 +156,7 @@ public static class SpellskiteFactory
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    // #4369 review — printed "Change a target of target spell or
-                    // ability": no single-target restriction on the target
-                    // (CR 115.1). Multi-target spells are a v1 no-op at
-                    // resolution (see Deferred).
-                    Description: "target spell or ability",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection),
+                TargetRequest.For(TargetSpec.Target("target spell or ability"), BotIntent.Protection),
             });
 
         return ability;
