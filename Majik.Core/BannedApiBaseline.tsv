@@ -1,6 +1,5 @@
 # #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.
 # Regenerate with: python scripts/banned-api-baseline.py --update
-Card.ZoneChangeCount	Abilities/TriggeredAbility.cs	3
 non-static card lambda	CardData/AdditiveLandSubtypeBinder.cs	1
 non-static card lambda	CardData/AffinityBinder.cs	10
 non-static card lambda	CardData/AuraEnchantClauseParser.cs	6
@@ -3525,7 +3524,4 @@ new EventBus	Game/TurnDriver.cs	2
 one player of several	Game/TurnDriver.cs	2
 one player of several	Players/Agents/HeuristicBotAgent.cs	7
 new ContinuousEffectsService	Players/RingState.cs	2
-Card.ZoneChangeCount	Primitives/ExileUntilSourceLeaves.cs	1
 AmbientRegistryStore<TStore>.Fallback	Rules/CastingRestrictions.cs	1
-Card.ZoneChangeCount	Services/AbilityActivator.cs	1
-Card.ZoneChangeCount	Spells/Spell.cs	2
