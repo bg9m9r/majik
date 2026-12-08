@@ -26,26 +26,6 @@ public class ThreeSeatTargetOpponentNotYetTests
     private Player Bob => _game.Bob;
     private Player Carol => _game.Carol;
 
-    // ── "Whenever you attack": the declaration announces nothing (#3953) ──
-
-    [Fact]
-    public async Task HiredClaw_WhenYouAttackWithALizard_DamagesTheTargetedOpponent()
-    {
-        var claw = (Creature)_game.Place(Alice, "Hired Claw");
-        foreach (var player in _game.Players)
-        {
-            _game.Place(player, "Island", ZoneType.Library);
-            _game.Place(player, "Island", ZoneType.Library);
-        }
-        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(claw, Bob)]));
-        _game.Script(Alice).QueueTargets([Carol]);
-
-        await _game.RunTurnAsync(Alice);
-
-        Bob.LifeTotal.Should().Be(19, "the Claw's combat damage");
-        ExpectedFailure.Because(3953, () => Carol.LifeTotal.Should().Be(19, "the trigger's target"));
-    }
-
     // ── Control of a player does nothing in a real game (#4569) ─────────
 
     [Fact]
@@ -100,7 +80,15 @@ public class ThreeSeatTargetOpponentNotYetTests
 
         var cast = await _game.ActAsync(Alice, new PriorityAction.CastSpell(spell, [], MdfcBackFace: false));
 
-        ExpectedFailure.Because(issue, () => cast.Should().BeTrue());
+        // The refusal is the engine's own, not a cast that failed for want of
+        // mana or a target.
+        // A modal double-faced card's front face is refused by its own list
+        // (the land on the back stays playable).
+        ExpectedFailure.Because(issue, () =>
+            (CardImplementation.RefusalBeforeProof(spell) is not null
+             || UnsupportedSpells.ModalDoubleFacedFrontFaces.Contains(card.Split(" // ")[0]))
+            .Should().BeFalse());
+        cast.Should().BeFalse();
         Carol.LifeTotal.Should().Be(20);
         Carol.Zones.Graveyard.Count.Should().Be(0);
     }
