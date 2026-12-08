@@ -42,6 +42,30 @@ public sealed class SequentialClausesInAGameTests
         looting.Zone.Should().Be(ZoneType.Graveyard);
     }
 
+    /// <summary>The order is the printed one (CR 608.2c): with no other card
+    /// in hand, the two cards discarded are the two just drawn. A discard made
+    /// first would find an empty hand and leave both drawn cards in it.</summary>
+    [Fact]
+    public async Task FaithlessLooting_WithNoOtherCardInHand_DiscardsTheTwoCardsItDrew()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Faithless Looting"], Battlefield: ["Mountain"]), new Seat());
+        var looting = t.In(t.Alice, ZoneType.Hand, "Faithless Looting");
+        var library = -1;
+        var graveyard = -1;
+
+        await t.RunAsync(t.InMain(() =>
+        {
+            library = t.Alice.Zones.Library.Count;
+            graveyard = t.Alice.Zones.Graveyard.Count;
+            return LiveTable.Cast(looting);
+        }), maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        t.Alice.Zones.Library.Count.Should().Be(library - 2, "draw two cards");
+        t.Alice.Zones.Hand.Count.Should().Be(0, "then discard two cards: the two drawn");
+        t.Alice.Zones.Graveyard.Count.Should().Be(graveyard + 3, "the two cards discarded and the spell");
+    }
+
     [Fact]
     [Validates("Faithful Mending", 1)]
     public async Task FaithfulMending_GainsTwoLife_DrawsTwo_ThenDiscardsTwo()

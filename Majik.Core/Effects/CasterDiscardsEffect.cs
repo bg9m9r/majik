@@ -10,9 +10,9 @@ namespace Majik.Core.Effects;
 
 /// <summary>
 /// #3936 — "Discard N cards", said of the spell's controller. The player
-/// discarding chooses the cards (CR 701.9a), one at a time, asked of their
+/// discarding chooses the cards (CR 701.9b), one at a time, asked of their
 /// seat in the resolving game; with fewer cards in hand they discard them all
-/// (CR 701.9b). Each card goes through <see cref="Fx.DiscardCard"/> with the
+/// (CR 609.3). Each card goes through <see cref="Fx.DiscardCard"/> with the
 /// resolving game's event bus, so "whenever you discard" triggers and madness
 /// see it.
 /// </summary>
@@ -32,7 +32,7 @@ public sealed class CasterDiscardsEffect(int count, Player caster) : IEffect
             ICard? pick = null;
             if (agent is not null)
                 pick = await agent.ChooseFromHandAsync(player, hand, BotIntent.DiscardCost).ConfigureAwait(false);
-            // The discard is not optional (CR 701.9a): a seat that declines
+            // The discard is not optional (CR 701.9a, 609.3): a seat that declines
             // still discards.
             if (pick is null || pick.Zone != ZoneType.Hand || !hand.Contains(pick)) pick = hand[^1];
             Fx.DiscardCard(player, pick, wasCost: false, bus);

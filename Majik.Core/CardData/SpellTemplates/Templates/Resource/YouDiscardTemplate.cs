@@ -12,9 +12,9 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Resource;
 /// <summary>
 /// #3936 — "Discard N cards." said of the caster, usually the second step of
 /// a sequence ("Draw two cards, then discard two cards": Faithless Looting).
-/// CR 701.9a / 701.9b: the player discarding chooses the cards (not at
-/// random), one at a time, asked of the caster's seat in the resolving game.
-/// With fewer cards in hand the player discards them all (CR 701.9b). Each
+/// CR 701.9b: the player discarding chooses the cards (not at random), one
+/// at a time, asked of the caster's seat in the resolving game. With fewer
+/// cards in hand the player discards them all (CR 609.3). Each
 /// card goes through <see cref="Fx.DiscardCard"/> with the resolving game's
 /// event bus, so "whenever you discard" triggers and madness see it.
 ///
