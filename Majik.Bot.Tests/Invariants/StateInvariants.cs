@@ -277,6 +277,25 @@ public sealed class ManaPoolEmptiesInvariant : IInvariant
     }
 }
 
+/// <summary>CR 106.3 — mana is produced by an object: every unit in a pool
+/// names the object that made it (#4598).</summary>
+public sealed class ManaUnitSourceInvariant : IInvariant
+{
+    public string Rule => "106.3";
+    public string Description => "Every unit of mana in a pool names the object that made it";
+    public CheckPoint When => CheckPoint.Priority | CheckPoint.StepEnd;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        foreach (var p in game.Players)
+        {
+            var unsourced = p.ManaPool.Units.Count(u => u.Source == default);
+            if (unsourced <= 0) continue;
+            yield return new("mana-without-source", $"{p.Name}:{game.Where}", $"{p.Name} has {unsourced} mana no object made");
+        }
+    }
+}
+
 /// <summary>CR 500.2 — a step or phase in which players get priority ends only
 /// with the stack empty.</summary>
 public sealed class StackEmptyAtStepEndInvariant : IInvariant

@@ -112,6 +112,17 @@ public class InvariantDetectionTests
     }
 
     [Fact]
+    public void ManaPools_AUnitNoObjectMade_IsFound()
+    {
+        var source = Put(ZoneType.Battlefield);
+        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), source.Ref, Majik.Core.Mana.ManaDuration.Step);
+        Kinds(new ManaUnitSourceInvariant(), Game()).Should().BeEmpty();
+
+        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), source: default, Majik.Core.Mana.ManaDuration.Step);
+        Kinds(new ManaUnitSourceInvariant(), Game()).Should().Equal("mana-without-source");
+    }
+
+    [Fact]
     public void Stack_AnObjectLeftWhenAStepEnds_IsFound()
     {
         var stack = _facade.Alice.Game!.Services.Stack;
