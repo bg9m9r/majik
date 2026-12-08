@@ -108,9 +108,9 @@ public static class CombatDamageAssignment
                 if (a.Attacker.Zone == ZoneType.Battlefield) list.Add(a.Attacker);
             }
         }
-        var inApnapOrder = defendingPlayers is null
-            ? blockerOrder
-            : Services.ApnapOrdering.By(blockerOrder, static b => b.Controller, defendingPlayers, activePlayer: null);
+        // CR 802.5 — with no players given, the order stays as the attacks list it.
+        var inApnapOrder = Services.ApnapOrdering.By(
+            blockerOrder, static b => b.Controller, defendingPlayers ?? [], activePlayer: null);
         foreach (var b in inApnapOrder)
         {
             if (b.Zone != ZoneType.Battlefield || !dealsDamage(b)) continue;

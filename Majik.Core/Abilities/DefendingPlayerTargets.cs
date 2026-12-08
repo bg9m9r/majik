@@ -1,5 +1,4 @@
 using Majik.Core.Cards;
-using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Targeting;
 
@@ -16,27 +15,14 @@ public static class DefendingPlayerTargets
 {
     /// <summary>"target creature defending player controls".</summary>
     public static Func<TriggeredAbility, IReadOnlyList<TargetRequest>> Creature(BotIntent intent) =>
-        fired => One("target creature defending player controls", intent, fired,
-            static defender => defender.Zones.Battlefield.GetCards()
-                .Where(static c => c is Permanent permanent && permanent.IsEffectivelyCreature()));
+        fired => One(
+            Selector.CreaturesOfDefendingPlayer(fired), "target creature defending player controls", intent);
 
     /// <summary>"target card from defending player's graveyard".</summary>
     public static Func<TriggeredAbility, IReadOnlyList<TargetRequest>> GraveyardCard(BotIntent intent) =>
-        fired => One("target card from defending player's graveyard", intent, fired,
-            static defender => defender.Zones.Graveyard.GetCards());
+        fired => One(
+            Selector.GraveyardOfDefendingPlayer(fired), "target card from defending player's graveyard", intent);
 
-    private static IReadOnlyList<TargetRequest> One(
-        string phrase, BotIntent intent, TriggeredAbility fired, Func<Player, IEnumerable<ICard>> theirs) =>
-    [
-        TargetRequest.For(
-            new TargetSpec(
-                Selector.Custom(_ => fired.DefendingPlayer is { } defender
-                    ? theirs(defender).Cast<object>().ToList()
-                    : []),
-                1, 1, TargetRules.None)
-            {
-                Description = phrase,
-            },
-            intent),
-    ];
+    private static IReadOnlyList<TargetRequest> One(Selector theirs, string phrase, BotIntent intent) =>
+        [TargetRequest.For(new TargetSpec(theirs, 1, 1, TargetRules.None) { Description = phrase }, intent)];
 }

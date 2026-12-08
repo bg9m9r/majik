@@ -164,7 +164,6 @@ request	CardData/Factories/ExorciseFactory.cs	1
 request	CardData/Factories/ExtirpateFactory.cs	1
 request	CardData/Factories/EyeblightsEndingFactory.cs	1
 request	CardData/Factories/FatefulAbsenceFactory.cs	1
-request	CardData/Factories/FearOfFallingFactory.cs	1
 request	CardData/Factories/FearOfMissingOutFactory.cs	1
 request	CardData/Factories/FeedTheSwarmFactory.cs	1
 request	CardData/Factories/FelidarGuardianFactory.cs	1
