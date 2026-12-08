@@ -72,6 +72,16 @@ public sealed class ChannelAgentTests : IDisposable
     };
 
     [Fact]
+    public void NoMemberOfTheInterface_HasADefaultImplementation()
+    {
+        // #4610 — a prompt nobody answers is a compile error, not a quiet pick.
+        typeof(IPlayerAgent)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(m => !m.IsAbstract)
+            .Select(m => m.Name).Should().BeEmpty();
+    }
+
+    [Fact]
     public void TheChannelAgent_ImplementsEveryMemberOfTheInterfaceItself()
     {
         // A member left to its interface default would be answered by the

@@ -399,6 +399,45 @@ public sealed class DecisionRecordsTests : IDisposable
         FallsBackTo(order, [_bears, _elves]);
     }
 
+    // ── What a remote seat's command is judged by (#4610) ───────────────
+
+    [Fact]
+    public void ChooseTargets_TakesTheSameTargetOnce()
+    {
+        var request = new TargetRequest("two target creatures", 0, 2, [_bears, _elves]);
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request);
+
+        Allows(decision, [_bears, _elves]);
+        Refuses(decision, [_bears, _bears], "the same target twice");
+    }
+
+    [Fact]
+    public void ChooseOrder_TakesAnItemAsOftenAsItIsOffered()
+    {
+        // CR 603.2 — an ability that triggered twice is ordered twice.
+        var decision = new ChooseOrder<ICard>(Alice, Because(DecisionReason.Declarative), [_bears, _bears, _elves]);
+
+        Allows(decision, [_elves, _bears, _bears]);
+        FallsBackTo(decision, [_bears, _bears, _elves]);
+        Refuses(decision, [_bears, _elves, _elves], "the same option twice");
+    }
+
+    [Fact]
+    public void ADeclarativeChoice_OfWhatToTap_MustPayTheCost()
+    {
+        var weak = (Permanent)_elves;
+        var strong = (Permanent)_bears;
+        var decision = new DeclarativeChoice(Alice, Because(DecisionReason.Declarative),
+            new ChoiceRequest(ChoiceKind.PickN, "tap", Min: 1, Max: 2, Candidates: [weak, strong])
+            {
+                Tap = TapRequirement.PowerAtLeast(2),
+            });
+
+        Allows(decision, [strong]);
+        Refuses(decision, [weak], "total power 1");
+        FallsBackTo(decision, [strong]);
+    }
+
     // ── The record as a whole ───────────────────────────────────────────
 
     [Fact]

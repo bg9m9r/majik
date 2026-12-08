@@ -626,8 +626,27 @@ public sealed class BotPlayerAgent : IPlayerAgent
             return candidates.Take(Math.Min(take, candidates.Count)).ToList();
         }, ct);
 
-    // #4610: IPlayerAgent has no default implementations. BotPlayerAgent answers these
-    // prompts as the interface used to answer for it (BaselineAnswers).
+    // #4610 — the decision, held by BotBaselinePromptTests: at each prompt below the
+    // baseline answer IS this bot's answer. Several of them ask the bot again in a
+    // shape it has a policy for (ChooseAsync above, or the other card-name prompt).
+    // The picks that read nothing about the game are #5103. A new forward to
+    // BaselineAnswers needs its own row in that test.
+    //
+    //   player              the one player; at a table, OpponentThreat
+    //   damage division     split evenly (CR 601.2d: at least 1 each)
+    //   combat damage       lethal to each in order (CR 510.1)
+    //   colour              the first, white
+    //   replacement order   the order offered
+    //   explore, clash      the card stays on top
+    //   reveal from hand    reveals the first match
+    //   card name           the most threatening suggested name
+    //   yes or no, "may"    by the intent: yes to an upside, no to a cost
+    //   card from hand, battlefield, pile or revealed cards
+    //                       the first, taken also where it is optional
+    //   order from hand     as offered
+    //   sacrifice subset    the fewest required, at least one
+    //   split into piles    one card, then the rest
+    //   choose a pile       the first
 
     public void NotifyActionReversed(string reason) { }
 

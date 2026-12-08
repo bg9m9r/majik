@@ -66,6 +66,9 @@ public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRe
         if (answer is null) return DecisionCheck.Illegal("no answer");
         if (answer.Count > Request.MaxTargets)
             return DecisionCheck.Illegal($"{answer.Count} targets, at most {Request.MaxTargets}");
+        // CR 601.2c — one instance of "target" takes the same object once.
+        if (answer.Distinct(ReferenceEqualityComparer.Instance).Count() != answer.Count)
+            return DecisionCheck.Illegal("the same target twice (CR 601.2c)");
         var pool = Candidates();
         if (pool.Count == 0) return DecisionCheck.Legal;
         if (!MayBackOut && answer.Count < Math.Min(Request.MinTargets, pool.Count))
