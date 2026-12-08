@@ -33,6 +33,11 @@ internal sealed record CastProposal
     /// <summary>How it is paid; null: a harness's cast, which is asked and charged no mana.</summary>
     public CastPayment? Payment { get; init; }
 
+    /// <summary>CR 117.1a — a player with priority casts it, so it keeps the
+    /// card's timing. False for a spell an effect lets be cast while it
+    /// resolves (cascade, suspend; CR 608.2g).</summary>
+    public bool WithPriority { get; init; }
+
     /// <summary>An X the effect that casts the spell fixes (CR 107.3b: 0 for a free cast).</summary>
     public int? FixedX { get; init; }
 

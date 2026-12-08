@@ -12,6 +12,9 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+using Majik.Core.StateMachine;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
@@ -30,7 +33,10 @@ internal sealed class ProposeTheSpell : ICastStage
     public Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct)
     {
         var (card, caster) = (proposal.Card, proposal.Caster);
-        ValidateCastingPermissionAndAltCost(card, caster, context, proposal.Alternative);
+        if (WhyCantBegin(proposal, context.Game, context.Stack.IsEmpty) is { } cannot)
+        {
+            throw new InvalidOperationException(cannot);
+        }
 
         var from = card.Zone;
         var checkpoint = CastCheckpoint.Of(card);
@@ -58,187 +64,129 @@ internal sealed class ProposeTheSpell : ICastStage
         return Task.FromResult(proposal with { From = from });
     }
 
-    /// <summary>CR 117.1 / 118.9 / 702.117a / 715.3 — sorcery-speed
-    /// gate + alternative-cost legality + per-alt context predicates
-    /// (Pitch / Surge / Adventure). Throws when any precondition fails.
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) =>
+        WhyCantBegin(proposal, context.Game, context.Game.Stack.IsEmpty) is { } why
+            ? new DryStep<CastProposal>(proposal, why)
+            : proposal with { From = proposal.Card.Zone };
+
+    /// <summary>
+    /// CR 601.3 / 117.1 / 118.9 — why the player may not begin to cast it this
+    /// way, or null: timing, the zone it is cast from, the alternative cost's
+    /// own conditions and "can't cast" effects. Asked before anything moves,
+    /// so <see cref="Cards.ICard.Zone"/> is where it is cast from.
     /// </summary>
-    private static void ValidateCastingPermissionAndAltCost(
-        ICard card, Player caster, CastStageContext context, IAlternativeCost? alternativeCost)
+    private static string? WhyCantBegin(CastProposal proposal, GameContext ctx, bool stackIsEmpty)
     {
-        var ctx = context.Game;
-        // CR 117.1 — sorcery-speed gating (skipped when the alternative cost
-        // specifies its own casting permission, e.g. Flashback from graveyard).
-        if (alternativeCost == null
-            && ctx.CurrentPhase.HasValue
-            && !CastingPermission.CanCast(card, caster, ctx.ActivePlayer,
-                ctx.CurrentPhase.Value, context.Stack.IsEmpty, out var reason))
+        var (card, caster, alternativeCost) = (proposal.Card, proposal.Caster, proposal.Alternative);
+        // CR 118.6 — an object with no mana cost can't be cast for it.
+        if (proposal.WithPriority && alternativeCost is null && card is Card { ManaCost: var printedCost }
+            && string.IsNullOrWhiteSpace(printedCost))
         {
-            throw new InvalidOperationException($"Cannot cast {card.Name}: {reason}");
+            return $"Cannot cast {card.Name}: it has no mana cost (CR 118.6).";
         }
 
-        // CR 601.3 — SELF-imposed cast-timing restriction baked onto the card
-        // ("Cast this spell only before the combat damage step." — Berserk).
-        // The predicate is consulted against the live step regardless of the
-        // alt-cost path (a self-timing clause restricts EVERY way the card is
-        // cast, CR 601.3 — it is part of the card, not the cost). A context with
-        // no known step (CurrentPhase null — some test / mulligan harnesses)
-        // leaves the gate unenforced, matching the sorcery-speed gate's
-        // HasValue guard above.
-        if (card is Card cardWithTiming
-            && cardWithTiming.CastTimingRestriction is { } timingAllows
-            && ctx.CurrentPhase.HasValue
-            && !timingAllows(ctx.CurrentPhase.Value))
-        {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: its cast-timing restriction does not "
-                + $"allow casting during the {ctx.CurrentPhase.Value} step (CR 601.3).");
-        }
+        if (WhyNotAtThisTime(proposal, ctx, stackIsEmpty) is { } timing) return timing;
 
         // CR 903.8 / 601.3 — from a command zone a player casts only their own
         // commander; no alternative cost gives that permission.
         if (card.Zone == ZoneType.Command
             && !Majik.Core.Rules.PlayPermissions.MayCastFromCommandZone(card, caster))
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: only your own commander is cast from the command zone (CR 903.8).");
+            return $"Cannot cast {card.Name}: only your own commander is cast from the command zone (CR 903.8).";
         }
 
-        // CR 601.3e — cast-from-top-of-library authorization. A spell is being
-        // cast from the library ONLY because a continuous effect granted that
-        // permission (Mystic Forge, Bolas's Citadel, Conspicuous Snoop, the
-        // Augur of Autumn Coven clause, Oracle of Mul Daya, …). Verify the live
-        // grant authorizes THIS card BEFORE any zone mutation, so an arbitrary
-        // library card can never be moved to the stack. This check applies even
-        // when an alternative cost is supplied: Bolas's Citadel's pay-life-equal-
-        // to-mana-value (CR 118.9) is the cast-from-top cost itself, so a
-        // library-zone alt-cost cast must STILL be backed by a registered grant
-        // — the alt cost does not grant zone permission on its own. Other
-        // alt-cost casts (Suspend / Foretell) move the card from Exile, not the
-        // library, so they never reach this branch.
+        // CR 601.3e — a spell is cast from the library only because a
+        // continuous effect grants it (Mystic Forge, Bolas's Citadel): the
+        // grant is checked also when an alternative cost is supplied, since
+        // the cost grants no zone permission of its own.
         if (card.Zone == ZoneType.Library
             && !Majik.Core.Rules.LibraryTopPlayPermissions.MayCastTopCard(caster, card))
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: no effect lets you cast it from the "
-                + "top of your library (CR 601.3e).");
+            return $"Cannot cast {card.Name}: no effect lets you cast it from the top of your library (CR 601.3e).";
         }
 
         // Alternative cost legality check (CR 118.9 — zone restriction etc.).
         if (alternativeCost != null && !alternativeCost.CanCastFor(card, caster))
         {
-            throw new InvalidOperationException(
-                $"Cannot use alternative cost {alternativeCost.Description} for {card.Name}");
+            return $"Cannot use alternative cost {alternativeCost.Description} for {card.Name}";
         }
 
-        // CR 118.9 — Pitch alt-cost imposes an additional context check:
-        // "If it's not your turn …". Force-of-Will-cycle spells embed this
-        // timing predicate in the alt cost itself.
-        if (alternativeCost is PitchAlternativeCost pitch
-            && !pitch.IsLegalInContext(ctx.ActivePlayer))
+        // CR 118.9 — "If it's not your turn …" (the Force cycle).
+        if (alternativeCost is PitchAlternativeCost pitch && !pitch.IsLegalInContext(ctx.ActivePlayer))
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name} via pitch: it is the caster's own turn (CR 118.9 timing gate).");
+            return $"Cannot cast {card.Name} via pitch: it is the caster's own turn (CR 118.9 timing gate).";
         }
 
-        // CR 118.9 — a printed alternative cost's own turn condition ("If
-        // it's not your turn", "If it's your turn").
-        if (alternativeCost is PrintedAlternativeCost printed
-            && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, caster))
+        // CR 118.9 — a printed alternative cost's own turn condition.
+        if (alternativeCost is PrintedAlternativeCost printed && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, caster))
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: {printed.Description} is not allowed on this turn (CR 118.9).");
+            return $"Cannot cast {card.Name}: {printed.Description} is not allowed on this turn (CR 118.9).";
         }
 
-        // CR 702.115a — Surge alt-cost. Gated on "you or a teammate has
-        // cast another spell this turn".
-        if (alternativeCost is SurgeAlternativeCost surge
-            && !surge.IsLegalInContext(caster))
+        // CR 702.115a — surge: another spell was cast this turn.
+        if (alternativeCost is SurgeAlternativeCost surge && !surge.IsLegalInContext(caster))
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name} via surge: caster has not cast another spell this turn (CR 702.115a).");
+            return $"Cannot cast {card.Name} via surge: caster has not cast another spell this turn (CR 702.115a).";
         }
 
-        // CR 117.1 + CR 715.3b — Adventure alt-cost. A sorcery-typed
-        // Adventure must be cast at sorcery speed.
-        // The same for a split card's half (CR 709.3).
+        // CR 117.1 / 715.3b / 709.3 — a sorcery adventure or split half.
         if (alternativeCost is IFaceCastCost face
-            && !face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, context.Stack.IsEmpty, caster))
+            && !face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, stackIsEmpty, caster))
         {
-            throw new InvalidOperationException(alternativeCost is AdventureAlternativeCost
+            return alternativeCost is AdventureAlternativeCost
                 ? $"Cannot cast {card.Name} as Adventure: sorcery-speed restriction (CR 117.1 / 715.3b)."
-                : $"Cannot cast {face.FaceName}: a sorcery is cast only in its caster's main phase with an empty stack (CR 117.1 / 307.1).");
+                : $"Cannot cast {face.FaceName}: a sorcery is cast only in its caster's main phase with an empty stack (CR 117.1 / 307.1).";
         }
 
-        // CR 601.2a / 113.6 / 601.3 — from-zone cast-restriction enforcement.
-        // This is the cast-from-zone-provenance-stamping seam: every cast path
-        // (hand, flashback / jump-start / aftermath from the graveyard,
-        // cascade / suspend's last counter / foretell from exile, Bolas's
-        // Citadel from the top of the library) funnels through CastAsync, and
-        // ValidateCastingPermissionAndAltCost runs BEFORE any zone move — so
-        // card.Zone here is the spell's TRUE origin zone (CR 601.2a captures it
-        // before "the player moves the spell from where it is to the stack").
-        // Reading it live and enforcing the from-zone gates here is exactly the
-        // provenance the ActionValidator's CheckCastZoneGates needs: previously
-        // the validator's from-zone axis only fired for callers that hand-built
-        // a CastSpellAction.FromZone, which no production caster did, so the
-        // restriction no-opped on this axis in live games. These three gates
-        // mirror ActionValidator.CheckCastZoneGates one-for-one.
-        EnforceFromZoneRestrictions(card, caster);
+        // CR 601.2a / 117.6 / 113.6 — the zone it is cast from (Hogaak,
+        // Drannith Magistrate, Grafdigger's Cage).
+        if (Majik.Core.Rules.ActionValidator.WhyCantCastFrom(card, caster, card.Zone) is { } zone)
+        {
+            return $"Cannot cast {card.Name}: {zone}";
+        }
 
         // CR 601.3 — "can't cast" effects (a named spell, Void Winnower, ...)
-        // bind every way of casting: an offered cast, a command naming no
-        // option, a free cast while an effect resolves (cascade, suspend).
-        // The card reads as the spell being cast here (CR 601.3e). X is not
-        // announced yet: one that could allow the spell lets it begin
-        // (CR 601.3a); it is judged again once announced.
-        if (Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(card, caster, alternative: alternativeCost) is { } why)
-        {
-            throw new InvalidOperationException(why);
-        }
+        // bind every way of casting. The card reads as the spell being cast
+        // (CR 601.3e). X is not announced yet: one that could allow the spell
+        // lets it begin (CR 601.3a); it is judged again once announced.
+        return Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(card, caster, alternative: alternativeCost);
     }
 
     /// <summary>
-    /// CR 601.2a / 113.6 / 601.3 — reject a cast whose live origin zone
-    /// (<see cref="ICard.Zone"/>, read before the CR 601.2a move to the stack)
-    /// is blocked on the from-zone axis. Mirrors
-    /// <see cref="Majik.Core.Rules.ActionValidator"/>'s
-    /// <c>CheckCastZoneGates</c>:
-    /// <list type="bullet">
-    /// <item>card-baked restricted zones — CR 601.2a / 117.6 (Hogaak);</item>
-    /// <item>cast-from-hand-only player restriction — CR 113.6 / 601.3
-    ///       (Drannith Magistrate);</item>
-    /// <item>global cast-from-zone block — CR 601.3 (Grafdigger's Cage).</item>
-    /// </list>
-    /// Throws before any zone move.
+    /// CR 117.1a / 302.1 / 307.1 — whether this is a time the spell may be
+    /// cast. A cast with priority keeps its card's timing however it is paid
+    /// for; one an effect makes while resolving does not (CR 608.2g). Either
+    /// way a card's own "cast only ..." clause holds (CR 601.3). A context with
+    /// no step judges no timing.
     /// </summary>
-    private static void EnforceFromZoneRestrictions(ICard card, Player caster)
+    private static string? WhyNotAtThisTime(CastProposal proposal, GameContext ctx, bool stackIsEmpty)
     {
-        var fromZone = card.Zone;
+        var (card, caster) = (proposal.Card, proposal.Caster);
+        if (ctx.CurrentPhase is not { } step) return null;
 
-        // CR 601.2a / 117.6 — card-baked restricted zones (Hogaak).
-        if (card is Card concreteCard
-            && concreteCard.RestrictedCastZones.Contains(fromZone))
+        if (proposal.WithPriority)
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: it can't be cast from {fromZone} (CR 601.2a).");
+            var sorcerySpeed = step.IsMain() && ReferenceEquals(ctx.ActivePlayer, caster) && stackIsEmpty;
+            if (Majik.Core.Rules.ActionValidator.WhyCantCastNow(card, caster, sorcerySpeed, step) is { } now)
+            {
+                return $"Cannot cast {card.Name}: {now}";
+            }
+        }
+        else if (proposal.Alternative is null
+            && !CastingPermission.CanCast(card, caster, ctx.ActivePlayer, step, stackIsEmpty, out var reason))
+        {
+            return $"Cannot cast {card.Name}: {reason}";
+        }
+        // A cast an effect makes while it resolves (cascade, suspend) is never
+        // at a time a sorcery could be cast, so "only any time they could cast
+        // a sorcery" stops it (Teferi, Time Raveler).
+        else if (proposal.Alternative is not null && Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(caster))
+        {
+            return $"Cannot cast {card.Name}: {caster.Name} can cast spells only any time they could cast a sorcery (CR 601.3).";
         }
 
-        // CR 113.6 / 601.3 — cast-from-hand-only player restriction
-        // (Drannith Magistrate: opponents can only cast from their hands).
-        if (fromZone != ZoneType.Hand
-            && Majik.Core.Rules.CastingRestrictions.MustCastFromHand(caster))
-        {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: {caster.Name} can't cast spells from {fromZone} "
-                + "(CR 113.6 — cast-from-hand-only restriction).");
-        }
-
-        // CR 601.3 — global cast-from-zone block (Grafdigger's Cage).
-        if (Majik.Core.Rules.CastingRestrictions.IsCastFromZoneGloballyBlocked(fromZone))
-        {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: players can't cast spells from {fromZone} "
-                + "(CR 601.3 — global cast-from-zone block).");
-        }
+        return card is Card { CastTimingRestriction: { } timingAllows } && !timingAllows(step)
+            ? $"Cannot cast {card.Name}: its cast-timing restriction does not allow casting during the {step} step (CR 601.3)."
+            : null;
     }
 }

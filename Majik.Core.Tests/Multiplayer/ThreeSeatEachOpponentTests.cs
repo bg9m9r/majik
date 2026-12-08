@@ -62,6 +62,35 @@ public class ThreeSeatEachOpponentTests
         for (var i = 0; i < cards; i++) _game.Place(player, "Island", ZoneType.Library);
     }
 
+    [Fact]
+    [ThreeSeatProof("Teferi, Time Raveler", 1, Each)]
+    public async Task Teferi_EachOpponentCastsOnlyAtSorcerySpeed()
+    {
+        _game.Enter(Alice, "Teferi, Time Raveler");
+
+        // The restriction is on both opponents and not on Alice…
+        using (_game.Game.EnterScope())
+        {
+            Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(Bob).Should().BeTrue();
+            Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(Carol).Should().BeTrue();
+            Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(Alice).Should().BeFalse();
+        }
+
+        // …and their casts are held to it: it is Alice's turn.
+        var refused = new List<bool>();
+        foreach (var opponent in new[] { Bob, Carol })
+        {
+            var bolt = _game.Place(opponent, "Lightning Bolt", ZoneType.Hand);
+            _game.AddMana(opponent, "R");
+            refused.Add(!await _game.CastAsync(opponent, bolt, Alice));
+        }
+        refused.Should().Equal([true, true], "it is Alice's turn, and Bob and Carol are her opponents");
+        // Alice is not an opponent of herself: her instant is cast.
+        var mine = _game.Place(Alice, "Lightning Bolt", ZoneType.Hand);
+        _game.AddMana(Alice, "R");
+        (await _game.CastAsync(Alice, mine, Bob)).Should().BeTrue();
+    }
+
     // ── When this enters ────────────────────────────────────────────────
 
     [Theory]

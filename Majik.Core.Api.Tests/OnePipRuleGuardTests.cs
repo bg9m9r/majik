@@ -58,7 +58,7 @@ public sealed class OnePipRuleGuardTests
     private static readonly Dictionary<string, (int Count, string Reason)> TotalValueReads = new()
     {
         ["Majik.Core/ValueObjects/ManaCost.cs"] = (2, "CheapestTotal itself: the least TotalValue over the resolutions; PayPhyrexian raising the mana left to a minimum (Trinisphere, CR 601.2f, #3885)"),
-        ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "a source's most output (MaxTotal), not a cost"),
+        ["Majik.Core/Payments/ManaAvailability.cs"] = (1, "a source's most output (MaxTotal), not a cost"),
         ["Majik.Core/Payments/Payment.cs"] = (1, "units counted against one hybrid resolution of the cost, not a bound"),
         ["Majik.Core/Costs/CostReductionAbility.cs"] = (2, "the Trinisphere minimum on the unresolved cost: a known gap with hybrid, Majik-Gaming-LLC/majik#3951"),
         ["Majik.Core/Costs/ReturnAPermanentAdditionalCost.cs"] = (1, "mana value to order which permanent a bot returns, not a payment bound"),

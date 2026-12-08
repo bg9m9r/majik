@@ -12,6 +12,8 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
@@ -22,6 +24,9 @@ namespace Majik.Core.Game.Casting;
 internal sealed class PayCosts : ICastStage
 {
     public string Rule => "601.2h";
+
+    /// <summary>The dry run: 601.2g's has shown the total can be paid.</summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
 
     public Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct)
     {

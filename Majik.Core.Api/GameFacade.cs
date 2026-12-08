@@ -70,23 +70,12 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     public static Action<Exception, string>? OnEngineDiagnostic { get; set; }
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>> ReportedFaults = new();
-
     /// <summary>
     /// Report a contained fault at most once per <paramref name="scope"/> object
-    /// (a card or ability instance, an agent — all per game) and
-    /// <paramref name="key"/>, so a faulting card does not report at every
-    /// priority window.
+    /// and <paramref name="key"/> (<see cref="Majik.Core.Game.EngineDiagnostics.ReportOnce"/>).
     /// </summary>
-    internal static void ReportContainedFaultOnce(object scope, string key, Exception ex, string context)
-    {
-        var seen = ReportedFaults.GetValue(scope, _ => new HashSet<string>(StringComparer.Ordinal));
-        lock (seen)
-        {
-            if (!seen.Add(key + "|" + ex.GetType().FullName)) return;
-        }
-        ReportContainedFault(ex, context);
-    }
+    internal static void ReportContainedFaultOnce(object scope, string key, Exception ex, string context) =>
+        Majik.Core.Game.EngineDiagnostics.ReportOnce(scope, key, ex, context);
 
     // The engine's contained-fault channel (Majik.Core) is the facade's too,
     // and its reports reach the host's sink. A static constructor, so it is

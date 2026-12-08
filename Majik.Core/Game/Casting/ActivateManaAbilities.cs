@@ -12,6 +12,8 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
@@ -35,7 +37,8 @@ internal sealed class ActivateManaAbilities : ICastStage
         var spend = CastSpend.For(card, caster, alternative);
         var parts = await TotalCostPayments.ChooseAsync(
             card, caster, agent, ctx, proposal.Total!.Mana, proposal.Additional, alternative,
-            (rest, tapped) => paymentContext.Search.CanPayWithAnySource(caster, rest, spend.Withholding(tapped)),
+            (rest, tapped) => new ManaAvailability(paymentContext)
+                .CanPayWithAnySource(rest, spend.Withholding(tapped), card),
             ct).ConfigureAwait(false);
         var additional = proposal.Additional.AddRange(parts);
         var total = proposal.Total.PaidWith(parts);
@@ -83,6 +86,34 @@ internal sealed class ActivateManaAbilities : ICastStage
             Plan = plan,
             Mana = mana,
         };
+    }
+
+    /// <summary>
+    /// The dry run: some way pays the locked-in total — the mana alone, or
+    /// with delve, improvise or convoke paying part of it (the payments the
+    /// live step asks for), leaving enough sources after what a sacrifice cost
+    /// takes. What an alternative cost takes is judged at 601.2a
+    /// (<see cref="IAlternativeCost.CanCastFor"/>): its choices are not made yet.
+    /// </summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context)
+    {
+        var (card, caster, alternative) = (proposal.Card, proposal.Caster, proposal.Alternative);
+        var total = proposal.Total!;
+        var spend = CastSpend.For(card, caster, alternative);
+        var sacrifices = proposal.Additional.OfType<ISacrificeChoiceCost>().ToList();
+        if (Pays(total.Match, spend)) return proposal;
+        foreach (var plan in TotalCostPayments.Plans(card, caster, total.Mana, alternative))
+        {
+            var rest = total.SpendAsAnyColor ? plan.Rest.WithColoredFoldedToGeneric() : plan.Rest;
+            if (Pays(rest, spend.Withholding(plan.Tapped))) return proposal;
+        }
+        return new(proposal,
+            $"Cannot cast {card.Name}: its total cost {total.Mana.ToBraceString()} cannot be paid (CR 601.2g-h).");
+
+        bool Pays(ManaCost mana, Mana.ManaSpendContext under) =>
+            sacrifices.Count == 0
+                ? context.Mana.CanPayWithAnySource(mana, under, card)
+                : SacrificeLeavesPayable.Of(context.Mana, mana, under, card, caster, sacrifices);
     }
 
     /// <summary>CR 601.2h — each exiled card or tapped permanent pays one mana:

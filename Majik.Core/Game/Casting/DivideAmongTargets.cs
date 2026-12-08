@@ -12,12 +12,17 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>CR 601.2d — the division of an effect among the targets.</summary>
 internal sealed class DivideAmongTargets : ICastStage
 {
     public string Rule => "601.2d";
+
+    /// <summary>The dry run: whatever was targeted can be given a share.</summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
 
     public async Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct) =>
         proposal with

@@ -334,8 +334,7 @@ public static class Payment
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
         return UnpayablePart(cost, context.Payer) is null
-            && (context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match)
-                || context.Search.TrySelectSourcesAllowing(context.Payer, cost.Match, _ => true, out _, context.Exclude, cost.Spend));
+            && new ManaAvailability(context).CanPayWithAnySource(cost.Match, cost.Spend, cost.Spell);
     }
 
     /// <summary>

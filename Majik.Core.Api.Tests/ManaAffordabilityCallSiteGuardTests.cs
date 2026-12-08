@@ -12,7 +12,8 @@ namespace Majik.Core.Api.Tests;
 /// Treasure. Every engine call site of the affordability helpers is listed
 /// here with its role; a new call site fails this test until it is
 /// classified, and an offer or refusal check must use an any-source helper
-/// (<c>CanProduce</c>, <c>CanPayWithAnySource</c>, <c>TrySelectSourcesAllowing</c>).
+/// (<c>ManaAvailability.CanPayWithAnySource</c>, <c>CanProduce</c>,
+/// <c>TrySelectSourcesAllowing</c>).
 /// </summary>
 public sealed class ManaAffordabilityCallSiteGuardTests
 {
@@ -29,11 +30,13 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TryAutoSelectSources")] = (1, AutoPay),          // #4023: does auto-pay decline only for the last life?
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TrySelectSourcesAllowing")] = (1, AnySource),   // #4023: ... and do the last-life sources pay?
         [("Majik.Core/Game/Casting/AnnounceChoices.cs", "CanPayWithAnySource")] = (2, AnySource),  // escalate pre-check; a mana cost option is offered only when the total with it can be paid (#4015)
-        [("Majik.Core/Game/Casting/ActivateManaAbilities.cs", "CanPayWithAnySource")] = (1, AnySource), // #4860: whether the rest after a delve, improvise or convoke choice can be paid without the permanents it taps (any source, as the offer counts: a bot names a Lotus Bloom)
+        [("Majik.Core/Game/Casting/ActivateManaAbilities.cs", "CanPayWithAnySource")] = (2, AnySource), // #4860: whether the rest after a delve, improvise or convoke choice can be paid without the permanents it taps; #4604: the dry run's total (any source: a bot names a Lotus Bloom)
+        [("Majik.Core/Game/Casting/ChooseTargets.cs", "CanPayWithAnySource")] = (1, AnySource),    // #4604: the targets whose price can be paid, where the price reads the target
+        [("Majik.Core/Game/Casting/SacrificeLeavesPayable.cs", "CanPayWithAnySource")] = (1, AnySource), // #4328: the total, from the sources a sacrifice cost leaves
+        [("Majik.Core/Game/Casting/SuspendFromHand.cs", "CanPayWithAnySource")] = (1, AnySource),  // #4604: suspend's cost, for the offer and the action alike (CR 702.62a)
         [("Majik.Core/Payments/Payment.cs", "TryAutoSelectSources")] = (1, AutoPay),               // the engine's proposal (Payment.Propose), for every payment prompt
-        [("Majik.Core/Payments/Payment.cs", "TrySelectSourcesAllowing")] = (1, AnySource),         // Payment.IsPayable: may any source pay (every offer and refusal of a payment that is not a cast: activation, attack tax, resolution; #4600)
-        // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
-        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (7, AnySource),  // one place offers a cast, with and without a delve, improvise or convoke plan (#4860), under the cast's spend (CastSpend, #4907); incl. each Phyrexian split's plain cost (#3885) and the cost left after a sacrifice cost (#4328)
+        [("Majik.Core/Payments/Payment.cs", "CanPayWithAnySource")] = (1, AnySource),              // Payment.IsPayable: may any source pay (every offer and refusal of a payment that is not a cast: activation, attack tax, resolution; #4600)
+        [("Majik.Core.Api/PriorityLegalActions.cs", "CanPayWithAnySource")] = (1, AnySource),      // an activation's mana (the activation stages' dry run replaces it, #4604)
         [("Majik.Bot/BotPlayerAgent.cs", "CanAutoPay")] = (3, AutoPay),                      // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)
         [("Majik.Bot/BotPlayerAgent.cs", "SelectSourcesAllowing")] = (2, BotNames),          // token pick; the X it can pay
     };

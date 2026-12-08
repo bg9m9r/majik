@@ -13,6 +13,8 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
@@ -23,6 +25,9 @@ namespace Majik.Core.Game.Casting;
 internal sealed class BecomeCast : ICastStage
 {
     public string Rule => "601.2i";
+
+    /// <summary>The dry run: a paid spell is cast; nothing refuses it.</summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
 
     public Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct)
     {
