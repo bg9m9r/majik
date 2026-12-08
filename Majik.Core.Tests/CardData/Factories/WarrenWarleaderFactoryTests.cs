@@ -104,7 +104,6 @@ public class WarrenWarleaderFactoryTests
         var bob = _game.Bob;
 
         var eventBus = new EventBus();
-        var combat = new CombatManager(eventBus);
 
         var card = WarrenWarleaderFactory.Create(alice);
         alice.Zones.Battlefield.AddCard(card);
@@ -120,31 +119,20 @@ public class WarrenWarleaderFactoryTests
         alice.Zones.Battlefield.AddCard(aliceAttacker);
         aliceAttacker.SetZone(ZoneType.Battlefield);
         aliceAttacker.ClearSummoningSickness();
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(aliceAttacker, targetPlayer: bob),
-        });
-        LiveAttack.Declare(alice, bob, aliceAttacker);
-        trigger.IsTriggered(new AttackersDeclaredEvent(combat.CurrentCombat!))
+        eventBus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(alice, bob, aliceAttacker)));
+        trigger.IsTriggered(new AttackersDeclaredEvent(_game.Game.Combat!))
             .Should().BeTrue("Warren Warleader's controller is the attacking player");
 
         // Bob's combat — Warren Warleader's controller (Alice) is NOT attacking.
         var bobBus = new EventBus();
-        var bobCombat = new CombatManager(bobBus);
         var bobAttacker = new Creature("Hill Giant", "{3}{R}", 3, 3);
         bobAttacker.SetOwner(bob);
         bobAttacker.SetController(bob);
         bob.Zones.Battlefield.AddCard(bobAttacker);
         bobAttacker.SetZone(ZoneType.Battlefield);
         bobAttacker.ClearSummoningSickness();
-        bobCombat.StartCombat(bob);
-        bobCombat.DeclareAttackers(bob, new[]
-        {
-            new AttackerDeclaration(bobAttacker, targetPlayer: alice),
-        });
-        LiveAttack.Declare(bob, alice, bobAttacker);
-        trigger.IsTriggered(new AttackersDeclaredEvent(bobCombat.CurrentCombat!))
+        eventBus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(bob, alice, bobAttacker)));
+        trigger.IsTriggered(new AttackersDeclaredEvent(_game.Game.Combat!))
             .Should().BeFalse("the trigger only fires on its controller's attack");
     }
 
@@ -157,7 +145,6 @@ public class WarrenWarleaderFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var attacker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         attacker.SetOwner(alice);
@@ -170,14 +157,7 @@ public class WarrenWarleaderFactoryTests
         alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
 
-        combat.StartCombat(alice);
-        // DeclareAttackers publishes AttackersDeclaredEvent, which the
-        // TriggerManager auto-evaluates into the pending set.
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(attacker, targetPlayer: bob),
-        });
-        LiveAttack.Declare(alice, bob, attacker);
+        eventBus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(alice, bob, attacker)));
 
         ResolveTriggers(triggers, stack, alice);
 
@@ -205,7 +185,6 @@ public class WarrenWarleaderFactoryTests
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
-        var combat = new CombatManager(eventBus);
         var effects = new ContinuousEffectsService();
 
         // Two of Alice's creatures attacking; Bob's creature must NOT be pumped
@@ -219,20 +198,14 @@ public class WarrenWarleaderFactoryTests
 
         var bobCreature = MakeCreature("Hill Giant", bob, effects, 3, 3);
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(aliceAttacker, targetPlayer: bob),
-            new AttackerDeclaration(warleader, targetPlayer: bob),
-        });
-        LiveAttack.Declare(alice, bob, aliceAttacker, warleader);
+        eventBus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(alice, bob, aliceAttacker, warleader)));
 
         // Fire the condition to capture the combat, then resolve with an agent
         // that picks mode 1 (the +1/+1 pump).
         var trigger = warleader.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<AttackersDeclaredEvent>);
 
-        trigger.IsTriggered(new AttackersDeclaredEvent(combat.CurrentCombat!))
+        trigger.IsTriggered(new AttackersDeclaredEvent(_game.Game.Combat!))
             .Should().BeTrue();
 
         var agent = new Majik.Core.Players.Agents.ScriptedAgent();

@@ -222,19 +222,22 @@ public static class EventPayloadBuilder
             ControllerId: x.Permanent.Controller?.Id,
             CausedById: x.CausedBy?.Id)),
         TriggeredAbilityTriggeredEvent x => BuildTriggered(x, viewer),
+        // CR 508.1b — each attacker with what it attacks: the player, or the
+        // planeswalker or battle (then no player id, as before).
         AttackersDeclaredEvent x => Serialize(new AttackersDeclaredPayload(
-            AttackingPlayerId: x.Combat.AttackingPlayer.Id,
-            Attackers: x.Combat.Attackers.Select(a => new DeclaredAttackerPayload(
-                AttackerId: StateSnapshotter.IdFor(a.Creature, viewer),
-                AttackerName: DisplayName(a.Creature, viewer),
-                DefendingPlayerId: a.TargetPlayer?.Id,
-                DefendingPermanentId: Id(a.TargetPlaneswalker, viewer))).ToList())),
+            AttackingPlayerId: x.Combat.AttackingPlayerId,
+            Attackers: x.Combat.AttackingCreatures().Select(a => new DeclaredAttackerPayload(
+                AttackerId: StateSnapshotter.IdFor(a, viewer),
+                AttackerName: DisplayName(a, viewer),
+                DefendingPlayerId: x.Combat.DefenderOf(a) is Player attacked ? attacked.Id : null,
+                DefendingPermanentId: Id(x.Combat.DefenderOf(a) as ICard, viewer))).ToList())),
         BlockersDeclaredEvent x => Serialize(new BlockersDeclaredPayload(
-            DefendingPlayerId: x.Combat.DefendingPlayer?.Id,
-            Blockers: x.Combat.GetAllBlockers().Select(b => new DeclaredBlockerPayload(
-                BlockerId: StateSnapshotter.IdFor(b.Creature, viewer),
-                BlockerName: DisplayName(b.Creature, viewer),
-                AttackerId: StateSnapshotter.IdFor(b.BlockedAttacker.Creature, viewer))).ToList())),
+            DefendingPlayerId: OnlyDefendingPlayerId(x.Combat),
+            Blockers: x.Combat.BlockingCreatures().SelectMany(b => x.Combat.AttackersBlockedBy(b)
+                .Select(a => new DeclaredBlockerPayload(
+                    BlockerId: StateSnapshotter.IdFor(b, viewer),
+                    BlockerName: DisplayName(b, viewer),
+                    AttackerId: StateSnapshotter.IdFor(a, viewer)))).ToList())),
         CreatureAttacksEvent x => Serialize(new CreatureAttacksPayload(
             AttackerId: StateSnapshotter.IdFor(x.Attacker, viewer),
             AttackerName: DisplayName(x.Attacker, viewer),
@@ -295,8 +298,7 @@ public static class EventPayloadBuilder
             Targets: StateSnapshotter.TargetRefs(x.Targets.Select(TargetObject), viewer))),
         PriorityReceivedEvent x => Serialize(new PriorityPlayerPayload(x.Player.Id)),
         PriorityPassedEvent x => Serialize(new PriorityPlayerPayload(x.Player.Id)),
-        CombatStartedEvent x => Serialize(new CombatPhasePayload(x.ActivePlayer.Id)),
-        CombatEndedEvent x => Serialize(new CombatPhasePayload(x.Combat.AttackingPlayer.Id)),
+        CombatEndedEvent x => Serialize(new CombatPhasePayload(x.Combat.AttackingPlayerId)),
         // CR 701.20 — only the player and the count; no card identity.
         LibraryShuffledEvent x => Serialize(new LibraryShuffledPayload(
             PlayerId: x.Player.Id,
@@ -356,10 +358,10 @@ public static class EventPayloadBuilder
         AbilityActivatedEvent x => [x.Ability.Source as ICard],
         PermanentTappedEvent x => [x.Permanent],
         TriggeredAbilityTriggeredEvent x => [x.Ability.Source as ICard],
-        AttackersDeclaredEvent x => x.Combat.Attackers
-            .SelectMany(a => new ICard?[] { a.Creature, a.TargetPlaneswalker }),
-        BlockersDeclaredEvent x => x.Combat.GetAllBlockers()
-            .SelectMany(b => new ICard?[] { b.Creature, b.BlockedAttacker.Creature }),
+        AttackersDeclaredEvent x => x.Combat.AttackingCreatures()
+            .SelectMany(a => new ICard?[] { a, x.Combat.DefenderOf(a) as ICard }),
+        BlockersDeclaredEvent x => x.Combat.BlockingCreatures()
+            .SelectMany(b => x.Combat.AttackersBlockedBy(b).Prepend(b)),
         CreatureAttacksEvent x => [x.Attacker, x.DefendingPlayerOrPlaneswalker as ICard],
         CreatureBlocksEvent x => [x.Blocker, x.BlockedAttacker],
         PermanentSacrificedEvent x => [x.SacrificedCard],
@@ -378,6 +380,15 @@ public static class EventPayloadBuilder
 
     /// <summary>Shown for a card exiled face down to anyone who may not look at it.</summary>
     internal const string FaceDownExileName = StateSnapshotter.FaceDownExileName;
+
+    /// <summary>The blockers payload names one defending player: the one of a
+    /// combat that has one (CR 506.2), and none when several players are
+    /// attacked (CR 802.2), where each blocker says whose it is.</summary>
+    private static Guid? OnlyDefendingPlayerId(Majik.Core.Combat.CombatState combat)
+    {
+        var ids = combat.DefendingPlayers.Select(p => p.Id).ToList();
+        return ids.Count == 1 ? ids[0] : null;
+    }
 
     private static bool IsFaceDown(ICard? card) => StateSnapshotter.IsFaceDown(card);
 

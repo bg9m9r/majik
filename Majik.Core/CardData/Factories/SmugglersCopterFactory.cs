@@ -160,13 +160,10 @@ public static class SmugglersCopterFactory
                     return ReferenceEquals(attack.Attacker, _source);
 
                 case BlockersDeclaredEvent blockers:
-                    // CR 509.1g — "Whenever ~ blocks". v1: any block
-                    // declaration in which this card is named a blocker
-                    // satisfies the trigger. Per CR 509.1g the trigger
-                    // fires when blockers are declared, not later, so
-                    // hooking BlockersDeclaredEvent matches the timing.
-                    return blockers.Combat.GetAllBlockers()
-                        .Any(b => ReferenceEquals(b.Creature, _source));
+                    // CR 509.1g — "Whenever ~ blocks": once for a block
+                    // declaration in which this card is a blocker, however
+                    // many creatures it blocks (CR 509.3a).
+                    return blockers.Combat.IsBlocking(_source as Permanent);
 
                 default:
                     return false;

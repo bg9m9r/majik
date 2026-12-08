@@ -28,8 +28,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TargetRequest"/> (Intent: <see cref="BotIntent.Removal"/>),
 ///   gated to creatures currently in combat. Same combat-creature injection
 ///   shape as <see cref="RazorgrassAmbushFactory"/>: production callers wire a
-///   delegate that reads <see cref="Majik.Core.Combat.CombatManager.CurrentCombat"/>
-///   (attackers + all blockers); test callers inject the list directly; a null
+///   delegate that reads the game's combat (<see cref="Majik.Core.Combat.CombatStatus"/>:
+///   attackers + all blockers); test callers inject the list directly; a null
 ///   delegate yields an empty candidate pool (shape-only / dispatcher path).
 ///   Unlike Scorching Dragonfire / Torch the Tower this card never targets a
 ///   planeswalker — only creatures in combat are legal (CR 115.4 / CR 509),
@@ -84,7 +84,7 @@ public static class ElspethsSmiteFactory
     /// <c>o =&gt; o</c> for tests that hand permanents directly.</param>
     /// <param name="combatCreatureLookup">Returns all attacking and blocking
     /// creatures currently in combat. Production callers wire this from
-    /// <see cref="Majik.Core.Combat.CombatManager.CurrentCombat"/>; test callers
+    /// the game's combat (<see cref="Majik.Core.Combat.CombatStatus"/>); test callers
     /// inject a list directly. Null (or a delegate returning null/empty) yields
     /// an empty candidate pool (shape-only / dispatcher path — no live combat).</param>
     /// <param name="replacements">Optional <see cref="ReplacementBus"/> the

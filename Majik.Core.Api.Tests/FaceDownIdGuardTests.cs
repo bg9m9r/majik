@@ -3,7 +3,6 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Api;
 using Majik.Core.Cards;
-using Majik.Core.Combat;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
@@ -41,8 +40,7 @@ public class FaceDownIdGuardTests
         nameof(CardDrawnEvent), "CardRevealedEvent", "CardCycledEvent", "DiscardedEvent", "SurveilEvent",
         nameof(LifeChangedEvent), "LifePaidEvent", "CostsPaidEvent", "GameStateChangedEvent",
         "PhaseStateChangedEvent", "StepStartedEvent", nameof(TurnStartedEvent), "TurnEndedEvent",
-        "ExtraPhaseAddedEvent", "ExtraTurnAddedEvent", "PlayerLostEvent", "CombatStartedEvent",
-        "CombatEndedEvent", "LibraryShuffledEvent", "LoopSafetyNetTrippedEvent",
+        "ExtraPhaseAddedEvent", "ExtraTurnAddedEvent", "PlayerLostEvent", "CombatEndedEvent", "LibraryShuffledEvent", "LoopSafetyNetTrippedEvent",
         "PriorityPassedEvent", "PriorityReceivedEvent",
     };
 
@@ -103,13 +101,15 @@ public class FaceDownIdGuardTests
             new EventTriggerCondition<LifeChangedEvent>((_, _) => true), effects: says);
         var activated = new ActivatedAbility(hidden, Alice, effects: says);
 
-        var attacking = new Majik.Core.Combat.Combat(Alice, Bob);
-        attacking.AddAttacker(new Attacker(hidden, Bob));
-        var blocking = new Majik.Core.Combat.Combat(Bob, Alice);
-        var onAlice = new Attacker(bystander, Alice);
-        blocking.AddAttacker(onAlice);
-        blocking.TransitionToDeclaringBlockers();
-        onAlice.AddBlocker(new Blocker(hidden, onAlice));
+        // The declaration events read the game's combat, so each is built from
+        // one: the object attacking and blocked, blocking, and attacked. Off
+        // the battlefield it is in none of them (CR 506.4).
+        var attacking = LiveAttack.Declare(Alice, Bob, hidden);
+        LiveAttack.Block(bystander, hidden);
+        var blocking = LiveAttack.Declare(Bob, Alice, bystander);
+        LiveAttack.Block(hidden, bystander);
+        LiveAttack.Begin(Bob); // a new one: Declare adds to a running combat
+        var attacked = LiveAttack.Declare(Bob, hidden, bystander);
 
         var mana = ManaCost.Parse("G");
         return new GameEvent[]
@@ -130,7 +130,9 @@ public class FaceDownIdGuardTests
             new ContinuousEffectRemovedEvent(new HiddenSourceEffect(hidden)),
             new AbilityActivatedEvent(activated),
             new AttackersDeclaredEvent(attacking),
+            new BlockersDeclaredEvent(attacking),
             new BlockersDeclaredEvent(blocking),
+            new AttackersDeclaredEvent(attacked),
             new CreatureAttacksEvent(hidden, Bob),
             new CreatureAttacksEvent(bystander, hidden),
             new CreatureBlocksEvent(hidden, bystander),
@@ -187,6 +189,29 @@ public class FaceDownIdGuardTests
             {
                 Delivered(e, opponent).Should().NotContain(cardId, "{0} is sent to opponents", e.GetType().Name)
                     .And.NotContain(Secret, "{0} is sent to opponents", e.GetType().Name);
+            }
+        }
+    }
+
+    // The check above passes for a declaration that names nothing: a face-down
+    // permanent is in each of these, under the opponent's own id for it.
+    [Theory]
+    [InlineData("manifest")]
+    [InlineData("cloak")]
+    [InlineData("face-down permanent")]
+    public void EachCombatDeclaration_NamesAFaceDownPermanentByTheViewersId(string kind)
+    {
+        var (hidden, _) = Hide(kind);
+        var declarations = EventsNaming(hidden)
+            .Where(e => e is AttackersDeclaredEvent or BlockersDeclaredEvent).ToList();
+
+        declarations.Should().HaveCount(4);
+        foreach (var opponent in new[] { Bob, Carol })
+        {
+            var id = StateSnapshotter.IdFor(hidden, opponent).ToString();
+            foreach (var e in declarations)
+            {
+                Delivered(e, opponent).Should().Contain(id, "{0} names it", e.GetType().Name);
             }
         }
     }

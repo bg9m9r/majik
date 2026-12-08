@@ -40,8 +40,8 @@ namespace Majik.Core.CardData.Factories;
 ///   on the land + <see cref="AdditionalCost.Sacrifice"/> of the land itself.
 ///   The 1..1 "target attacking creature without flying" <see cref="TargetRequest"/>
 ///   draws its candidates from the caller-injected <paramref name="attackerLookup"/>
-///   (production wires <see cref="CombatManager.CurrentCombat"/>'s
-///   <see cref="Combat.Attackers"/> per CR 506.2; tests inject directly),
+///   (production reads the game's combat, <see cref="CombatStatus"/>, per
+///   CR 506.2; tests inject directly),
 ///   filtered to creatures that do NOT have flying
 ///   (<see cref="Creature.HasEffectiveKeyword"/>("Flying")). On resolution the
 ///   factory reads <see cref="ActivatedAbility.ChosenTargets"/>[0][0] and, when
@@ -82,9 +82,9 @@ public static class QuicksandFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="attackerLookup">Returns the attacking creatures currently in
-    /// combat. Production callers wire this from
-    /// <see cref="CombatManager.CurrentCombat"/>'s <see cref="Combat.Attackers"/>
-    /// (CR 506.2); test callers inject a list directly. Null (or a delegate
+    /// combat. Production callers leave it null and the game's combat is
+    /// asked (<see cref="CombatStatus"/>, CR 506.2); test callers inject a
+    /// list directly. Null (or a delegate
     /// returning null / empty) is legal — the shape-only / dispatcher path with
     /// no live combat reports no candidates.</param>
     public static Land Create(

@@ -80,11 +80,6 @@ public static class UnimplementedCards
         ["Murktide Regent"] = new(4424, "This creature enters with a +1/+1 counter on it for each instant and sorcery card exiled with it."),
         // #4412 — the factory implements older wording (pay 3 life, sorcery timing, enters tapped).
         ["Wishclaw Talisman"] = new(4412, "{1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn."),
-        // #3953 — "whenever you attack" is never published in a real game: the line that
-        // puts tokens attacking does not run.
-        ["Adeline, Resplendent Cathar"] = new(3953, "Whenever you attack, for each opponent, create a 1/1 white Human creature token that's tapped and attacking that player or a planeswalker they control."),
-        ["Anim Pakal, Thousandth Moon"] = new(3953, "Whenever you attack with one or more non-Gnome creatures, put a +1/+1 counter on Anim Pakal, then create X 1/1 colorless Gnome artifact creature tokens that are tapped and attacking, where X is the number of +1/+1 counters on Anim Pakal."),
-        ["Warren Warleader"] = new(3953, "Whenever you attack, choose one —"),
         // #3968 — the pay-to-return trigger is not built.
         ["Phoenix Chick"] = new(3968, "Whenever you attack with three or more creatures, you may pay {R}{R}. If you do, return this card from your graveyard to the battlefield tapped and attacking with a +1/+1 counter on it."),
         // #4446 — a line that puts a creature onto the battlefield attacking (CR 508.4), or

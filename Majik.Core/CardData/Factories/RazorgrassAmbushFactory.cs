@@ -39,10 +39,9 @@ namespace Majik.Core.CardData.Factories;
 ///   The candidate gatherer is supplied by the caller via
 ///   <paramref name="combatCreatureLookup"/>:
 ///     <list type="bullet">
-///       <item>Production callers inject a delegate that reads
-///         <see cref="CombatManager.CurrentCombat"/> and returns all
-///         attacking creatures (from <see cref="Combat.Attackers"/>) plus
-///         all blocking creatures (from <see cref="Combat.GetAllBlockers"/>).</item>
+///       <item>Production callers inject a delegate that reads the game's
+///         combat (<see cref="CombatStatus.AttackingOrBlocking"/>): all
+///         attacking creatures plus all blocking creatures.</item>
 ///       <item>Test callers inject the list directly — clean without
 ///         mocking a global registry.</item>
 ///       <item>When null is supplied the gatherer returns an empty list
@@ -113,7 +112,7 @@ public static class RazorgrassAmbushFactory
     /// token to the live engine object. Pass <c>o =&gt; o</c> for tests.</param>
     /// <param name="combatCreatureLookup">Returns all attacking and
     /// blocking creatures currently in combat. Production callers wire this
-    /// from <see cref="CombatManager.CurrentCombat"/>; test callers inject
+    /// from the game's combat (<see cref="CombatStatus"/>); test callers inject
     /// a list directly. Passing null or a delegate that returns null / empty
     /// is legal (shape-only / dispatcher path — no legal candidates).</param>
     public static SpellDefinition BuildDefinition(

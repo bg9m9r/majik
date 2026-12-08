@@ -126,7 +126,7 @@ public static class BoastAbility
             {
                 var ctrl = source.Controller ?? controller;
                 if (!ReferenceEquals(e.Combat.AttackingPlayer, ctrl)) return;
-                if (e.Combat.Attackers.Any(a => ReferenceEquals(a?.Creature, source)))
+                if (e.Combat.AttackingCreatures().Any(a => ReferenceEquals(a, source)))
                 {
                     attackedThisTurn[0] = true;
                 }

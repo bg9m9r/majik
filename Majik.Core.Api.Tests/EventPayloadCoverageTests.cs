@@ -54,7 +54,6 @@ public class EventPayloadCoverageTests
         "BlockersDeclaredEvent",
         "CardCycledEvent",
         "CombatEndedEvent",
-        "CombatStartedEvent",
         "CostsPaidEvent",
         "CreatureAttacksEvent",
         "CreatureBlocksEvent",
