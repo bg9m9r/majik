@@ -93,7 +93,7 @@ public static class SunbillowVergeFactory
                 // at least one permanent with subtype Mountain or Plains.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Mountain or Plains subtype qualifies.
-                return owner.Zones.Battlefield.GetCards()
+                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Mountain)
                            || c.HasSubtype(CardSubtype.Plains));
             }));

@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -148,7 +149,7 @@ public class TakeUpTheShieldFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new[] { target } },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: Array.Empty<Player>());
 
         var effects = def.EffectFactory(chosen);

@@ -91,7 +91,7 @@ public static class WillowrushVergeFactory
                 // at least one permanent with subtype Forest or Island.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Forest or Island subtype qualifies.
-                return owner.Zones.Battlefield.GetCards()
+                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Forest)
                            || c.HasSubtype(CardSubtype.Island));
             }));

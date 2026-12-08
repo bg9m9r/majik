@@ -1,5 +1,5 @@
 card	line	proved by	text
 Hope of Ghirapur	hash	3d45b43d95162f3a	
 Hope of Ghirapur	0	-	{1} Legendary Artifact Creature — Thopter 1/1
-Hope of Ghirapur	1	-	Flying
+Hope of Ghirapur	1	family:combat-keyword(flying)	Flying
 Hope of Ghirapur	2	-	Sacrifice Hope of Ghirapur: Until your next turn, target player who was dealt combat damage by Hope of Ghirapur this turn can't cast noncreature spells.

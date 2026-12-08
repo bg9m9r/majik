@@ -11,6 +11,7 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -52,7 +53,7 @@ public class KozileksCommandTests
             ModeIndex: modes.Length > 0 ? modes[0] : null,
             X: x,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: players,
             ModeIndexes: modes);
 

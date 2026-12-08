@@ -2,4 +2,4 @@ card	line	proved by	text
 Ancient Amphitheater	hash	8a6e95b1008a0a54	
 Ancient Amphitheater	0	-	(no mana cost) Land
 Ancient Amphitheater	1	-	As this land enters, you may reveal a Giant card from your hand. If you don't, this land enters tapped.
-Ancient Amphitheater	2	-	{T}: Add {R} or {W}.
+Ancient Amphitheater	2	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.

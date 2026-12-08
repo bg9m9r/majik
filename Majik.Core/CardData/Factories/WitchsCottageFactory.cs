@@ -189,6 +189,6 @@ public static class WitchsCottageFactory
     /// after retype effects, etc.).
     /// </summary>
     private static int CountOtherSwamps(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Swamp));
 }

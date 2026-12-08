@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -50,7 +51,7 @@ public class SpellCastFlowPayTimeUncounterableTests
     private async Task<Majik.Core.Spells.Spell> Cast(Card card)
     {
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         return await _flow.CastAsync(_alice, card,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()), agent, NewContext());
     }

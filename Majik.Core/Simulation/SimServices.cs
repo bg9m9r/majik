@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Combat;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -44,6 +45,7 @@ internal sealed class SimServices(GameServices services)
         typeof(ExtraTurnQueue),
         typeof(GameRegistries),
         typeof(TurnState),
+        typeof(DecisionChannel),
     ];
 
     /// <summary>Whether <paramref name="t"/> is a service a copy maps to its own.</summary>
@@ -74,6 +76,7 @@ internal sealed class SimServices(GameServices services)
         ExtraTurnQueue => Services.ExtraTurns,
         GameRegistries => Services.Registries,
         TurnState => Services.TurnState,
+        DecisionChannel => Services.Decisions,
         _ => throw new InvalidOperationException($"{service.GetType().Name} is not a service a copy maps"),
     };
 
@@ -84,5 +87,6 @@ internal sealed class SimServices(GameServices services)
         Services.Stack, Services, Services.AttackRestrictions, Services.StateBasedActions,
         Services.Resolver, Services.Combat, Services.Priority, Services.LandDrops,
         Services.ControlPlayers, Services.ExtraTurns, Services.Registries, Services.TurnState,
+        Services.Decisions,
     ];
 }

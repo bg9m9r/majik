@@ -1,4 +1,4 @@
 card	line	proved by	text
 Leaden Myr	hash	2b37f26270ac0974	
-Leaden Myr	0	-	{2} Artifact Creature — Myr 1/1
-Leaden Myr	1	-	{T}: Add {B}.
+Leaden Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Myr 1/1
+Leaden Myr	1	family:tap-for-mana(B)	{T}: Add {B}.

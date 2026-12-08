@@ -326,7 +326,7 @@ public sealed class SweepDescription
             "token" => c => c.IsToken,
             "tapped" when !negate => c => c.IsTapped,
             "untapped" when !negate => c => !c.IsTapped,
-            "attacking" when !negate => c => CombatMembershipRegistryProvider.Current.IsAttacking(c),
+            "attacking" when !negate => static c => CombatStatus.IsAttacking(c as Permanent),
             _ => Enum.TryParse<CardSubtype>(stem.Replace("-", ""), ignoreCase: true, out var subtype)
                     && char.IsUpper(word[negate ? word.Length - stem.Length : 0])
                 ? c => c.HasSubtype(subtype)

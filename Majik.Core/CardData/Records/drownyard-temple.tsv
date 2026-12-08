@@ -1,5 +1,5 @@
 card	line	proved by	text
 Drownyard Temple	hash	4e34a03bc155c8ee	
 Drownyard Temple	0	-	(no mana cost) Land
-Drownyard Temple	1	-	{T}: Add {C}.
+Drownyard Temple	1	family:tap-for-mana(C)	{T}: Add {C}.
 Drownyard Temple	2	-	{3}: Return this card from your graveyard to the battlefield tapped.

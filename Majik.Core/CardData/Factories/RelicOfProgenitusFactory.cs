@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
@@ -152,7 +153,7 @@ public static class RelicOfProgenitusFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     var graveyardCards = p.Zones.Graveyard.GetCards().ToList();
                     foreach (var card in graveyardCards)

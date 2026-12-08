@@ -131,11 +131,9 @@ public static class EscapeTunnelFactory
                 var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
-                // Self-sacrifice — move this land from battlefield to its
-                // owner's graveyard (CR 701.16). Must happen before the
-                // library search so the land is no longer in the library.
-                SacrificeToOwnersGraveyard(land);
-
+                // #4999 — the sacrifice is a cost paid on activation
+                // (SacrificeSelfCost, CR 602.2b / 601.2h), as it is for this
+                // land's other ability (#4601): it is not done here.
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
             });
@@ -143,7 +141,7 @@ public static class EscapeTunnelFactory
         fetchAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { AdditionalCost.Tap(land) },
+            costs: new ICost[] { AdditionalCost.Tap(land), new SacrificeSelfCost(land) },
             effects: new IEffect[] { fetchEffect });
 
         land.AddAbility(fetchAbility);
@@ -201,18 +199,6 @@ public static class EscapeTunnelFactory
             });
 
         land.AddAbility(unblockableAbility);
-    }
-
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     /// <summary>

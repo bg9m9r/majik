@@ -15,6 +15,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -227,7 +228,7 @@ public class BonecrusherGiantTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { ral } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in stompDef.EffectFactory(chosen)) e.Execute();
 

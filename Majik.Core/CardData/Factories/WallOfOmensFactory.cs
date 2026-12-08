@@ -91,21 +91,7 @@ public static class WallOfOmensFactory
         // battlefield. Simpler than Silvergill Adept — no reveal-or-pay
         // additional cost, no intervening-if.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            "Wall of Omens — controller draws a card on ETB",
-            () =>
-            {
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 120.3 — empty library; SBA resolves loss on next pass.
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-
-                // Move Library → Hand (CR 121).
-                Fx.CompleteDraw(owner, top);
-            });
+        var etbEffect = Fx.ControllerDraws(card, 1, "Wall of Omens — controller draws a card on ETB");
 
         var etbTrigger = new TriggeredAbility(
             source: card,

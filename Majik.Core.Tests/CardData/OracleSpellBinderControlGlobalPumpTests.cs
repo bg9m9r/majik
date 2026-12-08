@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 public class OracleSpellBinderControlGlobalPumpTests
@@ -28,7 +29,7 @@ public class OracleSpellBinderControlGlobalPumpTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         svc.EffectiveController(bear).Should().BeSameAs(_alice);
@@ -61,7 +62,7 @@ public class OracleSpellBinderControlGlobalPumpTests
         // The cast flow names the caster (CR 601.2, #4286) — the declarative
         // gain_control verb gives control to it.
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty,
+            new[] { new object[] { bear } }, PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob }, Caster: _alice);
         foreach (var e in def.EffectFactory(chosen))
         {
@@ -95,7 +96,7 @@ public class OracleSpellBinderControlGlobalPumpTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Power.Should().Be(5);

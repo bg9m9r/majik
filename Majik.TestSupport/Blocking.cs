@@ -58,8 +58,6 @@ public static class BlockingCalls
         }
     }
 
-    public static void AssignCombatDamage(this CombatManager combat) => combat.AssignCombatDamageAsync().Sync();
-
     public static int AdvanceAndChapter([NotNull] this SagaState? saga, bool byEffect = false)
     {
         ArgumentNullException.ThrowIfNull(saga);

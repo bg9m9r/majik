@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -115,7 +116,7 @@ public class SurgicalExtractionTests
         var startingLife = _alice.LifeTotal;
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var graveyardCards = new ICard[] { graveBolt };
@@ -160,7 +161,7 @@ public class SurgicalExtractionTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var graveyardCards = new ICard[] { graveBolt };
@@ -197,7 +198,7 @@ public class SurgicalExtractionTests
         // adversarial caller can still queue it as the target. The
         // EffectFactory rejects it explicitly.
         agent.QueueTargets(new[] { (object)swamp });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         // Pass the empty graveyard-set so the legal-candidate filter would
@@ -236,7 +237,7 @@ public class SurgicalExtractionTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

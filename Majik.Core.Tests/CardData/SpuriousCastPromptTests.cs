@@ -12,6 +12,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -112,7 +113,7 @@ public class SpuriousCastPromptTests
 
         // Must NOT throw — the only prompts allowed are X (it's an {X}{X} cast)
         // and mana. A target/mode prompt would throw inside the agent.
-        await flow.CastAsync(alice, card, def, agent, ctx, preChosenMana: ManaPayment.Empty);
+        await flow.CastAsync(alice, card, def, agent, ctx);
 
         stack.Count.Should().Be(1, "the Ballista spell is on the stack");
         agent.TargetPromptCount.Should().Be(0, "no target prompt may fire when casting a permanent");
@@ -140,7 +141,7 @@ public class SpuriousCastPromptTests
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
 
         // Agatha has NO ETB / no X — any prompt at all is spurious.
-        await flow.CastAsync(alice, card, def, agent, ctx, preChosenMana: ManaPayment.Empty);
+        await flow.CastAsync(alice, card, def, agent, ctx);
 
         stack.Count.Should().Be(1);
         agent.TargetPromptCount.Should().Be(0);
@@ -165,6 +166,11 @@ public class SpuriousCastPromptTests
         public int XPromptCount { get; private set; }
 
         public NoTargetPromptAgent(int xValue) => _x = xValue;
+
+        // CR 601.2g — the payment prompt is every cast's.
+        public override Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest request, CancellationToken ct = default) =>
+            Task.FromResult(PaymentAnswer.Proposed);
 
         public override Task<IReadOnlyList<object>> ChooseTargetsAsync(
             GameContext ctx, TargetRequest request, CancellationToken ct = default)

@@ -160,8 +160,8 @@ public static class NightshadeAssassinFactory
     /// time. Production callers refresh via
     /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
     /// </summary>
-    private static IReadOnlyList<Creature> GatherCreatureTargets(Player owner) =>
-        owner.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+    private static IReadOnlyList<Creature> GatherCreatureTargets(Player you) =>
+        you.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
 
     /// <summary>
     /// Resolve the ETB. Prompts the controller for the reveal-count X (any
@@ -203,7 +203,7 @@ public static class NightshadeAssassinFactory
 
         // Pick the chosen target (production: agent-set ChosenTargets; fallback:
         // first creature on the controller's battlefield).
-        var target = PickTarget(owner, etb);
+        var target = PickTarget(controller, etb);
         if (target == null) return;
 
         // CR 608.2b — illegal-on-resolution check: the −X/−X fizzles cleanly even
@@ -266,7 +266,7 @@ public static class NightshadeAssassinFactory
     /// (deterministic single-arg dispatcher posture — mirrors
     /// <see cref="AcidicSlimeFactory"/>).
     /// </summary>
-    private static Creature? PickTarget(Player owner, TriggeredAbility? etb)
+    private static Creature? PickTarget(Player you, TriggeredAbility? etb)
     {
         if (etb != null
             && etb.ChosenTargets.Count > 0
@@ -276,6 +276,6 @@ public static class NightshadeAssassinFactory
             return chosen;
         }
 
-        return GatherCreatureTargets(owner).FirstOrDefault();
+        return GatherCreatureTargets(you).FirstOrDefault();
     }
 }

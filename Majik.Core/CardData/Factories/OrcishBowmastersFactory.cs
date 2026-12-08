@@ -57,10 +57,10 @@ namespace Majik.Core.CardData.Factories;
 ///        <see cref="Permanent.AddDamage"/> for creatures (CR 119.1c
 ///        marked damage stays until cleanup) or
 ///        <see cref="Player.LoseLife"/> for players (CR 119.3).
-///     c. <see cref="AmassAction.Apply"/> with tribe =
-///        <see cref="CardSubtype.Orc"/>, count = 1 (CR 701.49 — find
-///        controller's first Army OR create a 0/0 black Orc Army,
-///        then add 1 +1/+1 counter).
+///     c. <see cref="AmassAction.AmassAsync"/> with subtype
+///        <see cref="CardSubtype.Orc"/>, count = 1 (CR 701.47a — a 0/0
+///        black Orc Army token if she controls no Army, then one +1/+1
+///        counter on an Army she chooses, which becomes an Orc).
 /// - <b>Single-arg dispatcher path</b> attaches Flash + both triggers
 ///   structurally (no bus → triggers never fire).
 /// - <b>(owner, eventBus, triggers, zones) overload</b> registers both
@@ -156,9 +156,9 @@ public static class OrcishBowmastersFactory
         // agent-set ChosenTargets if present, else the captured
         // pendingTarget fallback. 1 damage + Amass Orcs 1.
         // ----------------------------------------------------------------
-        IEffect BuildResolveEffect() => Effect.WithContext(
+        IEffect BuildResolveEffect() => new Effect(
             $"{CardName}: 1 damage to any target, then Amass Orcs 1",
-            rc =>
+            async rc =>
             {
                 // #4130 — the resolving trigger's own target, from its stack
                 // object (CR 608.2b), never a sibling trigger's: the enters
@@ -175,11 +175,11 @@ public static class OrcishBowmastersFactory
                 // player). Fx.DealDamageAny dispatches on type.
                 Fx.DealDamageAny(target, 1);
 
-                // CR 701.49 — Amass Orcs 1. Controller is Bowmasters'
+                // CR 701.47 — Amass Orcs 1. Controller is Bowmasters'
                 // CURRENT controller (read at resolve so a control
                 // change between trigger + resolve is honoured).
                 var controller = card.Controller ?? owner;
-                AmassAction.Apply(controller, count: 1, tribe: CardSubtype.Orc, ResolvingGame.Zones(rc, zones));
+                await AmassAction.AmassAsync(controller, CardSubtype.Orc, count: 1, rc.AgentFor(controller), rc.Ct).ConfigureAwait(false);
             });
 
         // ----------------------------------------------------------------

@@ -85,6 +85,9 @@ public class BlockEnumerationTests
             game.Place(bob, g, ZoneType.Library);
         }
 
+        // The block is searched in the declared combat (Game.Combat).
+        LiveAttack.Declare(alice, bob, bigAtt);
+
         // Searching seat = Bob (the defender); active player = Alice (attacker's turn).
         var ctx = BlockSearchTestCtx.AtBlock(defender: bob, attacker: alice);
         var strat = new SearchStrategy(new BotConfig("Burn", Strategy: "mcts"));
@@ -138,6 +141,7 @@ public class BlockEnumerationTests
             var g = new Land("Forest"); g.ChangeOwner(bob);
             game.Place(bob, g, ZoneType.Library);
         }
+        LiveAttack.Declare(alice, bob, att22);
 
         var ctx = BlockSearchTestCtx.AtBlock(defender: bob, attacker: alice);
         var strat = new SearchStrategy(new BotConfig("Burn", Strategy: "mcts"));

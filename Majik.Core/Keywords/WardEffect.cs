@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 
 namespace Majik.Core.Keywords;
@@ -119,7 +120,7 @@ public sealed class WardEffect
     /// was not paid (either unaffordable or declined).
     ///
     /// When the cost IS paid this mutates game state via
-    /// <see cref="ICost.Pay"/> (discards the card / loses the life /
+    /// <see cref="Payment"/> (discards the card / loses the life /
     /// sacrifices the permanent), exactly as a real ward resolution would.
     /// </summary>
     public bool Resolve(Player caster, bool payIfAble = true)
@@ -128,9 +129,10 @@ public sealed class WardEffect
 
         // CR 702.21f — "unless its controller pays {cost}". The cost is paid
         // only when the player both CAN pay and CHOOSES to.
-        if (payIfAble && PaymentCost.CanPay(caster))
+        if (payIfAble && Payment.PayFromPool(
+                TotalCost.Of([PaymentCost], caster, Mana.ManaSpendContext.None, Source.Name),
+                PaymentContext.For(caster)).Paid)
         {
-            PaymentCost.Pay(caster);
             return false; // paid → not countered.
         }
 

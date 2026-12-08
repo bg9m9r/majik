@@ -203,8 +203,8 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         Action<Permanent, Permanent>? onAttached,
         Func<Permanent, bool>? attachRestriction)
     {
-        var owner = source.Controller ?? source.Owner;
-        if (owner == null) return;
+        var you = source.Controller ?? source.Owner;
+        if (you == null) return;
         // CR 301.5c — an Equipment that became a creature (Karn's animation) can't equip a creature.
         if (source.IsEffectivelyCreature()) return;
 
@@ -224,7 +224,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
                 && chosen.Zone == Majik.Core.Zones.ZoneType.Battlefield
                 && chosen.IsEffectivelyCreature()
                 && !ReferenceEquals(chosen, source) // CR 301.5c — it can't equip itself
-                && ReferenceEquals(chosen.Controller, owner)
+                && ReferenceEquals(chosen.Controller, you)
                 // CR 702.6e / 608.2b — a chosen target that no longer meets
                 // the equip restriction on resolution is illegal; reject it
                 // so the attach is a no-op rather than an illegal attach.
@@ -235,9 +235,9 @@ public sealed class EquipActivatedAbility : ActivatedAbility
             }
         }
 
-        bearer ??= owner.Zones.Battlefield.GetCards()
+        bearer ??= you.Zones.Battlefield.GetCards()
             .Creatures()
-            .Where(c => ReferenceEquals(c.Controller, owner) && !ReferenceEquals(c, source))
+            .Where(c => ReferenceEquals(c.Controller, you) && !ReferenceEquals(c, source))
             // CR 702.6e — the deterministic-fallback picker must also honour
             // the equip restriction.
             .FirstOrDefault(c => attachRestriction == null || attachRestriction(c));
@@ -250,7 +250,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     /// <summary>
     /// Dynamic mana-cost cost shim — re-evaluates the effective cost via
     /// the <see cref="EquipActivatedAbility.CostProvider"/> on every
-    /// <see cref="CanPay"/> / <see cref="Pay"/>. Surfaces as a normal
+    /// <see cref="ManaCostCost.CostFor(Player?)"/>. Surfaces as a normal
     /// <see cref="ManaCostCost"/> via the base type so existing shape
     /// assertions (<c>Costs.OfType&lt;ManaCostCost&gt;().Single().Cost.Generic</c>)
     /// continue to read the PRINTED cost — Puresteel's zero-cost rider is
@@ -284,25 +284,9 @@ public sealed class EquipActivatedAbility : ActivatedAbility
             }
         }
 
-        public override bool CanPay(Player player)
-        {
-            if (player == null) return false;
-            var effective = EffectiveCost();
-            if (effective.IsZero) return true;
-            return player.ManaPool.CanPay(effective);
-        }
-
-        public override void Pay(Player player)
-        {
-            if (player == null) throw new ArgumentNullException(nameof(player));
-            var effective = EffectiveCost();
-            if (effective.IsZero) return; // CR 117.5 — pay nothing.
-            if (!player.ManaPool.CanPay(effective))
-                throw new Domain.Exceptions.InvalidPlayerActionException(
-                    $"Cannot pay equip cost: {effective}");
-            if (!player.PayMana(effective))
-                throw new Domain.Exceptions.InvalidPlayerActionException(
-                    $"Failed to pay equip cost: {effective}");
-        }
+        /// <summary>CR 702.6 / 117.5 — what the equip cost asks for now
+        /// (nothing under Puresteel Paladin's metalcraft). Checked and paid as
+        /// every mana cost is.</summary>
+        public override ManaCost CostFor(Player? player) => EffectiveCost();
     }
 }

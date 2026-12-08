@@ -1656,11 +1656,14 @@ public static class CardDefRuntime
     {
         var amount = def.Amount;
         var tribe = ParseSubtype(def.Tribe);
+        // CR 701.47a — the player who amasses is the one who controls the
+        // ability as it resolves.
         return new Effect(
             $"{card.Name}: amass {def.Tribe} {amount}",
-            () =>
+            async rc =>
             {
-                Majik.Core.Keywords.AmassAction.Apply(controller, amount, tribe);
+                var you = rc.You(card);
+                await Majik.Core.Keywords.AmassAction.AmassAsync(you, tribe, amount, rc.AgentFor(you), rc.Ct).ConfigureAwait(false);
             });
     }
 
@@ -1911,7 +1914,7 @@ public static class CardDefRuntime
                 var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     Fx.LoseLife(player, amount);
@@ -1938,7 +1941,7 @@ public static class CardDefRuntime
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
                 var source = ctx.Source ?? card as Permanent;
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     Fx.DealDamageAny(player, amount, source);
@@ -3088,7 +3091,7 @@ public static class CardDefRuntime
 
                 // Step 1 — snapshot the set (opponents' battlefield flyers).
                 var flyers = new List<Permanent>();
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in Majik.Core.Services.ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     var battlefield = player.Zones?.Battlefield;
@@ -3213,23 +3216,11 @@ public static class CardDefRuntime
             () => Fx.Mill(controller, amount));
     }
 
-    private static IEffect BuildDrawCardEffect(DrawCardEffectDef def, ICard card, Player controller)
-    {
-        var amount = def.Amount;
-        return new Effect(
-            $"{card.Name}: draw {amount} card(s)",
-            () =>
-            {
-                // CR 121.1 — route the draw through Fx.DrawCards so (a) any
-                // attached ReplacementBus (Dredge etc.) gets a shot per draw
-                // (CR 614) and (b) a draw from an empty library flags the
-                // controller for the SBA-driven loss (CR 120.3 / 704.5b) via
-                // Player.MarkTriedToDrawFromEmptyLibrary — the same posture the
-                // bespoke cantrip factories (Serum Visions / Opt / Consider)
-                // carried before they were folded onto this declarative verb.
-                Fx.DrawCards(controller, amount);
-            });
-    }
+    private static IEffect BuildDrawCardEffect(DrawCardEffectDef def, ICard card, Player controller) =>
+        // CR 121.1 — through Fx.DrawCards, so a draw replacement (CR 614) gets
+        // each draw and a draw from an empty library is flagged (CR 704.5b);
+        // drawn by the controller as it resolves.
+        Fx.ControllerDraws(card, def.Amount, $"{card.Name}: draw {def.Amount} card(s)", controller);
 
     private static IEffect BuildPutCounterEffect(
         PutCounterEffectDef def, ICard card, ReplacementBus? replacements, int targetRequestIndex)

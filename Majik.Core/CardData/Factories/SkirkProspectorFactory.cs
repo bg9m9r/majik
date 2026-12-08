@@ -100,7 +100,7 @@ public static class SkirkProspectorFactory
             controller: owner,
             manaGenerated: ManaCost.Parse(ManaProduced),
             canActivateCheck: () => sacrificeAGoblin.CanPay(card.Controller ?? owner),
-            additionalCostPayer: sacrificeAGoblin.Pay,
+            additionalCostPayer: ManaAbilityCosts.Pays(sacrificeAGoblin),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, SacrificeChoiceCost = sacrificeAGoblin };
 
         card.AddAbility(manaAbility);

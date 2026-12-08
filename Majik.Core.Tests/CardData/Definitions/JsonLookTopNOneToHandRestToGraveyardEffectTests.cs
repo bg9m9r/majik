@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -72,7 +73,7 @@ public class JsonLookTopNOneToHandRestToGraveyardEffectTests
     private async Task CastAndResolve(Sorcery card, SpellDefinition def, ScriptedAgent agent)
     {
         agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         _game.SetAgent(_alice, agent);
         await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
         _resolver.ResolveTop(_stack);
@@ -141,7 +142,7 @@ public class JsonLookTopNOneToHandRestToGraveyardEffectTests
         // the registry first so the verb hits the no-agent deterministic path.
         var agent = new ScriptedAgent();
         agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, Def(), agent, NewContext(), alternativeCost: null);
         // Remove any agent so resolution uses the deterministic first-pick path.
         AgentRegistry.Remove(_alice);

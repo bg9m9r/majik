@@ -262,24 +262,20 @@ public sealed class RingState
             condition: new EventTriggerCondition<BlockersDeclaredEvent>((e, _) =>
             {
                 if (TemptCount < 3) return false;
-                if (_ringBearer == null) return false;
-                var attacker = e.Combat.Attackers
-                    .FirstOrDefault(a => ReferenceEquals(a.Creature, _ringBearer));
-                return attacker != null && attacker.Blockers.Count > 0;
+                // CR 509.1h — the Ring-bearer is attacking and a blocker was
+                // declared for it.
+                return _ringBearer != null && e.Combat.IsBlocked(_ringBearer);
             }),
             effects: new IEffect[]
             {
                 new Effect("The Ring (3+): queue blocker sacrifice at end of combat", () =>
                 {
-                    if (_ringBearer == null) return;
-                    var atk = _lastBlockedCombat?.Attackers
-                        .FirstOrDefault(a => ReferenceEquals(a.Creature, _ringBearer));
-                    if (atk == null) return;
-                    foreach (var blocker in atk.Blockers)
+                    if (_ringBearer == null || _lastBlockedCombat == null) return;
+                    foreach (var blocker in _lastBlockedCombat.BlockersOf(_ringBearer))
                     {
-                        var ctrl = blocker.Creature.Controller;
+                        var ctrl = blocker.Controller;
                         if (ctrl == null) continue;
-                        _pendingEndOfCombatSacrifices.Add((ctrl, blocker.Creature));
+                        _pendingEndOfCombatSacrifices.Add((ctrl, blocker));
                     }
                 }),
             },
@@ -299,11 +295,9 @@ public sealed class RingState
     {
         foreach (var (controller, blocker) in _pendingEndOfCombatSacrifices.ToList())
         {
-            if (blocker.Zone != ZoneType.Battlefield) continue;
-            if (!ReferenceEquals(blocker.Controller, controller)) continue;
-            var owner = blocker.Owner ?? controller;
-            controller.Zones.Battlefield.RemoveCard(blocker);
-            owner.Zones.Graveyard.AddCard(blocker);
+            // CR 701.21a — a player sacrifices only a permanent they still
+            // control; the move goes through the zone service.
+            Fx.SacrificeIfYouControl(blocker, controller, _eventBus);
         }
         _pendingEndOfCombatSacrifices.Clear();
         _lastBlockedCombat = null;
@@ -341,5 +335,5 @@ public sealed class RingState
         _triggers!.RegisterTriggeredAbility(combatDamageTrigger);
     }
 
-    private Majik.Core.Combat.Combat? _lastBlockedCombat;
+    private Majik.Core.Combat.CombatState? _lastBlockedCombat;
 }

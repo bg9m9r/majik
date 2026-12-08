@@ -1,6 +1,6 @@
 card	line	proved by	text
 Thundermaw Hellkite	hash	46f7822807407d65	
 Thundermaw Hellkite	0	-	{3}{R}{R} Creature — Dragon 5/5
-Thundermaw Hellkite	1	-	Flying
-Thundermaw Hellkite	2	-	Haste
+Thundermaw Hellkite	1	family:combat-keyword(flying)	Flying
+Thundermaw Hellkite	2	family:combat-keyword(haste)	Haste
 Thundermaw Hellkite	3	-	When this creature enters, it deals 1 damage to each creature with flying your opponents control. Tap those creatures.

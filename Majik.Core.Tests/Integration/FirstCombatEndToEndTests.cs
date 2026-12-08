@@ -16,6 +16,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Integration;
 
@@ -60,17 +61,17 @@ public class FirstCombatEndToEndTests
         // Cast flow: pay R from Mountain, target Bob.
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueTargets(new[] { (object)bob });
-        aliceAgent.QueueMana(new ManaPayment(new[] { mountain }));
+        aliceAgent.QueueManaFrom(new[] { mountain });
 
         // 1) Pay mana first (in real engine SpellCastFlow would call resolver; here we
         //    pre-pay so the flow can build with empty payment).
-        manaResolver.Pay(alice, ManaCost.Parse("R"), new ManaPayment(new[] { mountain }))
+        manaResolver.Pay(alice, ManaCost.Parse("R"), new[] { mountain })
             .Should().BeTrue();
 
         // 2) Cast Bolt — SpellCastFlow needs an agent for targets/mana.
         var manaSubAgent = new ScriptedAgent();
         manaSubAgent.QueueTargets(new[] { (object)bob });
-        manaSubAgent.QueueMana(ManaPayment.Empty); // already paid externally
+        manaSubAgent.QueueMana(PaymentAnswer.Proposed); // already paid externally
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
 
         var def = Majik.Core.CardData.OracleSpellBinder.Bind(

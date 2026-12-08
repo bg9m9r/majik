@@ -1,5 +1,5 @@
 card	line	proved by	text
 Strangleroot Geist	hash	0249bc8c756797c5	
 Strangleroot Geist	0	-	{G}{G} Creature — Spirit 2/1
-Strangleroot Geist	1	-	Haste
+Strangleroot Geist	1	family:combat-keyword(haste)	Haste
 Strangleroot Geist	2	-	Undying

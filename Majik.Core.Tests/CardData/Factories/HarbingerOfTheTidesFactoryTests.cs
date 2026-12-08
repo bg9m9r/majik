@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -219,7 +220,7 @@ public class HarbingerOfTheTidesFactoryTests
         _alice.Zones.Hand.AddCard(harbinger);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Bob's turn, End step — sorcery speed is NOT available to Alice.
         var ctx = new GameContext(_alice, new[] { _alice, _bob },

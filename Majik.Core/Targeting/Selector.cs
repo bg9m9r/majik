@@ -133,6 +133,13 @@ internal abstract record ViewSelector : Selector
 {
     public sealed override bool ReadsCharacteristicsView => true;
 
+    /// <summary>The characteristics the selector reads from the rows of the view: with every
+    /// one of them the same on every row, it picks the same objects. An effect of the same
+    /// sublayer that changes none of them cannot change what this selector picks, so
+    /// <see cref="LayerEngine"/> need not try it (CR 613.8a). A selector that does not say
+    /// which reads all of them.</summary>
+    internal abstract CharacteristicSet Reads { get; }
+
     public abstract override IReadOnlyList<ObjectRef> Select(EffectScope scope);
 
     public sealed override IReadOnlyList<object> Select(SelectorView view) =>
@@ -142,12 +149,17 @@ internal abstract record ViewSelector : Selector
 
 internal sealed record SourceSelector : ViewSelector
 {
+    internal override CharacteristicSet Reads => CharacteristicSet.None;
+
     public override IReadOnlyList<ObjectRef> Select(EffectScope scope) =>
         scope.View.Board.Find(scope.Source) is null ? Array.Empty<ObjectRef>() : [scope.Source];
 }
 
 internal sealed record AttachedToSelector : ViewSelector
 {
+    /// <summary>What is attached to what is the board's, which no layer changes.</summary>
+    internal override CharacteristicSet Reads => CharacteristicSet.None;
+
     public override IReadOnlyList<ObjectRef> Select(EffectScope scope) =>
         scope.View.Board.Find(scope.Source)?.AttachedTo is { } host && scope.View.Board.Find(host) is not null
             ? [host]
@@ -156,12 +168,18 @@ internal sealed record AttachedToSelector : ViewSelector
 
 internal sealed record ZoneSelector(ZoneType Zone, ObjectFilter Filter) : ViewSelector
 {
+    internal override CharacteristicSet Reads => Filter.Reads;
+
     public override IReadOnlyList<ObjectRef> Select(EffectScope scope)
     {
         List<ObjectRef>? picked = null;
-        foreach (var (obj, now) in scope.View.Objects)
+        var view = scope.View;
+        var objects = view.Board.Objects;
+        // Only the objects of the zone are looked at: a board is mostly libraries.
+        foreach (var index in view.Board.IndexesIn(Zone))
         {
-            if (obj.Zone != Zone || !Filter.Matches(scope, obj, now)) continue;
+            var obj = objects[index];
+            if (!Filter.Matches(scope, obj, view.Row(index))) continue;
             (picked ??= new List<ObjectRef>()).Add(obj.Ref);
         }
         return picked ?? (IReadOnlyList<ObjectRef>)Array.Empty<ObjectRef>();
@@ -170,6 +188,9 @@ internal sealed record ZoneSelector(ZoneType Zone, ObjectFilter Filter) : ViewSe
 
 internal sealed record CustomViewSelector(Func<EffectScope, IReadOnlyList<ObjectRef>> Pick) : ViewSelector
 {
+    /// <summary>A function may read anything.</summary>
+    internal override CharacteristicSet Reads => CharacteristicSet.All;
+
     public override IReadOnlyList<ObjectRef> Select(EffectScope scope) => Pick(scope) ?? Array.Empty<ObjectRef>();
 }
 

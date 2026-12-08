@@ -1,6 +1,7 @@
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 
 namespace Majik.Core.Costs;
@@ -30,20 +31,11 @@ public class CostPayment
         PayCosts(player, costs, context, eventBus: null);
 
     /// <summary>
-    /// CR 106.4 + CR 701.16 — pay all costs in order under
-    /// <paramref name="context"/>, publishing cost-payment events on
-    /// <paramref name="eventBus"/> when supplied. Routing precedence per cost:
-    /// <list type="bullet">
-    ///   <item><see cref="ISpendContextCost"/> (mana costs) → the
-    ///     context-aware overload so spend-restricted floating mana is
-    ///     honoured.</item>
-    ///   <item><see cref="IBusAwareCost"/> (e.g. a "Sacrifice CARDNAME:"
-    ///     cost) → the bus-aware overload so a
-    ///     <see cref="PermanentSacrificedEvent"/> fires on the central
-    ///     cost-payment path; falls back to the plain <see cref="ICost.Pay(Player)"/>
-    ///     when no bus is supplied (legacy behaviour, no event).</item>
-    ///   <item>everything else → the plain <see cref="ICost.Pay(Player)"/>.</item>
-    /// </list>
+    /// CR 106.4 + CR 701.16 — pay all costs under <paramref name="context"/>
+    /// from the floating mana, publishing cost-payment events on
+    /// <paramref name="eventBus"/> when supplied. A <see cref="Payment"/> of
+    /// their <see cref="TotalCost"/>: this is the form for a cost whose mana is
+    /// already in the pool.
     /// Atomic: all costs are validated before any is paid.
     /// </summary>
     public void PayCosts(Player player, IEnumerable<ICost> costs, ManaSpendContext context, IEventBus? eventBus)
@@ -72,21 +64,12 @@ public class CostPayment
             }
         }
 
-        // Pay all costs
-        foreach (var cost in costList)
+        // Pay all costs: from the floating mana, through Payment.
+        var receipt = Payment.PayFromPool(
+            TotalCost.Of(costList, player, context), new PaymentContext(player, Layers: null, eventBus));
+        if (!receipt.Paid)
         {
-            if (cost is ISpendContextCost ctxCost)
-            {
-                ctxCost.Pay(player, context);
-            }
-            else if (eventBus != null && cost is IBusAwareCost busCost)
-            {
-                busCost.Pay(player, eventBus);
-            }
-            else
-            {
-                cost.Pay(player);
-            }
+            throw new InvalidPlayerActionException(receipt.Failure ?? "Cannot pay the cost");
         }
     }
 

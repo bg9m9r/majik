@@ -532,6 +532,8 @@ public static class DeckCardBuilder
                 {
                     card.AddAbility(trig);
                 }
+                // #4927 — adapt, populate and exert printed as the permanent's own ability.
+                KeywordActionBinder.Bind(card, entity, controller);
                 // ETB replacement chain (CR 614). Reconciles a long-standing
                 // asymmetry with ScryfallCardFactory: BindCardAbilities used to
                 // register ONLY the shock-land replacement, so subtype /

@@ -2,6 +2,8 @@ using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
@@ -35,11 +37,13 @@ public sealed class ManaPaymentRefusedActivationTests
     }
 
     [Fact]
-    public void ProduceFor_ARefusedActivation_FailsThePayment_WithTheSourceUntapped()
+    public void AnAbilitysCost_ARefusedActivation_FailsThePayment_WithTheSourceUntapped()
     {
         var (alice, signet) = SignetWithItsCostFloating();
+        var cost = TotalCost.Of([new ManaCostCost("{W}{U}")], alice, ManaSpendContext.ForAbilityCost(null));
+        var context = new PaymentContext(alice);
 
-        var ok = new ManaPaymentResolver().ProduceFor(alice, ManaCost.Parse("{W}{U}"), new ManaPayment(new ICard[] { signet }));
+        var ok = Payment.Execute(cost, Payment.PlanFrom(cost, context, new ICard[] { signet }), context).Paid;
 
         ok.Should().BeFalse();
         signet.IsTapped.Should().BeFalse();
@@ -51,7 +55,7 @@ public sealed class ManaPaymentRefusedActivationTests
     {
         var (alice, signet) = SignetWithItsCostFloating();
 
-        var ok = new ManaPaymentResolver().Pay(alice, ManaCost.Parse("{W}{U}"), new ManaPayment(new ICard[] { signet }));
+        var ok = new ManaPaymentResolver().Pay(alice, ManaCost.Parse("{W}{U}"), new ICard[] { signet });
 
         ok.Should().BeFalse();
         signet.IsTapped.Should().BeFalse();

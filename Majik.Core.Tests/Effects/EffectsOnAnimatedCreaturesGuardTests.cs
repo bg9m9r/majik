@@ -142,16 +142,10 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
             membershipProvider: () => w.Alice.Zones.Battlefield.GetCards().OfType<Permanent>());
         w.Svc.Register(grant);
 
-        var reentries = new List<string>();
-        void OnReport(Exception ex, string context)
-        {
-            if (context.Contains(LandName, StringComparison.Ordinal)) lock (reentries) reentries.Add(context);
-        }
-        Majik.Core.Game.EngineDiagnostics.Reported += OnReport;
-        try { w.Svc.Compute(w.Animated); }
-        finally { Majik.Core.Game.EngineDiagnostics.Reported -= OnReport; }
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        w.Svc.Compute(w.Animated);
         grant.Bearers.Should().Contain(w.Animated, "an animated land with a +1/+1 counter is in the grant's scope");
-        reentries.Should().BeEmpty("the scope reads layers 1-4 only (CR 613.8), never the pass it is part of");
+        faults.Faults.Should().BeEmpty("the scope reads layers 1-4 only (CR 613.8), never the pass it is part of");
     }
 
     // ── Source scan ──────────────────────────────────────────────────────
@@ -198,7 +192,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["GavonyTownshipFactory.cs"] = 1,
         ["GhostfireBladeFactory.cs"] = 1,
         ["GiverOfRunesFactory.cs"] = 1,
-        ["GlorybringerFactory.cs"] = 1,
         ["GoryosVengeanceFactory.cs"] = 1,
         ["GraveScrabblerFactory.cs"] = 2,
         ["HammerOfNazahnFactory.cs"] = 3,
@@ -226,7 +219,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["PersistCardFactory.cs"] = 1,
         ["PillarOfFlameFactory.cs"] = 1,
         ["PlazaOfHeroesFactory.cs"] = 1,
-        ["PopulateTemplate.cs"] = 1,
         ["PowerWordKillFactory.cs"] = 2,
         ["PrismariCharmFactory.cs"] = 1,
         ["PullFactory.cs"] = 1,

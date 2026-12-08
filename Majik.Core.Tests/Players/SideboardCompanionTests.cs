@@ -16,6 +16,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players;
 
@@ -94,6 +95,22 @@ public class SideboardCompanionTests
         _alice.Sideboard.ContainsCard(lurrus).Should().BeFalse();
         _alice.Zones.Hand.ContainsCard(lurrus).Should().BeTrue();
         _alice.CompanionUsedThisGame.Should().BeTrue();
+    }
+
+    // CR 116.2g, 702.139a — the {3} is a cost, so mana abilities may be
+    // activated to pay it (CR 605.3a). Before #4600 only floating mana paid it.
+    [Fact]
+    public async Task CastCompanion_PaysTheThreeFromUntappedLands()
+    {
+        var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
+        var lands = Enumerable.Range(0, 3).Select(_ => _game.Place(_alice, "Wastes")).ToList();
+
+        await _flow.CastCompanionAsync(_alice, lurrus, MainPhaseCtx(_alice));
+
+        lands.Should().OnlyContain(l => ((Majik.Core.Cards.Permanent)l).IsTapped);
+        _alice.ManaPool.Total.Should().Be(0);
+        lurrus.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]
@@ -201,7 +218,7 @@ public class SideboardCompanionTests
         // (Companion registration in the live engine is a GameFacade concern;
         // here we place the card in the sideboard directly, as the cast flow sees it.)
         var alice = _alice;
-        var lurrus = LurrusOfTheDreamDenFactory.Create(alice, _bus);
+        var lurrus = LurrusOfTheDreamDenFactory.Create(alice);
         _game.Place(alice, lurrus, ZoneType.Sideboard);
 
         lurrus.Zone.Should().Be(ZoneType.Sideboard);
@@ -221,7 +238,7 @@ public class SideboardCompanionTests
 
         // Step 2 — cast normally with printed {W}{B}.
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Build a battlefield-landing SpellDefinition. Lurrus's vanilla
         // resolve effect is "permanent enters the battlefield" which is

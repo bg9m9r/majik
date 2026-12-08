@@ -62,10 +62,9 @@ namespace Majik.Core.CardData.Factories;
 ///     doing nothing observable when there is nothing to untap.
 ///
 /// ## v1 posture (shared with the manland cycle)
-/// - <b>"attacking" candidate restriction</b> — the engine has no
-///   per-<see cref="Creature"/> "is attacking" flag (attacking state lives on
-///   the <see cref="Majik.Core.Combat.Combat"/> object, not reachable from
-///   this factory closure). The candidate gatherer therefore narrows to OTHER
+/// - <b>"attacking" candidate restriction</b> — attacking is the game's
+///   combat (<see cref="Majik.Core.Combat.CombatState"/>), which this
+///   factory does not ask yet. The candidate gatherer narrows to OTHER
 ///   battlefield creatures; the "attacking" qualifier is recorded in the
 ///   request description (same v1 narrowing as the cycle's colour/combat
 ///   gaps). Resolution honours whatever target the controller/agent supplied.

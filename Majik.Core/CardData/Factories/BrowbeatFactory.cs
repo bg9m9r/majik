@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -140,29 +141,32 @@ public static class BrowbeatFactory
                                 ?? Array.Empty<Player>();
 
                             // "Any player may have Browbeat deal 5 damage to
-                            // them." CR 601-style "may" choice, asked in turn
-                            // order. Multiple players may accept; each that
-                            // does takes 5 (CR 119). Track whether ANY did.
+                            // them." Each player says in APNAP order (CR
+                            // 101.4), knowing what the players before said;
+                            // several may accept, and each that does takes 5
+                            // (CR 119) once all have chosen. No seat: decline.
+                            var answers = await EachPlayer.ChooseAsync<bool>(
+                                ctx,
+                                EachPlayer.Of(ctx, everyone),
+                                (player, _) => new YesNo(
+                                    player,
+                                    new DecisionContext(
+                                        DecisionReason.May, $"Have {CardName} deal {DamageAmount} damage to you?")
+                                    {
+                                        View = ctx.Game?.AsSeenBy(player),
+                                        Intent = BotIntent.LoseLife | BotIntent.CostToDecline,
+                                        SourceName = CardName,
+                                    })).ConfigureAwait(false);
                             var anyAccepted = false;
-                            foreach (var p in everyone)
+                            foreach (var (player, accepts) in answers)
                             {
-                                var agent = ctx.AgentFor(p);
-                                // #4195: awaited, so a person's seat is asked
-                                // without blocking the game.
-                                var accepts = agent is not null
-                                    && await agent.ChooseOptionalAsync(
-                                        $"Have {CardName} deal {DamageAmount} damage to you?",
-                                        BotIntent.LoseLife | BotIntent.CostToDecline, CardName, ctx.Ct)
-                                        .ConfigureAwait(false); // No agent → decline.
-
                                 if (!accepts) continue;
 
                                 anyAccepted = true;
                                 // CR 119 — Browbeat deals 5 damage to the
-                                // accepting player (player → life loss).
-                                // through the damage funnel with Browbeat as
-                                // its source (CR 609.7, 615).
-                                Fx.DealDamage(p, DamageAmount);
+                                // accepting player, through the damage funnel
+                                // with Browbeat as its source (CR 609.7, 615).
+                                Fx.DealDamage(player, DamageAmount);
                             }
 
                             // "If no one does, target player draws three

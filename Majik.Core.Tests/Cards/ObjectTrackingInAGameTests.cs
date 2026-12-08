@@ -337,6 +337,46 @@ public sealed class ObjectTrackingInAGameTests
     }
 
     [Fact]
+    public void TheRule_AgreesWithTheGame_WhenACardLeavesTheGameWithItsOwner()
+    {
+        // #4778 — CR 800.4a: a player leaves a game that goes on and every
+        // object they own leaves it. That is a zone change like any other
+        // (CR 400.7): whatever referred to the object refers to nothing.
+        using var table = new TestGame(carol: new());
+        var bob = table.Bob;
+        var zones = Enum.GetValues<ZoneType>().Where(z => z is not (ZoneType.None or ZoneType.Sideboard)).ToArray();
+        var followed = zones.Select(from =>
+        {
+            var card = (Card)table.Place(bob, "Grizzly Bears", from);
+            return (From: from, Card: card, Tracked: TrackedObject.Of(card)!);
+        }).ToList();
+        var awaited = TrackedObject.NextOnTheBattlefield(followed.Single(f => f.From == ZoneType.Stack).Card)!;
+        var outside = (Card)table.Place(bob, "Grizzly Bears", ZoneType.Sideboard);
+        foreach (var (_, card, tracked) in followed)
+        {
+            tracked.Current.Should().BeSameAs(card);
+            table.Game.TryGet(tracked.Ref).Should().BeSameAs(card);
+        }
+
+        table.Game.Leave(bob, Majik.Core.Game.LeaveReason.Lost);
+
+        foreach (var (from, card, tracked) in followed)
+        {
+            card.HasLeftTheGame.Should().BeTrue($"the card in his {from} left the game");
+            tracked.Current.Should().BeNull($"CR 400.7 / 800.4a: from {from} it left the game");
+            tracked.IsGone.Should().BeTrue();
+            table.Game.TryGet(tracked.Ref).Should().BeNull("Game.TryGet says the same");
+            var takenNow = TrackedObject.Of(card)!;
+            takenNow.Current.Should().BeNull("a card that has left the game is no object of it");
+            takenNow.IsGone.Should().BeTrue();
+            table.Game.TryGet(card.Ref).Should().BeNull("Game.TryGet says the same");
+        }
+        awaited.Current.Should().BeNull();
+        awaited.IsGone.Should().BeTrue("the spell will never become the permanent");
+        outside.HasLeftTheGame.Should().BeFalse("CR 400.11a: a sideboard is outside the game already");
+    }
+
+    [Fact]
     public void ThePermanentACardBecomes_IsFollowedOntoTheBattlefield_ThroughTheStackOnly()
     {
         // CR 400.7a — an effect on a permanent spell applies to the permanent it becomes.

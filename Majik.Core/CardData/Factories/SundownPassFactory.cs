@@ -99,6 +99,6 @@ public static class SundownPassFactory
     }
 
     private static int CountOtherLands(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasType(CardType.Land));
 }

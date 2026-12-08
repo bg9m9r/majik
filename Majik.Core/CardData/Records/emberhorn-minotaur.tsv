@@ -1,0 +1,4 @@
+card	line	proved by	text
+Emberhorn Minotaur	hash	55082d0f061a545f	
+Emberhorn Minotaur	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Minotaur Warrior 4/3
+Emberhorn Minotaur	1	LinesBesideArmyTokenAndExertInAGameTests.ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn	You may exert this creature as it attacks. When you do, it gets +1/+1 and gains menace until end of turn.

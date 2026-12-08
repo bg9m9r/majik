@@ -2,5 +2,5 @@ card	line	proved by	text
 Basking Broodscale	hash	fc1cfa41b351426e	
 Basking Broodscale	0	-	{1}{G} Creature — Eldrazi Lizard 2/2
 Basking Broodscale	1	-	Devoid
-Basking Broodscale	2	-	{1}{G}: Adapt 1.
+Basking Broodscale	2	family:adapt(it;1;cost {1}{G})	{1}{G}: Adapt 1.
 Basking Broodscale	3	-	Whenever one or more +1/+1 counters are put on this creature, you may create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."

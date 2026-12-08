@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -173,7 +174,7 @@ public class HeritageReclamationTests
                 Array.Empty<object>(),  // mode 1 unused
                 Array.Empty<object>(),  // mode 2 — no graveyard card chosen
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -196,7 +197,7 @@ public class HeritageReclamationTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -221,7 +222,7 @@ public class HeritageReclamationTests
             ModeIndex: mode,
             X: null,
             Targets: slots,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
     }
 }

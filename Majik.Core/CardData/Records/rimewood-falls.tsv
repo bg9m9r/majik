@@ -1,4 +1,4 @@
 card	line	proved by	text
 Rimewood Falls	hash	510ff9067d80c85a	
-Rimewood Falls	0	-	(no mana cost) Snow Land — Forest Island
-Rimewood Falls	1	-	This land enters tapped.
+Rimewood Falls	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land — Forest Island
+Rimewood Falls	1	family:enters-tapped(this)	This land enters tapped.

@@ -90,6 +90,11 @@ public sealed record SpellDefinition(
     public static SpellDefinition Vanilla(
         Func<ChosenSpellParams, IReadOnlyList<IEffect>> effectFactory) =>
         new(Array.Empty<string>(), false, Array.Empty<TargetRequest>(), effectFactory);
+
+    /// <summary>A spell with no modes, X or targets whose effects are the
+    /// same whatever was chosen in the cast: the effects are objects that read
+    /// the resolving spell (<see cref="ResolutionContext"/>), not closures.</summary>
+    public static SpellDefinition Of(params IEffect[] effects) => Vanilla(_ => effects);
 }
 
 /// <summary>
@@ -103,7 +108,7 @@ public sealed record SpellEmptinessProbe(GameContext Ctx, Player Caster, int? X)
     /// player's battlefield, the X, no targets.</summary>
     public ChosenSpellParams AsChosen() => new(
         ModeIndex: null, X: X, Targets: Array.Empty<IReadOnlyList<object>>(),
-        Mana: new ManaPayment(Array.Empty<ICard>()), AllPlayers: Ctx.AllPlayers, Caster: Caster);
+        Mana: Majik.Core.Payments.PaymentPlan.Empty, AllPlayers: Ctx.AllPlayers, Caster: Caster);
 }
 
 /// <summary>What the caster chose during the cast flow.</summary>
@@ -120,7 +125,7 @@ public sealed record ChosenSpellParams(
     int? ModeIndex,
     int? X,
     IReadOnlyList<IReadOnlyList<object>> Targets,
-    ManaPayment Mana,
+    Majik.Core.Payments.PaymentPlan Mana,
     IReadOnlyList<Player>? AllPlayers = null,
     IReadOnlyList<int>? ModeIndexes = null,
     IReadOnlyList<IAdditionalCost>? AdditionalCostPayments = null,

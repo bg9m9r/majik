@@ -239,6 +239,43 @@ public sealed class LiveTable
         return t;
     }
 
+    /// <summary>
+    /// A two-seat Commander game (CR 903): each seat's commander starts in its
+    /// command zone, the rest as <see cref="Create(Seat, Seat)"/> places it.
+    /// </summary>
+    public static LiveTable CreateCommander(Seat alice, string aliceCommander, Seat bob, string bobCommander)
+    {
+        Majik.Core.Game.SeatSetup Setup(string name, Seat s, string commanderName)
+        {
+            var commander = Shell(commanderName);
+            ICard[] deck =
+            [
+                commander,
+                .. Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes")),
+                .. (s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell),
+            ];
+            return new Majik.Core.Game.SeatSetup(name, deck) { Commanders = [commander] };
+        }
+
+        var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
+            [Setup("Alice", alice, aliceCommander), Setup("Bob", bob, bobCommander)],
+            Repo,
+            new Majik.Core.Game.GameOptions { Format = Majik.Core.Rules.GameFormat.Commander }));
+        var t = new LiveTable(facade);
+        t.Place(facade.Alice, alice);
+        t.Place(facade.Bob, bob);
+        return t;
+    }
+
+    /// <summary>Starts <paramref name="card"/> in <paramref name="p"/>'s hand
+    /// (a card that begins elsewhere, such as a commander), kept there like a
+    /// hand card the seat names.</summary>
+    public void StartInHand(Player p, ICard card)
+    {
+        Facade.Place(p, card, ZoneType.Hand);
+        _placedHand.Add(card.InstanceId);
+    }
+
     private static ICard Shell(string name) => DeckCardShellBuilder.Build(Repo.GetByName(name)
         ?? throw new InvalidOperationException($"not in the card data: {name}"));
 
@@ -359,7 +396,11 @@ public sealed class LiveTable
             Guid? pick = PreferTargets.FirstOrDefault(ids.Contains) is var pref && pref != Guid.Empty ? pref
                 : p.PlayerCandidates?.FirstOrDefault(c => c.Id == them.Id)?.Id
                 ?? ids.Cast<Guid?>().FirstOrDefault();
-            return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
+            // CR 601.2c — "two target permanents" is answered with two.
+            return new ChooseTargetsCommand(pick is { } id
+                ? ids.Where(other => other != id).OrderByDescending(PreferTargets.Contains)
+                    .Take(Math.Max(0, (p.TargetsView?.MinTargets ?? 1) - 1)).Prepend(id).ToArray()
+                : Array.Empty<Guid>());
         }
         if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
         if (Expects(nameof(ChooseXCommand)))

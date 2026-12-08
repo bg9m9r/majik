@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 using Land = Majik.Core.Cards.Land;
 
@@ -40,7 +41,7 @@ public class OracleSpellBinderCounterScryMillTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _bob.Zones.Graveyard.GetCards().Should().HaveCount(3);
@@ -75,7 +76,7 @@ public class OracleSpellBinderCounterScryMillTests
         def!.TargetRequests.Should().BeEmpty();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Graveyard.GetCards().Should().HaveCount(2);
@@ -102,7 +103,7 @@ public class OracleSpellBinderCounterScryMillTests
         def!.TargetRequests.Should().BeEmpty();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         // Surveil 2 with default "all to graveyard" decision: top 2 go to GY,
@@ -130,7 +131,7 @@ public class OracleSpellBinderCounterScryMillTests
         def!.TargetRequests.Should().BeEmpty();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         // Scry 2 with default all-to-bottom: top 2 (A, B) go to bottom;
@@ -168,7 +169,7 @@ public class OracleSpellBinderCounterScryMillTests
         def!.TargetRequests.Should().BeEmpty();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty,
+            new IReadOnlyList<object>[0], PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -200,7 +201,7 @@ public class OracleSpellBinderCounterScryMillTests
         def!.TargetRequests.Should().BeEmpty();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty,
+            new IReadOnlyList<object>[0], PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 

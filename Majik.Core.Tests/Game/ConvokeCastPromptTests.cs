@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -70,7 +71,7 @@ public class ConvokeCastPromptTests
         var t2 = Tapper("Token B", "G");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Convoke prompt: tap both creatures.
         agent.QueueChoice(candidates => candidates);
 
@@ -82,8 +83,8 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, baron, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         // CR 702.51a — both creatures tapped.
         t1.IsTapped.Should().BeTrue();
@@ -104,7 +105,7 @@ public class ConvokeCastPromptTests
         var t1 = Tapper("Token A", "G");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Decline convoke — tap no creatures.
         agent.QueueChoice(_ => System.Array.Empty<object>());
 
@@ -115,8 +116,8 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, baron, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         t1.IsTapped.Should().BeFalse();
         askedCost.Should().Be(ManaCost.Parse("2B"));
@@ -132,7 +133,7 @@ public class ConvokeCastPromptTests
         var black = Tapper("Black Token", "B");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         agent.QueueChoice(candidates => candidates);
 
         ManaCost? askedCost = null;
@@ -142,8 +143,8 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, baron, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         black.IsTapped.Should().BeTrue();
         askedCost!.Generic.Should().Be(1);
@@ -160,7 +161,7 @@ public class ConvokeCastPromptTests
         var t1 = Tapper("Token A", "G");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         ManaCost? askedCost = null;
         var def = new SpellDefinition(
@@ -169,8 +170,8 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, bear, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, bear, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         t1.IsTapped.Should().BeFalse();
         askedCost.Should().Be(ManaCost.Parse("2B"));
@@ -189,7 +190,7 @@ public class ConvokeCastPromptTests
         var preBuilt = new ConvokeAdditionalCost(baron, new[] { t1 });
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         ManaCost? askedCost = null;
         var def = new SpellDefinition(
@@ -199,8 +200,8 @@ public class ConvokeCastPromptTests
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
         await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            additionalCosts: new[] { preBuilt },
-            payManaCost: cost => { askedCost = cost; return true; });
+            additionalCosts: new[] { preBuilt });
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         // Only the pre-supplied creature is tapped (one pip reduction).
         t1.IsTapped.Should().BeTrue();

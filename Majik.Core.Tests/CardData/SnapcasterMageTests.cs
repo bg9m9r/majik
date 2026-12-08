@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData;
@@ -114,7 +115,7 @@ public class SnapcasterMageTests
         // Cast Snapcaster normally; vanilla spell-def shell — the ETB
         // grant effect lives on the triggered ability, not the spell.
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -147,7 +148,7 @@ public class SnapcasterMageTests
         // owner == caster (CR 702.33), so no new plumbing is required.
         // Bolt's effect prompts for a target (Bob) + mana sourcing.
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var altCost = new FlashbackAlternativeCost(bolt.RuntimeFlashbackCost);
         var boltSpell = await _flow.CastAsync(
             _alice, bolt,
@@ -193,7 +194,7 @@ public class SnapcasterMageTests
         _alice.Zones.Hand.AddCard(snap);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 

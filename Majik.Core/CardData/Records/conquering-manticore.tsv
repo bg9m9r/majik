@@ -1,5 +1,5 @@
 card	line	proved by	text
 Conquering Manticore	hash	c5697294a4928ebe	
 Conquering Manticore	0	-	{4}{R}{R} Creature — Manticore 5/5
-Conquering Manticore	1	-	Flying
+Conquering Manticore	1	family:combat-keyword(flying)	Flying
 Conquering Manticore	2	-	When this creature enters, gain control of target creature an opponent controls until end of turn. Untap that creature. It gains haste until end of turn.

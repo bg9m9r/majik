@@ -1,6 +1,6 @@
 card	line	proved by	text
 Lotleth Troll	hash	6124a555cb53561d	
 Lotleth Troll	0	-	{B}{G} Creature — Zombie Troll 2/1
-Lotleth Troll	1	-	Trample
+Lotleth Troll	1	family:combat-keyword(trample)	Trample
 Lotleth Troll	2	-	Discard a creature card: Put a +1/+1 counter on this creature.
 Lotleth Troll	3	-	{B}: Regenerate this creature.

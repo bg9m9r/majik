@@ -189,8 +189,8 @@ public static class LoranOfTheThirdPathFactory
     /// trigger-creation time. Production callers refresh via
     /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
     /// </summary>
-    private static IReadOnlyList<ICard> GatherDestroyTargets(Player owner) =>
-        owner.Zones.Battlefield.GetCards()
+    private static IReadOnlyList<ICard> GatherDestroyTargets(Player you) =>
+        you.Zones.Battlefield.GetCards()
             .Where(c => c.HasType(CardType.Artifact)
                      || c.HasType(CardType.Enchantment))
             .ToList();

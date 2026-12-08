@@ -16,6 +16,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -496,18 +497,17 @@ public class ConvokeAdditionalCostTests
     /// Minimal IPlayerAgent impl that returns a scripted X value and
     /// captures the cost handed to the mana-source prompt.
     /// </summary>
-    private sealed class XAndManaCapturingAgent : IPlayerAgent
+    private sealed class XAndManaCapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _xValue;
         public ManaCost? LastPromptedCost { get; private set; }
 
         public XAndManaCapturingAgent(int xValue) { _xValue = xValue; }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            LastPromptedCost = cost;
-            return Task.FromResult(ManaPayment.Empty);
+            LastPromptedCost = request.Mana;
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

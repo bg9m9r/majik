@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -146,7 +147,7 @@ public class AwaitedEntryChoicesInAGameTests
 
     /// <summary>Answers the replacement order with a fixed index and records
     /// what it was shown; every other question takes the default.</summary>
-    private sealed class OrderAgent(int answer) : IPlayerAgent
+    private sealed class OrderAgent(int answer) : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public List<IReadOnlyList<string>> Asked { get; } = new();
 
@@ -170,8 +171,8 @@ public class AwaitedEntryChoicesInAGameTests
             => Task.FromResult(0);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine.ToList());
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => Task.FromResult(CombatPlan.None);
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)

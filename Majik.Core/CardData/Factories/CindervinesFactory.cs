@@ -130,9 +130,7 @@ public static class CindervinesFactory
         // "Whenever an opponent casts a noncreature spell, this enchantment
         //  deals 1 damage to that player." (CR 603.1)
         // ----------------------------------------------------------------
-        var pendingCaster = new Player?[] { null };
-
-        var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             var caster = e.Spell.Controller;
             if (caster is null) return false;
@@ -145,16 +143,15 @@ public static class CindervinesFactory
             // spell's source card; same posture as Kambal / Eidolon).
             if (e.Spell.Card.HasType(CardType.Creature)) return false;
 
-            pendingCaster[0] = caster;
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(caster);
             return true;
         });
 
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"{CardName}: deal 1 to that opponent",
-            () =>
+            rc =>
             {
-                var caster = pendingCaster[0];
-                pendingCaster[0] = null;
+                var caster = rc.TriggeringPlayer; // this firing's "that player" (CR 603.2c)
                 if (caster is null) return;
 
                 // CR 119 — damage to a player. Fx.DealDamage routes a

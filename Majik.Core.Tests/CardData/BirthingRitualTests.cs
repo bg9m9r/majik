@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -365,7 +366,7 @@ public class BirthingRitualTests
     /// Test agent that supplies a pre-canned sacrifice pick + library
     /// pick for Birthing Ritual's two-step "may sac / may put" prompt.
     /// </summary>
-    private sealed class RitualTestAgent : IPlayerAgent
+    private sealed class RitualTestAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard? _sacrificePick;
         private readonly ICard? _libraryPick;
@@ -418,7 +419,7 @@ public class BirthingRitualTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

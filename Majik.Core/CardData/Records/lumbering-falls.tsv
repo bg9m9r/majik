@@ -1,6 +1,6 @@
 card	line	proved by	text
 Lumbering Falls	hash	070576340a2cf8f4	
 Lumbering Falls	0	-	(no mana cost) Land
-Lumbering Falls	1	-	This land enters tapped.
-Lumbering Falls	2	-	{T}: Add {G} or {U}.
+Lumbering Falls	1	family:enters-tapped(this)	This land enters tapped.
+Lumbering Falls	2	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.
 Lumbering Falls	3	-	{2}{G}{U}: Until end of turn, this land becomes a 3/3 green and blue Elemental creature with hexproof. It's still a land.

@@ -7,7 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
-using Majik.Core.ValueObjects;
+using Majik.Core.Rules;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -43,18 +43,12 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Enchantment shape</b> at {4}{R}, red (mana value 5).
 /// - <b>Static grant — "During your turn, you may cast instant and sorcery
 ///   spells from your graveyard by paying 1 life in addition to their other
-///   costs" (CR 118.9 / CR 118.8)</b>: surfaced as a
-///   <see cref="FestivalOfEmbersGraveyardCastGate"/> (an
-///   <see cref="IGraveyardCastGate"/>) that gates on (a) the enchantment being
-///   on the battlefield, (b) the caster being its controller, (c) the
-///   controller's own turn, and (d) the grave card being an instant or sorcery.
-///   Callers build a <see cref="GraveyardCastAlternativeCost"/> via
-///   <see cref="BuildAlternativeCost"/>, which carries the card's <i>printed</i>
-///   mana cost ("in addition to their other costs" — Festival does NOT waive
-///   the mana cost) plus a <c>lifeCost: 1</c> rider, and feed it into the
-///   spell-cast flow — exactly the Lurrus / Yawgmoth's-Will plumbing. There is
-///   no once-per-turn cap (unlike Lurrus), so the gate tracks no per-turn
-///   ledger.
+///   costs" (CR 601.3 / CR 118.8)</b>: registered with
+///   <see cref="ZonePlayPermissions.WhileOnBattlefield"/>, so its controller holds
+///   it while Festival is on the battlefield. The priority offer lists their
+///   graveyard instants and sorceries during their turn
+///   (<see cref="PlayPermissions.Casts"/>); a cast made this way pays the card's
+///   own cost and 1 life. There is no once-per-turn cap (unlike Lurrus).
 /// - <b>Static replacement — "If a card or token would be put into your
 ///   graveyard from anywhere, exile it instead" (CR 614)</b>: a
 ///   <see cref="FestivalOfEmbersGraveToExileReplacement"/> registered on the
@@ -95,23 +89,8 @@ public static class FestivalOfEmbersFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
-    /// <summary>Card-instance → gate registry. Festival's grant is
-    /// instance-scoped (each Festival's gate reads its own zone +
-    /// controller).</summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Card, FestivalOfEmbersGraveyardCastGate>
-        _gates = new();
-
-    /// <summary>Retrieve the <see cref="FestivalOfEmbersGraveyardCastGate"/>
-    /// attached to a Festival instance produced by this factory. Null when the
-    /// card was not built here.</summary>
-    public static FestivalOfEmbersGraveyardCastGate? GetGate(Card festival)
-    {
-        ArgumentNullException.ThrowIfNull(festival);
-        return _gates.TryGetValue(festival, out var gate) ? gate : null;
-    }
-
     /// <summary>
-    /// Construct Festival of Embers with card identity + the gate + sac ability
+    /// Construct Festival of Embers with its permission + sac ability
     /// only (no replacement-bus wiring). This is the overload
     /// <see cref="NamedCardFactory"/> dispatches to — suitable for shape /
     /// dispatcher tests. The graveyard→exile replacement is skipped on this
@@ -127,7 +106,7 @@ public static class FestivalOfEmbersFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="replacements">Bus on which the graveyard→exile replacement
     /// is registered. Null → the replacement half is skipped (card identity +
-    /// gate + sac ability only).</param>
+    /// permission + sac ability only).</param>
     /// <param name="eventBus">When non-null, the self-sacrifice cost / effect
     /// publishes a <see cref="PermanentSacrificedEvent"/> (CR 701.16a).</param>
     public static Enchantment Create(Player owner, ReplacementBus? replacements, IEventBus? eventBus)
@@ -138,20 +117,6 @@ public static class FestivalOfEmbersFactory
         // {4}{R}, red). The JSON carries no abilities — behaviour is layered on.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
 
-        // ----------------------------------------------------------------
-        // Static grant — "During your turn, you may cast instant and sorcery
-        // spells from your graveyard by paying 1 life in addition to their
-        // other costs." (CR 118.9 / 118.8)
-        //
-        // Surfaced as an IGraveyardCastGate; callers compose it with a
-        // GraveyardCastAlternativeCost via BuildAlternativeCost. The gate gates
-        // on Festival being on the battlefield, the caster being its
-        // controller, the controller's own turn, and the grave card being an
-        // instant or sorcery.
-        // ----------------------------------------------------------------
-        var gate = new FestivalOfEmbersGraveyardCastGate(card);
-        _gates.AddOrUpdate(card, gate);
-
         card.AddAbility(new StaticAbility(
             source: card,
             controller: owner,
@@ -159,6 +124,15 @@ public static class FestivalOfEmbersFactory
                 "During your turn, you may cast instant and sorcery spells from "
                 + "your graveyard by paying 1 life in addition to their other costs.",
             isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+        // CR 601.3 — the permission itself, held while Festival is on the
+        // battlefield. The 1 life is paid with the other costs (CR 601.2f, h).
+        ZonePlayPermissions.WhileOnBattlefield(card, new ZonePlayPermission
+        {
+            From = ZoneType.Graveyard,
+            Spells = IsInstantOrSorcery,
+            DuringYourTurnOnly = true,
+            AdditionalLife = GraveCastLifeCost,
+        });
 
         // ----------------------------------------------------------------
         // Static replacement — "If a card or token would be put into your
@@ -195,36 +169,6 @@ public static class FestivalOfEmbersFactory
     }
 
     /// <summary>
-    /// Convenience builder. Constructs a
-    /// <see cref="GraveyardCastAlternativeCost"/> bound to the given graveyard
-    /// card's <i>printed</i> mana cost ("in addition to their other costs" —
-    /// Festival doesn't waive the mana cost) plus a 1-life rider (CR 118.8),
-    /// wired to the supplied Festival gate. Throws when the card is not an
-    /// instant or sorcery — Festival only grants those.
-    /// </summary>
-    public static GraveyardCastAlternativeCost BuildAlternativeCost(
-        ICard card,
-        FestivalOfEmbersGraveyardCastGate gate)
-    {
-        ArgumentNullException.ThrowIfNull(card);
-        ArgumentNullException.ThrowIfNull(gate);
-
-        if (!IsInstantOrSorcery(card))
-        {
-            throw new InvalidOperationException(
-                $"Festival of Embers alt cost: {card.Name} is not an instant or sorcery card.");
-        }
-
-        var manaCost = card is Card concrete ? concrete.ManaCostValue : ManaCost.Parse(card.ManaCost);
-
-        return new GraveyardCastAlternativeCost(
-            description: $"Festival of Embers — cast {card.Name} from graveyard (pay 1 life)",
-            cost: manaCost,
-            gate: gate,
-            lifeCost: GraveCastLifeCost);
-    }
-
-    /// <summary>
     /// CR 304 / CR 305 — a card is an instant or sorcery card iff its card
     /// types include <see cref="CardType.Instant"/> or
     /// <see cref="CardType.Sorcery"/>.
@@ -254,65 +198,6 @@ public static class FestivalOfEmbersFactory
         owner.Zones.Battlefield.RemoveCard(festival);
         owner.Zones.Graveyard.AddCard(festival);
         festival.SetZone(ZoneType.Graveyard);
-    }
-}
-
-/// <summary>
-/// Runtime gate for Festival of Embers' "During your turn, you may cast instant
-/// and sorcery spells from your graveyard" clause. Consulted by
-/// <see cref="GraveyardCastAlternativeCost.CanCastFor"/>. Unlike
-/// <see cref="LurrusGraveyardCastGate"/>, Festival has no once-per-turn cap, so
-/// no per-turn ledger is tracked — the "during your turn" timing predicate
-/// reads the active player supplied at cast time.
-/// </summary>
-public sealed class FestivalOfEmbersGraveyardCastGate : IGraveyardCastGate
-{
-    private readonly Card _festival;
-    private Player? _activePlayer;
-
-    public FestivalOfEmbersGraveyardCastGate(Card festival)
-    {
-        _festival = festival ?? throw new ArgumentNullException(nameof(festival));
-    }
-
-    /// <summary>The player whose turn is currently active, as last set by
-    /// <see cref="SetActivePlayer"/>. Null until a turn boundary is observed.
-    /// Used by <see cref="CanCast"/> to enforce "during your turn".</summary>
-    public Player? ActivePlayer => _activePlayer;
-
-    /// <summary>
-    /// Note whose turn it currently is — drives the "during your turn" timing
-    /// gate (CR 117.1a). The bus-aware caller wires this off
-    /// <see cref="TurnStartedEvent"/>; the test harness calls it directly.
-    /// </summary>
-    public void SetActivePlayer(Player turnPlayer)
-    {
-        _activePlayer = turnPlayer ?? throw new ArgumentNullException(nameof(turnPlayer));
-    }
-
-    /// <inheritdoc/>
-    public bool CanCast(ICard card, Player caster)
-    {
-        if (card == null || caster == null) return false;
-
-        // Festival must be on the battlefield to grant the cast (CR 113.6).
-        if (_festival.Zone != ZoneType.Battlefield) return false;
-
-        // "you" = Festival's controller (CR 109.5).
-        if (!ReferenceEquals(_festival.Controller, caster)) return false;
-
-        // "During your turn" — only legal on the caster's own turn.
-        if (_activePlayer == null) return false;
-        if (!ReferenceEquals(_activePlayer, caster)) return false;
-
-        // Instant or sorcery only.
-        return FestivalOfEmbersFactory.IsInstantOrSorcery(card);
-    }
-
-    /// <inheritdoc/>
-    public void NotePerformed(ICard card, Player caster)
-    {
-        // No once-per-turn cap — nothing to record.
     }
 }
 

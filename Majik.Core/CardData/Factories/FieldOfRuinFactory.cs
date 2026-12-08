@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -62,11 +63,8 @@ namespace Majik.Core.CardData.Factories;
 /// the test-only factory path.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>"Each player" turn-order</b>: CR 603.3b APNAP isn't enforced at
-///   the agent-prompt level here — the factory walks the supplied player
-///   list in registry order. For one-on-one games (the engine's primary
-///   shape today) the observable behaviour matches: each player gets
-///   exactly one tutor.
+/// - none for the order: the players search in APNAP order (CR 101.4,
+///   <see cref="EachPlayer.Of(ResolutionContext)"/>).
 /// - <b>AdditionalCost.Sacrifice</b>: self-sac payment is inlined into
 ///   the resolution closure (Wasteland / Engineered Explosives posture)
 ///   until the shared primitive ships a zone-move side-effect.
@@ -143,10 +141,9 @@ public static class FieldOfRuinFactory
                 // (ctx.Game.AllPlayers) at resolution — no captured resolver,
                 // so correct on the routed prod build (#2551 land cleanup).
                 // No live game → tutor half no-ops.
-                var players = ctx.Game?.AllPlayers;
-                if (players == null) return;
-
-                foreach (var p in players)
+                // CR 101.4 — in APNAP order: each player searches, puts
+                // their land onto the battlefield and shuffles in turn.
+                foreach (var p in EachPlayer.Of(ctx))
                 {
                     await TutorBasicLandToBattlefieldAsync(p).ConfigureAwait(false);
                 }

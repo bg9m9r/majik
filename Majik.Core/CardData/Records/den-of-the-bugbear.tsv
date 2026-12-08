@@ -2,5 +2,5 @@ card	line	proved by	text
 Den of the Bugbear	hash	55cc306b9eaf04fc	
 Den of the Bugbear	0	-	(no mana cost) Land
 Den of the Bugbear	1	-	If you control two or more other lands, this land enters tapped.
-Den of the Bugbear	2	-	{T}: Add {R}.
+Den of the Bugbear	2	family:tap-for-mana(R)	{T}: Add {R}.
 Den of the Bugbear	3	-	{3}{R}: Until end of turn, this land becomes a 3/2 red Goblin creature with "Whenever this creature attacks, create a 1/1 red Goblin creature token that's tapped and attacking." It's still a land.

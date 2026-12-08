@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -60,7 +61,7 @@ public class ModalTemplateCastFlowTests
 
     private async Task CastAndResolve(Card card, SpellDefinition def, ScriptedAgent agent)
     {
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx);
         await _resolver.ResolveTopAsync(_stack, game: Ctx);
     }

@@ -73,10 +73,12 @@ public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost, ISacrificeChoi
     }
 
     /// <inheritdoc/>
-    public void Pay(Player player) => Pay(player, _eventBus);
+    public void Pay(Player player) => SacrificePicks(player, _eventBus);
 
     /// <inheritdoc/>
-    public void Pay(Player player, IEventBus? eventBus)
+    public void Pay(Player player, IEventBus? eventBus) => SacrificePicks(player, eventBus);
+
+    private void SacrificePicks(Player player, IEventBus? eventBus)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
 

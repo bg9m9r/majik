@@ -11,6 +11,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -63,7 +64,7 @@ public class LiveBoundSpellShapeTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx());
         await _resolver.ResolveTopAsync(_stack);
 
@@ -109,7 +110,7 @@ public class LiveBoundSpellShapeTests
         var agent = new ScriptedAgent();
         agent.QueueModes(1);
         agent.QueueTargets(new object[] { saga });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx());
         await _resolver.ResolveTopAsync(_stack);
 
@@ -132,7 +133,7 @@ public class LiveBoundSpellShapeTests
         var agent = new ScriptedAgent();
         agent.QueueModes(2);
         agent.QueueTargets(new object[] { saga });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx());
         await _resolver.ResolveTopAsync(_stack);
 
@@ -167,7 +168,7 @@ public class LiveBoundSpellShapeTests
         var (card, def) = Live("Shatter");
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { rune });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // CR 601.2c: the target is already illegal when the spell is cast, so
         // the cast is reversed and nothing happens to the target (#3667).
         var cast = () => _flow.CastAsync(_alice, card, def, agent, Ctx());

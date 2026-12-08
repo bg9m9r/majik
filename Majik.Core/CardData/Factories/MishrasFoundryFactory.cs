@@ -54,11 +54,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps — mirrors <see cref="MishrasFactoryFactory"/>)
 /// - <b>"attacking" target predicate</b>: the pump is restricted to an
-///   <i>attacking</i> Assembly-Worker. Combat membership lives on the
-///   <see cref="Majik.Core.Combat.Combat"/> object (the list of
-///   <see cref="Majik.Core.Combat.Attacker"/>s), not on the
-///   <see cref="Creature"/>, and the factory has no combat handle at
-///   construction. The resolution-time gate therefore checks subtype +
+///   <i>attacking</i> Assembly-Worker. Combat membership is the game's
+///   (<see cref="Majik.Core.Combat.CombatState"/>), and this factory does
+///   not ask it yet. The resolution-time gate checks subtype +
 ///   battlefield only — the same posture as the analogue, whose pump
 ///   gates on subtype alone and defers target-prompt filtering to the
 ///   agent-prompt system.

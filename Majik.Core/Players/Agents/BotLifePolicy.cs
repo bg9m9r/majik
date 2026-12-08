@@ -59,7 +59,7 @@ public static class BotLifePolicy
         if (total.PhyrexianPips.Count == 0) return 0;
         var spend = Mana.ManaSpendContext.ForProspectiveCast(cast.Card, self);
         var pool = self.SpendablePool(spend);
-        var resolver = new ManaPaymentResolver(Effects.ContinuousEffectsServiceProvider.Get(self));
+        var resolver = new Payments.PaymentContext(self, Effects.ContinuousEffectsServiceProvider.Get(self)).Search;
         foreach (var split in total.PhyrexianSplits().OrderBy(x => x.Count))
         {
             var rest = total.PayPhyrexian(split);
@@ -88,6 +88,7 @@ public static class BotLifePolicy
         PayLifeIfControlSwampAlternativeCost s => s.LifeAmount,
         PrintedAlternativeCost printed => printed.Spec.Life,
         PayLifeEqualToManaValueAlternativeCost => PayLifeEqualToManaValueAlternativeCost.LifeAmountFor(c.Card),
+        GraveyardCastAlternativeCost g => g.LifeCost,
         _ => 0,
     };
 }

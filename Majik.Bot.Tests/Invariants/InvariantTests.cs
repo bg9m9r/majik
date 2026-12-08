@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests.Invariants;
@@ -94,8 +95,7 @@ public class InvariantDetectionTests
     [Fact]
     public void Combat_AnAttackerOutsideTheCombatPhase_IsFound()
     {
-        using var scope = CombatMembershipRegistryProvider.PushScope();
-        CombatMembershipRegistryProvider.Current.RecordAttacker(Put(ZoneType.Battlefield));
+        LiveAttack.Declare(_facade.Alice, _facade.Bob, Put(ZoneType.Battlefield));
 
         Kinds(new CombatStateInvariant(), Game(StepStateType.PostCombatMain)).Should().Equal("outside-combat");
         Kinds(new CombatStateInvariant(), Game(StepStateType.DeclareBlockers)).Should().BeEmpty();
@@ -205,10 +205,10 @@ public class InvariantDetectionTests
 /// replays its game.</summary>
 public class ChaosAgentTests
 {
-    /// <summary>Prompts whose default implementation asks one of the agent's
+    /// <summary>Prompts whose baseline answer asks one of the agent's
     /// own random prompts (<c>ChooseAsync</c> or <c>ChooseYesNoAsync</c>), so
     /// they are random without an override. A new interface member is overridden
-    /// in <see cref="ChaosAgent"/> or, once its default is read, listed here.</summary>
+    /// in <see cref="ChaosAgent"/> or, once its baseline answer is read, listed here.</summary>
     private static readonly string[] AnsweredThroughAnotherPrompt =
     {
         "ChooseAndOrderFromHandAsync", "ChooseCardNameAsync", "ChooseClashTopOrBottomAsync",

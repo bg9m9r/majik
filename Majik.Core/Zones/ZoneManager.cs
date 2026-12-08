@@ -45,10 +45,17 @@ public class ZoneManager
     /// <summary>
     /// Move a card from one zone to another.
     /// </summary>
-    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone)
+    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone) =>
+        MoveCard(card, fromZone, toZone, this);
+
+    /// <summary><see cref="MoveCard(ICard, ZoneType, ZoneType)"/> into
+    /// <paramref name="destination"/>'s <paramref name="toZone"/>: a permanent
+    /// entering the battlefield goes to its controller's list, whoever owns it
+    /// (CR 110.2).</summary>
+    internal void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, ZoneManager destination)
     {
         var sourceZone = _zones[fromZone];
-        var targetZone = _zones[toZone];
+        var targetZone = destination._zones[toZone];
 
         if (sourceZone.RemoveCard(card))
         {

@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -117,7 +118,7 @@ public class OracleSpellBinderTests
         var targets = target == null
             ? Array.Empty<IReadOnlyList<object>>()
             : new IReadOnlyList<object>[] { new[] { target } };
-        var chosen = new ChosenSpellParams(null, null, targets, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, targets, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 

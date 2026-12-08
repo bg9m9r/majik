@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -98,7 +99,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeTutor,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
@@ -127,7 +128,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeTutor,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -146,7 +147,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeTutor,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -173,7 +174,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeReanimateFromHand,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -200,7 +201,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeReanimateFromHand,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -221,7 +222,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeReanimateFromHand,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -252,7 +253,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeTutor,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             ModeIndexes: new[]
             {
                 ToothAndNailFactory.ModeTutor,
@@ -289,7 +290,7 @@ public class ToothAndNailTests : IDisposable
             ModeIndex: ToothAndNailFactory.ModeTutor,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             ModeIndexes: new[]
             {
                 ToothAndNailFactory.ModeTutor,

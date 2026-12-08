@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -118,7 +119,7 @@ public class CowerInFearFactoryTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var act = () =>
@@ -184,7 +185,7 @@ public class CowerInFearFactoryTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: allPlayers);
 
         foreach (var fx in def.EffectFactory(chosen))

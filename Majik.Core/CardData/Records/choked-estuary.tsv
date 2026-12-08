@@ -2,4 +2,4 @@ card	line	proved by	text
 Choked Estuary	hash	fad9d6e3ec3e532d	
 Choked Estuary	0	-	(no mana cost) Land
 Choked Estuary	1	-	As this land enters, you may reveal an Island or Swamp card from your hand. If you don't, this land enters tapped.
-Choked Estuary	2	-	{T}: Add {U} or {B}.
+Choked Estuary	2	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

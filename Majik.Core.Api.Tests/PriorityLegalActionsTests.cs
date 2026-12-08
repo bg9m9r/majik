@@ -156,32 +156,22 @@ public class PriorityLegalActionsTests
         MultiLand("W");
         var spell = InHand(new Sorcery("Dual Payer", "{1}{W}{U}"));
         var tooBig = InHand(new Sorcery("Too Big", "{9}"));
-        var reports = new List<string>();
-        void Record(Exception ex, string context)
-        {
-            if (ex is PaymentSearchBudgetExceededException) lock (reports) reports.Add(ex.Message);
-        }
-        GameFacade.ContainedFaultReported += Record;
-        try
-        {
-            var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
-            PriorityLegalActions.Build(ctx).CastableCardIds.Should().Contain(spell.InstanceId);
-            reports.Should().BeEmpty("the normal budget finishes the search");
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        string[] OverBudget() => faults.Faults.Select(f => f.Exception)
+            .OfType<PaymentSearchBudgetExceededException>().Select(e => e.Message).ToArray();
+        var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
+        PriorityLegalActions.Build(ctx).CastableCardIds.Should().Contain(spell.InstanceId);
+        OverBudget().Should().BeEmpty("the normal budget finishes the search");
 
-            using (ManaPaymentResolver.WithSearchBudget(1))
-            {
-                var legal = PriorityLegalActions.Build(ctx);
-                legal.CastableCardIds.Should().Contain(spell.InstanceId, "an unfinished search must not hide a payable card");
-                legal.CastableCardIds.Should().NotContain(tooBig.InstanceId, "the capacity check rules it out without searching");
-                PriorityLegalActions.Build(ctx);
-            }
-
-            reports.Should().ContainSingle("the miss is reported once per card").Which.Should().Contain("Dual Payer");
-        }
-        finally
+        using (ManaPaymentResolver.WithSearchBudget(1))
         {
-            GameFacade.ContainedFaultReported -= Record;
+            var legal = PriorityLegalActions.Build(ctx);
+            legal.CastableCardIds.Should().Contain(spell.InstanceId, "an unfinished search must not hide a payable card");
+            legal.CastableCardIds.Should().NotContain(tooBig.InstanceId, "the capacity check rules it out without searching");
+            PriorityLegalActions.Build(ctx);
         }
+
+        OverBudget().Should().ContainSingle("the miss is reported once per card").Which.Should().Contain("Dual Payer");
     }
 
     private Land MultiLand(string colours)
@@ -303,7 +293,7 @@ public class PriorityLegalActionsTests
         // #3692 — CR 602.2b / 601.2g-h: an activated ability's mana cost is
         // paid from the floating pool and the player's untapped mana sources,
         // as a spell's is; the dispatchers pay it the same way
-        // (ActivationMana.EnsureInPoolAsync).
+        // (Payment.ChooseAsync).
         var shade = ReadyCreature("Shade", summoningSick: false);
         var pump = new ActivatedAbility(shade, _alice, costs: new ICost[] { new ManaCostCost(ManaCost.Parse("{R}")) });
         shade.AddAbility(pump);

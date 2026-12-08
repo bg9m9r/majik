@@ -12,6 +12,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -187,7 +188,7 @@ public class BlasphemousEdictFactoryTests
     {
         var def = BlasphemousEdictFactory.BuildSpellDefinition();
         var chosen = new ChosenSpellParams(
-            null, null, System.Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            null, null, System.Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(chosen);
 
         // Resolve through a live GameContext so the each-player body reads

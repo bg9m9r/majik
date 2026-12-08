@@ -22,8 +22,12 @@ public sealed class PermanentState
 
     // CR 613 — counter mutations gate layered effects; invalidate the
     // memoization cache whenever the bag changes.
-    private void BelongsTo(Permanent? owner) =>
+    private void BelongsTo(Permanent? owner)
+    {
         Counters.OnMutated = () => owner?.ActiveEffects?.BumpGeneration();
+        // CR 613.7c — its counters are stamped by its game's authority.
+        Counters.Stamps = () => Majik.Core.Game.TimestampAuthority.For(owner);
+    }
 
     /// <summary>CR 708.8 — this state was <paramref name="from"/>'s and is
     /// <paramref name="to"/>'s now, one permanent: what is attached to it and
@@ -47,6 +51,10 @@ public sealed class PermanentState
 
     /// <summary>CR 708 — face down.</summary>
     public bool IsFaceDown { get; internal set; }
+
+    /// <summary>See <see cref="Card.FaceDownId"/>. Set exactly while
+    /// <see cref="IsFaceDown"/> is.</summary>
+    internal Guid? FaceDownId { get; set; }
 
     /// <summary>CR 301.5 / 303.4 — the object it is attached to: that object,
     /// never a later one of the same card (CR 400.7).</summary>
@@ -107,11 +115,12 @@ public sealed class PermanentState
 
     internal bool HasSummoningSickness { get; set; } = true;
 
-    internal DateTime? EnteredBattlefieldTimestamp { get; set; }
-
     internal int RegenerationShields { get; set; }
 
     internal bool LoyaltyAbilityActivatedThisTurn { get; set; }
+
+    /// <summary>See <see cref="Permanent.ExertedThisTurn"/>.</summary>
+    internal bool ExertedThisTurn { get; set; }
 
     /// <summary>CR 711 — the printed loyalty of the planeswalker face or copied
     /// card a non-planeswalker permanent has.</summary>

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -60,7 +61,7 @@ public class WishFactoryTests : IDisposable
         ModeIndex: null,
         X: null,
         Targets: Array.Empty<IReadOnlyList<object>>(),
-        Mana: ManaPayment.Empty,
+        Mana: PaymentPlan.Empty,
         AllPlayers: all);
 
     [Fact]

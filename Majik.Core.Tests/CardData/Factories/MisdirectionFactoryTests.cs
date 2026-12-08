@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -75,7 +76,7 @@ public class MisdirectionFactoryTests
         var pitchCost = new ExileColoredCardAlternativeCost(ManaColor.Blue, blueFuel);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)_bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -107,7 +108,7 @@ public class MisdirectionFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)_bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -136,7 +137,7 @@ public class MisdirectionFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new object[] { _alice } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 
@@ -154,7 +155,7 @@ public class MisdirectionFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new object[] { _bob } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         var act = () => { foreach (var e in effects) e.Execute(); };
 

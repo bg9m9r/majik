@@ -192,6 +192,6 @@ public static class ValakutTheMoltenPinnacleFactory
     /// land — "other Mountains" per CR rules text).
     /// </summary>
     private static int CountOtherMountains(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Mountain));
 }

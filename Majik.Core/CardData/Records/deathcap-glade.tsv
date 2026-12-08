@@ -1,5 +1,5 @@
 card	line	proved by	text
 Deathcap Glade	hash	b4bad6688887587e	
-Deathcap Glade	0	-	(no mana cost) Land
-Deathcap Glade	1	-	This land enters tapped unless you control two or more other lands.
-Deathcap Glade	2	-	{T}: Add {B} or {G}.
+Deathcap Glade	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Deathcap Glade	1	family:enters-tapped-unless-more-other-lands(2)	This land enters tapped unless you control two or more other lands.
+Deathcap Glade	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.
