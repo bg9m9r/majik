@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Xunit;
@@ -52,6 +53,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_DECK_VALIDATION") == "1")
         {
             File.WriteAllText(path, text);
+            RemoveProvedLines(deck, unproved);
             return;
         }
         var expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
@@ -60,13 +62,24 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         foreach (var l in gone.Take(40)) output.WriteLine($"expected: {l}");
         foreach (var l in added.Take(40)) output.WriteLine($"actual:   {l}");
         (gone.Count + added.Count).Should().Be(0,
-            $"{Path.GetFileName(path)} must match the deck list, the card data and the [Validates] tests; regenerate with MAJIK_UPDATE_DECK_VALIDATION=1 and review the diff");
+            $"{Path.GetFileName(path)} must match the deck list, the card data and the [Validates] tests; {GeneratedTables.HowToRegenerate("validation")}");
 
         var listed = UnprovedLines.Entries.Keys.Where(k => k.StartsWith(deck + "|", StringComparison.Ordinal)).ToList();
         unproved.Except(listed).Should().BeEmpty(
             "an unproved line must be listed in UnprovedLines with the open issue that will prove it (Deck|Card|Line)");
         listed.Except(unproved).Should().BeEmpty(
-            "these lines are proved (or do not exist) now: remove them from UnprovedLines, it only shrinks");
+            $"these lines are proved (or do not exist) now: remove them from UnprovedLines, it only shrinks; {GeneratedTables.HowToRegenerate("validation")}");
+    }
+
+    /// <summary>The regeneration takes out of <see cref="UnprovedLines"/> the
+    /// deck's lines that are proved or gone (#5085); none is added.</summary>
+    private static void RemoveProvedLines(string deck, IReadOnlyCollection<string> unproved)
+    {
+        var path = Path.Combine(Here(), "UnprovedLines.cs");
+        var source = File.ReadAllText(path);
+        var left = GeneratedTables.WithoutEntries(source, nameof(UnprovedLines.Entries), UnprovedLines.Entries.Keys
+            .Where(k => k.StartsWith(deck + "|", StringComparison.Ordinal) && !unproved.Contains(k)).ToList());
+        if (left != source) File.WriteAllText(path, left);
     }
 
     [Fact]

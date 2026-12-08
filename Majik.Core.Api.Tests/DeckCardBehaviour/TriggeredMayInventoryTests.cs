@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -273,7 +274,7 @@ public sealed class TriggeredMayInventoryTests
             "a triggered \"you may\" is the controller's choice as the ability resolves (CR 603.5, 608.2d); list a card in NotAskedKnown with its item only if it cannot ask yet");
         NotAskedKnown.Keys.Except(notAsked).Should().BeEmpty("a listed card now asks: remove its entry (shrink-only)");
         File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).Should().Equal(rows,
-            "the checked-in inventory is what the cards do (regenerate with MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY=1)");
+            $"the checked-in inventory is what the cards do; {GeneratedTables.HowToRegenerate("maytriggers")}");
     }
 
     [Theory]

@@ -199,15 +199,15 @@ public sealed class CastRefusalTests : IDisposable
     {
         // CR 732.1 — the first ability is taken back and the discard cost,
         // paid only after every mana ability (CR 601.2g-h), is not paid.
-        var first = MadeLand("First", "{G}");
+        var first = MadeLand("First", "{R}");
         var second = _game.Place(Alice, new Land("Second"));
-        second.AddAbility(new ManaAbility(second, Alice, ManaCost.Parse("{G}"), () => !first.IsTapped));
-        var spell = _game.Place(Alice, new Artifact("Test Bargain", "{G}{G}"), ZoneType.Hand);
+        second.AddAbility(new ManaAbility(second, Alice, ManaCost.Parse("{R}"), () => !first.IsTapped));
+        // {R}{R}; "as an additional cost ... discard a card".
+        var spell = Hand("Wild Guess");
         Hand("Forest");
         _game.Script(Alice).QueueManaFrom(first, second);
 
-        await AssertRefusedAt("601.2g",
-            new PriorityAction.CastSpell(spell, [], AdditionalCosts: [new DiscardACardAdditionalCost()]));
+        await AssertRefusedAt("601.2g", Cast(spell));
     }
 
     [Fact]
@@ -232,14 +232,13 @@ public sealed class CastRefusalTests : IDisposable
         // is activated first; the spell's discard can then not be paid. The
         // cast is reversed; the discard that paid for the mana stays.
         var diamond = _game.Place(Alice, new Artifact("Test Diamond", "{0}"));
-        diamond.AddAbility(new ManaAbility(diamond, Alice, ManaCost.Parse("{G}"),
+        diamond.AddAbility(new ManaAbility(diamond, Alice, ManaCost.Parse("{R}{R}"),
             () => true, DiscardHand) { CostSacrificesOrDiscards = true });
-        var spell = _game.Place(Alice, new Artifact("Test Bargain", "{G}"), ZoneType.Hand);
+        var spell = Hand("Wild Guess");
         var forest = Hand("Forest");
         _game.Script(Alice).QueueManaFrom(diamond);
 
-        var cast = await Attempt(
-            new PriorityAction.CastSpell(spell, [], AdditionalCosts: [new DiscardACardAdditionalCost()]));
+        var cast = await Attempt(Cast(spell));
 
         cast.Should().BeFalse();
         var reversed = _reversed.Should().ContainSingle().Which;
@@ -247,7 +246,7 @@ public sealed class CastRefusalTests : IDisposable
         reversed.Kept.Should().ContainSingle().Which.Should().Contain("Test Diamond");
         spell.Zone.Should().Be(ZoneType.Hand);
         forest.Zone.Should().Be(ZoneType.Graveyard);
-        Alice.ManaPool.Total.Should().Be(1);
+        Alice.ManaPool.Total.Should().Be(2);
         _game.Services.Stack.IsEmpty.Should().BeTrue();
     }
 
@@ -257,15 +256,14 @@ public sealed class CastRefusalTests : IDisposable
     public async Task ADiscardCost_IsPaidAfterAManaAbilityWhoseOwnCostDiscards()
     {
         var well = _game.Place(Alice, new Land("Test Well"));
-        var spell = _game.Place(Alice, new Artifact("Test Bargain", "{G}"), ZoneType.Hand);
+        var spell = Hand("Wild Guess");
         var first = Hand("Forest");
         var second = Hand("Mountain");
-        well.AddAbility(new ManaAbility(well, Alice, ManaCost.Parse("{G}"),
+        well.AddAbility(new ManaAbility(well, Alice, ManaCost.Parse("{R}{R}"),
             () => true, p => Discard(p, first)) { CostSacrificesOrDiscards = true });
         _game.Script(Alice).QueueManaFrom(well);
-        var discard = new DiscardACardAdditionalCost { Target = second };
 
-        var cast = await Attempt(new PriorityAction.CastSpell(spell, [], AdditionalCosts: [discard]));
+        var cast = await Attempt(Cast(spell));
 
         cast.Should().BeTrue(string.Join(" | ", _game.Script(Alice).ActionsReversed));
         new[] { first.Zone, second.Zone }.Should().AllBeEquivalentTo(ZoneType.Graveyard);
@@ -304,13 +302,14 @@ public sealed class CastRefusalTests : IDisposable
     }
 
     [Fact]
-    public async Task Escalate_IsPartOfTheOneTotalThePlayerIsAskedToPay()
+    public async Task AnAdditionalManaCost_IsPartOfTheOneTotalThePlayerIsAskedToPay()
     {
         var mountains = Lands("Mountain", 4);
-        var spell = _game.Place(Alice, new Artifact("Test Escalator", "{1}{R}{R}"), ZoneType.Hand);
+        var spell = _game.Place(Alice, new Artifact("Test Kicked", "{1}{R}{R}"), ZoneType.Hand);
+        spell.SetPrintedCastCosts(ManaCost.Parse("{1}"), evoke: null);
 
         var cast = await Attempt(new PriorityAction.CastSpell(
-            spell, [], AdditionalCosts: [new EscalateManaAdditionalCost(ManaCost.Parse("{1}"))]));
+            spell, [], AdditionalCosts: [new KickerAdditionalCost(spell, ManaCost.Parse("{1}"))]));
 
         cast.Should().BeTrue(Told());
         _game.Script(Alice).PaymentsAsked.Should().ContainSingle()

@@ -44,6 +44,10 @@ public partial class CastOptionsInAGameTests
             GameContext ctx, Payments.PaymentRequest request, CancellationToken ct = default) =>
             Task.FromResult(Payments.PaymentAnswer.Proposed);
 
+        public Task<IReadOnlyList<object>> ChooseTargetsAsync(
+            GameContext ctx, TargetRequest request, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<object>>(request.LegalCandidates.Take(request.MinTargets).ToList());
+
         public Task<CombatPlan> DeclareAttackersAsync(
             GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) =>
             Task.FromResult(CombatPlan.None);
@@ -53,8 +57,10 @@ public partial class CastOptionsInAGameTests
         ReferenceEquals(ctx.ActivePlayer, ctx.Self) && ctx.CurrentPhase == StepStateType.PreCombatMain
         && ctx.Stack.Count == 0;
 
-    private static PriorityAction Cast(ICard card, IAlternativeCost? alternative = null) =>
-        new PriorityAction.CastSpell(card, Array.Empty<object>(), AlternativeCost: alternative);
+    private static PriorityAction Cast(
+        ICard card, IAlternativeCost? alternative = null, IReadOnlyList<IAdditionalCost>? additional = null) =>
+        new PriorityAction.CastSpell(card, Array.Empty<object>(), AlternativeCost: alternative,
+            AdditionalCosts: additional);
 
     private static ICard In(Player p, ZoneType zone, string name) =>
         p.Zones.GetZone(zone)!.GetCards().Last(c => c.Name == name);
@@ -64,12 +70,12 @@ public partial class CastOptionsInAGameTests
     /// the next prompt: Bob is asked next either way.</summary>
     private static async Task<(ZoneType From, ZoneType Now, bool OnStack, int LifePaid)> Propose(
         Table t, ICard card, IAlternativeCost? alternative = null,
-        Func<GameContext, bool>? when = null, int firstSlot = 0)
+        Func<GameContext, bool>? when = null, int firstSlot = 0, IReadOnlyList<IAdditionalCost>? additional = null)
     {
         ZoneType? from = null;
         var life = 0;
         (ZoneType, ZoneType, bool, int)? after = null;
-        t.Facade.ReplaceAgent(t.Alice.Id, new ProposesOnce(when ?? MainWithEmptyStack, () => Cast(card, alternative),
+        t.Facade.ReplaceAgent(t.Alice.Id, new ProposesOnce(when ?? MainWithEmptyStack, () => Cast(card, alternative, additional),
             () => { from = card.Zone; life = t.Alice.LifeTotal; }));
 
         await Play(t, firstSlot, maxTurns: 1, (_, _) =>
@@ -87,9 +93,9 @@ public partial class CastOptionsInAGameTests
 
     private static async Task AssertCastRefused(
         Table t, ICard card, ZoneType zone, IAlternativeCost? alternative = null,
-        Func<GameContext, bool>? when = null, int firstSlot = 0)
+        Func<GameContext, bool>? when = null, int firstSlot = 0, IReadOnlyList<IAdditionalCost>? additional = null)
     {
-        var result = await Propose(t, card, alternative, when, firstSlot);
+        var result = await Propose(t, card, alternative, when, firstSlot, additional);
         result.Should().Be((zone, zone, false, 0), "the cast is refused and changes nothing");
     }
 

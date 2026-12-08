@@ -128,3 +128,7 @@ public sealed class SpliceOntoArcaneCost : IAddsManaToTotalCost
         return _effectBuilder(controller);
     }
 }
+
+/// <summary>CR 702.47a — a card's own splice onto Arcane: what it costs and the
+/// text it adds to the spell.</summary>
+public sealed record PrintedSplice(ManaCost Cost, Func<Player, IReadOnlyList<IEffect>> Effects);

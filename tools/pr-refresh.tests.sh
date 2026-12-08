@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests of tools/pr-refresh.sh (#4925): a throwaway repository with a local
-# "origin", and stand-ins for gh and dotnet. No network, no build; under a minute.
+# "origin", and stand-ins for gh and dotnet. No network, no build; under a minute
+# on Linux, a few on Windows.
 #   tools/pr-refresh.tests.sh
 set -uo pipefail
 
@@ -21,18 +22,26 @@ check() { # check <what> <command...>
 
 # ---- the script keeps up with the repository -----------------------------------
 
+python3_or_python() { "$(command -v python || command -v python3)" "$@"; }
+
 repo=$(cd "$here/.." && pwd)
-# Every table scripts/merge-rows.py lists is generated or kept by hand here.
-tables_known() (
+# What in a tree is a generated table, or switches one on, and is not in the
+# list (#5085). Prints each; non-zero when there is one.
+unlisted() ( # unlisted <tree>
     source "$here/pr-refresh.sh"
-    cd "$repo" || exit 1
-    patterns=$(sed -nE '/^TABLES = \[/,/^\]/s/^ *\("([^"]+)".*/\1/p' scripts/merge-rows.py)
-    [[ -n $patterns ]] || exit 1
-    while IFS= read -r pattern; do
-        while IFS= read -r path; do
-            [[ $(kind_of "$path") != source ]] || { echo "kind_of does not know $path" >&2; exit 1; }
-        done < <(git ls-files -- ":(glob)$pattern")
-    done <<<"$patterns"
+    load_tables "$repo/scripts"
+    cd "$1" || exit 2
+    status=0
+    while IFS= read -r path; do
+        [[ $path != scripts/generated-tables.tsv ]] || continue
+        classify_path "$path"
+        [[ $KIND != source ]] || { echo "unlisted table $path"; status=1; }
+    done < <(git ls-files -- '*.tsv')
+    switches=$(table_rows | cut -d'|' -f5)
+    while IFS= read -r switch; do
+        [[ -z $switch ]] || grep -qxF "$switch" <<<"$switches" || { echo "unlisted switch $switch"; status=1; }
+    done < <(git grep -hoE 'MAJIK_UPDATE_[A-Z0-9]+(_[A-Z0-9]+)*' -- '*.cs' '*.py' '*.sh' ':!tools/pr-refresh.tests.sh' | sort -u)
+    exit $status
 )
 # Every generator names tests, a switch and files that exist: a renamed or moved
 # one would only show up in the middle of a refresh.
@@ -40,15 +49,20 @@ generators_exist() (
     source "$here/pr-refresh.sh"
     cd "$repo" || exit 1
     status=0
-    while IFS='|' read -r name switch project test stage; do
-        [[ -n $name && $name != banned ]] || continue
-        for one in ${test//,/ }; do
+    while IFS='|' read -r name path key judge switch project write checks also stage; do
+        [[ -n $(git ls-files -- ":(glob)$path") ]] || { echo "$name: nothing at $path" >&2; status=1; }
+        [[ $also == - || -n $(git ls-files -- "$also") ]] || { echo "$name: nothing at $also" >&2; status=1; }
+        if [[ $switch == MAJIK_* ]]; then
+            git grep -q "$switch" -- '*.cs' || { echo "$name: no switch $switch" >&2; status=1; }
+        fi
+        [[ $project != - ]] || continue
+        for one in ${write//,/ } ${checks//,/ }; do
+            [[ $one != - ]] || continue
             file=$(git grep -lE "class ${one%%.*}\b" -- "$project" | head -1)
-            [[ -n $file ]] && grep -q " ${one#*.}" "$file" || { echo "$name: no test $one in $project" >&2; status=1; }
+            [[ -n $file ]] && { [[ $one != *.* ]] || grep -q " ${one#*.}" "$file"; } ||
+                { echo "$name: no test $one in $project" >&2; status=1; }
         done
-        git grep -q "$switch" -- "$project" || { echo "$name: no switch $switch" >&2; status=1; }
-        [[ -n $(git ls-files -- "$stage") ]] || { echo "$name: nothing at $stage" >&2; status=1; }
-    done <<<"$GENERATORS"
+    done < <(table_rows)
     exit $status
 )
 # Every required check names the workflow file that reports it, and that file has
@@ -62,21 +76,34 @@ required_checks_exist() (
     done
 )
 check "every required check names a workflow file that has its job" required_checks_exist
-check "every generated table is one the script knows" tables_known
+check "every generated table and switch is in the list" unlisted "$repo"
+check "the list, .gitattributes and the row merge agree" python3_or_python "$repo/scripts/merge-rows.py" --self-test
 check "every generator names tests, a switch and files that exist" generators_exist
 
 # ---- stand-ins ----------------------------------------------------------------
 
 cat >"$T/bin/dotnet" <<'EOF'
 #!/usr/bin/env bash
-# FAKE_DOTNET: fail | nomatch | (writes the record, as the generator test would)
+# FAKE_DOTNET: fail | nomatch | checkfail (the run with no switch fails) | (a
+# generator writes what $FAKE_GH/drift/<switch>/ holds, as the real test would,
+# and a run with no switch fails until the tree holds it, as the guard would)
 [[ $1 == test ]] || exit 0
-echo "$*" >>"$FAKE_GH/dotnet-calls"
+switches=$(compgen -e | grep '^MAJIK_UPDATE_' | sort | tr '\n' ' ')
+echo "${switches:-check }$*" >>"$FAKE_GH/dotnet-calls"
 case ${FAKE_DOTNET:-} in
-    fail) echo "Failed!  - Failed:     1, Passed:     0"; exit 1 ;;
+    fail) echo "  Failed A.GeneratorTests.Writes [1 ms]"; echo "Failed!  - Failed:     1, Passed:     0"; exit 1 ;;
     nomatch) echo "No test matches the given testcase filter"; exit 0 ;;
+    checkfail) [[ -n $switches ]] || { echo "  Failed A.ThreeSeatTableTests.TheUnprovedCount_OnlyFalls [1 ms]"; echo "Failed!  - Failed:     1, Passed:     3"; exit 1; } ;;
 esac
-[[ ${MAJIK_UPDATE_CARD_RECORDS:-} != 1 ]] || printf 'line\t1\tregenerated\r\n' >Majik.Core/CardData/Records/a-card.tsv
+if [[ -z $switches && -d $FAKE_GH/drift ]]; then
+    while IFS= read -r file; do
+        diff -q --strip-trailing-cr "$FAKE_GH/drift/$file" "${file#*/}" >/dev/null 2>&1 ||
+            { echo "  Failed A.ZoneFunnelScanTests.IsStale [1 ms]"; echo "Failed!  - Failed:     1, Passed:     3"; exit 1; }
+    done < <(cd "$FAKE_GH/drift" && find . -type f | sed 's|^\./||')
+fi
+for switch in $switches; do
+    [[ ! -d $FAKE_GH/drift/$switch ]] || cp -r "$FAKE_GH/drift/$switch/." .
+done
 echo "Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1"
 EOF
 
@@ -110,7 +137,13 @@ mkdir -p tools scripts Majik.Core/CardData/Records Majik.TestSupport
 cp "$here/pr-refresh.sh" tools/
 # The real list may be empty: the copy under test gets a sample entry.
 sed -i '/^FLAKY_TESTS=($/a SampleTests.FailsNowAndThen' tools/pr-refresh.sh
-cp "$here/../scripts/merge-rows.py" scripts/
+cp "$here/../scripts/merge-rows.py" "$here/../scripts/generated-tables.tsv" scripts/
+# The baseline script builds the solution: here it only says it was called.
+printf 'import os\nopen(os.path.join(os.environ["FAKE_GH"], "banned-calls"), "a").write("update\\n")\n' >scripts/banned-api-baseline.py
+mkdir -p Majik.Core.Tests/Zones Majik.Core.Tests/Multiplayer Majik.Core.Api.Tests/DeckCoverage
+printf '# kind\tfile\tcount\nadd\tA.cs\t2\nadd\tB.cs\t1\n' >Majik.Core.Tests/Zones/zone-funnel-sites.tsv
+printf 'deck\tlist\tcard\tcopies\tstatus\tdetail\nBurn\tmain\tBolt\t4\tworks\t\n' >Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv
+echo '["Card|1"] = 1,' >Majik.Core.Tests/Multiplayer/UnprovedThreeSeatLines.cs
 printf '#!/usr/bin/env bash\nshift\nexec "$@"\n' >tools/test-slot.sh
 chmod +x tools/*.sh
 printf 'line\t1\tbase\n' >Majik.Core/CardData/Records/a-card.tsv
@@ -144,6 +177,8 @@ branch pr-nomatch 'record theirs-pr'
 branch pr-dry 'record theirs-pr'
 branch pr-auto 'echo y >auto.txt'
 branch pr-broken 'echo z >broken.txt'
+branch pr-docs 'mkdir docs && echo notes >docs/notes.md'
+for name in drift raise worse checkfail current none opt-out; do branch "pr-$name" "echo $name >$name.txt"; done
 
 record from-main
 growth a
@@ -165,14 +200,82 @@ run --branch pr-clean
 check "a clean merge is pushed" line "REFRESHED pr-clean*"
 check "it holds main" merged pr-clean
 
+# drift <switch> <path> <printf text>: what that generator writes from now on
+drift() { mkdir -p "$FAKE_GH/drift/$1/$(dirname "$2")"; printf "$3" >"$FAKE_GH/drift/$1/$2"; }
+no_drift() { rm -rf "$FAKE_GH/drift" "$FAKE_GH/dotnet-calls" "$FAKE_GH/banned-calls"; }
+ZONES=Majik.Core.Tests/Zones/zone-funnel-sites.tsv
+COVERAGE=Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv
+SEATS=Majik.Core.Tests/Multiplayer/UnprovedThreeSeatLines.cs
+listed_switches() { awk -F'\t' '!/^#/ && $4 != "manual" && $5 ~ /^MAJIK_/ {print $5}' scripts/generated-tables.tsv | sort -u; }
+ran_switches() { grep -ohE 'MAJIK_UPDATE_[A-Z_]+' "$FAKE_GH/dotnet-calls" | sort -u; }
+
+no_drift
+drift MAJIK_UPDATE_ZONE_FUNNEL_SITES $ZONES '# kind\tfile\tcount\r\nadd\tA.cs\t1\r\n'
+drift MAJIK_UPDATE_THREE_SEAT_TABLE $SEATS ''
+run --branch pr-drift
+check "a table that drifted with no conflict is regenerated" line "REGENERATED pr-drift*"
+check "and the line says which files" line "*zone-funnel-sites.tsv*"
+check "the stale entry is gone from the pushed table" test "$(file pr-drift $ZONES | grep -c B.cs)" == 0
+check "the pruned listing is pushed too" test -z "$(file pr-drift $SEATS)"
+check "the commit names the files" grep -q "$ZONES" <<<"$(git -C "$T/origin.git" log -1 --format=%B pr-drift)"
+check "every switch in the list was run" test "$(ran_switches)" == "$(listed_switches)"
+check "the banned-API baseline was lowered" test -f "$FAKE_GH/banned-calls"
+check "the guards ran again with no switch" grep -q '^check .*LayerShadowTests' "$FAKE_GH/dotnet-calls"
+
+no_drift
+drift MAJIK_UPDATE_ZONE_FUNNEL_SITES $ZONES '# kind\tfile\tcount\nadd\tA.cs\t3\nadd\tB.cs\t1\n'
+run --branch pr-raise
+check "a count that rose needs an agent" line "NEEDS-AGENT pr-raise *regression*A.cs*diff:*"
+check "the branch is untouched" untouched pr-raise
+check "the diff is there to read" grep -q '+add.A.cs.3' "$(sed -nE 's/.*diff: ([^ );]+).*/\1/p' <<<"$OUT")"
+
+no_drift
+drift MAJIK_UPDATE_DECK_COVERAGE $COVERAGE 'deck\tlist\tcard\tcopies\tstatus\tdetail\nBurn\tmain\tBolt\t4\tcannot be cast\t\n'
+run --branch pr-worse
+check "a card that got worse needs an agent" line "NEEDS-AGENT pr-worse *regression*Bolt*"
+check "the branch is untouched" untouched pr-worse
+
+no_drift
+FAKE_DOTNET=checkfail run --branch pr-checkfail
+check "a guard that fails after regeneration needs an agent" line "NEEDS-AGENT pr-checkfail *TheUnprovedCount_OnlyFalls*"
+check "the branch is untouched" untouched pr-checkfail
+
+no_drift
+run --branch pr-none
+check "nothing drifted: a plain refresh" line "REFRESHED pr-none*"
+check "the guards were asked" grep -q '^check .*LayerShadowTests' "$FAKE_GH/dotnet-calls"
+check "and no generator ran" test -z "$(ran_switches)"
+
+no_drift
+run --branch pr-docs
+check "a branch of documents only is merged" line "REFRESHED pr-docs*"
+check "with nothing built or tested" test ! -f "$FAKE_GH/dotnet-calls" -a ! -f "$FAKE_GH/banned-calls"
+
+no_drift
+run --no-regenerate --branch pr-opt-out
+check "--no-regenerate only merges" line "REFRESHED pr-opt-out*"
+check "and runs no generator" test ! -f "$FAKE_GH/dotnet-calls"
+
+no_drift
+run --branch pr-current
+drift MAJIK_UPDATE_ZONE_FUNNEL_SITES $ZONES '# kind\tfile\tcount\nadd\tA.cs\t1\n'
+run --branch pr-current
+check "an up to date branch is left alone" line "SKIPPED pr-current (up to date with main)"
+run --regenerate --branch pr-current
+check "--regenerate rewrites an up to date branch" line "REGENERATED pr-current*"
+check "in a signed commit" grep -q 'Signed-off-by: Tester' <<<"$(git -C "$T/origin.git" log -1 --format=%B pr-current)"
+
+no_drift
+drift MAJIK_UPDATE_CARD_RECORDS Majik.Core/CardData/Records/a-card.tsv 'line\t1\tregenerated\r\n'
 run --branch pr-generated
 check "a conflict in a generated file is regenerated" line "REGENERATED pr-generated*"
 check "the pushed record is the regenerated one, with LF" \
     test "$(file pr-generated Majik.Core/CardData/Records/a-card.tsv | od -c)" == "$(printf 'line\t1\tregenerated\n' | od -c)"
-check "only the generator test ran" grep -q 'CardRecordGuardTests.EveryCardWithADefinition' "$FAKE_GH/dotnet-calls"
+check "the record generator ran" grep -q 'CardRecordGuardTests.EveryCardWithADefinition' "$FAKE_GH/dotnet-calls"
 check "the merge commit is signed off" grep -q 'Signed-off-by: Tester' <<<"$(git -C "$T/origin.git" log -1 --format=%B pr-generated)"
 check "it holds main" merged pr-generated
 
+no_drift
 run --branch pr-rows
 check "rows of a hand-kept table are merged by row" line "REGENERATED pr-rows*"
 check "both rows are there" test "$(file pr-rows Majik.TestSupport/ratchet-growth.tsv | grep -c '^r')" == 2
@@ -195,6 +298,7 @@ run --dry-run --branch pr-dry
 check "a dry run says what it would do" line "REGENERATED pr-dry (dry run*"
 check "and pushes nothing" untouched pr-dry
 
+no_drift
 run --branch main
 check "main is never pushed to" line "SKIPPED main *"
 
@@ -267,6 +371,19 @@ check "nothing is called" not_called
 pr OPEN pr-auto MERGEABLE - false dequeued
 run 7
 check "nor is a removal reason the script does not know" not_called
+
+# Up to date with main, and CI failed only on generated tables: regenerate.
+no_drift
+pr OPEN pr-current MERGEABLE - false -
+failed_run Majik.Core.Tests.Zones.ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel
+drift MAJIK_UPDATE_ZONE_FUNNEL_SITES $ZONES '# kind\tfile\tcount\n'
+run 7
+check "a failure on a generated table alone is regenerated" line "REGENERATED 7*"
+pr OPEN pr-current MERGEABLE - false -
+failed_run Majik.Core.Tests.Zones.ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel
+run 7
+check "and needs an agent when regenerating changes nothing" line "NEEDS-AGENT 7 failed:*ZoneFunnelScanTests*"
+no_drift
 
 pr OPEN pr-source CONFLICTING - true -
 run 7
@@ -376,6 +493,17 @@ run --check-only 7
 check "a merged pull request is said to be merged" line "MERGED 7"
 check "--check-only never moved the branch" untouched pr-broken
 check "and called nothing" not_called
+
+# ---- a new generated table must be listed (#5085) --------------------------------
+
+new_tree=$T/new-table
+git init -q "$new_tree" && printf 'a\n' >"$new_tree/new-inventory.tsv" && git -C "$new_tree" add -A
+found=$(unlisted "$new_tree"); code=$?
+check "a new table that is not listed fails" test "$code" == 1
+check "and is named" grep -q 'unlisted table new-inventory.tsv' <<<"$found"
+git -C "$new_tree" rm -qf new-inventory.tsv
+echo 'var x = "MAJIK_UPDATE_NEW_TABLE";' >"$new_tree/A.cs" && git -C "$new_tree" add -A
+check "so does a new switch" grep -q 'unlisted switch MAJIK_UPDATE_NEW_TABLE' <<<"$(unlisted "$new_tree")"
 
 check "main was never pushed to" test "$(tip main)" == "$main_before"
 

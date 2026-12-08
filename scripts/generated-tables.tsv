@@ -1,0 +1,44 @@
+# The generated tables, listed once (#5085). Read by tools/pr-refresh.sh, scripts/merge-rows.py
+# (which files merge by row; .gitattributes names the same ones) and the guard tests' failure
+# messages (Majik.TestSupport/GeneratedTables.cs). A new table or MAJIK_UPDATE_* switch goes here,
+# or tools/pr-refresh.tests.sh fails in CI. Tab separated:
+#
+# name     the generator; rows with one name are written by one run
+# path     the file, as a glob from the repository root
+# key      how many leading columns name a row (0: the whole line), for the row merge
+# judge    what a regeneration may not do: "count" no count above the merge's; "total" a count
+#          table whose own generator refuses a rise; "N=a,b" column N may not turn into a or b;
+#          "N!a,b" column N may not turn into anything but a or b; "manual" never run by
+#          pr-refresh; "-" the check tests judge it
+# switch   the variable (or script) that writes it; "-" kept by hand: checked, never written
+# project  the test project of write and check
+# write    the tests that write, comma separated
+# check    the test classes that must pass afterwards, comma separated
+# also     a hand-kept file the generator removes stale entries from
+# stage    1 when it is written and built first (Majik.Core embeds it), else 2
+#
+# name	path	key	judge	switch	project	write	check	also	stage
+banned	*/BannedApiBaseline.tsv	2	total	scripts/banned-api-baseline.py	-	-	-	-	1
+records	Majik.Core/CardData/Records/*.tsv	2	3=-	MAJIK_UPDATE_CARD_RECORDS	Majik.Core.Api.Tests	CardRecordGuardTests.EveryCardWithADefinition_HasItsRecord_AndTheRecordIsCurrent	CardRecordGuardTests	-	1
+overloads	Majik.Core/CardData/uncalled-overload-losses.tsv	0	-	MAJIK_UPDATE_UNCALLED_OVERLOADS	Majik.Core.Tests	UncalledOverloadGuardTests.NoCardGetsLess,UncalledOverloadGuardTests.NoFactoryGains	UncalledOverloadGuardTests	-	1
+overloads	Majik.Core.Tests/CardData/uncalled-overload-factories.txt	0	-	MAJIK_UPDATE_UNCALLED_OVERLOADS	Majik.Core.Tests	-	-	-	1
+seats	Majik.Core/CardData/three-seat-proofs.tsv	3	4=-	MAJIK_UPDATE_THREE_SEAT_TABLE	Majik.Core.Tests	ThreeSeatTableTests.TheTable_IsCurrent	ThreeSeatTableTests	Majik.Core.Tests/Multiplayer/UnprovedThreeSeatLines.cs	1
+zones	Majik.Core.Tests/Zones/zone-funnel-sites.tsv	2	count	MAJIK_UPDATE_ZONE_FUNNEL_SITES	Majik.Core.Tests	ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel	ZoneFunnelScanTests	-	2
+damage	Majik.Core.Tests/Effects/damage-funnel-sites.tsv	2	count	MAJIK_UPDATE_DAMAGE_FUNNEL_SITES	Majik.Core.Tests	DamageFunnelScanTests.NoNewSiteDealsDamageAroundTheFunnel	DamageFunnelScanTests	-	2
+targets	Majik.Core.Tests/Targeting/target-pool-sites.tsv	2	count	MAJIK_UPDATE_TARGET_POOL_SITES	Majik.Core.Tests	TargetSpecInFactoriesGuardTests.NoNewHandWrittenTargetPool	TargetSpecInFactoriesGuardTests	-	2
+wallclock	Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv	2	count	MAJIK_UPDATE_WALL_CLOCK_SITES	Majik.Core.Tests	WallClockInTestsGuardTests.NoNewSiteWaitsOnTheWallClock	WallClockInTestsGuardTests	-	2
+costs	Majik.Core.Tests/CardData/CostModifierInventory.tsv	1	-	MAJIK_UPDATE_COST_INVENTORY	Majik.Core.Tests	CostModifierInventoryTests.Inventory_IsCurrent	CostModifierInventoryTests	-	2
+refusals	Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv	1	-	MAJIK_UPDATE_SWEEP_REFUSALS	Majik.Core.Tests	TemplateRefusalGuardTests.EveryCardWhoseBindingARefusalChanges_IsListed	TemplateRefusalGuardTests	-	2
+coverage	Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv	3	5!works	MAJIK_UPDATE_DECK_COVERAGE	Majik.Core.Api.Tests	BuiltInDeckCoverageTests.EveryBuiltInDeckCard_InARealGame	BuiltInDeckCoverageTests	-	2
+coverage	Majik.Core.Api.Tests/DeckCoverage/card-lines.tsv	2	4!present,judged by the cast	MAJIK_UPDATE_DECK_COVERAGE	Majik.Core.Api.Tests	-	-	-	2
+validation	Majik.Core.Api.Tests/DeckValidation/*-validation.tsv	2	3=-	MAJIK_UPDATE_DECK_VALIDATION	Majik.Core.Api.Tests	DeckValidationTableTests.TheDecksValidationTable_IsCurrent	DeckValidationTableTests	Majik.Core.Api.Tests/DeckValidation/UnprovedLines.cs	2
+enters	Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv	1	2=differs,no-effect,unmeasured	MAJIK_UPDATE_ENTERS_INVENTORY	Majik.Core.Api.Tests	EntersTriggerLookBackInventoryTests.EveryEntersAbility	EntersTriggerLookBackInventoryTests	-	2
+handchoice	Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv	1	2=unmeasured	MAJIK_UPDATE_HAND_CHOICE_INVENTORY	Majik.Core.Api.Tests	HandChoiceInventoryTests.EveryYouChooseACard	HandChoiceInventoryTests	-	2
+sweepers	Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv	1	2=none	MAJIK_UPDATE_SWEEPER_INVENTORY	Majik.Core.Api.Tests	SweeperInventoryInAGameTests.EveryUnqualifiedSweeper	SweeperInventoryInAGameTests	-	2
+maytriggers	Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv	1	2=not-asked,unmeasured	MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY	Majik.Core.Api.Tests	TriggeredMayInventoryTests.EveryTriggeredYouMay	TriggeredMayInventoryTests	-	2
+funnels	*/BannedApiFunnels.tsv	2	-	-	-	-	-	-	2
+sourcezones	Majik.Core.Tests/Abilities/source-zone-checks.tsv	1	-	-	Majik.Core.Tests	-	EntersEffectSourceGuardTests	-	2
+notcastable	Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt	0	-	-	Majik.Core.Tests	-	PartialTemplateBindsTests	-	2
+growth	Majik.TestSupport/ratchet-growth.tsv	2	-	-	-	-	-	-	2
+layershadow	Majik.TestSupport/layer-shadow-differences.tsv	2	-	-	Majik.Core.Api.Tests	-	LayerShadowTests	-	2
+nochange	Majik.Bot.Tests/FullGameGate/NoChangeAllowList.cs	0	manual	MAJIK_UPDATE_NOCHANGE_ALLOWLIST	Majik.Bot.Tests	-	-	-	2

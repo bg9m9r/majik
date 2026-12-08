@@ -26,6 +26,9 @@ public sealed class SpectacleAlternativeCost : IAlternativeCost
 {
     private readonly IReadOnlyList<Player> _opponents;
 
+    /// <summary>The players whose life loss opens this cost.</summary>
+    internal IReadOnlyList<Player> Opponents => _opponents;
+
     public string Description => $"Spectacle {AlternativeManaCost}";
 
     /// <summary>The spectacle cost (e.g. {R} for Skewer the Critics).</summary>

@@ -84,7 +84,7 @@ public sealed class CostModifierInventoryTests
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_COST_INVENTORY") == "1")
             File.WriteAllText(path, text);
         var expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
-        text.Should().Be(expected, "the inventory is generated from the card data; regenerate it with MAJIK_UPDATE_COST_INVENTORY=1");
+        text.Should().Be(expected, $"the inventory is generated from the card data; {GeneratedTables.HowToRegenerate("costs")}");
 
         var unregistered = rows.Where(r => r.Implemented && !r.Registered.StartsWith("yes", StringComparison.Ordinal))
             .Select(r => r.Name).Except(RegisteredOnChoice.Keys).ToList();
