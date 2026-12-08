@@ -1,5 +1,5 @@
 card	line	proved by	text
 Deathcap Marionette	hash	80dba5cf71dde9d5	
 Deathcap Marionette	0	-	{1}{B} Creature — Fungus 1/1
-Deathcap Marionette	1	-	Deathtouch
+Deathcap Marionette	1	family:combat-keyword(deathtouch)	Deathtouch
 Deathcap Marionette	2	-	When this creature enters, you may mill two cards.

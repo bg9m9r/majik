@@ -1,5 +1,5 @@
 card	line	proved by	text
 Phyrexian Tower	hash	b643ac7a00ed7583	
 Phyrexian Tower	0	-	(no mana cost) Legendary Land
-Phyrexian Tower	1	-	{T}: Add {C}.
+Phyrexian Tower	1	family:tap-for-mana(C)	{T}: Add {C}.
 Phyrexian Tower	2	-	{T}, Sacrifice a creature: Add {B}{B}.

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Savage Mansion	hash	fc3f8beb3a0f9b16	
 Savage Mansion	0	-	(no mana cost) Land
-Savage Mansion	1	-	This land enters tapped.
-Savage Mansion	2	-	{T}: Add {R} or {G}.
+Savage Mansion	1	family:enters-tapped(this)	This land enters tapped.
+Savage Mansion	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.
 Savage Mansion	3	-	{4}, {T}: Surveil 1.

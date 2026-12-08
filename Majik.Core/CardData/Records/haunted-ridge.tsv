@@ -2,4 +2,4 @@ card	line	proved by	text
 Haunted Ridge	hash	bc6b1b03aad98019	
 Haunted Ridge	0	-	(no mana cost) Land
 Haunted Ridge	1	-	This land enters tapped unless you control two or more other lands.
-Haunted Ridge	2	-	{T}: Add {B} or {R}.
+Haunted Ridge	2	family:tap-for-mana(B or R)	{T}: Add {B} or {R}.

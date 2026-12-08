@@ -1,5 +1,5 @@
 card	line	proved by	text
 Raugrin Triome	hash	4decfe6da772196d	
 Raugrin Triome	0	-	(no mana cost) Land — Island Mountain Plains
-Raugrin Triome	1	-	This land enters tapped.
+Raugrin Triome	1	family:enters-tapped(this)	This land enters tapped.
 Raugrin Triome	2	-	Cycling {3}

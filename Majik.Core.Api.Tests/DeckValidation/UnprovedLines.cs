@@ -22,7 +22,6 @@ public static class UnprovedLines
 {
     public static readonly IReadOnlyDictionary<string, int> Entries = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["EldraziTron|Ceremonious Rejection|0"] = 4374,
         ["EldraziTron|Urza's Mine|0"] = 4373,
         ["EldraziTron|Urza's Power Plant|0"] = 4373,
         ["EldraziTron|Urza's Tower|0"] = 4373,

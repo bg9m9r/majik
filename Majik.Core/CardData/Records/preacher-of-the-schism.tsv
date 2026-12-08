@@ -1,6 +1,6 @@
 card	line	proved by	text
 Preacher of the Schism	hash	f7c52230787b6b3b	
 Preacher of the Schism	0	-	{2}{B} Creature — Vampire Cleric 2/4
-Preacher of the Schism	1	-	Deathtouch
+Preacher of the Schism	1	family:combat-keyword(deathtouch)	Deathtouch
 Preacher of the Schism	2	-	Whenever this creature attacks the player with the most life or tied for most life, create a 1/1 white Vampire creature token with lifelink.
 Preacher of the Schism	3	-	Whenever this creature attacks while you have the most life or are tied for most life, you draw a card and you lose 1 life.

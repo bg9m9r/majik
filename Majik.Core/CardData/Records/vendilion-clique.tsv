@@ -2,5 +2,5 @@ card	line	proved by	text
 Vendilion Clique	hash	42d6357916870db8	
 Vendilion Clique	0	-	{1}{U}{U} Legendary Creature — Faerie Wizard 3/1
 Vendilion Clique	1	-	Flash
-Vendilion Clique	2	-	Flying
+Vendilion Clique	2	family:combat-keyword(flying)	Flying
 Vendilion Clique	3	-	When Vendilion Clique enters, look at target player's hand. You may choose a nonland card from it. If you do, that player reveals the chosen card, puts it on the bottom of their library, then draws a card.

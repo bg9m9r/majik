@@ -1,5 +1,5 @@
 card	line	proved by	text
 Thalia's Lancers	hash	9954b2a177f90d7a	
 Thalia's Lancers	0	-	{3}{W}{W} Creature — Human Knight 4/4
-Thalia's Lancers	1	-	First strike
+Thalia's Lancers	1	family:combat-keyword(first strike)	First strike
 Thalia's Lancers	2	-	When this creature enters, you may search your library for a legendary card, reveal it, put it into your hand, then shuffle.

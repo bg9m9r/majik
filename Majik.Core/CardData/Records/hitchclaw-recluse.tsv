@@ -1,4 +1,4 @@
 card	line	proved by	text
 Hitchclaw Recluse	hash	f89ad124cb34de4a	
-Hitchclaw Recluse	0	-	{2}{G} Creature — Spider 1/4
-Hitchclaw Recluse	1	-	Reach
+Hitchclaw Recluse	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Spider 1/4
+Hitchclaw Recluse	1	family:combat-keyword(reach)	Reach

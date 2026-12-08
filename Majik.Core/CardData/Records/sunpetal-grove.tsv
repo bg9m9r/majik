@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sunpetal Grove	hash	877dfe08617330da	
-Sunpetal Grove	0	-	(no mana cost) Land
-Sunpetal Grove	1	-	This land enters tapped unless you control a Forest or a Plains.
-Sunpetal Grove	2	-	{T}: Add {G} or {W}.
+Sunpetal Grove	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Sunpetal Grove	1	family:enters-tapped-unless-you-control(Forest or Plains)	This land enters tapped unless you control a Forest or a Plains.
+Sunpetal Grove	2	family:tap-for-mana(G or W)	{T}: Add {G} or {W}.

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Sol Ring	hash	0390a4d36c919548	
 Sol Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
-Sol Ring	1	PoolWideningCardsInAGameTests.SolRing_TapsForTwo_AndPhyrexianWalker_CostsNothing	{T}: Add {C}{C}.
+Sol Ring	1	PoolWideningCardsInAGameTests.SolRing_TapsForTwo_AndPhyrexianWalker_CostsNothing, family:tap-for-mana(CC)	{T}: Add {C}{C}.

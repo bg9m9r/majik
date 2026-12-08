@@ -1,6 +1,6 @@
 card	line	proved by	text
 Dimension X	hash	fa249308a0451259	
 Dimension X	0	-	(no mana cost) Land
-Dimension X	1	-	This land enters tapped.
+Dimension X	1	family:enters-tapped(this)	This land enters tapped.
 Dimension X	2	-	When this land enters, you gain 1 life.
-Dimension X	3	-	{T}: Add {R} or {W}.
+Dimension X	3	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.

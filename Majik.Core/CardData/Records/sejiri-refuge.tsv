@@ -1,6 +1,6 @@
 card	line	proved by	text
 Sejiri Refuge	hash	f42453787d416c4e	
 Sejiri Refuge	0	-	(no mana cost) Land
-Sejiri Refuge	1	-	This land enters tapped.
+Sejiri Refuge	1	family:enters-tapped(this)	This land enters tapped.
 Sejiri Refuge	2	-	When this land enters, you gain 1 life.
-Sejiri Refuge	3	-	{T}: Add {W} or {U}.
+Sejiri Refuge	3	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

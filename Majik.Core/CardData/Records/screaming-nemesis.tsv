@@ -1,5 +1,5 @@
 card	line	proved by	text
 Screaming Nemesis	hash	0828a48f26c97f3a	
 Screaming Nemesis	0	-	{2}{R} Creature — Spirit 3/3
-Screaming Nemesis	1	-	Haste
+Screaming Nemesis	1	family:combat-keyword(haste)	Haste
 Screaming Nemesis	2	-	Whenever this creature is dealt damage, it deals that much damage to any other target. If a player is dealt damage this way, they can't gain life for the rest of the game.

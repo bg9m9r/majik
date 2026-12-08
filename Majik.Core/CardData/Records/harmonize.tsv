@@ -1,4 +1,4 @@
 card	line	proved by	text
 Harmonize	hash	2fa2b633188c0b3e	
-Harmonize	0	-	{2}{G}{G} Sorcery
-Harmonize	1	-	Draw three cards.
+Harmonize	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Sorcery
+Harmonize	1	family:draw-cards(3)	Draw three cards.

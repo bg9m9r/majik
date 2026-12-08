@@ -1,6 +1,6 @@
 card	line	proved by	text
 Mutant Town	hash	991b6a767f8b1038	
 Mutant Town	0	-	(no mana cost) Land
-Mutant Town	1	-	This land enters tapped.
+Mutant Town	1	family:enters-tapped(this)	This land enters tapped.
 Mutant Town	2	-	When this land enters, you gain 1 life.
-Mutant Town	3	-	{T}: Add {G} or {U}.
+Mutant Town	3	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.

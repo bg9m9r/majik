@@ -1,5 +1,5 @@
 card	line	proved by	text
 Faerie Macabre	hash	815e03b9da29c34e	
 Faerie Macabre	0	-	{1}{B}{B} Creature — Faerie Rogue 2/2
-Faerie Macabre	1	-	Flying
+Faerie Macabre	1	family:combat-keyword(flying)	Flying
 Faerie Macabre	2	-	Discard this card: Exile up to two target cards from graveyards.

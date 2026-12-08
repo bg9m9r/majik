@@ -1,4 +1,4 @@
 card	line	proved by	text
 Archangel	hash	ef1bb3b6800a0e80	
-Archangel	0	-	{5}{W}{W} Creature — Angel 5/5
-Archangel	1	-	Flying, vigilance
+Archangel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{W}{W} Creature — Angel 5/5
+Archangel	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

@@ -535,7 +535,6 @@ non-static card lambda	CardData/Factories/ColossalSkyturtleFactory.cs	4
 non-static card lambda	CardData/Factories/CombatCelebrantFactory.cs	7
 Card.HasType(CardType)	CardData/Factories/CombatResearchFactory.cs	2
 non-static card lambda	CardData/Factories/CombatResearchFactory.cs	5
-non-static card lambda	CardData/Factories/CommandTowerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ConcealedCourtyardFactory.cs	1
 non-static card lambda	CardData/Factories/ConcealedCourtyardFactory.cs	1
 non-static card lambda	CardData/Factories/ConcentrateFactory.cs	1

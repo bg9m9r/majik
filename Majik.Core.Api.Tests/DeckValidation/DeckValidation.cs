@@ -1,5 +1,6 @@
 using System.Reflection;
 using Majik.Bot.Decks;
+using Majik.Bot.Decks.Commander;
 using Majik.Core.Api.Tests.DeckCoverage;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Parsing;
@@ -16,8 +17,10 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// </summary>
 public static class DeckValidation
 {
-    /// <summary>The validated decks (names as in <see cref="BotDeckCatalog"/>).</summary>
-    public static readonly string[] Decks = { "Burn", "Yawg", "EldraziTron" };
+    /// <summary>The validated decks: 60-card lists by their names in
+    /// <see cref="BotDeckCatalog"/>, then the bot's Commander decks
+    /// (<see cref="BotCommanderDeckCatalog"/>, majik.project#124).</summary>
+    public static readonly string[] Decks = { "Burn", "Yawg", "EldraziTron", "AureliaAggro", "TasigurValue" };
 
     /// <summary>The printed lines of cards whose card data has no Oracle text
     /// (783 of the 784 multi-faced cards in the seed, #3537), one entry per line,
@@ -39,9 +42,12 @@ public static class DeckValidation
     /// <summary>The deck's distinct cards: the main deck, then the sideboard's
     /// cards that are not in the main deck, each sorted by name.</summary>
     public static IReadOnlyList<string> Cards(string deck) =>
-        BotDeckCatalog.Get(deck).Distinct().OrderBy(c => c, StringComparer.Ordinal)
-            .Concat(BotDeckCatalog.GetSideboard(deck).Distinct().OrderBy(c => c, StringComparer.Ordinal))
-            .Distinct().ToList();
+        BotCommanderDeckCatalog.All.FirstOrDefault(d => d.Name == deck) is { } commander
+            // A Commander deck has no sideboard (CR 903.5): its commander, then the 99 by name.
+            ? commander.DistinctCards
+            : BotDeckCatalog.Get(deck).Distinct().OrderBy(c => c, StringComparer.Ordinal)
+                .Concat(BotDeckCatalog.GetSideboard(deck).Distinct().OrderBy(c => c, StringComparer.Ordinal))
+                .Distinct().ToList();
 
     /// <summary>A card's printed lines: 0 for its characteristics, then each
     /// Oracle paragraph (a keyword line is one line however many keywords it lists).</summary>
