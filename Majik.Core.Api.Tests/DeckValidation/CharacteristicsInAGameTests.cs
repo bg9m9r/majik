@@ -182,7 +182,11 @@ public sealed class CharacteristicsInAGameTests
             var counters = card is Permanent perm
                 ? perm.Counters.Count(CounterType.PlusOnePlusOne) - perm.Counters.Count(CounterType.MinusOneMinusOne)
                 : 0;
-            Matches(Snapshot(t, card), printed, stackX: null, where: "on the battlefield", counters: counters);
+            // CR 111.10j, 613.4b: a card whose own enters ability put a Cursed Role on it
+            // (Cursed Courtier) has base power and toughness 1/1 from then on.
+            var cursed = card is Permanent host && host.Attachments.Any(a => a.IsToken && a.Name == Majik.Core.Tokens.PredefinedToken.CursedRole.TokenName);
+            Matches(Snapshot(t, card), printed, stackX: null, where: "on the battlefield", counters: counters,
+                setBase: cursed ? (1, 1) : null);
         }
         else
         {
@@ -483,7 +487,8 @@ public sealed class CharacteristicsInAGameTests
 
     // ── printed vs observed ─────────────────────────────────────────────
 
-    private static void Matches(CardSnapshotDto snap, Printed printed, int? stackX, string where, int counters = 0)
+    private static void Matches(CardSnapshotDto snap, Printed printed, int? stackX, string where, int counters = 0,
+        (int Power, int Toughness)? setBase = null)
     {
         var because = $"{printed.Name} {where} shows its printed characteristics (CR 109.3)";
         snap.Name.Should().Be(printed.Name, because);
@@ -504,8 +509,8 @@ public sealed class CharacteristicsInAGameTests
         }
         else if (where != "on the stack" || !printed.Types.Contains("Creature"))
         {
-            snap.Power.Should().Be(printed.Power + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
-            snap.Toughness.Should().Be(printed.Toughness + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
+            snap.Power.Should().Be((setBase?.Power ?? printed.Power) + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
+            snap.Toughness.Should().Be((setBase?.Toughness ?? printed.Toughness) + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
         }
         snap.Loyalty.Should().Be(printed.Loyalty, because);
     }

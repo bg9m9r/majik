@@ -1,0 +1,22 @@
+{
+  "name": "Blood Servitor",
+  "manaCost": "{3}",
+  "types": ["Creature", "Artifact"],
+  "subtypes": ["Construct"],
+  "power": 2,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Blood"
+        }
+      ]
+    }
+  ]
+}

@@ -55,7 +55,9 @@ public static class CardPlayability
         }
         // #4884 — the last rule: a card is refused until every printed line is
         // proved in a real game.
-        if (CardImplementation.NotProvedInItsGame(card)?.Refusal is { } notProved) return new(false, notProved.Reason, notProved.Summary);
+        // #4817 — and, in a game of three or more seats, until its lines that
+        // name opponents are proved at three seats.
+        if (CardImplementation.NotProvedRefusalInItsGame(card) is { } notProved) return new(false, notProved.Reason, notProved.Summary);
         return new(true, null);
     }
 
@@ -68,7 +70,17 @@ public static class CardPlayability
     /// </summary>
     public static IReadOnlyList<(string Name, string Reason)> NotPlayableIn(
         IEnumerable<string> cardNames, ICardRepository repo) =>
-        Judge(cardNames, repo)
+        NotPlayableIn(cardNames, repo, seats: 2);
+
+    /// <summary>
+    /// <see cref="NotPlayableIn(IEnumerable{string}, ICardRepository)"/> for a
+    /// game of <paramref name="seats"/> seats: at three or more, a card with a
+    /// line that names opponents and has no three-seat proof is refused too
+    /// (#4817, <see cref="ThreeSeatProofs"/>).
+    /// </summary>
+    public static IReadOnlyList<(string Name, string Reason)> NotPlayableIn(
+        IEnumerable<string> cardNames, ICardRepository repo, int seats) =>
+        Judge(cardNames, repo, seats)
             .Select(r => (Name: r.CardName ?? r.Asked, r.Reason))
             .DistinctBy(r => r.Name, StringComparer.Ordinal)
             .OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
@@ -82,7 +94,12 @@ public static class CardPlayability
     /// names it holds.
     /// </summary>
     public static IReadOnlyList<Refused> RefusedIn(IEnumerable<string> cardNames, ICardRepository repo) =>
-        Judge(cardNames, repo)
+        RefusedIn(cardNames, repo, seats: 2);
+
+    /// <summary><see cref="RefusedIn(IEnumerable{string}, ICardRepository)"/>
+    /// for a game of <paramref name="seats"/> seats (#4817).</summary>
+    public static IReadOnlyList<Refused> RefusedIn(IEnumerable<string> cardNames, ICardRepository repo, int seats) =>
+        Judge(cardNames, repo, seats)
             .Select(r => new Refused(r.Asked, r.Reason, r.Summary))
             .OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
 
@@ -90,10 +107,11 @@ public static class CardPlayability
     // refuse, with the name of the card it built (null when the name is not
     // in the card data).
     private static List<(string Asked, string? CardName, string Reason, string Summary)> Judge(
-        IEnumerable<string> cardNames, ICardRepository repo)
+        IEnumerable<string> cardNames, ICardRepository repo, int seats)
     {
         ArgumentNullException.ThrowIfNull(cardNames);
         ArgumentNullException.ThrowIfNull(repo);
+        ArgumentOutOfRangeException.ThrowIfLessThan(seats, 2);
         var result = new List<(string Asked, string? CardName, string Reason, string Summary)>();
         var asked = new List<(string Name, ICard Shell)>();
         foreach (var name in cardNames.Distinct(StringComparer.Ordinal))
@@ -108,8 +126,12 @@ public static class CardPlayability
         }
         // The cards as a game builds them: a game not begun holds one card
         // for each shell in its library, in deck order (GameBuilder.AddDeck).
+        // The game has the number of seats asked about: a rule that depends on
+        // it (#4817) is the game's own, asked of the card like the others.
+        var table = new List<SeatSetup> { new("deck check", asked.Select(a => a.Shell).ToList()) };
+        for (var seat = 1; seat < seats; seat++) table.Add(new SeatSetup($"opponent {seat}", Array.Empty<ICard>()));
         using var facade = GameFacade.Create(new GameSetup(
-            [new SeatSetup("deck check", asked.Select(a => a.Shell).ToList()), new SeatSetup("opponent", Array.Empty<ICard>())],
+            table,
             // A player's game: a card that is not proved is refused (#4884).
             repo, new GameOptions { UnprovedCardsArePlayable = false }));
         var built = facade.Seats[0].Zones.GetZone(ZoneType.Library).GetCards().ToList();

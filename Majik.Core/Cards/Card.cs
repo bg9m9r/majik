@@ -571,6 +571,8 @@ public partial class Card : ICard
                     var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
                     Remember(departed, previousZone, value, gone, cast, choices);
                 }
+                // A new object's first zone (a token): it may have been created attached.
+                else (this as Permanent)?.NameAgainOnItsHost();
             }
             // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
             // new object with no damage marked on it, including a card set up

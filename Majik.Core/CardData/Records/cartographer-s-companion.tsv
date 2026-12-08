@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cartographer's Companion	hash	10d97ea7592bda8f	
+Cartographer's Companion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Gnome 2/1
+Cartographer's Companion	1	family:map(you;1;this enters)	When this creature enters, create a Map token.

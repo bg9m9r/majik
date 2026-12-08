@@ -1,0 +1,4 @@
+card	line	proved by	text
+Powerstone Engineer	hash	3621fb8f69cb9caa	
+Powerstone Engineer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Artificer 2/1
+Powerstone Engineer	1	family:powerstone(you;1;tapped;this dies)	When this creature dies, create a tapped Powerstone token.

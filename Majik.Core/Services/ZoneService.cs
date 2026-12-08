@@ -557,7 +557,8 @@ public class ZoneService
     /// <paramref name="entersTapped"/> is "create a tapped token": the status
     /// it enters with (CR 110.5b), not a tap.
     /// </summary>
-    public void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneType from = ZoneType.None, bool entersTapped = false)
+    public void PutNewObjectOntoBattlefield(
+        Card obj, Player controller, ZoneType from = ZoneType.None, bool entersTapped = false, int plusOneCounters = 0)
     {
         ArgumentNullException.ThrowIfNull(obj);
         ArgumentNullException.ThrowIfNull(controller);
@@ -565,7 +566,12 @@ public class ZoneService
         // has left the game, and no object is put onto the battlefield there.
         if (controller.HasLost) return;
         obj.StartAsNewObjectIn(from);
-        var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with { EntersTapped = entersTapped };
+        // CR 122.6 — "create a token with N +1/+1 counters on it": the counters it enters with.
+        var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with
+        {
+            EntersTapped = entersTapped,
+            PlusOneCountersOnEnter = Math.Max(0, plusOneCounters),
+        };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -584,15 +590,20 @@ public class ZoneService
     /// direct move (<see cref="CommitDirectMove"/>) and anywhere else a plain
     /// placement.
     /// </summary>
-    public static void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneService? zones, ZoneType from = ZoneType.None, bool entersTapped = false)
+    public static void PutNewObjectOntoBattlefield(
+        Card obj, Player controller, ZoneService? zones, ZoneType from = ZoneType.None, bool entersTapped = false,
+        int plusOneCounters = 0)
     {
         ArgumentNullException.ThrowIfNull(obj);
         ArgumentNullException.ThrowIfNull(controller);
+        // CR 122.6 — counters it enters with are part of the move, which only the zone service makes.
+        if (plusOneCounters > 0) zones ??= ZoneServiceRegistry.Get(controller);
         if (zones != null)
         {
-            zones.PutNewObjectOntoBattlefield(obj, controller, from, entersTapped);
+            zones.PutNewObjectOntoBattlefield(obj, controller, from, entersTapped, plusOneCounters);
             return;
         }
+        if (plusOneCounters > 0) throw new InvalidOperationException("An object enters with counters only in a game.");
         if (controller.HasLost) return; // CR 800.4b
         obj.StartAsNewObjectIn(from);
         obj.SetController(controller);

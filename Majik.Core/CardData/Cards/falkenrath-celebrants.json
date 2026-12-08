@@ -1,0 +1,24 @@
+{
+  "name": "Falkenrath Celebrants",
+  "manaCost": "{4}{R}",
+  "types": ["Creature"],
+  "subtypes": ["Vampire"],
+  "power": 4,
+  "toughness": 4,
+  "keywords": ["Menace"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Blood",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

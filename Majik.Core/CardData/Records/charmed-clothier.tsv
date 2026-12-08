@@ -1,0 +1,5 @@
+card	line	proved by	text
+Charmed Clothier	hash	1a617cbf77a6c778	
+Charmed Clothier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Faerie Advisor 3/3
+Charmed Clothier	1	family:combat-keyword(flying)	Flying
+Charmed Clothier	2	family:royal-role(you;1;attached to another target creature you control;this enters)	When this creature enters, create a Royal Role token attached to another target creature you control.

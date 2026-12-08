@@ -30,6 +30,7 @@ public static class UnprovedThreeSeatLines
         ["Liliana's Triumph|1"] = 4043,
         ["Lunar Convocation|1"] = 4788,
         ["Narset, Parter of Veils|1"] = 4789,
+        ["Resolute Survivors|2"] = 5066,
         ["Teferi, Time Raveler|1"] = 4422,
     };
 
@@ -89,6 +90,7 @@ public static class UnprovedThreeSeatLines
         ["Soaring Thought-Thief|3"] = 4790,
         ["Unsettled Mariner|2"] = 5051,
         ["Veil of Summer|1"] = 3947,
+        ["Vizier of the True|2"] = 5066,
         ["Wishclaw Talisman|2"] = 4412,
         ["Zealous Persecution|1"] = 4405,
     };

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Brazen Freebooter	hash	bb821900fddf911f	
+Brazen Freebooter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Human Pirate 3/3
+Brazen Freebooter	1	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.

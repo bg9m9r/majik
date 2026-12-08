@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wily Goblin	hash	b994d2b55e37c29a	
+Wily Goblin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Creature — Goblin Pirate 1/1
+Wily Goblin	1	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.

@@ -640,6 +640,12 @@ public sealed class ContinuousEffectsService
                 PowerToughnessModifier = creature.IsFaceDown ? null : creature.PowerToughnessModifier,
             };
         }
+        else if (permanent.UpBackFace is { IsCreature: true } back)
+        {
+            // CR 712.8e, 111.10i — a front face that is no creature with a
+            // creature back face up (an Incubator token as a Phyrexian).
+            chars = new CreatureCharacteristics { Power = back.Power, Toughness = back.Toughness };
+        }
         else
         {
             chars = new PermanentCharacteristics();

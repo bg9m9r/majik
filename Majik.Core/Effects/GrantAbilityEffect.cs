@@ -172,8 +172,20 @@ public sealed class GrantAbilityEffect : StaticAbilityEffect
             _grantedAbility = _abilityFactory(desired);
             desired.AddAbility(_grantedAbility);
             _grantedTo = desired;
+            // CR 603.2 — a granted triggered ability triggers like any other: the
+            // bearer changes no zone as it gains it, so the trigger manager's
+            // binding by zone never sees it (#4942; the group grant does the same).
+            if (_grantedAbility is ITriggeredAbility triggered
+                && triggered.ActiveZones.Contains(desired.Zone)
+                && ((desired.Controller ?? desired.Owner)?.Game?.Services.Triggers ?? TriggerManagerRegistry.Get()) is { } triggers)
+            {
+                triggers.RegisterTriggeredAbility(triggered);
+                _registeredWith = triggers;
+            }
         }
     }
+
+    private TriggerManager? _registeredWith;
 
     /// <summary>
     /// Revoke any live grant. Idempotent. Called when the source leaves
@@ -185,6 +197,8 @@ public sealed class GrantAbilityEffect : StaticAbilityEffect
     {
         if (_grantedAbility == null || _grantedTo == null) return;
         _grantedTo.RemoveAbility(_grantedAbility);
+        if (_grantedAbility is ITriggeredAbility triggered) _registeredWith?.UnregisterTriggeredAbility(triggered);
+        _registeredWith = null;
         _grantedAbility = null;
         _grantedTo = null;
     }

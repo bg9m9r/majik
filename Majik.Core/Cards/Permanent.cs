@@ -606,12 +606,7 @@ public class Permanent : Card
         {
             // CR 303.4a — a resolving Aura keeps its target.
             if (was is not null) Unlink(was, keepsHost: State.AttachedTo is not null);
-            // CR 303.4a — what it enchants names the Aura as the permanent it is now.
-            if (State.AttachedTo is { } enchanted)
-            {
-                enchanted.State.ForgetAttachment(this);
-                enchanted.State.AttachmentList.Add(TrackedObject.Of(this)!);
-            }
+            NameAgainOnItsHost();
             // CR 716.2a — a Class enters as a level-1 Class.
             if (to == ZoneType.Battlefield) ClassState?.ResetToLevelOne();
             return null;
@@ -634,6 +629,16 @@ public class Permanent : Card
         // was attacking or blocking (CombatState, by ObjectRef), and this is no
         // longer that object (CR 400.7).
         return gone;
+    }
+
+    /// <summary>CR 303.4a, 303.4f — what it is attached to as it enters (a
+    /// resolving Aura, a token created attached) names it as the object it is
+    /// now.</summary>
+    internal void NameAgainOnItsHost()
+    {
+        if (State.AttachedTo is not { } host) return;
+        host.State.ForgetAttachment(this);
+        host.State.AttachmentList.Add(TrackedObject.Of(this)!);
     }
 
     // An object that ended is no longer on the list of what it was attached to;

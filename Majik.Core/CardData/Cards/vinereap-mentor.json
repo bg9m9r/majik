@@ -1,0 +1,34 @@
+{
+  "name": "Vinereap Mentor",
+  "manaCost": "{B}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Squirrel", "Druid"],
+  "power": 3,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Food"
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Food"
+        }
+      ]
+    }
+  ]
+}

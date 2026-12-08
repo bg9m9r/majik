@@ -1,0 +1,5 @@
+card	line	proved by	text
+Cunning Maneuver	hash	14e78ceb5affc076	
+Cunning Maneuver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
+Cunning Maneuver	1	family:target-creature-gets(+3/+1)	Target creature gets +3/+1 until end of turn.
+Cunning Maneuver	2	family:clue(you;1)	Create a Clue token.

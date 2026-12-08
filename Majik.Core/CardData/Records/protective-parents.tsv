@@ -1,0 +1,4 @@
+card	line	proved by	text
+Protective Parents	hash	b78dc5d4c647563c	
+Protective Parents	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Peasant 3/2
+Protective Parents	1	family:young-hero-role(you;1;attached to up to one target creature you control;this dies)	When this creature dies, create a Young Hero Role token attached to up to one target creature you control.

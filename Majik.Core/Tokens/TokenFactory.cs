@@ -236,15 +236,24 @@ public static class TokenFactory
     /// nothing. It is one <see cref="TokenCreationIntent"/> on the controller's
     /// replacement bus, so token doublers apply (CR 111.1, 614.1a).
     /// </summary>
+    /// <param name="plusOneCounters">The +1/+1 counters each enters with
+    /// (CR 701.53a: incubate N creates an Incubator with N of them).</param>
+    /// <param name="attachedTo">The creature a Role token is created attached
+    /// to (CR 111.10j-r). A Role is not created attached to nothing, or to an
+    /// object it can't enchant (CR 303.4i).</param>
     public static IReadOnlyList<Permanent> CreatePredefined(
-        PredefinedToken token, Player controller, int count = 1, ZoneService? zones = null, bool entersTapped = false)
+        PredefinedToken token, Player controller, int count = 1, ZoneService? zones = null, bool entersTapped = false,
+        int plusOneCounters = 0, Permanent? attachedTo = null)
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(controller);
         if (count <= 0) return Array.Empty<Permanent>();
+        if (token.IsAura && (attachedTo is null || !CanBeEnchanted(attachedTo))) return Array.Empty<Permanent>();
 
         var intent = new TokenCreationIntent(
-            controller, new TokenSpec(token.Name, 0, 0, new[] { token.Subtype }, Colors: Array.Empty<ManaColor>()), count);
+            controller,
+            new TokenSpec(token.TokenName, token.Size?.Power ?? 0, token.Size?.Toughness ?? 0, token.Subtypes, Colors: token.Colors),
+            count);
         if (controller.Replacements is { } bus)
         {
             if (bus.Apply(intent) is not { } replaced) return Array.Empty<Permanent>();
@@ -254,27 +263,184 @@ public static class TokenFactory
         var made = new List<Permanent>();
         for (var i = 0; i < intent.Count; i++)
         {
-            made.Add(MintPredefined(token, intent.Controller, zones, entersTapped));
+            if (token.IsAura)
+            {
+                if (MintRole(token, intent.Controller, attachedTo!, zones) is { } role) made.Add(role);
+            }
+            else made.Add(MintPredefined(token, intent.Controller, zones, entersTapped, plusOneCounters));
         }
         return made;
     }
 
-    private static Permanent MintPredefined(
-        PredefinedToken token, Player controller, ZoneService? zones, bool entersTapped)
+    // ── Role tokens (CR 111.10j-r, 303.7) ───────────────────────────────
+
+    /// <summary>Enchant creature: a creature on the battlefield.</summary>
+    private static bool CanBeEnchanted(Permanent host) =>
+        host.Zone == ZoneType.Battlefield && host.IsEffectivelyCreature();
+
+    private static Permanent? MintRole(PredefinedToken role, Player controller, Permanent host, ZoneService? zones)
     {
-        var subtypes = new[] { token.Subtype };
+        var aura = new Enchantment(role.TokenName, manaCost: "", subtypes: role.Subtypes)
+        {
+            Owner = controller,
+            Controller = controller,
+            IsToken = true,
+        };
+        aura.SetTokenColors(role.Colors);
+        // CR 303.4i, 702.16c — attached to a creature with protection from it, the token is not created.
+        if (Majik.Core.Rules.Protection.IsProtectedFrom(host, aura)) return null;
+
+        if (role == PredefinedToken.WickedRole) aura.AddAbility(WickedDrain(aura, controller));
+        // CR 611.3a — its static abilities work while it is on the battlefield.
+        if (controller.Game?.Services.Effects is { } effects)
+        {
+            foreach (var build in RoleStatics(role, aura))
+            {
+                aura.AddBattlefieldRegistration(() =>
+                {
+                    var effect = build();
+                    effects.Register(effect);
+                    return () => effects.Unregister(effect);
+                });
+            }
+        }
+
+        // CR 303.4f, 701.3 — it enters attached to that creature.
+        aura.AttachTo(host);
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
+        return aura;
+    }
+
+    /// <summary>The Role's "Enchanted creature …" abilities, as the continuous
+    /// effects they are (CR 613.4b, 613.4c, 613.1f).</summary>
+    private static IEnumerable<Func<ContinuousEffect>> RoleStatics(PredefinedToken role, Permanent aura)
+    {
+        if (role == PredefinedToken.CursedRole)
+        {
+            yield return () => new AuraSetBasePTEffect(aura, 1, 1);
+            yield break;
+        }
+        if (role == PredefinedToken.YoungHeroRole)
+        {
+            yield return () => Grants(aura, YoungHeroGrowth);
+            yield break;
+        }
+        if (role == PredefinedToken.VirtuousRole)
+        {
+            yield return () => new AttachedBoostEffect(aura, () => EnchantmentsOfItsController(aura), () => EnchantmentsOfItsController(aura));
+            yield break;
+        }
+
+        yield return () => new AttachedBoostEffect(aura, power: 1, toughness: 1);
+        if (role == PredefinedToken.MonsterRole)
+            yield return () => Grants(aura, static bearer => new KeywordAbility("Trample", bearer, bearer.Controller ?? bearer.Owner!));
+        else if (role == PredefinedToken.RoyalRole)
+        {
+            // CR 702.21a — ward is the keyword and the triggered ability it stands for.
+            yield return () => Grants(aura, static bearer => new KeywordAbility("Ward", bearer, bearer.Controller ?? bearer.Owner!, arg: 1));
+            yield return () => Grants(aura, RoyalWard);
+        }
+        else if (role == PredefinedToken.SorcererRole)
+            yield return () => Grants(aura, SorcererScry);
+    }
+
+    private static GrantAbilityEffect Grants(Permanent aura, Func<Permanent, IAbility> ability) =>
+        new(source: aura, targetSelector: () => aura.AttachedTo, abilityFactory: ability);
+
+    /// <summary>"for each enchantment you control": the Role's controller's.</summary>
+    private static int EnchantmentsOfItsController(Permanent aura) =>
+        aura.Controller?.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Count(p => CurrentTypes.HasType(p, CardType.Enchantment)) ?? 0;
+
+    /// <summary>"ward {1}" (CR 702.21a).</summary>
+    private static IAbility RoyalWard(Permanent bearer) =>
+        Majik.Core.Keywords.WardTriggerWiring.Build(
+            new Majik.Core.Keywords.WardEffect(bearer, ManaCost.Parse("{1}")), bearer.Controller ?? bearer.Owner!);
+
+    /// <summary>"Whenever this creature attacks, scry 1."</summary>
+    private static IAbility SorcererScry(Permanent bearer)
+    {
+        var controller = bearer.Controller ?? bearer.Owner!;
+        return new TriggeredAbility(
+            source: bearer,
+            controller: controller,
+            condition: Triggers.OnAttackSelf(bearer),
+            effects: new[] { ScryOne.ToResolveEffect()(bearer, controller, null, -1) },
+            activeZones: new[] { ZoneType.Battlefield });
+    }
+
+    private static readonly Majik.Core.CardData.Definitions.ScrySelfEffectDef ScryOne = new() { Amount = 1 };
+
+    /// <summary>"Whenever this creature attacks, if its toughness is 3 or
+    /// less, put a +1/+1 counter on it." The condition is checked as it
+    /// triggers and again as it resolves (CR 603.4).</summary>
+    private static IAbility YoungHeroGrowth(Permanent bearer) =>
+        new TriggeredAbility(
+            source: bearer,
+            controller: bearer.Controller ?? bearer.Owner!,
+            condition: Triggers.OnAttackSelf(bearer),
+            effects: new[]
+            {
+                new Effect("put a +1/+1 counter on it", ctx =>
+                {
+                    if (bearer.Zone == ZoneType.Battlefield && bearer.GetEffectiveToughness() <= 3)
+                    {
+                        CountersService.Add(bearer, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, null));
+                    }
+                    return ValueTask.CompletedTask;
+                }),
+            },
+            interveningIf: () => bearer.GetEffectiveToughness() <= 3,
+            activeZones: new[] { ZoneType.Battlefield });
+
+    /// <summary>"When this token is put into a graveyard from the battlefield,
+    /// each opponent loses 1 life."</summary>
+    private static TriggeredAbility WickedDrain(Permanent aura, Player controller) =>
+        new(
+            source: aura,
+            controller: controller,
+            condition: Triggers.OnDies(aura),
+            effects: new[] { EachOpponentLosesOne.ToResolveEffect()(aura, controller, null, -1) },
+            activeZones: new[] { ZoneType.Battlefield });
+
+    private static readonly Majik.Core.CardData.Definitions.LoseLifeEachOpponentEffectDef EachOpponentLosesOne = new() { Amount = 1 };
+
+    private static Permanent MintPredefined(
+        PredefinedToken token, Player controller, ZoneService? zones, bool entersTapped, int plusOneCounters)
+    {
+        // CR 111.10d — the one predefined creature token has no ability.
+        if (token.Size is { } size)
+        {
+            return Mint(
+                new TokenSpec(token.TokenName, size.Power, size.Toughness, token.Subtypes, Colors: token.Colors),
+                controller, zones, entersTapped);
+        }
+
         Permanent permanent = token.Type == CardType.Enchantment
-            ? new Enchantment(token.Name, manaCost: "", subtypes: subtypes)
-            : new Artifact(token.Name, "", subtypes: subtypes);
+            ? new Enchantment(token.TokenName, manaCost: "", subtypes: token.Subtypes)
+            : new Artifact(token.TokenName, "", subtypes: token.Subtypes);
         permanent.Owner = controller;
         permanent.Controller = controller;
         permanent.IsToken = true;
-        // CR 111.10 — every predefined artifact and Shard token is colorless.
-        permanent.SetTokenColors(Array.Empty<ManaColor>());
-        foreach (var ability in PredefinedAbilities(token, permanent, controller)) permanent.AddAbility(ability);
+        // CR 111.10 — every predefined token but the Walker is colorless.
+        permanent.SetTokenColors(token.Colors);
+        if (token.BackFace is { } back)
+        {
+            // CR 111.10i, 712.8d-e — a double-faced token: the quoted ability is its front face's.
+            permanent.MdfcState = new Majik.Core.CardData.MDFCs.MdfcState(
+                token.TokenName, back.Name,
+                new Majik.Core.CardData.MDFCs.BackFaceCharacteristics(
+                    back.Name, back.Types.Contains(CardType.Creature), back.Power, back.Toughness, back.Types, back.Subtypes));
+            foreach (var ability in PredefinedAbilities(token, permanent, controller)) permanent.AddFrontFaceAbility(ability);
+        }
+        else
+        {
+            foreach (var ability in PredefinedAbilities(token, permanent, controller)) permanent.AddAbility(ability);
+        }
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(permanent, controller, zones, entersTapped: entersTapped);
+        ZoneService.PutNewObjectOntoBattlefield(
+            permanent, controller, zones, entersTapped: entersTapped, plusOneCounters: plusOneCounters);
         return permanent;
     }
 
@@ -428,6 +594,11 @@ public static class TokenFactory
         if (token == PredefinedToken.Blood) return new[] { BloodAbility(source, controller) };
         if (token == PredefinedToken.Map) return new[] { MapAbility(source, controller) };
         if (token == PredefinedToken.Shard) return new[] { ShardAbility(source, controller) };
+        if (token == PredefinedToken.Gold)
+            return new[] { "W", "U", "B", "R", "G" }.Select(pip => GoldMana(source, controller, pip));
+        if (token == PredefinedToken.Junk) return new[] { JunkAbility(source, controller) };
+        if (token == PredefinedToken.Lander) return new[] { LanderAbility(source, controller) };
+        if (token == PredefinedToken.Incubator) return new[] { IncubatorAbility(source, controller) };
         throw new ArgumentOutOfRangeException(nameof(token), token.Name, "not a predefined token the engine makes");
     }
 
@@ -446,6 +617,23 @@ public static class TokenFactory
             CostSacrificesOrDiscards = true,
             CostSacrificesOnlyItsSource = true,
             RebuildFor = (copy, you) => TreasureMana(copy, you, pip),
+        };
+
+    /// <summary>"Sacrifice this token: Add one mana of any color." (CR
+    /// 111.10c) — no {T}, so a tapped Gold still pays (CR 605.3a gates only
+    /// {T} costs).</summary>
+    private static ManaAbility GoldMana(Permanent source, Player controller, string pip) =>
+        new(
+            source: source,
+            controller: controller,
+            manaGenerated: ManaCost.Parse(pip),
+            canActivateCheck: () => source.Zone == ZoneType.Battlefield,
+            additionalCostPayer: _ => SacrificeToken(source),
+            tapsAsCost: false)
+        {
+            CostSacrificesOrDiscards = true,
+            CostSacrificesOnlyItsSource = true,
+            RebuildFor = (copy, you) => GoldMana(copy, you, pip),
         };
 
     /// <summary>"{T}: Add {C}. This mana can't be spent to cast a nonartifact
@@ -518,27 +706,78 @@ public static class TokenFactory
             },
             sorcerySpeed: true);
 
+    /// <summary>"{T}, Sacrifice this token: Exile the top card of your
+    /// library. You may play that card this turn. Activate only as a
+    /// sorcery." (CR 111.10t).</summary>
+    private static ActivatedAbility JunkAbility(Permanent source, Player controller) =>
+        Ability(PredefinedToken.Junk, source, controller, mana: null, tap: true,
+            static ctx =>
+            {
+                var you = ctx.Controller;
+                // An empty library exiles nothing.
+                if (you.Zones.Library.GetCards().FirstOrDefault() is not Card top) return ValueTask.CompletedTask;
+                var zones = ResolvingGame.Zones(ctx, ZoneServiceRegistry.Get(you));
+                if (zones is null) return ValueTask.CompletedTask;
+                zones.MoveCard(top, ZoneType.Library, ZoneType.Exile);
+                if (top.Zone != ZoneType.Exile) return ValueTask.CompletedTask;
+                // CR 305.1, 601.2 — "play": a land is played, any other card
+                // cast for its mana cost, until this turn's cleanup (CR 514.2).
+                Majik.Core.Keywords.ExilePlayPermission.GrantUntil(
+                    top, you, top.ManaCostValue, Majik.Core.Keywords.ExilePlayExpiry.EndOfTurn,
+                    ResolvingGame.EventBus(ctx, Majik.Core.Events.EventBusRegistry.Get(you)));
+                return ValueTask.CompletedTask;
+            },
+            sorcerySpeed: true);
+
+    /// <summary>"{2}, {T}, Sacrifice this token: Search your library for a
+    /// basic land card, put it onto the battlefield tapped, then shuffle."
+    /// (CR 111.10u, 701.23): the one search verb of the card definitions.</summary>
+    private static ActivatedAbility LanderAbility(Permanent source, Player controller) =>
+        Ability(PredefinedToken.Lander, source, controller, "2", tap: true,
+            BasicLandOntoTheBattlefieldTapped.ToResolveEffect()(source, controller, null, -1));
+
+    private static readonly Majik.Core.CardData.Definitions.SearchLibraryEffectDef BasicLandOntoTheBattlefieldTapped = new()
+    {
+        CardType = nameof(CardType.Land),
+        BasicLand = true,
+        Destination = "battlefield_tapped",
+    };
+
     private static ValueTask DrawOne(ResolutionContext ctx)
     {
         Fx.DrawCards(ctx.Controller, 1);
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>An activated ability of a predefined token: its mana, {T} if
-    /// printed, any other cost, and the sacrifice of itself (CR 701.21a).</summary>
     private static ActivatedAbility Ability(
-        PredefinedToken token, Permanent source, Player controller, string mana, bool tap,
+        PredefinedToken token, Permanent source, Player controller, string? mana, bool tap,
         Func<ResolutionContext, ValueTask> effect, ICost? otherCost = null,
+        IReadOnlyList<TargetRequest>? targets = null, bool sorcerySpeed = false) =>
+        Ability(token, source, controller, mana, tap, new Effect(token.AbilityText, effect), otherCost, targets, sorcerySpeed);
+
+    /// <summary>"{2}: Transform this token." (CR 111.10i, 701.27).</summary>
+    private static ActivatedAbility IncubatorAbility(Permanent source, Player controller) =>
+        Ability(PredefinedToken.Incubator, source, controller, "2", tap: false,
+            static ctx =>
+            {
+                if (ctx.Source is { } token) Majik.Core.Primitives.Transforming.Transform(ctx, token);
+                return ValueTask.CompletedTask;
+            });
+
+    private static ActivatedAbility Ability(
+        PredefinedToken token, Permanent source, Player controller, string? mana, bool tap,
+        IEffect effect, ICost? otherCost = null,
         IReadOnlyList<TargetRequest>? targets = null, bool sorcerySpeed = false)
     {
-        var costs = new List<ICost> { new ManaCostCost(ManaCost.Parse(mana)) };
+        var costs = new List<ICost>();
+        if (mana != null) costs.Add(new ManaCostCost(ManaCost.Parse(mana)));
         if (tap) costs.Add(AdditionalCost.Tap(source));
         if (otherCost != null) costs.Add(otherCost);
-        costs.Add(AdditionalCost.Sacrifice(source, Majik.Core.Events.EventBusRegistry.Get(controller)));
+        if (token.SacrificesItself) costs.Add(AdditionalCost.Sacrifice(source, Majik.Core.Events.EventBusRegistry.Get(controller)));
         return new ActivatedAbility(
             source, controller,
             costs: costs,
-            effects: new IEffect[] { new Effect(token.AbilityText, effect) },
+            effects: new[] { effect },
             targetRequests: targets,
             sorcerySpeed: sorcerySpeed)
         {

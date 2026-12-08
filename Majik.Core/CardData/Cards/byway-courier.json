@@ -1,0 +1,23 @@
+{
+  "name": "Byway Courier",
+  "manaCost": "{2}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Scout"],
+  "power": 3,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Clue",
+          "investigate": true
+        }
+      ]
+    }
+  ]
+}

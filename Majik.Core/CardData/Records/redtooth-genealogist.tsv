@@ -1,0 +1,4 @@
+card	line	proved by	text
+Redtooth Genealogist	hash	643cfd2dbf48c447	
+Redtooth Genealogist	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Elf Advisor 2/3
+Redtooth Genealogist	1	family:royal-role(you;1;attached to another target creature you control;this enters)	When this creature enters, create a Royal Role token attached to another target creature you control.
