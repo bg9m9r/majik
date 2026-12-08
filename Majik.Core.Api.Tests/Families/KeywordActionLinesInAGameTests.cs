@@ -117,8 +117,12 @@ public sealed class KeywordActionLinesInAGameTests
             else if (line.Action.Who.StartsWith("target", StringComparison.Ordinal)) targets.Add(game.Bob);
         }
 
+        // Another line's target (Jace's Scrutiny); what that line does is its own family's proof.
+        if ((row.OracleText ?? "").Contains("Target creature gets", StringComparison.Ordinal))
+            targets.Add(game.Place(game.Bob, "Grizzly Bears"));
+
         var land = row.TypeLine.Contains("Land", StringComparison.Ordinal);
-        var card = game.Place(game.Alice, row.Name, way == Way.Dies ? ZoneType.Battlefield : ZoneType.Hand);
+        var card =game.Place(game.Alice, row.Name, way == Way.Dies ? ZoneType.Battlefield : ZoneType.Hand);
         var seen = game.Record<KeywordActionEvent>();
         var life = game.Players.Select(p => p.LifeTotal).ToList();
 

@@ -1,0 +1,22 @@
+{
+  "name": "Sailor of Means",
+  "manaCost": "{2}{U}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Pirate"],
+  "power": 1,
+  "toughness": 4,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

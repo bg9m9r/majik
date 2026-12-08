@@ -1,0 +1,4 @@
+card	line	proved by	text
+Redcap Thief	hash	e5ddfce91b7620b5	
+Redcap Thief	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin Rogue 2/3
+Redcap Thief	1	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.

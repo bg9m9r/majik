@@ -80,6 +80,12 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public string? Label { get; init; }
 
     /// <summary>
+    /// CR 701.27f — for the object an activation put on the stack, how many
+    /// times its source had transformed then; null when the source has one face.
+    /// </summary>
+    public int? SourceTransformsWhenActivated { get; internal set; }
+
+    /// <summary>
     /// CR 113.7a / 602.2 — the object of the source card whose ability was
     /// activated, taken before the costs: a source sacrificed to pay for it is
     /// still the object the ability is about, read through
@@ -539,6 +545,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 // ResolutionContext.DamageDivision instead of an even-split
                 // fallback. Null on a non-divided ability / no-agent path.
                 DamageDivision = _chosenDamageDivision,
+                SourceTransformsWhenActivated = SourceTransformsWhenActivated,
                 SourceObject = SourceObject,
                 CostSacrifice = CostSacrifice,
                 CostReturn = CostReturn,

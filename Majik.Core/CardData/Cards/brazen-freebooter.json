@@ -1,0 +1,22 @@
+{
+  "name": "Brazen Freebooter",
+  "manaCost": "{3}{R}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Pirate"],
+  "power": 3,
+  "toughness": 3,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

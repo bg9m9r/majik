@@ -1,0 +1,24 @@
+{
+  "name": "Rapacious Dragon",
+  "manaCost": "{4}{R}",
+  "types": ["Creature"],
+  "subtypes": ["Dragon"],
+  "power": 3,
+  "toughness": 3,
+  "keywords": ["Flying"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

@@ -57,7 +57,7 @@ public static class CardImplementation
     /// is proved in a real game.
     /// </summary>
     public static CardRefusal? RefusalOf(ICard card) =>
-        RefusalBeforeProof(card) ?? NotProvedInItsGame(card)?.Refusal;
+        RefusalBeforeProof(card) ?? NotProvedRefusalInItsGame(card);
 
     /// <summary>
     /// Every rule but the last (#4884): whether the engine runs the built
@@ -73,7 +73,7 @@ public static class CardImplementation
     /// <summary>
     /// <see cref="RefusalOf(ICard)"/> without its last rule (#4884). A caller
     /// with rules of its own to add (<c>CardPlayability</c>) asks this, then
-    /// its rules, then <see cref="NotProvedInItsGame"/>, so that a card
+    /// its rules, then <see cref="NotProvedRefusalInItsGame"/>, so that a card
     /// another rule refuses gives that rule's reason.
     /// </summary>
     public static CardRefusal? RefusalBeforeProof(ICard card)
@@ -128,6 +128,29 @@ public static class CardImplementation
     }
 
     /// <summary>
+    /// #4817 — a card of a game of three or more seats is refused while a line
+    /// of it that names opponents has no three-seat proof
+    /// (<see cref="ThreeSeatProofs"/>). The seats are the ones the game began
+    /// with (CR 800.1), so a player who leaves releases no card. Null in a game of two seats, in a game
+    /// built to develop and prove cards, and for a card of no game.
+    /// </summary>
+    public static CardRefusal? NotProvedAtItsTable(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (card.Owner?.Game is not { } game) return null;
+        if (game.Players.Count < ThreeSeatProofs.Seats || game.Options.UnprovedCardsArePlayable) return null;
+        return ThreeSeatProofs.RefusalOf(card.Name);
+    }
+
+    /// <summary>
+    /// The last rules asked of a card of a game, in order: proved in a real
+    /// game (#4884), then proved at its number of seats (#4817). A card
+    /// another rule refuses gives that rule's reason.
+    /// </summary>
+    public static CardRefusal? NotProvedRefusalInItsGame(ICard card) =>
+        NotProvedInItsGame(card)?.Refusal ?? NotProvedAtItsTable(card);
+
+    /// <summary>
     /// #4884 — why a card is refused as not proved in a real game: the lines
     /// its record leaves open, as data (<see cref="UnprovedCard.Lines"/>),
     /// none when it has no record. Null when it is proved, or when the name is
@@ -147,7 +170,7 @@ public static class CardImplementation
         if (!backFace || card is not Card { MdfcState: { } mdfc }) return IsPlayable(card, out reason);
         // The back face is no card of its own: the record is the card's (#4884).
         if (!IsPlayable(mdfc.BackFaceName, row: null, out reason)) return false;
-        if (NotProvedInItsGame(card) is not { } notProved) return true;
+        if (NotProvedRefusalInItsGame(card) is not { } notProved) return true;
         reason = notProved.Reason;
         return false;
     }

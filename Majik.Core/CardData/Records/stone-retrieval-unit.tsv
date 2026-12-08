@@ -1,0 +1,4 @@
+card	line	proved by	text
+Stone Retrieval Unit	hash	f1ba694f167dd780	
+Stone Retrieval Unit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4} Artifact Creature — Construct 2/3
+Stone Retrieval Unit	1	family:powerstone(you;1;tapped;this enters)	When this creature enters, create a tapped Powerstone token.

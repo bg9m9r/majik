@@ -40,11 +40,17 @@ public sealed record BotCommanderDeck(
     /// (CR 903.4 and 903.5: 100 cards, one copy, the commander's colour
     /// identity, the banned list) and the cards a game refuses (#4884: a card
     /// is refused until every printed line is proved in a real game). Empty
-    /// when the deck can be offered.
+    /// when the deck can be offered at a table of two.
     /// </summary>
-    public IReadOnlyList<DeckProblem> Problems(ICardRepository cards)
+    public IReadOnlyList<DeckProblem> Problems(ICardRepository cards) => Problems(cards, seats: 2);
+
+    /// <summary><see cref="Problems(ICardRepository)"/> at a table of
+    /// <paramref name="seats"/> seats: at three or more a game also refuses a
+    /// card with a line that names opponents and has no three-seat proof
+    /// (#4817, <see cref="ThreeSeatProofs"/>).</summary>
+    public IReadOnlyList<DeckProblem> Problems(ICardRepository cards, int seats)
     {
         ArgumentNullException.ThrowIfNull(cards);
-        return DeckCheck.Problems(List, [], GameFormat.Commander, cards);
+        return DeckCheck.Problems(List, [], GameFormat.Commander, cards, seats);
     }
 }

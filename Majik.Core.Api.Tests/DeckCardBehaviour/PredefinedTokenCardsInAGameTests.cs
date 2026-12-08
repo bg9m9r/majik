@@ -571,7 +571,7 @@ public sealed class PredefinedTokenCardsInAGameTests
 
     // ── the harness ─────────────────────────────────────────────────────
 
-    private static async Task CanBeBlockedOnlyByFliersAndReach(string flier)
+    internal static async Task CanBeBlockedOnlyByFliersAndReach(string flier)
     {
         var t = LiveTable.Create(new Seat(Battlefield: [flier]), new Seat(Battlefield: ["Grizzly Bears", "Giant Spider"]));
         var attacker = t.In(t.Alice, ZoneType.Battlefield, flier);

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Galactic Wayfarer	hash	7568440eca59bb5d	
+Galactic Wayfarer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Human Scout 3/3
+Galactic Wayfarer	1	family:lander(you;1;this enters)	When this creature enters, create a Lander token.
