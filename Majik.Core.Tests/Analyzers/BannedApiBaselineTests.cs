@@ -103,7 +103,7 @@ public sealed class BannedApiBaselineTests
     [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.Payment.props")]
     [InlineData("BannedApi.Payment.props", "CountedBans.Payment.txt", "AdditionalFiles")]
     [InlineData("BannedApi.Tests.props", "CountedBans.Diagnostics.txt", "BannedApi.GameConstruction.props")]
-    [InlineData("BannedApi.PlayerPick.props", "PlayerPickGuard.txt", "BannedApi.PlayerPick.props")]
+    [InlineData("BannedApi.PlayerPick.props", "PlayerPickGuard.txt", "AdditionalFiles")]
     [InlineData("BannedApi.Diagnostics.props", "CountedBans.Diagnostics.txt", "Majik.Core.Analyzers.csproj")]
     public void EachGuardProps_CarriesItsLists(string props, string list, string other)
     {
