@@ -63,12 +63,16 @@ public class ThreeSeatDefendingPlayerTests
     {
         var bane = Put(Alice, "Bane of Bala Ged");
         var bobs = new[] { Put(Bob, "Grizzly Bears"), Put(Bob, "Grizzly Bears") };
-        var carols = new[] { Put(Carol, "Grizzly Bears"), Put(Carol, "Grizzly Bears"), Put(Carol, "Grizzly Bears") };
+        var kept = Put(Carol, "Grizzly Bears");
+        var carols = new[] { Put(Carol, "Grizzly Bears"), Put(Carol, "Grizzly Bears") };
         Attack((bane, Carol));
+        foreach (var chosen in carols)
+            _game.Script(Carol).QueueChoice(options => options.Where(o => ReferenceEquals(o, chosen)).ToList());
 
         await _game.RunTurnAsync(Alice);
 
-        carols.Count(c => c.Zone == ZoneType.Exile).Should().Be(2);
+        carols.Should().OnlyContain(c => c.Zone == ZoneType.Exile, "Carol chose them");
+        kept.Zone.Should().Be(ZoneType.Battlefield);
         bobs.Should().OnlyContain(c => c.Zone == ZoneType.Battlefield);
     }
 
@@ -219,12 +223,16 @@ public class ThreeSeatDefendingPlayerTests
         // CR 702.86a.
         var crusher = Put(Alice, "Ulamog's Crusher");
         var bobs = new[] { Put(Bob, "Grizzly Bears"), Put(Bob, "Grizzly Bears") };
+        var kept = Put(Carol, "Mountain");
         var carols = new[] { Put(Carol, "Mountain"), Put(Carol, "Mountain") };
         Attack((crusher, Carol));
+        foreach (var chosen in carols)
+            _game.Script(Carol).QueueChoice(options => options.Where(o => ReferenceEquals(o, chosen)).ToList());
 
         await _game.RunTurnAsync(Alice);
 
         carols.Should().OnlyContain(c => c.Zone == ZoneType.Graveyard);
+        kept.Zone.Should().Be(ZoneType.Battlefield, "Carol chose what to sacrifice");
         bobs.Should().OnlyContain(c => c.Zone == ZoneType.Battlefield);
     }
 

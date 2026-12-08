@@ -129,13 +129,12 @@ public static class BaneOfBalaGedFactory
                         .ToList();
                     if (candidates.Count == 0) break;
 
+                    // CR 608.2d — the defending player chooses which of theirs
+                    // to exile, as the ability resolves.
                     ICard? pick;
                     var agent = agentSelector?.Invoke(victim);
                     if (agent != null)
                     {
-                        // CR 800-series — the defending player chooses which of
-                        // their own permanents to exile (unlike a targeted
-                        // removal spell the attacker would aim).
                         pick = await agent.ChooseFromBattlefieldAsync(
                                 victim,
                                 candidates,
@@ -153,8 +152,10 @@ public static class BaneOfBalaGedFactory
                     }
                     else
                     {
-                        // Deterministic v1 fallback — first permanent.
-                        pick = candidates[0];
+                        pick = await Primitives.SacrificeChoice.ChooseAsync(
+                                ctx, victim, static _ => true, "Choose a permanent you control to exile (Bane of Bala Ged)")
+                            .ConfigureAwait(false);
+                        if (pick == null) break;
                     }
 
                     // CR 603.2 — exile (not sacrifice). Fx.MoveToExile routes

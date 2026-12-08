@@ -101,6 +101,8 @@ public static class AnnihilatorFactory
                         .ToList();
                     if (candidates.Count == 0) break;
 
+                    // CR 608.2d — the defending player chooses which of theirs
+                    // to sacrifice (CR 701.21a), as the ability resolves.
                     ICard? pick;
                     var agent = agentSelector?.Invoke(victim);
                     if (agent != null)
@@ -122,8 +124,10 @@ public static class AnnihilatorFactory
                     }
                     else
                     {
-                        // Deterministic v1 fallback — first permanent.
-                        pick = candidates[0];
+                        pick = await Primitives.SacrificeChoice.ChooseAsync(
+                                ctx, victim, static _ => true, "Choose a permanent to sacrifice (annihilator)")
+                            .ConfigureAwait(false);
+                        if (pick == null) break;
                     }
 
                     // CR 701.16 / 702.12b / 701.15c — sacrifice
