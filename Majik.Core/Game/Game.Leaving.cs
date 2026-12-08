@@ -13,6 +13,8 @@ namespace Majik.Core.Game;
 // stops being in the game: a state-based loss, an effect, a concession, a draw.
 public sealed partial class Game
 {
+    // Written on the game's flow, and by the one concession that ends the game
+    // (ConcedeEndingTheGame, any thread): read and written under its own lock.
     private readonly List<Departure> _departures = new();
     private readonly ConcurrentQueue<(Player Player, TaskCompletionSource Applied)> _concessions = new();
 
@@ -21,14 +23,17 @@ public sealed partial class Game
     public int TurnNumber { get; internal set; }
 
     /// <summary>Every player who has left the game, in the order they left.</summary>
-    public IReadOnlyList<Departure> Departures => _departures;
+    public IReadOnlyList<Departure> Departures
+    {
+        get { lock (_departures) return _departures.ToList(); }
+    }
 
     /// <summary>
     /// CR 104.2a — the result of the game as it stands: every player, how and
     /// on which turn they left, and the winner once every other player has
     /// left. Read at any time; final once the game is over.
     /// </summary>
-    public GameStanding Standing => GameStanding.Of(Players, _departures);
+    public GameStanding Standing => GameStanding.Of(Players, Departures);
 
     /// <summary>The players still in the game, in seat order.</summary>
     public IReadOnlyList<Player> PlayersInGame => Players.Where(p => !p.HasLost).ToList();
@@ -100,21 +105,8 @@ public sealed partial class Game
     public void Leave(IReadOnlyList<Player> players, LeaveReason reason)
     {
         ArgumentNullException.ThrowIfNull(players);
-        var leaving = new List<Player>();
-        foreach (var player in players)
-        {
-            if (player.HasLost || leaving.Contains(player)) continue;
-            RequireSeated(player);
-            leaving.Add(player);
-        }
+        var leaving = Record(players, reason);
         if (leaving.Count == 0) return;
-
-        var order = _departures.Count == 0 ? 1 : _departures[^1].Order + 1;
-        foreach (var player in leaving)
-        {
-            player.HasLost = true;
-            _departures.Add(new Departure(player, reason, TurnNumber, order));
-        }
 
         // CR 104.2a — the last player in the game wins at once, and with
         // nobody left it is a draw (CR 104.4a): the game has ended (CR 104.1).
@@ -146,6 +138,24 @@ public sealed partial class Game
         {
             player.HasLost = true;
             busWithoutAGame?.Publish(new PlayerLostEvent(player, reason));
+        }
+    }
+
+    /// <summary>Those of <paramref name="players"/> still in the game have
+    /// left it, at the same time; returns them.</summary>
+    private IReadOnlyList<Player> Record(IReadOnlyList<Player> players, LeaveReason reason)
+    {
+        foreach (var player in players) RequireSeated(player);
+        lock (_departures)
+        {
+            var leaving = players.Where(p => !p.HasLost).Distinct().ToList();
+            var order = _departures.Count == 0 ? 1 : _departures[^1].Order + 1;
+            foreach (var player in leaving)
+            {
+                player.HasLost = true;
+                _departures.Add(new Departure(player, reason, TurnNumber, order));
+            }
+            return leaving;
         }
     }
 
@@ -254,6 +264,43 @@ public sealed partial class Game
         }
         _concessions.Enqueue((player, applied));
         return applied.Task;
+    }
+
+    /// <summary>
+    /// CR 104.3a, 104.2a — <paramref name="player"/> concedes a game that this
+    /// ends: at most one other player is in it. They have left it from this
+    /// instant, and nothing else is done, because the game is over; that is why
+    /// this one may be called from any thread while the game runs. Nothing is
+    /// announced: the caller publishes the <see cref="PlayerLostEvent"/> once
+    /// the game's flow has stopped. False, and nothing changes, when the player
+    /// has left already or two or more others would stay
+    /// (<see cref="ConcedeWhenNextChecked"/> is for that).
+    /// </summary>
+    internal bool ConcedeEndingTheGame(Player player)
+    {
+        RequireSeated(player);
+        lock (_departures)
+        {
+            if (player.HasLost) return false;
+            if (Players.Count(p => !p.HasLost && !ReferenceEquals(p, player)) > 1) return false;
+            return Record(new[] { player }, LeaveReason.Conceded).Count == 1;
+        }
+    }
+
+    /// <summary>
+    /// The game's flow has stopped with concessions still waiting: a game that
+    /// two or more players are in takes them up now; in a game that is over
+    /// they change nothing (CR 104.3a concedes a game in progress). Called on
+    /// the game's flow, or with no flow running.
+    /// </summary>
+    internal void SettleConcessions()
+    {
+        if (Players.Count(p => !p.HasLost) >= 2)
+        {
+            TakeUpConcessions();
+            return;
+        }
+        while (_concessions.TryDequeue(out var concession)) concession.Applied.TrySetResult();
     }
 
     /// <summary>True while a concession waits to be taken up.</summary>

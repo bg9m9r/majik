@@ -88,6 +88,9 @@ public sealed class InvariantMonitor : IGameObserver
         {
             case TurnStartedEvent turn:
                 _turn = turn.TurnNumber;
+                // CR 800.4k — no turn begins for a player who has left a game that goes on.
+                if (turn.Player.HasLost && !GameIsOver)
+                    _game.TurnsBegunForAPlayerWhoHadLeft.Add((turn.Player, turn.TurnNumber));
                 break;
             case StepStartedEvent step:
                 // CR 500.2 — the step before this one has ended.
@@ -121,7 +124,9 @@ public sealed class InvariantMonitor : IGameObserver
         _game.Stack = ctx.Stack;
         _game.Turn = ctx.TurnNumber;
         _game.Step = ctx.CurrentPhase;
+        _game.AskedForPriority = ctx.Self;
         Run(CheckPoint.Priority);
+        _game.AskedForPriority = null;
     }
 
     private void Chose(Player seat, GameContext ctx, PriorityAction action, bool byChaos)

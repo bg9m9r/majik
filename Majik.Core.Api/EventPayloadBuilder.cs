@@ -133,7 +133,9 @@ public static class EventPayloadBuilder
         ExtraPhaseAddedEvent x => Serialize(new ExtraPhaseAddedPayload(
             Phase: x.PhaseType.ToString())),
         PlayerLostEvent x => Serialize(new PlayerLostPayload(
-            PlayerId: x.Player.Id)),
+            PlayerId: x.Player.Id,
+            Reason: x.Reason.ToString(),
+            Turn: x.Turn)),
         // SpellCastEvent / StackObject*Event payloads mirror StackObjectDto
         // (see Dtos.cs + StateSnapshotter.SnapshotStackObject) so the
         // frontend can patch `state.stack` from the wire delta without

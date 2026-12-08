@@ -259,6 +259,14 @@ public sealed partial class GameFacade : IDisposable
     /// takes one's <see cref="Player.Id"/>.</summary>
     public IReadOnlyList<Player> Seats => _game.Players;
 
+    /// <summary>
+    /// CR 104.2a, 800.4 — the result of the game as it stands: every player's
+    /// place, who has left, how and on which turn, and the winner once one
+    /// player is left. Final once the game is over; the same record for two
+    /// players as for five. On the wire it is <see cref="GameStateDto.Standing"/>.
+    /// </summary>
+    public GameStanding Standing => _game.Standing;
+
     /// <summary>The players in the order the setup listed their seats, for a
     /// host that needs to know which player each of its seats became. The same
     /// as <see cref="Seats"/> unless the setup asked for a random seating
@@ -1238,6 +1246,12 @@ public sealed partial class GameFacade : IDisposable
                 }
                 result = new GameDriver.GameResult(_currentTurn, null, startingPlayer);
             }
+            // CR 104.3a — a concession the run stopped before taking up.
+            if (_game.HasPendingConcession)
+            {
+                using var scope = _game.EnterRegistryScope();
+                _game.SettleConcessions();
+            }
             BeforeGameResultForTest?.Invoke();
             result = FixGameResult(result);
             AfterGameResultForTest?.Invoke();
@@ -1263,9 +1277,11 @@ public sealed partial class GameFacade : IDisposable
         lock (_concedeLock)
         {
             _gameResultFixed = true;
-            if (_concedingPlayer is null) return driverResult;
-            var left = Seats.Where(p => !p.HasLost).ToList();
-            return driverResult with { Winner = left.Count == 1 ? left[0] : null };
+            // The standing as the game stands now: the driver's result was
+            // made before a concession that came as it stopped.
+            var standing = _game.Standing;
+            if (_concedingPlayer is null) return driverResult with { Standing = standing };
+            return driverResult with { Winner = standing.Winner, Standing = standing };
         }
     }
 
@@ -1297,24 +1313,36 @@ public sealed partial class GameFacade : IDisposable
 
     /// <summary>
     /// CR 104.3a — <paramref name="playerId"/> concedes: they leave the game
-    /// immediately and lose it; the one player left wins (CR 104.2a). The
-    /// loser is marked lost at once (so every engine game-over gate sees it),
-    /// every seat's pending prompts are completed with their decline value (or
-    /// cancelled) and later prompts are answered the same way, the engine runs
-    /// to its game-over gate, the normal <see cref="PlayerLostEvent"/> is
-    /// published, and <see cref="FullGameTask"/> completes without faulting.
-    /// The returned task completes once the game has ended (for a full game:
-    /// once <see cref="FullGameTask"/> has completed — after a bot seat that is
-    /// mid-decision returns). Conceding twice, or once the game is already
-    /// over, or by a player who has already lost, is a no-op.
+    /// and lose it. Conceding twice, or once the game is already over, or by a
+    /// player who has already left, is a no-op.
+    ///
+    /// <para><b>The concession ends the game</b> (at most one other player is
+    /// in it; CR 104.2a, that player wins). The loser is marked lost at once
+    /// (so every engine game-over gate sees it), every seat's pending prompts
+    /// are completed with their decline value and later prompts are answered
+    /// the same way, the engine runs to its game-over gate, the
+    /// <see cref="PlayerLostEvent"/> is published, and
+    /// <see cref="FullGameTask"/> completes without faulting. The returned task
+    /// completes once the game has ended (for a full game: once
+    /// <see cref="FullGameTask"/> has completed — after a bot seat that is
+    /// mid-decision returns).</para>
+    ///
+    /// <para><b>Two or more other players stay</b> (CR 800.4): the game goes on
+    /// without the player. Only their seat is closed: their pending prompt is
+    /// answered with its decline value and they are asked nothing more. They
+    /// leave the next time the game checks its state (before a player would
+    /// receive priority), by the same procedure as a loss (CR 800.4a), and the
+    /// <see cref="PlayerLostEvent"/> is published then. The returned task
+    /// completes once they have left; while another player's prompt is pending
+    /// that is after that player has answered.</para>
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
-    /// <exception cref="NotSupportedException">Two or more other players would
-    /// be left: a game that goes on without a player (CR 800.4) is
-    /// Majik-Gaming-LLC/majik#4778. Nothing changes.</exception>
     public async Task ConcedeAsync(Guid playerId)
     {
-        Player? player = RequireSeat(playerId, nameof(playerId)).Player;
+        var seat = RequireSeat(playerId, nameof(playerId));
+        Player? player = seat.Player;
+        // CR 800.4 — set when the game goes on after this concession.
+        Task? left = null;
 
         // Ordering (all under _concedeLock, then every seat's agent lock):
         //   1. decide: a concession already recorded, a fixed game result
@@ -1347,16 +1375,49 @@ public sealed partial class GameFacade : IDisposable
                 var conceder = player;
                 if (Seats.Count(p => !p.HasLost && !ReferenceEquals(p, conceder)) > 1)
                 {
-                    throw new NotSupportedException(
-                        "Conceding a game that two or more other players would stay in is not supported yet "
-                        + "(CR 800.4, Majik-Gaming-LLC/majik#4778).");
+                    // CR 800.4 — the others play on. The game takes the
+                    // concession up on its own flow, between two actions; only
+                    // the conceder's seat stops answering.
+                    left = _game.ConcedeWhenNextChecked(conceder);
+                    seat.Remote.Close();
+                    player = null;
                 }
-                _concedingPlayer = conceder;
-                RemoteAgent.CloseAll(_seats.Select(s => s.Remote).ToList(), () => conceder.MarkLost());
+                else
+                {
+                    _concedingPlayer = conceder;
+                    RemoteAgent.CloseAll(
+                        _seats.Select(s => s.Remote).ToList(), () => _game.ConcedeEndingTheGame(conceder));
+                }
             }
         }
 
         var run = (Task?)_fullGameTask ?? _loopTask;
+        if (left != null)
+        {
+            if (run != null && !run.IsCompleted)
+            {
+                await Task.WhenAny(left, run).ConfigureAwait(false);
+            }
+            if (!left.IsCompleted)
+            {
+                // No flow is running the game (not started, between rounds), or
+                // it stopped first: a full game settles it as it stops
+                // (RunDriverAsync); otherwise it is taken up here.
+                if (_fullGameTask is { } full && ReferenceEquals(run, full))
+                {
+                    try { await full.ConfigureAwait(false); }
+                    catch { /* the run's own fault, reported by FullGameTask */ }
+                }
+                if (!left.IsCompleted)
+                {
+                    using var scope = _game.EnterRegistryScope();
+                    _game.SettleConcessions();
+                }
+            }
+            await left.ConfigureAwait(false);
+            return;
+        }
+
         if (run != null)
         {
             try
@@ -1393,7 +1454,8 @@ public sealed partial class GameFacade : IDisposable
         // Published after the run (or with none): handlers still belong to
         // this game.
         using var scope = _game.EnterRegistryScope();
-        EventBus.Publish(new PlayerLostEvent(loser));
+        var turn = _game.Departures.LastOrDefault(d => ReferenceEquals(d.Player, loser))?.Turn ?? _currentTurn;
+        EventBus.Publish(new PlayerLostEvent(loser, LeaveReason.Conceded, turn));
     }
 
     /// <summary>

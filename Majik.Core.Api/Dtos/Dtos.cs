@@ -30,7 +30,28 @@ public sealed record GameStateDto(
     // A prompt addressed to a seat is authoritative regardless of this field:
     // a client must answer a pending prompt for its seat even when this names
     // the other player or is null.
-    Guid? PriorityPlayerId = null);
+    Guid? PriorityPlayerId = null,
+    // CR 104.2a, 800.4 — the result of the game as it stands: every player's
+    // place, who has left, how and on which turn, and the winner once there is
+    // one. The same in every viewer's snapshot. Null only from a construction
+    // that predates it.
+    StandingDto? Standing = null);
+
+/// <summary>
+/// CR 104.2a, 800.4 — the standing of a game of two to five players. While the
+/// game is played, the players still in it share place 1 and
+/// <see cref="WinnerId"/> is null; once one player is left that player is the
+/// winner. Null with nobody left is a draw (CR 104.4a).
+/// </summary>
+/// <param name="Rows">Every seated player, best place first; within a place, in seat order.</param>
+public sealed record StandingDto(IReadOnlyList<StandingRowDto> Rows, Guid? WinnerId);
+
+/// <summary>One player's row of a <see cref="StandingDto"/>.</summary>
+/// <param name="Place">1 for the best place; players who left at the same time share one.</param>
+/// <param name="Left">How the player left the game: <c>Lost</c> (CR 104.3),
+/// <c>Conceded</c> (CR 104.3a) or <c>Draw</c> (CR 104.4); null while they are in it.</param>
+/// <param name="LeftOnTurn">The turn they left on; null while they are in the game.</param>
+public sealed record StandingRowDto(Guid PlayerId, int Place, string? Left, int? LeftOnTurn);
 
 public sealed record PlayerDto(
     Guid Id,
