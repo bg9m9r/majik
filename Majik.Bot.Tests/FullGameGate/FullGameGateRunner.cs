@@ -45,8 +45,9 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
 /// <summary>
 /// Runs gate games. Each game asserts (a) its game task does not fault,
 /// (b) zone integrity (CR 400.1) at every step boundary, and (c) no contained
-/// engine fault was reported on its flow, and (d) no event handler threw (only
-/// while <see cref="CaptureHandlerFaults"/> is open). A failure becomes a stable
+/// engine fault was reported on its flow, (d) no event handler threw (only
+/// while <see cref="CaptureHandlerFaults"/> is open) and (e) no answer was
+/// refused and no decision took its fallback (#4610). A failure becomes a stable
 /// signature: exception type + top engine frame for faults, invariant name +
 /// card name + zone pair for zone integrity, the tripped limit for a game the
 /// loop safety net ended as a draw, and the last event type for a hang (a hang has
@@ -237,6 +238,10 @@ public static class FullGameGateRunner
                 sigs.TryAdd(d.Signature, $"{d.FirstZone} and {d.SecondZone}");
             // A game that timed out may still be running: leave its state alone.
             if (facade.FullGameTask is { IsCompleted: true }) invariants.GameEnded();
+            // (e) #4610 — every answer is one its decision allows, and no
+            // decision is left to its fallback: a bot, and the chaos seat,
+            // answer every question put to them.
+            foreach (var (signature, detail) in invariants.UnansweredOrRefused) sigs.TryAdd(signature, detail);
         }
         catch (Exception ex)
         {

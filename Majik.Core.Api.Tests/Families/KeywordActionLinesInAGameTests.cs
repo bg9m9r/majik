@@ -66,6 +66,7 @@ public sealed class KeywordActionLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
+    [ExpectsRefusedAnswer]
     public async Task EveryFamilyLine_RunsItsActionWithThePrintedParameters(string name)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;

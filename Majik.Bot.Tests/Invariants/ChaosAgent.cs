@@ -149,10 +149,12 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
 
     public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(GameContext? ctx, CombatDamageChoice choice, CancellationToken ct = default)
     {
-        // The engine replaces an illegal division with the default (CR 510.1).
+        // A random division where it is a legal one (CR 510.1), else the plain one.
         var split = new int[choice.Recipients.Count];
         for (var i = 0; i < choice.Total && split.Length > 0; i++) split[_rng.Next(split.Length)]++;
-        return Task.FromResult<IReadOnlyList<int>>(split);
+        return Task.FromResult(CombatDamageAssignment.IsLegal(choice, split)
+            ? (IReadOnlyList<int>)split
+            : CombatDamageAssignment.DefaultDivision(choice));
     }
 
     public Task<int> ChooseReplacementOrderAsync(GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default) =>

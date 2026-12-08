@@ -129,37 +129,6 @@ public sealed class GameDriver
         return game.Services.Decisions;
     }
 
-    /// <summary>A driver over services assembled by hand (unit harnesses); a
-    /// game is driven through the <see cref="Game"/> constructor.</summary>
-    public GameDriver(
-        IReadOnlyList<Player> players,
-        IReadOnlyDictionary<Player, IPlayerAgent> agents,
-        Majik.Core.Stack.Stack stack,
-        ZoneService zoneService,
-        TriggerManager triggerManager,
-        StackResolver stackResolver,
-        StateBasedActions stateBasedActions,
-        PriorityManager priorityManager,
-        CombatFlow combatFlow,
-        Majik.Core.Random.GameRandom? rng = null,
-        Majik.Core.Events.IEventBus? eventBus = null,
-        Func<Majik.Core.Cards.ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? spellDefinitionResolver = null,
-        Majik.Core.Effects.ContinuousEffectsService? continuousEffects = null,
-        LandDropTracker? landDropTracker = null,
-        Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
-        Func<GameContext, bool>? isPassOnlyDeadWindow = null,
-        Func<DateTime>? clock = null,
-        ILogicalClock? logicalClock = null,
-        IDeterministicIdSource? idSource = null)
-        : this(players, agents, stack, zoneService, triggerManager, stackResolver, stateBasedActions,
-            priorityManager, combatFlow, new Majik.Core.Players.ControlPlayerRegistry(), new ExtraTurnQueue(),
-            new TurnState(), rng, eventBus, spellDefinitionResolver, continuousEffects, landDropTracker,
-            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource,
-            // No game to ask: the rules follow the number of players given (CR 800.1).
-            StartRules.For(players?.Count ?? 0))
-    {
-    }
-
     private GameDriver(
         IReadOnlyList<Player> players,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
@@ -184,7 +153,7 @@ public sealed class GameDriver
         ILogicalClock? logicalClock,
         IDeterministicIdSource? idSource,
         StartRules startRules,
-        Majik.Core.Decisions.DecisionChannel? decisions = null)
+        Majik.Core.Decisions.DecisionChannel decisions)
     {
         _start = startRules;
         _controlPlayers = controlPlayers;
@@ -210,7 +179,7 @@ public sealed class GameDriver
         // channel. Control is applied first, so a controlled player's question
         // is a decision for that player, answered by the controller's agent
         // (CR 720.1); the other order would record it as the controller's own.
-        _agents = decisions is null ? controlAware : decisions.Through(controlAware);
+        _agents = decisions.Through(controlAware);
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _rng = rng ?? new Majik.Core.Random.GameRandom();
         // PLAN 08 — default the deterministic id source to one seeded from this
@@ -387,12 +356,9 @@ public sealed class GameDriver
         // process-global static the GameFacade ctor used to write to. (The
         // GameFacade also registers its seats for the single-round StartAsync
         // path, which installs its own scope.)
-        // The registry holds the seat's own agent, not the one that asks it
-        // through the channel: it is where the channel finds who answers.
         foreach (var kvp in _agents)
         {
-            Majik.Core.Players.Agents.AgentRegistry.Set(
-                kvp.Key, kvp.Value is Majik.Core.Decisions.ChannelAgent through ? through.Agent : kvp.Value);
+            Majik.Core.Players.Agents.AgentRegistry.Set(kvp.Key, kvp.Value);
         }
     }
 

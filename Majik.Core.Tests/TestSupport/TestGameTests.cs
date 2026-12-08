@@ -20,7 +20,7 @@ internal static class GameScopeAssertions
         {
             ZoneServiceRegistry.Get(player).Should().BeSameAs(game.Services.Zones);
             EventBusRegistry.Get(player).Should().BeSameAs(game.Services.EventBus);
-            AgentRegistry.Get(player).Should().BeSameAs(game.Script(player));
+            AgentRegistry.Registered(player).Should().BeSameAs(game.Script(player));
         }
         LogicalClockScope.Current.Should().BeSameAs(game.Game.Clock);
     }
@@ -228,7 +228,7 @@ public class TestGameTests
         await game.ResolveAsync();
 
         game.Bob.LifeTotal.Should().Be(17);
-        AgentRegistry.Get(game.Alice).Should().BeSameAs(bot);
+        AgentRegistry.Registered(game.Alice).Should().BeSameAs(bot);
     }
 
     [Fact]

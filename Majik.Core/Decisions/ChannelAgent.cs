@@ -100,6 +100,7 @@ internal sealed class ChannelAgent : IPlayerAgent
             request!)
         {
             Via = PromptMethod.ChooseTargets,
+            MayBackOut = ctx?.IsAnnouncing(Seat) == true,
         }, ct);
 
     public Task<IReadOnlyList<object>> ChooseAsync(GameContext ctx, ChoiceRequest req, CancellationToken ct = default) =>

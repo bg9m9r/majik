@@ -34,6 +34,11 @@ in card behaviour (structural step 9, umbrella
 | `MJKB09` (`CardLambdaAnalyzer`) | in card code, a non-`static` lambda or bound method group that an ability, effect or definition keeps (#4624) | the analyzer |
 | `MJKB10` (`CardFactoryReferenceAnalyzer`) | a type of `Majik.Core.CardData.Factories`, or a `using` of that namespace, in a file outside it (#4619). No baseline: the count is zero | the analyzer |
 
+A seat is asked only through the game's decisions channel, which judges every answer (#4610):
+`IDecider.Decide`, `new AgentDecider`, `AgentRegistry.Registered` and the registry's agent table are banned
+outside the funnels (RS0030). Take an agent from `AgentRegistry.Get`, `ResolutionContext.AgentFor` or the
+driver's map, all of which ask through the channel.
+
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
 baselines to the classified floor.

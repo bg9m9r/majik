@@ -86,3 +86,7 @@ class test: Planeswalker	Effects/DamageFunnel.cs	DamageFunnel: damage to a Plane
 Card.Subtypes	Effects/EffectiveManaAbilities.cs	the printed side of a comparison: a land has the mana ability of a basic land type it has now and does not print (CR 305.6)
 new Timestamp	Game/TimestampAuthority.cs	the game's one timestamp authority: the only place a CR 613.7 timestamp is made (#4585)
 Card.TakeStamp(Timestamp)	Game/TimestampAuthority.cs	the timestamp authority orders the stamps of objects that entered at once (CR 613.7m)
+AgentRegistry.Store.Agents	Decisions/DecisionChannel.cs	the channel reads who is seated, to ask them and judge the answer
+AgentRegistry.Store.Agents	Players/Agents/AgentRegistry.cs	the registry itself: Get hands the agent out through the channel
+new AgentDecider	Decisions/DecisionChannel.cs	DeciderOf: the channel makes the decider whose answers it judges
+IDecider.Decide<TAnswer>(Decision<TAnswer>, CancellationToken)	Decisions/DecisionChannel.cs	the one call of a decider, followed by Check

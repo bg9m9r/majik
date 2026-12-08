@@ -127,8 +127,8 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// <see cref="IPlayerAgent.ChooseFromHandAsync"/> call; the chooser
     /// receives the live candidate list and returns the picked card or
     /// <c>null</c> to decline. Falls back to deterministic first-pick
-    /// when no chooser is queued (matches the default interface
-    /// implementation).</summary>
+    /// when no chooser is queued (matches
+    /// <see cref="BaselineAnswers"/>).</summary>
     public void QueueFromHand(Func<IReadOnlyList<ICard>, ICard?> chooser) => _fromHandChoices.Enqueue(chooser);
     /// <summary>Convenience: pre-queue a single fixed hand pick (or decline-null).</summary>
     public void QueueFromHand(ICard? pick) => _fromHandChoices.Enqueue(_ => pick);
@@ -145,8 +145,8 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// <see cref="IPlayerAgent.ChooseFromPileAsync"/> call; the chooser
     /// receives the live candidate list and returns the picked card or
     /// <c>null</c> to decline. Falls back to deterministic first-pick
-    /// when no chooser is queued (matches the default interface
-    /// implementation). Used by wish-tutor (CR 408) and other "card from
+    /// when no chooser is queued (matches
+    /// <see cref="BaselineAnswers"/>). Used by wish-tutor (CR 408) and other "card from
     /// outside the game" surfaces (Burning Wish / Mastermind's Acquisition
     /// mode 2 / Karn the Great Creator's -2).</summary>
     public void QueueFromPile(Func<IReadOnlyList<ICard>, ICard?> chooser) => _fromPileChoices.Enqueue(chooser);
@@ -157,7 +157,7 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// chooser receives the full revealed list + the eligible subset and
     /// returns the picked card or <c>null</c> to decline. Falls back to
     /// deterministic first-eligible pick when no chooser is queued
-    /// (matches the default interface implementation + the historical
+    /// (matches <see cref="BaselineAnswers"/> + the historical
     /// FirstOrDefault auto-pick). Used by Malevolent Rumble / Impulse /
     /// See the Unwritten and friends (CR 701.15).</summary>
     public void QueueFromRevealed(Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>, ICard?> chooser)

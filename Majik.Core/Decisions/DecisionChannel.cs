@@ -50,7 +50,13 @@ public sealed class DecisionChannel : IDecisions
     {
         _agents = agents ?? throw new ArgumentNullException(nameof(agents));
         _control = control ?? throw new ArgumentNullException(nameof(control));
+        // What the registry hands out for a player of this game asks through here.
+        _agents.Channel = this;
     }
+
+    /// <summary>A channel of no game, for a question put by code run by hand
+    /// (<see cref="AgentDecisions"/>): the answer is judged like any other.</summary>
+    internal static DecisionChannel OfNoGame() => new(new AgentRegistry.Store(), new ControlPlayerRegistry());
 
     /// <summary>
     /// Every decision of the game with its answer, as it is answered, on the
@@ -215,7 +221,7 @@ public sealed class DecisionChannel : IDecisions
                 return TakeFallback(decision, AnswerOrigin.FallbackTimedOut, sequence);
             }
 
-            var check = decision.Check(answer);
+            var check = decision.AtTheChannel(answer);
             if (check.IsLegal)
             {
                 Decided?.Invoke(new DecisionLogEntry(sequence, decision, answer, AnswerOrigin.Decider));
@@ -225,16 +231,15 @@ public sealed class DecisionChannel : IDecisions
             var refused = new RefusedAnswer(sequence, decision, answer, check, kind);
             Interlocked.Increment(ref kind == SeatKind.Remote ? ref _illegalRemote : ref _illegalBot);
             Refused?.Invoke(refused);
-            // TEMP-MEASURE
-            if (Environment.GetEnvironmentVariable("MAJIK_REFUSED_LOG") is { Length: > 0 } tmpLog)
-            {
-                lock (typeof(DecisionChannel))
-                    System.IO.File.AppendAllText(tmpLog, string.Join((char)9, kind, decision.GetType().Name, decision.Via, check.Problem, refused.Describe(), decision.Context.SourceName, Environment.StackTrace.Contains("Majik.Core.Api.Tests") ? "api" : "") + (char)10);
-            }
             if (policy.OnIllegal == IllegalAnswerResponse.RefuseAndAskAgain)
             {
-                // A protocol error of the seat: the same decision again.
-                if (++refusals <= policy.MaxRefusals) continue;
+                // A protocol error of the seat: the same decision again, and
+                // the next prompt says what was wrong with the last answer.
+                if (++refusals <= policy.MaxRefusals)
+                {
+                    (decider as AgentDecider)?.Agent.NotifyActionReversed($"That answer is not allowed: {check.Problem}.");
+                    continue;
+                }
             }
             else
             {

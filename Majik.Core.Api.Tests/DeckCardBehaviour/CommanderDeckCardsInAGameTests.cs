@@ -350,6 +350,7 @@ public sealed class CommanderDeckCardsInAGameTests
     /// <summary>CR 120.3, 119.3 — 3 damage to the target, and its controller gains 3 life.</summary>
     [Fact]
     [Validates("Lightning Helix", 1)]
+    [ExpectsRefusedAnswer]
     public async Task LightningHelix_DealsThreeDamageToAnyTarget_AndItsControllerGainsThreeLife()
     {
         using (var game = new TestGame())
@@ -542,6 +543,7 @@ public sealed class CommanderDeckCardsInAGameTests
     /// <summary>It targets a player: a creature is no target, and it is not cast.</summary>
     [Fact]
     [Validates("Sign in Blood", 1)]
+    [ExpectsRefusedAnswer]
     public async Task SignInBlood_TargetsOnlyAPlayer()
     {
         using var game = new TestGame();

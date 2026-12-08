@@ -4,7 +4,7 @@ namespace Majik.Core.Api.BotReplay;
 
 /// <summary>
 /// The 15 primitive <see cref="Majik.Core.Players.Agents.IPlayerAgent"/>
-/// decision kinds a bot seat answers in-engine. Interface DEFAULT methods
+/// decision kinds a bot seat answers in-engine. The other prompt methods
 /// (ChooseFromHand / ChooseFromRevealed / ChooseModes / …) funnel into these
 /// primitives, so recording the primitives records the whole prompt surface.
 /// <c>CodecCoverageTripwireTests</c> pins this enum against the

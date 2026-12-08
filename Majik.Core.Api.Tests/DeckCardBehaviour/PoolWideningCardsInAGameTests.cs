@@ -636,6 +636,7 @@ public sealed class PoolWideningCardsInAGameTests
 
     [Fact]
     [Majik.Core.Api.Tests.DeckValidation.Validates("Karakas", 2)]
+    [ExpectsRefusedAnswer]
     public async Task Karakas_TapsForWhite_OrReturnsALegendaryCreature()
     {
         var g = new TestGame();

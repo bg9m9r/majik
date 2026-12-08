@@ -893,14 +893,10 @@ public sealed class RemoteAgent : IPlayerAgent
         _ => throw new InvalidOperationException("CancelCastCommand is not accepted at this prompt."),
     };
 
-    /// <summary>CR 601.2 — this player is casting a spell right now (it is on
-    /// the stack as being cast), so a casting prompt may be cancelled.</summary>
-    private bool CastInProgress(GameContext? ctx) =>
-        ctx?.Stack.BeingCast.Any(c => ReferenceEquals(c.Caster, _player)) == true
-        // CR 602.2b / 732.1 — or announcing an activated ability: its targets,
-        // modes and X come before any cost is paid, so backing out rewinds
-        // nothing. Resolution-time and triggered prompts are outside this window.
-        || ReferenceEquals(ctx?.ActivatingPlayer, _player);
+    /// <summary>CR 601.2 / 602.2b — this player is announcing a spell or
+    /// ability right now (<see cref="GameContext.IsAnnouncing"/>), so a prompt
+    /// of it may be cancelled.</summary>
+    private bool CastInProgress(GameContext? ctx) => ctx?.IsAnnouncing(_player) == true;
 
     private static Type[] WithCancel(bool cancellable, Type kind) =>
         cancellable ? new[] { kind, typeof(CancelCastCommand) } : new[] { kind };
@@ -1327,7 +1323,7 @@ public sealed class RemoteAgent : IPlayerAgent
     // calling effect handles, but declare Min 1. Now that ChoiceCommand counts
     // are enforced, the human seat states that contract explicitly (Optional)
     // so an empty selection stays a legal decline. Same prompt and payload as
-    // the interface defaults; bots keep their own implementations.
+    // the baseline answers; bots keep their own implementations.
     public Task<ICard?> ChooseFromHandAsync(
         Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
         => PickOneOrNoneAsync("choose from hand", candidates, intent, ct);
@@ -2324,7 +2320,7 @@ public sealed class RemoteAgent : IPlayerAgent
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — divide-damage allocation prompt (Inferno Titan,
-    /// Fury, Avacyn's Judgment, Arc Lightning, …). The interface default
+    /// Fury, Avacyn's Judgment, Arc Lightning, …). The baseline answer
     /// even-splits the damage, which silently auto-allocated for remote (human)
     /// players — they never saw a "how do you want to divide this?" UI. This
     /// override stashes a <see cref="DamageDivisionViewDto"/> (source name,
@@ -2353,7 +2349,7 @@ public sealed class RemoteAgent : IPlayerAgent
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(targets);
-        // No targets → nothing to divide; mirror the interface default (empty
+        // No targets → nothing to divide; mirror the baseline answer (empty
         // split) without firing a prompt the portal can't render.
         if (targets.Count == 0)
         {

@@ -43,8 +43,10 @@ public sealed class ResolutionContextAgentForTests
         AgentRegistry.Set(_bob, bobs);
         try
         {
+            // #4610 — Bob's own seat, asked through the channel.
             ResolutionContext.For(_alice, resolving, game: null, chosenTargets: null)
-                .AgentFor(_bob).Should().BeSameAs(bobs);
+                .AgentFor(_bob).Should().BeOfType<Majik.Core.Decisions.ChannelAgent>()
+                .Which.Agent.Should().BeSameAs(bobs);
         }
         finally { AgentRegistry.Remove(_bob); }
     }

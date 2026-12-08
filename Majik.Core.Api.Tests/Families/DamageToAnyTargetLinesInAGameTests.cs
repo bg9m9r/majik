@@ -41,6 +41,7 @@ public sealed class DamageToAnyTargetLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
+    [ExpectsRefusedAnswer]
     public async Task EveryDamageToAnyTargetLine_DealsItsDamageToThePlayerCreatureOrPlaneswalkerTargeted(string name)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;

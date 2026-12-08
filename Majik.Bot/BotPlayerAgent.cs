@@ -240,12 +240,32 @@ public sealed class BotPlayerAgent : IPlayerAgent
         CancellationToken ct = default)
         => WrapAsync(() =>
         {
-            var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+            var offered = WithinReachOfX(ctx, modes, minModes, BotModeChoice.Choosable(modes.Count, unavailableReasons));
             if (offered.Count == 0 || offered.Count == modes.Count)
                 return BotModeChoice.FromBestMode(_strategy.PickMode(ctx, _self, modes), modes.Count, minModes);
             var best = _strategy.PickMode(ctx, _self, offered.Select(i => modes[i]).ToList());
             return BotModeChoice.FromOffered(best, offered, modes.Count, minModes);
         }, ct);
+
+    /// <summary>
+    /// CR 601.2b-c — modes are named before X, so the engine offers a mode that
+    /// targets "with mana value X or less" whenever some X would do. The bot
+    /// leaves it alone when the X it can pay reaches no creature and the other
+    /// modes are enough, so that its cast is not reversed.
+    /// </summary>
+    private IReadOnlyList<int> WithinReachOfX(
+        GameContext ctx, IReadOnlyList<string> modes, int minModes, IReadOnlyList<int> offered)
+    {
+        bool BoundByX(int mode) => modes[mode].Contains("creature with mana value X or less", StringComparison.OrdinalIgnoreCase);
+        if (!offered.Any(BoundByX)) return offered;
+        if (ctx.Stack.BeingCast.LastOrDefault(c => ReferenceEquals(c.Caster, _self)) is not { } cast) return offered;
+        var x = Majik.Bot.Search.XCastRule.ChooseX(ctx, _self, cast.Card);
+        var reached = ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>()
+            .Any(p => p.IsEffectivelyCreature() && Majik.Core.Rules.SpellManaValue.Of(p) <= x);
+        if (reached) return offered;
+        var others = offered.Where(mode => !BoundByX(mode)).ToList();
+        return others.Count >= Math.Max(1, minModes) ? others : offered;
+    }
 
     /// <summary>CR 700.2 — multi-mode pick: see <see cref="BotModeChoice"/>.</summary>
     public Task<IReadOnlyList<int>> ChooseModesAsync(

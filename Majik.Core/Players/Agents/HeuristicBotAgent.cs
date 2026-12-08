@@ -1697,7 +1697,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// late-game); for <see cref="BotIntent.CheatIntoPlay"/> the bot picks
     /// the highest-CMC creature in the candidate list (biggest cheat).
     /// For everything else falls back to the deterministic first-card
-    /// pick used by the default interface implementation.
+    /// pick of <see cref="BaselineAnswers"/>.
     /// </summary>
     public Task<ICard?> ChooseFromHandAsync(
         Player chooser,

@@ -17,8 +17,8 @@ namespace Majik.Core.Api.BotReplay;
 ///
 /// <para>It overrides exactly the 15 primitive decision methods
 /// <c>BotPlayerAgent</c> overrides (see <c>CodecCoverageTripwireTests</c>);
-/// interface DEFAULT methods funnel into these primitives through
-/// <c>this</c>-dispatch, so the whole prompt surface is covered.</para>
+/// the other prompt methods forward to <c>BaselineAnswers</c>, which asks
+/// these primitives of <c>this</c>, so the whole prompt surface is covered.</para>
 ///
 /// <para>The append is AWAITED before the answer is returned (ordering +
 /// durability; the append is ~ms against 1500&#160;ms-class decisions). An
