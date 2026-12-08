@@ -27,7 +27,7 @@ FLAKY_TESTS=(
     ConcedeRaceTests.SubmitRacingConcede_RejectedSubmitsNeverApply_NoFault                   # 4176
     CombatDeclarationRulesPropertyTests.Blocks_TwentyLureAttackersAgainstTwentyBlockers_AreFast  # 4176
 )
-MAX_ATTEMPTS=3  # a flaky run that failed this often is no longer re-run
+MAX_ATTEMPTS=3  # a flaky run that failed this often is not run or enqueued again
 
 # ---- the generated files ----------------------------------------------------
 
@@ -40,7 +40,8 @@ kind_of() {
         Majik.Core.Tests/Zones/zone-funnel-sites.tsv) echo zones ;;
         Majik.Core.Tests/Effects/damage-funnel-sites.tsv) echo damage ;;
         Majik.Core.Tests/CardData/CostModifierInventory.tsv) echo costs ;;
-        Majik.Core/CardData/uncalled-overload-* | Majik.Core.Tests/CardData/uncalled-overload-*) echo overloads ;;
+        Majik.Core/CardData/uncalled-overload-losses.tsv | \
+            Majik.Core.Tests/CardData/uncalled-overload-factories.txt) echo overloads ;;
         Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv) echo refusals ;;
         Majik.Core.Tests/Multiplayer/three-seat-proofs.tsv) echo seats ;;
         Majik.Core.Api.Tests/DeckCoverage/*.tsv) echo coverage ;;
@@ -221,12 +222,20 @@ head_checks() {
 
 # queue_failure <PR> <head commit time> — the verdict on the merge queue run
 # that last failed for this pull request, or nothing when there is none. A run
-# from before the head was committed says nothing about it.
+# from before the head was committed says nothing about it. The queue starts a
+# new run each time, so the failed runs are counted, not a run's attempts.
 queue_failure() {
-    local id
-    id=$(gh api "repos/$SLUG/actions/runs?event=merge_group&per_page=100" \
-        -q "[.workflow_runs[] | select((.head_branch | startswith(\"gh-readonly-queue/main/pr-$1-\")) and .conclusion == \"failure\" and (.created_at | fromdateiso8601) > $2)] | sort_by(.created_at) | last | .id // empty")
-    [[ -z $id ]] || classify_run "$id"
+    local ids count verdict
+    ids=$(gh api "repos/$SLUG/actions/runs?event=merge_group&per_page=100" \
+        -q "[.workflow_runs[] | select((.head_branch | startswith(\"gh-readonly-queue/main/pr-$1-\")) and (.conclusion == \"failure\" or .conclusion == \"timed_out\") and (.created_at | fromdateiso8601) > $2)] | sort_by(.created_at) | .[].id")
+    [[ -n $ids ]] || return 0
+    count=$(grep -c . <<<"$ids")
+    verdict=$(classify_run "$(tail -n 1 <<<"$ids")" </dev/null)
+    if [[ $verdict == flaky* ]] && ((count >= MAX_ATTEMPTS)); then
+        echo "real ${verdict#flaky } (failed $count times)"
+    else
+        echo "$verdict"
+    fi
 }
 
 # Adds a pull request to the queue (auto-merge until its checks pass).
@@ -275,7 +284,8 @@ merge_main() {
         return
     fi
 
-    WORK=$(mktemp -d "${TMPDIR:-/tmp}/pr-refresh.XXXXXX")
+    WORK=$(mktemp -d "${TMPDIR:-/tmp}/pr-refresh.XXXXXX") ||
+        { MERGE_WHAT="could not make a temporary folder"; return; }
     wt=$WORK/wt
     git -C "$ROOT" worktree add --detach "$wt" "$head" >>"$LOG" 2>&1 ||
         { MERGE_WHAT="could not make a worktree, see $LOG"; return; }
@@ -388,11 +398,11 @@ refresh_pr() {
     ! protected_branch "$branch" || { report SKIPPED "($branch is never pushed to)"; return; }
     [[ $queued == false ]] || { report SKIPPED "(in the merge queue)"; return; }
 
-    # Dropped by the queue, not taken out by hand.
+    # Dropped by the queue, not taken out by hand. Only the queue's own reasons
+    # count: a reason not known here must not undo a person's removal.
     local dropped=0 wanted=0
     case ${last,,} in
-        - | *manual* | *merged*) ;;
-        *) dropped=1 ;;
+        *fail* | *conflict* | *timeout* | *timed_out*) dropped=1 ;;
     esac
     [[ $auto == false && $dropped == 0 ]] || wanted=1
 

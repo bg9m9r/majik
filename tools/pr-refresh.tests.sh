@@ -228,6 +228,21 @@ printf '2026-01-01T00:00:00.0Z   Failed %s [3 s]\n2026-01-01T00:00:00.0Z      Fa
 run 7
 check "dropped by the queue on a flaky test is enqueued again" line "RERAN 7 (merge queue:*re-enqueued)"
 
+rm -f "$FAKE_GH/calls"
+printf '%s\n' 109 110 111 >"$FAKE_GH/queue-run"
+run 7
+check "a flaky test that failed in the queue 3 times needs an agent" line "NEEDS-AGENT 7 failed in the merge queue:*failed 3 times*"
+check "and is not enqueued again" not_called
+
+pr OPEN pr-auto MERGEABLE false false manual
+run 7
+check "taken out of the queue by hand is not enqueued again" line "SKIPPED 7 (up to date with main)"
+check "nothing is called" not_called
+
+pr OPEN pr-auto MERGEABLE false false dequeued
+run 7
+check "nor is a removal reason the script does not know" not_called
+
 pr OPEN pr-source CONFLICTING false true -
 run 7
 check "a conflicting pull request needs an agent" line "NEEDS-AGENT 7 *Source.cs*"
