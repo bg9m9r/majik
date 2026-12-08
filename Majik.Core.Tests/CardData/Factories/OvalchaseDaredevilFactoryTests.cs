@@ -238,7 +238,7 @@ public class OvalchaseDaredevilFactoryTests
     /// <see cref="IPlayerAgent"/> members fall through to the interface's
     /// default implementations (none are exercised by these tests).
     /// </summary>
-    private sealed class ScriptedYesNoAgent : IPlayerAgent
+    private sealed class ScriptedYesNoAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly bool _answer;
         public ScriptedYesNoAgent(bool answer) => _answer = answer;

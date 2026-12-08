@@ -58,7 +58,7 @@ public class SpellCastFlowCostIncreaseRiderTests
     /// composition (ScriptedAgent is sealed) and forwards every other
     /// prompt unchanged.
     /// </summary>
-    private sealed class CapturingAgent : IPlayerAgent
+    private sealed class CapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ScriptedAgent _inner = new();
         public ManaCost? CapturedManaCost { get; private set; }

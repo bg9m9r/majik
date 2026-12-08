@@ -45,7 +45,7 @@ public class ChooseSubsetToSacrificeTests
 
     // ── Bare agent: only the mandatory abstract members, everything else
     //    falls through to the default interface implementations. ──────────
-    private class BareAgent : IPlayerAgent
+    private class BareAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
             => Task.FromResult(PriorityAction.Pass);

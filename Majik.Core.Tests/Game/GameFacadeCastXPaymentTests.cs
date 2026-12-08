@@ -97,7 +97,7 @@ public class GameFacadeCastXPaymentTests
     /// mana-source prompt + how many times X was asked, so the test can assert
     /// the facade dispatcher prompts the X-inclusive cost exactly once.
     /// </summary>
-    private sealed class CostRecordingFacadeCastAgent : IPlayerAgent
+    private sealed class CostRecordingFacadeCastAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly MainPhaseCastAgent _inner;
 

@@ -149,8 +149,8 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// <see cref="IPlayerAgent.ChooseFromHandAsync"/> call; the chooser
     /// receives the live candidate list and returns the picked card or
     /// <c>null</c> to decline. Falls back to deterministic first-pick
-    /// when no chooser is queued (matches the default interface
-    /// implementation).</summary>
+    /// when no chooser is queued (matches
+    /// <see cref="BaselineAnswers"/>).</summary>
     public void QueueFromHand(Func<IReadOnlyList<ICard>, ICard?> chooser) => _fromHandChoices.Enqueue(chooser);
     /// <summary>Convenience: pre-queue a single fixed hand pick (or decline-null).</summary>
     public void QueueFromHand(ICard? pick) => _fromHandChoices.Enqueue(_ => pick);
@@ -167,8 +167,8 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// <see cref="IPlayerAgent.ChooseFromPileAsync"/> call; the chooser
     /// receives the live candidate list and returns the picked card or
     /// <c>null</c> to decline. Falls back to deterministic first-pick
-    /// when no chooser is queued (matches the default interface
-    /// implementation). Used by wish-tutor (CR 408) and other "card from
+    /// when no chooser is queued (matches
+    /// <see cref="BaselineAnswers"/>). Used by wish-tutor (CR 408) and other "card from
     /// outside the game" surfaces (Burning Wish / Mastermind's Acquisition
     /// mode 2 / Karn the Great Creator's -2).</summary>
     public void QueueFromPile(Func<IReadOnlyList<ICard>, ICard?> chooser) => _fromPileChoices.Enqueue(chooser);
@@ -179,7 +179,7 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// chooser receives the full revealed list + the eligible subset and
     /// returns the picked card or <c>null</c> to decline. Falls back to
     /// deterministic first-eligible pick when no chooser is queued
-    /// (matches the default interface implementation + the historical
+    /// (matches <see cref="BaselineAnswers"/> + the historical
     /// FirstOrDefault auto-pick). Used by Malevolent Rumble / Impulse /
     /// See the Unwritten and friends (CR 701.15).</summary>
     public void QueueFromRevealed(Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>, ICard?> chooser)
@@ -298,7 +298,7 @@ public sealed class ScriptedAgent : IPlayerAgent
         GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
     {
         _paymentsAsked.Add(request);
-        return Task.FromResult(PopOr(_manaPayments, "mana", () => _ => Majik.Core.Payments.PaymentAnswer.Proposed)(request));
+        return Task.FromResult(PopOr(_manaPayments, "mana", () => r => r.OrBackOut(Majik.Core.Payments.PaymentAnswer.Proposed))(request));
     }
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
@@ -529,4 +529,55 @@ public sealed class ScriptedAgent : IPlayerAgent
 
         return q.Dequeue();
     }
+
+    // #4610: IPlayerAgent has no default implementations. ScriptedAgent answers these
+    // prompts as the interface used to answer for it (BaselineAnswers).
+
+    public bool WantsSynthesizedTargetCandidates => false;
+
+    public Majik.Core.Decisions.SeatKind Kind => Majik.Core.Decisions.SeatKind.Bot;
+
+    public bool RepromptsAfterReversal => false;
+
+    public Task<Player?> ChoosePlayerAsync(GameContext? ctx, IReadOnlyList<Player> candidates, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePlayerAsync(this, ctx, candidates, label, intent, ct);
+
+    public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback = ManaColor.White, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseColorAsync(this, ctx, sourceLabel, fallback, ct);
+
+    public Task<ICard?> ChooseRevealCardFromHandAsync(GameContext? ctx, IReadOnlyList<ICard> matching, string matchLabel, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseRevealCardFromHandAsync(this, ctx, matching, matchLabel, ct);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, IReadOnlyList<string> suggested, string constraintLabel, string fallback = "", CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCardNameAsync(this, ctx, suggested, constraintLabel, fallback, ct);
+
+    public Task<int> ChooseModeAmongAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<string?> unavailableReasons, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseModeAmongAsync(this, ctx, modes, unavailableReasons, modeIntents, ct);
+
+    public Task<IReadOnlyList<int>> ChooseModesAmongAsync(GameContext ctx, IReadOnlyList<string> modes, int minModes, int maxModes, IReadOnlyList<string?> unavailableReasons, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseModesAmongAsync(this, ctx, modes, minModes, maxModes, unavailableReasons, modeIntents, ct);
+
+    public Task<bool> ChooseYesNoAsync(GameContext? ctx, string question, string? sourceCardName, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseYesNoAsync(this, ctx, question, sourceCardName, ct);
+
+    public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseOptionalAsync(this, question, intent, sourceCardName, ct);
+
+    public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseToPayAsync(this, ctx, offer, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
+
+    public Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> SplitIntoPilesAsync(GameContext? ctx, IReadOnlyList<ICard> objects, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.SplitIntoPilesAsync(this, ctx, objects, intent, ct);
+
+    public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
+
+    public Task<ICard?> ChooseOptionalFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseOptionalFromPileAsync(this, chooser, candidates, pileLabel, intent, ct);
 }

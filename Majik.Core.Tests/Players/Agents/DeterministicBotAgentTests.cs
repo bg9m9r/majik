@@ -71,10 +71,17 @@ public class DeterministicBotAgentTests
     }
 
     [Fact]
-    public async Task Mana_ReturnsEmpty_UsesFloatingOnly()
+    public async Task Mana_ReturnsTheProposal_OrBacksOutWhenNothingPays()
     {
+        // The proposal where the floating mana pays.
+        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
         (await _bot.ChoosePaymentAsync(NewContext(), TestPayments.Request(_alice, "R")))
             .Should().Be(PaymentAnswer.Proposed);
+
+        // CR 601.2 / 732.1 — nothing pays: a program seat backs out rather
+        // than give an answer the decision does not allow (#4610).
+        (await _bot.ChoosePaymentAsync(NewContext(), TestPayments.Request(_alice, "U")))
+            .Should().Be(PaymentAnswer.Cancelled);
     }
 
     [Fact]

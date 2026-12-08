@@ -71,7 +71,7 @@ public sealed class FacadeSeatListTests
         facade.ReplaceAgent(replaced.Id, agent);
 
         using var scope = facade.Game.EnterScope();
-        AgentRegistry.Get(replaced).Should().BeSameAs(agent);
+        AgentRegistry.Registered(replaced).Should().BeSameAs(agent);
         foreach (var player in facade.Seats)
         {
             facade.IsHumanSeat(player.Id).Should().Be(!ReferenceEquals(player, replaced));

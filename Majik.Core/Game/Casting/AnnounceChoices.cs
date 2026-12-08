@@ -164,16 +164,17 @@ internal sealed class AnnounceChoices : ICastStage
     {
         if (definition.Modes.Count == 0) return Array.Empty<int>();
 
-        var unavailable = SpellCastFlow.ModeUnavailableReasons(
-            definition, ctx, agent.WantsSynthesizedTargetCandidates, card);
+        var unavailable = SpellCastFlow.ModeUnavailableReasons(definition, ctx, card);
 
         // CR 601.2c / 700.2 — too few choosable modes makes the cast illegal
-        // whatever is picked. An agent that can only pick from the offered
-        // pools would face a prompt with no legal answer, so the cast is
-        // reversed here instead (the caller rewinds it, CR 732.1). Bots keep
-        // their own target heuristics and are prompted as before.
+        // whatever is picked: the question would have no legal answer, so it
+        // is not asked of any seat and the cast is reversed here (the caller
+        // rewinds it, CR 732.1). A bot used to be asked all the same, and to
+        // answer with a mode that cannot be chosen so that the cast was
+        // reversed afterwards; the decisions channel refuses such an answer
+        // (#4610).
         var choosable = unavailable.Count(r => r == null);
-        if (agent.WantsSynthesizedTargetCandidates && choosable < Math.Max(1, definition.MinModes))
+        if (choosable < Math.Max(1, definition.MinModes))
         {
             throw new InvalidOperationException(
                 $"Cannot cast {card.Name}: no mode can be chosen (CR 601.2c / 700.2) — " +

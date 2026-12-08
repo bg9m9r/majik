@@ -646,7 +646,7 @@ public class TriggerManager
                     var reasons = modeTagged
                         ? Game.SpellCastFlow.ModeUnavailableReasons(
                             modeReq.Modes.Count, modal.TargetRequests, ctx.AsSeenBy(modal.Controller),
-                            agent.WantsSynthesizedTargetCandidates, modal.Source as Cards.ICard)
+                            modal.Source as Cards.ICard)
                         : new string?[modeReq.Modes.Count];
                     if (reasons.Count(r => r == null) < Math.Max(1, modeReq.MinModes))
                     {

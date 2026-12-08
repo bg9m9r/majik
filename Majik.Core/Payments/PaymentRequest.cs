@@ -90,6 +90,16 @@ public sealed class PaymentRequest
     }
 
     /// <summary>
+    /// <paramref name="answer"/> where <see cref="Check"/> takes it; otherwise
+    /// backing out (CR 601.2, 732.1; a cost asked for while resolving is then
+    /// not paid, CR 118.3). What a seat that is a program answers with: a
+    /// payment that cannot pay is an answer the decision does not allow
+    /// (#4610).
+    /// </summary>
+    public PaymentAnswer OrBackOut(PaymentAnswer answer) =>
+        Check(answer) is null ? answer : PaymentAnswer.Cancelled;
+
+    /// <summary>
     /// <see cref="Check"/> for an answer that names only its sources (an
     /// older client's): the reason says which source cannot help or that
     /// more are needed.

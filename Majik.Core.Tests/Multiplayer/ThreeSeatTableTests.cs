@@ -14,7 +14,7 @@ namespace Majik.Core.Tests.Multiplayer;
 /// opponents is a row the file does not have. Regenerate with
 /// <c>MAJIK_UPDATE_THREE_SEAT_TABLE=1</c> and review the diff. It also fails
 /// when a proof names a line the table does not have, and when the unproved
-/// rows differ from <see cref="UnprovedThreeSeatLines"/>.
+/// rows of a wording that keeps a list differ from <see cref="UnprovedThreeSeatLines"/>.
 /// </summary>
 public class ThreeSeatTableTests(ITestOutputHelper output)
 {
@@ -58,35 +58,44 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
             .Should().BeEmpty("a three-seat proof must name a line of an implemented card and the wording that line uses");
     }
 
-    [Fact]
-    public void EveryEachOpponentLine_IsProved_OrListedWithAnIssue()
+    public static TheoryData<OpponentWordings> ListedWordings() => new(UnprovedThreeSeatLines.Listed.Keys);
+
+    /// <summary>"Each opponent" (#4812), "target opponent" (#4813) and "each
+    /// player" (#4814): every line is proved or names the open issue that
+    /// says why not.</summary>
+    [Theory]
+    [MemberData(nameof(ListedWordings))]
+    public void EveryLineOfAListedWording_IsProved_OrListedWithAnIssue(OpponentWordings wording)
     {
+        var name = OpponentWording.Name(wording);
         var unproved = ThreeSeatTable.Rows()
-            .Where(r => r.Wording == OpponentWordings.EachOpponent && r.Tests.Count == 0)
+            .Where(r => r.Wording == wording && r.Tests.Count == 0)
             .Select(r => r.Key).ToList();
-        var listed = UnprovedThreeSeatLines.EachOpponent.Keys.ToList();
+        var list = UnprovedThreeSeatLines.Listed[wording];
+        var listed = list.Keys.ToList();
 
         unproved.Except(listed).Should().BeEmpty(
-            "an \"each opponent\" line with no three-seat proof must be listed in UnprovedThreeSeatLines with the open issue that says why (Card|Line)");
+            $"a \"{name}\" line with no three-seat proof must be listed in UnprovedThreeSeatLines with the open issue that says why (Card|Line)");
         listed.Except(unproved).Should().BeEmpty(
             "these lines are proved (or do not exist) now: remove them from UnprovedThreeSeatLines, it only shrinks");
         listed.Should().Equal(listed.OrderBy(k => k, StringComparer.Ordinal), "one entry per line, sorted, so parallel edits merge");
-        UnprovedThreeSeatLines.EachOpponent.Where(e => e.Value <= 0).Select(e => e.Key)
+        list.Where(e => e.Value <= 0).Select(e => e.Key)
             .Should().BeEmpty("every unproved line names its issue");
     }
 
     /// <summary>#4869 — the unproved rows per wording, read from the table
     /// here and on main: the number only falls, and no number is checked in.
-    /// "Each opponent" has its own list, with an issue per line.</summary>
+    /// "Each opponent", "target opponent" and "each player" have their own
+    /// lists, with an issue per line.</summary>
     [Fact]
     public void TheUnprovedCount_OnlyFalls()
     {
-        var eachOpponent = OpponentWording.Name(OpponentWordings.EachOpponent);
+        var listed = UnprovedThreeSeatLines.Listed.Keys.Select(OpponentWording.Name).ToHashSet();
 
         Ratchet.Rises("three-seat-unproved", tree =>
                 Ratchet.Rows(tree.Read("Majik.Core.Tests/Multiplayer/" + ThreeSeatTable.FileName))
                     .Skip(1)
-                    .Where(r => r[3] == "-" && r[2] != eachOpponent)
+                    .Where(r => r[3] == "-" && !listed.Contains(r[2]))
                     .GroupBy(r => r[2])
                     .ToDictionary(g => g.Key, g => g.Count()))
             .Should().BeEmpty(

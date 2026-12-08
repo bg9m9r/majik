@@ -249,7 +249,7 @@ public class ControlPlayerTests
     /// decision. ScriptedAgent / DeterministicBotAgent are both sealed, so
     /// composition is the only seam.
     /// </summary>
-    private abstract class DelegatingAgent : IPlayerAgent
+    private abstract class DelegatingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         protected readonly DeterministicBotAgent Inner = new();
 

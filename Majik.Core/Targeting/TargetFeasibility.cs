@@ -32,7 +32,7 @@ public static class TargetFeasibility
         // so "castable" here and "choosable" on the mode prompt never disagree.
         if (modeCount > 0 && (requests.All(r => r.ModeIndex.HasValue) || requests.Count == modeCount))
         {
-            var choosable = SpellCastFlow.ModeUnavailableReasons(definition, ctx, synthesize: true, source)
+            var choosable = SpellCastFlow.ModeUnavailableReasons(definition, ctx, source)
                 .Count(reason => reason == null);
             return choosable >= Math.Max(1, definition.MinModes);
         }

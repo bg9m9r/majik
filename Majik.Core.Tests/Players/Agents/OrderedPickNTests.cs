@@ -34,7 +34,7 @@ public class OrderedPickNTests
 
     /// <summary>Agent that records the request + returns a scripted ordered
     /// result; leaves every other prompt as its interface-default shim.</summary>
-    private sealed class RecordingChooseAgent : IPlayerAgent
+    private sealed class RecordingChooseAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ChoiceRequest? LastRequest { get; private set; }
         public IReadOnlyList<object> NextResult { get; set; } = System.Array.Empty<object>();
@@ -84,7 +84,7 @@ public class OrderedPickNTests
     /// <summary>Interface-default agent: an OrderedPickN with no smart policy
     /// returns the first <c>count</c> candidates in candidate order
     /// (deterministic pre-agent posture, matching every other prompt).</summary>
-    private sealed class DefaultAgent : IPlayerAgent
+    private sealed class DefaultAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default) => throw new System.NotSupportedException();

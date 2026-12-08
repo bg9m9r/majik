@@ -403,7 +403,11 @@ public sealed class LiveTable
             Guid? pick = PreferTargets.FirstOrDefault(ids.Contains) is var pref && pref != Guid.Empty ? pref
                 : p.PlayerCandidates?.FirstOrDefault(c => c.Id == them.Id)?.Id
                 ?? ids.Cast<Guid?>().FirstOrDefault();
-            return new ChooseTargetsCommand(pick is { } id ? new[] { id } : Array.Empty<Guid>());
+            // CR 601.2c — "two target permanents" is answered with two.
+            return new ChooseTargetsCommand(pick is { } id
+                ? ids.Where(other => other != id).OrderByDescending(PreferTargets.Contains)
+                    .Take(Math.Max(0, (p.TargetsView?.MinTargets ?? 1) - 1)).Prepend(id).ToArray()
+                : Array.Empty<Guid>());
         }
         if (Expects(nameof(ChooseManaCommand))) return ManaAnswer?.Invoke(p) ?? new ChooseManaCommand(Array.Empty<Guid>());
         if (Expects(nameof(ChooseXCommand)))

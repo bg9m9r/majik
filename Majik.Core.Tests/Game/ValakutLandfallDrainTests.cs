@@ -169,7 +169,7 @@ public class ValakutLandfallDrainTests
     /// selector, recording how many times it was asked and the last candidate
     /// pool it saw (to assert the live "any target" gather).
     /// </summary>
-    private sealed class ValakutPickingAgent : IPlayerAgent
+    private sealed class ValakutPickingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Func<TargetRequest, IReadOnlyList<object>> _pick;
         public int ChooseTargetsCalls { get; private set; }

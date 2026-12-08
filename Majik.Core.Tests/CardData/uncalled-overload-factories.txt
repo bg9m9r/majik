@@ -654,7 +654,6 @@ NullRodFactory
 NurturingPixieFactory
 NykthosShrineToNyxFactory
 OblivionRingFactory
-OblivionSowerFactory
 OblivionStoneFactory
 ObstinateBalothFactory
 OcelotPrideFactory

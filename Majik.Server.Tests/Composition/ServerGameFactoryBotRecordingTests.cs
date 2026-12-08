@@ -28,7 +28,7 @@ public class ServerGameFactoryBotRecordingTests
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul");
 
         using var scope = facade.Game.EnterScope();
-        var agent = AgentRegistry.Get(facade.Bob);
+        var agent = AgentRegistry.Registered(facade.Bob);
         agent.Should().BeOfType<Majik.Bot.BotPlayerAgent>(
             "persistence off must be byte-identical to today's path — no decorator");
     }
@@ -43,7 +43,7 @@ public class ServerGameFactoryBotRecordingTests
             botDecisionRecorder: r => { recorded.Add(r); return Task.CompletedTask; });
 
         using var scope = facade.Game.EnterScope();
-        var agent = AgentRegistry.Get(facade.Bob);
+        var agent = AgentRegistry.Registered(facade.Bob);
         var recording = agent.Should().BeOfType<RecordingPlayerAgent>().Subject;
         recording.Inner.Should().BeOfType<Majik.Bot.BotPlayerAgent>();
     }
@@ -63,7 +63,7 @@ public class ServerGameFactoryBotRecordingTests
             botDecisionRecorder: _ => Task.CompletedTask);
 
         using var scope = facade.Game.EnterScope();
-        var agent = AgentRegistry.Get(facade.Bob);
+        var agent = AgentRegistry.Registered(facade.Bob);
         var scripted = agent.Should().BeOfType<ScriptedPlayerAgent>().Subject;
         var continuation = scripted.Continuation.Should().BeOfType<RecordingPlayerAgent>().Subject;
         continuation.Inner.Should().BeOfType<Majik.Bot.BotPlayerAgent>();
@@ -77,7 +77,7 @@ public class ServerGameFactoryBotRecordingTests
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul");
 
         using var scope = facade.Game.EnterScope();
-        AgentRegistry.Get(facade.Bob).Should().BeOfType<Majik.Bot.BotPlayerAgent>();
+        AgentRegistry.Registered(facade.Bob).Should().BeOfType<Majik.Bot.BotPlayerAgent>();
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class ServerGameFactoryBotRecordingTests
             botDecisionRecorder: r => { recorded.Add(r); return Task.CompletedTask; });
 
         using var scope = facade.Game.EnterScope();
-        var scripted = (ScriptedPlayerAgent)AgentRegistry.Get(facade.Bob)!;
+        var scripted = (ScriptedPlayerAgent)AgentRegistry.Registered(facade.Bob)!;
 
         // Drain the script (two YesNo prompts), then one live prompt.
         await scripted.ChooseYesNoAsync(null, "q1", null);
