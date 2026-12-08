@@ -57,7 +57,10 @@ public static class BoastAbility
     private static int TimesEachTurn(Card boaster)
     {
         var controller = (boaster as Permanent)?.Controller ?? boaster.Owner;
-        return controller is not null && controller.Zones.Battlefield.GetCards()
+        // "during each of your turns": on another player's turn it stays once.
+        var active = controller?.Game?.Services.Effects.ActivePlayer;
+        return controller is not null && (active is null || ReferenceEquals(active, controller))
+            && controller.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Any(p => ReferenceEquals(p.Controller, controller)
                       && p.Abilities.OfType<KeywordAbility>().Any(k => k.Keyword == BoastTwiceMarker))

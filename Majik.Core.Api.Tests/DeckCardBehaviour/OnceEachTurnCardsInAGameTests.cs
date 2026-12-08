@@ -124,6 +124,26 @@ public sealed class OnceEachTurnCardsInAGameTests
         (await Boast(game, usher)).Should().BeFalse("not a third time");
     }
 
+    // CR 702.142a — Birgi's "during each of your turns": a creature that
+    // attacked on Bob's turn and is then Alice's boasts once there.
+    [Fact]
+    public async Task Boast_WithBirgi_OnAnotherPlayersTurn_Once()
+    {
+        using var game = new TestGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var usher = (Permanent)game.Place(bob, "Usher of the Fallen");
+        game.Place(alice, "Birgi, God of Storytelling // Harnfel, Horn of Bounty");
+        game.SetTurn(bob, StepStateType.DeclareAttackers);
+        LiveAttack.Declare(bob, alice, usher);
+        usher.ChangeController(alice);
+
+        game.AddMana(alice, "1W");
+        (await Boast(game, usher)).Should().BeTrue();
+        await game.ResolveAsync();
+        game.AddMana(alice, "1W");
+        (await Boast(game, usher)).Should().BeFalse("Birgi's second boast is only on Alice's own turns");
+    }
+
     // CR 602.5b — a granted ability is limited for the creature that has it,
     // and stays used when the grant is made again (Agatha's Soul Cauldron
     // makes its grants anew whenever its exiled cards change).
