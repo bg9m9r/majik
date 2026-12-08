@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -94,9 +95,11 @@ public static class AmassAction
     private static async ValueTask<Permanent> ChooseAsync(
         Player player, List<Permanent> armies, IPlayerAgent? agent, CancellationToken ct)
     {
-        agent ??= AgentRegistry.Get(player);
-        if (agent is null) return armies[0];
-        var picked = await agent.ChooseFromBattlefieldAsync(player, armies, BotIntent.Buff, ct).ConfigureAwait(false);
-        return picked is Permanent chosen && armies.Contains(chosen) ? chosen : armies[0];
+        var decisions = PlayerDecisions.Of(player, agent);
+        if (!decisions.IsSeated(player)) return armies[0];
+        var picked = await decisions.Ask(new ChooseOne<ICard>(
+            player, new DecisionContext(DecisionReason.FromBattlefield) { Intent = BotIntent.Buff }, armies), ct)
+            .ConfigureAwait(false);
+        return (Permanent)picked!;
     }
 }

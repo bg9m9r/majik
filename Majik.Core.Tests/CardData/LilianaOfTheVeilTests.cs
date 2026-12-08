@@ -216,7 +216,6 @@ public class LilianaOfTheVeilTests
         // the per-game AgentRegistry seam — #2543 / #2551b pattern), NOT pick
         // the deterministic first-in-hand. Here each player's agent picks the
         // SECOND card in hand, so first-in-hand would fail this test.
-        using var _ = AgentRegistry.PushScope();
 
         var aliceKeep = new Card("Alice keep", "B") { Owner = _alice };
         var alicePitch = new Card("Alice pitch", "B") { Owner = _alice };
@@ -293,7 +292,6 @@ public class LilianaOfTheVeilTests
         // creatures in pile one and the two lands in pile two; Bob's agent
         // chooses pile one (index 0). Bob sacrifices the two creatures, keeps
         // the two lands.
-        using var _ = AgentRegistry.PushScope();
 
         var ogre = new Creature("Ogre", "R", 3, 3); ogre.SetOwner(_bob); ogre.SetController(_bob);
         var goblin = new Creature("Goblin", "R", 1, 1); goblin.SetOwner(_bob); goblin.SetController(_bob);
@@ -333,7 +331,6 @@ public class LilianaOfTheVeilTests
     {
         // Same setup, but Bob chooses pile TWO (the lands) — proving the
         // chooser's pick drives which pile is sacrificed.
-        using var _ = AgentRegistry.PushScope();
 
         var ogre = new Creature("Ogre", "R", 3, 3); ogre.SetOwner(_bob); ogre.SetController(_bob);
         var goblin = new Creature("Goblin", "R", 1, 1); goblin.SetOwner(_bob); goblin.SetController(_bob);
@@ -370,7 +367,6 @@ public class LilianaOfTheVeilTests
         // No agents registered → deterministic even split (first half = pile
         // one) + chooser picks pile one. Bob has four permanents; pile one =
         // the first two (by battlefield order), which Bob sacrifices.
-        using var _ = AgentRegistry.PushScope();
 
         var a = new Creature("A", "R", 1, 1); a.SetOwner(_bob); a.SetController(_bob);
         var b = new Creature("B", "R", 1, 1); b.SetOwner(_bob); b.SetController(_bob);

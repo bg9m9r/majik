@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -74,9 +75,11 @@ public static class PopulateAction
     private static async ValueTask<Permanent> ChooseAsync(
         Player player, List<Permanent> tokens, IPlayerAgent? agent, CancellationToken ct)
     {
-        agent ??= AgentRegistry.Get(player);
-        if (agent is null) return tokens[0];
-        var picked = await agent.ChooseFromBattlefieldAsync(player, tokens, BotIntent.Token, ct).ConfigureAwait(false);
-        return picked is Permanent chosen && tokens.Contains(chosen) ? chosen : tokens[0];
+        var decisions = PlayerDecisions.Of(player, agent);
+        if (!decisions.IsSeated(player)) return tokens[0];
+        var picked = await decisions.Ask(new ChooseOne<ICard>(
+            player, new DecisionContext(DecisionReason.FromBattlefield) { Intent = BotIntent.Token }, tokens), ct)
+            .ConfigureAwait(false);
+        return (Permanent)picked!;
     }
 }

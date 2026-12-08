@@ -185,7 +185,6 @@ public class PsychoticEpisodeFactoryTests
         // Register Alice's agent — the prod template reads AgentRegistry.Get(caster).
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueFromRevealed((_, eligible) => eligible.First(c => c.Name == "Tarmogoyf"));
-        using var scope = AgentRegistry.PushScope();
         AgentRegistry.Set(_alice, aliceAgent);
 
         var def = OracleSpellBinder.Bind(

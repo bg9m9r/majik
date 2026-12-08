@@ -33,10 +33,11 @@ public sealed class CopyEffect : ContinuousEffect
         chars.Toughness = _original.BaseToughness;
         chars.CharacteristicPowerToughness = _original.CharacteristicPowerToughness; // CR 707.2
         chars.PowerToughnessModifier = _original.PowerToughnessModifier;
-        chars.Keywords.Clear();
+        chars.ClearKeywords();
         foreach (var kw in _original.Abilities.OfType<KeywordAbility>())
         {
             chars.Keywords.Add(kw.Keyword);
+            if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
         }
     }
 }

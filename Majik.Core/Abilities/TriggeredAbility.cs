@@ -745,25 +745,25 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // CR 603.5 / CR 117.x — an OPTIONAL ("you may") trigger asks its
         // controller at resolution whether to perform the instruction. On a NO
         // the ability resolves as a no-op (no effects run). The agent is the
-        // resolver-supplied one, falling back to the controller's registered
-        // agent (the AgentRegistry seam the v1 binder closures already use). No
-        // agent at all ⇒ auto-take, preserving the legacy mandatory-resolution
-        // posture every pre-gate "you may" trigger relied on.
+        // resolver-supplied one, falling back to whoever answers for the
+        // controller. Nobody at all ⇒ auto-take, preserving the legacy
+        // mandatory-resolution posture every pre-gate "you may" trigger relied
+        // on.
         if (OptionalPrompt is { } may)
         {
-            var promptAgent = agent
-                ?? Players.Agents.AgentRegistry.Get(Controller);
-            if (promptAgent != null)
+            var decisions = Decisions.PlayerDecisions.Of(Controller, agent);
+            if (decisions.IsSeated(Controller)
+                && !await decisions.Ask(new Decisions.YesNo(
+                    Controller,
+                    new Decisions.DecisionContext(Decisions.DecisionReason.May, may.Question)
+                    {
+                        Intent = may.Intent,
+                        SourceName = (Source as Majik.Core.Cards.ICard)?.Name,
+                    }), ct).ConfigureAwait(false))
             {
-                var perform = await promptAgent
-                    .ChooseOptionalAsync(may.Question, may.Intent, (Source as Majik.Core.Cards.ICard)?.Name, ct)
-                    .ConfigureAwait(false);
-                if (!perform)
-                {
-                    _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
-                    ForgetChoices();
-                    return;
-                }
+                _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+                ForgetChoices();
+                return;
             }
         }
 

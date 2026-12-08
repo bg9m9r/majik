@@ -1,0 +1,45 @@
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+
+namespace Majik.Core.Decisions;
+
+/// <summary>
+/// Where code that has a player but no channel in hand finds one: the player's
+/// game (<see cref="Player.Game"/>), never a static. Only a player of no game
+/// (code run by hand, with agents set in <see cref="AgentRegistry"/>) is still
+/// looked up there, here and nowhere else in the engine (#4611,
+/// <c>AgentRegistryReadGuardTests</c>). The by-hand path goes with
+/// <c>AgentRegistry</c> (step 8.6).
+/// </summary>
+internal static class PlayerDecisions
+{
+    private static readonly IDecisions ByHand = new AgentDecisions(AgentRegistry.Get);
+
+    /// <summary>
+    /// How to ask <paramref name="player"/> a question. In a game it is the
+    /// game's channel, which also says who answers while another player
+    /// controls them (CR 720.1).
+    /// </summary>
+    public static IDecisions Of(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return player.Game?.Services.Decisions ?? ByHand;
+    }
+
+    /// <summary><see cref="Of(Player)"/>, unless the caller was handed the
+    /// agent that answers.</summary>
+    public static IDecisions Of(Player player, IPlayerAgent? agent) =>
+        agent is null ? Of(player) : AgentDecisions.Of(agent);
+
+    /// <summary>
+    /// <paramref name="player"/>'s own agent, asking through their game's
+    /// channel, for the code that still passes an agent on (the rest of #4611,
+    /// and #4613). Null when none is registered. Ask <see cref="Of(Player)"/>
+    /// instead wherever the question is put here.
+    /// </summary>
+    public static IPlayerAgent? AgentOf(Player player)
+    {
+        if (player is null) return null;
+        return player.Game is { } game ? game.Services.Decisions.AgentOf(player) : AgentRegistry.Get(player);
+    }
+}

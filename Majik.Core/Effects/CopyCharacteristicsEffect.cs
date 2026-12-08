@@ -139,6 +139,8 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         _copiedKeywords = source.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
             .Concat(source.UpBackFace?.Keywords ?? Array.Empty<string>())
             .Distinct().ToArray();
+        _copiedKeywordValues = source.Abilities.OfType<KeywordAbility>()
+            .Where(k => k.Arg is not null).Select(k => (k.Keyword, k.Arg!.Value)).ToArray();
     }
 
     private readonly CardType[] _copiedTypes;
@@ -146,6 +148,7 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
     private readonly CardSupertype[] _copiedSupertypes;
     private readonly Majik.Core.ValueObjects.ManaColor[] _copiedColors;
     private readonly string[] _copiedKeywords;
+    private readonly (string Keyword, int Value)[] _copiedKeywordValues;
     private readonly CharacteristicPowerToughness? _copiedDefinedPowerToughness;
     private readonly PowerToughnessModifier? _copiedModifier;
 
@@ -231,8 +234,9 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         chars.Colors.Clear();
         foreach (var c in _copiedColors) chars.Colors.Add(c);
 
-        chars.Keywords.Clear();
+        chars.ClearKeywords();
         foreach (var kw in _copiedKeywords) chars.Keywords.Add(kw);
+        chars.KeywordValues.AddRange(_copiedKeywordValues);
     }
 
     /// <summary>
