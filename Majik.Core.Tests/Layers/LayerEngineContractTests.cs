@@ -222,7 +222,7 @@ public sealed class LayerEngineContractTests
         view.TryGet(earlier, out _).Should().BeFalse();
         var read = () => view[earlier];
         read.Should().Throw<KeyNotFoundException>();
-        var twice = () => new BoardState([b.State.Find(bears)!, b.State.Find(bears)!], []);
+        var twice = () => new BoardState([b.State.Find(bears)!, b.State.Find(bears)!], []) { CreatureTypes = [] };
         twice.Should().Throw<ArgumentException>();
     }
 

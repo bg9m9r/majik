@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -503,7 +504,7 @@ public sealed class ContinuousEffectsService
         // and re-apply the counter delta on the returned clone.
         if (_effects.Count == 0)
         {
-            var printed = SeedPrintedCharacteristics(permanent);
+            var printed = SettleCreatureTypes(SeedPrintedCharacteristics(permanent));
             KeywordCounters.On(permanent).ApplyRest(printed);
             ApplyCharacteristicDefiningPowerToughness(printed, permanent);
             ApplyOwnPowerToughnessModifier(printed, permanent);
@@ -574,11 +575,17 @@ public sealed class ContinuousEffectsService
         // layer 7a: after layers 1-6, before every other layer-7 effect. Its own
         // "gets +N/+N" ability applies in 7c (613.4c), after every 7b set and
         // before a 7d switch; modifications commute, so first in 7c will do.
+        var typed = false;
         var defined = false;
         var modified = false;
         var counters = KeywordCounters.On(permanent);
         foreach (var group in byLayer)
         {
+            if (!typed && group.Key > (int)Layer.Type)
+            {
+                SettleCreatureTypes(chars);
+                typed = true;
+            }
             if (group.Key > (int)Layer.Abilities) counters.ApplyRest(chars);
             if (!defined && group.Key >= (int)Layer.PT_Cda)
             {
@@ -598,6 +605,7 @@ public sealed class ContinuousEffectsService
                     creatureRow.Switched = !creatureRow.Switched;
             }
         }
+        if (!typed) SettleCreatureTypes(chars);
         counters.ApplyRest(chars);
         if (!defined) ApplyCharacteristicDefiningPowerToughness(chars, permanent);
         if (!modified) ApplyOwnPowerToughnessModifier(chars, permanent);
@@ -730,6 +738,14 @@ public sealed class ContinuousEffectsService
             chars.Colors.Add(c);
         }
 
+        return chars;
+    }
+
+    /// <summary>CR 205.3d — layer 4 has applied, so the card types are final: an
+    /// object that is no creature and not kindred has no creature types.</summary>
+    private static PermanentCharacteristics SettleCreatureTypes(PermanentCharacteristics chars)
+    {
+        if (!chars.Types.CanHaveCreatureTypes()) chars.Subtypes.RemoveWhere(CreatureTypes.IsCreatureType);
         return chars;
     }
 
@@ -1565,7 +1581,7 @@ public sealed class ContinuousEffectsService
     private PermanentCharacteristics TypeLineCore(Permanent perm)
     {
         var chars = SeedPrintedCharacteristics(perm);
-        if (_effects.Count == 0) return chars;
+        if (_effects.Count == 0) return SettleCreatureTypes(chars);
 
         var typeLayers = _effects
             .Where(e => e.ChangesCharacteristics && (e.Layer == Layer.Copy || e.Layer == Layer.Type))
@@ -1578,7 +1594,7 @@ public sealed class ContinuousEffectsService
                 effect.Apply(chars);
             }
         }
-        return chars;
+        return SettleCreatureTypes(chars);
     }
 
     /// <summary>
