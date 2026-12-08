@@ -119,9 +119,7 @@ public static class PainfulQuandaryFactory
         // The opponent's identity is captured in a single-element array so
         // the resolve body routes the choice to the correct player.
         // ----------------------------------------------------------------
-        var pendingCaster = new Player?[] { null };
-
-        var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             var caster = e.Spell.Controller;
             if (caster is null) return false;
@@ -130,7 +128,7 @@ public static class PainfulQuandaryFactory
             // Painful Quandary's own casts (the controller's) never fire it.
             if (ReferenceEquals(caster, card.Controller ?? owner)) return false;
 
-            pendingCaster[0] = caster;
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(caster);
             return true;
         });
 
@@ -138,8 +136,7 @@ public static class PainfulQuandaryFactory
             $"{CardName}: that player loses {LifeLoss} life unless they discard a card",
             async rc =>
             {
-                var caster = pendingCaster[0];
-                pendingCaster[0] = null;
+                var caster = rc.TriggeringPlayer; // this firing's "that player" (CR 603.2c)
                 if (caster is null) return;
                 // A test's selector answers for the affected player when no
                 // seat agent is registered (AgentRegistry wins in a game).

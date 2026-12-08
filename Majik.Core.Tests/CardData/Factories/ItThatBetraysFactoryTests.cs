@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -139,7 +140,7 @@ public class ItThatBetraysFactoryTests
         var trigger = StealTrigger(itb);
         trigger.IsTriggered(e).Should().BeTrue();
 
-        foreach (var eff in trigger.Effects) eff.Execute();
+        trigger.Resolve();
 
         victim.Zone.Should().Be(ZoneType.Battlefield);
         _alice.Zones.Battlefield.GetCards().Should().Contain(victim,
