@@ -49,13 +49,34 @@ public sealed class LeavingTheGameInvariantTests(ITestOutputHelper output)
             new GameOptions { Observers = [monitor] }));
         foreach (var (player, deck) in facade.Seats.Zip(decks))
             facade.ReplaceAgent(player.Id, monitor.Watch(FullGameGateRunner.CreateAgent(player, deck, seed), player));
+        // Every contained fault on this test's flow, to check that the only
+        // ones are the bot's declaration against a player who left (#4784).
+        var faults = new List<string>();
+        var ours = new AsyncLocal<bool> { Value = true };
+        void Record(Exception ex, string context)
+        {
+            if (ours.Value) lock (faults) faults.Add($"{context}: {ex.GetType().Name}: {ex.Message}");
+        }
+        GameFacade.ContainedFaultReported += Record;
         var turnsBegun = new List<(Player Player, bool HadLeft)>();
         facade.EventBus.Subscribe<TurnStartedEvent>(t => turnsBegun.Add((t.Player, t.Player.HasLost)));
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
         await facade.StartFullGameAsync(maxTurns: 400, ct: cts.Token, rng: new GameRandom(seed));
-        var result = await facade.FullGameTask!;
+        GameDriver.GameResult result;
+        try
+        {
+            result = await facade.FullGameTask!;
+        }
+        finally
+        {
+            GameFacade.ContainedFaultReported -= Record;
+        }
         monitor.GameEnded();
+        lock (faults)
+        {
+            foreach (var fault in faults) output.WriteLine("contained fault: " + fault);
+        }
 
         output.WriteLine($"{seats} seats: {result.TurnsPlayed} turns, winner {result.Winner?.Name ?? "none"}");
         foreach (var row in result.Standing.Rows)
@@ -69,6 +90,16 @@ public sealed class LeavingTheGameInvariantTests(ITestOutputHelper output)
         result.Standing.Rows.Skip(1).Should().OnlyContain(r => r.Left != null && r.LeftOnTurn != null);
         result.Standing.Rows.Select(r => r.Place).Should().BeInAscendingOrder();
         turnsBegun.Should().NotContain(t => t.HadLeft, "CR 800.4k: no turn begins for a player who has left");
+        // The marker allows contained faults; only #4784's may occur: a bot
+        // declaring an attack on a player who has left, refused (CR 508.1b).
+        var left = result.Standing.Rows.Where(r => r.Left != null).Select(r => r.Player.Name).ToList();
+        lock (faults)
+        {
+            faults.Should().OnlyContain(
+                f => f.Contains("IllegalCombatDeclarationException") && f.Contains("(CR 508.1b)")
+                     && left.Any(name => f.Contains($"can't attack {name} (CR 508.1b)")),
+                "the only contained fault expected is the bot attacking a player who left (#4784)");
+        }
         monitor.ChecksRun.Should().BeGreaterThan(0);
         monitor.Violations.Where(v => !InvariantAllowList.TryGetIssue(v.Key, out _)).Should().BeEmpty();
     }

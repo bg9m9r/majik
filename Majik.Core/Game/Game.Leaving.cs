@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
@@ -16,7 +15,9 @@ public sealed partial class Game
     // Written on the game's flow, and by the one concession that ends the game
     // (ConcedeEndingTheGame, any thread): read and written under its own lock.
     private readonly List<Departure> _departures = new();
-    private readonly ConcurrentQueue<(Player Player, TaskCompletionSource Applied)> _concessions = new();
+    // A plain queue under its own lock (not a ConcurrentQueue): a simulated
+    // copy of the game copies it like any other collection (SimRebinder).
+    private readonly Queue<(Player Player, TaskCompletionSource Applied)> _concessions = new();
 
     /// <summary>The number of the turn in progress; 0 before the first turn.
     /// Set by the turn as it begins.</summary>
@@ -262,7 +263,7 @@ public sealed partial class Game
             applied.TrySetResult();
             return applied.Task;
         }
-        _concessions.Enqueue((player, applied));
+        lock (_concessions) _concessions.Enqueue((player, applied));
         return applied.Task;
     }
 
@@ -300,11 +301,19 @@ public sealed partial class Game
             TakeUpConcessions();
             return;
         }
-        while (_concessions.TryDequeue(out var concession)) concession.Applied.TrySetResult();
+        while (TryDequeueConcession(out var concession)) concession.Applied.TrySetResult();
     }
 
     /// <summary>True while a concession waits to be taken up.</summary>
-    public bool HasPendingConcession => !_concessions.IsEmpty;
+    public bool HasPendingConcession
+    {
+        get { lock (_concessions) return _concessions.Count > 0; }
+    }
+
+    private bool TryDequeueConcession(out (Player Player, TaskCompletionSource Applied) concession)
+    {
+        lock (_concessions) return _concessions.TryDequeue(out concession);
+    }
 
     /// <summary>
     /// CR 104.3a — the players who conceded since the last check leave the
@@ -313,9 +322,9 @@ public sealed partial class Game
     /// </summary>
     internal bool TakeUpConcessions()
     {
-        if (_concessions.IsEmpty) return false;
+        if (!HasPendingConcession) return false;
         var anyone = false;
-        while (_concessions.TryDequeue(out var concession))
+        while (TryDequeueConcession(out var concession))
         {
             if (!concession.Player.HasLost)
             {
