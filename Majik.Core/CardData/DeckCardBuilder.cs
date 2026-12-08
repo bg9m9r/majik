@@ -534,6 +534,8 @@ public static class DeckCardBuilder
                 }
                 // #4927 — adapt, populate and exert printed as the permanent's own ability.
                 KeywordActionBinder.Bind(card, entity, controller);
+                // #5140 — a "{cost}: This creature gets ±N/±N until end of turn." line.
+                OracleActivatedAbilityBinder.BindPrinted(card, entity, controller);
                 // ETB replacement chain (CR 614). Reconciles a long-standing
                 // asymmetry with ScryfallCardFactory: BindCardAbilities used to
                 // register ONLY the shock-land replacement, so subtype /

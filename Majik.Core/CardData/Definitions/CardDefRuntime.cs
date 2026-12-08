@@ -2367,7 +2367,7 @@ public static class CardDefRuntime
             });
     }
 
-    private static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card)
+    internal static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card)
     {
         // CR 611 / CR 514.2 — the Subject=self +X/+X (signed: also −X/−X) verb.
         // Registers a Layer-7c PumpUntilEndOfTurnEffect on the SOURCE creature's
@@ -2392,6 +2392,7 @@ public static class CardDefRuntime
                 var subject = ctx.Source ?? (card as Permanent);
                 if (subject != null
                     && subject.Zone == ZoneType.Battlefield
+                    && !ctx.SourceHasLeft(subject) // CR 400.7
                     && subject.ActiveEffects != null)
                 {
                     subject.ActiveEffects.Register(
