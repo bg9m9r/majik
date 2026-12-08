@@ -87,7 +87,7 @@ public class Combat
     /// <summary>
     /// The current state of combat.
     /// </summary>
-    public CombatState State { get; private set; }
+    public LegacyCombatStage State { get; private set; }
 
     /// <summary>
     /// When combat started.
@@ -114,7 +114,7 @@ public class Combat
         AttackingPlayer = attackingPlayer;
         DefendingPlayer = defendingPlayer;
         TargetPlaneswalker = targetPlaneswalker;
-        State = CombatState.DeclaringAttackers;
+        State = LegacyCombatStage.DeclaringAttackers;
         Timestamp = DateTime.UtcNow;
     }
 
@@ -128,7 +128,7 @@ public class Combat
             throw new ArgumentNullException(nameof(attacker));
         }
 
-        if (State != CombatState.DeclaringAttackers)
+        if (State != LegacyCombatStage.DeclaringAttackers)
         {
             throw new InvalidOperationException($"Cannot add attacker in state {State}");
         }
@@ -173,7 +173,7 @@ public class Combat
             throw new ArgumentNullException(nameof(attacker));
         }
 
-        if (State == CombatState.Resolved)
+        if (State == LegacyCombatStage.Resolved)
         {
             throw new InvalidOperationException(
                 "Cannot add an attacker to a combat that has ended");
@@ -231,12 +231,12 @@ public class Combat
     /// </summary>
     public void TransitionToDeclaringBlockers()
     {
-        if (State != CombatState.DeclaringAttackers)
+        if (State != LegacyCombatStage.DeclaringAttackers)
         {
             throw new InvalidOperationException($"Cannot transition to declaring blockers from state {State}");
         }
 
-        State = CombatState.DeclaringBlockers;
+        State = LegacyCombatStage.DeclaringBlockers;
     }
 
     /// <summary>
@@ -244,12 +244,12 @@ public class Combat
     /// </summary>
     public void TransitionToAssigningDamage()
     {
-        if (State != CombatState.DeclaringBlockers)
+        if (State != LegacyCombatStage.DeclaringBlockers)
         {
             throw new InvalidOperationException($"Cannot transition to assigning damage from state {State}");
         }
 
-        State = CombatState.AssigningDamage;
+        State = LegacyCombatStage.AssigningDamage;
     }
 
     /// <summary>
@@ -257,12 +257,12 @@ public class Combat
     /// </summary>
     public void TransitionToResolvingDamage()
     {
-        if (State != CombatState.AssigningDamage)
+        if (State != LegacyCombatStage.AssigningDamage)
         {
             throw new InvalidOperationException($"Cannot transition to resolving damage from state {State}");
         }
 
-        State = CombatState.ResolvingDamage;
+        State = LegacyCombatStage.ResolvingDamage;
     }
 
     /// <summary>
@@ -270,13 +270,13 @@ public class Combat
     /// </summary>
     public void End()
     {
-        State = CombatState.Resolved;
+        State = LegacyCombatStage.Resolved;
     }
 
     /// <summary>
     /// Check if combat has ended.
     /// </summary>
-    public bool IsEnded => State == CombatState.Resolved;
+    public bool IsEnded => State == LegacyCombatStage.Resolved;
 
     /// <summary>
     /// Get all blockers in this combat.

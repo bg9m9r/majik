@@ -44,8 +44,8 @@ namespace Majik.Core.CardData.Factories;
 ///    CR 601.2c / CR 608.2h)</b> — a <see cref="TriggeredAbility"/> via
 ///    <see cref="Triggers.OnAttackSelf"/> with a mandatory 1..1
 ///    <see cref="TargetRequest"/> whose candidate gatherer offers only OTHER
-///    creatures the live combat-membership registry reports as attacking
-///    (<see cref="Majik.Core.Combat.CombatMembershipRegistryProvider"/>). On
+///    creatures the game's combat reports as attacking
+///    (<see cref="Majik.Core.Combat.CombatState"/>). On
 ///    resolution, X — Wildwood Mentor's power read AT RESOLUTION (CR 608.2h —
 ///    the value is locked in as the ability resolves, so accrued +1/+1 counters
 ///    are reflected) — is applied as a <see cref="PumpUntilEndOfTurnEffect"/>
@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// None — both abilities map onto shipped engine primitives (CardMovedEvent
-/// token-ETB trigger, +1/+1 counter add, OnAttackSelf trigger, combat-membership
+/// token-ETB trigger, +1/+1 counter add, OnAttackSelf trigger, combat
 /// targeting, PumpUntilEndOfTurnEffect).
 /// </summary>
 [CardName("Wildwood Mentor")]
@@ -156,7 +156,7 @@ public static class WildwoodMentorFactory
         //
         // OnAttackSelf fires when Wildwood Mentor is declared as an attacker.
         // A mandatory 1..1 TargetRequest offers only OTHER creatures the live
-        // combat-membership registry reports as attacking. On resolution X =
+        // game's combat reports as attacking. On resolution X =
         // Wildwood Mentor's power, read at RESOLUTION (CR 608.2h — so accrued
         // +1/+1 counters count), and the target (re-checked still attacking
         // per CR 608.2b) gets +X/+X until end of turn via a Layer-7c
@@ -170,7 +170,7 @@ public static class WildwoodMentorFactory
             MaxTargets: 1,
             LegalCandidates: Array.Empty<object>(),
             Intent: BotIntent.Buff,
-            // CR 508 — offer only OTHER creatures the live combat-membership
+            // CR 508 — offer only OTHER creatures the game's combat
             // registry reports as attacking right now ("another ... attacking").
             CandidateGatherer: _ => GatherOtherAttackingCreatures(card).Cast<object>().ToList());
 
@@ -208,18 +208,15 @@ public static class WildwoodMentorFactory
 
     /// <summary>
     /// CR 601.2c candidate pool for "another target attacking creature": every
-    /// creature the live combat-membership registry reports as attacking,
-    /// excluding Wildwood Mentor itself ("another").
+    /// creature the game's combat reports as attacking, excluding Wildwood
+    /// Mentor itself ("another").
     /// </summary>
-    private static IReadOnlyList<Creature> GatherOtherAttackingCreatures(Creature self)
-    {
-        var registry = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
-        return registry.AttackingOrBlocking()
+    private static IReadOnlyList<Creature> GatherOtherAttackingCreatures(Creature self) =>
+        Majik.Core.Combat.CombatStatus.Of(self)?.AttackingCreatures()
             .OfType<Creature>()
-            .Where(c => registry.IsAttacking(c) && !ReferenceEquals(c, self))
-            .Distinct()
-            .ToList();
-    }
+            .Where(c => !ReferenceEquals(c, self))
+            .ToList()
+        ?? (IReadOnlyList<Creature>)Array.Empty<Creature>();
 
     /// <summary>
     /// CR 608.2c — read the chosen "another target attacking creature" from the
@@ -240,7 +237,7 @@ public static class WildwoodMentorFactory
         if (trigger.ChosenTargets[0][0] is not Creature chosen) return null;
         if (ReferenceEquals(chosen, self)) return null;
         // CR 608.2b — the target must still be attacking at resolution.
-        if (!Majik.Core.Combat.CombatMembershipRegistryProvider.Current.IsAttacking(chosen))
+        if (!Majik.Core.Combat.CombatStatus.IsAttacking(chosen))
         {
             return null;
         }

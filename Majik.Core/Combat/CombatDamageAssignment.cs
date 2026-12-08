@@ -56,9 +56,10 @@ public delegate Task<IReadOnlyList<int>> CombatDamageChooser(CombatDamageChoice 
 public static class CombatDamageAssignment
 {
     /// <summary>One attacker in the step: the creature, what it attacks (a
-    /// player or a planeswalker), and the creatures blocking it in the order
-    /// they were declared (empty when unblocked).</summary>
-    public sealed record AttackingCreature(Permanent Attacker, object Defending, IReadOnlyList<Permanent> Blockers, bool WasBlocked);
+    /// player or a planeswalker; null when what it attacked has left, CR
+    /// 506.4c), and the creatures blocking it in the order they were declared
+    /// (empty when unblocked).</summary>
+    public sealed record AttackingCreature(Permanent Attacker, object? Defending, IReadOnlyList<Permanent> Blockers, bool WasBlocked);
 
     /// <summary>
     /// Assigns the step's combat damage. <paramref name="dealsDamage"/> says

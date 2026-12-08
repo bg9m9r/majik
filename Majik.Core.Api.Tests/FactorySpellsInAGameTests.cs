@@ -708,7 +708,7 @@ public partial class FactorySpellsInAGameTests
         AssertSettled(t, bears, courser);
     }
 
-    [Fact(Skip = "#3627: CombatFlow grants the declare-attackers priority window before it records the attackers in CombatMembershipRegistry, so a spell cast in that step sees no attacking creatures")]
+    [Fact]
     public async Task SettleTheWreckage_InTheDeclareAttackersStep_ExilesTheAttackers()
     {
         var alice = new Seat { Hand = ["Settle the Wreckage"], Lands = Lands(CardSubtype.Plains, 4) };

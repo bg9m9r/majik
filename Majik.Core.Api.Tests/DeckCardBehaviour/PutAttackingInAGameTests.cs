@@ -37,14 +37,14 @@ public sealed class PutAttackingInAGameTests
                 if (!_blocks && t.Facade.CurrentPhase == StepStateType.DeclareBlockers)
                 {
                     _blocks = true;
-                    Attacking.AddRange(CombatMembershipRegistryProvider.Current.Attacking()
+                    Attacking.AddRange(CombatStatus.AttackingCreatures(t.Alice)
                         .Select(c => (c.Name, c.IsTapped)));
                 }
                 if (!_after && t.Facade.CurrentPhase == StepStateType.PostCombatMain && t.StackCount == 0)
                 {
                     _after = true;
                     AfterCombat.AddRange(t.Alice.Zones.Battlefield.GetCards().Select(c => c.Name));
-                    StillAttacking.AddRange(CombatMembershipRegistryProvider.Current.Attacking().Select(c => c.Name));
+                    StillAttacking.AddRange(CombatStatus.AttackingCreatures(t.Alice).Select(c => c.Name));
                 }
             };
         }
@@ -284,7 +284,7 @@ public sealed class PutAttackingInAGameTests
         t.Observe = p =>
         {
             if (!t.AliceTurn || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return;
-            var attacking = CombatMembershipRegistryProvider.Current.Attacking().Select(c => c.Name).ToList();
+            var attacking = CombatStatus.AttackingCreatures(t.Alice).Select(c => c.Name).ToList();
             if (atEndOfCombat is null && t.Facade.CurrentPhase == StepStateType.EndOfCombat) atEndOfCombat = attacking;
             if (afterCombat is null && t.Facade.CurrentPhase == StepStateType.PostCombatMain) afterCombat = attacking;
         };
