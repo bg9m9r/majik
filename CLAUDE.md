@@ -55,9 +55,9 @@ The repository is `Majik-Gaming/majik` (moved from the `bg9m9r` user account on 
 
 The portal is deprecated; this contract is kept only while `Majik.Server` builds. `Majik.Server` emits its OpenAPI document at `/openapi/v1.json` (`AddOpenApi()` + `MapOpenApi()` in `Program.cs`). The deprecated portal committed that document as `majik.portal/openapi.json` and regenerated its Angular client from it; do not regenerate the portal's client.
 
-`Majik.Server.Tests/OpenApiContractDriftTests.cs` is the **contract-drift gate**: it GETs `/openapi/v1.json` on an in-process test host, normalizes it (sorted keys; the volatile `servers` host and `info.version` stripped), and diffs against the committed snapshot `Majik.Server.Tests/Snapshots/openapi.v1.json`. Any DTO / event / endpoint change that alters the contract fails this test in core CI at PR time. A change to `Majik.Core.Api` also affects the desktop client: call that out in the item and pull request.
+`Majik.Server.Tests/OpenApiContractDriftTests.cs` is the **contract-drift gate**: it GETs `/openapi/v1.json` on an in-process test host, normalizes it (sorted keys; the volatile `servers` host and `info.version` stripped), and diffs against the committed snapshot `Majik.Server.Tests/Snapshots/openapi/` (one file for each schema and each path, `document.json` for the rest; #4898). Any DTO / event / endpoint change that alters the contract fails this test in core CI at PR time. A change to `Majik.Core.Api` also affects the desktop client: call that out in the item and pull request.
 
-When this gate fails (or you intentionally change the contract), regenerate `Majik.Server.Tests/Snapshots/openapi.v1.json` from the emitted document.
+When this gate fails (or you intentionally change the contract), regenerate the folder with `MAJIK_REGEN_OPENAPI=1` and filter `OpenApiContractDriftTests`.
 
 ## Card data
 
@@ -105,6 +105,7 @@ Built so that two pull requests do not meet on a line (#4869); `CONTRIBUTING.md`
 - An intended rise is a row in `Majik.TestSupport/ratchet-growth.tsv` (`ratchet, key, from, to, why`; the failure message prints it). It is valid for that one rise and the guard asks for it back when spent.
 - The tables (one row per file, card or line) merge row by row with the driver `majik-rows`: run `python scripts/merge-rows.py --install` once per clone, or `python scripts/merge-rows.py --resolve` after a merge stopped on conflicts. In a count table the lower count wins. When both sides changed the same row, regenerate the table from the merged tree. GitHub runs no merge driver, so after each push to `main` the workflow `merge-rows.yml` (`tools/pr-refresh.sh --rows-only`, #4897) merges `main` into open pull requests that conflict only in these files and pushes; `git pull` before pushing again. What it leaves (any other conflict, or the same row changed twice) is `tools/pr-refresh.sh <PR>`'s.
 - A new table goes into `.gitattributes` and `TABLES` in `scripts/merge-rows.py`.
+- A snapshot whose records are not one row each is a folder with one file for each record (`Majik.TestSupport/FolderSnapshot.cs`), never one file with all of them (#4898): the OpenAPI document and the JSON card parity golden work this way.
 
 ## Rules authority
 

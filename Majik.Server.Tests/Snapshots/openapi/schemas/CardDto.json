@@ -1,0 +1,70 @@
+{
+  "properties": {
+    "cmc": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "colors": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "isImplemented": {
+      "type": "boolean"
+    },
+    "manaCost": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "oracleText": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "power": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "toughness": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "types": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "manaCost",
+    "types",
+    "power",
+    "toughness",
+    "isImplemented",
+    "cmc",
+    "colors",
+    "oracleText"
+  ],
+  "type": "object"
+}

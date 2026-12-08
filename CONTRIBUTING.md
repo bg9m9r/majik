@@ -80,6 +80,15 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
 | `Majik.Core/CardData/Records/*.tsv` (one file per card) | `MAJIK_UPDATE_CARD_RECORDS=1`, filter `CardRecordGuardTests`, then build again |
 | `Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv` | `MAJIK_UPDATE_ENTERS_INVENTORY=1`, `MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY=1`, `MAJIK_UPDATE_SWEEPER_INVENTORY=1` or `MAJIK_UPDATE_HAND_CHOICE_INVENTORY=1`, filter the inventory's test class |
 
+Two snapshots are not row tables. They are folders with one JSON file for each record (#4898), so changes to different cards, schemas or paths do not meet and no merge driver is needed:
+
+| Snapshot | Regenerate |
+|---|---|
+| `Majik.Core.Tests/CardData/Definitions/golden/` (one file per card with a JSON definition) | `MAJIK_REGEN_JSON_PARITY=1`, filter `JsonCardDefToCardDefParityTests` |
+| `Majik.Server.Tests/Snapshots/openapi/` (one file per schema and per path, `document.json` for the rest) | `MAJIK_REGEN_OPENAPI=1`, filter `OpenApiContractDriftTests` |
+
+When both sides changed the same file, regenerate from the merged tree. A branch from before the split conflicts on the old single file (`json-carddef-parity.txt`, `openapi.v1.json`): delete it and regenerate. `tools/pr-refresh.sh <PR>` does both.
+
 Each is one line, for example `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~ZoneFunnelScanTests"`. The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.
 
 A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a line in `.gitattributes` and in `scripts/merge-rows.py`, and its generator in `tools/pr-refresh.sh` (`tools/pr-refresh.tests.sh` fails otherwise).

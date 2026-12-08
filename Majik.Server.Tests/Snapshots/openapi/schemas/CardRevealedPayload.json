@@ -1,0 +1,45 @@
+{
+  "properties": {
+    "cardId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "cardName": {
+      "type": "string"
+    },
+    "from": {
+      "type": "string"
+    },
+    "hidden": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "viewerIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "cardId",
+    "cardName",
+    "playerId",
+    "from",
+    "reason"
+  ],
+  "type": "object"
+}

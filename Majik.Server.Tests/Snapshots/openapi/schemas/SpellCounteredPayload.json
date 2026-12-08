@@ -1,0 +1,54 @@
+{
+  "properties": {
+    "cardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "cardName": {
+      "type": "string"
+    },
+    "controllerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "counteringControllerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "counteringName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "counteringStackId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "reason": {
+      "default": "CounteredByEffect",
+      "type": "string"
+    },
+    "stackId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "stackId",
+    "cardId",
+    "cardName",
+    "controllerId",
+    "counteringControllerId"
+  ],
+  "type": "object"
+}

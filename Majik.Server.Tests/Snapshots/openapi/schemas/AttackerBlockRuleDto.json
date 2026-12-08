@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "attackerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "minBlockers": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "mustBeBlockedByAllAble": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "attackerId",
+    "minBlockers",
+    "mustBeBlockedByAllAble"
+  ],
+  "type": "object"
+}

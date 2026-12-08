@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "bottom"
+      ],
+      "type": "string"
+    },
+    "cardInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "cardInstanceIds"
+  ]
+}

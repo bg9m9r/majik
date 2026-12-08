@@ -65,6 +65,10 @@ kind_of() {
             Majik.Core.Tests/CardData/uncalled-overload-factories.txt) echo overloads ;;
         Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv) echo refusals ;;
         Majik.Core/CardData/three-seat-proofs.tsv) echo seats ;;
+        # One file for each record (#4898); the old single files too, which a
+        # branch from before the split still changes.
+        Majik.Core.Tests/CardData/Definitions/golden/*) echo parity ;;
+        Majik.Server.Tests/Snapshots/openapi/* | Majik.Server.Tests/Snapshots/openapi.v1.json) echo openapi ;;
         Majik.Core.Api.Tests/DeckCoverage/*.tsv) echo coverage ;;
         Majik.Core.Api.Tests/DeckValidation/*-validation.tsv) echo validation ;;
         Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv) echo enters ;;
@@ -93,6 +97,8 @@ wallclock|MAJIK_UPDATE_WALL_CLOCK_SITES|Majik.Core.Tests|WallClockInTestsGuardTe
 costs|MAJIK_UPDATE_COST_INVENTORY|Majik.Core.Tests|CostModifierInventoryTests.Inventory_IsCurrent|Majik.Core.Tests/CardData/CostModifierInventory.tsv
 refusals|MAJIK_UPDATE_SWEEP_REFUSALS|Majik.Core.Tests|TemplateRefusalGuardTests.EveryCardWhoseBindingARefusalChanges_IsListed|Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv
 seats|MAJIK_UPDATE_THREE_SEAT_TABLE|Majik.Core.Tests|ThreeSeatTableTests.TheTable_IsCurrent|Majik.Core/CardData/three-seat-proofs.tsv
+parity|MAJIK_REGEN_JSON_PARITY|Majik.Core.Tests|JsonCardDefToCardDefParityTests.AllEmbeddedJsonCards_Digest_MatchesGolden|Majik.Core.Tests/CardData/Definitions/golden
+openapi|MAJIK_REGEN_OPENAPI|Majik.Server.Tests|OpenApiContractDriftTests.EmittedOpenApiDocument_MatchesCommittedSnapshot|Majik.Server.Tests/Snapshots/openapi
 coverage|MAJIK_UPDATE_DECK_COVERAGE|Majik.Core.Api.Tests|BuiltInDeckCoverageTests.EveryBuiltInDeckCard_InARealGame|:(glob)Majik.Core.Api.Tests/DeckCoverage/*.tsv
 validation|MAJIK_UPDATE_DECK_VALIDATION|Majik.Core.Api.Tests|DeckValidationTableTests.TheDecksValidationTable_IsCurrent|:(glob)Majik.Core.Api.Tests/DeckValidation/*-validation.tsv
 enters|MAJIK_UPDATE_ENTERS_INVENTORY|Majik.Core.Api.Tests|EntersTriggerLookBackInventoryTests.EveryEntersAbility|Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv
