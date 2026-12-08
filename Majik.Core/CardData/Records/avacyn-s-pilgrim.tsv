@@ -1,4 +1,4 @@
 card	line	proved by	text
 Avacyn's Pilgrim	hash	8f0ca78f2312c3f2	
-Avacyn's Pilgrim	0	-	{G} Creature — Human Monk 1/1
-Avacyn's Pilgrim	1	-	{T}: Add {W}.
+Avacyn's Pilgrim	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Human Monk 1/1
+Avacyn's Pilgrim	1	family:tap-for-mana(W)	{T}: Add {W}.

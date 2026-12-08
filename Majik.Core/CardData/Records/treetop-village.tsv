@@ -1,6 +1,6 @@
 card	line	proved by	text
 Treetop Village	hash	119f2c83e18d467a	
 Treetop Village	0	-	(no mana cost) Land
-Treetop Village	1	-	This land enters tapped.
-Treetop Village	2	-	{T}: Add {G}.
+Treetop Village	1	family:enters-tapped(this)	This land enters tapped.
+Treetop Village	2	family:tap-for-mana(G)	{T}: Add {G}.
 Treetop Village	3	-	{1}{G}: This land becomes a 3/3 green Ape creature with trample until end of turn. It's still a land.

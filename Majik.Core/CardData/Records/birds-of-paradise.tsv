@@ -2,4 +2,4 @@ card	line	proved by	text
 Birds of Paradise	hash	09d0ec6ab376ea77	
 Birds of Paradise	0	-	{G} Creature — Bird 0/1
 Birds of Paradise	1	-	Flying
-Birds of Paradise	2	-	{T}: Add one mana of any color.
+Birds of Paradise	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

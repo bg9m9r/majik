@@ -13,7 +13,20 @@ public static class FamilyProofs
         KeywordActionLinesInAGameTests.Claims()
             .Concat(PredefinedTokenLinesInAGameTests.Claims().Select(l => ((l.Card, l.Line), l.Citation)))
             .Concat(TapForManaLinesInAGameTests.Claims())
-            .Concat(EntersTappedLinesInAGameTests.Claims());
+            .Concat(EntersTappedLinesInAGameTests.Claims())
+            .Concat(LineFamilies.SelectMany(f => f.Claims()));
+
+    /// <summary>The families of whole printed lines found by a
+    /// <see cref="LineFamily"/> reader (majik.project#124). Each is played by
+    /// its own test class, card by card.</summary>
+    public static IReadOnlyList<LineFamily> LineFamilies { get; } =
+    [
+        CombatKeywordLinesInAGameTests.Family,
+        PaidManaLinesInAGameTests.Family,
+        PainManaLinesInAGameTests.Family,
+        PayLifeOrEntersTappedLinesInAGameTests.Family,
+        EntersTappedUnlessLinesInAGameTests.Family,
+    ];
 
     /// <summary>Cards all of whose rules text is claimed by families: line 0
     /// is all that is left to prove, and no <c>[Validates]</c> names them.</summary>

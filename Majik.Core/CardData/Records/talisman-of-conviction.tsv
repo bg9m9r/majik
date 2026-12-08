@@ -1,5 +1,5 @@
 card	line	proved by	text
 Talisman of Conviction	hash	6756d86dd13a001c	
-Talisman of Conviction	0	-	{2} Artifact
-Talisman of Conviction	1	-	{T}: Add {C}.
+Talisman of Conviction	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Conviction	1	family:tap-for-mana(C)	{T}: Add {C}.
 Talisman of Conviction	2	-	{T}: Add {R} or {W}. This artifact deals 1 damage to you.

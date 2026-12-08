@@ -1,6 +1,6 @@
 card	line	proved by	text
 Desert of the Glorified	hash	25325c6e03c01437	
 Desert of the Glorified	0	-	(no mana cost) Land — Desert
-Desert of the Glorified	1	-	This land enters tapped.
-Desert of the Glorified	2	-	{T}: Add {B}.
+Desert of the Glorified	1	family:enters-tapped(this)	This land enters tapped.
+Desert of the Glorified	2	family:tap-for-mana(B)	{T}: Add {B}.
 Desert of the Glorified	3	-	Cycling {1}{B}

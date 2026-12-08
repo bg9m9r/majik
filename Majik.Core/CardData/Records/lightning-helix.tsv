@@ -1,4 +1,4 @@
 card	line	proved by	text
 Lightning Helix	hash	1c7336a31c31a78a	
-Lightning Helix	0	-	{R}{W} Instant
+Lightning Helix	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
 Lightning Helix	1	-	Lightning Helix deals 3 damage to any target and you gain 3 life.

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Volcanic Hammer	hash	bdaca2ef06433d0e	
-Volcanic Hammer	0	-	{1}{R} Sorcery
+Volcanic Hammer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Sorcery
 Volcanic Hammer	1	-	Volcanic Hammer deals 3 damage to any target.

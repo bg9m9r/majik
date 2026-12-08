@@ -1,4 +1,4 @@
 card	line	proved by	text
 Arcane Signet	hash	21a70fb8d5268e7e	
-Arcane Signet	0	-	{2} Artifact
+Arcane Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
 Arcane Signet	1	-	{T}: Add one mana of any color in your commander's color identity.

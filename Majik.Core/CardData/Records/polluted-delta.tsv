@@ -1,4 +1,4 @@
 card	line	proved by	text
 Polluted Delta	hash	5249274e6de972c9	
-Polluted Delta	0	-	(no mana cost) Land
+Polluted Delta	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Polluted Delta	1	-	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.

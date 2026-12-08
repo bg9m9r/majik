@@ -2,4 +2,4 @@ card	line	proved by	text
 Dragonskull Summit	hash	54da58f82c127f3f	
 Dragonskull Summit	0	-	(no mana cost) Land
 Dragonskull Summit	1	-	This land enters tapped unless you control a Swamp or a Mountain.
-Dragonskull Summit	2	-	{T}: Add {B} or {R}.
+Dragonskull Summit	2	family:tap-for-mana(B or R)	{T}: Add {B} or {R}.

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Battlefield Forge	hash	9c8c2ee3fc37fe2a	
-Battlefield Forge	0	-	(no mana cost) Land
-Battlefield Forge	1	-	{T}: Add {C}.
+Battlefield Forge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Battlefield Forge	1	family:tap-for-mana(C)	{T}: Add {C}.
 Battlefield Forge	2	-	{T}: Add {R} or {W}. This land deals 1 damage to you.

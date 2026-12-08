@@ -1,5 +1,5 @@
 card	line	proved by	text
 Cascade Bluffs	hash	100086b8e0a2ab48	
 Cascade Bluffs	0	-	(no mana cost) Land
-Cascade Bluffs	1	-	{T}: Add {C}.
+Cascade Bluffs	1	family:tap-for-mana(C)	{T}: Add {C}.
 Cascade Bluffs	2	-	{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}.

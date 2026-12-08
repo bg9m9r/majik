@@ -1,4 +1,4 @@
 card	line	proved by	text
 Searing Spear	hash	e4b9e37ae4797f82	
-Searing Spear	0	-	{1}{R} Instant
+Searing Spear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
 Searing Spear	1	-	Searing Spear deals 3 damage to any target.

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Rampant Growth	hash	b61d0661e6d83af7	
-Rampant Growth	0	-	{1}{G} Sorcery
+Rampant Growth	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Sorcery
 Rampant Growth	1	-	Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.

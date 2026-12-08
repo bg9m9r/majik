@@ -1,5 +1,5 @@
 card	line	proved by	text
 Star Compass	hash	abe1999655cec008	
 Star Compass	0	-	{2} Artifact
-Star Compass	1	-	This artifact enters tapped.
+Star Compass	1	family:enters-tapped(this)	This artifact enters tapped.
 Star Compass	2	-	{T}: Add one mana of any color that a basic land you control could produce.

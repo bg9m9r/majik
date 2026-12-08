@@ -1,4 +1,4 @@
 card	line	proved by	text
 Baneslayer Angel	hash	b2e92d15b7b044fd	
-Baneslayer Angel	0	-	{3}{W}{W} Creature — Angel 5/5
+Baneslayer Angel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Angel 5/5
 Baneslayer Angel	1	-	Flying, first strike, lifelink, protection from Demons and from Dragons

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Karplusan Forest	hash	18dd6314de3c3f1d	
 Karplusan Forest	0	-	(no mana cost) Land
-Karplusan Forest	1	-	{T}: Add {C}.
+Karplusan Forest	1	family:tap-for-mana(C)	{T}: Add {C}.
 Karplusan Forest	2	-	{T}: Add {R} or {G}. This land deals 1 damage to you.

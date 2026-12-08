@@ -1,5 +1,5 @@
 card	line	proved by	text
 Serra Angel	hash	12c362d07f09184a	
-Serra Angel	0	-	{3}{W}{W} Creature — Angel 4/4
+Serra Angel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Angel 4/4
 Serra Angel	1	-	Flying
 Serra Angel	2	-	Vigilance

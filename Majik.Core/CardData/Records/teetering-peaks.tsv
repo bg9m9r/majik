@@ -1,6 +1,6 @@
 card	line	proved by	text
 Teetering Peaks	hash	345c426d742cd69e	
 Teetering Peaks	0	-	(no mana cost) Land
-Teetering Peaks	1	-	This land enters tapped.
+Teetering Peaks	1	family:enters-tapped(this)	This land enters tapped.
 Teetering Peaks	2	-	When this land enters, target creature gets +2/+0 until end of turn.
-Teetering Peaks	3	-	{T}: Add {R}.
+Teetering Peaks	3	family:tap-for-mana(R)	{T}: Add {R}.

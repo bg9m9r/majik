@@ -2,4 +2,4 @@ card	line	proved by	text
 Ornithopter of Paradise	hash	5eb43d16af2c2049	
 Ornithopter of Paradise	0	-	{2} Artifact Creature — Thopter 0/2
 Ornithopter of Paradise	1	-	Flying
-Ornithopter of Paradise	2	-	{T}: Add one mana of any color.
+Ornithopter of Paradise	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

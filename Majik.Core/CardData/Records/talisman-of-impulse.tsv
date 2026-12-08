@@ -1,5 +1,5 @@
 card	line	proved by	text
 Talisman of Impulse	hash	8415160074e4704f	
 Talisman of Impulse	0	-	{2} Artifact
-Talisman of Impulse	1	-	{T}: Add {C}.
+Talisman of Impulse	1	family:tap-for-mana(C)	{T}: Add {C}.
 Talisman of Impulse	2	-	{T}: Add {R} or {G}. This artifact deals 1 damage to you.

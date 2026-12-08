@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sunhome, Fortress of the Legion	hash	e4ce541ccbb812d7	
 Sunhome, Fortress of the Legion	0	-	(no mana cost) Land
-Sunhome, Fortress of the Legion	1	-	{T}: Add {C}.
+Sunhome, Fortress of the Legion	1	family:tap-for-mana(C)	{T}: Add {C}.
 Sunhome, Fortress of the Legion	2	-	{2}{R}{W}, {T}: Target creature gains double strike until end of turn.

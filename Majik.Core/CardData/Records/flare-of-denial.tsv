@@ -1,5 +1,5 @@
 card	line	proved by	text
 Flare of Denial	hash	a327a850dec4fdf7	
-Flare of Denial	0	-	{1}{U}{U} Instant
+Flare of Denial	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U}{U} Instant
 Flare of Denial	1	CastOptionsInAGameTests.FlareOfDenial_IsCastBySacrificingANontokenBlueCreature, CastOptionsInAGameTests.FlareOfDenial_IsNotOffered_WhenTheOnlyCreatureIsNotBlue	You may sacrifice a nontoken blue creature rather than pay this spell's mana cost.
 Flare of Denial	2	CastOptionsInAGameTests.FlareOfDenial_IsCastBySacrificingANontokenBlueCreature	Counter target spell.

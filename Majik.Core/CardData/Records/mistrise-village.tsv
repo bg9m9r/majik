@@ -2,5 +2,5 @@ card	line	proved by	text
 Mistrise Village	hash	106fb83703a44ebd	
 Mistrise Village	0	-	(no mana cost) Land
 Mistrise Village	1	-	This land enters tapped unless you control a Mountain or a Forest.
-Mistrise Village	2	-	{T}: Add {U}.
+Mistrise Village	2	family:tap-for-mana(U)	{T}: Add {U}.
 Mistrise Village	3	-	{U}, {T}: The next spell you cast this turn can't be countered.
