@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 /// <summary>
 /// CR 720 ("Controlling Another Player") — the ControlPlayer primitive.
@@ -279,9 +280,9 @@ public class ControlPlayerTests
             GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => Inner.OrderTriggersAsync(ctx, mine, ct);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Inner.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Inner.ChoosePaymentAsync(ctx, cost, ct);
 
         public Task<CombatPlan> DeclareAttackersAsync(
             GameContext ctx, IReadOnlyList<Majik.Core.Cards.Permanent> eligibleAttackers, CancellationToken ct = default)

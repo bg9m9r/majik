@@ -10,6 +10,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -106,7 +107,7 @@ public class ModeAvailabilityTests
         public override Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<object>>(new[] { target });
 
-        public override Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public override Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
     }
 }

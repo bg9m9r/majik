@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -162,7 +163,7 @@ public class NahirisWrathTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob, bobCreature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {
@@ -191,7 +192,7 @@ public class NahirisWrathTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {
@@ -218,7 +219,7 @@ public class NahirisWrathTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {

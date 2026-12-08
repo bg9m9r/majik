@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -36,10 +37,10 @@ public class ConvokeTests
     {
         private readonly ScriptedAgent _inner = new();
         public List<ManaCost> AskedCosts { get; } = new();
-        public CostCapturingAgent() { _inner.QueueMana(ManaPayment.Empty); }
+        public CostCapturingAgent() { _inner.QueueMana(PaymentAnswer.Proposed); }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        { AskedCosts.Add(cost); return _inner.ChooseManaSourcesAsync(ctx, cost, ct); }
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
+        { AskedCosts.Add(request.Mana); return _inner.ChoosePaymentAsync(ctx, request, ct); }
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext c, CancellationToken ct = default) => _inner.ChoosePriorityActionAsync(c, ct);
         public Task<MulliganDecision> ChooseMulliganAsync(GameContext c, IReadOnlyList<ICard> h, int m, CancellationToken ct = default) => _inner.ChooseMulliganAsync(c, h, m, ct);
         public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(GameContext c, IReadOnlyList<ICard> h, int n, CancellationToken ct = default) => _inner.ChooseCardsToBottomAsync(c, h, n, ct);

@@ -20,18 +20,19 @@ public sealed class CommanderDamageCheck : IStateBasedActionCheck
 
     private static bool Execute(SbaContext ctx)
     {
-        var anyExecuted = false;
-        foreach (var player in ctx.Players)
-        {
-            if (player.HasLost) continue;
-            if (player.Game?.Commanders.HasTakenLethalCombatDamage(player) != true) continue;
+        var losers = ctx.Players
+            .Where(player => !player.HasLost && player.Game?.Commanders.HasTakenLethalCombatDamage(player) == true)
+            .ToList();
+        if (losers.Count == 0) return false;
 
-            player.MarkLost();
-            ctx.EventBus?.Publish(new PlayerLostEvent(player));
+        // CR 104.5 — they leave the game, at the same time (CR 704.3), by its
+        // one procedure (CR 800.4a).
+        Game.Game.LeaveTheirGame(losers, LeaveReason.Lost, ctx.EventBus);
+        foreach (var player in losers)
+        {
             ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
                 $"{player.Name} lost: {CommanderState.LethalCombatDamage}+ combat damage from one commander (CR 704.6c)"));
-            anyExecuted = true;
         }
-        return anyExecuted;
+        return true;
     }
 }

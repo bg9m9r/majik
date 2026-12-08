@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -72,7 +73,7 @@ public class TurnDriverCastXPaymentTests
         var inner = new ScriptedAgent();
         inner.QueueX(3);
         // The agent taps all four Mountains to cover {3}{R}.
-        inner.QueueMana(new ManaPayment(mountains.Cast<ICard>().ToList()));
+        inner.QueueManaFrom(mountains.Cast<ICard>().ToList());
         var recorder = new CostRecordingCastAgent(inner, fireball, alice);
 
         var bobAgent = new ScriptedAgent();
@@ -135,11 +136,11 @@ public class TurnDriverCastXPaymentTests
         public CostRecordingCastAgent(ScriptedAgent inner, ICard card, Player self)
             => _inner = new MainPhaseCastAgent(inner, card, self);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
         {
-            PromptedCost = cost;
-            return _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+            PromptedCost = cost.Mana;
+            return _inner.ChoosePaymentAsync(ctx, cost, ct);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

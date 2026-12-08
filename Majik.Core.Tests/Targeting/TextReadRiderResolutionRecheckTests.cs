@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -71,7 +72,7 @@ public class TextReadRiderResolutionRecheckTests
         var card = _game.Place(_alice, new Sorcery("Test Spell", ""), ZoneType.Hand);
         var agent = new ScriptedAgent();
         foreach (var t in targets) agent.QueueTargets(new[] { t });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx(), alternativeCost: null);
         return _stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
     }

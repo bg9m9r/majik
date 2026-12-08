@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -127,7 +128,7 @@ public class SeasClaimTests
         var resolver = new StackResolver(_bus, _zones);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { mountain });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = SeasClaimFactory.BuildSpellDefinition(
             sc, _alice.Zones.Battlefield.GetCards().OfType<Permanent>());

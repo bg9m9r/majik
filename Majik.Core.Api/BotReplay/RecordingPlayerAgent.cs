@@ -119,18 +119,11 @@ public sealed class RecordingPlayerAgent : IPlayerAgent
             await _inner.OrderTriggersAsync(ctx, mine, ct).ConfigureAwait(false),
             BotDecisionKind.TriggerOrder, BotDecisionCodec.EncodeTriggerOrder).ConfigureAwait(false);
 
-    public async Task<ManaPayment> ChooseManaSourcesAsync(
-        GameContext ctx, ManaCost cost, CancellationToken ct = default)
+    public async Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
         => await RecordAsync(
-            await _inner.ChooseManaSourcesAsync(ctx, cost, ct).ConfigureAwait(false),
-            BotDecisionKind.ManaSources, BotDecisionCodec.EncodeManaSources).ConfigureAwait(false);
-
-    // #4249 — the subject carries the spend context the payment uses.
-    public async Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => await RecordAsync(
-            await _inner.ChooseManaSourcesForAsync(ctx, cost, subject, ct).ConfigureAwait(false),
-            BotDecisionKind.ManaSources, BotDecisionCodec.EncodeManaSources).ConfigureAwait(false);
+            await _inner.ChoosePaymentAsync(ctx, request, ct).ConfigureAwait(false),
+            BotDecisionKind.ManaSources, BotDecisionCodec.EncodePayment).ConfigureAwait(false);
 
     public async Task<CombatPlan> DeclareAttackersAsync(
         GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)

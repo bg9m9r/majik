@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -169,7 +170,7 @@ public class SlickSequenceFactoryTests
             ModeIndex: null,
             X:         null,
             Targets:   new[] { (IReadOnlyList<object>)new object[] { target } },
-            Mana:      ManaPayment.Empty);
+            Mana:      PaymentPlan.Empty);
 
         var game = new GameContext(
             self: _alice,

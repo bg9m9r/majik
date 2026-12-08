@@ -230,6 +230,26 @@ public class TriggerManager
         return true;
     }
 
+    /// <summary>
+    /// CR 800.4a / 800.4d — <paramref name="player"/> has left the game: a
+    /// triggered ability they would control is not put on the stack. The ones
+    /// that have triggered and are waiting are dropped, and so are their
+    /// delayed triggered abilities, which could only ever trigger for them.
+    /// (The abilities of their cards are unbound as the cards leave.)
+    /// </summary>
+    internal void PlayerLeft(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        _pending.RemoveAll(t => ReferenceEquals(t.Controller, player));
+        // Not _atOnceAfterResolution: the end of an "until" duration (CR 610.3)
+        // is not an ability put on the stack, and it ends whoever has left.
+        foreach (var delayed in _abilities.OfType<DelayedTriggeredAbility>()
+                     .Where(a => ReferenceEquals(a.Controller, player)).ToList())
+        {
+            RemoveAbility(delayed);
+        }
+    }
+
     /// <summary>The abilities that have triggered and are not on the stack yet,
     /// and the delayed ones still to trigger.</summary>
     internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
@@ -453,6 +473,9 @@ public class TriggerManager
     /// </summary>
     private IReadOnlyList<TriggerGroup> PendingInStackOrder(Player activePlayer, IReadOnlyList<Player>? turnOrder)
     {
+        // CR 800.4d — an ability a player who has left the game would control
+        // is not put on the stack.
+        _pending.RemoveAll(t => t.Controller is { HasLost: true });
         var order = TurnOrder ?? turnOrder;
         if (order is null)
         {

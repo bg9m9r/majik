@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -121,7 +122,7 @@ public class DrownInTheLochTests
             ModeIndex: DrownInTheLochFactory.ModeCounter,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -158,7 +159,7 @@ public class DrownInTheLochTests
             ModeIndex: DrownInTheLochFactory.ModeCounter,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
@@ -194,7 +195,7 @@ public class DrownInTheLochTests
             ModeIndex: DrownInTheLochFactory.ModeDestroy,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
@@ -230,7 +231,7 @@ public class DrownInTheLochTests
             ModeIndex: DrownInTheLochFactory.ModeDestroy,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
@@ -258,7 +259,7 @@ public class DrownInTheLochTests
             ModeIndex: DrownInTheLochFactory.ModeCounter,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

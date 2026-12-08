@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -88,7 +89,7 @@ public class DaiLiIndoctrinationFactoryTests
         for (var i = 0; i < targets.Length; i++) targets[i] = System.Array.Empty<object>();
         if (target != null) targets[mode] = new[] { target };
         return new ChosenSpellParams(
-            ModeIndex: mode, X: null, Targets: targets, Mana: ManaPayment.Empty);
+            ModeIndex: mode, X: null, Targets: targets, Mana: PaymentPlan.Empty);
     }
 
     [Fact]

@@ -15,6 +15,7 @@ using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -190,7 +191,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { island } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -213,7 +214,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(bear);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -238,7 +239,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Graveyard.AddCard(island);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -280,7 +281,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -320,7 +321,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -354,7 +355,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -392,7 +393,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(groundCreature);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o, effects);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Verify the ground creature has CannotBlock restriction.
@@ -428,7 +429,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         flier.AddAbility(new KeywordAbility("Flying", flier, bob));
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o, effects);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Flying creatures are excluded from the can't-block predicate.
@@ -454,7 +455,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         var effects = new ContinuousEffectsService();
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o, effects);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Simulate end-of-turn expiry (drops effects where ExpiresAtEndOfTurn = true).

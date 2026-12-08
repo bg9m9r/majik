@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -145,10 +146,8 @@ public sealed class SpellCastFlow
         CancellationToken ct = default,
         IReadOnlyList<IAdditionalCost>? additionalCosts = null,
         IAlternativeCost? alternativeCost = null,
-        Majik.Core.Players.Agents.ManaPayment? preChosenMana = null,
-        Func<ManaCost, bool>? payManaCost = null,
-        int? preChosenX = null,
-        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync = null)
+        CastPayment? payment = null,
+        int? preChosenX = null)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -186,7 +185,7 @@ public sealed class SpellCastFlow
         try
         {
             return await CastAsFaceAsync(caster, card, definition, agent, ctx, ct,
-                additionalCosts, alternativeCost, preChosenMana, payManaCost, preChosenX, payManaCostAsync);
+                additionalCosts, alternativeCost, payment, preChosenX);
         }
         finally
         {
@@ -203,10 +202,8 @@ public sealed class SpellCastFlow
         CancellationToken ct,
         IReadOnlyList<IAdditionalCost>? additionalCosts,
         IAlternativeCost? alternativeCost,
-        Majik.Core.Players.Agents.ManaPayment? preChosenMana,
-        Func<ManaCost, bool>? payManaCost,
-        int? preChosenX,
-        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
+        CastPayment? payment,
+        int? preChosenX)
     {
 
         // CR 601.2a — verify casting permission + alt-cost legality BEFORE any
@@ -265,8 +262,7 @@ public sealed class SpellCastFlow
         {
             return await ProposeAndPushAsync(
                 caster, card, definition, agent, ctx, ct,
-                additionalCosts, alternativeCost, preChosenMana,
-                payManaCost, preChosenX, sourceZoneAtCast, payManaCostAsync);
+                additionalCosts, alternativeCost, payment, preChosenX, sourceZoneAtCast);
         }
         catch when (!IsOnTheStack(card))
         {
@@ -352,11 +348,9 @@ public sealed class SpellCastFlow
         CancellationToken ct,
         IReadOnlyList<IAdditionalCost>? additionalCosts,
         IAlternativeCost? alternativeCost,
-        Majik.Core.Players.Agents.ManaPayment? preChosenMana,
-        Func<ManaCost, bool>? payManaCost,
+        CastPayment? payment,
         int? preChosenX,
-        ZoneType sourceZoneAtCast,
-        Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
+        ZoneType sourceZoneAtCast)
     {
         // CR 601.2f — merge caller-supplied additional costs with the ones the
         // SpellDefinition itself declares and pre-check legality (CR 601.2g —
@@ -402,11 +396,11 @@ public sealed class SpellCastFlow
         if (definition.Escalate is { } escalate && modeChoice.Count > 1)
         {
             // CR 601.2f — escalate mana is part of the total cost. When the
-            // caller pays the base cost (payManaCost), the check covers the
+            // cast charges its mana (a payment was given), the check covers the
             // base plus the escalate mana, with the same affordability check
             // the dispatcher uses for the base cost.
             var baseManaCost = ManaCost.Zero;
-            if (payManaCost != null || payManaCostAsync != null)
+            if (payment != null)
             {
                 baseManaCost = Majik.Core.Costs.CostReduction.TotalCost(
                     card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional,
@@ -492,7 +486,7 @@ public sealed class SpellCastFlow
         // prompt (TotalCostPayments, the one place that asks). A caller that
         // has already asked for the mana (TurnDriver, GameFacade) asked this
         // first and passes the chosen payments among the additional costs.
-        if (preChosenMana is null)
+        if (payment is null)
         {
             var locked = Majik.Core.Costs.CostReduction.TotalCost(
                 card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional,
@@ -510,9 +504,43 @@ public sealed class SpellCastFlow
         var totalCost = ComputeAndApplyTotalCost(
             card, caster, ctx, alternativeCost, definition.XInManaCost ? xValue : null, mergedAdditional);
 
-        // CR 601.2g / CR 605.1 — mana sourcing. Reuse pre-chosen mana when the
-        // caller (TurnDriver) already prompted, otherwise prompt the agent.
-        var mana = preChosenMana ?? await agent.ChooseManaSourcesAsync(ctx, totalCost, ct);
+        // CR 601.2f-h — the cost to pay and the plan that pays it. A
+        // dispatcher that asked (TurnDriver, GameFacade) locked the mana in
+        // and passes the player's plan; the components are the additional
+        // costs as they now stand (a mode's cost was announced in this flow).
+        // A cost known only here (a cast without paying the mana cost: a
+        // cost increase is all that is left) is paid as the engine proposes,
+        // and the player is asked when it has no proposal. With no payment
+        // given, a harness's cast: the prompt is asked and no mana is charged.
+        var paymentContext = payment?.Context ?? ManaResolverFor(caster, _eventBus).Context(caster);
+        TotalCost cost;
+        PaymentPlan plan;
+        if (payment is { Cost: { } lockedIn, Plan: { } chosenPlan })
+        {
+            cost = lockedIn.WithComponents(mergedAdditional);
+            plan = chosenPlan;
+        }
+        else
+        {
+            cost = TotalCost.ForCast(card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional,
+                x: definition.XInManaCost ? xValue : null);
+            if (payment is null)
+            {
+                await agent.ChoosePaymentAsync(ctx, new PaymentRequest(cost, paymentContext, card), ct).ConfigureAwait(false);
+                cost = cost.WithoutMana();
+                plan = PaymentPlan.Empty;
+            }
+            else if (totalCost.TotalValue == 0)
+            {
+                plan = PaymentPlan.Empty;
+            }
+            else
+            {
+                plan = Payment.Propose(cost, paymentContext)
+                    ?? await Payment.AskAsync(new PaymentRequest(cost, paymentContext, card), agent, ctx, ct).ConfigureAwait(false)
+                    ?? throw new InvalidOperationException($"Cannot cast {card.Name}: mana payment failed (CR 601.2h).");
+            }
+        }
 
         // CR 601.2h / 732.1 — the alternative cost's non-mana part (a pitched
         // card, a sacrificed creature, life, energy) must still be payable.
@@ -546,78 +574,41 @@ public sealed class SpellCastFlow
         // additional cost (a typed sacrifice — "sacrifice an artifact or
         // creature"; a variable discard — "discard X cards") at THIS point,
         // AFTER target collection (CR 601.2c) and immediately before the
-        // PayAdditionalCosts loop below. Firing the prompt here — not at the
+        // payment below. Firing the prompt here — not at the
         // early CanPay pre-check (BuildAndPrecheckAdditionalCosts, CR 601.2f) —
         // means a targeting failure (which throws inside CollectTargetsAsync
         // above) rewinds the cast (CR 731.1) without ever asking "which
         // permanent / cards do you use?". The pick is stamped onto each cost so
-        // the synchronous PayAdditionalCosts consumes exactly the chosen
+        // the synchronous payment consumes exactly the chosen
         // object(s) instead of the legacy first-eligible / whole-hand auto-pick.
         await AdditionalCostChooserPrompt.PromptForChoicesAsync(
             mergedAdditional, caster, agent, ctx, ct).ConfigureAwait(false);
 
-        // CR 601.2h — pay the non-mana additional costs (discard / exile /
-        // pay-life riders, tap costs) NOW, after target collection
-        // (CR 601.2c) and total-cost determination (CR 601.2f). The early pass
-        // only pre-checked legality; deferring the actual irreversible payment
-        // to here means a targeting failure (which throws inside
-        // CollectTargetsAsync above) aborts the cast before any card is
-        // discarded / permanent sacrificed (CR 732.1 rewind).
-        //
-        // CR 601.2g-h — mana abilities are activated before costs are paid, so
-        // a sacrifice or return waits for the mana: its permanent may be one
-        // just tapped for it. Not when a named source sacrifices something
-        // itself (a Treasure, Phyrexian Tower) or the sources are chosen
-        // later: the spell's sacrifice goes first there, so the two never take
-        // the same permanent.
-        var manaFirst = payManaCostAsync is null && !mana.Sources.OfType<Permanent>()
-            .Any(p => p.EffectiveAbilities.OfType<ManaAbility>().Any(a => a.CostSacrificesOrDiscards));
-        // CR 601.2h, 702.126a — what pays part of the total (delve, improvise,
-        // convoke) is exiled or tapped after the mana is paid ("each artifact you
-        // tap after you're done activating mana abilities"), so a mana payment
-        // that fails leaves none of it done (CR 732.1). Checked here, before any
-        // mana is spent.
-        foreach (var part in mergedAdditional.OfType<IPaysPartOfTotal>())
-        {
-            if (!part.CanPay(caster))
-                throw new InvalidOperationException($"Cannot pay additional cost: {part.Description}");
-        }
-        PayAdditionalCosts(mergedAdditional, caster, card,
-            c => c is not IPaysPartOfTotal && (!manaFirst || c is not IRemovesPermanentCost));
+        // CR 601.2g-h — pay the total cost, after targets are chosen
+        // (CR 601.2c) and the total is locked in (CR 601.2f): every step
+        // that can make the cast illegal (sorcery-speed gate, insufficient
+        // targets) has already thrown, so an illegal cast aborts with nothing
+        // paid and no source tapped (CR 732.1). The plan is validated before
+        // anything is paid: a payment that cannot be made leaves the spell's
+        // other costs unpaid too. The order of payment is Payment.Execute's:
+        // the additional costs that are not mana; the mana abilities and the
+        // mana; then what pays part of the total (delve, improvise, convoke)
+        // and a sacrifice or return that waited for the mana (Lava Dart's
+        // flashback under Trinisphere); then the alternative cost's own
+        // payment (CR 118.9: a cost, never deferred to resolution). All
+        // BEFORE EffectFactory below: sacrifice-coupled effects (Eldritch
+        // Evolution) read the sacrificed permanent off the paid cost instance
+        // when the factory is invoked.
+        var receipt = Payment.Execute(cost, plan, paymentContext);
+        if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
+        payment?.WhenPaid?.Invoke(receipt);
 
-        // CR 601.2g-h — pay the mana cost, after targets are chosen
-        // (CR 601.2c) and the total cost is determined (CR 601.2f). Callers
-        // that enforce mana payment (TurnDriver / GameFacade dispatchers)
-        // supply this callback; invoking it HERE — after every step that can
-        // make the cast illegal (sorcery-speed gate, unpayable additional
-        // costs, insufficient targets) has already thrown — means an illegal
-        // cast aborts with NO mana paid and no sources tapped, matching the
-        // CR 732.1 rewind ("the entire action is reversed and any payments
-        // already made are canceled"). Before this hook, dispatchers paid
-        // up front and a targeting failure stranded the payment: the live
-        // bot repeatedly tapped lands for casts that never happened. A false
-        // return (payment failed) makes the cast illegal too.
-        if ((payManaCost != null && !payManaCost(totalCost))
-            || (payManaCostAsync != null && !await payManaCostAsync(totalCost, ct).ConfigureAwait(false)))
-        {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: mana payment failed (CR 601.2h).");
-        }
-
-        // CR 601.2h / CR 702.121a — the escalate mana, paid after the base
-        // cost so it never takes a source chosen for the base cost.
+        // CR 601.2h / CR 702.121a — the escalate mana, its own payment made
+        // after the base cost so it never takes a source chosen for that.
         await PayEscalateManaAsync(mergedAdditional, card, caster, agent, ctx, ct).ConfigureAwait(false);
 
-        // CR 601.2g-h — the sacrifices and returns that waited for the mana
-        // (Lava Dart's flashback under Trinisphere). BEFORE EffectFactory
-        // below: sacrifice-coupled effects (Eldritch Evolution) read the
-        // sacrificed permanent off the paid cost instance when the factory is
-        // invoked.
-        PayAdditionalCosts(mergedAdditional, caster, card,
-            c => c is IPaysPartOfTotal || (manaFirst && c is IRemovesPermanentCost));
-
         var chosen = new ChosenSpellParams(
-            mode, xValue, collectedTargets, mana, ctx.AllPlayers,
+            mode, xValue, collectedTargets, plan, ctx.AllPlayers,
             ModeIndexes: modeIndexes,
             AdditionalCostPayments: mergedAdditional.Count > 0 ? mergedAdditional : null,
             DamageDivision: damageDivision,
@@ -627,12 +618,6 @@ public sealed class SpellCastFlow
         // CR 702.46 — Splice onto Arcane: fold each spliced rider's effects
         // into the spell's effect chain in announcement order.
         effects = ApplySpliceRiders(effects, mergedAdditional, caster);
-
-        // CR 601.2h — pay the alternative cost's non-mana part now, as the
-        // spell is cast (CR 118.9: it is paid "rather than" the mana cost, so
-        // it is a cost, not a resolution effect). A spell that is countered
-        // has still paid it; it is never deferred to OnResolved.
-        alternativeCost?.PayAtCast(card, caster);
 
         // CR 601.2a — for a hand-sourced cast the card is ALREADY on the stack
         // (moved at the top of this method, honouring the strict CR 601.2a "move
@@ -996,7 +981,7 @@ public sealed class SpellCastFlow
     /// definition-supplied costs and pre-check legality (no partial payment).
     /// Does NOT pay — the actual non-mana payment is deferred to the CR 601.2h
     /// point (after target collection, CR 601.2c) via
-    /// <see cref="PayAdditionalCosts"/>, so a targeting failure refunds nothing
+    /// <see cref="Payment.Execute"/>, so a targeting failure refunds nothing
     /// already paid because nothing has been paid yet (CR 731.1 rewind).</summary>
     private static List<IAdditionalCost> BuildAndPrecheckAdditionalCosts(
         SpellDefinition definition,
@@ -1023,44 +1008,6 @@ public sealed class SpellCastFlow
         }
 
         return mergedAdditional;
-    }
-
-    /// <summary>CR 601.2h — pay every accumulated non-mana additional cost
-    /// (discard / sacrifice / exile / pay-life riders, plus any escalate
-    /// instances appended during mode choice). Invoked LAST, after target
-    /// collection (CR 601.2c) and immediately before the mana payment, so an
-    /// illegal cast (insufficient targets, sorcery-speed violation) throws
-    /// before any of these irreversible payments is made (CR 731.1 — the
-    /// whole action is reversed and any payments already made are canceled).
-    /// Re-checks affordability defensively (CR 601.2g — no partial payment):
-    /// the early pre-check already ran, but state may have shifted (e.g. an
-    /// escalate discard consuming the last card a later sacrifice needed).</summary>
-    private static void PayAdditionalCosts(
-        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster, ICard card, Func<IAdditionalCost, bool> dueNow)
-    {
-        // CR 106.4, 601.2h — a mana part of these costs (buyback, offspring) is
-        // paid for this spell.
-        using var spending = caster.PayingFor(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster));
-        // Escalate mana is paid with the mana cost (PayEscalateMana).
-        foreach (var addCost in mergedAdditional)
-        {
-            if (addCost is EscalateManaAdditionalCost || !dueNow(addCost)) continue;
-            if (!addCost.CanPay(caster))
-            {
-                throw new InvalidOperationException(
-                    $"Cannot pay additional cost: {addCost.Description}");
-            }
-        }
-
-        foreach (var addCost in mergedAdditional)
-        {
-            if (addCost is EscalateManaAdditionalCost || !dueNow(addCost)) continue;
-            if (!addCost.Pay(caster))
-            {
-                throw new InvalidOperationException(
-                    $"Failed to pay additional cost: {addCost.Description}");
-            }
-        }
     }
 
     /// <summary>CR 701.59 — Bloomburrow Gift cast-time prompt. Promised gifts
@@ -1194,7 +1141,7 @@ public sealed class SpellCastFlow
     /// half-paid escalate. The built instances are appended to
     /// <paramref name="mergedAdditional"/> so downstream effect / cleanup
     /// machinery can read them AND so the deferred CR 601.2h payment pass
-    /// (<see cref="PayAdditionalCosts"/>) pays them alongside the other
+    /// (<see cref="Payment.Execute"/>) pays them alongside the other
     /// additional costs — after target collection, so a targeting failure
     /// aborts before any escalate discard / pay-life is committed. Throws
     /// <see cref="InvalidOperationException"/> when the total escalate cost
@@ -1214,7 +1161,7 @@ public sealed class SpellCastFlow
         // card discarded then the cast aborts). The aggregate probe counts the
         // depletable resource (hand size for discard, life for pay-life); when
         // no probe is supplied this is permissive and the per-cost CanPay guard
-        // in PayAdditionalCosts still catches a mid-sequence shortfall.
+        // in the payment still catches a mid-sequence shortfall.
         if (!escalate.CanPayExtraModes(caster, extraModes))
         {
             throw new InvalidOperationException(
@@ -1272,10 +1219,10 @@ public sealed class SpellCastFlow
             total = total.Combine(c.EscalateCost);
         if (total.IsZero) return;
 
-        var resolver = ManaResolverFor(caster, _eventBus);
         // CR 601.2f — part of this spell's total cost, so the mana is spent on it.
-        var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(caster, total, card, agent, ctx, resolver,
-            payment => resolver.Pay(caster, total, payment, spentOn: card, out _, out _), ct).ConfigureAwait(false);
+        var escalate = TotalCost.OfMana(total, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster), card);
+        var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(
+            escalate, ManaResolverFor(caster, _eventBus).Context(caster), card, agent, ctx, ct).ConfigureAwait(false) is not null;
         if (!paid)
         {
             throw new InvalidOperationException(

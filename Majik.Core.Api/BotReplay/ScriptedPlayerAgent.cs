@@ -123,18 +123,11 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
             ? Task.FromResult(BotDecisionCodec.DecodeTriggerOrder(p, mine))
             : _continuation!.OrderTriggersAsync(ctx, mine, ct);
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(
-        GameContext ctx, ManaCost cost, CancellationToken ct = default)
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
         => Next(BotDecisionKind.ManaSources) is { } p
-            ? Task.FromResult(BotDecisionCodec.DecodeManaSources(p, ctx))
-            : _continuation!.ChooseManaSourcesAsync(ctx, cost, ct);
-
-    // #4249 — the subject carries the spend context the payment uses.
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => Next(BotDecisionKind.ManaSources) is { } p
-            ? Task.FromResult(BotDecisionCodec.DecodeManaSources(p, ctx))
-            : _continuation!.ChooseManaSourcesForAsync(ctx, cost, subject, ct);
+            ? Task.FromResult(BotDecisionCodec.DecodePayment(p, ctx, request))
+            : _continuation!.ChoosePaymentAsync(ctx, request, ct);
 
     public Task<CombatPlan> DeclareAttackersAsync(
         GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)

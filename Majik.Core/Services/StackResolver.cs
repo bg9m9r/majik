@@ -178,6 +178,8 @@ public class StackResolver
             spell, Majik.Core.Spells.StackExitKind.Fizzled, ZoneType.Graveyard);
         if (to is not { } zone) return;
         var card = spell.Card;
+        // CR 800.4a — the card left the game with its owner.
+        if (card is Card { HasLeftTheGame: true }) return;
         if (_zoneService != null && card.Owner != null && card.Zone == ZoneType.Stack)
             _zoneService.MoveCard(card, ZoneType.Stack, zone, card.Owner);
         else
@@ -212,6 +214,9 @@ public class StackResolver
         }
 
         var card = spell.Card;
+        // CR 800.4a — the spell's owner left the game while it was resolving
+        // and the card left with them: it goes nowhere.
+        if (card is Card { HasLeftTheGame: true }) return;
         // CR 608.2n — the printed-type default (or an alt-cost override), then
         // the spell's own exit rules: flashback exiles, buyback returns it to
         // hand, rebound exiles a spell cast from hand (SpellStackExit).

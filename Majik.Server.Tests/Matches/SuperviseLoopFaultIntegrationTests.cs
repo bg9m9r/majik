@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Server.Matches;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Server.Tests.Matches;
 

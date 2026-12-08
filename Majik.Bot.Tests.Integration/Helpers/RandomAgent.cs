@@ -4,6 +4,7 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Payments;
 
 namespace Majik.Bot.Tests.Integration.Helpers;
 
@@ -40,8 +41,8 @@ internal sealed class RandomAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult(mine);
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => Task.FromResult(ManaPayment.Empty);
+    public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
+        => Task.FromResult(PaymentAnswer.Proposed);
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => Task.FromResult(CombatPlan.None);

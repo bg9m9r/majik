@@ -90,3 +90,19 @@ AgentRegistry.Store.Agents	Decisions/DecisionChannel.cs	the channel reads who is
 AgentRegistry.Store.Agents	Players/Agents/AgentRegistry.cs	the registry itself: Get hands the agent out through the channel
 new AgentDecider	Decisions/DecisionChannel.cs	DeciderOf: the channel makes the decider whose answers it judges
 IDecider.Decide<TAnswer>(Decision<TAnswer>, CancellationToken)	Decisions/DecisionChannel.cs	the one call of a decider, followed by Check
+IAdditionalCost.Pay(Player)	Costs/DiscardACardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayLifeAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayManaAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACreatureCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/EscalateDiscardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/PrintedAdditionalCosts.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/SacrificeAnArtifactOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/SacrificeCreatureOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Payments/Payment.cs	Payment.Execute pays the components of a TotalCost, once the whole plan is validated (CR 601.2h)
+IAlternativeCost.PayAtCast(ICard, Player)	Payments/Payment.cs	Payment.Execute pays the alternative cost (CR 118.9)
+ManaPool.Remove(IEnumerable<ManaUnit>)	Payments/Payment.cs	Payment works out on a copy of the pool which units pay a plan
+Player.SpendFor(ManaCost, ManaSpendContext)	Payments/Payment.cs	Payment.Execute spends the mana of the plan (CR 601.2h)
+Player.SpendUnits(IReadOnlyList<ManaUnit>, ICard?)	Payments/Payment.cs	Payment.Execute spends the units the plan names (CR 106.6)
+new ManaPaymentResolver	Payments/PaymentContext.cs	PaymentContext.Search: Payment's own source search
+ManaPool.Remove(IEnumerable<ManaUnit>)	Players/Player.cs	the only writer of a pool: the spends Payment calls
+Player.PayManaUnderSpendContext(ManaCost, ManaSpendContext)	Players/Player.cs	PayMana is PayManaUnderSpendContext with no context; both are banned elsewhere

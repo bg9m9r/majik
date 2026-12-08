@@ -41,8 +41,9 @@ public sealed class DeterministicBotAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine.ToList());
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => Task.FromResult(ManaPayment.Empty);
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
+        => Task.FromResult(request.OrBackOut(Majik.Core.Payments.PaymentAnswer.Proposed));
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => Task.FromResult(CombatPlan.None);
@@ -125,9 +126,6 @@ public sealed class DeterministicBotAgent : IPlayerAgent
 
     public Task<IReadOnlyList<int>> ChooseModesAsync(GameContext ctx, IReadOnlyList<string> modes, int minModes, int maxModes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) =>
         BaselineAnswers.ChooseModesAsync(this, ctx, modes, minModes, maxModes, modeIntents, ct);
-
-    public Task<ManaPayment> ChooseManaSourcesForAsync(GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseManaSourcesForAsync(this, ctx, cost, subject, ct);
 
     public Task<bool> ChooseExploreKeepOnTopAsync(GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default) =>
         BaselineAnswers.ChooseExploreKeepOnTopAsync(this, ctx, exploringCreature, revealedCard, ct);

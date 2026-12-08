@@ -607,14 +607,9 @@ public sealed class SearchAgent : IPlayerAgent
         CancellationToken ct = default)
         => _fallback.OrderTriggersAsync(ctx, mine, ct);
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(
-        GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => _fallback.ChooseManaSourcesAsync(ctx, cost, ct);
-
-    // #4249 — the subject carries the spend context the payment uses.
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => _fallback.ChooseManaSourcesForAsync(ctx, cost, subject, ct);
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
+        => _fallback.ChoosePaymentAsync(ctx, request, ct);
 
     public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(
         GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)

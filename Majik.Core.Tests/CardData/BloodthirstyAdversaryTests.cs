@@ -17,6 +17,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -345,7 +346,7 @@ public class BloodthirstyAdversaryTests
         // through the real SpellCastFlow, with an empty mana payment ({0}).
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var altCost = new FlashbackAlternativeCost(bolt.RuntimeFlashbackCost!);
 
         var boltSpell = await _flow.CastAsync(

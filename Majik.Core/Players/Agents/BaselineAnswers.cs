@@ -227,10 +227,6 @@ public static class BaselineAnswers
         return clean;
     }
 
-    public static Task<ManaPayment> ChooseManaSourcesForAsync(
-        IPlayerAgent agent, GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => agent.ChooseManaSourcesAsync(ctx, cost, ct);
-
     public static async Task<bool> ChooseExploreKeepOnTopAsync(
         IPlayerAgent agent, GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default)
     {

@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -104,7 +105,7 @@ public class DaringWaveriderFactoryTests
         _alice.Zones.Hand.AddCard(dwv);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -136,7 +137,7 @@ public class DaringWaveriderFactoryTests
         // satisfying "If that spell would be put into your graveyard, exile it
         // instead." for the resolution trip.
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var altCost = new FlashbackAlternativeCost(blast.RuntimeFlashbackCost);
         var castSpell = await _flow.CastAsync(
             _alice, blast,

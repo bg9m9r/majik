@@ -34,12 +34,12 @@ public class RiderManaPaymentTests
 
     private Land Cavern() => OnBattlefield(CavernOfSoulsFactory.Create(_alice, _ => CardSubtype.Eldrazi));
 
-    private bool AutoSelect(ManaCost cost, ICard spell, out ManaPayment payment) =>
+    private bool AutoSelect(ManaCost cost, ICard spell, out SourceChoice payment) =>
         new ManaPaymentResolver().TryAutoSelectSources(_alice, cost, out payment, exclude: null,
             ManaSpendContext.ForProspectiveCast(spell, _alice));
 
     private bool Pay(ManaCost cost, ICard spell, params ICard[] sources) =>
-        new ManaPaymentResolver().Pay(_alice, cost, new ManaPayment(sources), spentOn: spell, out _, out _);
+        new ManaPaymentResolver().Pay(_alice, cost, sources, spentOn: spell, out _, out _);
 
     [Fact]
     public void AutoPay_DoesNotTapASecondSourceForARider()
@@ -107,7 +107,7 @@ public class RiderManaPaymentTests
             ? new Creature("Test Creature", manaCost: "1", power: 1, toughness: 1)
             : new Instant("Test Instant", manaCost: "1");
 
-        new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("{1}"), ManaPayment.Empty, spentOn: spell, out _, out _)
+        new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("{1}"), Array.Empty<ICard>(), spentOn: spell, out _, out _)
             .Should().BeTrue();
 
         _alice.ManaPool.Red.Should().Be(redLeft);

@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -111,7 +112,7 @@ public class AgentRegistryTests : IDisposable
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // Agent said: A on top, B on bottom.
@@ -134,7 +135,7 @@ public class AgentRegistryTests : IDisposable
             _alice, raw => raw, null);
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // All peeked cards go to bottom; library is empty at the "front" then A, B.
@@ -169,7 +170,7 @@ public class AgentRegistryTests : IDisposable
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Library.GetCards().Select(c => c.Name).Should().Equal("A");
@@ -187,7 +188,7 @@ public class AgentRegistryTests : IDisposable
             _alice, raw => raw, null);
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Library.GetCards().Should().BeEmpty();

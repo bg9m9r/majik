@@ -255,6 +255,14 @@ public sealed partial class GameFacade : IDisposable
     /// takes one's <see cref="Player.Id"/>.</summary>
     public IReadOnlyList<Player> Seats => _game.Players;
 
+    /// <summary>
+    /// CR 104.2a, 800.4 — the result of the game as it stands: every player's
+    /// place, who has left, how and on which turn, and the winner once one
+    /// player is left. Final once the game is over; the same record for two
+    /// players as for five. On the wire it is <see cref="GameStateDto.Standing"/>.
+    /// </summary>
+    public GameStanding Standing => _game.Standing;
+
     /// <summary>The players in the order the setup listed their seats, for a
     /// host that needs to know which player each of its seats became. The same
     /// as <see cref="Seats"/> unless the setup asked for a random seating
@@ -557,91 +565,42 @@ public sealed partial class GameFacade : IDisposable
             var castAdditionalCosts = partPayments.Count == 0
                 ? cast.AdditionalCosts
                 : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();
-            cost = Majik.Core.Costs.TotalCostPayments.Remaining(cost, partPayments);
-            var castSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost, partPayments);
 
             // CR 609.4b — a cast from exile under a "spend mana as though it were
             // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
-            // DispatchCast: every check before payment uses the cost Pay pays.
+            // DispatchCast.
             var spendAsAnyColor =
                 cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
                 && cast.Card is Card grantCard
                 && grantCard.RuntimeExileCastSpendAsAnyColor
                 && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
-            var payableCost = spendAsAnyColor ? cost.WithColoredFoldedToGeneric() : cost;
 
-            // CR 601.2g + CR 106.4 — pay from floating pool first when it
-            // fully covers the cost (drag-to-cast UX: float via
-            // ActivateManaAbilityCommand, then cast silently). Mirrors
-            // TurnDriver.DispatchCast — see comment there for rationale
-            // and the hybrid/Phyrexian guardrail.
-            var canAutoPayFromPool = cost.PhyrexianPips.Count == 0
-                && actor.SpendablePool(castSpend).CanPay(payableCost);
-
-            ManaPayment payment;
-            if (canAutoPayFromPool)
-            {
-                payment = ManaPayment.Empty;
-            }
-            else
-            {
-                var auto = manaResolver.CanAfford(actor, payableCost, castSpend);
-                var subject = new ManaPaymentSubject(
-                    cast.Card, castFlow.PeekNextCastId(cast.Card), auto)
-                {
-                    Spend = castSpend,
-                    Options = Majik.Core.Costs.ActivationMana.OptionsFor(actor, payableCost, exclude: null, castSpend, manaResolver, auto),
-                    // CR 601.2g / 106.4 — the same rule as an ability's mana: an
-                    // answer naming sources that cannot pay is refused and the
-                    // prompt stays open.
-                    Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
-                        actor, payableCost, answer, exclude: null,
-                        castSpend, manaResolver,
-                        // An empty answer goes on to payment when auto-pay
-                        // works or nothing can pay (the cast then fails and is
-                        // reversed, CR 732.1); otherwise it is refused with why.
-                        Majik.Core.Costs.ActivationMana.EmptyAnswerGoesToPayment(actor, payableCost, castSpend, manaResolver, auto),
-                        cast.Card.Name),
-                };
-                payment = await agent.ChooseManaSourcesForAsync(ctx, cost, subject, CancellationToken.None);
-                // CR 601.2 / CR 727 — CancelCastCommand surfaces as the
-                // Cancelled sentinel. Spell stays in hand, nothing fires.
-                if (payment.IsCancelled)
-                {
-                    // CR 601.2 / CR 727 — player explicitly cancelled. Nothing
-                    // has been paid; PriorityLoop treats the cancel as a no-op
-                    // and asks the same player again.
-                    throw new Majik.Core.Players.Agents.CastCancelledException();
-                }
-
-                // Portal "Auto-pay" — empty (non-cancelled) source list means
-                // "tap my untapped lands for me". When the floating pool can't
-                // already cover the cost, auto-select untapped sources.
-                // Mirrors TurnDriver.DispatchCast.
-                if (payment.Sources.Count == 0
-                    && !actor.SpendablePool(castSpend).CanPay(payableCost)
-                    && manaResolver.TryAutoSelectSources(actor, payableCost, payment, out var autoPayment, exclude: null,
-                        spend: castSpend))
-                {
-                    payment = autoPayment;
-                }
-            }
+            // CR 601.2f-h — the total cost locked in, and how it is paid: the
+            // floating mana when it pays (drag-to-cast: float via
+            // ActivateManaAbilityCommand, then cast with no prompt), else the
+            // player's answer to the payment prompt. The one step TurnDriver.
+            // DispatchCast uses (CastPayment.ChooseAsync); a cancel there
+            // throws CastCancelledException with nothing paid.
+            var totalCost = Majik.Core.Payments.TotalCost.ForCast(
+                    cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts, x: chosenX,
+                    spendAsAnyColor: spendAsAnyColor)
+                .PaidWith(partPayments);
+            var paymentContext = manaResolver.Context(actor);
+            var plan = await Majik.Core.Game.CastPayment.ChooseAsync(
+                totalCost, paymentContext, cast.Card, castFlow.PeekNextCastId(cast.Card), agent, ctx, CancellationToken.None);
             try
             {
                 var def = Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<IEffect>());
                 // CR 601.2c / 601.2h / CR 732.1 — the mana payment runs INSIDE
-                // the cast flow, after target collection, via the payManaCost
-                // callback (mirrors TurnDriver.DispatchCast). A cast that
+                // the cast flow, after target collection, through
+                // Payment.Execute (mirrors TurnDriver.DispatchCast). A cast that
                 // becomes illegal earlier in the flow throws before any mana
                 // is paid or any source is tapped — nothing to rewind.
                 await castFlow.CastAsync(
                     actor, cast.Card, def, agent, ctx, CancellationToken.None,
                     additionalCosts: castAdditionalCosts,
                     alternativeCost: cast.AlternativeCost,
-                    preChosenMana: payment,
-                    // CR 106.4 — the spell is what the mana is spent on, as in
-                    // TurnDriver: the checks above used its spend context.
-                    payManaCost: flowCost => manaResolver.Pay(actor, cost, payment, spentOn: cast.Card, spendAsAnyColor, out _, out _),
+                    payment: Majik.Core.Game.CastPayment.Of(totalCost, plan, paymentContext),
                     preChosenX: chosenX);
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
@@ -1254,6 +1213,12 @@ public sealed partial class GameFacade : IDisposable
                 }
                 result = new GameDriver.GameResult(_currentTurn, null, startingPlayer);
             }
+            // CR 104.3a — a concession the run stopped before taking up.
+            if (_game.HasPendingConcession)
+            {
+                using var scope = _game.EnterRegistryScope();
+                _game.SettleConcessions();
+            }
             BeforeGameResultForTest?.Invoke();
             result = FixGameResult(result);
             AfterGameResultForTest?.Invoke();
@@ -1279,9 +1244,11 @@ public sealed partial class GameFacade : IDisposable
         lock (_concedeLock)
         {
             _gameResultFixed = true;
-            if (_concedingPlayer is null) return driverResult;
-            var left = Seats.Where(p => !p.HasLost).ToList();
-            return driverResult with { Winner = left.Count == 1 ? left[0] : null };
+            // The standing as the game stands now: the driver's result was
+            // made before a concession that came as it stopped.
+            var standing = _game.Standing;
+            if (_concedingPlayer is null) return driverResult with { Standing = standing };
+            return driverResult with { Winner = standing.Winner, Standing = standing };
         }
     }
 
@@ -1313,24 +1280,36 @@ public sealed partial class GameFacade : IDisposable
 
     /// <summary>
     /// CR 104.3a — <paramref name="playerId"/> concedes: they leave the game
-    /// immediately and lose it; the one player left wins (CR 104.2a). The
-    /// loser is marked lost at once (so every engine game-over gate sees it),
-    /// every seat's pending prompts are completed with their decline value (or
-    /// cancelled) and later prompts are answered the same way, the engine runs
-    /// to its game-over gate, the normal <see cref="PlayerLostEvent"/> is
-    /// published, and <see cref="FullGameTask"/> completes without faulting.
-    /// The returned task completes once the game has ended (for a full game:
-    /// once <see cref="FullGameTask"/> has completed — after a bot seat that is
-    /// mid-decision returns). Conceding twice, or once the game is already
-    /// over, or by a player who has already lost, is a no-op.
+    /// and lose it. Conceding twice, or once the game is already over, or by a
+    /// player who has already left, is a no-op.
+    ///
+    /// <para><b>The concession ends the game</b> (at most one other player is
+    /// in it; CR 104.2a, that player wins). The loser is marked lost at once
+    /// (so every engine game-over gate sees it), every seat's pending prompts
+    /// are completed with their decline value and later prompts are answered
+    /// the same way, the engine runs to its game-over gate, the
+    /// <see cref="PlayerLostEvent"/> is published, and
+    /// <see cref="FullGameTask"/> completes without faulting. The returned task
+    /// completes once the game has ended (for a full game: once
+    /// <see cref="FullGameTask"/> has completed — after a bot seat that is
+    /// mid-decision returns).</para>
+    ///
+    /// <para><b>Two or more other players stay</b> (CR 800.4): the game goes on
+    /// without the player. Only their seat is closed: their pending prompt is
+    /// answered with its decline value and they are asked nothing more. They
+    /// leave the next time the game checks its state (before a player would
+    /// receive priority), by the same procedure as a loss (CR 800.4a), and the
+    /// <see cref="PlayerLostEvent"/> is published then. The returned task
+    /// completes once they have left; while another player's prompt is pending
+    /// that is after that player has answered.</para>
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
-    /// <exception cref="NotSupportedException">Two or more other players would
-    /// be left: a game that goes on without a player (CR 800.4) is
-    /// Majik-Gaming-LLC/majik#4778. Nothing changes.</exception>
     public async Task ConcedeAsync(Guid playerId)
     {
-        Player? player = RequireSeat(playerId, nameof(playerId)).Player;
+        var seat = RequireSeat(playerId, nameof(playerId));
+        Player? player = seat.Player;
+        // CR 800.4 — set when the game goes on after this concession.
+        Task? left = null;
 
         // Ordering (all under _concedeLock, then every seat's agent lock):
         //   1. decide: a concession already recorded, a fixed game result
@@ -1363,16 +1342,49 @@ public sealed partial class GameFacade : IDisposable
                 var conceder = player;
                 if (Seats.Count(p => !p.HasLost && !ReferenceEquals(p, conceder)) > 1)
                 {
-                    throw new NotSupportedException(
-                        "Conceding a game that two or more other players would stay in is not supported yet "
-                        + "(CR 800.4, Majik-Gaming-LLC/majik#4778).");
+                    // CR 800.4 — the others play on. The game takes the
+                    // concession up on its own flow, between two actions; only
+                    // the conceder's seat stops answering.
+                    left = _game.ConcedeWhenNextChecked(conceder);
+                    seat.Remote.Close();
+                    player = null;
                 }
-                _concedingPlayer = conceder;
-                RemoteAgent.CloseAll(_seats.Select(s => s.Remote).ToList(), () => conceder.MarkLost());
+                else
+                {
+                    _concedingPlayer = conceder;
+                    RemoteAgent.CloseAll(
+                        _seats.Select(s => s.Remote).ToList(), () => _game.ConcedeEndingTheGame(conceder));
+                }
             }
         }
 
         var run = (Task?)_fullGameTask ?? _loopTask;
+        if (left != null)
+        {
+            if (run != null && !run.IsCompleted)
+            {
+                await Task.WhenAny(left, run).ConfigureAwait(false);
+            }
+            if (!left.IsCompleted)
+            {
+                // No flow is running the game (not started, between rounds), or
+                // it stopped first: a full game settles it as it stops
+                // (RunDriverAsync); otherwise it is taken up here.
+                if (_fullGameTask is { } full && ReferenceEquals(run, full))
+                {
+                    try { await full.ConfigureAwait(false); }
+                    catch { /* the run's own fault, reported by FullGameTask */ }
+                }
+                if (!left.IsCompleted)
+                {
+                    using var scope = _game.EnterRegistryScope();
+                    _game.SettleConcessions();
+                }
+            }
+            await left.ConfigureAwait(false);
+            return;
+        }
+
         if (run != null)
         {
             try
@@ -1409,7 +1421,8 @@ public sealed partial class GameFacade : IDisposable
         // Published after the run (or with none): handlers still belong to
         // this game.
         using var scope = _game.EnterRegistryScope();
-        EventBus.Publish(new PlayerLostEvent(loser));
+        var turn = _game.Departures.LastOrDefault(d => ReferenceEquals(d.Player, loser))?.Turn ?? _currentTurn;
+        EventBus.Publish(new PlayerLostEvent(loser, LeaveReason.Conceded, turn));
     }
 
     /// <summary>

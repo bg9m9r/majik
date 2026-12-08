@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -290,9 +291,9 @@ public class SeaGateOracleFactoryTests
             Majik.Core.Game.GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => _base.OrderTriggersAsync(ctx, mine, ct);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            Majik.Core.Game.GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => _base.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            Majik.Core.Game.GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => _base.ChoosePaymentAsync(ctx, cost, ct);
 
         public Task<Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(
             Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)

@@ -8,6 +8,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -62,8 +63,8 @@ public class PriorityLoopAutoPassTests
             => _inner.ChooseModeAsync(ctx, modes, modeIntents, ct);
         public Task<System.Collections.Generic.IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, System.Collections.Generic.IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default)
             => _inner.OrderTriggersAsync(ctx, mine, ct);
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => _inner.ChoosePaymentAsync(ctx, cost, ct);
         public Task<Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(GameContext ctx, System.Collections.Generic.IReadOnlyList<Majik.Core.Cards.Permanent> eligibleAttackers, CancellationToken ct = default)
             => _inner.DeclareAttackersAsync(ctx, eligibleAttackers, ct);
         public Task<Majik.Core.Players.Agents.BlockPlan> DeclareBlockersAsync(GameContext ctx, System.Collections.Generic.IReadOnlyList<Majik.Core.Cards.Permanent> attackers, System.Collections.Generic.IReadOnlyList<Majik.Core.Cards.Permanent> eligibleBlockers, CancellationToken ct = default)

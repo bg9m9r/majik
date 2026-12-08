@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -48,7 +49,7 @@ public class CounterDestinationRiderTests
         var def = OracleSpellBinder.Bind(new CardEntity { Name = name, ManaCost = "{1}{U}", OracleText = oracle },
             _alice, raw => raw, stack);
         def.Should().NotBeNull();
-        var chosen = new ChosenSpellParams(null, null, new IReadOnlyList<object>[] { new[] { target } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new IReadOnlyList<object>[] { new[] { target } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
     }
 

@@ -9,6 +9,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -48,14 +49,14 @@ public class ManaPaymentSearchBoundTests
         return land;
     }
 
-    private (bool Ok, ManaPayment Payment, long Ms, int States) AutoSelect(string cost)
+    private (bool Ok, SourceChoice Payment, long Ms, int States) AutoSelect(string cost)
     {
         var resolver = new ManaPaymentResolver();
         resolver.TryAutoSelectSources(_alice, ManaCost.Parse(cost), out _); // warm up (JIT)
         // Best of five, so a busy test runner does not make it flaky.
         var best = long.MaxValue;
         var ok = false;
-        var payment = ManaPayment.Empty;
+        var payment = SourceChoice.Empty;
         for (var run = 0; run < 5; run++)
         {
             var watch = Stopwatch.StartNew();

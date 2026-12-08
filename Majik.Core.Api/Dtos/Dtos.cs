@@ -38,7 +38,28 @@ public sealed record GameStateDto(
     // #4771 — CR 903.10a / 704.6c: the combat damage from one commander that
     // makes a player lose (21). Null in a game without commanders, where no
     // such rule applies. Compare it with CommanderDamageDto.Damage.
-    int? LethalCommanderDamage = null);
+    int? LethalCommanderDamage = null,
+    // CR 104.2a, 800.4 — the result of the game as it stands: every player's
+    // place, who has left, how and on which turn, and the winner once there is
+    // one. The same in every viewer's snapshot. Null only from a construction
+    // that predates it.
+    StandingDto? Standing = null);
+
+/// <summary>
+/// CR 104.2a, 800.4 — the standing of a game of two to five players. While the
+/// game is played, the players still in it share place 1 and
+/// <see cref="WinnerId"/> is null; once one player is left that player is the
+/// winner. Null with nobody left is a draw (CR 104.4a).
+/// </summary>
+/// <param name="Rows">Every seated player, best place first; within a place, in seat order.</param>
+public sealed record StandingDto(IReadOnlyList<StandingRowDto> Rows, Guid? WinnerId);
+
+/// <summary>One player's row of a <see cref="StandingDto"/>.</summary>
+/// <param name="Place">1 for the best place; players who left at the same time share one.</param>
+/// <param name="Left">How the player left the game: <c>Lost</c> (CR 104.3),
+/// <c>Conceded</c> (CR 104.3a) or <c>Draw</c> (CR 104.4); null while they are in it.</param>
+/// <param name="LeftOnTurn">The turn they left on; null while they are in the game.</param>
+public sealed record StandingRowDto(Guid PlayerId, int Place, string? Left, int? LeftOnTurn);
 
 /// <summary>One player of the game. Every per-player value is here, in the
 /// <see cref="GameStateDto.Players"/> entry with that player's
@@ -847,6 +868,11 @@ public sealed record AttackerBlockRuleDto(
 /// alternative to paying a cost is not to pay (Sunbaked Canyon when nothing
 /// else makes {R}), auto-pay is available and announces the cost here first.
 /// When both apply, unavailable wins: this list is then null.</para></param>
+/// <param name="Proposal">The plan the engine would pay with; a
+/// <c>ChooseManaCommand</c> that returns it (or names no source) pays so.
+/// Null when the engine has none.</param>
+/// <param name="Units">The kinds of mana unit a plan can spend.</param>
+/// <param name="Abilities">The mana abilities a plan can activate.</param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
@@ -858,7 +884,63 @@ public sealed record ManaPaymentViewDto(
     ManaPaymentProblemDto? AutoPayUnavailableReason = null,
     IReadOnlyList<string>? PhyrexianPips = null,
     int? LifeTotal = null,
-    IReadOnlyList<string>? AutoPayCosts = null);
+    IReadOnlyList<string>? AutoPayCosts = null,
+    PaymentPlanDto? Proposal = null,
+    IReadOnlyList<ManaUnitDto>? Units = null,
+    IReadOnlyList<ManaAbilityOptionDto>? Abilities = null);
+
+/// <summary>
+/// CR 601.2g-h — how a cost is paid, on the wire.
+/// </summary>
+/// <param name="Activations">The mana abilities activated, in order.</param>
+/// <param name="Assignments">Each unit of mana spent and the symbol it pays.
+/// Null: the engine chooses the units for the abilities named.</param>
+/// <param name="PhyrexianLifePips">Zero-based indexes into the prompt's
+/// <c>ManaPaymentViewDto.PhyrexianPips</c> of the pips paid with 2 life each
+/// (CR 107.4f); null or empty: none.</param>
+public sealed record PaymentPlanDto(
+    IReadOnlyList<ManaAbilityUseDto> Activations,
+    IReadOnlyList<UnitAssignmentDto>? Assignments = null,
+    IReadOnlyList<int>? PhyrexianLifePips = null);
+
+/// <summary>One mana ability of a plan.</summary>
+/// <param name="PermanentId">Its source.</param>
+/// <param name="Ability">Which of the source's mana abilities
+/// (<c>ManaAbilityOptionDto.Ability</c>).</param>
+public sealed record ManaAbilityUseDto(Guid PermanentId, int Ability);
+
+/// <summary>One unit of mana of a plan and the symbol it pays.</summary>
+/// <param name="Unit">The unit's key on the prompt (<c>ManaUnitDto.Key</c>);
+/// named once for each such unit spent.</param>
+/// <param name="Pays">The symbol: <c>{W}</c>, <c>{U}</c>, <c>{B}</c>,
+/// <c>{R}</c>, <c>{G}</c>, <c>{C}</c>, or <c>{1}</c> for one generic mana.</param>
+public sealed record UnitAssignmentDto(string Unit, string Pays);
+
+
+/// <summary>A kind of mana unit a payment prompt's plan can spend (CR 106.6):
+/// floating in the pool, or made by one of the prompt's
+/// <see cref="ManaPaymentViewDto.Abilities"/>.</summary>
+/// <param name="Key">What a <c>UnitAssignmentDto</c> names. Valid for this
+/// prompt only.</param>
+/// <param name="Mana">Its type, brace form (<c>{R}</c>, <c>{C}</c>).</param>
+/// <param name="SourceId">The object that made it; null when unknown.</param>
+/// <param name="Floating">How many such units are in the pool now.</param>
+/// <param name="Restriction">What it may be spent on, when restricted
+/// (CR 106.6); null: anything.</param>
+/// <param name="Rider">What happens when it is spent, when something does
+/// ("that spell can't be countered"); null: nothing.</param>
+public sealed record ManaUnitDto(string Key, string Mana, Guid? SourceId, int Floating, string? Restriction, string? Rider);
+
+/// <summary>A mana ability the player could activate for a payment prompt's
+/// cost (CR 605.3a): a plan names it by permanent and number.</summary>
+/// <param name="PermanentId">Its source.</param>
+/// <param name="Ability">Its number among the source's mana abilities.</param>
+/// <param name="Produces">What it says it makes, brace form.</param>
+/// <param name="UnitKeys">The <see cref="ManaUnitDto.Key"/> of each unit it
+/// says it makes.</param>
+/// <param name="SpendsPermanent">Activating it sacrifices or discards.</param>
+public sealed record ManaAbilityOptionDto(
+    Guid PermanentId, int Ability, string Produces, IReadOnlyList<string> UnitKeys, bool SpendsPermanent);
 
 
 /// <summary>#3916 — a permanent a mana prompt accepts as a source

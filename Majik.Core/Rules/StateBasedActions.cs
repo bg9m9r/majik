@@ -77,12 +77,21 @@ public class StateBasedActions
     {
         if (players == null || allCards == null) return false;
 
+        // CR 104.3a — a player may concede at any time; one who did since the
+        // last check leaves the game now, before anything is checked. Not a
+        // state-based action (CR 800.4a): it is only taken up here, between
+        // two game actions.
+        var seated = players.ToList();
+        foreach (var game in seated.Select(p => p.Game).Distinct())
+        {
+            game?.TakeUpConcessions();
+        }
+
         // CR 101.4, 616.1 — state-based actions are performed at once (CR
         // 704.3): where that leaves several players something to choose (the
         // order of two replacement effects on their own creature, which of two
         // legends to keep), they choose in APNAP order. So the checks see the
         // players, and each player's cards, in that order.
-        var seated = players.ToList();
         var active = ApnapOrdering.ActiveAmong(seated);
         var playerList = ApnapOrdering.Players(seated, active);
         IReadOnlyList<ICard> Snapshot() =>

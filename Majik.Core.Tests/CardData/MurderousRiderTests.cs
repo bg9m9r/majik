@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData;
@@ -129,7 +130,7 @@ public class MurderousRiderTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -164,7 +165,7 @@ public class MurderousRiderTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { pw } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -199,7 +200,7 @@ public class MurderousRiderTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { artifact } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

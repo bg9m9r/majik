@@ -237,6 +237,15 @@ public sealed class PriorityLoop
                 // spell into a player who already lost to the first one).
                 if (GameIsOver()) return;
 
+                // CR 800.4a — a player who left the game in that check (a
+                // state-based loss, a concession) is out of the round, and if
+                // they held priority it has passed to the next player in turn
+                // order. The players who had passed may now be all of them
+                // (CR 117.4).
+                if (_priority.AllPlayersPassed) break;
+                current = _priority.CurrentPlayer
+                    ?? throw new InvalidOperationException("No current priority holder");
+
                 // CR 603.3 — drain any pending triggered abilities onto the
                 // stack on the agent-aware async path BEFORE the current
                 // holder decides, so a targeted trigger (e.g. Leyline of
@@ -262,13 +271,10 @@ public sealed class PriorityLoop
                     return;
                 }
 
-                // CR 800.4a — a player who has lost the game can no longer take
-                // any actions. Skip their priority window with a forced pass so the
-                // loop doesn't offer (and execute) a cast/ability for a player
-                // whose _hasLost flag is already set. Without this guard, a bot
-                // that runs MCTS search on behalf of a lost player can return a
-                // CastSpell action → DispatchCast pays mana →
-                // Player.AddManaToPool throws "Cannot add mana after losing".
+                // CR 800.4a — a player who has left the game is not in a
+                // priority round (PriorityManager.PlayerLeft takes them out of
+                // it). This is the net for a harness whose players have no
+                // game to leave by: a lost player is passed for, never asked.
                 if (current.HasLost)
                 {
                     _priority.PassPriority();
@@ -446,12 +452,12 @@ public sealed class PriorityLoop
             "runaway loop, not the CR 732 loop shortcut.";
         var depth = _stack.Count;
         var losers = _players.Where(p => !p.HasLost).ToList();
-        foreach (var p in losers) p.MarkLost();
-        // The report first (it says why), then the losses: each player still in
-        // the game loses at once (CR 104.4a), published like every other loss
-        // (SBA 704.5a, a concession) so the game-over gates and clients see it.
+        // The report first (it says why), then the draw: the game is one for
+        // every player still in it, who all leave at once (CR 104.4b, 104.5),
+        // published like every other departure (SBA 704.5a, a concession) so
+        // the game-over gates and clients see it.
         _eventBus?.Publish(new LoopSafetyNetTrippedEvent(message, actions, depth));
-        foreach (var p in losers) _eventBus?.Publish(new Majik.Core.Events.PlayerLostEvent(p));
+        Game.LeaveTheirGame(losers, LeaveReason.Draw, _eventBus);
     }
 
     /// <summary>

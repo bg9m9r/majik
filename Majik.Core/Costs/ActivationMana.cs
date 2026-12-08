@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
@@ -88,35 +89,21 @@ public static class ActivationMana
 
         var exclude = SourceSpentByCost(costs, source);
         if (source is null) return ProducedMana.None;
-        var autoAvailable = resolver.TryAutoSelectSources(actor, mana, out _, exclude, spend);
+        var cost = TotalCost.OfMana(mana, spend, what: "this ability");
+        var context = resolver.Context(actor, exclude);
+        var request = new PaymentRequest(cost, context, source);
         // Nothing the player has can pay (no choice of pips is left to make):
         // no prompt with no answer; the activation fails at payment, unpaid.
-        // A source auto-pay does not use (one whose cost sacrifices, #3683)
-        // still counts: the player names it at the prompt.
-        if (!autoAvailable && mana.PhyrexianPips.Count == 0
-            && !resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude, spend)) return ProducedMana.None;
-        var subject = new ManaPaymentSubject(source, null, autoAvailable)
-        {
-            Spend = spend,
-            Refusal = answer => RefusalFor(actor, mana, answer, exclude, spend, resolver, autoAvailable, "this ability"),
-            Options = OptionsFor(actor, mana, exclude, spend, resolver, autoAvailable),
-        };
-        var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, subject, ct).ConfigureAwait(false);
-        if (chosen.IsCancelled) return null;
-        if (chosen.Sources.Count == 0
-            && resolver.TryAutoSelectSources(actor, mana, chosen, out var auto, exclude, spend))
-        {
-            chosen = auto;
-        }
-        if (exclude is not null && chosen.Sources.Any(s => ReferenceEquals(s, exclude))) return ProducedMana.None;
-        try { await ChooseSacrificesAsync(actor, mana, chosen, spend, resolver, agent, ctx, ct).ConfigureAwait(false); }
-        catch (CastCancelledException) { return null; }
+        // A source the engine does not propose (one whose cost sacrifices,
+        // #3683) still counts: the player names it at the prompt.
+        if (!request.AutoPayAvailable && mana.PhyrexianPips.Count == 0 && !Payment.IsPayable(cost, context))
+            return ProducedMana.None;
+        if (await Payment.AskAsync(request, agent, ctx, ct).ConfigureAwait(false) is not { } plan) return null;
         // Every permanent untapped now: a mana ability's own cost can tap one
         // that is not a source (Springleaf Drum taps a creature).
         var before = actor.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
-        return resolver.ProduceFor(actor, mana, chosen, spend, out var produced)
-            ? new ProducedMana(actor, produced, before)
-            : ProducedMana.None;
+        var produced = Payment.Activate(cost, plan, context, out var all);
+        return all ? new ProducedMana(actor, produced!, before) : ProducedMana.None;
     }
 
     /// <summary>
@@ -126,32 +113,14 @@ public static class ActivationMana
     /// sources, each through an ability whose mana the spend may use, must pay
     /// the cost together with the floating mana.
     /// </summary>
-    public static ManaPaymentProblem? RefusalFor(Player actor, ManaCost mana, ManaPayment answer, ICard? exclude,
+    internal static ManaPaymentProblem? RefusalFor(Player actor, ManaCost mana, SourceChoice answer, ICard? exclude,
         ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable, string what)
     {
-        if (answer.IsCancelled) return null;
-        // CR 107.4f / 601.2h — an answer that leaves the Phyrexian pips to the
-        // payment (ManaPayment.PhyrexianLife is null; a seat that is a program
-        // answers so) pays as the payment will: the first of its splits that
-        // pays, fewest life first. A person announces the pips paid with life
-        // (#3885, CR 601.2b): a person's answer always names them, none
-        // included (RemoteAgent), so the engine never spends life a person did
-        // not name. This rule used to read "left to the payment" as "none with
-        // life", which refused a bot's payment of {G/P} with life (#4610).
+        // #3885 — CR 601.2b: a person announces the Phyrexian pips paid with
+        // life. An answer that names none pays every pip with mana; the engine
+        // never spends life the player did not name.
         if (mana.PhyrexianPips.Count > 0 && answer.PhyrexianLife is null)
-        {
-            ManaPaymentProblem? first = null;
-            foreach (var split in ManaPaymentResolver.PhyrexianLifeSplits(actor, mana, answer))
-            {
-                var withSplit = RefusalFor(
-                    actor, mana, answer with { PhyrexianLife = split }, exclude, spend, resolver, autoAvailable, what);
-                if (withSplit is null) return null;
-                first ??= withSplit;
-            }
-            // No split at all: not even the one that pays no life (it always is one).
-            return first ?? RefusalFor(
-                actor, mana, answer with { PhyrexianLife = Array.Empty<ManaColor>() }, exclude, spend, resolver, autoAvailable, what);
-        }
+            answer = answer with { PhyrexianLife = Array.Empty<ManaColor>() };
         // CR 107.4f / 119.4 — Phyrexian pips the player pays with life must be
         // pips of this cost, and the player must be able to pay that life.
         if (answer.PhyrexianLife is { Count: > 0 } life)
@@ -185,44 +154,6 @@ public static class ActivationMana
     }
 
     /// <summary>
-    /// CR 601.2h / 602.2b / 605.3a — the player named sources whose mana
-    /// abilities sacrifice a permanent they choose (Phyrexian Tower, Phyrexian
-    /// Altar, Gilded Goose): ask which, through the shared sacrifice choice,
-    /// before any source is activated. Auto-pay never reaches here with such a
-    /// source: it never chooses a sacrifice. Cancel throws
-    /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
-    /// </summary>
-    public static async Task ChooseSacrificesAsync(
-        Player actor, ManaCost mana, ManaPayment payment, ManaSpendContext? spend,
-        ManaPaymentResolver resolver, IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
-    {
-        if (payment.IsCancelled || payment.Sources.Count == 0) return;
-        foreach (var sacrifice in resolver.SacrificeChoicesFor(actor, mana, payment, spend))
-        {
-            await SacrificeCostPrompt.ChooseAsync(sacrifice,
-                (sacrifice as ICost)?.Description ?? "add mana", actor, null, agent, ctx, ct).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
-    /// Whether an empty answer (auto-pay) goes on to payment: auto-pay works,
-    /// a Phyrexian pip leaves the mana-or-life choice to the payment, or no
-    /// source can pay at all (the payment then fails and the cast is reversed,
-    /// CR 732.1). Otherwise only sources auto-pay does not use can pay, and the
-    /// empty answer is refused with the reason (#3916).
-    /// </summary>
-    public static bool EmptyAnswerGoesToPayment(Player actor, ManaCost mana, ManaSpendContext spend,
-        ManaPaymentResolver resolver, bool autoAvailable) =>
-        autoAvailable || mana.PhyrexianPips.Count > 0
-        || !resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude: null, spend);
-
-    /// <summary>#3916 — what the prompt for <paramref name="mana"/> offers: the
-    /// sources the player may name and why auto-pay is unavailable.</summary>
-    public static Func<ManaPaymentOptions> OptionsFor(Player actor, ManaCost mana, ICard? exclude,
-        ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable) =>
-        () => resolver.OptionsFor(actor, mana, spend, exclude, autoAvailable);
-
-    /// <summary>
     /// CR 601.2g / 605.3a — whether <paramref name="actor"/> could pay
     /// <paramref name="mana"/> from the floating pool and their untapped mana
     /// sources, any of them: a source auto-pay does not use (its cost
@@ -233,31 +164,37 @@ public static class ActivationMana
             || resolver.TrySelectSourcesAllowing(actor, mana, _ => true, out _, exclude: null, ManaSpendContext.None);
 
     /// <summary>
-    /// CR 601.2h — pay <paramref name="mana"/>, a part of a cost paid with no
+    /// CR 601.2h — pay <paramref name="cost"/>, a part of a cost paid with no
     /// prompt of its own (escalate's extra mana, a cost increase on a free
-    /// cast): from the floating pool, else auto-pay; when only a source auto-pay
-    /// does not use can pay (a Treasure, #3683), the player is asked for
-    /// sources as for any mana cost. False when it is not paid.
+    /// cast): as the engine proposes (the floating mana, else selected
+    /// sources); when it has no proposal (only a source that is sacrificed
+    /// can pay, a Treasure, #3683), the player is asked as for any cost. Null
+    /// when it is not paid.
     /// </summary>
-    public static async Task<bool> PayNowAsync(
-        Player actor, ManaCost mana, ICard subject, IPlayerAgent agent, GameContext ctx,
-        ManaPaymentResolver resolver, Func<ManaPayment, bool> pay, CancellationToken ct = default)
+    public static async Task<PaymentReceipt?> PayNowAsync(
+        TotalCost cost, PaymentContext context, ICard? subject, IPlayerAgent agent, GameContext ctx,
+        CancellationToken ct = default)
     {
-        if (mana.TotalValue == 0) return true;
-        if (actor.ManaPool.CanPay(mana)) return pay(ManaPayment.Empty);
-        if (resolver.TryAutoSelectSources(actor, mana, out var auto)) return pay(auto);
-        if (!await EnsureInPoolAsync(actor, mana, subject, agent, ctx, resolver, ct).ConfigureAwait(false)) return false;
-        return pay(ManaPayment.Empty);
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        var plan = Payment.Propose(cost, context);
+        if (plan is null)
+        {
+            var request = new PaymentRequest(cost, context, subject);
+            plan = await Payment.AskAsync(request, agent, ctx, ct).ConfigureAwait(false);
+            if (plan is null) return null;
+        }
+        var receipt = Payment.Execute(cost, plan, context);
+        return receipt.Paid ? receipt : null;
     }
 
     /// <summary>
     /// CR 601.2g / 605.3a — make sure the floating pool holds
     /// <paramref name="mana"/>, a cost that is not an ability's (an attack tax,
-    /// CR 508.1g): the player is asked for mana sources as for a spell, an empty
-    /// answer means "auto-pay", and the chosen sources' mana abilities are
-    /// activated into the pool. <paramref name="subject"/> is the card the
-    /// payment is for. Returns false when the player cancelled or the mana
-    /// can't be produced.
+    /// CR 508.1g): the player is asked how it is paid as for a spell, and the
+    /// mana abilities of the plan are activated into the pool.
+    /// <paramref name="subject"/> is the card the payment is for. Returns
+    /// false when the player cancelled or the mana can't be produced.
     /// </summary>
     public static async Task<bool> EnsureInPoolAsync(
         Player actor,
@@ -271,32 +208,14 @@ public static class ActivationMana
         if (new ManaCostCost(mana).CanPay(actor)) return true;
         // CR 106.4 — the same rule as a spell's or an ability's mana: this cost
         // is neither, so mana with a spend restriction does not pay it.
-        var spend = ManaSpendContext.None;
-        var autoOk = resolver.TryAutoSelectSources(actor, mana, out var auto, exclude: null, spend);
-        var paymentSubject = new ManaPaymentSubject(subject, null, autoOk)
-        {
-            Spend = spend,
-            // An empty answer is auto-pay only when auto-pay can pay: when only a
-            // source auto-pay does not use can complete it (a Treasure, #3683),
-            // "auto-pay" is refused with the reason instead of silently
-            // meaning "not paid".
-            Refusal = answer => RefusalFor(actor, mana, answer, exclude: null, spend, resolver, autoAvailable: autoOk, subject.Name),
-            Options = OptionsFor(actor, mana, exclude: null, spend, resolver, autoOk),
-        };
-        var chosen = await agent.ChooseManaSourcesForAsync(ctx, mana, paymentSubject, ct).ConfigureAwait(false);
-        if (chosen.IsCancelled) return false;
-        if (chosen.Sources.Count == 0)
-        {
-            if (chosen.PhyrexianLife is not null)
-            {
-                if (!resolver.TryAutoSelectSources(actor, mana, chosen, out auto, exclude: null, spend)) return false;
-            }
-            else if (!autoOk) return false;
-            chosen = auto;
-        }
-        try { await ChooseSacrificesAsync(actor, mana, chosen, spend, resolver, agent, ctx, ct).ConfigureAwait(false); }
-        catch (CastCancelledException) { return false; }
-        resolver.ProduceFor(actor, mana, chosen, spend);
+        var cost = TotalCost.OfMana(mana, ManaSpendContext.None, what: subject.Name);
+        var context = resolver.Context(actor, exclude: null);
+        // The engine's proposal is taken only when it has one: when only a
+        // source it does not propose can pay (a Treasure, #3683), that answer
+        // is refused with the reason instead of silently meaning "not paid".
+        var request = new PaymentRequest(cost, context, subject);
+        if (await Payment.AskAsync(request, agent, ctx, ct).ConfigureAwait(false) is not { } plan) return false;
+        Payment.Activate(cost, plan, context, out _);
         return new ManaCostCost(mana).CanPay(actor);
     }
 }

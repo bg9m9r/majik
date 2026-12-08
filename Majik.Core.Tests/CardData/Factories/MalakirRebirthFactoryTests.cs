@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -56,7 +57,7 @@ public class MalakirRebirthFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static Creature MakeBear(string name, Player owner)
     {

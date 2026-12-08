@@ -97,11 +97,8 @@ public abstract class StubAgent : IPlayerAgent
     Task<IReadOnlyList<ITriggeredAbility>> IPlayerAgent.OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct) =>
         throw NotAnswered(nameof(IPlayerAgent.OrderTriggersAsync));
 
-    Task<ManaPayment> IPlayerAgent.ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct) =>
-        throw NotAnswered(nameof(IPlayerAgent.ChooseManaSourcesAsync));
-
-    Task<ManaPayment> IPlayerAgent.ChooseManaSourcesForAsync(GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct) =>
-        BaselineAnswers.ChooseManaSourcesForAsync(this, ctx, cost, subject, ct);
+    Task<Majik.Core.Payments.PaymentAnswer> IPlayerAgent.ChoosePaymentAsync(GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct) =>
+        throw NotAnswered(nameof(IPlayerAgent.ChoosePaymentAsync));
 
     Task<CombatPlan> IPlayerAgent.DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct) =>
         throw NotAnswered(nameof(IPlayerAgent.DeclareAttackersAsync));

@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 using ManaCost = Majik.Core.ValueObjects.ManaCost;
 
@@ -43,7 +44,7 @@ public class AbilityActivationFlowVariableXTests
 
         var agent = new ScriptedAgent();
         agent.QueueX(3);                 // ChooseXAsync → 3
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var startTotal = _alice.ManaPool.Total;
 
@@ -71,7 +72,7 @@ public class AbilityActivationFlowVariableXTests
         // No X queued — if the flow prompted for X, ScriptedAgent.ChooseXAsync
         // would throw on the empty queue.
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await flow.ActivateAsync(_alice, ability,
             targetRequests: System.Array.Empty<TargetRequest>(),

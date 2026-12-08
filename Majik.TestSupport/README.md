@@ -47,6 +47,7 @@ deck), nothing shuffled and no opening hand.
 | Everyone passes until the stack is empty | `ResolveAsync()` |
 | Move on to a step; a whole turn | `BeginStepAsync(step)`; `RunTurnAsync(player)` |
 | The game from its start: shuffle, mulligans, opening hands, then turns | `PlayFromStartAsync(startingPlayer, turns)`; give every seat a deck |
+| The game goes on in turn order from the position set up (a player's turns are skipped once they have left, CR 800.4k) | `PlayOnAsync(activePlayer, turn, lastTurn)` |
 | State-based actions | `CheckStateBasedActions()` |
 | The context a player is given | `Context(player)` |
 | Events from now on | `Record<TEvent>()` |

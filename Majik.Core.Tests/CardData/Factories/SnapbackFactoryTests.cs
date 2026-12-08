@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -72,7 +73,7 @@ public class SnapbackFactoryTests
         var pitchCost = new ExileColoredCardAlternativeCost(ManaColor.Blue, pitchFuel);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobBear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // On Alice's own turn — Snapback's pitch has NO timing restriction.
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -107,7 +108,7 @@ public class SnapbackFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobBear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -137,7 +138,7 @@ public class SnapbackFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new object[] { bobBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 

@@ -11,6 +11,7 @@ using Creature = Majik.Core.Cards.Creature;
 using Instant = Majik.Core.Cards.Instant;
 using Land = Majik.Core.Cards.Land;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -53,7 +54,7 @@ public class CardRevealedEventEmissionTests
             triggers: null, eventBus: bus, zones: null);
         def.Should().NotBeNull($"{name} should bind");
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
     }
 
@@ -148,7 +149,7 @@ public class CardRevealedEventEmissionTests
             _alice, raw => raw, stack: null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
         var act = () => { foreach (var e in def!.EffectFactory(chosen)) e.Execute(); };
         act.Should().NotThrow();
     }

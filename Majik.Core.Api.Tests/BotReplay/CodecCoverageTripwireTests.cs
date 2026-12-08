@@ -33,7 +33,7 @@ public class CodecCoverageTripwireTests
         nameof(IPlayerAgent.ChooseXAsync),
         nameof(IPlayerAgent.ChooseModeAsync),
         nameof(IPlayerAgent.OrderTriggersAsync),
-        nameof(IPlayerAgent.ChooseManaSourcesAsync),
+        nameof(IPlayerAgent.ChoosePaymentAsync),
         nameof(IPlayerAgent.DeclareAttackersAsync),
         nameof(IPlayerAgent.DeclareBlockersAsync),
         nameof(IPlayerAgent.ChooseScryDecisionAsync),
@@ -59,7 +59,6 @@ public class CodecCoverageTripwireTests
     /// as that primitive.</summary>
     private static readonly Dictionary<string, BotDecisionKind> RecordedAs = new()
     {
-        [nameof(IPlayerAgent.ChooseManaSourcesForAsync)] = BotDecisionKind.ManaSources,
         [nameof(IPlayerAgent.ChooseToPayAsync)] = BotDecisionKind.YesNo,
     };
 

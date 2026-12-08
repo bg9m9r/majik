@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -98,7 +99,7 @@ public class ThrabenCharmFactoryTests
             ModeIndex: ThrabenCharmFactory.ModeDynamicDamage,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -132,7 +133,7 @@ public class ThrabenCharmFactoryTests
             ModeIndex: ThrabenCharmFactory.ModeDynamicDamage,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -167,7 +168,7 @@ public class ThrabenCharmFactoryTests
             ModeIndex: ThrabenCharmFactory.ModeDestroyEnchantment,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -202,7 +203,7 @@ public class ThrabenCharmFactoryTests
             ModeIndex: ThrabenCharmFactory.ModeDestroyEnchantment,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -236,7 +237,7 @@ public class ThrabenCharmFactoryTests
             ModeIndex: ThrabenCharmFactory.ModeExileGraveyard,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -266,7 +267,7 @@ public class ThrabenCharmFactoryTests
             ModeIndex: ThrabenCharmFactory.ModeExileGraveyard,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -298,7 +299,7 @@ public class ThrabenCharmFactoryTests
             ModeIndex: ThrabenCharmFactory.ModeExileGraveyard,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);

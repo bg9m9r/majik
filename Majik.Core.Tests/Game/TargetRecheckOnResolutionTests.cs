@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -58,7 +59,7 @@ public class TargetRecheckOnResolutionTests
         var def = definition ?? SpellDefinitionResolverFactory.Create(Repo, eventBus: _bus, zones: _zones)!(card, _alice, _stack)!;
         var agent = new ScriptedAgent();
         foreach (var t in targets) agent.QueueTargets(t);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         return (Spell)await _flow.CastAsync(_alice, card, def, agent, Ctx);
     }
 

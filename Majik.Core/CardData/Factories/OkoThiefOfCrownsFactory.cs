@@ -236,13 +236,15 @@ public static class OkoThiefOfCrownsFactory
                     }
                     if (theirs == null) return ValueTask.CompletedTask;
 
-                    // Exchange control (CR 701.12b). Taking control moves each
-                    // permanent to its new controller's side.
+                    // Exchange control (CR 701.12b): two control effects with
+                    // no duration, which end like any other (CR 800.4a).
+                    var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                    if (effectsInPlay == null) return ValueTask.CompletedTask; // shape-only path
                     var theirController = theirs.Controller ?? throw new InvalidOperationException(
                         "Exchange target is missing a controller — the picked permanent is off-battlefield.");
 
-                    mine.SetController(theirController);
-                    theirs.SetController(myController);
+                    effectsInPlay.Register(new ControlChangeEffect(mine, theirController));
+                    effectsInPlay.Register(new ControlChangeEffect(theirs, myController));
 
                     // Counter removal half — documented intent. CR 611 counter-
                     // tracking isn't modelled on Permanent in v1, so this is a

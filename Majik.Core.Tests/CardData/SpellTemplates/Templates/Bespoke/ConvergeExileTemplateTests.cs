@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -172,7 +173,7 @@ public class ConvergeExileTemplateTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         var spell = new Majik.Core.Spells.Spell(card, _alice, effects: effects);

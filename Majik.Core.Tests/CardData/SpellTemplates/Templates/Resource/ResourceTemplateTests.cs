@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates.Templates.Resource;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Resource;
 
@@ -49,7 +50,7 @@ public class ResourceTemplateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in def!.EffectFactory(chosen)) fx.Execute();
 
         // The single available card was drawn; the second draw hit an empty

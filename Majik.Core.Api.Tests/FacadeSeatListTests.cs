@@ -215,16 +215,19 @@ public sealed class FacadeSeatListTests
     }
 
     [Fact]
-    public async Task Concede_IsRefused_WhileTwoOtherPlayersWouldStayIn()
+    public async Task Concede_BeforeTheGameStarts_WhileTwoOtherPlayersStayIn_ClosesThatSeatOnly()
     {
+        // #4778 — CR 800.4: the game goes on (GameFacadeLeavingTests plays it).
         var facade = Table(3);
         var conceder = facade.Seats[0];
 
-        var concede = () => facade.ConcedeAsync(conceder.Id);
+        await facade.ConcedeAsync(conceder.Id).WaitAsync(Timeout);
 
-        await concede.Should().ThrowAsync<NotSupportedException>().WithMessage("*#4778*");
-        conceder.HasLost.Should().BeFalse();
+        conceder.HasLost.Should().BeTrue("CR 104.3a");
+        facade.RemoteAgentOf(conceder.Id).IsClosed.Should().BeTrue();
         facade.RemoteAgentOf(facade.Seats[1].Id).IsClosed.Should().BeFalse();
+        facade.RemoteAgentOf(facade.Seats[2].Id).IsClosed.Should().BeFalse();
+        facade.Standing.Winner.Should().BeNull("two players are still in the game");
     }
 
     [Fact]

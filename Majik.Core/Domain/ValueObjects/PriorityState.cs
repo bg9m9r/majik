@@ -60,6 +60,13 @@ public class PriorityState : IEquatable<PriorityState>
     }
 
     /// <summary>
+    /// CR 800.4a — the state of a round one player has just left: the holder,
+    /// the passes that still count and the players it is now passed around.
+    /// </summary>
+    public static PriorityState Resume(Player? currentPlayer, Player? activePlayer, int passCount, int totalPlayers) =>
+        new(currentPlayer, activePlayer, Math.Max(0, passCount), totalPlayers);
+
+    /// <summary>
     /// Create priority state with current player changed.
     /// Resets pass count (used when priority is given after an action).
     /// </summary>

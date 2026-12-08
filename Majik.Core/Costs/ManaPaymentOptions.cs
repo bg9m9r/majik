@@ -181,7 +181,7 @@ public sealed partial class ManaPaymentResolver
         // candidates together are accepted exactly when any set is (one check).
         if (costed.Count == 0)
         {
-            if (CanProduceFor(payer, cost, new ManaPayment(candidates), spend)) accepted.UnionWith(candidates);
+            if (CanProduceFor(payer, cost, new SourceChoice(candidates), spend)) accepted.UnionWith(candidates);
             return accepted;
         }
         var others = candidates.OfType<Permanent>().Where(p => !costed.Contains(p)).ToList();
@@ -226,7 +226,7 @@ public sealed partial class ManaPaymentResolver
             if (WhyCannotHelp(source, need, pool, spend, payer) is { } why)
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, why);
         }
-        return CanProduceFor(payer, cost, new ManaPayment(named), spend) ? null
+        return CanProduceFor(payer, cost, new SourceChoice(named), spend) ? null
             : new(ManaPaymentProblemKind.SourcesDoNotPay, named,
                 $"Those sources cannot pay all of {cost.ToBraceString()} for {what}; name more of them (CR 601.2g).");
     }
@@ -317,7 +317,7 @@ public sealed partial class ManaPaymentResolver
     public bool AutoPaysWithoutLife(Player payer, ManaCost cost, ICard? exclude, ManaSpendContext? spend)
     {
         if (cost.PhyrexianPips.Count == 0) return true;
-        var noLife = new ManaPayment(Array.Empty<ICard>()) { PhyrexianLife = Array.Empty<ManaColor>() };
+        var noLife = new SourceChoice(Array.Empty<ICard>()) { PhyrexianLife = Array.Empty<ManaColor>() };
         var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
         return pool.CanPay(cost.PayPhyrexian(Array.Empty<ManaColor>()))
             || TryAutoSelectSources(payer, cost, noLife, out _, exclude, spend);

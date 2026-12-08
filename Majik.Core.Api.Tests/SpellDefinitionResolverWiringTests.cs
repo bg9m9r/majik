@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Api.Tests;
 
@@ -131,7 +132,7 @@ public class SpellDefinitionResolverWiringTests
         var chosen = new Majik.Core.Game.ChosenSpellParams(
             null, null,
             new[] { new object[] { facade.Bob } },
-            Majik.Core.Players.Agents.ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
         facade.Bob.LifeTotal.Should().Be(17, "the resolver should produce a real 3-damage effect");
 

@@ -3,6 +3,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Combat;
 using Majik.Core.Decisions;
+using Majik.Core.Payments;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -278,7 +279,7 @@ public sealed class ChannelAgentTests : IDisposable
         if (type == typeof(TargetRequest)) return new TargetRequest("target creature", 1, 1, new object[] { _bears });
         if (type == typeof(ChoiceRequest)) return new ChoiceRequest(ChoiceKind.PickOne, "pick one", 1, 1, new object[] { _bears });
         if (type == typeof(CardNameRequest)) return new CardNameRequest("Name a card", new[] { "Island", "Shock" }, true, "Pithing Needle");
-        if (type == typeof(ManaPaymentSubject)) return new ManaPaymentSubject(_bears, Guid.NewGuid(), AutoPayAvailable: true);
+        if (type == typeof(PaymentRequest)) return TestPayments.Request(_game.Alice, "{2}", _bears, Guid.NewGuid());
         if (type == typeof(PaymentOffer)) return PaymentOffer.MayPay(_game.Alice, ManaCost.Parse("{2}"), _bears, "draw a card", BotIntent.Draw);
         if (type == typeof(CombatDamageChoice))
             return new CombatDamageChoice(_wall, 3, new[] { new CombatDamageRecipient(_bears, 2) }, Trample: false);
@@ -326,7 +327,7 @@ public sealed class ChannelAgentTests : IDisposable
         if (type == typeof(string)) return "Shock";
         if (type == typeof(ManaColor)) return ManaColor.Black;
         if (type == typeof(ICard)) return _bolt;
-        if (type == typeof(ManaPayment)) return new ManaPayment(new ICard[] { _wall });
+        if (type == typeof(PaymentAnswer)) return PaymentAnswer.Cancelled;
         if (type == typeof(CombatPlan)) return new CombatPlan(new[] { new Majik.Core.Players.Agents.AttackerDeclaration(_wall, _game.Bob) });
         if (type == typeof(BlockPlan)) return new BlockPlan(new List<Majik.Core.Players.Agents.BlockerDeclaration>());
         if (type == typeof(ScryAction.ScryDecision)) return new ScryAction.ScryDecision(ToBottom: rest, TopOrder: some);

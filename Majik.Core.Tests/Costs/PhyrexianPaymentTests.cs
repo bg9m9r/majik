@@ -37,7 +37,7 @@ public class PhyrexianPaymentTests
         payer.SetLifeTotal(life);
         var resolver = new ManaPaymentResolver();
 
-        resolver.Pay(payer, ManaCost.Parse("{R/P}"), ManaPayment.Empty).Should().Be(pays);
+        resolver.Pay(payer, ManaCost.Parse("{R/P}"), Array.Empty<ICard>()).Should().Be(pays);
 
         payer.LifeTotal.Should().Be(lifeAfter);
     }
@@ -50,7 +50,7 @@ public class PhyrexianPaymentTests
 
         var resolver = new ManaPaymentResolver();
         resolver.TryAutoSelectSources(payer, ManaCost.Parse("{R/P}"), out var picked).Should().BeTrue();
-        resolver.Pay(payer, ManaCost.Parse("{R/P}"), picked).Should().BeTrue();
+        resolver.Pay(payer, ManaCost.Parse("{R/P}"), picked.Sources).Should().BeTrue();
 
         payer.LifeTotal.Should().Be(20, "auto-pay picks the Mountain: the split with the least life first");
     }
@@ -61,7 +61,7 @@ public class PhyrexianPaymentTests
         var payer = _game.Alice;
         Basic(payer, "Mountain");
 
-        new ManaPaymentResolver().Pay(payer, ManaCost.Parse("{R/P}"), ManaPayment.Empty with { PhyrexianLife = [ManaColor.Red] })
+        new ManaPaymentResolver().Pay(payer, ManaCost.Parse("{R/P}"), Array.Empty<ICard>(), phyrexianLife: [ManaColor.Red])
             .Should().BeTrue();
 
         payer.LifeTotal.Should().Be(18);

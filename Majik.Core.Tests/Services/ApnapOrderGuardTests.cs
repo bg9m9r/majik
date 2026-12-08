@@ -65,6 +65,8 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
             (2, "the turn passes to the next player in turn order (CR 500.1, 103.8); not an order of choices"),
         [("PriorityManager.cs", SeatArithmetic)] =
             (2, "priority passes to the next player in turn order (CR 117.3d); not an order of choices"),
+        [("Game.Leaving.cs", SeatArithmetic)] =
+            (1, "the next player in turn order still in the game receives priority or makes a rule's choice for one who left (CR 800.4a, 800.4h, 800.4j); not an order of choices"),
         [("TurnManager.cs", SeatArithmetic)] =
             (2, "the turn passes to the next player in turn order (CR 500.1); not an order of choices"),
     };

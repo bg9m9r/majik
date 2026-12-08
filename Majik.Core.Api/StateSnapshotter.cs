@@ -65,7 +65,20 @@ public static class StateSnapshotter
             PriorityPlayerId: priorityPlayer?.Id,
             Format: game?.Options.Format.ToString(),
             // CR 903.10a / 704.6c — the rule exists where commanders do.
-            LethalCommanderDamage: commanders is null ? null : CommanderState.LethalCombatDamage);
+            LethalCommanderDamage: commanders is null ? null : CommanderState.LethalCombatDamage,
+            Standing: SnapshotStanding(
+                game is not null
+                    ? game.Standing
+                    : Majik.Core.Game.GameStanding.Of(players, Array.Empty<Majik.Core.Game.Departure>())));
+    }
+
+    /// <summary>CR 104.2a, 800.4 — <paramref name="standing"/> for the wire.</summary>
+    public static StandingDto SnapshotStanding(Majik.Core.Game.GameStanding standing)
+    {
+        ArgumentNullException.ThrowIfNull(standing);
+        return new StandingDto(
+            standing.Rows.Select(r => new StandingRowDto(r.Player.Id, r.Place, r.Left?.ToString(), r.LeftOnTurn)).ToList(),
+            standing.Winner?.Id);
     }
 
     private static PlayerDto SnapshotPlayer(

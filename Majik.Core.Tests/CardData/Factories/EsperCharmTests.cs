@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -108,7 +109,7 @@ public class EsperCharmTests
             ModeIndex: EsperCharmFactory.ModeDestroyEnchantment,
             X: null,
             Targets: Slots(EsperCharmFactory.ModeDestroyEnchantment, bobAura),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -132,7 +133,7 @@ public class EsperCharmTests
             ModeIndex: EsperCharmFactory.ModeDestroyEnchantment,
             X: null,
             Targets: Slots(EsperCharmFactory.ModeDestroyEnchantment, bobBear), // not an enchantment — CR 608.2b
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -161,7 +162,7 @@ public class EsperCharmTests
             ModeIndex: EsperCharmFactory.ModeDrawTwo,
             X: null,
             Targets: Slots(EsperCharmFactory.ModeDrawTwo),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -186,7 +187,7 @@ public class EsperCharmTests
             ModeIndex: EsperCharmFactory.ModeDrawTwo,
             X: null,
             Targets: Slots(EsperCharmFactory.ModeDrawTwo),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -216,7 +217,7 @@ public class EsperCharmTests
             ModeIndex: EsperCharmFactory.ModeTargetDiscardTwo,
             X: null,
             Targets: Slots(EsperCharmFactory.ModeTargetDiscardTwo, _bob),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -240,7 +241,7 @@ public class EsperCharmTests
             ModeIndex: EsperCharmFactory.ModeTargetDiscardTwo,
             X: null,
             Targets: Slots(EsperCharmFactory.ModeTargetDiscardTwo, _bob),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -263,7 +264,7 @@ public class EsperCharmTests
             ModeIndex: EsperCharmFactory.ModeDrawTwo,
             X: null,
             Targets: Slots(EsperCharmFactory.ModeDrawTwo),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

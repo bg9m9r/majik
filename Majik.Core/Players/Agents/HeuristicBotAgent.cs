@@ -1085,29 +1085,20 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine.ToList());
 
-    /// <summary>No subject: restricted mana is left out (CR 106.4), so the pick
-    /// never names a source the payment refuses.</summary>
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-    {
-        var sources = TryPickManaSources(ctx.Self, cost, Majik.Core.Mana.ManaSpendContext.None) ?? new List<ICard>();
-        return Task.FromResult(new ManaPayment(sources));
-    }
-
     /// <summary>
     /// CR 106.4 / 601.2g — pick sources under the spend the payment uses: the
-    /// spell being cast, or the ability whose cost this is (a subject with no
-    /// stack entry). Delighted Halfling's coloured mana pays only a legendary
-    /// spell, so it is not picked for any other (#3673).
+    /// spell being cast, or the ability whose cost this is. Delighted
+    /// Halfling's coloured mana pays only a legendary spell, so it is not
+    /// picked for any other (#3673). No pick: the engine's proposal; an answer
+    /// that cannot pay is withdrawn (<see cref="Majik.Core.Payments.PaymentRequest.OrBackOut"/>).
     /// </summary>
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
     {
-        // #4249 — the spend the engine pays with; derived when not stated.
-        var spend = subject.Spend ?? (subject.StackEntryId is null
-            ? Majik.Core.Mana.ManaSpendContext.ForAbilityCost(subject.Source)
-            : Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(subject.Source, ctx.Self));
-        var sources = TryPickManaSources(ctx.Self, cost, spend) ?? new List<ICard>();
-        return Task.FromResult(subject.OrBackOut(new ManaPayment(sources)));
+        var sources = TryPickManaSources(ctx.Self, request.Mana, request.Cost.Spend);
+        return Task.FromResult(request.OrBackOut(sources is { Count: > 0 }
+            ? request.AnswerFrom(sources)
+            : Majik.Core.Payments.PaymentAnswer.Proposed));
     }
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackersAll, CancellationToken ct = default)
