@@ -34,7 +34,7 @@ public class IllegalAnswersAreRefusedTests
     {
         var spoiled = 0;
         var kinds = new HashSet<string>(StringComparer.Ordinal);
-        for (var seed = 1; seed <= 10; seed++)
+        for (var seed = 1; seed <= 14; seed++)
         {
             var (alice, bob) = await PlayAsync(deckA, deckB, seed);
             spoiled += alice.Spoiled.Values.Sum() + bob.Spoiled.Values.Sum();
