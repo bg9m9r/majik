@@ -19,7 +19,8 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// an issue. The gate fails on a signature that is NOT listed (a new bug). A
 /// listed signature that no longer occurs is stale, and fails, only when its
 /// item is closed; otherwise it warns, because which seeded games reach an open
-/// defect moves with bot play. The rule is the same locally and in CI (#5060);
+/// defect moves with bot play. The rule is the same locally and in CI (#5060),
+/// but for an item that cannot be read: CI fails, a local run warns;
 /// main pushes list such entries on one rolling item (#4199,
 /// <see cref="GateAllowListPolicy"/>). It holds for
 /// <see cref="NoChangeAllowList"/> too.</para>
@@ -250,7 +251,7 @@ public class FullGameGateTests
             unlisted.Select(u => $"signature {u}").Concat(newNoChange.Select(n => $"nochange {n}"))
                 // #4587 — unlisted differences between the two layer systems in the shadowed games.
                 .Concat(FullGameGateRunner.LayerShadowProblems(allGames)),
-            gone, GitHubIssueState.IsOpen);
+            gone, GitHubIssueState.Shared.IsOpen, GitHubIssueState.InCi, GitHubIssueState.Shared.ProblemWith);
         _out.WriteLine($"GATE allow-list failures={verdict.Failures.Count} warnings={verdict.Warnings.Count}");
         foreach (var w in verdict.Warnings) _out.WriteLine($"GATE warning {w}");
         GateAllowListPolicy.WriteGone(gone, Environment.GetEnvironmentVariable(GateAllowListPolicy.GoneFileVariable));
@@ -260,6 +261,7 @@ public class FullGameGateTests
 
         verdict.Failures.Should().BeEmpty(
             "NEW (a signature or no-change card not on its allow-list) is a new engine bug; STALE (a listed one that no " +
-            "longer occurs and whose item is closed) is not a new fault: remove the entry (#4199)");
+            "longer occurs and whose item is closed) is not a new fault: remove the entry (#4199); UNREADABLE (CI could not " +
+            "read a listed item from GitHub) is not a new fault either: re-run the job");
     }
 }

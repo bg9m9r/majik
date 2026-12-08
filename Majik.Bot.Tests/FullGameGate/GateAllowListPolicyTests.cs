@@ -1,3 +1,4 @@
+using System.Net;
 using FluentAssertions;
 using Xunit;
 
@@ -68,6 +69,105 @@ public sealed class GateAllowListPolicyTests
 
         verdict.Failures.Should().ContainSingle().Which.Should().Contain("Wild Nacatl");
         verdict.Warnings.Should().ContainSingle().Which.Should().Contain("Spell Snare");
+    }
+
+    [Fact]
+    public void AnUnreadableItem_FailsInCi_AndSaysWhy_ButAnEntryWithNoItemStillWarns()
+    {
+        var legitimateNoOp = new GoneEntry("nochange", "NoChange|Cast|Pyroclasm", null);
+        var verdict = GateAllowListPolicy.Judge([], [legitimateNoOp, GoneNoChange], Unknown,
+            unreadableFails: true, whyUnread: _ => "HTTP 502 Bad Gateway");
+
+        verdict.Failures.Should().ContainSingle().Which.Should()
+            .StartWith("UNREADABLE ").And.Contain("#3899").And.Contain("HTTP 502").And.Contain("not a new fault");
+        verdict.Warnings.Should().ContainSingle().Which.Should().Contain("Pyroclasm");
+    }
+
+    /// <summary>GitHub, answering from a script: no test here uses the network.</summary>
+    private sealed class FakeGitHub(Func<string, int, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        public List<string> Asked { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Asked.Add(request.RequestUri!.PathAndQuery);
+            return Task.FromResult(answer(request.RequestUri.PathAndQuery, Asked.Count));
+        }
+    }
+
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
+
+    private static GitHubIssueState Reader(FakeGitHub github) => new(github, "owner/repo", token: null, attempts: 3, wait: _ => { });
+
+    [Fact]
+    public void AnItem_IsAskedForOnce()
+    {
+        var github = new FakeGitHub((_, _) => Json("{\"state\":\"closed\"}"));
+        var states = Reader(github);
+
+        states.IsOpen(7).Should().BeFalse();
+        states.IsOpen(7).Should().BeFalse();
+
+        github.Asked.Should().Equal("/repos/owner/repo/issues/7");
+    }
+
+    [Fact]
+    public void ATransientFailure_IsRetried()
+    {
+        var github = new FakeGitHub((_, call) => call switch
+        {
+            1 => new HttpResponseMessage(HttpStatusCode.BadGateway),
+            2 => throw new HttpRequestException("connection reset"),
+            _ => Json("{\"state\":\"open\"}"),
+        });
+
+        Reader(github).IsOpen(7).Should().BeTrue();
+        github.Asked.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void ALastingFailure_IsUnknownWithItsReason_AndNothingMoreIsAsked()
+    {
+        var github = new FakeGitHub((_, _) => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        var states = Reader(github);
+
+        states.IsOpen(7).Should().BeNull();
+        states.IsOpen(8).Should().BeNull();
+
+        states.ProblemWith(8).Should().Contain("503");
+        github.Asked.Should().HaveCount(3, "GitHub is unreachable: the second item is not tried");
+    }
+
+    [Fact]
+    public void AMissingItem_IsNotRetried_AndDoesNotStopTheOthers()
+    {
+        var github = new FakeGitHub((path, _) => path.EndsWith("/7", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : Json("{\"state\":\"open\"}"));
+        var states = Reader(github);
+
+        states.IsOpen(7).Should().BeNull();
+        states.IsOpen(8).Should().BeTrue();
+
+        states.ProblemWith(7).Should().Contain("404");
+        github.Asked.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void TheOpenListing_AnswersForTheItemsOnIt_AndOnlyTheOthersAreAskedFor()
+    {
+        var firstPage = "[" + string.Join(",", Enumerable.Range(1, 100).Select(n => $"{{\"number\":{n}}}")) + "]";
+        var github = new FakeGitHub((path, _) => path.EndsWith("&page=1", StringComparison.Ordinal) ? Json(firstPage)
+            : path.EndsWith("&page=2", StringComparison.Ordinal) ? Json("[{\"number\":101}]")
+            : Json("{\"state\":\"closed\"}"));
+        var states = Reader(github);
+
+        states.ReadOpenItems();
+
+        states.IsOpen(1).Should().BeTrue();
+        states.IsOpen(101).Should().BeTrue();
+        states.IsOpen(200).Should().BeFalse();
+        github.Asked.Should().HaveCount(3, "two pages, then the one item not listed");
     }
 
     [Fact]
