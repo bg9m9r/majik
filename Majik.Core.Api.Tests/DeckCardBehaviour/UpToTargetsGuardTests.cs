@@ -44,7 +44,6 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         ["Brago, King Eternal"] = "Majik-Gaming-LLC/majik#4797",
         ["Pyrokinesis"] = "Majik-Gaming-LLC/majik#4797",
         ["Conjurer's Bauble"] = "Majik-Gaming-LLC/majik#4353",
-        ["Life from the Loam"] = "Majik-Gaming-LLC/majik#4353",
         ["Phelia, Exuberant Shepherd"] = "Majik-Gaming-LLC/majik#4353",
         ["Subtlety"] = "Majik-Gaming-LLC/majik#4353",
         ["Sword of Hearth and Home"] = "Majik-Gaming-LLC/majik#4353",

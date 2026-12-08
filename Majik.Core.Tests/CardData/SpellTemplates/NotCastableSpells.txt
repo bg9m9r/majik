@@ -55,7 +55,6 @@ Armed and Armored
 Army of the Damned
 Arrow Volley Trap
 Artillery Blast
-Artistic Refusal
 Ashling's Command
 Ashnod's Intervention
 Asinine Antics
@@ -1223,14 +1222,12 @@ Uncovered Clues
 Under the Skin
 Undying Evil
 Undying Flames
-Unexpected Assistance
 Unexpected Fangs
 Unexpected Results
 Unforge
 United Battlefront
 Unleash Fury
 Unlucky Drop
-Unmake the Graves
 Unmarked Grave
 Unmoored Ego
 Unnerving Grasp

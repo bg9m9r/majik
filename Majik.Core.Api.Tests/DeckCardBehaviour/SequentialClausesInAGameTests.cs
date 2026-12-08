@@ -3,6 +3,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards;
+using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -97,9 +98,12 @@ public sealed class SequentialClausesInAGameTests
     {
         var t = LiveTable.Create(new Seat(Battlefield: lands.Split(','), Graveyard: [name]), new Seat());
         var card = t.In(t.Alice, ZoneType.Graveyard, name);
+        var asked = false;
 
-        await t.RunAsync(FlashbackOnce(t, card, () => { }), maxTurns: 1);
+        await t.RunAsync(FlashbackOnce(t, card, () => asked = true), maxTurns: 1);
 
+        asked.Should().BeTrue("the main phase was reached");
+        t.Problems.Should().BeEmpty();
         card.Zone.Should().Be(ZoneType.Graveyard, "two lands cannot pay a three-mana flashback cost");
     }
 
@@ -110,7 +114,8 @@ public sealed class SequentialClausesInAGameTests
         var done = false;
         return p =>
         {
-            if (done || !p.ExpectedKinds.Contains(nameof(CastSpellCommand))) return null;
+            if (done || !t.AliceTurn || t.Facade.CurrentPhase != StepStateType.PreCombatMain
+                || !p.ExpectedKinds.Contains(nameof(CastSpellCommand))) return null;
             done = true;
             before();
             var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId);

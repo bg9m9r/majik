@@ -185,16 +185,15 @@ public class DroppedRunCoverageTests(ITestOutputHelper output)
 
     /// <summary>
     /// #4887 — in a real game a convoke or strive spell whose text no template
-    /// reads in full is not cast: with a dropped run (Nissa's Expedition,
-    /// Unmake the Graves: "up to two"), with a second sentence dropped
-    /// (Unexpected Assistance: "then discard a card"), and with no template at
-    /// all, where the wrapper bound a spell that did nothing (Twinflame,
-    /// Aerial Formation). Gather Courage, read in full, is cast.
+    /// reads in full is not cast: with a dropped run (Nissa's Expedition), and
+    /// with no template at all, where the wrapper bound a spell that did
+    /// nothing (Twinflame, Aerial Formation). Gather Courage, read in full, is
+    /// cast, and so is Unexpected Assistance since "then discard a card" is
+    /// read (#3936).
     /// </summary>
     [Theory]
     [InlineData("Nissa's Expedition", "GGGGG", false)]
-    [InlineData("Unmake the Graves", "BBBBB", false)]
-    [InlineData("Unexpected Assistance", "UUUUU", false)]
+    [InlineData("Unexpected Assistance", "UUUUU", true)]
     [InlineData("Twinflame", "RR", false)]
     [InlineData("Aerial Formation", "U", false)]
     [InlineData("Gather Courage", "G", true)]
