@@ -1359,7 +1359,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 }
                 else
                 {
-                    incomingDamage -= atk.GetEffectivePower();
+                    incomingDamage -= atk.CombatDamagePower();
                 }
                 lethalIncoming = incomingDamage >= ctx.Self.LifeTotal;
                 continue;
