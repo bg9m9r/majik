@@ -17,12 +17,11 @@ public static class LegalAttacks
         ctx.AttackDeclaration is { } request && request.Check(plan) is not null ? request.Repair(plan) : plan;
 
     /// <summary>
-    /// The opponent an attack is weighed against while the bot has no strategy
-    /// for a table (#4784): the first still in the game. It is a choice of the
-    /// bot's, not the combat's defender: each attacker is declared against one
-    /// of its own legal defenders (CR 802.3), which <see cref="Ensure"/> holds
-    /// the declaration to.
+    /// The opponent a one-defender attack search is run against: the biggest
+    /// threat still in the game (<see cref="OpponentThreat"/>), which with two
+    /// players is the other one. A table of more declares per defender
+    /// (<see cref="TableAttacks"/>).
     /// </summary>
     public static Player? Focus(GameContext ctx, Player self) =>
-        ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self) && !p.HasLost);
+        OpponentThreat.Top(ctx, self) is { HasLost: false } opponent ? opponent : null;
 }

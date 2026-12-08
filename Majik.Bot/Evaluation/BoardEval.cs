@@ -3,6 +3,7 @@ using Majik.Bot.Strategies;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Bot.Evaluation;
@@ -37,7 +38,7 @@ public static class BoardEval
         var oppThreats = SumPower(opp);
         var manaSources = CountLands(self);
         var handSize = self.Zones.Hand.Count;
-        var tempo = ctx.ActivePlayer == opp ? CountUntappedLands(self) : 0;
+        var tempo = !ReferenceEquals(ctx.ActivePlayer, self) ? CountUntappedLands(self) : 0;
         var keyCard = HasKeyCardInPlay(self) ? 1 : 0;
         var lethalProx = LethalProximityBonus(opp.LifeTotal);
         // Card-advantage differential: being up cards on the opponent is the
@@ -137,7 +138,7 @@ public static class BoardEval
     }
 
     private static Player FindOpponent(GameContext ctx, Player self)
-        => ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self))
+        => OpponentThreat.Top(ctx, self)
            ?? throw new InvalidOperationException("BoardEval: no opponent found in ctx.AllPlayers");
 
     private static int SumPower(Player p)

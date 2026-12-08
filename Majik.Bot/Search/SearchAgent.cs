@@ -691,7 +691,7 @@ public sealed class SearchAgent : IPlayerAgent
         // The opponent the moves attack; each declaration is brought to its
         // attacker's legal defenders by LegalAttacks.Ensure (CR 802.3).
         var defender = LegalAttacks.Focus(ctx, ctx.Self)
-                       ?? ctx.AllPlayers[0];
+                       ?? ctx.Self;
 
         var totalEligible = usable.Count;
         var n = usable.Count;

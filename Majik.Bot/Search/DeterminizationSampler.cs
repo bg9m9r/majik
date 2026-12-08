@@ -91,8 +91,8 @@ internal static class DeterminizationSampler
             ?? throw new ArgumentException(
                 $"No player with Id {searchedSeatId} in the supplied players.",
                 nameof(searchedSeatId));
-        var opp = players.FirstOrDefault(p => p.Id != searchedSeatId);
-        if (opp == null) return; // solo seat — nothing hidden to resample.
+        var opponents = players.Where(p => p.Id != searchedSeatId).ToList();
+        if (opponents.Count == 0) return; // solo seat — nothing hidden to resample.
 
         var build = factory ?? DefaultFactory.Value;
 
@@ -100,7 +100,11 @@ internal static class DeterminizationSampler
         // reshuffle, so the whole operation is a pure function of worldSeed.
         var rng = new GameRandom(worldSeed);
 
-        ResampleOpponentHidden(opp, opponentDecklist, observedPublic, build, buildCard, rng);
+        // The search plays two seats (#4784), so this is the one opponent.
+        foreach (var opp in opponents)
+        {
+            ResampleOpponentHidden(opp, opponentDecklist, observedPublic, build, buildCard, rng);
+        }
         ReshuffleSelfLibrary(self, rng);
     }
 

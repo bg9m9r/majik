@@ -15,7 +15,7 @@ in card behaviour (structural step 9, umbrella
 | Raw mutators and printed reads (`BannedSymbols.txt`; `MJKB01` to `MJKB03`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Blocking on a task, `async void` (`MJKB06`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | The move event's `Card` where the destination is asked about (`MJKB07`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
-| One player taken from several (`MJKB08`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
+| One player taken from several (`MJKB08`) | `Majik.Core`, `Majik.Core.Api`, `Majik.Bot` (not `Frozen/`, listed as funnels) | `BannedApi.props`, `BannedApi.PlayerPick.props` |
 | Non-static lambdas in card behaviour (`MJKB09`) | the `Majik.Core.CardData` namespaces | `BannedApi.props` |
 | A card factory named by engine code (`MJKB10`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Paying a cost outside `Payment` (`CountedBans.Payment.txt`; `MJKB05`) | `Majik.Core`, `Majik.Core.Api`, `Majik.Bot` | `BannedApi.props`, `BannedApi.Payment.props` |

@@ -49,6 +49,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         // API renames (behavior-preserving); FB1CharacterizationTests pins its
         // decisions and fails loudly on any behavioral drift. When FB1 is
         // consistently stomped, cut FB2 alongside it — old rungs stay.
+        // #4784 — the search plays two seats (design 5.4): at a table of more,
+        // a bot asked to search plays the heuristic, and says so.
+        if (config.Strategy == "mcts" && self.Game?.Players.Count is { } seats and > 2)
+        {
+            StrategyRefusal = $"The search strategy is not offered in a game of {seats} players: "
+                + "this seat plays the heuristic strategy.";
+            config = config with { Strategy = "heuristic" };
+            ReportRefusal(config.DecisionSink, StrategyRefusal);
+        }
         _strategy = config.Strategy switch
         {
             "heuristic"  => new HeuristicStrategy(config),
@@ -56,6 +65,24 @@ public sealed class BotPlayerAgent : IPlayerAgent
             "frozen-fb1" => new Majik.Bot.Frozen.FB1.HeuristicStrategy(config),
             _ => throw new ArgumentException($"Unknown strategy: {config.Strategy}", nameof(config)),
         };
+    }
+
+    /// <summary>Why this seat does not play the strategy it was asked for;
+    /// null when it does. For the caller to show.</summary>
+    public string? StrategyRefusal { get; }
+
+    private static void ReportRefusal(Diagnostics.IBotDecisionSink? sink, string refusal)
+    {
+        try
+        {
+            sink?.Record(new Diagnostics.BotDecision(
+                DecisionType: "Strategy",
+                Chosen: "heuristic",
+                ChosenScore: 0,
+                Alternatives: [],
+                Context: new Dictionary<string, string> { ["refusal"] = refusal }));
+        }
+        catch { /* observer fault must not abort engine */ }
     }
 
     /// <summary>
@@ -550,6 +577,10 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // Gifts Ungiven's): the shared policy picks against them.
             if (Majik.Core.Players.Agents.PickForAnotherPlayer.TryChoose(req, out var againstThem))
                 return againstThem;
+
+            // #4784 — a choice of player at a table: the policy shared by both bots.
+            if (OpponentThreat.TryChoosePlayers(ctx, req, out var playerAnswer))
+                return playerAnswer;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the

@@ -53,8 +53,9 @@ public static class TargetPolicy
         }
 
         // Score every candidate so we can both rank-pick and emit alternatives.
+        var threat = Threat(ctx, self);
         var scored = request.LegalCandidates
-            .Select(c => (candidate: c, score: Score(c, self, effect)))
+            .Select(c => (candidate: c, score: Score(c, self, effect, threat)))
             .OrderByDescending(s => s.score)
             .ToList();
 
@@ -96,18 +97,19 @@ public static class TargetPolicy
         var effect = TargetEffect.Of(copy.Card, request, copy.Slot, copy.SlotCount);
         if (effect.Polarity == TargetPolarity.Unknown) return Array.Empty<object>();
 
+        var threat = Threat(ctx, self);
         bool Offered(object o) => request.LegalCandidates.Any(c => ReferenceEquals(c, o));
         double Worth(object o)
         {
             if (!Offered(o)) return 0;
-            var score = Score(o, self, effect);
+            var score = Score(o, self, effect, threat);
             // Damage of an unknown amount: no creature is known to be a better
             // target than the opponent's face (it may survive, X may be lethal).
             return effect.UnreadDamage && o is Player && score > 0 ? double.MaxValue : score;
         }
 
         var scored = request.LegalCandidates
-            .Select(c => (candidate: c, score: Score(c, self, effect)))
+            .Select(c => (candidate: c, score: Score(c, self, effect, threat)))
             .OrderByDescending(s => s.score)
             .ToList();
         var picks = copy.CurrentTargets.ToList();
@@ -187,7 +189,11 @@ public static class TargetPolicy
         GameContext ctx, Player self, TargetRequest request)
     {
         var label = request.Description?.ToLowerInvariant() ?? string.Empty;
-        var opponent = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self));
+        // The biggest threat first: the player named, then whose permanent.
+        var opponents = OpponentThreat.Rank(ctx, self).Select(r => r.Opponent).ToList();
+        object? Opponent() => opponents.Cast<object>()
+            .Where(p => request.LegalCandidates.Count == 0 || request.LegalCandidates.Contains(p))
+            .FirstOrDefault() ?? OpponentThreat.Top(ctx, self);
 
         var picked = new List<object>();
         for (var i = 0; i < request.MinTargets; i++)
@@ -195,14 +201,14 @@ public static class TargetPolicy
             object? choice = label switch
             {
                 _ when label.Contains("player") || label.Contains("any target")
-                    => opponent,
+                    => Opponent(),
                 _ when label.Contains("creature")
-                    => opponent?.Zones.Battlefield.GetCards().OfType<Creature>()
-                        .OrderByDescending(c => c.Power * 10 + c.Toughness)
+                    => opponents.SelectMany(o => o.Zones.Battlefield.GetCards().OfType<Creature>()
+                            .OrderByDescending(c => c.Power * 10 + c.Toughness))
                         .FirstOrDefault(),
                 _ when label.Contains("permanent")
-                    => opponent?.Zones.Battlefield.GetCards()
-                        .OrderByDescending(ManaValue)
+                    => opponents.SelectMany(o => o.Zones.Battlefield.GetCards()
+                            .OrderByDescending(ManaValue))
                         .FirstOrDefault(),
                 _ when label.Contains("spell")
                     // #4299 / CR 701.5b: not an uncounterable spell while a counterable opposing one is there.
@@ -213,7 +219,7 @@ public static class TargetPolicy
                         ? ctx.Stack.GetAll().LastOrDefault(o => !ReferenceEquals(o.Controller, self)
                             && Majik.Core.Players.Agents.TargetPoolDefaults.IsCounterable(o)) ?? ctx.Stack.Top
                         : ctx.Stack.Top,
-                _ => opponent,
+                _ => Opponent(),
             };
             // #3667 — only a legal target (see TargetPoolDefaults).
             choice = Majik.Core.Players.Agents.TargetPoolDefaults.WithinPool(choice, request, picked, self);
@@ -230,7 +236,37 @@ public static class TargetPolicy
         _ => c.GetType().Name,
     };
 
-    private static double Score(object candidate, Player self, TargetEffect effect)
+    /// <summary>Each opponent's share of the biggest threat at a table of three
+    /// or more (<see cref="OpponentThreat.Weights"/>); null with two players,
+    /// where there is nothing to weigh.</summary>
+    private static IReadOnlyDictionary<Player, double>? Threat(GameContext ctx, Player self) =>
+        OpponentThreat.IsTable(ctx) ? OpponentThreat.Weights(ctx, self) : null;
+
+    /// <summary>What the candidate is worth, weighted at a table by the threat
+    /// its player is: among equals the biggest threat's is taken. A player who
+    /// has left is never taken (CR 800.4a).</summary>
+    private static double Score(
+        object candidate, Player self, TargetEffect effect, IReadOnlyDictionary<Player, double>? threat)
+    {
+        var score = Worth(candidate, self, effect);
+        if (threat is null || ControllerOf(candidate) is not { } controller || ReferenceEquals(controller, self))
+            return score;
+        if (controller.HasLost) return -1000;
+        if (score <= 0 || !threat.TryGetValue(controller, out var weight)) return score;
+        // A player is chosen by threat alone; an object keeps its own worth first.
+        return candidate is Player ? score + weight : score * (1 + weight) / 2;
+    }
+
+    private static Player? ControllerOf(object candidate) =>
+        (candidate is StackEntry entry ? entry.Object : candidate) switch
+        {
+            Player p => p,
+            ICard c => c.Controller ?? c.Owner,
+            IStackObject o => o.Controller,
+            _ => null,
+        };
+
+    private static double Worth(object candidate, Player self, TargetEffect effect)
     {
         if (effect.Polarity != TargetPolarity.Unknown)
             return ScoreForEffect(candidate, self, effect);
@@ -250,13 +286,7 @@ public static class TargetPolicy
     private static double ScoreForEffect(object candidate, Player self, TargetEffect effect)
     {
         var target = candidate is StackEntry entry ? entry.Object : candidate;
-        var controller = target switch
-        {
-            Player p => p,
-            ICard c => c.Controller ?? c.Owner,
-            IStackObject o => o.Controller,
-            _ => null,
-        };
+        var controller = ControllerOf(target);
         var harmful = effect.Polarity == TargetPolarity.Harmful;
         if (ReferenceEquals(controller, self) == harmful) return -100;
 

@@ -16,7 +16,9 @@ public static class BotSeat
     /// <summary>
     /// The configuration of a bot seat playing <paramref name="deck"/>.
     /// <paramref name="strategy"/> is a <see cref="BotConfig.Strategy"/> name
-    /// ("heuristic", "mcts").
+    /// ("heuristic", "mcts"). "mcts" is for two seats: at a table of more the
+    /// seat plays "heuristic" and <see cref="BotPlayerAgent.StrategyRefusal"/>
+    /// says so.
     /// </summary>
     public static BotConfig ConfigFor(string deck, int seed, string strategy = DefaultStrategy) =>
         new(deck, RandomSeed: seed, Strategy: strategy);

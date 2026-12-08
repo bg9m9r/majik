@@ -756,9 +756,10 @@ public sealed class EngineSimulator : ISearchSimulator
             p => new SearchAgent(p),
             cardRepo: SharedCardData.Repo);
 
-        var opp = sandbox.State.Players.FirstOrDefault(p => p.Id != root.SearchedSeatId)
-            ?? throw new InvalidOperationException("No opponent seat in cloned players.");
-
-        return opp.Zones.Hand.GetCards().Select(c => c.Name).ToList();
+        // The search plays two seats only (#4784): every card the other holds.
+        return sandbox.State.Players.Where(p => p.Id != root.SearchedSeatId)
+            .SelectMany(p => p.Zones.Hand.GetCards())
+            .Select(c => c.Name)
+            .ToList();
     }
 }
