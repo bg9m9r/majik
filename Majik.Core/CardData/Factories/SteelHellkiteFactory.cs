@@ -169,8 +169,6 @@ public static class SteelHellkiteFactory
         // controller was dealt combat damage by this creature this turn.
         // Activate only once each turn (CR 602.5b). Destroy: CR 701.7.
         // ----------------------------------------------------------------
-        var used = ctx?.FlagForThisTurn(card) ?? new TurnFlag();
-
         var sweepEffect = new Effect(
             $"{CardName}: destroy each nonland permanent with mv = X whose controller took combat damage from this creature this turn",
             ctx =>
@@ -197,14 +195,9 @@ public static class SteelHellkiteFactory
             controller: owner,
             costs: new ICost[] { new ManaCostCost("{X}") },
             effects: new IEffect[] { sweepEffect },
-            rebindSafe: true,
-            canActivateCheck: () => !used.IsSet));
-
-        // The limit counts activations, so it is spent while the ability is
-        // still on the stack.
-        ctx?.Services.EventBus.Subscribe<AbilityActivatedEvent>(e =>
+            rebindSafe: true)
         {
-            if (e.Ability is ActivatedAbility a && a.Effects.Contains(sweepEffect) && ReferenceEquals(a.Source, card)) used.Set();
+            OnceEachTurn = true,
         });
 
         return card;

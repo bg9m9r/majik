@@ -129,38 +129,4 @@ public class BlazingRootwallaFactoryTests
     // -----------------------------------------------------------------------
     // "Activate only once each turn" (CR 602.5e)
     // -----------------------------------------------------------------------
-
-    [Fact]
-    public void BlazingRootwalla_OnceEachTurn_GateClosesAfterActivation()
-    {
-        var svc = _game.Services.Effects;
-        var card = (Creature)_game.Game.CreateCard(_alice, "Blazing Rootwalla");
-
-        var pump = card.Abilities.OfType<ActivatedAbility>().Single();
-        pump.CanActivateNow().Should().BeTrue(
-            "first activation of the turn is permitted");
-
-        foreach (var effect in pump.Effects) effect.Execute();
-
-        pump.CanActivateNow().Should().BeFalse(
-            "CR 602.5e — \"Activate only once each turn\": the gate closes after the first activation");
-    }
-
-    [Fact]
-    public void BlazingRootwalla_OnceEachTurn_GateReopensOnTurnStart()
-    {
-        var svc = _game.Services.Effects;
-        var bus = _game.Services.EventBus;
-        var card = (Creature)_game.Game.CreateCard(_alice, "Blazing Rootwalla");
-
-        var pump = card.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var effect in pump.Effects) effect.Execute();
-        pump.CanActivateNow().Should().BeFalse("gate closed this turn");
-
-        // CR 500.1 — a new turn resets the once-per-turn lock.
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-
-        pump.CanActivateNow().Should().BeTrue(
-            "the lock resets at the start of each turn");
-    }
 }

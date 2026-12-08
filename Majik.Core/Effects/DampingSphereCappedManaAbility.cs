@@ -47,6 +47,7 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
     // #4023 — the wrapped ability's costs are its costs.
     public Majik.Core.Abilities.ManaAbilityCost? ExtraCost => _inner.ExtraCost;
     public bool HasAdditionalCost => _inner.HasAdditionalCost;
+    public bool IsUsedUpThisTurn => _inner.IsUsedUpThisTurn;
     public bool CostSacrificesOrDiscards => _inner.CostSacrificesOrDiscards;
     public bool CostSacrificesOnlyItsSource => _inner.CostSacrificesOnlyItsSource;
 

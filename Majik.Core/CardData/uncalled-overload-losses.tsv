@@ -51,7 +51,6 @@ Hammer of Nazahn	effect:AttachedBoostEffect | effect:GrantAbilityEffect
 Harbinger of the Seas	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
 Heartfire Hero	handler:TurnStartedEvent
 Heliod, Sun-Crowned	effect:Layer4TypeStripEffect
-Hired Claw	handler:TurnStartedEvent
 Hostile Investigator	handler:TurnStartedEvent
 Imperious Perfect	effect:LordStaticEffect
 Innkeeper's Talent	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
@@ -94,7 +93,6 @@ Pinnacle Monk	ability:TriggeredAbility
 Puresteel Paladin	handler:CardMovedEvent
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:CantBeBlockedExceptByEffect
-Quirion Ranger	handler:TurnStartedEvent
 Rancor	effect:AttachedBoostEffect
 Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent
@@ -138,20 +136,16 @@ Tameshi, Reality Architect	handler:TurnStartedEvent
 Tarrian's Soulcleaver	effect:AttachedBoostEffect
 Tezzeret's Touch	effect:AuraAnimateArtifactEffect | effect:AuraSetBasePTEffect
 Thing in the Ice // Awoken Horror	ability:TriggeredAbility | ability:keyword defender
-Three Tree Mascot	handler:TurnStartedEvent
 Topiary Stomper	effect:CombatRestrictionEffectx2
 Torpor Orb	handler:CardMovedEvent
 Underworld Breach	handler:CardMovedEventx2
-Usher of the Fallen	handler:AbilityActivatedEvent | handler:AttackersDeclaredEvent | handler:TurnStartedEvent
 Valley Floodcaller	handler:CardMovedEvent
 Vengevine	handler:TurnStartedEvent
 Voice of the Blessed	effect:VoiceOfTheBlessedFlyingVigilanceEffect | effect:VoiceOfTheBlessedIndestructibleEffect
-Wall of Roots	handler:TurnStartedEvent
 Warden of the Inner Sky	effect:WardenOfTheInnerSkyFlyingVigilanceEffect
 Warleader's Call	effect:ControllerCreatureAnthemEffect
 Wedding Announcement // Wedding Festivity	handler:CreatureAttacksEvent | handler:TurnStartedEvent
 Wildfire Wickerfolk	effect:DeliriumGrantEffectx2 | handler:CardMovedEvent
 Winter Orb	handler:CardMovedEvent
-Wirewood Symbiote	handler:TurnStartedEvent
 Witchbane Orb	handler:CardMovedEvent
 Witchstalker Frenzy	handler:CreatureAttacksEvent | handler:TurnStartedEvent

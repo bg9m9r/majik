@@ -34,14 +34,21 @@ public partial class Card : ICard
     /// written.</summary>
     internal ChoiceSlots ChoicesToWrite => CurrentObject.Choices ??= new ChoiceSlots();
 
-    /// <summary>CR 602.5b — this object's ability printed as
+    /// <summary>CR 602.5b — how often this object's ability printed as
     /// <paramref name="ability"/> was activated on turn
     /// <paramref name="turn"/>.</summary>
-    internal bool WasActivatedOnTurn(string ability, int turn) =>
-        _object?.Activations is { } on && on.TryGetValue(ability, out var last) && last == turn;
+    internal int TimesActivatedOnTurn(string ability, int turn) =>
+        _object?.Activations is { } on && on.TryGetValue(ability, out var last) && last.Turn == turn ? last.Times : 0;
 
     internal void NoteActivatedOnTurn(string ability, int turn) =>
-        (CurrentObject.Activations ??= new())[ability] = turn;
+        (CurrentObject.Activations ??= new())[ability] = (turn, TimesActivatedOnTurn(ability, turn) + 1);
+
+    /// <summary>CR 508.1k — this object was declared as an attacker on turn
+    /// <paramref name="turn"/>. One put onto the battlefield attacking never
+    /// attacked (CR 508.4), and a new object has not (CR 400.7).</summary>
+    internal bool AttackedOnTurn(int turn) => _object?.AttackedOnTurn == turn;
+
+    internal void NoteAttackedOnTurn(int turn) => CurrentObject.AttackedOnTurn = turn;
 
     /// <summary>CR 122.1 — this card is in exile with a void counter on it
     /// (Dauthi Voidwalker).</summary>

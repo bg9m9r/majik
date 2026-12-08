@@ -717,7 +717,6 @@ QuantumRiddlerFactory
 QuestingBeastFactory
 QuietusSpikeFactory
 QuirionBeastcallerFactory
-QuirionRangerFactory
 RabanastreRoyalCityFactory
 RaffineSchemingSeerFactory
 RaffinesTowerFactory
@@ -1005,7 +1004,6 @@ ThornwoodFallsFactory
 ThoughtKnotSeerFactory
 ThrabenInspectorFactory
 ThragtuskFactory
-ThreeTreeMascotFactory
 ThundertrapTrainerFactory
 TidebinderMageFactory
 TidehollowScullerFactory
@@ -1054,7 +1052,6 @@ UroTitanFactory
 UrzaLordHighArtificerFactory
 UrzasBaubleFactory
 UrzasSagaFactory
-UsherOfTheFallenFactory
 UtopiaSprawlFactory
 ValakutStoneforgeFactory
 ValakutTheMoltenPinnacleFactory
@@ -1098,7 +1095,6 @@ WalkingBallistaFactory
 WallOfBlossomsFactory
 WallOfFrostFactory
 WallOfOmensFactory
-WallOfRootsFactory
 WanderingFumaroleFactory
 WardenOfTheInnerSkyFactory
 WarleadersCallFactory
@@ -1119,7 +1115,6 @@ WildwoodMentorFactory
 WindScarredCragFactory
 WindurstFederationCenterFactory
 WinterOrbFactory
-WirewoodSymbioteFactory
 WishclawTalismanFactory
 WistfulnessFactory
 WitchBlessedMeadowFactory

@@ -3,7 +3,6 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
-using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 
@@ -47,16 +46,8 @@ namespace Majik.Core.CardData.Factories;
 ///   speed (CR 602.5a default — no sorcery rider printed). The effect expires
 ///   at end of turn via <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
 ///   (CR 514.2).
-/// - <b>"Activate only once each turn" (CR 602.5b)</b> — a flag in the
-///   ability's <c>canActivateCheck</c> gate, set as the ability is activated and
-///   cleared as each turn starts and when the card changes zones (CR 400.7).
-///   Folded into the activation gate rather than a cost because the cost here is
-///   plain mana.
-///
-/// ## Entry points
-/// - <see cref="Create(CardBuildContext)"/> — what a game builds.
-/// - <see cref="Create(Player)"/> — the same ability with no game to start a new
-///   turn or to see the activation: the flag is set when the pump resolves.
+/// - <b>"Activate only once each turn" (CR 602.5b)</b> —
+///   <see cref="ActivatedAbility.OnceEachTurn"/>.
 /// </summary>
 [CardName("Blazing Rootwalla")]
 public static class BlazingRootwallaFactory
@@ -67,17 +58,7 @@ public static class BlazingRootwallaFactory
     public const int PowerBoost = 2;
     public const int ToughnessBoost = 0;
 
-    /// <summary>Blazing Rootwalla as a game builds it.</summary>
-    public static Creature Create(CardBuildContext ctx)
-    {
-        ArgumentNullException.ThrowIfNull(ctx);
-        return Build(ctx.Owner, ctx);
-    }
-
-    /// <summary>The printed shape and the pump, with no game to watch the turns.</summary>
-    public static Creature Create(Player owner) => Build(owner, ctx: null);
-
-    private static Creature Build(Player owner, CardBuildContext? ctx)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -91,33 +72,21 @@ public static class BlazingRootwallaFactory
         // end of turn." Plain self-pump activated ability (not a mana ability —
         // produces no mana; uses the stack). On resolution a
         // PumpUntilEndOfTurnEffect(+2, 0) is registered against
-        // card.ActiveEffects, and the once-per-turn lock is flipped. null
-        // ActiveEffects (shape-only path) = silent no-op (same posture as
-        // WallOfFireFactory).
-        // CR 602.5b — "Activate only once each turn."
-        var used = ctx?.FlagForThisTurn(card) ?? new TurnFlag();
-
+        // card.ActiveEffects. null ActiveEffects (shape-only path) = silent
+        // no-op (same posture as WallOfFireFactory).
         var pumpEffect = new Effect(
             $"{CardName}: +{PowerBoost}/+{ToughnessBoost} until end of turn ({{R}})",
-            () =>
-            {
-                card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PowerBoost, ToughnessBoost));
-                used.Set();
-            });
+            () => card.ActiveEffects?.Register(
+                new PumpUntilEndOfTurnEffect(card, PowerBoost, ToughnessBoost)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,
             controller: owner,
             costs: new ICost[] { new ManaCostCost(PumpCost) },
-            effects: new IEffect[] { pumpEffect },
-            canActivateCheck: () => !used.IsSet));
-
-        // The limit counts activations, not resolutions: it is spent while the
-        // ability is still on the stack.
-        ctx?.Services.EventBus.Subscribe<AbilityActivatedEvent>(e =>
+            effects: new IEffect[] { pumpEffect })
         {
-            if (e.Ability is ActivatedAbility a && a.Effects.Contains(pumpEffect)) used.Set();
+            // CR 602.5b — "Activate only once each turn."
+            OnceEachTurn = true,
         });
 
         return card;

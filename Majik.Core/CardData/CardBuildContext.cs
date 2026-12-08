@@ -87,10 +87,10 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
     }
 
     /// <summary>
-    /// <see cref="FlagForThisTurn()"/> about the object itself ("activate only
-    /// once each turn", "the first time … each turn"): cleared too as
-    /// <paramref name="card"/> changes zones, where it becomes a new object
-    /// (CR 400.7).
+    /// <see cref="FlagForThisTurn()"/> about the object itself ("the first
+    /// time … each turn"): cleared too as <paramref name="card"/> changes
+    /// zones, where it becomes a new object (CR 400.7). Not for "activate only
+    /// once each turn": that is <see cref="Majik.Core.Abilities.ActivatedAbility.OnceEachTurn"/>.
     /// </summary>
     public TurnFlag FlagForThisTurn(Majik.Core.Cards.ICard card)
     {

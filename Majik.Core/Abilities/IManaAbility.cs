@@ -62,4 +62,8 @@ public interface IManaAbility : IAbility
     /// <summary>Whether activating it pays anything beyond tapping its source
     /// (declared or not).</summary>
     bool HasAdditionalCost => false;
+
+    /// <summary>CR 602.5b — "activate only once each turn", and it has been
+    /// this turn.</summary>
+    bool IsUsedUpThisTurn => false;
 }

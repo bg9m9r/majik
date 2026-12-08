@@ -283,8 +283,33 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public bool RebindSafe { get; init; }
 
     /// <summary>CR 602.5b — "Activate only once each turn": once for each
-    /// object that has the ability (CR 400.7).</summary>
+    /// object that has the ability (CR 400.7). The one mechanism for that
+    /// rider: card code keeps no per-turn lock of its own (guard:
+    /// OnceEachTurnLockGuardTests).</summary>
     public bool OnceEachTurn { get; init; }
+
+    /// <summary>How often a turn a <see cref="OnceEachTurn"/> ability may be
+    /// activated now, where an effect changes "once" ("can boast twice during
+    /// each of your turns rather than once"). Asked about the object that has
+    /// the ability, so it captures nothing. Null: once.</summary>
+    public Func<Cards.Card, int>? TimesEachTurn { get; init; }
+
+    /// <summary>CR 602.5b — the object that has the ability has used this
+    /// turn's activations of it.</summary>
+    internal bool IsUsedUpOnTurn(int turn) =>
+        OnceEachTurn && Source is Cards.Card card
+        && card.TimesActivatedOnTurn(UseKey, turn) >= (TimesEachTurn?.Invoke(card) ?? 1);
+
+    /// <summary>CR 602.5b — an activation on turn <paramref name="turn"/>.</summary>
+    internal void CountUseOnTurn(int turn)
+    {
+        if (OnceEachTurn && Source is Cards.Card card) card.NoteActivatedOnTurn(UseKey, turn);
+    }
+
+    // An ability an effect grants is made again whenever the grant changes, so
+    // it is told apart by where it comes from, not by its instance.
+    private string UseKey =>
+        GrantedFrom is { } granted ? $"{granted.FromCardId}:{granted.Text}" : Label ?? Id.ToString();
 
     /// <summary>
     /// CR 113.6 / 602.1 — the zone the ability is activated from when its text
@@ -467,6 +492,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             KeywordName = KeywordName,
             ActivatedFrom = ActivatedFrom,
             OnceEachTurn = OnceEachTurn,
+            TimesEachTurn = TimesEachTurn,
             AlsoActivatedFrom = AlsoActivatedFrom,
             WouldChangeSourceSomething = WouldChangeSourceSomething,
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,

@@ -63,12 +63,8 @@ namespace Majik.Core.CardData.Factories;
 ///     and the live driver both supply a GameContext), so the gate WORKS on the
 ///     production routed build — unlike the old build-time <c>opponentResolver</c>,
 ///     which was null on prod and made the ability permanently un-activatable.
-///   * <b>"only once each turn" (CR 602.5e)</b> — an <c>int[1]{0}</c> per-turn
-///     lock folded into the same context-aware gate, flipped to 1 by the
-///     resolve body and reset to 0 by a <see cref="TurnStartedEvent"/> handler
-///     (CR 500.1). Same lock shape as <see cref="WirewoodSymbioteFactory"/>,
-///     but folded into the activation gate rather than a cost because the cost
-///     here is plain mana.
+///   * <b>"only once each turn" (CR 602.5b)</b> —
+///     <see cref="ActivatedAbility.OnceEachTurn"/>.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Trigger-on-stack targeting</b>: the attack trigger's target opponent
@@ -98,8 +94,6 @@ public static class HiredClawFactory
     /// gate reads the opponent set off the live
     /// <see cref="Majik.Core.Game.GameContext"/> the engine threads into the
     /// activation check — neither depends on a build-time resolver any longer.
-    /// (The once-per-turn lock is only reset when an event bus is supplied;
-    /// see the multi-arg overload.)
     /// </summary>
     public static Creature Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null, replacements: null);
@@ -108,9 +102,8 @@ public static class HiredClawFactory
     /// Construct Hired Claw with optional runtime services.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">When supplied, a <see cref="TurnStartedEvent"/>
-    /// handler resets the once-per-turn activation lock (CR 500.1), and the
-    /// +1/+1 counter placement publishes <see cref="CounterAddedEvent"/>.</param>
+    /// <param name="eventBus">The +1/+1 counter placement publishes
+    /// <see cref="CounterAddedEvent"/> on it when no game is resolving.</param>
     /// <param name="triggers">TriggerManager the attack trigger registers with
     /// so it surfaces as pending. May be null — the trigger is still attached
     /// to the card shape.</param>
@@ -199,26 +192,15 @@ public static class HiredClawFactory
         IEventBus? eventBus,
         ReplacementBus? replacements)
     {
-        // CR 602.5e — "Activate only ... once each turn." Closure shared
-        // between the activation gate and the TurnStartedEvent reset handler.
-        var usedThisTurn = new int[] { 0 };
-
-        // CR 602.5c — "Activate only if an opponent lost life this turn, and
-        // only once each turn." Both riders fold into a single CONTEXT-AWARE
-        // gate evaluated against the live GameContext on every consult — the
-        // opponent set is read off ctx.Opponents (live on prod), not a captured
-        // build-time resolver.
-        bool CanActivate(Majik.Core.Game.GameContext ctx)
-        {
-            if (usedThisTurn[0] != 0) return false; // once-per-turn lock closed.
-            return ctx.Opponents.Any(o => o.LifeLostThisTurn > 0);
-        }
+        // CR 602.5b — "Activate only if an opponent lost life this turn": a
+        // context-aware gate, so the opponent set is read off the live game.
+        static bool CanActivate(Majik.Core.Game.GameContext ctx) =>
+            ctx.Opponents.Any(o => o.LifeLostThisTurn > 0);
 
         // CR 121.1 — "Put a +1/+1 counter on this creature." Routes through
         // CountersService.Add so replacements (Hardened Scales / Doubling
         // Season — CR 614) rewrite the count and the post-commit
-        // CounterAddedEvent publishes. The resolve body also flips the
-        // once-per-turn lock (CR 602.5e).
+        // CounterAddedEvent publishes.
         var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on this creature",
             rc =>
@@ -229,9 +211,6 @@ public static class HiredClawFactory
                     CounterAmount,
                     ResolvingGame.Replacements(rc, replacements),
                     ResolvingGame.EventBus(rc, eventBus));
-
-                // CR 602.5e — record this turn's single permitted activation.
-                usedThisTurn[0] = 1;
             });
 
         var counterAbility = new ActivatedAbility(
@@ -239,16 +218,11 @@ public static class HiredClawFactory
             controller: owner,
             costs: new ICost[] { new ManaCostCost("{1}{R}") },
             effects: new IEffect[] { counterEffect },
-            canActivateCheckCtx: CanActivate);
+            canActivateCheckCtx: CanActivate)
+        {
+            OnceEachTurn = true,
+        };
 
         card.AddAbility(counterAbility);
-
-        // CR 500.1 — reset the per-turn activation lock at the start of each
-        // turn. Without an event bus the lock stays set after the first
-        // activation (acceptable for shape / single-turn tests).
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<TurnStartedEvent>(_ => usedThisTurn[0] = 0);
-        }
     }
 }

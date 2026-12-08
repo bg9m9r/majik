@@ -227,47 +227,6 @@ public class WallOfRootsTests
             "after the first use this turn");
     }
 
-    [Fact]
-    public void WallOfRoots_OnNewTurn_ActivationGateResets()
-    {
-        // CR 500.1 — turn start. The bus-aware overload subscribes a
-        // TurnStartedEvent handler that resets the once-per-turn closure.
-        var bus = new EventBus();
-        var card = WallOfRootsFactory.Create(_alice, bus);
-        var mana = card.Abilities.OfType<ManaAbility>().Single();
-
-        mana.Activate();
-        mana.CanActivate().Should().BeFalse("first use is locked");
-
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-
-        mana.CanActivate().Should().BeTrue(
-            "the TurnStartedEvent reset handler re-opens the gate at the " +
-            "start of the next turn");
-    }
-
-    [Fact]
-    public void WallOfRoots_OnNewTurn_PreviouslyPlacedCountersPersist()
-    {
-        // Wall of Roots' printed wording does NOT cycle -0/-1 counters
-        // off in the cleanup step — they accumulate across turns.
-        var bus = new EventBus();
-        var card = WallOfRootsFactory.Create(_alice, bus);
-        var mana = card.Abilities.OfType<ManaAbility>().Single();
-
-        mana.Activate();
-        card.Counters.Count(CounterType.MinusZeroMinusOne).Should().Be(1);
-
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-
-        card.Counters.Count(CounterType.MinusZeroMinusOne).Should().Be(1,
-            "-0/-1 counters persist across turns (no cleanup-step removal)");
-
-        mana.Activate();
-        card.Counters.Count(CounterType.MinusZeroMinusOne).Should().Be(2,
-            "the second turn's activation stacks a second -0/-1 counter");
-    }
-
     // -----------------------------------------------------------------------
     // SBA — 5 -0/-1 counters → toughness 0 → IsDead (CR 704.5f)
     // -----------------------------------------------------------------------

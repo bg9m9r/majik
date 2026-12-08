@@ -230,35 +230,4 @@ public class HiredClawFactoryTests
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "CR 121.1 — resolution puts a +1/+1 counter on Hired Claw.");
     }
-
-    [Fact]
-    public void CounterAbility_OncePerTurn_LocksAfterResolution_UntilTurnReset()
-    {
-        var bus = new EventBus();
-        var card = HiredClawFactory.Create(
-            _alice,
-            eventBus: bus,
-            triggers: null,
-            replacements: null);
-        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
-
-        _bob.LoseLife(2);
-        var ctx = Ctx(_alice, _alice, _bob);
-
-        var ability = GetCounterAbility(card);
-        ability.CanActivateNow(ctx).Should().BeTrue("first activation this turn is allowed.");
-
-        // Resolve once — flips the once-per-turn lock (CR 602.5e).
-        foreach (var e in ability.Effects) e.Execute();
-
-        // Opponent still down life this turn, but the per-turn lock is closed.
-        ability.CanActivateNow(ctx).Should().BeFalse(
-            "CR 602.5e — 'only once each turn' closes after the first activation.");
-
-        // New turn resets the lock (CR 500.1). Bob must again have lost life.
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-        _bob.LoseLife(1);
-        ability.CanActivateNow(ctx).Should().BeTrue(
-            "after the turn boundary the once-per-turn lock reopens.");
-    }
 }
