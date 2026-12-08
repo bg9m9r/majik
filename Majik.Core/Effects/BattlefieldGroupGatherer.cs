@@ -1,5 +1,4 @@
 using Majik.Core.Cards;
-using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -99,14 +98,9 @@ public static class BattlefieldGroupGatherer
     /// permanent is listed with its owner. One that <paramref name="player"/>
     /// owns and another player controls is not among them (#5020: "a land you
     /// control" read from one player's own list). With no game registered, the
-    /// player's own list is all there is.
+    /// player's own list is all there is. One read of control for both:
+    /// <see cref="Majik.Core.Primitives.SacrificeChoice.Controlled"/>.
     /// </summary>
-    public static IEnumerable<ICard> ControlledBy(Player player)
-    {
-        ArgumentNullException.ThrowIfNull(player);
-        return GamePlayersRegistry.AllPlayers.Append(player)
-            .Distinct<Player>(ReferenceEqualityComparer.Instance)
-            .SelectMany(listed => listed.Zones.Battlefield.GetCards()
-                .Where(c => ReferenceEquals(c.Controller ?? c.Owner ?? listed, player)));
-    }
+    public static IEnumerable<ICard> ControlledBy(Player player) =>
+        Majik.Core.Primitives.SacrificeChoice.Controlled(player);
 }
