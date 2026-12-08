@@ -174,28 +174,9 @@ public static class ArenaOfGloryFactory
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: ManaCost.Parse("R"), Other: "Costs {R} from your mana pool; exerts it"), controller =>
             {
                 // The printed {R} is the declared mana, paid by the ability.
-                // CR 502.1 / CR 702.10 — Exert: "this land won't untap during
-                // your next untap step." One-shot per-permanent skip, keyed by
-                // a fresh token so repeat exerts stack cleanly; lifts on the
-                // controller's next Untap step when a bus is available
-                // (mirrors FrostLynxFactory's "next untap step" cleanup).
-                var skipToken = new object();
-                UntapStepRestrictions.MarkPermanentDoesNotUntap(skipToken, land);
-
-                if (eventBus != null)
-                {
-                    Action<StepStartedEvent>? cleanup = null;
-                    cleanup = ev =>
-                    {
-                        var sse = ev;
-                        if (sse.StepType != StepStateType.Untap) return;
-                        if (!ReferenceEquals(sse.Player, controller)) return;
-
-                        UntapStepRestrictions.RemoveAll(skipToken);
-                        if (cleanup != null) eventBus.Unsubscribe(cleanup);
-                    };
-                    eventBus.Subscribe(cleanup);
-                }
+                // CR 701.43a — "Exert this land": it won't untap during its
+                // controller's next untap step. The one exert (ExertAction).
+                Majik.Core.Keywords.ExertAction.Exert(land, controller, eventBus);
             }));
 
         // CR 702.10 — "If that mana is spent on a creature spell, it gains

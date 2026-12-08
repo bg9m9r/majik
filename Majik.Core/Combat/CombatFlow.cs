@@ -155,6 +155,12 @@ public sealed class CombatFlow
             }
         }
 
+        // CR 508.1g, 508.1j — the optional costs to attack ("You may exert this
+        // creature as it attacks", CR 701.43d) are chosen and paid as part of
+        // the declaration. Their linked "When you do" abilities trigger with
+        // the abilities that trigger on the declaration (CR 508.1m).
+        var whenYouDo = await PayOptionalAttackCostsAsync(attacker, attackerAgent, attackPlan, ctx, ct);
+
         CombatMembershipRegistryProvider.Current.BeginCombat(attacker, defender, players);
 
         // CR 508.1k / 506.5 — every declared attacker is an attacking creature
@@ -182,6 +188,13 @@ public sealed class CombatFlow
         {
             CombatMembershipRegistryProvider.Current.Clear();
             return;
+        }
+
+        // CR 508.1m, 603.3 — the linked abilities of the costs paid above wait
+        // with the "attacks" triggers for the step's priority.
+        if (whenYouDo.Count > 0 && Majik.Core.Abilities.TriggerManagerRegistry.Get() is { } pendingTriggers)
+        {
+            foreach (var linked in whenYouDo) pendingTriggers.EnqueuePending(linked);
         }
 
         // CR 508.4 — the declare-attackers step grants priority AFTER attackers
@@ -364,6 +377,42 @@ public sealed class CombatFlow
         // reported as such in the post-combat main phase (or a later combat).
         // A turn with its own end of combat step does it as that step ends.
         if (!TurnEndsCombat) membership.Clear();
+    }
+
+    /// <summary>
+    /// CR 508.1g, 508.1j — each declared attacker's optional costs to attack:
+    /// "You may exert this creature as it attacks" (CR 701.43d,
+    /// <see cref="Majik.Core.Keywords.ExertAsItAttacksAbility"/>). The
+    /// attacking player chooses, the cost is paid through
+    /// <see cref="Majik.Core.Keywords.ExertAction"/>, and the linked "When you
+    /// do" abilities of the costs paid are returned, to trigger with the
+    /// declaration's other abilities (CR 508.1m, 607.2h).
+    /// </summary>
+    private async Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> PayOptionalAttackCostsAsync(
+        Player attackingPlayer,
+        IPlayerAgent attackerAgent,
+        CombatPlan plan,
+        GameContext ctx,
+        CancellationToken ct)
+    {
+        List<Majik.Core.Abilities.ITriggeredAbility>? linked = null;
+        foreach (var decl in plan.Attackers)
+        {
+            var costs = decl.Attacker.EffectiveAbilities
+                .OfType<Majik.Core.Keywords.ExertAsItAttacksAbility>()
+                .Where(a => a.MayBePaid(ctx.TurnNumber))
+                .ToList();
+            foreach (var cost in costs)
+            {
+                var pays = await attackerAgent.ChooseOptionalAsync(
+                    $"Exert {decl.Attacker.Name} as it attacks? {cost.Description}",
+                    cost.Intent, decl.Attacker.Name, ct).ConfigureAwait(false);
+                if (!pays) continue;
+                if (!Majik.Core.Keywords.ExertAction.Exert(decl.Attacker, attackingPlayer, _bus)) continue;
+                if (cost.Paid(attackingPlayer, ctx.TurnNumber) is { } trigger) (linked ??= new()).Add(trigger);
+            }
+        }
+        return linked ?? (IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>)Array.Empty<Majik.Core.Abilities.ITriggeredAbility>();
     }
 
     /// <summary>

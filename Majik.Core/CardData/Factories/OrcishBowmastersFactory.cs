@@ -155,9 +155,9 @@ public static class OrcishBowmastersFactory
         // agent-set ChosenTargets if present, else the captured
         // pendingTarget fallback. 1 damage + Amass Orcs 1.
         // ----------------------------------------------------------------
-        IEffect BuildResolveEffect() => Effect.WithContext(
+        IEffect BuildResolveEffect() => new Effect(
             $"{CardName}: 1 damage to any target, then Amass Orcs 1",
-            rc =>
+            async rc =>
             {
                 // #4130 — the resolving trigger's own target, from its stack
                 // object (CR 608.2b), never a sibling trigger's: the enters
@@ -174,11 +174,11 @@ public static class OrcishBowmastersFactory
                 // player). Fx.DealDamageAny dispatches on type.
                 Fx.DealDamageAny(target, 1);
 
-                // CR 701.49 — Amass Orcs 1. Controller is Bowmasters'
+                // CR 701.47 — Amass Orcs 1. Controller is Bowmasters'
                 // CURRENT controller (read at resolve so a control
                 // change between trigger + resolve is honoured).
                 var controller = card.Controller ?? owner;
-                AmassAction.Apply(controller, count: 1, tribe: CardSubtype.Orc, ResolvingGame.Zones(rc, zones));
+                await AmassAction.AmassAsync(controller, CardSubtype.Orc, count: 1, rc.AgentFor(controller), rc.Ct).ConfigureAwait(false);
             });
 
         // ----------------------------------------------------------------

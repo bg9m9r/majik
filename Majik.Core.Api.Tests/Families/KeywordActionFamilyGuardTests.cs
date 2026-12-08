@@ -31,6 +31,13 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
         [(F.Explore, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell explores",
         [(F.Connive, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell connives",
         [(F.Connive, P.ThreeSeats)] = "the permanent connives; no player is named",
+        // #4927.
+        [(F.Amass, P.ThreeSeats)] = "a family line's amass is \"you\"; no other player is named",
+        [(F.Adapt, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell adapts (CR 701.46a names \"this permanent\")",
+        [(F.Adapt, P.ThreeSeats)] = "the permanent adapts; no player is named",
+        [(F.Populate, P.ThreeSeats)] = "a family line's populate is \"you\"; no other player is named",
+        [(F.Exert, P.Replacement)] = "an exertion moves no object and puts no counter: no replacement effect in the engine applies to it",
+        [(F.Exert, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell exerts",
     };
 
     private static List<(string Test, ProvesKeywordActionAttribute Proof)> Proofs() =>
@@ -78,6 +85,14 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("When this land enters, surveil 1.", "family:surveil(you;1;this enters)")]
     [InlineData("When this creature enters or dies, mill three cards.", "family:mill(you;3;this enters or dies)")]
     [InlineData("When this creature enters, it explores.", "family:explore(it;1;this enters)")]
+    [InlineData("Amass Zombies 3.", "family:amass(you;3 Zombies)")]
+    [InlineData("When this creature enters, amass Orcs 2.", "family:amass(you;2 Orcs;this enters)")]
+    [InlineData("When this creature dies, amass Zombies 1.", "family:amass(you;1 Zombies;this dies)")]
+    [InlineData("{2}{U}: Adapt 2.", "family:adapt(it;2;cost {2}{U})")]
+    [InlineData("Populate.", "family:populate(you;1)")]
+    [InlineData("{2}{G}{W}: Populate.", "family:populate(you;1;cost {2}{G}{W})")]
+    [InlineData("{1}{G}{W}, {T}: Populate.", "family:populate(you;1;cost {1}{G}{W} + {T})")]
+    [InlineData("You may exert this creature as it attacks.", "family:exert(you;1;as it attacks)")]
     public void TheReader_TakesAWholeLine(string line, string citation) =>
         F.Read(line)!.Citation.Should().Be(citation).And.NotContain(",");
 
@@ -92,7 +107,14 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Whenever this creature enters, scry 1.")]
     [InlineData("When another creature enters, scry 1.")]
     [InlineData("When this creature enters, it explores, then it explores again.")]
-    [InlineData("Adapt 1.")]
+    [InlineData("Adapt 1.")] // CR 701.46a: adapt is a permanent's ability; a bare instruction names no permanent
+    [InlineData("{2}{U}: Adapt 6.")] // more than the proof covers
+    [InlineData("{T}, Sacrifice a creature: Populate.")]
+    [InlineData("Amass Orcs X.")]
+    [InlineData("Amass Zombies 2, then draw a card.")]
+    [InlineData("When Gothmog enters, amass Orcs 1.")]
+    [InlineData("At the beginning of your upkeep, populate.")]
+    [InlineData("You may exert this creature as it attacks. When you do, it gets +2/+2 until end of turn.")]
     [InlineData("Choose one —")]
     public void TheReader_LeavesAnythingElse(string line) => F.Read(line).Should().BeNull();
 
@@ -102,7 +124,7 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     {
         var pool = EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue).ToList();
         var defined = CardRecords.CardsWithADefinition().Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
-        var claimed = KeywordActionLinesInAGameTests.All.ToLookup(l => l.Action.Family.ScryfallKeyword);
+        var claimed = KeywordActionLinesInAGameTests.All.Concat(ArmyTokenAndExertLinesInAGameTests.All).ToLookup(l => l.Action.Family.ScryfallKeyword);
         var rows = F.All.Select(f => (f.ScryfallKeyword, State: f.Proved ? "proved" : "no proof yet"))
             .Concat(F.NotImplemented.Keys.Select(k => (k, "not implemented")))
             .Concat(F.NoSharedAction.Keys.Select(k => (k, "no shared action")));

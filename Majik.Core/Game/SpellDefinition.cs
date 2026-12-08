@@ -90,6 +90,11 @@ public sealed record SpellDefinition(
     public static SpellDefinition Vanilla(
         Func<ChosenSpellParams, IReadOnlyList<IEffect>> effectFactory) =>
         new(Array.Empty<string>(), false, Array.Empty<TargetRequest>(), effectFactory);
+
+    /// <summary>A spell with no modes, X or targets whose effects are the
+    /// same whatever was chosen in the cast: the effects are objects that read
+    /// the resolving spell (<see cref="ResolutionContext"/>), not closures.</summary>
+    public static SpellDefinition Of(params IEffect[] effects) => Vanilla(_ => effects);
 }
 
 /// <summary>

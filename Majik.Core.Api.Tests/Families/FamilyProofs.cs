@@ -11,6 +11,7 @@ public static class FamilyProofs
     /// <summary>Every family claim.</summary>
     public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
         KeywordActionLinesInAGameTests.Claims()
+            .Concat(ArmyTokenAndExertLinesInAGameTests.Claims())
             .Concat(PredefinedTokenLinesInAGameTests.Claims().Select(l => ((l.Card, l.Line), l.Citation)));
 
     /// <summary>Cards all of whose rules text is claimed by families: line 0
