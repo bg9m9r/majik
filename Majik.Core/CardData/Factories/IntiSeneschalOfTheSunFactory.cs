@@ -150,7 +150,7 @@ public static class IntiSeneschalOfTheSunFactory
         IEventBus? eventBus,
         TriggerManager? triggers,
         ContinuousEffectsService? effects,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver = null,
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver = null,
         Func<bool>? mayDiscard = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -176,14 +176,14 @@ public static class IntiSeneschalOfTheSunFactory
         Creature card,
         Player owner,
         ContinuousEffectsService? effects,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver,
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver,
         Func<bool>? mayDiscard,
         TriggerManager? triggers)
     {
         // Capture the combat from the triggering event so the resolve body
         // can read the declared attackers (CR 603.2 — a triggered ability is
         // associated with the specific event that triggered it).
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -221,11 +221,11 @@ public static class IntiSeneschalOfTheSunFactory
 
     private static async ValueTask ResolveAttackTriggerAsync(
         ResolutionContext rc,
-        Majik.Core.Combat.Combat? combat,
+        Majik.Core.Combat.CombatState? combat,
         Creature card,
         Player owner,
         ContinuousEffectsService? effects,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver,
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver,
         Func<bool>? mayDiscard)
     {
         if (combat == null) return;
@@ -287,30 +287,29 @@ public static class IntiSeneschalOfTheSunFactory
 
     /// <summary>CR 115.1 / 506.4 — "target attacking creature": a creature
     /// still attacking in this combat.</summary>
-    private static TargetRequest AttackingCreatureRequest(Majik.Core.Combat.Combat combat) => new(
+    private static TargetRequest AttackingCreatureRequest(Majik.Core.Combat.CombatState combat) => new(
         Description: "Put a +1/+1 counter on target attacking creature",
         MinTargets: 1,
         MaxTargets: 1,
         LegalCandidates: Array.Empty<object>(),
         Intent: BotIntent.Buff,
-        CandidateGatherer: _ => combat.Attackers
-            .Select(a => a?.Creature)
+        CandidateGatherer: _ => combat.AttackingCreatures()
             .OfType<Creature>()
             .Where(c => c.Zone == ZoneType.Battlefield)
             .Cast<object>()
             .ToList());
 
-    private static Creature? DefaultAttackTarget(Majik.Core.Combat.Combat combat, Player controller)
+    private static Creature? DefaultAttackTarget(Majik.Core.Combat.CombatState combat, Player controller)
     {
         // v1 fallback "target attacking creature" — first declared attacker
         // the controller controls (same closure-injection posture as
         // Soaring Thought-Thief's mill target).
-        foreach (var atk in combat.Attackers)
+        foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is now Permanent-typed (animated
             // manlands may attack); this v1 fallback targets a real attacking
             // CREATURE card, so an animated land attacker is skipped here.
-            if (atk?.Creature is not Creature creature) continue;
+            if (atk is not Creature creature) continue;
             if (ReferenceEquals(creature.Controller, controller)) return creature;
         }
         return null;

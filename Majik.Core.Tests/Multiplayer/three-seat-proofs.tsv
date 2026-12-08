@@ -2,7 +2,7 @@ card	line	wording	proved by	text
 Abhorrent Oculus	3	each opponent	ThreeSeatEachOpponentTests.AbhorrentOculus_ManifestsDreadAtEachOpponentsUpkeep	At the beginning of each opponent's upkeep, manifest dread.
 Aboleth Spawn	3	an opponent	-	Probing Telepathy — Whenever a creature entering under an opponent's control causes a triggered ability of that creature to trigger, you may copy that ability. You may choose new targets for the copy.
 Abraded Bluffs	2	target opponent	ThreeSeatOpponentTests.AbradedBluffs_DamagesTheTargetedOpponent	When this land enters, it deals 1 damage to target opponent.
-Adeline, Resplendent Cathar	3	each opponent	-	Whenever you attack, for each opponent, create a 1/1 white Human creature token that's tapped and attacking that player or a planeswalker they control.
+Adeline, Resplendent Cathar	3	each opponent	ThreeSeatEachOpponentTests.Adeline_WhenYouAttack_MakesAHumanAttackingEachOpponent	Whenever you attack, for each opponent, create a 1/1 white Human creature token that's tapped and attacking that player or a planeswalker they control.
 Ajani, Nacatl Pariah // Ajani, Nacatl Avenger	5	each opponent	ThreeSeatEachOpponentTests.AjaniNacatlAvenger_EachOpponentKeepsOneOfEachTypeAndSacrificesTheRest	−4: Each opponent chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest.
 All Is Dust	1	each player	-	Each player sacrifices all permanents they control that are one or more colors.
 Alms of the Vein	1	target opponent	-	Target opponent loses 3 life and you gain 3 life.
@@ -243,7 +243,7 @@ Skullcap Snail	1	target opponent	-	When this creature enters, target opponent ex
 Slagstorm	3	each player	-	• Slagstorm deals 3 damage to each player.
 Smallpox	1	each player	-	Each player loses 1 life, discards a card, sacrifices a creature of their choice, then sacrifices a land of their choice.
 Soaring Thought-Thief	3	an opponent	-	As long as an opponent has eight or more cards in their graveyard, Rogues you control get +1/+0.
-Soaring Thought-Thief	4	each opponent	-	Whenever one or more Rogues you control attack, each opponent mills two cards.
+Soaring Thought-Thief	4	each opponent	ThreeSeatEachOpponentTests.SoaringThoughtThief_WhenRoguesAttack_EachOpponentMillsTwo	Whenever one or more Rogues you control attack, each opponent mills two cards.
 Solitary Sanctuary	1	an opponent	-	When this enchantment enters, tap target creature an opponent controls and put a stun counter on it.
 Solitary Sanctuary	2	an opponent	-	Whenever you tap an untapped creature an opponent controls, put a +1/+1 counter on target creature you control.
 Sorcerous Spyglass	1	an opponent	-	As this artifact enters, look at an opponent's hand, then choose any card name.

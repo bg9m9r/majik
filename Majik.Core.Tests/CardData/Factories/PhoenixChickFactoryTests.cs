@@ -17,7 +17,6 @@ using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using CombatAbilities = Majik.Core.Combat.CombatAbilities;
-using MtgCombat = Majik.Core.Combat.Combat;
 using Attacker = Majik.Core.Combat.Attacker;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -45,7 +44,7 @@ public class PhoenixChickFactoryTests
         var c = new Creature(name, "{1}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         c.ActiveEffects = new ContinuousEffectsService();
         return c;
     }
@@ -121,17 +120,17 @@ public class PhoenixChickFactoryTests
     [Fact]
     public void AttackTrigger_Fires_WhenYouAttackWithThreeCreatures()
     {
-        var chick = PhoenixChickFactory.Create(_alice);
-        chick.SetZone(ZoneType.Graveyard);
+        var chick = PhoenixChickFactory.Create(_game.Alice);
+        _game.Place(_game.Alice, chick, ZoneType.Graveyard);
         var trigger = GetAttackTrigger(chick);
 
         // Three of Alice's creatures attack. The Chick is in the graveyard
         // and is NOT among the attackers — the trigger keys on the controller
         // attacking with 3+ creatures, not on the Chick attacking.
-        var combat = new MtgCombat(_alice, _bob);
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally One"), _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally Two"), _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally Three"), _bob));
+        var combat = LiveAttack.Begin(_game.Alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Bob, Vanilla(_game.Alice, "Ally One"));
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Bob, Vanilla(_game.Alice, "Ally Two"));
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Bob, Vanilla(_game.Alice, "Ally Three"));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeTrue(
             "three or more attacking creatures you control satisfies the trigger");
@@ -140,13 +139,13 @@ public class PhoenixChickFactoryTests
     [Fact]
     public void AttackTrigger_DoesNotFire_WithOnlyTwoAttackers()
     {
-        var chick = PhoenixChickFactory.Create(_alice);
-        chick.SetZone(ZoneType.Graveyard);
+        var chick = PhoenixChickFactory.Create(_game.Alice);
+        _game.Place(_game.Alice, chick, ZoneType.Graveyard);
         var trigger = GetAttackTrigger(chick);
 
-        var combat = new MtgCombat(_alice, _bob);
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally One"), _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally Two"), _bob));
+        var combat = LiveAttack.Begin(_game.Alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Bob, Vanilla(_game.Alice, "Ally One"));
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Bob, Vanilla(_game.Alice, "Ally Two"));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "the trigger needs three or more attacking creatures");
@@ -155,15 +154,15 @@ public class PhoenixChickFactoryTests
     [Fact]
     public void AttackTrigger_DoesNotFire_OnOpponentAttack()
     {
-        var chick = PhoenixChickFactory.Create(_alice);
-        chick.SetZone(ZoneType.Graveyard);
+        var chick = PhoenixChickFactory.Create(_game.Alice);
+        _game.Place(_game.Alice, chick, ZoneType.Graveyard);
         var trigger = GetAttackTrigger(chick);
 
         // Bob attacks with three creatures; this is not "you attack".
-        var combat = new MtgCombat(_bob, _alice);
-        combat.AddAttacker(new Attacker(Vanilla(_bob, "Goblin A"), _alice));
-        combat.AddAttacker(new Attacker(Vanilla(_bob, "Goblin B"), _alice));
-        combat.AddAttacker(new Attacker(Vanilla(_bob, "Goblin C"), _alice));
+        var combat = LiveAttack.Begin(_game.Bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Alice, Vanilla(_game.Bob, "Goblin A"));
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Alice, Vanilla(_game.Bob, "Goblin B"));
+        LiveAttack.Declare(combat.AttackingPlayer, _game.Alice, Vanilla(_game.Bob, "Goblin C"));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "CR 109.5 — 'you attack' keys on the Chick's controller being the attacking player");
@@ -188,7 +187,6 @@ public class PhoenixChickFactoryTests
         var bob = _game.Bob;
 
         var eventBus = new EventBus();
-        var combat = new CombatManager(eventBus);
 
         var chick = PhoenixChickFactory.Create(alice, triggers: null);
 
@@ -200,15 +198,8 @@ public class PhoenixChickFactoryTests
         var attacker = new Creature("Ally One", "{1}", 2, 2);
         attacker.SetOwner(alice);
         attacker.SetController(alice);
-        attacker.SetZone(ZoneType.Battlefield);
-        attacker.ClearSummoningSickness();
-        alice.Zones.Battlefield.AddCard(attacker);
+        _game.Place(alice, attacker);
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(attacker, targetPlayer: bob),
-        });
         LiveAttack.Declare(alice, bob, attacker);
 
         var trigger = GetAttackTrigger(chick);

@@ -122,12 +122,12 @@ public static class AnimPakalThousandthMoonFactory
     /// the combat's declared attackers is a creature that is NOT a Gnome. Pure
     /// helper exposed for tests; mirrors the gate baked into the live trigger.
     /// </summary>
-    public static bool AttackIncludesNonGnomeCreature(Combat.Combat combat)
+    public static bool AttackIncludesNonGnomeCreature(CombatState combat)
     {
         ArgumentNullException.ThrowIfNull(combat);
-        return combat.Attackers.Any(a =>
-            a.Creature.HasType(CardType.Creature) &&
-            !a.Creature.HasSubtype(CardSubtype.Gnome));
+        return combat.AttackingCreatures().Any(a =>
+            a.HasType(CardType.Creature) &&
+            !a.HasSubtype(CardSubtype.Gnome));
     }
 
     // -----------------------------------------------------------------------

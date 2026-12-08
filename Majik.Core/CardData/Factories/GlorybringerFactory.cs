@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <see cref="Create(Player)"/> — the dispatcher path. With no chooser the
 ///   exert choice goes to the controller's agent; with no agent it declines.
-/// - <see cref="Create(Player, IEventBus?, TriggerManager?, Func{bool}?, Func{Combat, IReadOnlyList{Creature}}?)"/>
+/// - <see cref="Create(Player, IEventBus?, TriggerManager?, Func{bool}?, Func{CombatState, IReadOnlyList{Creature}}?)"/>
 ///   — supplies runtime services (untap-skip cleanup bus, trigger manager,
 ///   the exert chooser, and the opponent-creature target pool resolver).
 ///
@@ -127,7 +127,7 @@ public static class GlorybringerFactory
         IEventBus? eventBus,
         TriggerManager? triggers,
         Func<bool>? mayExert = null,
-        Func<Majik.Core.Combat.Combat, IReadOnlyList<Creature>>? opponentCreaturesResolver = null)
+        Func<Majik.Core.Combat.CombatState, IReadOnlyList<Creature>>? opponentCreaturesResolver = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -156,13 +156,13 @@ public static class GlorybringerFactory
         Player owner,
         IEventBus? eventBus,
         Func<bool>? mayExert,
-        Func<Majik.Core.Combat.Combat, IReadOnlyList<Creature>>? opponentCreaturesResolver,
+        Func<Majik.Core.Combat.CombatState, IReadOnlyList<Creature>>? opponentCreaturesResolver,
         TriggerManager? triggers)
     {
         // Capture the combat from the triggering event so the resolve body can
         // read the declared attackers (CR 603.2 — a triggered ability is
         // associated with the event that triggered it).
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -171,7 +171,7 @@ public static class GlorybringerFactory
             // declared attackers.
             var controller = card.Controller ?? owner;
             if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
-            if (!e.Combat.Attackers.Any(a => ReferenceEquals(a?.Creature, card))) return false;
+            if (!e.Combat.AttackingCreatures().Any(a => ReferenceEquals(a, card))) return false;
             capturedCombat = e.Combat;
             return true;
         });
@@ -200,12 +200,12 @@ public static class GlorybringerFactory
 
     private static async ValueTask ResolveExertAsync(
         ResolutionContext rc,
-        Majik.Core.Combat.Combat? combat,
+        Majik.Core.Combat.CombatState? combat,
         Creature card,
         Player owner,
         IEventBus? eventBus,
         Func<bool>? mayExert,
-        Func<Majik.Core.Combat.Combat, IReadOnlyList<Creature>>? opponentCreaturesResolver)
+        Func<Majik.Core.Combat.CombatState, IReadOnlyList<Creature>>? opponentCreaturesResolver)
     {
         if (combat == null) return;
         var controller = card.Controller ?? owner;

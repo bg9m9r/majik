@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -24,21 +25,21 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class UsherOfTheFallenFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Creature Usher(IEventBus? bus = null)
     {
         var u = UsherOfTheFallenFactory.Create(_alice, bus, zones: null);
-        u.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(u);
+        u.Owner!.Game!.Place(u.Owner!, u, ZoneType.Battlefield);
         return u;
     }
 
-    private Core.Combat.Combat DeclareAttack(Creature attacker)
+    private Majik.Core.Combat.CombatState DeclareAttack(Creature attacker)
     {
-        var combat = new Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Attacker(attacker, targetPlayer: _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, attacker);
         return combat;
     }
 
@@ -134,8 +135,7 @@ public class UsherOfTheFallenFactoryTests
         var boast = BoastOf(u);
 
         var birgi = BirgiGodOfStorytellingFactory.Create(_alice);
-        birgi.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(birgi);
+        birgi.Owner!.Game!.Place(birgi.Owner!, birgi, ZoneType.Battlefield);
 
         bus.Publish(new AttackersDeclaredEvent(DeclareAttack(u)));
         boast.CanActivateNow().Should().BeTrue();

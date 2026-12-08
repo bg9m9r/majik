@@ -15,6 +15,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -107,15 +108,14 @@ public class FerventChampionFactoryTests : IDisposable
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
+        var attacking = new System.Collections.Generic.List<Creature>();
         var effects = new ContinuousEffectsService();
 
         var champ = FerventChampionFactory.Create(
             _alice,
             eventBus: eventBus,
             triggers: triggers,
-            attackingCreaturesSource: () => combat.CurrentCombat?.Attackers
-                .Select(a => a.Creature).OfType<Creature>().ToList() ?? new List<Creature>());
+            attackingCreaturesSource: () => attacking);
         champ.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(champ);
         champ.SetZone(ZoneType.Battlefield);
@@ -131,12 +131,8 @@ public class FerventChampionFactoryTests : IDisposable
         allyKnight.SetZone(ZoneType.Battlefield);
         allyKnight.ClearSummoningSickness();
 
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(champ, targetPlayer: _bob),
-            new AttackerDeclaration(allyKnight, targetPlayer: _bob),
-        });
+        // The declared attackers, as the injected source reports them.
+        attacking.AddRange(new[] { champ, allyKnight });
 
         // The trigger is targeted — choose the ally Knight.
         var attackTrigger = champ.Abilities.OfType<TriggeredAbility>().Single();

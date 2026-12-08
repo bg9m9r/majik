@@ -186,10 +186,10 @@ public static class HiredClawFactory
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
         // CR 700.2 — "one or more Lizards" satisfies on a count of ≥ 1.
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (atk?.Creature == null) continue;
-            if (atk.Creature.HasSubtype(CardSubtype.Lizard)) return true;
+            if (atk == null) continue;
+            if (atk.HasSubtype(CardSubtype.Lizard)) return true;
         }
         return false;
     }
