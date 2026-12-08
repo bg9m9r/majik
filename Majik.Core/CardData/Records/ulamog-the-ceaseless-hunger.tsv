@@ -2,5 +2,5 @@ card	line	proved by	text
 Ulamog, the Ceaseless Hunger	hash	359c390a42609fc7	
 Ulamog, the Ceaseless Hunger	0	-	{10} Legendary Creature — Eldrazi 10/10
 Ulamog, the Ceaseless Hunger	1	-	When you cast this spell, exile two target permanents.
-Ulamog, the Ceaseless Hunger	2	-	Indestructible
+Ulamog, the Ceaseless Hunger	2	family:indestructible(this)	Indestructible
 Ulamog, the Ceaseless Hunger	3	-	Whenever Ulamog attacks, defending player exiles the top twenty cards of their library.

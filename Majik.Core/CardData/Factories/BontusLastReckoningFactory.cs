@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -113,7 +114,7 @@ public static class BontusLastReckoningFactory
     {
         // Snapshot every battlefield up front — MoveToGraveyard mutates the
         // source zone in place.
-        foreach (var pl in allPlayers)
+        foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
         {
             if (pl == null) continue;
             var creatures = pl.Zones.Battlefield.GetCards()

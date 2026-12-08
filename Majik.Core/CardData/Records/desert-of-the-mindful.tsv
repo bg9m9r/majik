@@ -1,6 +1,6 @@
 card	line	proved by	text
 Desert of the Mindful	hash	d00579df6d97c69e	
-Desert of the Mindful	0	-	(no mana cost) Land — Desert
+Desert of the Mindful	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Desert
 Desert of the Mindful	1	family:enters-tapped(this)	This land enters tapped.
 Desert of the Mindful	2	family:tap-for-mana(U)	{T}: Add {U}.
-Desert of the Mindful	3	-	Cycling {1}{U}
+Desert of the Mindful	3	family:cycling({1}{U})	Cycling {1}{U}

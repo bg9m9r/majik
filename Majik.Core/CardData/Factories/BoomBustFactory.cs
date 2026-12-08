@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -176,7 +177,7 @@ public static class BoomBustFactory
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     if (pl == null) continue;
                     var lands = pl.Zones.Battlefield.GetCards()

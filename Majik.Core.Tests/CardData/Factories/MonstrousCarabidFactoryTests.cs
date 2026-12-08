@@ -19,8 +19,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// Covers:
 /// - Identity ({4}{B} Creature — Insect 4/1).
-/// - Cycling activated ability shape ({2} mana + DiscardSelfCost).
-/// - Cycling end-to-end: pays {2}, discards self, draws one card,
+/// - Cycling activated ability shape ({B/R} mana + DiscardSelfCost).
+/// - Cycling end-to-end: pays {B/R}, discards self, draws one card,
 ///   publishes <see cref="CardCycledEvent"/> on the bus.
 /// - Cycling cost gate: DiscardSelfCost CanPay is hand-only.
 /// - <see cref="NamedCardFactory"/> dispatch.
@@ -53,7 +53,7 @@ public class MonstrousCarabidFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void MonstrousCarabid_HasCyclingActivatedAbility_With2GenericAndDiscardSelf()
+    public void MonstrousCarabid_HasCyclingActivatedAbility_WithItsHybridCostAndDiscardSelf()
     {
         var card = MonstrousCarabidFactory.Create(_alice);
         var cycling = card.Abilities.OfType<ActivatedAbility>().Single();
@@ -62,15 +62,16 @@ public class MonstrousCarabidFactoryTests
         cycling.Costs.OfType<DiscardSelfCost>().Should().ContainSingle();
 
         var mana = cycling.Costs.OfType<ManaCostCost>().Single().Cost;
-        mana.Generic.Should().Be(2, "cycling {2} charges two generic");
+        mana.Should().Be(ManaCost.Parse("{B/R}"), "the printed cycling cost is {B/R}");
+        mana.Generic.Should().Be(0);
     }
 
     // -----------------------------------------------------------------------
-    // Cycling end-to-end — pays {2}, discards, draws, publishes event
+    // Cycling end-to-end — pays {B/R}, discards, draws, publishes event
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void MonstrousCarabid_Cycling_EndToEnd_PaysGenericPublishesCardCycledEvent()
+    public void MonstrousCarabid_Cycling_EndToEnd_PaysItsHybridCostPublishesCardCycledEvent()
     {
         var topCard = new Instant("Dark Ritual", "{B}");
         topCard.SetOwner(_alice);
@@ -84,7 +85,7 @@ public class MonstrousCarabidFactoryTests
         var carabid = MonstrousCarabidFactory.Create(_alice, eventBus: bus);
         _alice.Zones.Hand.AddCard(carabid);
         carabid.SetZone(ZoneType.Hand);
-        _alice.AddManaToPool(ManaCost.Parse("2"));
+        _alice.AddManaToPool(ManaCost.Parse("R"));
 
         var cycling = carabid.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var cost in cycling.Costs)

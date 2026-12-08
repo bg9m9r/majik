@@ -114,6 +114,7 @@ public sealed class MutableFieldTripwireTests
             "Counters",                 // COPIED (deep-copied per type)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
+            "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)
             "Host",                     // COPIED (re-linked in RelinkReferences pass; AttachedTo reads it)
             "_asItEnded",               // COPIED (re-linked in RelinkReferences pass: the links of an object that left)
             "AttachmentList",           // COPIED (rebuilt in RelinkReferences pass)

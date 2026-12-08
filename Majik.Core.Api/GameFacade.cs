@@ -70,14 +70,6 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     public static Action<Exception, string>? OnEngineDiagnostic { get; set; }
 
-    /// <summary>
-    /// Raised for every contained fault, in addition to
-    /// <see cref="OnEngineDiagnostic"/> (which a host replaces). Lets test
-    /// harnesses observe contained faults regardless of the host's sink;
-    /// production code should use <see cref="OnEngineDiagnostic"/>.
-    /// </summary>
-    public static event Action<Exception, string>? ContainedFaultReported;
-
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>> ReportedFaults = new();
 
     /// <summary>
@@ -96,18 +88,22 @@ public sealed partial class GameFacade : IDisposable
         ReportContainedFault(ex, context);
     }
 
-    // The engine's own contained-fault channel (Majik.Core) reaches the same
-    // sink and observers as the facade's. A static constructor, so it is
+    // The engine's contained-fault channel (Majik.Core) is the facade's too,
+    // and its reports reach the host's sink. A static constructor, so it is
     // wired before the first facade exists.
     static GameFacade()
     {
-        Majik.Core.Game.EngineDiagnostics.Reported += ReportContainedFault;
+        Majik.Core.Game.EngineDiagnostics.Reported += ForwardToHostSink;
     }
 
-    internal static void ReportContainedFault(Exception ex, string context)
+    /// <summary>A fault the facade contains. It goes the way of the engine's
+    /// own, so a collector of the flow gets both
+    /// (<see cref="Majik.Core.Game.EngineDiagnostics.Collect"/>).</summary>
+    internal static void ReportContainedFault(Exception ex, string context) =>
+        Majik.Core.Game.EngineDiagnostics.Report(ex, context);
+
+    private static void ForwardToHostSink(Exception ex, string context)
     {
-        try { ContainedFaultReported?.Invoke(ex, context); }
-        catch { /* an observer fault must not take the engine down */ }
         var sink = OnEngineDiagnostic;
         if (sink is null)
         {
@@ -378,7 +374,7 @@ public sealed partial class GameFacade : IDisposable
         for (var i = 0; i < _seats.Length; i++)
         {
             var player = game.Players[i];
-            var remote = new RemoteAgent(player, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
+            var remote = new RemoteAgent(player, id => LookupCard(id, player), LookupPlayer) { Layers = ContinuousEffects };
             remote.PromptRaised = (kinds, payload) => OnPromptRaised(player, kinds, payload);
             _seats[i] = new FacadeSeat(i, remote);
         }
@@ -946,6 +942,23 @@ public sealed partial class GameFacade : IDisposable
     }
 
     /// <summary>
+    /// CR 103.1 — the seat that starts when no one chose: drawn at random from
+    /// <paramref name="seed"/> among <paramref name="seats"/> players, as an
+    /// index into <see cref="Seats"/>, for
+    /// <see cref="StartFullGameAsync"/>'s <c>firstPlayerSlot</c>. Every host
+    /// draws here, so a seed starts the same game in all of them. The values
+    /// are part of what a seed means (seeded games and replays), so they must
+    /// not change.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No game seats that many.</exception>
+    public static int FirstPlayerSlot(int seed, int seats)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(seats, MinSeats);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, MaxSeats);
+        return new Majik.Core.Random.GameRandom(seed).Next(seats);
+    }
+
+    /// <summary>
     /// CR 100.4 / CR 408 — populate <paramref name="seat"/>'s sideboard
     /// (a.k.a. the wishboard) with live card instances built from
     /// <paramref name="sideboard"/>. Each shell runs through the SAME
@@ -1054,7 +1067,8 @@ public sealed partial class GameFacade : IDisposable
     ///
     /// <para>Turn order is the seat order starting at
     /// <paramref name="firstPlayerSlot"/>, an index into <see cref="Seats"/>
-    /// (CR 103.1, 800.1).</para>
+    /// (CR 103.1, 800.1). When no one chose who starts, pass
+    /// <see cref="FirstPlayerSlot"/>.</para>
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">No seat has that index.</exception>
     public Task StartFullGameAsync(
@@ -2183,7 +2197,9 @@ public sealed partial class GameFacade : IDisposable
     private Player? LookupPlayer(Guid playerId) =>
         _seatsById.TryGetValue(playerId, out var seat) ? seat.Player : null;
 
-    private ICard? LookupCard(Guid instanceId)
+    // A command names a card by the id its sender was given (CR 708.2, 406.3):
+    // a face-down object the sender may not look at, by its face-down id only.
+    private ICard? LookupCard(Guid id, Player sender)
     {
         foreach (var player in Seats)
         {
@@ -2191,7 +2207,7 @@ public sealed partial class GameFacade : IDisposable
             {
                 foreach (var card in player.Zones.GetZone(zoneType).GetCards())
                 {
-                    if (card.InstanceId == instanceId)
+                    if (StateSnapshotter.IdFor(card, sender) == id)
                     {
                         return card;
                     }

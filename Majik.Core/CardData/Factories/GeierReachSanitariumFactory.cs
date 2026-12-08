@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -102,7 +103,7 @@ public static class GeierReachSanitariumFactory
         // ----------------------------------------------------------------
         var effect = new Effect(
             $"{CardName}: each player draws a card, then discards a card",
-            ctx =>
+            async ctx =>
             {
                 // "Each player" — read every player from the LIVE game at
                 // resolution (ctx.Game.AllPlayers). No captured resolver, so
@@ -115,20 +116,15 @@ public static class GeierReachSanitariumFactory
                 // CR 121.1 — every player completes their draw before any
                 // discard, so the freshly-drawn card is itself eligible to be
                 // the discard.
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (p == null) continue;
                     Fx.DrawCards(p, DrawCount);
                 }
 
-                // CR 701.16 — then every player discards a card.
-                foreach (var p in players)
-                {
-                    if (p == null) continue;
-                    Fx.Discard(p, DiscardCount);
-                }
-
-                return ValueTask.CompletedTask;
+                // CR 701.8, 101.4 — then each player chooses a card of their
+                // hand in APNAP order, and the cards are discarded together.
+                await EachPlayer.DiscardAsync(ctx, EachPlayer.Of(ctx, players)).ConfigureAwait(false);
             });
 
         land.AddAbility(new ActivatedAbility(

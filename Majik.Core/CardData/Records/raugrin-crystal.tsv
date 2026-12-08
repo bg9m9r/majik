@@ -1,5 +1,5 @@
 card	line	proved by	text
 Raugrin Crystal	hash	839755d6205950e5	
-Raugrin Crystal	0	-	{3} Artifact
+Raugrin Crystal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
 Raugrin Crystal	1	family:tap-for-mana(U or R or W)	{T}: Add {U}, {R}, or {W}.
-Raugrin Crystal	2	-	Cycling {2}
+Raugrin Crystal	2	family:cycling({2})	Cycling {2}

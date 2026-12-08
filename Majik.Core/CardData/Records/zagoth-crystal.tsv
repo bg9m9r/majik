@@ -1,5 +1,5 @@
 card	line	proved by	text
 Zagoth Crystal	hash	f97d73f1a1b4958a	
-Zagoth Crystal	0	-	{3} Artifact
+Zagoth Crystal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
 Zagoth Crystal	1	family:tap-for-mana(B or G or U)	{T}: Add {B}, {G}, or {U}.
-Zagoth Crystal	2	-	Cycling {2}
+Zagoth Crystal	2	family:cycling({2})	Cycling {2}

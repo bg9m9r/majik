@@ -95,7 +95,7 @@ public static class VaultOfTheArchangelFactory
             $"{CardName}: creatures you control gain deathtouch and lifelink EOT",
             () =>
             {
-                foreach (var creature in owner.Zones.Battlefield
+                foreach (var creature in (land.Controller ?? owner).Zones.Battlefield
                              .GetCards()
                              .Creatures())
                 {

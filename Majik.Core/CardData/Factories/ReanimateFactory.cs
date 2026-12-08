@@ -118,7 +118,7 @@ public static class ReanimateFactory
         var candidatePlayers = allPlayers
             ?? (IReadOnlyList<Player>)new[] { caster };
 
-        foreach (var p in candidatePlayers)
+        foreach (var p in ApnapOrdering.PlayersThisTurn(candidatePlayers))
         {
             if (p == null) continue;
 

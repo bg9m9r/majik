@@ -145,7 +145,7 @@ public static class BloodtitheHarvesterFactory
                 // no Blood is available; activator is expected to gate
                 // on this themselves until the subtype-sac cost
                 // primitive lands.
-                var blood = owner.Zones.Battlefield.GetCards()
+                var blood = (card.Controller ?? owner).Zones.Battlefield.GetCards()
                     .OfType<Permanent>()
                     .FirstOrDefault(p => p.HasSubtype(CardSubtype.Blood));
 

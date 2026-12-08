@@ -1,6 +1,6 @@
 card	line	proved by	text
 Gruul Turf	hash	5652d1fdfca429dd	
-Gruul Turf	0	-	(no mana cost) Land
+Gruul Turf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Gruul Turf	1	family:enters-tapped(this)	This land enters tapped.
-Gruul Turf	2	-	When this land enters, return a land you control to its owner's hand.
+Gruul Turf	2	family:land-enters-return-a-land(you control)	When this land enters, return a land you control to its owner's hand.
 Gruul Turf	3	family:tap-for-mana(RG)	{T}: Add {R}{G}.

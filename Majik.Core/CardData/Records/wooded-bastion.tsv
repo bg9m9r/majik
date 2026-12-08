@@ -1,5 +1,5 @@
 card	line	proved by	text
 Wooded Bastion	hash	c9039270b5a782f4	
-Wooded Bastion	0	-	(no mana cost) Land
+Wooded Bastion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Wooded Bastion	1	family:tap-for-mana(C)	{T}: Add {C}.
-Wooded Bastion	2	-	{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}.
+Wooded Bastion	2	family:filter-mana(G/W)	{G/W}, {T}: Add {G}{G}, {G}{W}, or {W}{W}.

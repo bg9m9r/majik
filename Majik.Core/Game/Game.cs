@@ -227,6 +227,8 @@ public sealed class Game
         }
         GamePlayersRegistry.Set(turnOrder);
         TriggerManagerRegistry.Set(triggers);
+        // CR 603.3b — triggers go on the stack player by player in turn order.
+        triggers.TurnOrder = turnOrder;
         if (eventBus is not null) EventBusRegistry.SetDefault(eventBus);
         if (effects is not null) ContinuousEffectsServiceProvider.SetDefault(effects);
         // No ZoneServiceRegistry default: a player of no seat finds no zone service.

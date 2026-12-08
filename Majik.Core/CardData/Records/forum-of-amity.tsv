@@ -1,6 +1,6 @@
 card	line	proved by	text
 Forum of Amity	hash	989fcf25f7ab83c8	
-Forum of Amity	0	-	(no mana cost) Land
+Forum of Amity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Forum of Amity	1	family:enters-tapped(this)	This land enters tapped.
 Forum of Amity	2	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.
-Forum of Amity	3	-	{2}{W}{B}, {T}: Surveil 1.
+Forum of Amity	3	family:pay-and-tap-to-surveil(2WB;1)	{2}{W}{B}, {T}: Surveil 1.

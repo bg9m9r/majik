@@ -1,5 +1,5 @@
 card	line	proved by	text
 Cogwork Wrestler	hash	dece1b1e5859a8c7	
 Cogwork Wrestler	0	-	{U} Artifact Creature — Gnome 1/2
-Cogwork Wrestler	1	-	Flash
+Cogwork Wrestler	1	family:flash(this)	Flash
 Cogwork Wrestler	2	-	When this creature enters, target creature an opponent controls gets -2/-0 until end of turn.

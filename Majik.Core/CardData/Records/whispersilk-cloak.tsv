@@ -2,4 +2,4 @@ card	line	proved by	text
 Whispersilk Cloak	hash	a2eb719739ad286e	
 Whispersilk Cloak	0	-	{3} Artifact — Equipment
 Whispersilk Cloak	1	-	Equipped creature can't be blocked and has shroud.
-Whispersilk Cloak	2	-	Equip {2}
+Whispersilk Cloak	2	family:equip({2})	Equip {2}

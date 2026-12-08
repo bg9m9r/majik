@@ -2,4 +2,4 @@ card	line	proved by	text
 Striped Riverwinder	hash	b34c45ce4c38be8c	
 Striped Riverwinder	0	-	{6}{U} Creature — Serpent 5/5
 Striped Riverwinder	1	-	Hexproof
-Striped Riverwinder	2	-	Cycling {U}
+Striped Riverwinder	2	family:cycling({U})	Cycling {U}

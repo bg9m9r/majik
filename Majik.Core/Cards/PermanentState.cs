@@ -52,6 +52,10 @@ public sealed class PermanentState
     /// <summary>CR 708 — face down.</summary>
     public bool IsFaceDown { get; internal set; }
 
+    /// <summary>See <see cref="Card.FaceDownId"/>. Set exactly while
+    /// <see cref="IsFaceDown"/> is.</summary>
+    internal Guid? FaceDownId { get; set; }
+
     /// <summary>CR 301.5 / 303.4 — the object it is attached to: that object,
     /// never a later one of the same card (CR 400.7).</summary>
     internal TrackedObject? Host { get; set; }

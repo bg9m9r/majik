@@ -1,5 +1,5 @@
 card	line	proved by	text
 Darksteel Citadel	hash	0cf9e52b50df296b	
-Darksteel Citadel	0	-	(no mana cost) Artifact Land
-Darksteel Citadel	1	-	Indestructible
+Darksteel Citadel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Artifact Land
+Darksteel Citadel	1	family:indestructible(this)	Indestructible
 Darksteel Citadel	2	family:tap-for-mana(C)	{T}: Add {C}.

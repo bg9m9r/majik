@@ -16,6 +16,10 @@ namespace Majik.Core.Tests.Analyzers;
 public sealed partial class BannedApiAnalyzerTests
 {
     private const string Engine = """
+        namespace Majik.Core.Game
+        {
+            public static class EngineDiagnostics { public static event System.Action? Reported; }
+        }
         namespace Majik.Core.Cards
         {
             public interface ICard { }
@@ -312,6 +316,7 @@ public sealed partial class BannedApiAnalyzerTests
     private const string Counted = """
         // stand-in CountedBans list
         M:Majik.Core.Events.EventBus.#ctor;Only GameBuilder constructs it
+        E:Majik.Core.Game.EngineDiagnostics.Reported;use EngineDiagnostics.Collect
         M:Majik.Core.Cards.CardInternalExtensions.SetZone(Majik.Core.Cards.ICard,Majik.Core.Zones.ZoneType);use TestGame.Place
         """;
 
@@ -329,6 +334,8 @@ public sealed partial class BannedApiAnalyzerTests
     [InlineData("void M(Card c) => CardInternalExtensions.SetZone(c, ZoneType.Hand);", "CardInternalExtensions.SetZone(ICard, ZoneType)", 1)]
     [InlineData("Action<ICard, ZoneType> M() => CardInternalExtensions.SetZone;", "CardInternalExtensions.SetZone(ICard, ZoneType)", 1)]
     [InlineData("void M(Card c) { c.SetZone(ZoneType.Hand); c.SetZone(ZoneType.Battlefield); }", "CardInternalExtensions.SetZone(ICard, ZoneType)", 2)]
+    [InlineData("void M(Action h) => Majik.Core.Game.EngineDiagnostics.Reported += h;", "EngineDiagnostics.Reported", 1)]
+    [InlineData("void M(Action h) { Majik.Core.Game.EngineDiagnostics.Reported += h; Majik.Core.Game.EngineDiagnostics.Reported -= h; }", "EngineDiagnostics.Reported", 2)]
     [InlineData("object M() => new object();", "", 0)]
     [InlineData("bool M(Card c) => c.Zone == ZoneType.Hand;", "", 0)]
     public async Task CountedBan_FindsEveryUse(string member, string key, int expected)

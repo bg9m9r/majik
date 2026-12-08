@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -87,7 +88,7 @@ public static class SizzleFactory
         // Snapshot the opponent list before returning so the closure
         // captures a stable enumerable even if the caller mutates the
         // source list between build and execute.
-        var opponents = allPlayers
+        var opponents = ApnapOrdering.PlayersThisTurn(allPlayers)
             .Where(p => !ReferenceEquals(p, caster))
             .ToList();
 

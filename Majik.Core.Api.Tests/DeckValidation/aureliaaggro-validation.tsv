@@ -58,7 +58,7 @@ Disenchant	1	family:destroy-target(artifact or enchantment)	Destroy target artif
 Drifting Meadow	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Drifting Meadow	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:enters-tapped(this)	This land enters tapped.
 Drifting Meadow	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:tap-for-mana(W)	{T}: Add {W}.
-Drifting Meadow	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Drifting Meadow	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:cycling({2})	Cycling {2}
 Eldrazi Temple	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Eldrazi Temple	1	EldraziTronLandsInAGameTests.EldraziTemple_TapsForOneColorless_ThatPaysAnySpell, family:tap-for-mana(C)	{T}: Add {C}.
 Eldrazi Temple	2	EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_DoNotPayANonEldraziSpell_AndANamedTempleIsRefused, EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_PayAColorlessEldraziSpell, EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_PayAnActivatedAbilityOfAColorlessEldrazi	{T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spells or activate abilities of colorless Eldrazi.
@@ -85,7 +85,7 @@ Gold Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_An
 Gold Myr	1	family:tap-for-mana(W)	{T}: Add {W}.
 Hill Giant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Giant 3/3
 Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands, ReplacementsInAGameTests.InspiringVantage_WithThreeOtherLands_EntersTapped, ReplacementsInAGameTests.InspiringVantage_WithTwoOtherLands_EntersUntapped	This land enters tapped unless you control two or fewer other lands.
+Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands, ReplacementsInAGameTests.InspiringVantage_WithThreeOtherLands_EntersTapped, ReplacementsInAGameTests.InspiringVantage_WithTwoOtherLands_EntersUntapped, family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
 Inspiring Vantage	2	DeckLandLinesInAGameTests.InspiringVantage_DoesNotTapForGreen, DeckLandLinesInAGameTests.InspiringVantage_TapsForRedOrWhite, family:tap-for-mana(R or W)	{T}: Add {R} or {W}.
 Iron Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Myr 1/1
 Iron Myr	1	family:tap-for-mana(R)	{T}: Add {R}.
@@ -166,7 +166,7 @@ Smash to Smithereens	1	FactorySpellsInAGameTests.SmashToSmithereens_DestroysAnAr
 Smoldering Crater	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Smoldering Crater	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:enters-tapped(this)	This land enters tapped.
 Smoldering Crater	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:tap-for-mana(R)	{T}: Add {R}.
-Smoldering Crater	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Smoldering Crater	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:cycling({2})	Cycling {2}
 Sneak Attack	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Enchantment
 Sneak Attack	1	PoolWideningCardsInAGameTests.SneakAttack_PutsAChosenCreatureWithHaste_AndSacrificesItAtEndStep	{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.
 Sol Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact

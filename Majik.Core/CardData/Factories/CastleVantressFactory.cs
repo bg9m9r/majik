@@ -102,7 +102,7 @@ public static class CastleVantressFactory
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
                 entersUntappedIf: (controller, self) =>
-                    controller.Zones.Battlefield.GetCards()
+                    BattlefieldGroupGatherer.ControlledBy(controller)
                         .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Island))));
         }
 

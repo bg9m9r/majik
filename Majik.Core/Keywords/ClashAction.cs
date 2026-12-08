@@ -94,11 +94,19 @@ public static class ClashAction
         var initiatorWon = initiatorCard is not null && initiatorMv > otherMv;
         var otherWon = otherCard is not null && otherMv > initiatorMv;
 
-        // CR 701.32b/c — each player who revealed a card chooses top or bottom.
-        await ApplyTopOrBottomChoiceAsync(initiator, initiatorCard, initiatorAgent, game, ct)
-            .ConfigureAwait(false);
-        await ApplyTopOrBottomChoiceAsync(other, otherCard, otherAgent, game, ct)
-            .ConfigureAwait(false);
+        // CR 701.32b/c — each player who revealed a card chooses top or bottom,
+        // in APNAP order (CR 101.4), whoever started the clash.
+        var clashers = new[]
+        {
+            (Player: initiator, Card: initiatorCard, Agent: initiatorAgent),
+            (Player: other, Card: otherCard, Agent: otherAgent),
+        };
+        foreach (var clasher in ApnapOrdering.By(
+            clashers, static c => c.Player, game?.AllPlayers ?? Array.Empty<Player>(), game?.ActivePlayer))
+        {
+            await ApplyTopOrBottomChoiceAsync(clasher.Player, clasher.Card, clasher.Agent, game, ct)
+                .ConfigureAwait(false);
+        }
 
         return new ClashResult(
             Initiator: initiator,

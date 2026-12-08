@@ -376,20 +376,15 @@ public class TargetChoiceLegalityTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { forest });
         agent.QueueTargets(new object[] { bears });
-        var faults = new List<string>();
-        void Record(Exception e, string c) { if (c.Contains("Test Trigger")) faults.Add(c); }
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            var chosen = await TargetCollection.CollectAsync(
-                new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
-                card: null, Ctx(_alice), agent, labelSource: new Creature("Test Trigger", "{1}", 1, 1), chooser: _alice);
+        using var faults = EngineDiagnostics.Collect();
 
-            chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears },
-                "CR 603.3d — a trigger with a legal target gets one: the seat is asked again");
-            faults.Should().BeEmpty();
-        }
-        finally { EngineDiagnostics.Reported -= Record; }
+        var chosen = await TargetCollection.CollectAsync(
+            new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            card: null, Ctx(_alice), agent, labelSource: new Creature("Test Trigger", "{1}", 1, 1), chooser: _alice);
+
+        chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears },
+            "CR 603.3d — a trigger with a legal target gets one: the seat is asked again");
+        faults.Faults.Should().BeEmpty();
     }
 
     [Fact]
@@ -400,18 +395,14 @@ public class TargetChoiceLegalityTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { forest });
         agent.QueueTargets(new object[] { forest });
-        var faults = new List<string>();
-        void Record(Exception e, string c) { if (c.Contains("Second Trigger")) faults.Add(c); }
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            var chosen = await TargetCollection.CollectAsync(
-                new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
-                card: null, Ctx(_alice), agent, labelSource: new Creature("Second Trigger", "{1}", 1, 1), chooser: _alice);
+        using var faults = EngineDiagnostics.Collect();
 
-            chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears });
-            faults.Should().ContainSingle("a seat answering illegally twice is an engine-visible defect");
-        }
-        finally { EngineDiagnostics.Reported -= Record; }
+        var chosen = await TargetCollection.CollectAsync(
+            new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            card: null, Ctx(_alice), agent, labelSource: new Creature("Second Trigger", "{1}", 1, 1), chooser: _alice);
+
+        chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears });
+        faults.Faults.Should().ContainSingle("a seat answering illegally twice is an engine-visible defect")
+            .Which.Context.Should().Contain("Second Trigger");
     }
 }

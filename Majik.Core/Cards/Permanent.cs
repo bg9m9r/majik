@@ -229,12 +229,17 @@ public class Permanent : Card
         if (!State.IsFaceDown && Zone == ZoneType.Battlefield)
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = true;
+        State.FaceDownId ??= NewFaceDownId();
         // CR 708.2 — face-down flips the permanent to a 2/2 with no other
         // characteristics. Creature.GetPower/GetToughness short-circuit on
         // IsFaceDown, but the layer pipeline's seed (types/subtypes/keywords/
         // colours) also changes, so invalidate the memoization cache.
         ActiveEffects?.BumpGeneration();
     }
+
+    /// <summary>The <see cref="Card.FaceDownId"/> a permanent turned face down
+    /// gets: one no zone has shown for this card.</summary>
+    private protected virtual Guid NewFaceDownId() => Majik.Core.Game.DeterministicIdScope.NewId();
 
     /// <summary>
     /// CR 708.6 — turn this permanent face-up, restoring native
@@ -250,6 +255,7 @@ public class Permanent : Card
         if (State.IsFaceDown && Zone == ZoneType.Battlefield)
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = false;
+        State.FaceDownId = null;
         // CR 708.6 — restoring native characteristics changes the layer
         // pipeline's seed; invalidate the memoization cache (see MarkFaceDown).
         ActiveEffects?.BumpGeneration();
@@ -538,6 +544,21 @@ public class Permanent : Card
         if (State.IsTapped) return;
         State.IsTapped = true;
         ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>
+    /// CR 110.2 — what a change of controller does to a permanent on the
+    /// battlefield. Called by the controller setter only
+    /// (<see cref="Card.ChangeController"/>).
+    /// </summary>
+    internal void ChangedControlOnBattlefield(Majik.Core.Zones.Zone held, Majik.Core.Players.Player controller)
+    {
+        held.HandOver(this, (Majik.Core.Zones.Zone)controller.Zones.Battlefield);
+        // CR 302.6 — its new controller has not controlled it continuously
+        // since their most recent turn began.
+        HasSummoningSickness = true;
+        // CR 506.4 — a permanent whose controller changes is removed from combat.
+        Majik.Core.Combat.CombatStatus.RemoveFromCombat(this);
     }
 
     /// <summary>

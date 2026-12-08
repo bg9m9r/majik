@@ -229,9 +229,9 @@ public static class HammerOfNazahnFactory
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
                     CandidateGatherer: _ =>
-                        owner.Zones.Battlefield.GetCards()
+                        (card.Controller ?? owner).Zones.Battlefield.GetCards()
                             .OfType<Creature>()
-                            .Where(c => ReferenceEquals(c.Controller, owner))
+                            .Where(c => ReferenceEquals(c.Controller, card.Controller ?? owner))
                             .Cast<object>()
                             .ToList()),
             });
