@@ -864,9 +864,9 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.AddMana:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: add {step.StringArg} to mana pool",
-                    () => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? "")));
+                    rc => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
 
             case ResolveEffectKind.CreateToken:
                 return Effect.WithContext(
@@ -918,7 +918,7 @@ public static class CardDefRuntime
         // #4259 / CR 106.4 — the printed restriction, read like a text-built line's.
         var printed = Majik.Core.Mana.PrintedSpendRestriction.Parse(mana.SpendOnly, card);
         ability.RestrictSpending(printed?.Restriction ?? Majik.Core.Mana.PrintedSpendRestriction.Unsupported(mana.SpendOnly));
-        if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+        if (printed?.Rider is { } rider) ability.Rider = rider;
         return ability;
     }
 

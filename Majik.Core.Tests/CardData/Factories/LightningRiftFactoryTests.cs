@@ -183,7 +183,7 @@ public class LightningRiftFactoryTests
         var startingBobLife = _bob.LifeTotal;
         foreach (var effect in trigger.Effects) effect.Execute();
 
-        _alice.ManaPool.Generic.Should().Be(0,
+        _alice.ManaPool.Colorless.Should().Be(0,
             "Rift's optional {1} was paid from Alice's pool");
         _bob.LifeTotal.Should().Be(startingBobLife - LightningRiftFactory.DamageAmount,
             "Lightning Rift dealt 2 damage to Bob");

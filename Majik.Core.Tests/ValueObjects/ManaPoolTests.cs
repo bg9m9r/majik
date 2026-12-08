@@ -1,297 +1,137 @@
 using FluentAssertions;
+using Majik.Core.Mana;
 using Majik.Core.ValueObjects;
 using Xunit;
 
 namespace Majik.Core.Tests.ValueObjects;
 
 /// <summary>
-/// Unit tests for ManaPool value object.
-/// Tests pool management, mana addition, payment, and validation.
+/// Unit tests for <see cref="ManaPool"/>: a list of units of mana, from which
+/// every count is read (CR 106.1, 106.4).
 /// </summary>
 public class ManaPoolTests
 {
+    private static readonly ObjectRef Forest = new(Guid.NewGuid(), 1);
+    private static readonly ObjectRef Mountain = new(Guid.NewGuid(), 1);
+
+    private static ManaUnit Unit(ManaColor color, ObjectRef source = default, SpendRestriction? restriction = null,
+        ManaDuration lasts = ManaDuration.Step) => new(color, source, restriction, null, lasts);
+
     [Fact]
-    public void Empty_ReturnsEmptyPool()
+    public void Empty_HoldsNoUnits()
     {
-        // Act
         var pool = ManaPool.Empty;
 
-        // Assert
-        pool.Generic.Should().Be(0);
-        pool.White.Should().Be(0);
-        pool.Blue.Should().Be(0);
-        pool.Black.Should().Be(0);
-        pool.Red.Should().Be(0);
-        pool.Green.Should().Be(0);
+        pool.Units.Should().BeEmpty();
         pool.Total.Should().Be(0);
         pool.IsEmpty.Should().BeTrue();
+        pool.Counts.Should().Be(ManaCounts.None);
+        pool.ToString().Should().Be("Empty");
     }
 
     [Fact]
-    public void Add_ValidManaCost_AddsToPool()
+    public void Add_KeepsEachUnit_AndCountsAreReadFromThem()
     {
-        // Arrange
-        var pool = ManaPool.Empty;
-        var manaCost = ManaCost.Parse("3RR");
+        var pool = ManaPool.Empty.Add(ManaUnit.Of(ManaCost.Parse("3RR"), Mountain, ManaDuration.Step));
 
-        // Act
-        var result = pool.Add(manaCost);
-
-        // Assert
-        result.Generic.Should().Be(3);
-        result.Red.Should().Be(2);
-        result.Total.Should().Be(5);
-        result.IsEmpty.Should().BeFalse();
+        pool.Units.Should().HaveCount(5);
+        pool.Units.Should().OnlyContain(u => u.Source == Mountain && u.Lasts == ManaDuration.Step);
+        pool.Colorless.Should().Be(3, "a number of mana with no colour is colorless mana (CR 106.1b)");
+        pool.Red.Should().Be(2);
+        pool.Total.Should().Be(5);
+        pool.Counts.Should().Be(new ManaCounts(0, 0, 0, 2, 0, 3));
+        pool.IsEmpty.Should().BeFalse();
     }
 
     [Fact]
-    public void Add_NullManaCost_ThrowsException()
+    public void AUnit_IsNeverGeneric()
     {
-        // Arrange
-        var pool = ManaPool.Empty;
+        // CR 106.1b — generic is a kind of cost; mana has one of six types.
+        var make = () => Unit(ManaColor.Generic);
 
-        // Act & Assert
-        pool.Invoking(p => p.Add(null!))
-            .Should().Throw<ArgumentNullException>();
+        make.Should().Throw<ArgumentException>();
     }
 
     [Fact]
-    public void AddGeneric_ValidAmount_AddsGenericMana()
+    public void Add_Nothing_IsTheSamePool()
     {
-        // Arrange
-        var pool = ManaPool.Empty;
+        var pool = ManaPool.Empty.Add([Unit(ManaColor.Green)]);
 
-        // Act
-        var result = pool.AddGeneric(5);
-
-        // Assert
-        result.Generic.Should().Be(5);
-        result.Total.Should().Be(5);
+        pool.Add([]).Should().BeSameAs(pool);
     }
 
     [Fact]
-    public void AddGeneric_NegativeAmount_ThrowsException()
+    public void Remove_TakesOneEqualUnitForEachNamed_AndSkipsWhatIsNotThere()
     {
-        // Arrange
-        var pool = ManaPool.Empty;
+        var pool = ManaPool.Empty.Add([Unit(ManaColor.Green, Forest), Unit(ManaColor.Green, Forest), Unit(ManaColor.Red, Mountain)]);
 
-        // Act & Assert
-        pool.Invoking(p => p.AddGeneric(-1))
-            .Should().Throw<ArgumentException>();
+        var left = pool.Remove([Unit(ManaColor.Green, Forest), Unit(ManaColor.Blue)]);
+
+        left.Units.Should().Equal(Unit(ManaColor.Green, Forest), Unit(ManaColor.Red, Mountain));
     }
 
     [Fact]
-    public void AddColored_ValidAmounts_AddsColoredMana()
+    public void Remove_TellsUnitsApartByEveryField()
     {
-        // Arrange
-        var pool = ManaPool.Empty;
+        // The same colour from two sources: each is its own unit (CR 106.3).
+        var pool = ManaPool.Empty.Add([Unit(ManaColor.Green, Forest), Unit(ManaColor.Green, Mountain)]);
 
-        // Act
-        var result = pool.AddColored(white: 1, blue: 2, red: 3);
-
-        // Assert
-        result.White.Should().Be(1);
-        result.Blue.Should().Be(2);
-        result.Red.Should().Be(3);
-        result.Total.Should().Be(6);
+        pool.Remove([Unit(ManaColor.Green, Mountain)]).Units.Should().Equal(Unit(ManaColor.Green, Forest));
     }
 
     [Fact]
-    public void AddColored_NegativeAmount_ThrowsException()
+    public void Where_KeepsTheUnitsAccepted()
     {
-        // Arrange
-        var pool = ManaPool.Empty;
+        // CR 500.4 — emptying keeps the units that last longer.
+        var pool = ManaPool.Empty.Add(
+            [Unit(ManaColor.Red), Unit(ManaColor.Red, lasts: ManaDuration.Turn), Unit(ManaColor.Green, lasts: ManaDuration.Combat)]);
 
-        // Act & Assert
-        pool.Invoking(p => p.AddColored(white: -1))
-            .Should().Throw<ArgumentException>();
+        var kept = pool.Where(u => u.Lasts > ManaDuration.Step);
+
+        kept.Units.Should().Equal(Unit(ManaColor.Red, lasts: ManaDuration.Turn), Unit(ManaColor.Green, lasts: ManaDuration.Combat));
+        pool.Where(_ => false).Should().Be(ManaPool.Empty);
     }
 
     [Fact]
-    public void CanPay_SufficientMana_ReturnsTrue()
+    public void CountsFor_LeavesOutTheUnitsTheSpendMayNotUse()
     {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-        var cost = ManaCost.Parse("1R");
+        // CR 106.6 — mana restricted to a spell is not counted for a cost that is none.
+        var spellOnly = new SpendRestriction("any spell", _ => true);
+        var pool = ManaPool.Empty.Add([Unit(ManaColor.Red, restriction: spellOnly), Unit(ManaColor.Red), Unit(ManaColor.Colorless)]);
 
-        // Act
-        var result = pool.CanPay(cost);
-
-        // Assert
-        result.Should().BeTrue();
+        pool.Counts.Should().Be(new ManaCounts(0, 0, 0, 2, 0, 1));
+        pool.CountsFor(ManaSpendContext.None).Should().Be(new ManaCounts(0, 0, 0, 1, 0, 1));
     }
 
     [Fact]
-    public void CanPay_InsufficientColoredMana_ReturnsFalse()
+    public void CanPay_CountsEveryUnit()
     {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("3"));
-        var cost = ManaCost.Parse("R");
+        var pool = ManaPool.Empty.Add(ManaUnit.Of(ManaCost.Parse("3RR"), default, ManaDuration.Step));
 
-        // Act
-        var result = pool.CanPay(cost);
-
-        // Assert
-        result.Should().BeFalse();
+        pool.CanPay(ManaCost.Parse("1R")).Should().BeTrue();
+        pool.CanPay(ManaCost.Parse("G")).Should().BeFalse();
+        pool.CanPay(null).Should().BeFalse();
     }
 
     [Fact]
-    public void CanPay_InsufficientTotalMana_ReturnsFalse()
+    public void Equals_TheSameUnits()
     {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("R"));
-        var cost = ManaCost.Parse("3");
+        var pool1 = ManaPool.Empty.Add(ManaUnit.Of(ManaCost.Parse("3RR"), Mountain, ManaDuration.Step));
+        var pool2 = ManaPool.Empty.Add(ManaUnit.Of(ManaCost.Parse("3RR"), Mountain, ManaDuration.Step));
+        var other = ManaPool.Empty.Add(ManaUnit.Of(ManaCost.Parse("2RR"), Mountain, ManaDuration.Step));
+        var otherSource = ManaPool.Empty.Add(ManaUnit.Of(ManaCost.Parse("3RR"), Forest, ManaDuration.Step));
 
-        // Act
-        var result = pool.CanPay(cost);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public void CanPay_NullCost_ReturnsFalse()
-    {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("R"));
-
-        // Act
-        var result = pool.CanPay(null!);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Pay_SufficientMana_ReturnsSuccessAndNewPool()
-    {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-        var cost = ManaCost.Parse("1R");
-
-        // Act
-        var (newPool, success) = pool.Pay(cost);
-
-        // Assert
-        success.Should().BeTrue();
-        newPool.Red.Should().Be(1); // 2 - 1 = 1
-        // Generic mana is used for generic cost, so remaining is 2 (3 - 1 = 2)
-        newPool.Generic.Should().Be(2);
-        newPool.Total.Should().Be(3);
-    }
-
-    [Fact]
-    public void Pay_InsufficientMana_ReturnsFailureAndOriginalPool()
-    {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("R"));
-        var cost = ManaCost.Parse("3");
-
-        // Act
-        var (newPool, success) = pool.Pay(cost);
-
-        // Assert
-        success.Should().BeFalse();
-        newPool.Should().Be(pool);
-    }
-
-    [Fact]
-    public void Pay_NullCost_ThrowsException()
-    {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("R"));
-
-        // Act & Assert
-        pool.Invoking(p => p.Pay(null!))
-            .Should().Throw<ArgumentNullException>();
-    }
-
-    [Fact]
-    public void Pay_GenericCost_UsesColoredManaForGeneric()
-    {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("RR"));
-        var cost = ManaCost.Parse("2"); // Only 2 generic needed, we have 2 red
-
-        // Act
-        var (newPool, success) = pool.Pay(cost);
-
-        // Assert
-        success.Should().BeTrue();
-        newPool.Total.Should().Be(0); // All mana used
-    }
-
-    [Fact]
-    public void EmptyPool_ReturnsEmptyPool()
-    {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-
-        // Act
-        var result = pool.EmptyPool();
-
-        // Assert
-        result.Should().Be(ManaPool.Empty);
-        result.IsEmpty.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Equals_SameValues_ReturnsTrue()
-    {
-        // Arrange
-        var pool1 = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-        var pool2 = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-
-        // Act & Assert
         pool1.Equals(pool2).Should().BeTrue();
-    }
-
-    [Fact]
-    public void Equals_DifferentValues_ReturnsFalse()
-    {
-        // Arrange
-        var pool1 = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-        var pool2 = ManaPool.Empty.Add(ManaCost.Parse("2RR"));
-
-        // Act & Assert
-        pool1.Equals(pool2).Should().BeFalse();
-    }
-
-    [Fact]
-    public void GetHashCode_SameValues_ReturnsSameHashCode()
-    {
-        // Arrange
-        var pool1 = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-        var pool2 = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
-
-        // Act & Assert
         pool1.GetHashCode().Should().Be(pool2.GetHashCode());
+        pool1.Equals(other).Should().BeFalse();
+        pool1.Equals(otherSource).Should().BeFalse("the units differ in their source");
     }
 
     [Fact]
     public void ToString_WithMana_ReturnsReadableFormat()
     {
-        // Arrange
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("3RR"));
+        var pool = ManaPool.Empty.Add(ManaUnit.Of(ManaCost.Parse("3RR"), default, ManaDuration.Step));
 
-        // Act
-        var result = pool.ToString();
-
-        // Assert
-        result.Should().Contain("3");
-        result.Should().Contain("R");
-    }
-
-    [Fact]
-    public void ToString_EmptyPool_ReturnsEmpty()
-    {
-        // Arrange
-        var pool = ManaPool.Empty;
-
-        // Act
-        var result = pool.ToString();
-
-        // Assert
-        result.Should().Be("Empty");
+        pool.ToString().Should().Be("3C2R");
     }
 }

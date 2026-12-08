@@ -179,7 +179,7 @@ public static class TamiyoInquisitiveStudentFactory
                         ? await agent.ChooseColorAsync(rc.Game, $"{BackName}: mana colour", ManaColor.Green, rc.Ct)
                             .ConfigureAwait(false)
                         : ManaColor.Green;
-                    you.AddManaToPool(ManaCost.Parse(SymbolFor(color)));
+                    you.AddManaToPool(ManaCost.Parse(SymbolFor(color)), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
                 }
             });
 

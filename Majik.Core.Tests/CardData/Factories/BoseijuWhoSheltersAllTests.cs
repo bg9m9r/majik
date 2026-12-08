@@ -151,7 +151,7 @@ public class BoseijuWhoSheltersAllTests
         var bos = BoseijuWhoSheltersAllFactory.Create(_alice);
         var mana = bos.Abilities.OfType<ManaAbility>().Single();
 
-        mana.ProvenanceReaction.Should().NotBeNull(
+        mana.Rider.Should().NotBeNull(
             "the uncounterable rider fires via the slot-provenance reaction");
     }
 

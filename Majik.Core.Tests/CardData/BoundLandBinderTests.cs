@@ -147,7 +147,7 @@ public class BoundLandBinderTests
         land.SetZone(ZoneType.Battlefield);
 
         var mana = land.Abilities.OfType<ManaAbility>().Should().ContainSingle().Subject;
-        mana.ProvenanceReaction.Should().NotBeNull(
+        mana.Rider.Should().NotBeNull(
             "the binder-bound {C} must carry Boseiju's uncounterable provenance rider");
 
         // Drive it through the real payment resolver: {C} spent on an instant

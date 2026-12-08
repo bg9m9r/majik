@@ -183,7 +183,7 @@ public static class CavernOfSoulsFactory
             // uncounterable. SpellCastFlow reads PendingCastUncounterable onto
             // Spell.CannotBeCountered (then clears) right after it builds the
             // spell at CR 601.2h. Strictly per-pip / per-spell.
-            mana.ProvenanceReaction = MarkUncounterableIfCreatureSpell;
+            mana.Rider = new Majik.Core.Mana.ManaRider("that spell can't be countered", MarkUncounterableIfCreatureSpell);
 
             land.AddAbility(mana);
         }

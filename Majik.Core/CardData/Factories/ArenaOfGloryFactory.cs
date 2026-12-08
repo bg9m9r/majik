@@ -201,8 +201,10 @@ public static class ArenaOfGloryFactory
         // CR 702.10 — "If that mana is spent on a creature spell, it gains
         // haste until end of turn." Fired by the payment resolver for each
         // exert-tagged {R} that pays a cost, carrying the cast card.
-        exert.ProvenanceReaction = spentOn => GrantHasteIfCreature(spentOn, eventBus);
-        exert.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Creature);
+        exert.Rider = new Majik.Core.Mana.ManaRider(
+            "if that mana is spent on a creature spell, it gains haste until end of turn",
+            spentOn => GrantHasteIfCreature(spentOn, eventBus),
+            static spell => spell.HasType(Majik.Core.Cards.Types.CardType.Creature));
 
         land.AddAbility(exert);
 

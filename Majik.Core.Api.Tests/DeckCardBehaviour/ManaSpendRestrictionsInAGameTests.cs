@@ -166,7 +166,7 @@ public sealed class ManaSpendRestrictionsInAGameTests(ITestOutputHelper output)
             Enumerable.Range(0, 40).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Island")!)).ToList(),
             cardRepo: Repo);
         var card = facade.Alice.Zones.Library.GetCards().Single(c => c.Name == name);
-        var riders = card.Abilities.OfType<ManaAbility>().Where(a => a.ProvenanceReaction is not null).ToList();
+        var riders = card.Abilities.OfType<ManaAbility>().Where(a => a.Rider is not null).ToList();
         riders.Should().NotBeEmpty($"{name}'s mana makes the spell it pays for uncounterable");
         // Every mana line that prints the rider is a restricted or conditioned line; its unrestricted {C} has none.
         riders.Count(a => a.SpendRestriction is not null).Should().Be(name == "Boseiju, Who Shelters All" ? 0 : riders.Count,

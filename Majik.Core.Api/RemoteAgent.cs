@@ -1743,7 +1743,7 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
             subject.StackEntryId, subject.Source.InstanceId,
             StateSnapshotter.DisplayName(subject.Source, _player),
-            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable && options?.AutoPayUnavailable is null,
+            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool.Counts), subject.AutoPayAvailable && options?.AutoPayUnavailable is null,
             options?.Sources.Select(o => new ManaSourceOptionDto(
                 o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),

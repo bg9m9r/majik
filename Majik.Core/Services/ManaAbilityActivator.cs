@@ -53,10 +53,11 @@ public class ManaAbilityActivator
     /// (ManaPaymentResolver): activate it (tap / pay its cost), add exactly
     /// the mana it produced to <paramref name="player"/>'s pool, then publish
     /// <see cref="ManaAbilityActivatedEvent"/> carrying that mana.
-    /// <para>CR 106.4 — the mana is stamped with the ability's spend
-    /// restriction (Ancient Ziggurat: "spend this mana only to cast a creature
-    /// spell") and provenance reaction (Arena of Glory's exert haste) so the
-    /// payment gate and the reaction see it however the mana was produced.</para>
+    /// <para>CR 106.3, 106.6 — each unit added carries its source (the
+    /// ability's), the ability's spend restriction (Ancient Ziggurat: "spend
+    /// this mana only to cast a creature spell") and its rider (Arena of
+    /// Glory's exert haste), however the ability was activated
+    /// (<see cref="UnitsOf"/>).</para>
     /// <para>The event is the only bus-visible signal of a mana ability (it
     /// doesn't use the stack, CR 605.3): "whenever a player taps X for mana"
     /// triggers (Manabarbs, Overgrowth, Mirari's Wake) key on it.</para>
@@ -66,19 +67,21 @@ public class ManaAbilityActivator
         var manaGenerated = ability.Activate();
 
         var concrete = ability as Majik.Core.Abilities.ManaAbility;
-        var restriction = concrete?.SpendRestriction;
-        var reaction = concrete?.ProvenanceReaction;
-        if (restriction != null || reaction != null)
-        {
-            player.AddManaToPool(manaGenerated, provenanceSource: ability, onSpent: reaction, restriction: restriction);
-        }
-        else
-        {
-            player.AddManaToPool(manaGenerated);
-        }
+        player.AddManaToPool(manaGenerated, Majik.Core.Mana.ManaUnit.SourceOf(ability), Majik.Core.Mana.ManaDuration.Step,
+            concrete?.SpendRestriction, concrete?.Rider);
 
         eventBus?.Publish(new ManaAbilityActivatedEvent(ability, player, manaGenerated));
         return manaGenerated;
+    }
+
+    /// <summary>The units <paramref name="ability"/> added when it produced
+    /// <paramref name="produced"/> (<see cref="Produce"/>): what a reversed
+    /// activation takes back (CR 732.1).</summary>
+    internal static IReadOnlyList<Majik.Core.Mana.ManaUnit> UnitsOf(IManaAbility ability, ManaCost produced)
+    {
+        var concrete = ability as Majik.Core.Abilities.ManaAbility;
+        return Majik.Core.Mana.ManaUnit.Of(produced, Majik.Core.Mana.ManaUnit.SourceOf(ability),
+            Majik.Core.Mana.ManaDuration.Step, concrete?.SpendRestriction, concrete?.Rider);
     }
 
     /// <summary>

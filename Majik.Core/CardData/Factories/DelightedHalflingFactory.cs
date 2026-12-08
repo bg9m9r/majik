@@ -83,7 +83,7 @@ public static class DelightedHalflingFactory
                 spendRestriction: printed.Restriction)
             {
                 // CR 701.5b: the legendary spell this mana pays for can't be countered.
-                ProvenanceReaction = printed.Reaction,
+                Rider = printed.Rider,
             });
         }
 

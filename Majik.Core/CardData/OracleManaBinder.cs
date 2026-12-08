@@ -339,7 +339,7 @@ public static class OracleManaBinder
             foreach (var ability in added)
             {
                 ability.RestrictSpending(restriction);
-                if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+                if (printed?.Rider is { } rider) ability.Rider = rider;
             }
         }
         return string.Join('\n', kept);
@@ -424,9 +424,11 @@ public static class OracleManaBinder
                         return Majik.Core.Rules.LifePayment.CanPay(c, 2);
                     },
                     additionalCostPayer: ManaAbilityCosts.PayLife(2));
-                boseiju.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
-                boseiju.ProvenanceAppliesTo = spell => CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Instant)
-                    || CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Sorcery);
+                boseiju.Rider = new Mana.ManaRider(
+                    "if that mana is spent on an instant or sorcery spell, that spell can't be countered",
+                    MarkUncounterableIfInstantOrSorcery,
+                    static spell => CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Instant)
+                        || CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Sorcery));
                 payLifeLand.AddAbility(boseiju);
                 return;
             }

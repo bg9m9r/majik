@@ -146,9 +146,9 @@ public static class KarnLegacyReforgedFactory
                 var mana = ManaCost.Parse(new string('C', artifacts));
                 you.AddManaToPool(
                     mana,
-                    provenanceSource: card,
-                    restriction: ArtifactSpellsOnly,
-                    lasts: Majik.Core.Mana.ManaDuration.Turn);
+                    rc.ManaSource(card),
+                    Majik.Core.Mana.ManaDuration.Turn,
+                    restriction: ArtifactSpellsOnly);
             });
 
         var trigger = new TriggeredAbility(

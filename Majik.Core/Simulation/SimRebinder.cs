@@ -119,7 +119,6 @@ internal sealed class SimRebinder
     [
         typeof(Majik.Core.CardData.ICardRepository),
         typeof(Majik.Core.ValueObjects.ManaCost),
-        typeof(Majik.Core.ValueObjects.ManaPool),
         typeof(MemberInfo),
         typeof(Module),
         typeof(Assembly),

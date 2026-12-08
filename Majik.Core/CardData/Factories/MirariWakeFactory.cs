@@ -172,9 +172,9 @@ public static class MirariWakeFactory
             return true;
         });
 
-        var addManaEffect = new Effect(
+        var addManaEffect = Effect.WithContext(
             "Mirari's Wake — add one additional mana of the type the land produced",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 var bonus = pendingBonus;
@@ -182,7 +182,7 @@ public static class MirariWakeFactory
                 pendingBonus = null;
                 if (controller != null && bonus != null)
                 {
-                    controller.AddManaToPool(bonus);
+                    controller.AddManaToPool(bonus, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
                 }
             });
 

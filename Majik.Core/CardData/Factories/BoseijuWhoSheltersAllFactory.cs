@@ -120,9 +120,11 @@ public static class BoseijuWhoSheltersAllFactory
         // non-spell ability cost) paid with this mana is NOT flagged — the
         // printed rider is instant/sorcery-only.
         // ----------------------------------------------------------------
-        mana.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
-        mana.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Instant)
-            || spell.HasType(Majik.Core.Cards.Types.CardType.Sorcery);
+        mana.Rider = new Majik.Core.Mana.ManaRider(
+            "if that mana is spent on an instant or sorcery spell, that spell can't be countered",
+            MarkUncounterableIfInstantOrSorcery,
+            static spell => spell.HasType(Majik.Core.Cards.Types.CardType.Instant)
+                || spell.HasType(Majik.Core.Cards.Types.CardType.Sorcery));
 
         land.AddAbility(mana);
 
