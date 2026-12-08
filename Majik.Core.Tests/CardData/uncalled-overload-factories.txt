@@ -161,7 +161,6 @@ CoastalTowerFactory
 CodexShredderFactory
 CoilingOracleFactory
 ColdsteelHeartFactory
-CombatCelebrantFactory
 ConcealedCourtyardFactory
 ConclaveTribunalFactory
 ConduitOfRuinFactory
@@ -353,7 +352,6 @@ GlintHornBuccaneerFactory
 GlintNestCraneFactory
 GlintSleeveSiphonerFactory
 GlissaSunslayerFactory
-GlorybringerFactory
 GoblinCratermakerFactory
 GoblinDarkDwellersFactory
 GoblinEngineerFactory

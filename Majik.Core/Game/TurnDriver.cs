@@ -1087,7 +1087,7 @@ public sealed class TurnDriver
         // resolver falls back to printed mana abilities.
         // CR 605 — the resolver publishes each tapped source's mana event on
         // the game bus, like a manual activation.
-        var manaResolver = new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus);
+        Majik.Core.Payments.PaymentContext PaysFrom(Player payer) => new(payer, _continuousEffects, _eventBus);
 
         // CR 702.62a — "Rather than cast this card from your hand, you may pay
         // [cost] and exile it with N time counters on it." The suspend cost is
@@ -1105,7 +1105,7 @@ public sealed class TurnDriver
                 // named answer and the payment, so restricted mana (Cavern of
                 // Souls) is never counted.
                 var total = Majik.Core.Payments.TotalCost.OfMana(cost, Majik.Core.Mana.ManaSpendContext.None, what: card.Name);
-                var paymentContext = manaResolver.Context(actor);
+                var paymentContext = PaysFrom(actor);
                 var plan = await Majik.Core.Game.CastPayment.ChooseAsync(
                     total, paymentContext, card, castFlow.PeekNextCastId(card), _agents[actor], ctx, ct);
                 if (!Majik.Core.Payments.Payment.Execute(total, plan, paymentContext).Paid)
@@ -1293,7 +1293,7 @@ public sealed class TurnDriver
             // announcement below.
             // A mana option is offered only when the total cost with it can be
             // paid now (the same check that decides whether a spell can be cast).
-            var optionResolver = new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus);
+            var optionResolver = PaysFrom(actor).Search;
             await Majik.Core.Game.SacrificeCostPrompt.ChooseCostOptionsAsync(
                 (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
                     .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()),
@@ -1381,7 +1381,7 @@ public sealed class TurnDriver
             var baseSpend = Majik.Core.Game.CastSpend.For(castCard, actor, cast.AlternativeCost);
             var partPayments = await Majik.Core.Costs.TotalCostPayments.ChooseAsync(
                 castCard, actor, _agents[actor], ctx, cost, announcedCosts, cast.AlternativeCost,
-                (rest, tapped) => manaResolver.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), ct);
+                (rest, tapped) => PaysFrom(actor).Search.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), ct);
             var castAdditionalCosts = partPayments.Count == 0
                 ? cast.AdditionalCosts
                 : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();
@@ -1408,7 +1408,7 @@ public sealed class TurnDriver
                     castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace,
                     x: chosenX is { } && def.XInManaCost ? chosenX : null, spendAsAnyColor)
                 .PaidWith(partPayments);
-            var paymentContext = manaResolver.Context(actor);
+            var paymentContext = PaysFrom(actor);
 
             // CR 601.2g-h — how it is paid: the floating mana when it pays
             // (drag-to-cast: float mana, then cast and have it paid with no
@@ -1534,7 +1534,7 @@ public sealed class TurnDriver
                     // in the flow: as the engine proposes, or as the player
                     // says when only a source the engine does not propose can
                     // pay it (a Treasure, #3683).
-                    payment: Majik.Core.Game.CastPayment.InFlow(manaResolver.Context(actor)),
+                    payment: Majik.Core.Game.CastPayment.InFlow(PaysFrom(actor)),
                     preChosenX: definition.HasVariableX ? 0 : null);
                 return true;
             }
@@ -1560,50 +1560,28 @@ public sealed class TurnDriver
                     $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
                 return;
             }
-            // CR 601.2h-analogue for abilities (CR 602.2b) — re-validate
-            // affordability AT DISPATCH, before prompting for targets or
-            // mutating anything. The bot enumerates activations against
-            // POTENTIAL mana (floating pool + untapped sources, colour-blind
-            // — LegalActionEnumerator.CanAffordAbility), but payment here
-            // draws from the FLOATING POOL only (ManaCostCost.CanPay →
-            // ManaPool.CanPay). A proposal whose mana never got floated (or
-            // whose pool emptied between proposal and execution) is a STALE
-            // proposal: swallow it like the PlayLand / loyalty paths do
-            // instead of letting CostPayment.PayCosts throw
-            // InvalidPlayerActionException("Cannot pay cost: R") through the
-            // priority pump — that crashed live matches. The bot's per-turn
-            // failed-proposal memo prevents a re-propose spin.
-            // CR 106.4 — re-validate under the ability-cost spend context so
-            // spend-restricted floating mana (Sunken Citadel / Eldrazi Temple)
-            // the ability's source doesn't satisfy is treated as unavailable
-            // here exactly as it will be at payment (AbilityActivator passes the
-            // same context). Matches the spell-cast gate's posture.
-            var activateSpendContext = Majik.Core.Mana.ManaSpendContext.ForAbilityCost(
-                activate.Ability.Source as Majik.Core.Cards.ICard);
-            // #3692 — the mana part may also come from untapped sources (paid
-            // below, before the costs, exactly as a spell's mana is), so a
-            // proposal is stale only when the pool and those sources cannot
-            // cover it or a non-mana cost cannot be paid.
-            if (!new Majik.Core.Costs.CostPayment().CanPayCosts(
-                    actor, activate.Ability.Costs, activateSpendContext)
-                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor, activate.Ability.Source as Majik.Core.Cards.ICard) is { } activateMana
-                    && new Majik.Core.Costs.CostPayment().CanPayCosts(
-                        actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
-                    // #3683 — a source auto-pay does not use (its cost
-                    // sacrifices) still counts: the player names it.
-                    && manaResolver.TrySelectSourcesAllowing(actor, activateMana, _ => true, out _,
-                        Majik.Core.Costs.ActivationMana.SourceSpentByCost(
-                            activate.Ability.Costs, activate.Ability.Source as Majik.Core.Cards.ICard))))
+            // CR 602.2b — re-validate that the cost can be paid AT DISPATCH,
+            // before prompting for targets or mutating anything: a proposal
+            // whose mana is gone (a stale proposal) is refused rather than
+            // throwing through the priority pump. The mana may come from the
+            // pool or untapped sources (#3692), one auto-pay does not use among
+            // them (#3683), read under the ability's spend context (CR 106.4).
+            var activateSource = activate.Ability.Source as Majik.Core.Cards.ICard;
+            var activateSpendContext = Majik.Core.Mana.ManaSpendContext.ForAbilityCost(activateSource);
+            var proposedCost = Majik.Core.Payments.TotalCost.Of(activate.Ability.Costs, actor, activateSpendContext);
+            if (!Majik.Core.Payments.Payment.IsPayable(proposedCost, PaysFrom(actor) with
+                {
+                    Exclude = Majik.Core.Payments.TotalCost.SourceSpentBy(activate.Ability.Costs, activateSource),
+                }))
             {
                 // #3718 — say why: a stale proposal or a cost the player's
                 // mana cannot pay (a hybrid pip needs one of its halves,
                 // CR 107.4e) is refused before anything is paid (CR 602.2b).
-                var costText = Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor, activate.Ability.Source as Majik.Core.Cards.ICard)?.ToBraceString();
                 _agents[actor].NotifyActionReversed(
-                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: " +
-                    (costText is null
+                    $"Cannot activate {activateSource?.Name ?? "that ability"}: " +
+                    (proposedCost.ManaToPay.TotalValue == 0
                         ? "its cost cannot be paid now (CR 602.2b)."
-                        : $"its cost {costText} cannot be paid with the mana available (CR 602.2b, 107.4e)."));
+                        : $"its cost {proposedCost.ManaToPay.ToBraceString()} cannot be paid with the mana available (CR 602.2b, 107.4e)."));
                 return;
             }
 
@@ -1716,20 +1694,29 @@ public sealed class TurnDriver
                     activate.Ability.Costs, x);
             }
 
-            // CR 601.2g / 602.2b — pay the mana from the pool and untapped
-            // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
+            // CR 601.2g / 602.2b — the player chooses how the cost is paid,
+            // from the pool and untapped sources, as for a spell (#3692).
+            // Nothing is paid until ActivateAbility. Mirrors
+            // GameFacade.DispatchActivate.
             announcing.Dispose();
-            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver)
+            var total = Majik.Core.Payments.TotalCost.Of(costsToPay, actor, activateSpendContext, "this ability");
+            var paymentContext = PaysFrom(actor) with
+            {
+                Exclude = Majik.Core.Payments.TotalCost.SourceSpentBy(costsToPay, activateSource),
+            };
+            var plan = await Majik.Core.Payments.Payment.ChooseAsync(
+                    total, paymentContext, activateSource, _agents[actor], ctx)
                 ?? throw new Majik.Core.Players.Agents.CastCancelledException();
             // CR 732.1 — an activation that turns out illegal is reversed with
-            // the mana abilities its mana step activated: nothing stays tapped.
+            // the mana abilities its payment activated: nothing stays tapped.
             var activated = false;
+            Majik.Core.Payments.PaymentReceipt? receipt = null;
 
             var activator = new Majik.Core.Services.AbilityActivator(_stack, _eventBus);
             try
             {
-                activator.ActivateAbility(activate.Ability, actor, targets, costsToPay, ctx);
+                activator.ActivateAbility(activate.Ability, actor, targets, costsToPay, ctx,
+                    new Majik.Core.Payments.ActivationPayment(plan, paymentContext) { WhenExecuted = r => receipt = r });
                 activated = true;
             }
             catch (InvalidOperationException)
@@ -1753,10 +1740,9 @@ public sealed class TurnDriver
             {
                 if (!activated)
                 {
-                    produced.Reverse();
                     _agents[actor].NotifyActionReversed(
-                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: the activation was illegal" +
-                        (produced.IsEmpty ? " (CR 732.1)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                        $"Cannot activate {activateSource?.Name ?? "that ability"}: the activation was illegal" +
+                        (receipt is { Reversed: true } ? "; the mana abilities activated for it were reversed (CR 732.1)." : " (CR 732.1)."));
                 }
             }
         }
@@ -2143,6 +2129,7 @@ public sealed class TurnDriver
             // CR 514.2 — "attack as though it didn't have defender this
             // turn" grants (Nivix Cyclops) expire at cleanup.
             permanent.CanAttackAsThoughItDidntHaveDefenderThisTurn = false;
+            permanent.ExertedThisTurn = false; // CR 701.43
             // CR 514.2 — the per-turn "was dealt damage this turn" flag
             // (Needle Drop etc., CR 120.3) clears alongside marked damage.
             permanent.ClearWasDealtDamageThisTurn();

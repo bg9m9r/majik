@@ -49,7 +49,16 @@ public static class TokenFactory
         CharacteristicPowerToughness? DefinedPowerToughness = null,
         // CR 111.4 / 613.4c — "with 'This token gets +N/+N …'", and a copy of
         // an object that has such an ability.
-        PowerToughnessModifier? OwnModifier = null);
+        PowerToughnessModifier? OwnModifier = null,
+        // CR 111.4 — the card types the token has beside creature ("artifact
+        // creature token").
+        IReadOnlyList<CardType>? ExtraTypes = null,
+        // CR 111.4 — the abilities the token is created with that are not
+        // keywords ("with 'Sacrifice this token: Add {C}.'"), built for each
+        // token made, so a doubled token and a copy of the token have them too.
+        Func<Permanent, Player, IEnumerable<IAbility>>? Abilities = null,
+        // CR 111.4, 205.4 — "legendary" and the other supertypes.
+        IReadOnlyList<CardSupertype>? Supertypes = null);
 
     /// <summary>Create a creature token and put it onto the battlefield under
     /// the given controller. Uses <see cref="ZoneService"/> when supplied so
@@ -109,11 +118,64 @@ public static class TokenFactory
         {
             token.AddAbility(new KeywordAbility(kw, token, controller));
         }
+        foreach (var type in spec.ExtraTypes ?? Array.Empty<CardType>()) token.AddCardType(type);
+        foreach (var supertype in spec.Supertypes ?? Array.Empty<CardSupertype>()) token.AddSupertype(supertype);
+        if (spec.Abilities is { } abilities)
+        {
+            foreach (var ability in abilities(token, controller)) token.AddAbility(ability);
+        }
+        // CR 707.2 — what a copy of this token copies: the characteristics
+        // the effect that created it gave it.
+        token.TokenDefinition = spec;
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
         ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
 
         return token;
+    }
+
+    /// <summary>
+    /// CR 707.2, 111.4 — the characteristics a token that's a copy of
+    /// <paramref name="token"/> is created with: not its counters, damage or
+    /// the effects on it. Name, power, toughness and colours are those the
+    /// effect that made the token gave it
+    /// (<see cref="Permanent.TokenDefinition"/>), or are read off the object
+    /// when it has none on record. Types, subtypes, supertypes and keyword
+    /// abilities are the object's own (not what continuous effects give it),
+    /// because many cards stamp them on the token after creating it ("artifact
+    /// creature token", "legendary", toxic). Other abilities are copied only
+    /// when the definition has them (<see cref="TokenSpec.Abilities"/>, #3703).
+    /// </summary>
+    public static TokenSpec CopiableValuesOf(Permanent token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        var defined = token.TokenDefinition;
+        // "Attacks this combat if able" is an effect on the token, kept as a
+        // marker ability (Legion Warboss): not a copiable value.
+        var keywords = token.Abilities.OfType<KeywordAbility>()
+            .Where(k => k.Keyword != "AttacksThisCombat")
+            .Select(k => (k.Keyword, k.Arg))
+            .Distinct()
+            .ToList();
+        var made = defined?.Abilities;
+
+        var spec = defined ?? new TokenSpec(
+            Name: token.Name,
+            Power: token.PrintedPowerToughness?.Power ?? 0,
+            Toughness: token.PrintedPowerToughness?.Toughness ?? 0,
+            Colors: CardColors.GetColors(token).ToList(),
+            DefinedPowerToughness: token.CharacteristicPowerToughness,
+            OwnModifier: token.PowerToughnessModifier);
+        return spec with
+        {
+            Subtypes = token.PrintedSubtypes.ToList(),
+            ExtraTypes = token.PrintedCardTypes.Where(t => t != CardType.Creature).ToList(),
+            Supertypes = token.Supertypes.ToList(),
+            Keywords = null,
+            Abilities = (copy, controller) => keywords
+                .Select(k => (IAbility)new KeywordAbility(k.Keyword, copy, controller, arg: k.Arg))
+                .Concat(made?.Invoke(copy, controller).Where(a => a is not KeywordAbility) ?? []),
+        };
     }
 
     /// <summary>
@@ -382,38 +444,30 @@ public static class TokenFactory
         return permanent;
     }
 
-    /// <summary>Amass token (CR 701.49). Creates a 0/0 black [tribe] Army
-    /// creature token and puts it onto the battlefield.
-    /// Caller then adds +1/+1 counters via AmassAction.</summary>
-    public static Creature CreateArmy(
+    /// <summary>
+    /// CR 701.47a — the token amass creates: a 0/0 black [subtype] Army
+    /// creature token. One <see cref="TokenCreationIntent"/> on the
+    /// controller's replacement bus, as every token creation is (CR 111.1,
+    /// 614.1a), so a token doubler makes more and all of them are returned;
+    /// none when a replacement makes none. <see cref="Keywords.AmassAction"/>
+    /// then puts the counters on the one the player chooses.
+    /// </summary>
+    public static IReadOnlyList<Creature> CreateArmy(
         Player controller,
-        CardSubtype tribe,
+        CardSubtype subtype,
         ZoneService? zones = null)
     {
-        if (controller == null) throw new ArgumentNullException(nameof(controller));
+        ArgumentNullException.ThrowIfNull(controller);
 
-        var subtypes = tribe == CardSubtype.Army
+        var subtypes = subtype == CardSubtype.Army
             ? new[] { CardSubtype.Army }
-            : new[] { tribe, CardSubtype.Army };
-
-        var token = new Creature(
-            $"{tribe} Army", manaCost: "",
-            power: 0, toughness: 0,
-            subtypes: subtypes)
-        {
-            Owner = controller,
-            Controller = controller,
-            IsToken = true,
-            HasSummoningSickness = true,
-        };
-
-        // CR 701.49 — Amass tokens are black [tribe] Army creatures.
-        token.SetTokenColors(new[] { ManaColor.Black });
-
-        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
-
-        return token;
+            : new[] { subtype, CardSubtype.Army };
+        // CR 111.4 — a token's name is its subtypes plus "Token" when the
+        // effect gives no other: "Zombie Army".
+        var spec = new TokenSpec(
+            subtype == CardSubtype.Army ? "Army" : $"{subtype} Army", Power: 0, Toughness: 0,
+            Subtypes: subtypes, Colors: new[] { ManaColor.Black });
+        return CreateOnBattlefield(spec, controller, count: 1, zones, replacements: null);
     }
 
     /// <summary>One Treasure (CR 111.10a): <see cref="CreatePredefined"/>.</summary>

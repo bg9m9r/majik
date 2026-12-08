@@ -1,0 +1,4 @@
+card	line	proved by	text
+Growing Ranks	hash	77febf44d0ebd074	
+Growing Ranks	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G/W}{G/W} Enchantment
+Growing Ranks	1	LinesBesideArmyTokenAndExertInAGameTests.GrowingRanks_PopulatesAtTheBeginningOfItsControllersUpkeep	At the beginning of your upkeep, populate.

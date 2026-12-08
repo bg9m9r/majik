@@ -944,6 +944,15 @@ public static class OracleTriggeredAbilityBinder
         string effectText, Player controller, ICard? source = null,
         IReadOnlyList<Player>? allPlayers = null)
     {
+        // CR 701.47, 701.36 — an effect that is exactly one keyword action of
+        // a family ("amass Orcs 2", "populate"): the family's effect, and
+        // nothing else is read out of the text.
+        if (Majik.Core.Keywords.KeywordActionEffects.Read(effectText, controller) is { } keywordAction)
+        {
+            yield return keywordAction;
+            yield break;
+        }
+
         var m = YouGainLife.Match(effectText);
         if (m.Success)
         {

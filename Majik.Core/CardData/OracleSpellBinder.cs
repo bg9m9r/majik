@@ -141,6 +141,7 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Tokens.CreateCopyTokenTemplate(),
             new SpellTemplates.Templates.Tokens.MultiTargetCopyTokenTemplate(),
             new SpellTemplates.Templates.Tokens.PopulateTemplate(),
+            new SpellTemplates.Templates.Tokens.AmassTemplate(),
             new SpellTemplates.Templates.Tokens.CreateTokensTemplate(),
             new SpellTemplates.Templates.Misc.FogTemplate(),
             new SpellTemplates.Templates.Misc.TargetCantBeBlockedTemplate(),

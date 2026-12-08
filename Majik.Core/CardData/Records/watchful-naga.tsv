@@ -1,0 +1,4 @@
+card	line	proved by	text
+Watchful Naga	hash	fe979ebb20002895	
+Watchful Naga	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Snake Wizard 2/2
+Watchful Naga	1	LinesBesideArmyTokenAndExertInAGameTests.WatchfulNaga_Exerted_ItsControllerDrawsACard	You may exert this creature as it attacks. When you do, draw a card.

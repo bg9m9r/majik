@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Payments;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -171,6 +172,12 @@ public sealed class CombatFlow
             return;
         }
 
+        // CR 508.1g, 508.1j — the optional costs to attack ("You may exert this
+        // creature as it attacks", CR 701.43d) are chosen and paid as part of
+        // the declaration. Their linked "When you do" abilities trigger with
+        // the abilities that trigger on the declaration (CR 508.1m).
+        var whenYouDo = await PayOptionalAttackCostsAsync(attacker, attackerAgent, declared, ctx, ct);
+
         // CR 508.1k / 506.5 — the declaration is committed: every declared
         // attacker is an attacking creature before any "attacks" trigger is
         // checked, so a trigger that reads the whole declaration (exalted's
@@ -197,6 +204,13 @@ public sealed class CombatFlow
         // CR 508.1m, 508.3 — the declaration as a whole, once: "whenever you
         // attack" and "whenever you attack with ..." trigger on it.
         _bus.Publish(new Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent(combat));
+
+        // CR 508.1m, 603.3 — the linked abilities of the costs paid above wait
+        // with the "attacks" triggers for the step's priority.
+        if (whenYouDo.Count > 0 && Majik.Core.Abilities.TriggerManagerRegistry.Get() is { } pendingTriggers)
+        {
+            foreach (var linked in whenYouDo) pendingTriggers.EnqueuePending(linked);
+        }
 
         // CR 508.4 — the declare-attackers step grants priority AFTER attackers
         // are declared and their "whenever ~ attacks" triggers (CR 508.1f) have
@@ -356,6 +370,42 @@ public sealed class CombatFlow
     }
 
     /// <summary>
+    /// CR 508.1g, 508.1j — each declared attacker's optional costs to attack:
+    /// "You may exert this creature as it attacks" (CR 701.43d,
+    /// <see cref="Majik.Core.Keywords.ExertAsItAttacksAbility"/>). The
+    /// attacking player chooses, the cost is paid through
+    /// <see cref="Majik.Core.Keywords.ExertAction"/>, and the linked "When you
+    /// do" abilities of the costs paid are returned, to trigger with the
+    /// declaration's other abilities (CR 508.1m, 607.2h).
+    /// </summary>
+    private async Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> PayOptionalAttackCostsAsync(
+        Player attackingPlayer,
+        IPlayerAgent attackerAgent,
+        CombatPlan plan,
+        GameContext ctx,
+        CancellationToken ct)
+    {
+        List<Majik.Core.Abilities.ITriggeredAbility>? linked = null;
+        foreach (var decl in plan.Attackers)
+        {
+            var costs = decl.Attacker.EffectiveAbilities
+                .OfType<Majik.Core.Keywords.ExertAsItAttacksAbility>()
+                .Where(a => a.MayBePaid(decl.Attacker))
+                .ToList();
+            foreach (var cost in costs)
+            {
+                var pays = await attackerAgent.ChooseOptionalAsync(
+                    $"Exert {decl.Attacker.Name} as it attacks? {cost.Description}",
+                    cost.Intent, decl.Attacker.Name, ct).ConfigureAwait(false);
+                if (!pays) continue;
+                if (!Majik.Core.Keywords.ExertAction.Exert(decl.Attacker, attackingPlayer, _bus)) continue;
+                if (cost.Paid(decl.Attacker, attackingPlayer) is { } trigger) (linked ??= new()).Add(trigger);
+            }
+        }
+        return linked ?? (IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>)Array.Empty<Majik.Core.Abilities.ITriggeredAbility>();
+    }
+
+    /// <summary>
     /// CR 508.1g — charge each declared attacker's "unless its controller
     /// pays {cost}" tax (Ghostly Prison / Propaganda / Sphere of Safety),
     /// returning a pruned <see cref="CombatPlan"/> with the unpaid attackers
@@ -427,32 +477,31 @@ public sealed class CombatFlow
                 continue;
             }
 
+            // CR 508.1g-h — the cost to attack, locked in. It is no spell's
+            // and no ability's, so mana with a spend restriction does not pay
+            // it (CR 106.6).
             var totalGeneric = owed.Sum(r => r.CostPerAttacker.TotalValue);
-            var cost = new ManaCostCost(
-                Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(totalGeneric));
+            var cost = TotalCost.OfMana(
+                Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(totalGeneric),
+                Majik.Core.Mana.ManaSpendContext.None,
+                what: decl.Attacker.Name);
+            var payment = new PaymentContext(attackingPlayer, _effects, _bus);
 
-            // CR 508.1g — the controller pays only if they both CAN and CHOOSE
-            // to. Ask the agent (declarative Yes/No) before charging; a
-            // decline or an unaffordable cost un-declares the attacker.
-            // CR 601.2g / 605.3a — the tax is paid like any mana cost: from the
-            // floating pool and the player's untapped mana sources, which the
-            // player chooses (or leaves to auto-pay) once they agree to pay.
+            // CR 508.1g-j — the controller pays only if they both CAN and
+            // CHOOSE to: asked first; a decline or an unaffordable cost
+            // un-declares the attacker. The mana comes from the floating pool
+            // and the player's untapped mana sources, which the player chooses
+            // (or leaves to auto-pay) once they agree to pay.
             var paid = false;
-            var resolver = new Majik.Core.Costs.ManaPaymentResolver(_effects, _bus);
-            if (Majik.Core.Costs.ActivationMana.CanProduce(attackingPlayer, cost.Cost, resolver))
+            if (Payment.IsPayable(cost, payment))
             {
                 var question = totalGeneric > 0
                     ? $"Pay {{{totalGeneric}}} for {decl.Attacker.Name} to attack?"
                     : $"Declare {decl.Attacker.Name} as an attacker?";
-                var wantsToPay = await attackerAgent.ChooseYesNoAsync(
-                    ctx, question, decl.Attacker.Name, ct).ConfigureAwait(false);
-                if (wantsToPay
-                    && await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                        attackingPlayer, cost.Cost, decl.Attacker, attackerAgent, ctx, resolver, ct).ConfigureAwait(false)
-                    && cost.CanPay(attackingPlayer))
+                if (await attackerAgent.ChooseYesNoAsync(ctx, question, decl.Attacker.Name, ct).ConfigureAwait(false))
                 {
-                    cost.Pay(attackingPlayer);
-                    paid = true;
+                    paid = await Payment.PayAsync(cost, payment, decl.Attacker, attackerAgent, ctx, ct)
+                        .ConfigureAwait(false) is { Paid: true };
                 }
             }
 

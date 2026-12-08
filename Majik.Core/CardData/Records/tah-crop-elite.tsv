@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tah-Crop Elite	hash	f151188d6e384852	
+Tah-Crop Elite	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Bird Warrior 2/2
+Tah-Crop Elite	1	LinesBesideArmyTokenAndExertInAGameTests.AFlyer_IsBlockedByAFlyer_AndNotByACreatureWithout	Flying
+Tah-Crop Elite	2	LinesBesideArmyTokenAndExertInAGameTests.TahCropElite_Exerted_HerCreaturesGetPlusOnePlusOneUntilEndOfTurn	You may exert this creature as it attacks. When you do, creatures you control get +1/+1 until end of turn.

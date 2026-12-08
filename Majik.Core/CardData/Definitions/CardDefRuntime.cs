@@ -1657,11 +1657,14 @@ public static class CardDefRuntime
     {
         var amount = def.Amount;
         var tribe = ParseSubtype(def.Tribe);
+        // CR 701.47a — the player who amasses is the one who controls the
+        // ability as it resolves.
         return new Effect(
             $"{card.Name}: amass {def.Tribe} {amount}",
-            () =>
+            async rc =>
             {
-                Majik.Core.Keywords.AmassAction.Apply(controller, amount, tribe);
+                var you = rc.You(card);
+                await Majik.Core.Keywords.AmassAction.AmassAsync(you, tribe, amount, rc.AgentFor(you), rc.Ct).ConfigureAwait(false);
             });
     }
 

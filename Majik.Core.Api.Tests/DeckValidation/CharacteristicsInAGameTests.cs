@@ -51,6 +51,7 @@ public sealed class CharacteristicsInAGameTests
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Crush Dissent"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Daze"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Dispel"] = "#4374 the proof has no spell that costs {0} for a spell that answers only instants",
         ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
@@ -58,6 +59,7 @@ public sealed class CharacteristicsInAGameTests
         ["Fury"] = "#4910 alone on the battlefield, its enters ability can only target itself",
         ["Mantis Rider"] = "#4973 the snapshot shows its mana cost out of the printed order",
         ["Red Elemental Blast"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Saruman's Trickery"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Snuff Out"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
         ["Urza's Power Plant"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",

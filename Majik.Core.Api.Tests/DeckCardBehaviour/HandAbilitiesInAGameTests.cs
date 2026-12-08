@@ -294,7 +294,7 @@ public sealed class HandAbilitiesInAGameTests
     public async Task Channel_IsOfferedAndPaid_FromUntappedLands_WithNoManaFloating()
     {
         // #3701 — an activation's mana is paid as a spell's is: from the pool
-        // and then untapped sources (ActivationMana). Nothing is tapped first.
+        // and then untapped sources (Payment). Nothing is tapped first.
         var t = LiveTable.Create(new Seat(Hand: new[] { "Boseiju, Who Endures" }, Battlefield: new[] { "Forest", "Wastes" }),
             new Seat(Battlefield: new[] { "Mind Stone" }));
         var boseiju = t.In(t.Alice, ZoneType.Hand, "Boseiju, Who Endures");
