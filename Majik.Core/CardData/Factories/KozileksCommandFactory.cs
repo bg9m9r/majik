@@ -223,7 +223,7 @@ public static class KozileksCommandFactory
                 if (x > 0)
                 {
                     var peeked = ScryAction.Peek(target, x);
-                    if (peeked.Count > 0)
+                    if (!ScryAction.NothingToSee(target, x, peeked))
                     {
                         var agent = AgentRegistry.Get(target);
                         ScryAction.ScryDecision decision;
@@ -239,7 +239,7 @@ public static class KozileksCommandFactory
                                 ToBottom: peeked.ToList(),
                                 TopOrder: Array.Empty<ICard>());
                         }
-                        ScryAction.Apply(target, peeked.Count, decision);
+                        ScryAction.Apply(target, x, decision);
                     }
                 }
 

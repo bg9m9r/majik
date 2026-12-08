@@ -17,7 +17,7 @@ Eidolon of the Great Revel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrinted
 Eidolon of the Great Revel	1	BurnRemainingLinesInAGameTests.Eidolon_ASpellOfManaValueFour_DoesNotTrigger, BurnRemainingLinesInAGameTests.Eidolon_AnOpponentsSpell_DealsTwoToThatOpponent_NotToEidolonsController, BurnRemainingLinesInAGameTests.Eidolon_ItsControllersOwnSpells_OfManaValueThreeOrLess_EachCostTheCasterTwo	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.
 Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
 Elegant Parlor	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.ElegantParlor_EntersTapped	This land enters tapped.
-Elegant Parlor	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	When this land enters, surveil 1.
+Elegant Parlor	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, family:surveil(you;1;this enters)	When this land enters, surveil 1.
 Goblin Guide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin Scout 2/2
 Goblin Guide	1	FactorySpellsInAGameTests.GoblinGuide_Haste_AttacksTheTurnItIsCast_TheBearsDoNot	Haste
 Goblin Guide	2	FactorySpellsInAGameTests.GoblinGuide_Attacks_TheDefendersTopCard_ToHandOnlyIfALand	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.

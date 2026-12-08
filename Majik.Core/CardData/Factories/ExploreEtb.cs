@@ -52,7 +52,8 @@ internal static class ExploreEtb
                         replacements: null,
                         eventBus: null,
                         zones: ZoneServiceRegistry.Get(controller),
-                        ct: ctx.Ct).ConfigureAwait(false);
+                        ct: ctx.Ct,
+                        permanentHasLeft: ctx.SourceHasLeft(card)).ConfigureAwait(false);
                 }
             });
 

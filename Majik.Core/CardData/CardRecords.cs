@@ -8,9 +8,8 @@ namespace Majik.Core.CardData;
 /// (mana cost, types, power and toughness, loyalty), then each paragraph of
 /// its rules text from 1, reminder text ignored.</param>
 /// <param name="ProvedBy">What proves the line in a real game: the names of
-/// tests (<c>Class.Method</c>). Empty when nothing does yet. A later kind of
-/// proof (a family proof, step 9.5) is another entry with its own prefix
-/// (<see cref="CardRecords.FamilyProofPrefix"/>).</param>
+/// tests (<c>Class.Method</c>), or the proof of a family the line is made of
+/// (<see cref="CardRecords.FamilyProofPrefix"/>). Empty when nothing does yet.</param>
 /// <param name="Text">The line as printed, for the reader of the record.</param>
 public sealed record CardRecordLine(int Line, IReadOnlyList<string> ProvedBy, string Text)
 {
@@ -63,10 +62,13 @@ public static class CardRecords
     /// <summary>What a refused card is missing, in plain words for a player.</summary>
     public const string NotProvedSummary = "Not yet proved in a game";
 
-    /// <summary>Reserved for step 9.5 (#4626): a line made only of proved
-    /// families is claimed by <c>family:&lt;name&gt;</c> in place of a test.
-    /// No record uses it yet, and the guard accepts only tests until the
-    /// family proofs exist (#4888 to #4891).</summary>
+    /// <summary>A line made only of proved pieces is claimed by
+    /// <c>family:&lt;name&gt;(&lt;parameters&gt;)</c> in place of a test of that
+    /// card (#4888 to #4891; step 9.5, #4626), with no comma inside:
+    /// <c>family:scry(you;2)</c>. The guard in <c>Majik.Core.Api.Tests</c>
+    /// accepts a citation only when the family has its mechanism proofs, the
+    /// card's printed line reads as exactly this citation, and a real game
+    /// shows the card's line runs the family's action with these parameters.</summary>
     public const string FamilyProofPrefix = "family:";
 
     /// <summary>The first row of every record file.</summary>

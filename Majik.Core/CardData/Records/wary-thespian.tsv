@@ -1,4 +1,4 @@
 card	line	proved by	text
 Wary Thespian	hash	002cd11777d69434	
-Wary Thespian	0	-	{1}{G} Creature — Cat Druid 3/1
-Wary Thespian	1	-	When this creature enters or dies, surveil 1.
+Wary Thespian	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Cat Druid 3/1
+Wary Thespian	1	family:surveil(you;1;this enters or dies)	When this creature enters or dies, surveil 1.

@@ -139,7 +139,7 @@ public static class FadingHopeFactory
         if (manaValue <= 3)
         {
             var peeked = ScryAction.Peek(caster, 1);
-            if (peeked.Count > 0)
+            if (!ScryAction.NothingToSee(caster, 1, peeked))
             {
                 var agent = ctx.AgentFor(caster);
                 ScryAction.ScryDecision decision;
@@ -154,7 +154,7 @@ public static class FadingHopeFactory
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                ScryAction.Apply(caster, peeked.Count, decision);
+                ScryAction.Apply(caster, 1, decision);
             }
         }
     }

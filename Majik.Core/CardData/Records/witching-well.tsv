@@ -1,5 +1,5 @@
 card	line	proved by	text
 Witching Well	hash	a1d9d22a040f72bd	
 Witching Well	0	-	{U} Artifact
-Witching Well	1	-	When this artifact enters, scry 2.
+Witching Well	1	family:scry(you;2;this enters)	When this artifact enters, scry 2.
 Witching Well	2	-	{3}{U}, Sacrifice this artifact: Draw two cards.

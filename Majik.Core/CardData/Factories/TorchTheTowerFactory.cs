@@ -210,7 +210,7 @@ public static class TorchTheTowerFactory
                             if (!wasBargained || caster == null) return;
 
                             var peeked = ScryAction.Peek(caster, ScryAmount);
-                            if (peeked.Count == 0) return; // empty library — clean no-op.
+                            if (ScryAction.NothingToSee(caster, ScryAmount, peeked)) return; // empty library — clean no-op.
 
                             var agent = ctx.AgentFor(caster);
                             ScryAction.ScryDecision decision;
@@ -229,7 +229,7 @@ public static class TorchTheTowerFactory
                                     TopOrder: Array.Empty<ICard>());
                             }
 
-                            ScryAction.Apply(caster, peeked.Count, decision);
+                            ScryAction.Apply(caster, ScryAmount, decision);
                         }),
                 };
             });

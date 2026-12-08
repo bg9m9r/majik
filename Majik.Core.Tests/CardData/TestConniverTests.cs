@@ -8,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -22,7 +23,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class TestConniverTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void TestConniver_IsCreature()
@@ -58,13 +60,12 @@ public class TestConniverTests
     [Fact]
     public void TestConniver_EtbConnive_NonLandDiscarded_AddsCounter()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bolt = new Card("Lightning Bolt", "R");
         bolt.SetOwner(alice);
-        alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(alice, bolt, ZoneType.Library);
 
-        var creature = (Creature)NamedCardFactory.Create("Test Conniver", alice);
+        var creature = _game.Place(alice, (Creature)NamedCardFactory.Create("Test Conniver", alice));
         var etb = creature.Abilities.OfType<TriggeredAbility>().First();
         foreach (var effect in etb.Effects) effect.Execute();
 
@@ -76,13 +77,12 @@ public class TestConniverTests
     [Fact]
     public void TestConniver_EtbConnive_LandDiscarded_NoCounter()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var forest = new Land("Forest");
         forest.SetOwner(alice);
-        alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(alice, forest, ZoneType.Library);
 
-        var creature = (Creature)NamedCardFactory.Create("Test Conniver", alice);
+        var creature = _game.Place(alice, (Creature)NamedCardFactory.Create("Test Conniver", alice));
         var etb = creature.Abilities.OfType<TriggeredAbility>().First();
         foreach (var effect in etb.Effects) effect.Execute();
 

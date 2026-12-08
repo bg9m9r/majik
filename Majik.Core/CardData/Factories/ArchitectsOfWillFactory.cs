@@ -181,7 +181,7 @@ public static class ArchitectsOfWillFactory
                         TopOrder: peeked.ToList());
                 }
 
-                ScryAction.Apply(target, peeked.Count, decision);
+                ScryAction.PutBack(target, peeked.Count, decision);
             });
 
         etbTrigger = new TriggeredAbility(

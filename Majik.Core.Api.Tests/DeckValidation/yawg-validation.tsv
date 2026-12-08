@@ -49,7 +49,7 @@ Spymaster's Vault	3	DeckLandLinesInAGameTests.SpymastersVault_ConnivesForEachCre
 Swamp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Swamp
 Underground Mortuary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
 Underground Mortuary	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.UndergroundMortuary_EntersTapped	This land enters tapped.
-Underground Mortuary	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne	When this land enters, surveil 1.
+Underground Mortuary	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, family:surveil(you;1;this enters)	When this land enters, surveil 1.
 Verdant Catacombs	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Verdant Catacombs	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
 Wastewood Verge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land

@@ -2107,7 +2107,7 @@ public static class OracleActivatedAbilityBinder
                 // CR 701.20 / 613.1f — peek the BEARER's controller's own top N.
                 // No source-card reference, so re-homing is trivially sound.
                 var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, count);
-                if (peeked.Count == 0) return;
+                if (Majik.Core.Keywords.ScryAction.NothingToSee(controller, count, peeked)) return;
 
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then to the deterministic all-to-bottom default
@@ -2126,7 +2126,7 @@ public static class OracleActivatedAbilityBinder
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                Fx.Scry(controller, peeked.Count, decision);
+                Fx.Scry(controller, count, decision);
             });
 
         return new ActivatedAbility(
@@ -2171,7 +2171,7 @@ public static class OracleActivatedAbilityBinder
                 var surveiller = rc.Controller ?? controller;
 
                 var peeked = Keywords.SurveilAction.Peek(surveiller, amount);
-                if (peeked.Count == 0) return;
+                if (Keywords.SurveilAction.NothingToSee(surveiller, amount, peeked)) return;
 
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then the all-to-graveyard default — the SAME

@@ -107,7 +107,7 @@ public static class PonderFactory
                             ToBottom: Array.Empty<ICard>(),
                             TopOrder: peeked.ToList());
                     }
-                    ScryAction.Apply(caster, peeked.Count, decision);
+                    ScryAction.PutBack(caster, peeked.Count, decision);
                 }
 
                 // "You may shuffle your library." CR 701.20 — route the

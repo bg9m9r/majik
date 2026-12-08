@@ -189,7 +189,7 @@ public static class HostileInvestigatorFactory
                 // a same-turn re-arm can't slip through. Reset on
                 // TurnStartedEvent below.
                 firedThisTurn = true;
-                TokenFactory.CreateClue(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
+                Majik.Core.Primitives.Fx.Investigate(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
             });
 
         var investigateTrigger = new TriggeredAbility(

@@ -74,7 +74,8 @@ public sealed class CharacteristicsInAGameTests
 
     /// <summary>Every card of the validated decks, every card outside them
     /// that a <see cref="ValidatesAttribute"/> claims a line of (#4886: a
-    /// card's done record needs its line 0 too), and the cards the engine
+    /// card's done record needs its line 0 too), the cards whose rules text
+    /// families claim in full (#4888), and the cards the engine
     /// builds with no factory (the basic lands and the vanilla creatures).</summary>
     public static IReadOnlyList<string> AllCards() =>
         Majik.Core.Api.Tests.DeckValidation.DeckValidation.Decks
@@ -82,6 +83,7 @@ public sealed class CharacteristicsInAGameTests
             .Concat(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Attributed().Select(a => a.Item1.Card))
             .Concat(ImplementedCardNames.InlineFallbackNames)
             .Concat(OnlyLineZero)
+            .Concat(Majik.Core.Api.Tests.Families.FamilyProofs.CardsMadeOfFamilies())
             .Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
 
     /// <summary>Cards outside the validated decks with no rules text: line 0
@@ -367,7 +369,10 @@ public sealed class CharacteristicsInAGameTests
         var t = LiveTable.Create(
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.
-            new Seat(Hand: new[] { printed.Faces?[0].Name ?? printed.Name }, Battlefield: lands.ToArray()),
+            new Seat(Hand: new[] { printed.Faces?[0].Name ?? printed.Name },
+                // A fight spell also needs a creature of its caster's (#4888, Prey Upon).
+                Battlefield: (Repo.GetByName(printed.Name)?.OracleText?.Contains("Target creature you control fights", StringComparison.Ordinal) == true
+                    ? lands.Append("Memnite") : lands).ToArray()),
             new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(bobAlso).ToArray()));
         t.PreferTargets.Add(t.Bob.Id);
         return t;

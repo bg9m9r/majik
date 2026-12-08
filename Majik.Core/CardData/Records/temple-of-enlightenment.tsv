@@ -2,5 +2,5 @@ card	line	proved by	text
 Temple of Enlightenment	hash	44cc2f56a36984e7	
 Temple of Enlightenment	0	-	(no mana cost) Land
 Temple of Enlightenment	1	-	This land enters tapped.
-Temple of Enlightenment	2	-	When this land enters, scry 1.
+Temple of Enlightenment	2	family:scry(you;1;this enters)	When this land enters, scry 1.
 Temple of Enlightenment	3	-	{T}: Add {W} or {U}.

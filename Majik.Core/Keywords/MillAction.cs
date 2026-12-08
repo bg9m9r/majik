@@ -41,6 +41,10 @@ public static class MillAction
             milled.Add(c);
         }
 
+        // CR 701.17b — told to mill more than the library holds, the player
+        // mills what is there; the instruction's number is the event's.
+        Majik.Core.Events.EventBusRegistry.Get(player)?.Publish(
+            new Majik.Core.Events.KeywordActionEvent(KeywordActionFamilies.Mill, player, count, milled));
         return milled;
     }
 }

@@ -92,7 +92,7 @@ public static class DissolveFactory
                         // the pre-agent default sends the peeked card to the
                         // bottom (same fallback as OptFactory / SerumVisionsFactory).
                         var peeked = ScryAction.Peek(caster, 1);
-                        if (peeked.Count == 0) return;
+                        if (ScryAction.NothingToSee(caster, 1, peeked)) return;
 
                         var agent = ctx.AgentFor(caster);
                         ScryAction.ScryDecision decision;
@@ -107,7 +107,7 @@ public static class DissolveFactory
                                 ToBottom: peeked.ToList(),
                                 TopOrder: Array.Empty<ICard>());
                         }
-                        ScryAction.Apply(caster, peeked.Count, decision);
+                        ScryAction.Apply(caster, 1, decision);
                     }),
                 };
             });

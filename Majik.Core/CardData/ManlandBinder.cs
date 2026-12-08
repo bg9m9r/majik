@@ -729,7 +729,7 @@ public static class ManlandBinder
                 {
                     var ctrl = land.Controller ?? controller;
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(ctrl, n);
-                    if (peeked.Count == 0) return;
+                    if (Majik.Core.Keywords.ScryAction.NothingToSee(ctrl, n, peeked)) return;
 
                     var agent = ctx.AgentFor(ctrl);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
@@ -744,7 +744,7 @@ public static class ManlandBinder
                             ToBottom: peeked.ToList(),
                             TopOrder: System.Array.Empty<ICard>());
                     }
-                    Majik.Core.Keywords.ScryAction.Apply(ctrl, peeked.Count, decision);
+                    Majik.Core.Keywords.ScryAction.Apply(ctrl, n, decision);
                 });
         }
         else if (Anthem.Match(effectText) is { Success: true } anm)

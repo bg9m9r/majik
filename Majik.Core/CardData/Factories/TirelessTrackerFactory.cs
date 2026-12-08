@@ -121,7 +121,7 @@ public static class TirelessTrackerFactory
 
         var clueEffect = Effect.WithContext(
             "Tireless Tracker — create a Clue token",
-            rc => TokenFactory.CreateClue(owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => Majik.Core.Primitives.Fx.Investigate(owner, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,

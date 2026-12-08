@@ -173,7 +173,7 @@ public static class FatefulAbsenceFactory
                             // create one Clue token under that controller.
                             if (controller is not null)
                             {
-                                TokenFactory.CreateClue(controller, zoneService);
+                                Majik.Core.Primitives.Fx.Investigate(controller, zoneService);
                             }
                         }),
                 };
