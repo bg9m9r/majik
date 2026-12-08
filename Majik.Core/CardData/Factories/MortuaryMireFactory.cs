@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -133,11 +134,7 @@ public static class MortuaryMireFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card in your graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target creature card in your graveyard", min: 0, max: 1)),
             });
 
         land.AddAbility(etb);

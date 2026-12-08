@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -62,20 +63,7 @@ public static class SwordsToPlowsharesFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather all creatures on the
-                    // battlefield. Removal intent in the bot's ranker pushes
-                    // opponent's biggest threat to the top.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {

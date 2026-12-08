@@ -196,7 +196,10 @@ public static class SacrificeTradePolicy
         foreach (var request in trade.TriggerTargets)
         {
             if (request.MinTargets <= 0) continue;
-            var candidates = request.ResolveCandidates(ctx);
+            // The trigger's own candidates (TargetEvaluator, CR 603.3d): a
+            // request built from a spec holds no pool of its own to read (#4602).
+            var candidates = Majik.Core.Targeting.TargetEvaluator.Candidates(
+                request.Spec, ctx, new Majik.Core.Targeting.TargetChooser(trade.Controller));
             var hostile = request.Intent.HasAny(HostileIntents);
             var usable = hostile
                 ? candidates.Where(c => !IsControlledBy(c, trade.Controller)).ToList()

@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -158,23 +159,10 @@ public static class ColossalSkyturtleFactory
 
         var targetRequests = new[]
         {
-            new TargetRequest(
-                Description: "target card in your graveyard",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Tutor,
-                // Any card in the controller's graveyard (all types). Live
-                // gather at ability-creation time; production path refreshes
-                // LegalCandidates at resolve via agent prompt (EternalWitness
-                // / Wishclaw posture).
-                CandidateGatherer: ctx =>
-                {
-                    var controller = card.Controller ?? owner;
-                    return controller.Zones.Graveyard.GetCards()
-                        .Cast<object>()
-                        .ToList();
-                }),
+            TargetRequest.For(
+                TargetSpec.Target("target card in your graveyard"),
+                BotIntent.Tutor,
+                bringsItsPool: true),
         };
 
         // RE-SOURCE-SAFE (oracle-activated-shape-from-graveyard-return-
@@ -257,19 +245,7 @@ public static class ColossalSkyturtleFactory
 
         var targetRequests = new[]
         {
-            new TargetRequest(
-                Description: "target creature",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce,
-                // Any creature on any player's battlefield — not restricted
-                // to controller-side (oracle: "target creature").
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Creatures()
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(TargetSpec.Creature(), BotIntent.Bounce, bringsItsPool: true),
         };
 
         // RE-SOURCE-SAFE (oracle-activated-shape-from-graveyard-return-

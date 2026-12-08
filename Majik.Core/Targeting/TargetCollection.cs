@@ -138,7 +138,7 @@ public static class TargetCollection
             var live = TargetEvaluator.Candidates(spec, ctx, who);
             var ownPoolEmpty = req.Filter is null
                 ? req.ResolveCandidates(ctx).Count == 0
-                : req.Filter is DescribedSelector;
+                : req.ReadsItsPhrase;
 
             // CR 601.2c — "any other target": the earlier request's picks are
             // not candidates. With no pool of its own, the pool is the earlier

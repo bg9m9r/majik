@@ -267,7 +267,8 @@ internal sealed class ChannelAgent : IPlayerAgent
 
     public Task<CombatPlan> DeclareAttackersAsync(
         GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) =>
-        Ask(new DeclareAttackers(Seat, Cx(DecisionReason.Attackers, ctx), eligibleAttackers)
+        Ask(new DeclareAttackers(Seat, Cx(DecisionReason.Attackers, ctx),
+            ctx.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(Seat, eligibleAttackers, ctx.AllPlayers))
         {
             Via = PromptMethod.DeclareAttackers,
         }, ct);
@@ -277,7 +278,8 @@ internal sealed class ChannelAgent : IPlayerAgent
         IReadOnlyList<Permanent> attackers,
         IReadOnlyList<Permanent> eligibleBlockers,
         CancellationToken ct = default) =>
-        Ask(new DeclareBlockers(Seat, Cx(DecisionReason.Blockers, ctx), attackers, eligibleBlockers)
+        Ask(new DeclareBlockers(Seat, Cx(DecisionReason.Blockers, ctx),
+            ctx.BlockDeclaration ?? new Majik.Core.Combat.BlockRequest(Seat, attackers, eligibleBlockers))
         {
             Via = PromptMethod.DeclareBlockers,
         }, ct);

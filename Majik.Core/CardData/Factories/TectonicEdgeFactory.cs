@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -179,12 +180,7 @@ public static class TectonicEdgeFactory
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonbasic land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target nonbasic land"), BotIntent.Removal),
             });
 
         land.AddAbility(destroyAbility);

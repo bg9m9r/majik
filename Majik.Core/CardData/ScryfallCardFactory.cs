@@ -138,6 +138,8 @@ public sealed class ScryfallCardFactory
         {
             card.AddAbility(trig);
         }
+        // #4927 — adapt, populate and exert printed as the permanent's own ability.
+        KeywordActionBinder.Bind(card, entity, owner);
         if (_replacements != null)
         {
             // Chain (most specific → least): Shock → Subtype → Count → Unconditional.

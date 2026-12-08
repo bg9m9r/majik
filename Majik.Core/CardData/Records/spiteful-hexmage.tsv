@@ -1,0 +1,4 @@
+card	line	proved by	text
+Spiteful Hexmage	hash	38da813b6830a700	
+Spiteful Hexmage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Human Warlock 3/2
+Spiteful Hexmage	1	family:cursed-role(you;1;attached to target creature you control;this enters)	When this creature enters, create a Cursed Role token attached to target creature you control.

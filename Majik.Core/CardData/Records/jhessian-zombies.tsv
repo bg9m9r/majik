@@ -1,0 +1,5 @@
+card	line	proved by	text
+Jhessian Zombies	hash	0f9ddead36f97339	
+Jhessian Zombies	0	-	{4}{U}{B} Creature — Zombie 2/4
+Jhessian Zombies	1	-	Fear
+Jhessian Zombies	2	family:typecycling(Islandcycling;{2})+typecycling(Swampcycling;{2})	Islandcycling {2}, swampcycling {2}

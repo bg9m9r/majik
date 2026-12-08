@@ -20,8 +20,9 @@ namespace Majik.Core.CardData;
 /// <item><see cref="UnimplementedCards.CastWayKeywords"/> and <see cref="UnimplementedCards.CastWays"/>:
 /// a printed way to cast that is never offered, by its keyword read from the card data, or by
 /// name when it has none (owner decision, 2026-12-07, #4825 and #4847);</item>
-/// <item><see cref="UnimplementedCards.AbilityKeywords"/>: a printed keyword ability of the card
-/// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
+/// <item><see cref="UnimplementedCards.AbilityKeywords"/> and <see cref="UnimplementedCards.ZoneKeywordCostNotBuilt"/>:
+/// a printed keyword ability of the card in hand or graveyard that is never offered (same decision,
+/// #4863): none by its keyword since they are built, a card by its line when the cost is not (#4986);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
 /// <item><see cref="UncalledOverloadLosses"/>: a card a game builds with less than its factory
@@ -57,7 +58,7 @@ public static class CardImplementation
     /// is proved in a real game.
     /// </summary>
     public static CardRefusal? RefusalOf(ICard card) =>
-        RefusalBeforeProof(card) ?? NotProvedInItsGame(card)?.Refusal;
+        RefusalBeforeProof(card) ?? NotProvedRefusalInItsGame(card);
 
     /// <summary>
     /// Every rule but the last (#4884): whether the engine runs the built
@@ -73,7 +74,7 @@ public static class CardImplementation
     /// <summary>
     /// <see cref="RefusalOf(ICard)"/> without its last rule (#4884). A caller
     /// with rules of its own to add (<c>CardPlayability</c>) asks this, then
-    /// its rules, then <see cref="NotProvedInItsGame"/>, so that a card
+    /// its rules, then <see cref="NotProvedRefusalInItsGame"/>, so that a card
     /// another rule refuses gives that rule's reason.
     /// </summary>
     public static CardRefusal? RefusalBeforeProof(ICard card)
@@ -128,6 +129,29 @@ public static class CardImplementation
     }
 
     /// <summary>
+    /// #4817 — a card of a game of three or more seats is refused while a line
+    /// of it that names opponents has no three-seat proof
+    /// (<see cref="ThreeSeatProofs"/>). The seats are the ones the game began
+    /// with (CR 800.1), so a player who leaves releases no card. Null in a game of two seats, in a game
+    /// built to develop and prove cards, and for a card of no game.
+    /// </summary>
+    public static CardRefusal? NotProvedAtItsTable(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (card.Owner?.Game is not { } game) return null;
+        if (game.Players.Count < ThreeSeatProofs.Seats || game.Options.UnprovedCardsArePlayable) return null;
+        return ThreeSeatProofs.RefusalOf(card.Name);
+    }
+
+    /// <summary>
+    /// The last rules asked of a card of a game, in order: proved in a real
+    /// game (#4884), then proved at its number of seats (#4817). A card
+    /// another rule refuses gives that rule's reason.
+    /// </summary>
+    public static CardRefusal? NotProvedRefusalInItsGame(ICard card) =>
+        NotProvedInItsGame(card)?.Refusal ?? NotProvedAtItsTable(card);
+
+    /// <summary>
     /// #4884 — why a card is refused as not proved in a real game: the lines
     /// its record leaves open, as data (<see cref="UnprovedCard.Lines"/>),
     /// none when it has no record. Null when it is proved, or when the name is
@@ -147,7 +171,7 @@ public static class CardImplementation
         if (!backFace || card is not Card { MdfcState: { } mdfc }) return IsPlayable(card, out reason);
         // The back face is no card of its own: the record is the card's (#4884).
         if (!IsPlayable(mdfc.BackFaceName, row: null, out reason)) return false;
-        if (NotProvedInItsGame(card) is not { } notProved) return true;
+        if (NotProvedRefusalInItsGame(card) is not { } notProved) return true;
         reason = notProved.Reason;
         return false;
     }
@@ -239,7 +263,7 @@ public static class CardImplementation
             // An ability of the card in hand or graveyard (unearth, embalm)
             // is not a way to cast it: the reason says which is missing.
             return new(
-                UnimplementedCards.AbilityKeywords.ContainsKey(way.Text)
+                UnimplementedCards.AbilityKeywords.ContainsKey(way.Text) || way.Issue == UnimplementedCards.ZoneKeywordCostNotBuilt
                     ? $"{name} is not implemented in full: an ability it prints is never offered ({way.Text}, #{way.Issue})."
                     : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).",
                 $"{way.Text} is not supported yet.");
@@ -304,6 +328,7 @@ public static class CardImplementation
         foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
         foreach (var (keyword, issue) in UnimplementedCards.CastWayKeywords) Add(issue, $"UnimplementedCards.CastWayKeywords: {keyword}");
         foreach (var (keyword, issue) in UnimplementedCards.AbilityKeywords) Add(issue, $"UnimplementedCards.AbilityKeywords: {keyword}");
+        Add(UnimplementedCards.ZoneKeywordCostNotBuilt, "ZoneKeywords.UnbuiltLine");
         Add(UnimplementedCards.AurasNotProved, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");

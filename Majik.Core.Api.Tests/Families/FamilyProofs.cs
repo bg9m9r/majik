@@ -11,9 +11,11 @@ public static class FamilyProofs
     /// <summary>Every family claim.</summary>
     public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
         KeywordActionLinesInAGameTests.Claims()
+            .Concat(ArmyTokenAndExertLinesInAGameTests.Claims())
             .Concat(PredefinedTokenLinesInAGameTests.Claims().Select(l => ((l.Card, l.Line), l.Citation)))
             .Concat(TapForManaLinesInAGameTests.Claims())
             .Concat(EntersTappedLinesInAGameTests.Claims())
+            .Concat(ZoneKeywordLinesInAGameTests.Claims())
             .Concat(LineFamilies.SelectMany(f => f.Claims()));
 
     /// <summary>The families of whole printed lines found by a

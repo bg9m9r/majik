@@ -105,6 +105,21 @@ public static class ManaAbilityCosts
         return Declare(pay, cost);
     }
 
+    /// <summary>The payer of a part of a mana ability's cost that is a cost of
+    /// its own: a sacrifice, tapping other permanents (CR 605.3a, 601.2h).
+    /// Paid through <see cref="Payments.Payment"/>, as every cost is.</summary>
+    /// <exception cref="InvalidOperationException">It cannot be paid.</exception>
+    public static Action<Player> Pays(Costs.ICost cost)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        return player =>
+        {
+            var receipt = Payments.Payment.PayFromPool(
+                Payments.TotalCost.Of([cost], player, Mana.ManaSpendContext.None), Payments.PaymentContext.For(player));
+            if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
+        };
+    }
+
     /// <summary>The declaration <paramref name="payer"/> carries; null for a
     /// payer built without one.</summary>
     public static ManaAbilityCost? DeclaredFor(Action<Player>? payer) =>

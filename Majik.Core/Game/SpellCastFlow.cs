@@ -52,7 +52,10 @@ public sealed class SpellCastFlow
     /// <item>The card is currently in the player's sideboard zone.</item>
     /// <item>It is the player's own turn, in a main phase, with an empty
     ///       stack (CR 702.139c — "any time you could cast a sorcery").</item>
-    /// <item>The controller can pay the {3} tax from their mana pool.</item>
+    /// <item>The controller can pay the {3}, from their mana pool and untapped
+    ///       mana sources (CR 605.3a), through <see cref="Payment"/>. With
+    ///       <paramref name="agent"/> they choose how; without one, as the
+    ///       engine proposes.</item>
     /// </list>
     ///
     /// On success: the {3} is deducted, the card is moved sideboard → hand,
@@ -63,11 +66,12 @@ public sealed class SpellCastFlow
     /// <exception cref="InvalidOperationException">
     /// Thrown when any precondition fails.
     /// </exception>
-    public Task CastCompanionAsync(
+    public async Task CastCompanionAsync(
         Player caster,
         ICard card,
         GameContext ctx,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IPlayerAgent? agent = null)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -110,7 +114,14 @@ public sealed class SpellCastFlow
 
         // CR 702.139c — pay the {3} tax. Atomic — if the pool can't cover
         // it, refuse the move entirely.
-        if (!caster.PayMana(ValueObjects.ManaCost.Parse("{3}")))
+        // A special action's cost is no spell's and no ability's (CR 116.2g),
+        // so mana with a spend restriction does not pay it (CR 106.6).
+        var tax = TotalCost.OfMana(ValueObjects.ManaCost.Parse("{3}"), Mana.ManaSpendContext.None, what: card.Name);
+        var taxContext = PaymentContextFor(caster, _eventBus);
+        var receipt = agent is null
+            ? Payment.Propose(tax, taxContext) is { } proposed ? Payment.Execute(tax, proposed, taxContext) : null
+            : await Payment.PayAsync(tax, taxContext, card, agent, ctx, ct).ConfigureAwait(false);
+        if (receipt is not { Paid: true })
         {
             throw new InvalidOperationException(
                 $"Cannot move companion {card.Name} from sideboard: "
@@ -120,8 +131,6 @@ public sealed class SpellCastFlow
         // Move sideboard → hand, then latch the once-per-game ledger.
         _zoneService.MoveCard(card, ZoneType.Sideboard, ZoneType.Hand, controller: caster);
         caster.MarkCompanionUsed();
-
-        return Task.CompletedTask;
     }
 
     public async Task<Spells.Spell> CastAsync(
@@ -202,6 +211,13 @@ public sealed class SpellCastFlow
     /// flow is shown under and keeps once pushed (CR 601.2a). Lets a dispatcher
     /// that asks for mana before calling <see cref="CastAsync"/> name the stack
     /// entry the payment is for. Consumes nothing.</summary>
+    /// <summary>How <paramref name="caster"/> pays a cost that is not a
+    /// cast's (the companion's {3}, CR 116.2g).</summary>
+    private static PaymentContext PaymentContextFor(Player caster, IEventBus? bus) =>
+        new(caster, caster.Zones.Battlefield.GetCards().OfType<Permanent>()
+                .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null),
+            bus);
+
     public Guid PeekNextCastId(ICard card) => CastId(card, _castSeq + 1);
 
     private Guid NextCastId(ICard card) => CastId(card, ++_castSeq);

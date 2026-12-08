@@ -7,6 +7,7 @@ using Majik.Core.Zones;
 using Majik.Core.Events;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -181,12 +182,7 @@ public static class VendilionCliqueFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.HandHate),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.HandHate),
             });
 
         card.AddAbility(etb);

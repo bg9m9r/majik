@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -140,11 +141,8 @@ public static class FuryFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target creatures and/or planeswalkers",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(
+                    TargetSpec.Target("any number of target creatures and/or planeswalkers", min: 0, max: int.MaxValue)),
             },
             damageDivision: new DamageDivisionSpec(DividedDamage, TargetSlotIndex: 0));
 

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Glorybringer	hash	171b819f1c6140f8	
-Glorybringer	0	-	{3}{R}{R} Creature — Dragon 4/4
-Glorybringer	1	-	Flying, haste
-Glorybringer	2	-	You may exert this creature as it attacks. When you do, it deals 4 damage to target non-Dragon creature an opponent controls.
+Glorybringer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{R} Creature — Dragon 4/4
+Glorybringer	1	LinesBesideArmyTokenAndExertInAGameTests.Glorybringer_FliesAndAttacksTheTurnItEnters	Flying, haste
+Glorybringer	2	LinesBesideArmyTokenAndExertInAGameTests.Glorybringer_Exerted_DealsFourDamageToTargetNonDragonCreatureAnOpponentControls	You may exert this creature as it attacks. When you do, it deals 4 damage to target non-Dragon creature an opponent controls.

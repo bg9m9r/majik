@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -110,9 +111,7 @@ public static class TalesEndFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target activated ability, triggered ability, or legendary spell",
-                    1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target activated ability, triggered ability, or legendary spell")),
             },
             EffectFactory: p =>
             {

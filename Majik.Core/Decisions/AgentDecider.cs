@@ -206,12 +206,16 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
                 return As<TAnswer, PaymentAnswer>(Agent.ChoosePaymentAsync(view, ((Pay)d).Request, ct));
 
             case PromptMethod.DeclareAttackers:
-                return As<TAnswer, CombatPlan>(Agent.DeclareAttackersAsync(view, ((DeclareAttackers)d).Eligible, ct));
+                {
+                var a = (DeclareAttackers)d;
+                return As<TAnswer, CombatPlan>(Agent.DeclareAttackersAsync(view.Declaring(a.Request), a.Eligible, ct));
+            }
 
             case PromptMethod.DeclareBlockers:
             {
                 var b = (DeclareBlockers)d;
-                return As<TAnswer, BlockPlan>(Agent.DeclareBlockersAsync(view, b.Attackers, b.Eligible, ct));
+                return As<TAnswer, BlockPlan>(
+                    Agent.DeclareBlockersAsync(view.Declaring(b.Request), b.Attackers, b.Eligible, ct));
             }
 
             case PromptMethod.ChooseScryDecision:

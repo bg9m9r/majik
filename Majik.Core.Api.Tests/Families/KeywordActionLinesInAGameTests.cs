@@ -39,7 +39,9 @@ public sealed class KeywordActionLinesInAGameTests
     private static readonly Lazy<IReadOnlyList<FamilyLine>> Found = new(() => CardRecords.CardsWithADefinition()
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
-            .Select(l => KeywordActionFamilies.Read(l.Text) is { } action ? new FamilyLine(row.Name, l.Line, action) : null)
+            // Amass, adapt, populate and exert are played by ArmyTokenAndExertLinesInAGameTests (#4927).
+            .Select(l => KeywordActionFamilies.Read(l.Text) is { } action && !ArmyTokenAndExertLinesInAGameTests.Covers(action.Family)
+                ? new FamilyLine(row.Name, l.Line, action) : null)
             .OfType<FamilyLine>())
         .OrderBy(f => f.Card, StringComparer.Ordinal).ThenBy(f => f.Line)
         .ToList());
@@ -115,8 +117,12 @@ public sealed class KeywordActionLinesInAGameTests
             else if (line.Action.Who.StartsWith("target", StringComparison.Ordinal)) targets.Add(game.Bob);
         }
 
+        // Another line's target (Jace's Scrutiny); what that line does is its own family's proof.
+        if ((row.OracleText ?? "").Contains("Target creature gets", StringComparison.Ordinal))
+            targets.Add(game.Place(game.Bob, "Grizzly Bears"));
+
         var land = row.TypeLine.Contains("Land", StringComparison.Ordinal);
-        var card = game.Place(game.Alice, row.Name, way == Way.Dies ? ZoneType.Battlefield : ZoneType.Hand);
+        var card =game.Place(game.Alice, row.Name, way == Way.Dies ? ZoneType.Battlefield : ZoneType.Hand);
         var seen = game.Record<KeywordActionEvent>();
         var life = game.Players.Select(p => p.LifeTotal).ToList();
 

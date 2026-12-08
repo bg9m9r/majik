@@ -5,45 +5,34 @@ using Majik.Core.ValueObjects;
 namespace Majik.Core.Combat;
 
 /// <summary>
-/// CR 506.3 — attack restrictions. A creature can't attack a defender
-/// (player/planeswalker) if any active restriction returns false for the
-/// proposed attack. Ghostly Prison ("Creatures can't attack you unless
-/// their controller pays {2} for each creature attacking you") /
-/// Propaganda / Norn's Annex all model the same shape: a paywall checked
-/// at declare-attackers time.
-///
-/// Restrictions are registered with <see cref="AttackRestrictionRegistry"/>
-/// and consulted by <see cref="CombatValidator"/> after baseline can-attack
-/// rules (tapped/summoning-sick/defender) have passed.
+/// CR 508.1g — a cost to attack: Ghostly Prison ("Creatures can't attack you
+/// unless their controller pays {2} for each creature attacking you"),
+/// Propaganda, Sphere of Safety. Registered with the game's
+/// <see cref="AttackRestrictionRegistry"/>; <see cref="AttackRequest"/> totals
+/// them for a declaration (CR 508.1h) and the total is paid once.
 /// </summary>
 public abstract class AttackRestriction
 {
     /// <summary>Player or planeswalker this restriction protects.</summary>
     public abstract bool Protects(object defender);
 
-    /// <summary>True when <paramref name="attacker"/> may legally attack
-    /// the protected target (the controller paid any required cost, etc.).</summary>
-    public abstract bool MayAttack(Permanent attacker, object defender);
+    /// <summary>The generic mana <paramref name="attacker"/> costs to attack
+    /// <paramref name="defender"/>; 0 when this asks nothing.</summary>
+    public abstract int CostToAttack(Permanent attacker, object defender);
 }
 
 /// <summary>
-/// Pay-N-per-attacker restriction (CR 508.1g) — the "attack-tax paywall"
-/// behind Ghostly Prison / Propaganda / Sphere of Safety / Norn's Annex:
-/// "Creatures can't attack [you / you or planeswalkers you control] unless
-/// their controller pays {cost} for each creature [attacking that defender]."
+/// Pay-N-per-attacker (CR 508.1g): "Creatures can't attack [you / you or
+/// planeswalkers you control] unless their controller pays {cost} for each
+/// creature [attacking that defender]."
 ///
 /// The protected defender is the controlling player; optionally the
 /// planeswalkers that player controls are also protected (Sphere of Safety —
-/// "you or planeswalkers you control"). <see cref="MayAttack"/> returns true
-/// only once the attacker's controller has paid the per-attacker cost via
-/// <see cref="MarkPaid"/> — the engine charges this in
-/// <see cref="CombatFlow"/> right after attackers are declared (CR 508.1g).
-///
-/// The cost is supplied as a <see cref="Func{ManaCost}"/> evaluated at
-/// declare-attackers time so dynamic taxes (Sphere of Safety: {X} where X is
-/// the number of enchantments the protected player controls) recompute against
-/// the current board, while a flat tax (Ghostly Prison / Propaganda: {2}) is
-/// just a constant-returning closure.
+/// "you or planeswalkers you control"). The cost is a
+/// <see cref="Func{ManaCost}"/> evaluated when a declaration is judged, so a
+/// dynamic tax (Sphere of Safety: {X} where X is the number of enchantments
+/// the protected player controls) recomputes against the current board, while
+/// a flat tax (Ghostly Prison / Propaganda: {2}) is just a constant.
 /// </summary>
 public sealed class PayPerAttackerRestriction : AttackRestriction
 {
@@ -51,7 +40,6 @@ public sealed class PayPerAttackerRestriction : AttackRestriction
     private readonly Func<ManaCost> _costPerAttacker;
     private readonly bool _protectsPlaneswalkers;
     private readonly Func<bool>? _isActive;
-    private readonly HashSet<Permanent> _paid = new();
 
     private PayPerAttackerRestriction(
         Player protectedPlayer,
@@ -86,9 +74,9 @@ public sealed class PayPerAttackerRestriction : AttackRestriction
     }
 
     /// <summary>Sphere of Safety / Norn's Annex — dynamic per-attacker cost
-    /// (recomputed at declare-attackers) plus optional planeswalker protection.
-    /// <paramref name="isActive"/> gates the paywall on the source still being
-    /// on the battlefield (see <see cref="FlatMana"/>).</summary>
+    /// plus optional planeswalker protection. <paramref name="isActive"/> gates
+    /// the paywall on the source still being on the battlefield (see
+    /// <see cref="FlatMana"/>).</summary>
     public static PayPerAttackerRestriction Dynamic(
         Player protectedPlayer,
         Func<ManaCost> costPerAttacker,
@@ -121,28 +109,37 @@ public sealed class PayPerAttackerRestriction : AttackRestriction
         return false;
     }
 
-    public override bool MayAttack(Permanent attacker, object defender)
-    {
-        if (!Protects(defender)) return true;
-        return _paid.Contains(attacker);
-    }
-
-    /// <summary>Engine calls this after the attacker's controller pays the
-    /// per-attacker cost. The mark is consumed when combat resets via
-    /// <see cref="ClearForTurn"/>.</summary>
-    public void MarkPaid(Permanent attacker) => _paid.Add(attacker);
-
-    public void ClearForTurn() => _paid.Clear();
+    public override int CostToAttack(Permanent attacker, object defender) =>
+        Protects(defender) ? CostPerAttacker.TotalValue : 0;
 }
 
-/// <summary>Active attack restrictions. CombatValidator consults this.</summary>
+/// <summary>CR 509.1d — a cost to block: "creatures can't block unless their
+/// controller pays {cost} for each of those creatures".</summary>
+/// <param name="genericFor">The generic mana the blocker costs to block that
+/// attacker now; 0 when this asks nothing.</param>
+public sealed class BlockCost(Func<Permanent, Permanent, int> genericFor)
+{
+    public int CostToBlock(Permanent blocker, Permanent attacker) => genericFor(blocker, attacker);
+}
+
+/// <summary>The costs to attack and to block in force in a game.</summary>
 public sealed class AttackRestrictionRegistry
 {
     private readonly List<AttackRestriction> _entries = new();
+    private readonly List<BlockCost> _blockCosts = new();
     public IReadOnlyList<AttackRestriction> Active => _entries.AsReadOnly();
     public void Register(AttackRestriction r) => _entries.Add(r);
     public void Unregister(AttackRestriction r) => _entries.Remove(r);
+    public void Register(BlockCost cost) => _blockCosts.Add(cost);
+    public void Unregister(BlockCost cost) => _blockCosts.Remove(cost);
 
-    public bool MayAttack(Permanent attacker, object defender) =>
-        _entries.All(r => r.MayAttack(attacker, defender));
+    /// <summary>CR 508.1g — the generic mana <paramref name="attacker"/> costs
+    /// to attack <paramref name="defender"/>, from every cost in force.</summary>
+    public int CostToAttack(Permanent attacker, object defender) =>
+        _entries.Sum(r => r.CostToAttack(attacker, defender));
+
+    /// <summary>CR 509.1d — the generic mana <paramref name="blocker"/> costs
+    /// to block <paramref name="attacker"/>, from every cost in force.</summary>
+    public int CostToBlock(Permanent blocker, Permanent attacker) =>
+        _blockCosts.Sum(c => c.CostToBlock(blocker, attacker));
 }

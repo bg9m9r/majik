@@ -120,11 +120,8 @@ public interface IPlayerAgent
     /// <see cref="Majik.Core.CardData.ContextOpponents"/> enumeration,
     /// CR 102.1 / 800.4a). The agent picks exactly one.
     /// <para>
-    /// In the two-player matches the engine ships there is only one opponent, so
-    /// every agent — including the deterministic default — returns it. The
-    /// surface exists so a future multiplayer match (or a smart bot / remote
-    /// agent in a 3+ player game) can pick a SPECIFIC opponent instead of the
-    /// historical first-opponent shortcut. Routes through the single declarative
+    /// With one opponent there is nothing to choose and every agent returns it.
+    /// Routes through the single declarative
     /// <see cref="ChooseAsync"/> sink as a <see cref="ChoiceKind.PickOne"/>, so
     /// scripted / heuristic / remote agents that override <see cref="ChooseAsync"/>
     /// drive the pick with no per-card wiring.

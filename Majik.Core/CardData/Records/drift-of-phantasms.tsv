@@ -1,6 +1,6 @@
 card	line	proved by	text
 Drift of Phantasms	hash	cd610f2fc4fcf937	
-Drift of Phantasms	0	-	{2}{U} Creature — Spirit 0/5
+Drift of Phantasms	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Spirit 0/5
 Drift of Phantasms	1	family:combat-keyword(defender)	Defender
 Drift of Phantasms	2	family:combat-keyword(flying)	Flying
-Drift of Phantasms	3	-	Transmute {1}{U}{U}
+Drift of Phantasms	3	family:transmute({1}{U}{U})	Transmute {1}{U}{U}

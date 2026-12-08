@@ -33,7 +33,6 @@ public sealed class LeavingTheGameInvariantTests(ITestOutputHelper output)
     // The bot names the first other player as the player it attacks, also one
     // who has left; the engine refuses that declaration (CR 508.1b) and reports
     // it. The bot at a table is Majik-Gaming/majik#4784.
-    [ExpectsContainedFault]
     [Theory]
     [InlineData(3, 1)]
     [InlineData(4, 2)]
@@ -82,13 +81,9 @@ public sealed class LeavingTheGameInvariantTests(ITestOutputHelper output)
         result.Standing.Rows.Skip(1).Should().OnlyContain(r => r.Left != null && r.LeftOnTurn != null);
         result.Standing.Rows.Select(r => r.Place).Should().BeInAscendingOrder();
         turnsBegun.Should().NotContain(t => t.HadLeft, "CR 800.4k: no turn begins for a player who has left");
-        // The marker allows contained faults; only #4784's may occur: a bot
-        // declaring an attack on a player who has left, refused (CR 508.1b).
-        var left = result.Standing.Rows.Where(r => r.Left != null).Select(r => r.Player.Name).ToList();
-        faults.Should().OnlyContain(
-            f => f.Contains("IllegalCombatDeclarationException")
-                 && left.Any(name => f.Contains($"can't attack {name} (CR 508.1b)")),
-            "the only contained fault expected is the bot attacking a player who left (#4784)");
+        // CR 508.1b, 800.4a — the bot's declaration is judged before it leaves
+        // the bot, so it never attacks a player who has left.
+        faults.Should().BeEmpty();
         monitor.ChecksRun.Should().BeGreaterThan(0);
         monitor.Violations.Where(v => !InvariantAllowList.TryGetIssue(v.Key, out _)).Should().BeEmpty();
     }

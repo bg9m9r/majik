@@ -15,6 +15,7 @@ using Majik.Core.Zones;
 using DomainRule = Majik.Core.Rules.Domain;
 
 using Majik.Core.Keywords;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -127,7 +128,7 @@ public static class IgneousInspirationFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("any target", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             },
             EffectFactory: chosen =>
             {

@@ -417,7 +417,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
         self.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
 
-    private static Majik.Core.Costs.ManaPaymentResolver Resolver(Player self) => new(Layers(self));
+    private static Majik.Core.Costs.ManaPaymentResolver Resolver(Player self) =>
+        new Majik.Core.Payments.PaymentContext(self, Layers(self)).Search;
 
     /// <summary>
     /// CR 601.2g — auto-pay never sacrifices a source (#3683), so when the
@@ -431,9 +432,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
     private IReadOnlyList<ICard> SpendManaTokensIfNeeded(IReadOnlyList<ICard> picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend)
     {
         if (picked.Count > 0 || PoolFor(_self, spend).CanPay(cost)) return picked;
-        var layers = _self.Zones.Battlefield.GetCards().OfType<Permanent>()
-            .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
-        var resolver = new Majik.Core.Costs.ManaPaymentResolver(layers);
+        var resolver = Resolver(_self);
         if (resolver.CanAutoPay(_self, cost, exclude: null, spend)) return picked;
         return resolver.SelectSourcesAllowing(_self, cost, MadeToBeSpent, exclude: null, spend) ?? picked;
     }
@@ -450,12 +449,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
         eligible.Where(p => p.IsEffectivelyCreature() && !CurrentTypes.HasType(p, Majik.Core.Cards.Types.CardType.Land)).ToList();
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickAttackers(ctx, _self, Fighters(eligibleAttackers)), ct);
+        => WrapAsync(() => Majik.Bot.Combat.LegalAttacks.Ensure(
+            ctx, _strategy.PickAttackers(ctx, _self, Fighters(eligibleAttackers))), ct);
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
-        => WrapAsync(() => Majik.Bot.Combat.LegalBlocks.Ensure(
+        => WrapAsync(() => Majik.Bot.Combat.LegalBlocks.Ensure(ctx, Majik.Bot.Combat.LegalBlocks.Ensure(
             _strategy.PickBlockers(ctx, _self, attackers.Creatures().ToList(), Fighters(eligibleBlockers)),
-            attackers, eligibleBlockers), ct);
+            attackers, eligibleBlockers)), ct);
 
     public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickScry(ctx, _self, peeked), ct);

@@ -6,6 +6,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -108,14 +109,18 @@ public static class KozileksCommandFactory
         var targetRequests = new[]
         {
             // Mode 0 — target player (creates spawn).
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Token),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Token),
             // Mode 1 — target player (scry/draw).
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.CardAdvantage),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.CardAdvantage),
             // Mode 2 — target creature with mana value X or less.
-            new TargetRequest("target creature with mana value X or less", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(
+                TargetSpec.Target("target creature with mana value X or less", min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 3 — up to X target cards in graveyards. MaxTargets is the
             // engine ceiling; the resolution body honours the "up to X" cap.
-            new TargetRequest("up to X target cards from graveyards", 0, int.MaxValue, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(
+                TargetSpec.Target("up to X target cards from graveyards", min: 0, max: int.MaxValue),
+                BotIntent.Removal),
         };
 
         var defaultModes = chosenModes ?? new[] { ModeCreateSpawn, ModeScryDraw };

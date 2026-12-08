@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -262,12 +263,9 @@ public static class KikiJikiMirrorBreakerFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target nonlegendary creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(
+                    TargetSpec.Target("another target nonlegendary creature you control"),
+                    BotIntent.Buff),
             });
 
         card.AddAbility(tapAbility);

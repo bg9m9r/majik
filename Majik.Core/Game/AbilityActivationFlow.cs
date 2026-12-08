@@ -90,7 +90,9 @@ public sealed class AbilityActivationFlow
             _ = await agent.ChoosePaymentAsync(ctx, new Payments.PaymentRequest(
                 Payments.TotalCost.OfMana(effectiveCost, spend, what: "this ability"),
                 Payments.PaymentContext.For(activator), ability.Source as ICard), ct);
-            if (!activator.PayManaUnderSpendContext(effectiveCost, spend))
+            if (!Payments.Payment.PayFromPool(
+                    Payments.TotalCost.OfMana(effectiveCost, spend, what: "this ability"),
+                    Payments.PaymentContext.For(activator)).Paid)
             {
                 throw new InvalidOperationException("Cannot activate ability: mana payment failed (CR 602.2b).");
             }

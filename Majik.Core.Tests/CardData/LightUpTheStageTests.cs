@@ -14,7 +14,7 @@ namespace Majik.Core.Tests.CardData;
 
 /// <summary>
 /// Tests for <see cref="LightUpTheStageFactory"/> (Ravnica Allegiance,
-/// {2}{R}). Oracle: "Spectacle {R} (...) Exile the top three cards of your
+/// {2}{R}). Oracle: "Spectacle {R} (...) Exile the top two cards of your
 /// library. Until the end of your next turn, you may play those cards."
 ///
 /// Covers:
@@ -74,19 +74,18 @@ public class LightUpTheStageTests
     // -------------------------------------------------------------------
 
     [Fact]
-    public void Resolve_ExilesTopThree_AndGrantsExileCastToCaster()
+    public void Resolve_ExilesTopTwo_AndGrantsExileCastToCaster()
     {
         var top1 = NewCardInLibrary(_alice, "Top1", "{R}");
         var top2 = NewCardInLibrary(_alice, "Top2", "{1}{R}");
         var top3 = NewCardInLibrary(_alice, "Top3", "{2}{R}");
-        var top4 = NewCardInLibrary(_alice, "Top4", "{3}{R}");
 
         var effects = LightUpTheStageFactory.BuildResolveEffect(_alice);
         foreach (var e in effects) e.Execute();
 
-        _alice.Zones.Exile.GetCards().Should().Contain(new[] { top1, top2, top3 });
-        _alice.Zones.Exile.GetCards().Should().NotContain(top4);
-        _alice.Zones.Library.GetCards().Should().Equal(new[] { top4 });
+        _alice.Zones.Exile.GetCards().Should().Contain(new[] { top1, top2 });
+        _alice.Zones.Exile.GetCards().Should().NotContain(top3);
+        _alice.Zones.Library.GetCards().Should().Equal(new[] { top3 });
 
         top1.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
         top1.RuntimeExileCastCost.Should().NotBeNull();
@@ -94,25 +93,20 @@ public class LightUpTheStageTests
 
         top2.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
         top2.RuntimeExileCastCost!.TotalValue.Should().Be(2, "Top2 costs {1}{R}");
-
-        top3.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
-        top3.RuntimeExileCastCost!.TotalValue.Should().Be(3, "Top3 costs {2}{R}");
     }
 
     [Fact]
     public void Resolve_ShallowLibrary_ExilesAvailable_NoExtraGrants()
     {
-        // Only two cards in library.
+        // Only one card in library.
         var top1 = NewCardInLibrary(_alice, "Top1");
-        var top2 = NewCardInLibrary(_alice, "Top2");
 
         var effects = LightUpTheStageFactory.BuildResolveEffect(_alice);
         foreach (var e in effects) e.Execute();
 
-        _alice.Zones.Exile.GetCards().Should().Contain(new[] { top1, top2 });
+        _alice.Zones.Exile.GetCards().Should().Equal(new[] { top1 });
         _alice.Zones.Library.GetCards().Should().BeEmpty();
         top1.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
-        top2.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
     }
 
     [Fact]

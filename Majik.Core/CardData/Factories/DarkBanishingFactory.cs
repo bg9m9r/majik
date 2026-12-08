@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -75,22 +76,10 @@ public static class DarkBanishingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonblack creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every nonblack creature on
-                    // any battlefield. No nonartifact restriction (unlike Terror).
-                    // Removal intent in the bot's ranker pushes the opponent's
-                    // biggest nonblack threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => !CardColors.GetColors(c).Contains(ManaColor.Black))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonblack creature"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

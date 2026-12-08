@@ -250,7 +250,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     /// <summary>
     /// Dynamic mana-cost cost shim — re-evaluates the effective cost via
     /// the <see cref="EquipActivatedAbility.CostProvider"/> on every
-    /// <see cref="CanPay"/> / <see cref="Pay"/>. Surfaces as a normal
+    /// <see cref="ManaCostCost.CostFor(Player?)"/>. Surfaces as a normal
     /// <see cref="ManaCostCost"/> via the base type so existing shape
     /// assertions (<c>Costs.OfType&lt;ManaCostCost&gt;().Single().Cost.Generic</c>)
     /// continue to read the PRINTED cost — Puresteel's zero-cost rider is
@@ -284,25 +284,9 @@ public sealed class EquipActivatedAbility : ActivatedAbility
             }
         }
 
-        public override bool CanPay(Player player)
-        {
-            if (player == null) return false;
-            var effective = EffectiveCost();
-            if (effective.IsZero) return true;
-            return player.ManaPool.CanPay(effective);
-        }
-
-        public override void Pay(Player player)
-        {
-            if (player == null) throw new ArgumentNullException(nameof(player));
-            var effective = EffectiveCost();
-            if (effective.IsZero) return; // CR 117.5 — pay nothing.
-            if (!player.ManaPool.CanPay(effective))
-                throw new Domain.Exceptions.InvalidPlayerActionException(
-                    $"Cannot pay equip cost: {effective}");
-            if (!player.PayMana(effective))
-                throw new Domain.Exceptions.InvalidPlayerActionException(
-                    $"Failed to pay equip cost: {effective}");
-        }
+        /// <summary>CR 702.6 / 117.5 — what the equip cost asks for now
+        /// (nothing under Puresteel Paladin's metalcraft). Checked and paid as
+        /// every mana cost is.</summary>
+        public override ManaCost CostFor(Player? player) => EffectiveCost();
     }
 }

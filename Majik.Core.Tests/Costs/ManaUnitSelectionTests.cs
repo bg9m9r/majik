@@ -307,6 +307,6 @@ public class ManaUnitSelectionTests
     {
         // Expiry is Player.EmptyManaPool's, by ManaDuration (CR 500.4).
         EngineFilesWith(new Regex(@"\.TakeBackMana\(")).Should().Equal(
-            "Costs/ActivationMana.cs"); // a reversed mana ability (CR 732.1)
+            "Payments/ProducedMana.cs"); // a reversed mana ability (CR 732.1)
     }
 }

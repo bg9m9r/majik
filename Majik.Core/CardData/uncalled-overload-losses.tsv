@@ -14,7 +14,6 @@ Bound in Gold	handler:CardMovedEvent
 Caretaker's Talent	handler:TurnStartedEvent
 Cartouche of Solidarity	effect:AttachedBoostEffect
 Choke	handler:CardMovedEvent
-Combat Celebrant	handler:TurnStartedEvent
 Conversion	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
 Cori-Steel Cutter	effect:AttachedBoostEffectx2 | handler:TurnStartedEvent
 Court Homunculus	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent

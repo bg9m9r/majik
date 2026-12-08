@@ -45,7 +45,7 @@ namespace Majik.Core.Api;
 /// for the costs other than mana, and for the mana cost the same pool-then-sources
 /// check as a cast (CR 601.2g-h, 602.2b), leaving out the ability's own source when
 /// its cost taps or sacrifices it — the dispatchers pay it the same way
-/// (<see cref="ActivationMana"/>, #3692). {T} costs honour CR 302.6 summoning
+/// (<see cref="Majik.Core.Payments.Payment"/>, #3692). {T} costs honour CR 302.6 summoning
 /// sickness.</item>
 /// <item><b>Activated from the hand or a graveyard</b> — CR 113.6 / 602.1: the
 /// same checks for a non-mana activated ability of a card Self owns in its hand
@@ -106,10 +106,7 @@ public static class PriorityLegalActions
         }
 
         // CR 307.1 / 117.1a — sorcery-speed window: own main phase, empty stack.
-        var sorceryWindow = ctx.CurrentPhase is { } phase
-            && phase.IsMain()
-            && ReferenceEquals(ctx.ActivePlayer, self)
-            && ctx.Stack.Count == 0;
+        var sorceryWindow = ActivationLegality.SorceryWindow(ctx, self);
 
         var lands = new List<Guid>();
         var casts = new List<Guid>();
@@ -331,11 +328,8 @@ public static class PriorityLegalActions
             return source.IsTapped ? "Tapped" : "Summoning sick";
         if (!CanPayActivationCosts(ability, source, self, sources))
         {
-            var spend = ManaSpendContext.ForAbilityCost(source);
-            var nonMana = ActivationMana.ManaPart(ability.Costs, self, source) is null
-                ? ability.Costs
-                : ActivationMana.NonMana(ability.Costs);
-            return new CostPayment().CanPayCosts(self, nonMana, spend) ? "Not enough mana" : "Can't pay the cost";
+            var total = Payments.TotalCost.Of(ability.Costs, self, ManaSpendContext.ForAbilityCost(source));
+            return total.Parts.All(part => part.CanPay(self)) ? "Not enough mana" : "Can't pay the cost";
         }
         // CR 602.2b — the ability needs targets and none are legal.
         if (ability is ActivatedAbility withTargets && !Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
@@ -353,13 +347,9 @@ public static class PriorityLegalActions
         IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow,
         IReadOnlyList<ManaSource> sources)
     {
-        // CR 602.5c / 307.5 — suppression, activate-only-if, sorcery-speed rider.
-        if (!Validator.ValidateAction(new ActivateAbilityAction(ability, self, sorceryWindow)).IsValid)
-        {
-            return false;
-        }
-        // CR 602.5c — the context-aware condition the live activator consults.
-        if (ability is ActivatedAbility concrete && !concrete.CanActivateNow(ctx))
+        // CR 113.6 / 602.5 — zone, suppression, activate-only-if, sorcery-speed
+        // rider: the same answer the dispatch of an activation gets.
+        if (!ActivationLegality.Check(ability, self, ctx).IsValid)
         {
             return false;
         }
@@ -443,14 +433,14 @@ public static class PriorityLegalActions
         IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
     {
         var spend = ManaSpendContext.ForAbilityCost(source);
-        var payment = new CostPayment();
-        if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
-        if (ActivationMana.ManaPart(ability.Costs, self, source) is not { } mana) return false;
-        if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
+        var total = Payments.TotalCost.Of(ability.Costs, self, spend);
+        if (!total.Parts.All(part => part.CanPay(self))) return false;
+        var mana = total.ManaToPay;
+        if (self.CanPayManaUnderSpendContext(mana, spend)) return true;
         // CR 106.4 — only mana this ability's cost may spend: a source's
         // restricted ability (Ancient Ziggurat: creature spells only) and
         // restricted floating mana do not count. Payment uses the same context.
-        var spent = ActivationMana.SourceSpentByCost(ability.Costs, source);
+        var spent = Payments.TotalCost.SourceSpentBy(ability.Costs, source);
         var usable = sources
             .Where(s => !ReferenceEquals(s.Permanent, spent))
             .Select(s => s.For(spend))

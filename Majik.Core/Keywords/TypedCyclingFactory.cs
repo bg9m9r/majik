@@ -145,17 +145,39 @@ public static class TypedCyclingFactory
                 nameof(source));
         }
 
-        var owner = source.Owner;
-        var label = string.IsNullOrWhiteSpace(kindLabel)
-            ? InferKindLabel(typedKeyword)
-            : kindLabel!;
-
         // CR 702.32d — typecycling is a Cycling variant. Surface BOTH
         // the typed name and the generic "Cycling" marker so consumers
         // that key on either keyword presence (oracle audits, bot
         // decision layer, CR 702.32d subscribers) see both.
-        source.AddAbility(new KeywordAbility(typedKeyword, source, owner));
-        source.AddAbility(new KeywordAbility("Cycling", source, owner));
+        source.AddAbility(new KeywordAbility(typedKeyword, source, source.Owner));
+        source.AddAbility(new KeywordAbility("Cycling", source, source.Owner));
+        return AddAbility(source, cycleCost, predicate, typedKeyword, kindLabel, label: null, eventBus);
+    }
+
+    /// <summary>
+    /// The typecycling ability alone, with no keyword marker: what
+    /// <c>KeywordBinder</c> gives every card that prints "[Type]cycling
+    /// [cost]" (<see cref="ZoneKeywords"/>), and what <see cref="Build"/>
+    /// adds after its markers. <paramref name="label"/> is the keyword as
+    /// printed ("Swampcycling {2}").
+    /// </summary>
+    public static ActivatedAbility AddAbility(
+        ICard source,
+        ICost cycleCost,
+        Func<ICard, bool> predicate,
+        string typedKeyword,
+        string? kindLabel = null,
+        string? label = null,
+        IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(cycleCost);
+        ArgumentNullException.ThrowIfNull(predicate);
+        var owner = source.Owner
+            ?? throw new ArgumentException("A typecycling ability searches its owner's library: set the owner first.", nameof(source));
+        var kind = string.IsNullOrWhiteSpace(kindLabel)
+            ? InferKindLabel(typedKeyword)
+            : kindLabel!;
 
         // CR 702.32d — "[Cost], Discard this card: Search your library
         // for a [type] card, reveal it, put it into your hand, then
@@ -163,14 +185,14 @@ public static class TypedCyclingFactory
         // DiscardSelfCost. The DiscardSelfCost provides the
         // activated-from-hand zone gate (CR 702.32a).
         var tutorEffect = new Effect(
-            $"{source.Name}: {typedKeyword} — tutor a {label} -> hand + shuffle",
+            $"{source.Name}: {typedKeyword} — tutor a {kind} -> hand + shuffle",
             async ctx =>
             {
                 // PLAN 01 (Slice D) — genuinely prompt the controller off
                 // the live ResolutionContext rather than auto-picking the
                 // first match.
                 await TutorTypedCardAsync(
-                        ctx, owner, predicate, label, source.Name,
+                        ctx, owner, predicate, kind, source.Name,
                         // CR 702.32d — typecycling prints "reveal it".
                         revealReason: source.Name)
                     .ConfigureAwait(false);
@@ -186,7 +208,11 @@ public static class TypedCyclingFactory
                 // (CardCycledEvent on activation; see CyclingFactory).
                 new DiscardSelfCost(source, cycling: true, cyclingBus: eventBus),
             },
-            effects: new IEffect[] { tutorEffect });
+            effects: new IEffect[] { tutorEffect })
+        {
+            Label = label,
+            KeywordName = typedKeyword,
+        };
 
         source.AddAbility(ability);
         return ability;

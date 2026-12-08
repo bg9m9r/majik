@@ -1,0 +1,4 @@
+card	line	proved by	text
+Easterling Vanguard	hash	0389abad403067fc	
+Easterling Vanguard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Warrior 2/1
+Easterling Vanguard	1	family:amass(you;1 Orcs;this dies)	When this creature dies, amass Orcs 1.

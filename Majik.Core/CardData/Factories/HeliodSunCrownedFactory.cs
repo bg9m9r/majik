@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -231,12 +232,7 @@ public static class HeliodSunCrownedFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or enchantment you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target creature or enchantment you control"), BotIntent.Buff),
             });
 
         card.AddAbility(lifegainTrigger);
@@ -298,12 +294,7 @@ public static class HeliodSunCrownedFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("another target creature"), BotIntent.Buff),
             });
 
         card.AddAbility(lifelinkGrantAbility);

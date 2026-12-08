@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -69,7 +70,7 @@ public static class SnapbackFactory
         new(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: p =>
             {
                 var raw = p.Targets[0][0];

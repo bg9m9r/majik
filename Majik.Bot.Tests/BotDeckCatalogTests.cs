@@ -40,6 +40,31 @@ public class BotDeckCatalogTests
         BotDeckCatalog.Get("Belcher").Should().NotBeEmpty("a deck that is not offered still has its list");
     }
 
+    /// <summary>#4817 — a deck is judged for the table it will sit at: at
+    /// three seats a game also refuses a card with a line that names
+    /// opponents and has no three-seat proof, and the deck says so.</summary>
+    [Fact]
+    public void AtATableOfThree_ADeckAlsoLosesTheCardsNotProvedAtThreeSeats()
+    {
+        var cards = Majik.Core.CardData.EmbeddedCardRepository.Shared;
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
+        {
+            var atTwo = BotDeckAvailability.Of(archetype, cards, seats: 2);
+            atTwo.Should().BeEquivalentTo(BotDeckAvailability.Of(archetype), "a table of two is the answer with no number");
+            var atThree = BotDeckAvailability.Of(archetype, cards, seats: 3);
+            var more = atThree.Refused.Select(r => r.Name).Except(atTwo.Refused.Select(r => r.Name)).ToList();
+            more.Should().BeEquivalentTo(
+                BotDeckCatalog.Get(archetype).Distinct()
+                    .Where(n => atTwo.Refused.All(r => r.Name != n) && Majik.Core.CardData.ThreeSeatProofs.RefusalOf(n) is not null),
+                $"{archetype} loses at three seats exactly the cards with an unproved three-seat line");
+            atThree.Refused.Where(r => more.Contains(r.Name)).Should().OnlyContain(r => r.NotProved);
+            atThree.PlayableCards.Should().Be(atTwo.PlayableCards - atThree.Refused.Where(r => more.Contains(r.Name)).Sum(r => r.Copies));
+        }
+        // Burn's Goblin Guide names the defending player, whose proof waits for multi-defender combat (#4816).
+        if (Majik.Core.CardData.ThreeSeatProofs.RefusalOf("Goblin Guide") is not null)
+            BotDeckAvailability.Of("Burn", cards, seats: 3).Refused.Should().Contain(r => r.Name == "Goblin Guide" && r.Copies == 4);
+    }
+
     [Fact]
     public void Label_StripsBotPrefix_AndSpacesName()
     {

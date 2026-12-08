@@ -1,0 +1,4 @@
+card	line	proved by	text
+Yoked Plowbeast	hash	cb3acc4565a5cd45	
+Yoked Plowbeast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{W}{W} Creature — Beast 5/5
+Yoked Plowbeast	1	family:cycling({2})	Cycling {2}

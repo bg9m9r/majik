@@ -43,9 +43,8 @@ public class PriestOfForgottenGodsFactoryTests
 
     /// <summary>
     /// Drive the activated ability's resolution through the real async path with
-    /// a live <see cref="GameContext"/> built from the supplied players, so the
-    /// each-opponent rider reads opponents off <c>ctx.Game.AllPlayers</c> exactly
-    /// as it does in a live match (mirrors <see cref="ActivatedAbility.ResolveAsync"/>).
+    /// a live <see cref="GameContext"/> built from the supplied players, with
+    /// every player but the controller chosen as a target.
     /// </summary>
     private static void ResolveWithGame(Creature priest, params Player[] players)
     {
@@ -61,6 +60,7 @@ public class PriestOfForgottenGodsFactoryTests
                 stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
 
         var ab = priest.Abilities.OfType<ActivatedAbility>().Single();
+        ab.SetChosenTargets([[.. players.Where(p => !ReferenceEquals(p, controller))]]);
         ab.ResolveAsync(agent: null, game: game).AsTask().GetAwaiter().GetResult();
     }
 
@@ -352,7 +352,7 @@ public class PriestOfForgottenGodsFactoryTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task Priest_RebindTo_RiderHitsBearerControllersOpponents_NotExiledPriestsOwner()
+    public async System.Threading.Tasks.Task Priest_RebindTo_RiderHitsTheTarget_AndTheBearersControllerAddsMana()
     {
         // The exiled Priest is owned/controlled by Alice; the bearer is
         // controlled by Bob. After RebindTo onto Bob's bearer, resolving the
@@ -381,10 +381,11 @@ public class PriestOfForgottenGodsFactoryTests
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
 
+        rehomed.SetChosenTargets([[_alice]]);
         await rehomed.ResolveAsync(agent: null, game: game);
 
         _alice.LifeTotal.Should().Be(18,
-            "the rider hits the bearer-controller (Bob)'s opponent, Alice");
+            "Alice is the chosen target");
         aliceCreature.Zone.Should().Be(ZoneType.Graveyard,
             "Alice sacrifices a creature");
         bob.LifeTotal.Should().Be(20, "Bob, the bearer's controller, is never affected");

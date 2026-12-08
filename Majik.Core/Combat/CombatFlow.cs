@@ -1,5 +1,5 @@
 using Majik.Core.Cards;
-using Majik.Core.Costs;
+using Majik.Core.Combat.Declarations;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -13,8 +13,9 @@ namespace Majik.Core.Combat;
 /// <summary>
 /// Async combat orchestrator (CR 506-511) covering Phase 14 keyword set:
 ///
-///   1. ask attacker's agent for attackers → tap each (Vigilance skip)
-///   2. begin the declare blockers step; ask defender's agent for blockers
+///   1. declare attackers, staged (<see cref="AttackDeclaring"/>, CR 508.1)
+///   2. begin the declare blockers step; each attacked defending player
+///      declares, staged (<see cref="BlockDeclaring"/>, CR 509.1, 802.4)
 ///   3. damage steps (CR 510.2/.3):
 ///       a. first-strike step — only first/double strike creatures deal damage
 ///       b. SBA cleanup
@@ -32,54 +33,30 @@ public sealed class CombatFlow
 {
     private readonly IEventBus _bus;
     private readonly StateBasedActions _sba;
-    private readonly Majik.Core.Effects.ReplacementBus? _replacements;
-    private readonly AttackRestrictionRegistry? _attackRestrictions;
-    private readonly Majik.Core.Effects.ContinuousEffectsService? _effects;
+    private readonly Majik.Core.Effects.ReplacementBus _replacements;
+    private readonly AttackRestrictionRegistry _attackRestrictions;
+    private readonly Majik.Core.Effects.ContinuousEffectsService _effects;
 
-    /// <param name="effects">The game's continuous-effects service, read to
-    /// check declarations against "can't attack / block" effects; null reads
-    /// each creature's own.</param>
     public CombatFlow(IEventBus bus, StateBasedActions sba,
-        Majik.Core.Effects.ReplacementBus? replacements = null,
-        AttackRestrictionRegistry? attackRestrictions = null,
-        Majik.Core.Effects.ContinuousEffectsService? effects = null)
+        Majik.Core.Effects.ReplacementBus replacements,
+        AttackRestrictionRegistry attackRestrictions,
+        Majik.Core.Effects.ContinuousEffectsService effects)
     {
         _bus = bus ?? throw new ArgumentNullException(nameof(bus));
         _sba = sba ?? throw new ArgumentNullException(nameof(sba));
-        _replacements = replacements;
-        _attackRestrictions = attackRestrictions;
-        _effects = effects;
+        _replacements = replacements ?? throw new ArgumentNullException(nameof(replacements));
+        _attackRestrictions = attackRestrictions ?? throw new ArgumentNullException(nameof(attackRestrictions));
+        _effects = effects ?? throw new ArgumentNullException(nameof(effects));
     }
 
-    /// <summary>The attack restrictions this combat reads, when the game gave
-    /// it its own; null reads the ambient registry.</summary>
-    public AttackRestrictionRegistry? AttackRestrictions => _attackRestrictions;
+    /// <summary>The costs to attack and to block this combat reads.</summary>
+    public AttackRestrictionRegistry AttackRestrictions => _attackRestrictions;
 
     /// <summary>CR 511.3 — set by a turn that runs its own end of combat step:
     /// the creatures stay attacking and blocking through that step, and the
     /// turn removes them from combat as it ends. Unset, combat ends with the
     /// damage step.</summary>
     public bool TurnEndsCombat { get; set; }
-
-    /// <summary>
-    /// CR 508.1 / 509.1 — a seat's declaration the engine received illegal.
-    /// A remote seat's declaration is checked before it reaches the engine
-    /// (the prompt stays open with the reason), so this is a bot or scripted
-    /// seat's defect: it is reported as a contained fault and the declaration
-    /// is replaced by the nearest legal one.
-    /// </summary>
-    private static void ReportIllegalDeclaration(Player player, string kind, string reason) =>
-        Majik.Core.Game.EngineDiagnostics.Report(
-            new IllegalCombatDeclarationException(reason),
-            $"{player.Name} declared illegal {kind}; the engine corrected the declaration");
-
-    /// <summary>The engine's correction of an illegal declaration is itself
-    /// illegal: an engine defect (the corrections are built to be legal). It
-    /// is reported and the correction stands, so the game goes on.</summary>
-    private static void ReportIllegalCorrection(Player player, string kind, string reason) =>
-        Majik.Core.Game.EngineDiagnostics.Report(
-            new IllegalCombatDeclarationException(reason),
-            $"{player.Name}: the engine's correction of illegal {kind} is still illegal");
 
     /// <summary>The game <paramref name="attacker"/> fights the combat in:
     /// its <see cref="Majik.Core.Game.Game.Combat"/> is the combat.</summary>
@@ -103,100 +80,37 @@ public sealed class CombatFlow
     /// </param>
     /// <param name="enterStep">CR 509.1 — begins a later combat step, before
     /// its turn-based action. Null (direct unit-test callers) has no steps.</param>
+    /// <param name="agents">Who answers for each seat.</param>
     public async Task RunCombatAsync(
         Player attacker,
-        Player defender,
-        IPlayerAgent attackerAgent,
-        IPlayerAgent defenderAgent,
+        IReadOnlyDictionary<Player, IPlayerAgent> agents,
         IReadOnlyList<Permanent> attackers,
         GameContext ctx,
         CancellationToken ct = default,
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
         Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
-        // CR 508.1 — the declaration, until it is legal and its costs are
-        // paid. Nothing is attacking yet: the game has no combat.
-        var declared = await attackerAgent.DeclareAttackersAsync(ctx, attackers, ct);
+        ArgumentNullException.ThrowIfNull(agents);
 
-        // CR 508.1 — every seat's declaration obeys the restrictions and as
-        // many requirements as they allow ("attacks each combat if able",
-        // CR 508.1d). A remote seat's was checked before it got here; a bot or
-        // scripted seat's illegal one is reported and replaced by the nearest
-        // legal one, which is checked again.
-        var restrictions = _attackRestrictions ?? AttackRestrictionRegistryProvider.Current;
-        var players = ctx.AllPlayers.Count > 0 ? ctx.AllPlayers : new[] { attacker, defender };
-        if (CombatDeclarationRules.ValidateAttacks(
-                declared, attackers, attacker, defender, players, _effects, restrictions) is { } badAttack)
-        {
-            ReportIllegalDeclaration(attacker, "attackers", badAttack);
-            declared = CombatDeclarationRules.RepairAttacks(
-                declared, attackers, attacker, defender, players, _effects, restrictions);
-            if (CombatDeclarationRules.ValidateAttacks(
-                    declared, attackers, attacker, defender, players, _effects, restrictions) is { } stillBad)
-            {
-                ReportIllegalCorrection(attacker, "attackers", stillBad);
-            }
-        }
-
-        // CR 508.1g — "can't attack [defender] unless its controller pays
-        // {cost}" (Ghostly Prison / Propaganda / Sphere of Safety). The cost
-        // is part of declaring the attacker; a creature whose tax goes unpaid
-        // was never legally declared, so it is removed from the attack before
-        // it taps or fires its "attacks" trigger.
-        var beforeTaxes = declared;
-        declared = await ChargeAttackTaxesAsync(attacker, attackerAgent, declared, ctx, ct);
-
-        // CR 506.5 / 508.1g — an attacker dropped for an unpaid tax can leave
-        // the rest breaking a restriction (a creature that can't attack alone,
-        // now alone). Check what is left and correct it; this is the rules
-        // working, not a seat's mistake, so it is not reported.
-        if (!ReferenceEquals(declared, beforeTaxes)
-            && CombatDeclarationRules.ValidateAttacks(
-                declared, attackers, attacker, defender, players, _effects, restrictions) is not null)
-        {
-            declared = CombatDeclarationRules.RepairAttacks(
-                declared, attackers, attacker, defender, players, _effects, restrictions);
-            if (CombatDeclarationRules.ValidateAttacks(
-                    declared, attackers, attacker, defender, players, _effects, restrictions) is { } stillBad)
-            {
-                ReportIllegalCorrection(attacker, "attackers after attack taxes", stillBad);
-            }
-        }
+        // CR 508.1 — the declaration, staged: nothing is attacking until it has
+        // passed the check and its costs are paid.
+        var request = new AttackRequest(attacker, attackers, ctx.AllPlayers, _effects, _attackRestrictions);
+        var declaring = new DeclarationContext(attacker, agents[attacker], ctx, _effects, _bus);
+        var proposal = await AttackDeclaring.RunAsync(request, declaring, ct);
 
         // CR 508.8 — no creature is declared: nothing attacks, and there are
         // no declare blockers and combat damage steps.
-        if (declared.Attackers.Count == 0)
+        if (proposal.Declared!.Attackers.Count == 0)
         {
             attacker.Game?.EndCombat();
             return;
         }
 
-        // CR 508.1k / 506.5 — the declaration is committed: every declared
-        // attacker is an attacking creature before any "attacks" trigger is
-        // checked, so a trigger that reads the whole declaration (exalted's
-        // "attacks alone", battle cry's "each other attacking creature") sees
-        // all of it from the first event on, and "target attacking creature"
-        // (Quicksand) can be used in this step's priority round. From here the
-        // game's combat is the only record of who attacks what.
+        // CR 508.1k — from here the game's combat is the only record of who
+        // attacks what.
         var game = GameOf(attacker);
         var combat = game.BeginCombat(attacker);
-        combat.DeclareAttackers(declared.Attackers);
-
-        foreach (var decl in declared.Attackers)
-        {
-            if (!CombatAbilities.HasVigilance(decl.Attacker))
-            {
-                Majik.Core.Primitives.Fx.Tap(decl.Attacker, decl.Attacker.Controller);
-            }
-            // CR 508.1f — per-attacker "attacks" event so triggered abilities
-            // ("Whenever ~ attacks, …") can fire on declaration.
-            _bus.Publish(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(
-                decl.Attacker, decl.DefendingPlayerOrPlaneswalker));
-        }
-
-        // CR 508.1m, 508.3 — the declaration as a whole, once: "whenever you
-        // attack" and "whenever you attack with ..." trigger on it.
-        _bus.Publish(new Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent(combat));
+        AttackDeclaring.Commit(proposal, combat, declaring);
 
         // CR 508.4 — the declare-attackers step grants priority AFTER attackers
         // are declared and their "whenever ~ attacks" triggers (CR 508.1f) have
@@ -223,8 +137,7 @@ public sealed class CombatFlow
             return;
         }
 
-        await RunCombatFromBlocksAsync(
-            attacker, defender, defenderAgent, ctx, ct, grantStepPriority, attackerAgent, enterStep);
+        await RunCombatFromBlocksAsync(attacker, agents, ctx, ct, grantStepPriority, enterStep);
     }
 
     /// <summary>
@@ -241,62 +154,41 @@ public sealed class CombatFlow
     /// </summary>
     public async Task RunCombatFromBlocksAsync(
         Player attacker,
-        Player defender,
-        IPlayerAgent defenderAgent,
+        IReadOnlyDictionary<Player, IPlayerAgent> agents,
         GameContext ctx,
         CancellationToken ct = default,
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
-        IPlayerAgent? attackerAgent = null,
         Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
+        ArgumentNullException.ThrowIfNull(agents);
         if (attacker.Game is not { Combat: { } combat } game) return;
 
         // CR 509.1 — declaring blockers is the first thing the declare blockers
         // step does, from the creatures as they are then: the candidates, and
-        // with them every restriction and requirement checked below.
+        // with them every restriction and requirement.
         enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.DeclareBlockers);
-        var blockers = CombatDeclarationRules.EligibleBlockers(defender, _effects);
-        var attacking = combat.AttackingCreatures();
-        // CR 800.4a — a defending player who has left the game since the
-        // attack was declared has no creatures and declares nothing; the
+        var step = ctx.AtStep(Majik.Core.StateMachine.StepStateType.DeclareBlockers);
+
+        // CR 802.4 — each attacked defending player declares, in APNAP order,
+        // against the creatures attacking them or theirs. CR 800.4a — one who
+        // has left the game has no creatures and declares nothing; the
         // creatures attacking them stay attacking, unblocked.
-        var declared = defender.HasLost
-            ? BlockPlan.None
-            : await defenderAgent.DeclareBlockersAsync(
-                ctx.AtStep(Majik.Core.StateMachine.StepStateType.DeclareBlockers), attacking, blockers, ct);
-
-        // CR 509.1 — every seat's declaration obeys the restrictions and
-        // requirements (a remote seat's was checked before it got here).
-        if (CombatDeclarationRules.ValidateBlocks(declared, attacking, blockers, _effects) is { } badBlock)
+        var blocks = new List<BlockProposal>();
+        foreach (var defender in Majik.Core.Services.ApnapOrdering.Players(combat.AttackedPlayers, attacker))
         {
-            ReportIllegalDeclaration(defender, "blockers", badBlock);
-            declared = CombatDeclarationRules.RepairBlocks(declared, attacking, blockers, _effects);
-            if (CombatDeclarationRules.ValidateBlocks(declared, attacking, blockers, _effects) is { } stillBad)
-            {
-                ReportIllegalCorrection(defender, "blockers", stillBad);
-            }
+            if (defender.HasLost) continue;
+            var request = new BlockRequest(
+                defender, combat.AttackingCreatures(defender),
+                CombatDeclarationRules.EligibleBlockers(defender, _effects), _effects, _attackRestrictions);
+            var declaring = new DeclarationContext(defender, agents[defender], step.AsSeenBy(defender), _effects, _bus);
+            blocks.Add(await BlockDeclaring.RunAsync(request, declaring, ct));
         }
 
-        // CR 509.1g, 509.1h — the declaration is committed BEFORE the
-        // declare-blockers priority window runs: each declared creature is a
-        // blocking creature, its attacker is blocked and every other attacker
-        // unblocked, which an ability used in this step reads (Eiganjo's
-        // "target attacking or blocking creature"; ninjutsu, CR 702.49).
-        combat.DeclareBlockers(declared.Blockers);
-
-        // CR 509.1h — per-blocker "blocks" event so "Whenever ~ blocks a
-        // creature, …" triggers (Brimaz, King of Oreskos) can fire on
-        // declaration. One event per blocker→attacker pairing, naming the
-        // blocked attacker so the trigger can act on that specific creature.
-        foreach (var b in declared.Blockers)
-        {
-            _bus.Publish(new Majik.Core.Domain.DomainEvents.CreatureBlocksEvent(
-                b.Blocker, b.Attacker));
-        }
-
-        // CR 509.1h, 509.3c — the declaration as a whole, once, also when no
-        // creature blocks: "whenever ~ becomes blocked" triggers on it.
-        _bus.Publish(new Majik.Core.Domain.DomainEvents.BlockersDeclaredEvent(combat));
+        // CR 509.1g, 509.1h — committed BEFORE the declare-blockers priority
+        // window runs: an ability used in this step reads who blocks what
+        // (Eiganjo's "target attacking or blocking creature"; ninjutsu, CR
+        // 702.49).
+        BlockDeclaring.Commit(blocks, combat, _bus);
 
         // CR 509.4 — the declare-blockers step grants priority AFTER blockers
         // are declared and their "whenever ~ blocks / becomes blocked" triggers
@@ -323,15 +215,15 @@ public sealed class CombatFlow
 
         if (hasFirstOrDoubleStrike)
         {
-            await AssignAndDealDamage(combat, DamageStep.FirstStrike, attackerAgent, defenderAgent, ctx, ct);
-            await CleanupAfterDamageAsync(attacker, defender);
-            await AssignAndDealDamage(combat, DamageStep.Regular, attackerAgent, defenderAgent, ctx, ct);
-            await CleanupAfterDamageAsync(attacker, defender);
+            await AssignAndDealDamage(combat, DamageStep.FirstStrike, agents, ctx, ct);
+            await CleanupAfterDamageAsync(game);
+            await AssignAndDealDamage(combat, DamageStep.Regular, agents, ctx, ct);
+            await CleanupAfterDamageAsync(game);
         }
         else
         {
-            await AssignAndDealDamage(combat, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
-            await CleanupAfterDamageAsync(attacker, defender);
+            await AssignAndDealDamage(combat, DamageStep.SingleStep, agents, ctx, ct);
+            await CleanupAfterDamageAsync(game);
         }
 
         combat.MarkCombatDamageDealt();
@@ -355,121 +247,6 @@ public sealed class CombatFlow
         game.EndCombat();
     }
 
-    /// <summary>
-    /// CR 508.1g — charge each declared attacker's "unless its controller
-    /// pays {cost}" tax (Ghostly Prison / Propaganda / Sphere of Safety),
-    /// returning a pruned <see cref="CombatPlan"/> with the unpaid attackers
-    /// removed. An attacker whose declared target is protected by an active
-    /// <see cref="PayPerAttackerRestriction"/> must have its per-attacker cost
-    /// paid (the controller both CAN pay and CHOOSES to, mirroring
-    /// <see cref="Majik.Core.Keywords.WardEffect.Resolve"/>); a creature with
-    /// no active tax on its target is untouched.
-    ///
-    /// The cost is a real mana payment (<see cref="ManaCostCost"/>) charged
-    /// against the attacking player's pool via <see cref="ICost.Pay"/>, so the
-    /// {2}/{X} comes out of floated mana exactly as a manual declare-attackers
-    /// payment would. A creature whose controller can't or won't pay is
-    /// "un-declared" (CR 508.1g — the declaration was illegal): it is dropped
-    /// from the plan so it never taps, never fires its "attacks" trigger, and
-    /// deals no damage. Multiple paywalls on the same defender stack additively
-    /// (two Ghostly Prisons → {4} per attacker).
-    /// </summary>
-    private async Task<CombatPlan> ChargeAttackTaxesAsync(
-        Player attackingPlayer,
-        IPlayerAgent attackerAgent,
-        CombatPlan plan,
-        GameContext ctx,
-        CancellationToken ct)
-    {
-        // Prefer the explicitly-injected registry (tests); otherwise consult
-        // the per-game ambient registry that Ghostly-Prison-class enchantments
-        // register their paywalls onto (production via Game.EnterScope).
-        var registry = _attackRestrictions ?? AttackRestrictionRegistryProvider.Current;
-        if (plan.Attackers.Count == 0)
-        {
-            return plan;
-        }
-
-        // Reset every paywall's paid-marks before this combat's declaration so a
-        // creature paid-for last combat must pay again this combat (the tax is
-        // per declare-attackers — CR 508.1g — not a permanent unlock).
-        foreach (var r in registry.Active.OfType<PayPerAttackerRestriction>())
-        {
-            r.ClearForTurn();
-        }
-
-        var kept = new List<Majik.Core.Players.Agents.AttackerDeclaration>(plan.Attackers.Count);
-        var anyDropped = false;
-
-        foreach (var decl in plan.Attackers)
-        {
-            // Only attackers whose declared defender is protected by a paywall
-            // owe a tax; everything else attacks for free.
-            if (registry.MayAttack(decl.Attacker, decl.DefendingPlayerOrPlaneswalker))
-            {
-                kept.Add(decl);
-                continue;
-            }
-
-            // Sum the per-attacker cost across every paywall protecting this
-            // defender (attack taxes are all generic mana, so total the values
-            // and rebuild a single generic cost — CR 508.1g checked per
-            // restriction).
-            var owed = registry.Active
-                .OfType<PayPerAttackerRestriction>()
-                .Where(r => r.Protects(decl.DefendingPlayerOrPlaneswalker))
-                .ToList();
-
-            if (owed.Count == 0)
-            {
-                // A non-payment restriction blocks this attacker outright.
-                anyDropped = true;
-                continue;
-            }
-
-            var totalGeneric = owed.Sum(r => r.CostPerAttacker.TotalValue);
-            var cost = new ManaCostCost(
-                Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(totalGeneric));
-
-            // CR 508.1g — the controller pays only if they both CAN and CHOOSE
-            // to. Ask the agent (declarative Yes/No) before charging; a
-            // decline or an unaffordable cost un-declares the attacker.
-            // CR 601.2g / 605.3a — the tax is paid like any mana cost: from the
-            // floating pool and the player's untapped mana sources, which the
-            // player chooses (or leaves to auto-pay) once they agree to pay.
-            var paid = false;
-            var resolver = new Majik.Core.Costs.ManaPaymentResolver(_effects, _bus);
-            if (Majik.Core.Costs.ActivationMana.CanProduce(attackingPlayer, cost.Cost, resolver))
-            {
-                var question = totalGeneric > 0
-                    ? $"Pay {{{totalGeneric}}} for {decl.Attacker.Name} to attack?"
-                    : $"Declare {decl.Attacker.Name} as an attacker?";
-                var wantsToPay = await attackerAgent.ChooseYesNoAsync(
-                    ctx, question, decl.Attacker.Name, ct).ConfigureAwait(false);
-                if (wantsToPay
-                    && await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                        attackingPlayer, cost.Cost, decl.Attacker, attackerAgent, ctx, resolver, ct).ConfigureAwait(false)
-                    && cost.CanPay(attackingPlayer))
-                {
-                    cost.Pay(attackingPlayer);
-                    paid = true;
-                }
-            }
-
-            if (paid)
-            {
-                foreach (var r in owed) r.MarkPaid(decl.Attacker);
-                kept.Add(decl);
-            }
-            else
-            {
-                anyDropped = true;
-            }
-        }
-
-        return anyDropped ? new CombatPlan(kept) : plan;
-    }
-
     private enum DamageStep { SingleStep, FirstStrike, Regular }
 
     /// <summary>
@@ -481,8 +258,7 @@ public sealed class CombatFlow
     private async Task AssignAndDealDamage(
         CombatState combat,
         DamageStep step,
-        IPlayerAgent? attackerAgent,
-        IPlayerAgent defenderAgent,
+        IReadOnlyDictionary<Player, IPlayerAgent> agents,
         GameContext ctx,
         CancellationToken ct)
     {
@@ -504,10 +280,12 @@ public sealed class CombatFlow
 
         // CR 510.1c-d — a division among two or more creatures (or a
         // trampler's excess) is its controller's choice: the attacking
-        // player's for attackers, the defending player's for blockers.
-        CombatDamageChooser? attackingChooses = attackerAgent is null ? null
-            : (choice, c) => attackerAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
-        CombatDamageChooser defendingChooses = (choice, c) => defenderAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        // player's for attackers, each blocker's controller's for blockers
+        // (CR 802.5).
+        var attackingAgent = agents[combat.AttackingPlayer];
+        CombatDamageChooser attackingChooses = (choice, c) => attackingAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        CombatDamageChooser defendingChooses = (choice, c) =>
+            agents[((Permanent)choice.Source).Controller!].ChooseCombatDamageAssignmentAsync(ctx, choice, c);
         var assigned = await CombatDamageAssignment.AssignAsync(
             attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct).ConfigureAwait(false);
 
@@ -580,12 +358,10 @@ public sealed class CombatFlow
         }
     }
 
-    private async Task CleanupAfterDamageAsync(Player attacker, Player defender)
+    private async Task CleanupAfterDamageAsync(Majik.Core.Game.Game game)
     {
         await _sba.CheckStateBasedActionsAsync(
-            new[] { attacker, defender },
-            attacker.Zones.Battlefield.GetCards()
-                .Concat(defender.Zones.Battlefield.GetCards())
-                .ToList()).ConfigureAwait(false);
+            game.Players,
+            game.Players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
     }
 }

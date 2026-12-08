@@ -36,7 +36,6 @@ public class SweepSelectorGuardTests
         ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return target.Zones.Battlefield.GetCards().OfType<Creature>().ToList();"] = "creatures target player controls",
         ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return caster.Zones.Battlefield.GetCards()"] = "token you control",
         ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();"] = "creature you control",
-        ["Templates/Tokens/PopulateTemplate.cs: var pick = caster.Zones.Battlefield.GetCards()"] = "creature token you control",
     };
 
     [Fact]

@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -38,9 +39,8 @@ namespace Majik.Core.CardData.Factories;
 /// <c>AbilityDefinition</c> schema does not express.
 ///
 /// ## Target request
-/// One target — "target opponent" (min 1 / max 1, CR 601.2c). The spell
-/// always has a legal target in a two-player game (it does not say "may"),
-/// so the target is chosen on cast even though the draw is conditional
+/// One target — "target opponent" (min 1 / max 1, CR 601.2c). It does not
+/// say "may", so the target is chosen on cast even though the draw is conditional
 /// (CR 608.2g — the draw is gated behind "if that player doesn't").
 ///
 /// ## Resolution (CR 608.2)
@@ -133,7 +133,7 @@ public static class RiskFactorFactory
             TargetRequests: new[]
             {
                 // CR 601.2c — one opponent target, required.
-                new TargetRequest("target opponent", 1, 1, Array.Empty<object>(), BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Draw),
             },
             EffectFactory: chosen =>
             {

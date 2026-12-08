@@ -1,0 +1,5 @@
+card	line	proved by	text
+Grixis Sojourners	hash	b34808c1abfa3dd1	
+Grixis Sojourners	0	-	{1}{U}{B}{R} Creature — Zombie Ogre 4/3
+Grixis Sojourners	1	-	When you cycle this card and when this creature dies, you may exile target card from a graveyard.
+Grixis Sojourners	2	family:cycling({2}{B})	Cycling {2}{B}

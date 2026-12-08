@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sauroform Hybrid	hash	ffe648cfdc30c8f6	
+Sauroform Hybrid	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Human Lizard Warrior 2/2
+Sauroform Hybrid	1	family:adapt(it;4;cost {4}{G}{G})	{4}{G}{G}: Adapt 4.

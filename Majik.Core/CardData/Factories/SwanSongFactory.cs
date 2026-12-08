@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -72,7 +73,7 @@ public static class SwanSongFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target enchantment, instant, or sorcery spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target enchantment, instant, or sorcery spell")),
             },
             EffectFactory: p =>
             {

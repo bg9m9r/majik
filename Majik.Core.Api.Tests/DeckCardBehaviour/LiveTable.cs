@@ -346,6 +346,9 @@ public sealed class LiveTable
                 // A refused command leaves the prompt open: pass it.
                 if (sent is not PassPriorityCommand && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
                     _ = Facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                // A refused attack leaves the prompt open: attack with nothing.
+                else if (sent is DeclareAttackersCommand { Attackers.Count: > 0 })
+                    _ = Facade.SubmitAsync(new DeclareAttackersCommand(Array.Empty<AttackerDeclarationDto>()) { PlayerId = p.PlayerId }).ContinueWith(_ => { });
                 // A refused mana answer leaves the mana prompt open: answer it
                 // with ManaAnswerAfterRefusal when set, else auto-pay it.
                 else if (sent is ChooseManaCommand && ManaAnswerAfterRefusal?.Invoke(p) is { } again)

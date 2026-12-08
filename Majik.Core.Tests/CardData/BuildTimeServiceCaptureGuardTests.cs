@@ -53,7 +53,7 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
     /// </summary>
     private static readonly Dictionary<string, (int Sites, string Reason)> Known = new(StringComparer.Ordinal)
     {
-        ["ArenaOfGloryFactory.cs"] = (4, "Exert callback subscribes at build on the captured bus: no resolution context (#4165)"),
+        ["ArenaOfGloryFactory.cs"] = (2, "Exert callback subscribes at build on the captured bus: no resolution context (#4165)"),
         ["ArtistsTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["BanditsTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["BloodthirstyAdversaryFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
@@ -61,7 +61,6 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["BlockLegality.cs"] = (1, "Combat rules, not an effect body: a LINQ predicate reading the game's layers service at declaration (correct; #4187)"),
         ["CaretakersTalentFactory.cs"] = (3, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["ChillingGraspFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
-        ["CombatCelebrantFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["CombatDeclarationRules.cs"] = (2, "Combat rules, not an effect body: LINQ predicates reading the game's layers service at declaration (correct; #4187)"),
         ["CryptcallerChariotFactory.cs"] = (1, "Event subscription made at build on the captured bus (#4165)"),
         ["EffectDefinition.cs"] = (1, "JSON effect factory delegate has no resolution context (#4165)"),
@@ -69,7 +68,6 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["FrostLynxFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["FrostwalkBastionFactory.cs"] = (1, "One event subscription made at build on the captured bus (#4165)"),
         ["UntapStepRestrictions.cs"] = (1, "The tap-and-skip helper's own handler on the bus it is given (correct); moved here from FrostwalkBastionFactory.cs (#4619)"),
-        ["GlorybringerFactory.cs"] = (2, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["GoryosVengeanceFactory.cs"] = (2, "Splice delegate (controller => ..) has no resolution context (#4165)"),
         ["InnkeepersTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["KaldraCompleatFactory.cs"] = (1, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),

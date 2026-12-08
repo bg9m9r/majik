@@ -29,7 +29,8 @@ public sealed record BotDeckAvailability(
     /// <param name="Copies">Its copies in the main deck.</param>
     /// <param name="Reason">The full reason.</param>
     /// <param name="NotProved">True when the card is refused only because a
-    /// printed line is not proved in a real game.</param>
+    /// printed line is not proved in a real game, or, at a table of three or
+    /// more, not proved at three seats (#4817).</param>
     public sealed record RefusedCard(string Name, int Copies, string Reason, bool NotProved);
 
     /// <summary>CR 100.2a — whether enough of the main deck is playable to play the deck.</summary>
@@ -44,14 +45,22 @@ public sealed record BotDeckAvailability(
 
     /// <summary>The deck against <paramref name="cards"/>.</summary>
     /// <exception cref="ArgumentException">Unknown archetype.</exception>
-    public static BotDeckAvailability Of(string archetype, ICardRepository cards)
+    public static BotDeckAvailability Of(string archetype, ICardRepository cards) => Of(archetype, cards, seats: 2);
+
+    /// <summary>The deck against <paramref name="cards"/> at a table of
+    /// <paramref name="seats"/> seats: at three or more a game also refuses a
+    /// card with a line that names opponents and has no three-seat proof
+    /// (#4817, <see cref="ThreeSeatProofs"/>).</summary>
+    /// <exception cref="ArgumentException">Unknown archetype.</exception>
+    public static BotDeckAvailability Of(string archetype, ICardRepository cards, int seats)
     {
         ArgumentNullException.ThrowIfNull(cards);
         var main = BotDeckCatalog.Get(archetype);
         var copies = main.GroupBy(n => n, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         // The cards a game refuses as it builds them, one answer for each name the list holds.
-        var refused = CardPlayability.RefusedIn(copies.Keys, cards)
-            .Select(r => new RefusedCard(r.Name, copies[r.Name], r.Reason, CardImplementation.NotProved(r.Name)?.Reason == r.Reason))
+        var refused = CardPlayability.RefusedIn(copies.Keys, cards, seats)
+            .Select(r => new RefusedCard(r.Name, copies[r.Name], r.Reason,
+                CardImplementation.NotProved(r.Name)?.Reason == r.Reason || ThreeSeatProofs.RefusalOf(r.Name)?.Reason == r.Reason))
             .ToList();
         return new BotDeckAvailability(archetype, main.Count, main.Count - refused.Sum(r => r.Copies), refused);
     }

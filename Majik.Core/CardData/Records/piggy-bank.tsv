@@ -1,0 +1,4 @@
+card	line	proved by	text
+Piggy Bank	hash	d6cab7f4ee3aa35f	
+Piggy Bank	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Artifact Creature — Boar Toy 3/2
+Piggy Bank	1	family:treasure(you;1;this dies)	When this creature dies, create a Treasure token.

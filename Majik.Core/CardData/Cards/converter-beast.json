@@ -1,0 +1,23 @@
+{
+  "name": "Converter Beast",
+  "manaCost": "{3}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Phyrexian", "Beast"],
+  "power": 0,
+  "toughness": 1,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Incubator",
+          "plusOneCounters": 5
+        }
+      ]
+    }
+  ]
+}

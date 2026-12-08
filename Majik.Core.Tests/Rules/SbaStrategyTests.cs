@@ -30,6 +30,7 @@ public class SbaStrategyTests
             "CounterCancellation",
             "TokensCeaseToExist",
             "AttachmentLegality",
+            "Roles",
             "BattleDestroyed",
             "SagaSacrificed",
             "SpellWithNoCard",

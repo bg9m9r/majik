@@ -1,0 +1,5 @@
+card	line	proved by	text
+Giant Koi	hash	c8f1e73c7bb3bd06	
+Giant Koi	0	-	{4}{U}{U} Creature — Fish 5/7
+Giant Koi	1	-	Waterbend {3}: This creature can't be blocked this turn.
+Giant Koi	2	family:typecycling(Islandcycling;{2})	Islandcycling {2}

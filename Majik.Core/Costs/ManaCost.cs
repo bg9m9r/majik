@@ -52,9 +52,9 @@ public class ManaCostCost : ICost, ISpendContextCost
     public ValueObjects.ManaCost CostFor(Player? player, ManaSpendContext context) =>
         context.SpendsAsAnyColor ? CostFor(player).WithColoredFoldedToGeneric() : CostFor(player);
 
-    public virtual bool CanPay(Player player) => CanPay(player, ManaSpendContext.None);
+    public bool CanPay(Player player) => CanPay(player, ManaSpendContext.None);
 
-    public virtual void Pay(Player player) => Pay(player, ManaSpendContext.None);
+    public void Pay(Player player) => PayFromPool(player, ManaSpendContext.None);
 
     /// <summary>
     /// CR 106.4 — spend-restriction-aware affordability. Floating restricted
@@ -66,7 +66,7 @@ public class ManaCostCost : ICost, ISpendContextCost
     /// unrestricted mana (the common case) while correctly withholding restricted
     /// mana from a context that doesn't name it.
     /// </summary>
-    public virtual bool CanPay(Player player, ManaSpendContext context)
+    public bool CanPay(Player player, ManaSpendContext context)
     {
         if (player == null)
         {
@@ -82,9 +82,13 @@ public class ManaCostCost : ICost, ISpendContextCost
     /// permit is not offered to the cost; the units spent leave the pool and
     /// their riders happen (CR 106.6). The "or activate abilities of land sources / Eldrazi" half of
     /// Sunken Citadel / Eldrazi Temple is enforced here (the spell-cast half
-    /// rides <see cref="ManaPaymentResolver"/>).
+    /// rides <see cref="ManaPaymentResolver"/>). Paid through
+    /// <see cref="Majik.Core.Payments.Payment"/>, as every cost is. A subclass changes what is asked for
+    /// (<see cref="CostFor(Player?)"/>), never how it is paid.
     /// </summary>
-    public virtual void Pay(Player player, ManaSpendContext context)
+    public void Pay(Player player, ManaSpendContext context) => PayFromPool(player, context);
+
+    private void PayFromPool(Player player, ManaSpendContext context)
     {
         if (player == null)
         {
@@ -97,7 +101,8 @@ public class ManaCostCost : ICost, ISpendContextCost
         }
 
         var cost = CostFor(player, context);
-        if (!player.PayManaUnderSpendContext(cost, context))
+        var total = Majik.Core.Payments.TotalCost.OfMana(cost, context);
+        if (!Majik.Core.Payments.Payment.PayFromPool(total, Majik.Core.Payments.PaymentContext.For(player)).Paid)
         {
             throw new InvalidPlayerActionException($"Failed to pay mana cost: {cost}");
         }

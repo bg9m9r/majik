@@ -11,7 +11,8 @@ namespace Majik.Core.Api.Tests;
 /// <summary>
 /// #3728 — attack taxes in a real game (CR 508.1d, 508.1g): Propaganda,
 /// Ghostly Prison and Sphere of Safety, deck-built, on Bob's battlefield; Alice
-/// is a remote seat that declares attackers and is asked to pay for each one.
+/// is a remote seat that declares attackers and is asked to pay the attack's
+/// total cost once (CR 508.1h).
 /// Before the fix the tax was registered where the running game never looked,
 /// so every attacker attacked for free and no one was asked.
 /// </summary>
@@ -24,13 +25,17 @@ public sealed class AttackTaxInAGameTests
     }
 
     private static async Task<(LiveTable Table, Run Run)> Play(
-        Seat alice, Seat bob, string[] attack, Func<string, bool> pay, Action<LiveTable>? setup = null)
+        Seat alice, Seat bob, string[] attack, Func<string, bool> pay, Action<LiveTable>? setup = null,
+        string[]? afterRefusal = null, Action<LiveTable>? refused = null)
     {
         var t = LiveTable.Create(alice, bob);
         setup?.Invoke(t);
         var run = new Run();
         var f = t.Facade;
         var attackSent = false;
+        DeclareAttackersCommand Declare(string[] names) => new(names
+            .Select(n => new AttackerDeclarationDto(t.In(t.Alice, ZoneType.Battlefield, n).InstanceId, t.Bob.Id))
+            .ToList());
         using var sub = f.SubscribePrompts(p =>
         {
             var isAlice = p.PlayerId == f.Alice.Id;
@@ -38,9 +43,7 @@ public sealed class AttackTaxInAGameTests
             if (p.ExpectedKinds.Contains(nameof(DeclareAttackersCommand)) && isAlice && !attackSent)
             {
                 attackSent = true;
-                answer = new DeclareAttackersCommand(attack
-                    .Select(n => new AttackerDeclarationDto(t.In(t.Alice, ZoneType.Battlefield, n).InstanceId, t.Bob.Id))
-                    .ToList());
+                answer = Declare(attack);
             }
             else if (p.ExpectedKinds.Contains(nameof(ChooseYesNoCommand)))
             {
@@ -61,6 +64,12 @@ public sealed class AttackTaxInAGameTests
             _ = f.SubmitAsync(sent).ContinueWith(r =>
             {
                 lock (run.Problems) run.Problems.Add($"{sent.GetType().Name} refused: {r.Exception!.GetBaseException().Message}");
+                // A refused attack leaves the prompt open: declare again.
+                if (sent is DeclareAttackersCommand)
+                {
+                    refused?.Invoke(t);
+                    _ = f.SubmitAsync(Declare(afterRefusal ?? []) with { PlayerId = p.PlayerId }).ContinueWith(_ => { });
+                }
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
         await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
@@ -89,7 +98,7 @@ public sealed class AttackTaxInAGameTests
     }
 
     [Fact]
-    public async Task AnAttackerWhoseTaxGoesUnpaid_IsRemovedFromCombat()
+    public async Task ADeclinedTax_ReversesTheAttack()
     {
         var (t, run) = await Play(
             new Seat(Battlefield: ["Grizzly Bears", "Wastes", "Wastes"]),
@@ -118,37 +127,75 @@ public sealed class AttackTaxInAGameTests
         t.Alice.Zones.Battlefield.GetCards().OfType<Majik.Core.Cards.Land>().Count(l => l.IsTapped).Should().Be(4);
     }
 
+    // CR 508.1h-j — no creature of an attack whose total cannot be paid
+    // attacks: the declaration is refused and nothing is tapped for it.
     [Fact]
-    public async Task AnAttackerWhoseTaxCantBePaid_IsNotOffered_AndDoesNotAttack()
+    public async Task AnAttackWhoseTaxCantBePaid_IsRefused_AndNothingIsTapped()
     {
         var (t, run) = await Play(
             new Seat(Battlefield: ["Grizzly Bears", "Wastes", "Wastes", "Wastes"]),
             new Seat(Battlefield: ["Sphere of Safety", "Propaganda"]),
             attack: ["Grizzly Bears"], pay: _ => true);
 
-        run.Problems.Should().BeEmpty();
-        run.Questions.Should().BeEmpty("three lands can't pay {4}, so there is nothing to ask (CR 508.1g)");
+        run.Problems.Should().ContainSingle().Which.Should().Contain("can't pay {4}");
+        run.Questions.Should().BeEmpty("three lands can't pay {4}, so there is nothing to ask");
+        t.Bob.LifeTotal.Should().Be(20);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Majik.Core.Cards.Permanent>()
+            .Should().OnlyContain(p => !p.IsTapped);
+    }
+
+    // CR 508.1h, 732.1 — #4607: two attackers under {2} each with 3 mana. The
+    // declaration of both is refused, nothing is tapped for it, and the player
+    // declares again.
+    [Fact]
+    public async Task TwoAttackersWithManaForOne_AreRefused_AndThePlayerDeclaresAgain()
+    {
+        var tappedAtRefusal = -1;
+        var (t, run) = await Play(
+            new Seat(Battlefield: ["Grizzly Bears", "Centaur Courser", "Wastes", "Wastes", "Wastes"]),
+            new Seat(Battlefield: ["Propaganda"]),
+            attack: ["Grizzly Bears", "Centaur Courser"], pay: _ => true,
+            afterRefusal: ["Centaur Courser"],
+            refused: table => tappedAtRefusal = table.Alice.Zones.Battlefield.GetCards()
+                .OfType<Majik.Core.Cards.Permanent>().Count(p => p.IsTapped));
+
+        run.Problems.Should().ContainSingle().Which.Should().Contain("can't pay {4}");
+        tappedAtRefusal.Should().Be(0);
+        run.Questions.Should().ContainSingle().Which.Should().Contain("{2}").And.Contain("Centaur Courser");
+        t.Bob.LifeTotal.Should().Be(17, "the Courser attacked alone");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Majik.Core.Cards.Land>().Count(l => l.IsTapped).Should().Be(2);
+    }
+
+    // CR 508.1f, 508.1i — an attacking creature is tapped before mana abilities
+    // are activated, so it cannot pay for the attack it is in.
+    [Fact]
+    public async Task AnAttackingManaCreature_CannotPayForItsOwnAttack()
+    {
+        var (t, run) = await Play(
+            new Seat(Battlefield: ["Llanowar Elves", "Wastes"]),
+            new Seat(Battlefield: ["Propaganda"]),
+            attack: ["Llanowar Elves"], pay: _ => true);
+
+        run.Problems.Should().ContainSingle().Which.Should().Contain("can't pay {2}");
         t.Bob.LifeTotal.Should().Be(20);
     }
 
-    /// <summary>CR 506.5 / 508.1g — after the taxes, the declaration is checked
-    /// again: Mogg Flunkies can't attack alone, so when Grizzly Bears' tax
-    /// goes unpaid, the Flunkies doesn't attack alone.</summary>
+    // CR 508.1h, 506.5 — the cost is one total: declined, the whole attack is
+    // reversed, so Mogg Flunkies is never left attacking alone.
     [Fact]
-    public async Task ACreatureThatCantAttackAlone_DoesNotAttackAlone_WhenItsCompanionsTaxGoesUnpaid()
+    public async Task ADeclinedTotal_ReversesTheWholeAttack_SoNoCreatureIsLeftAttackingAlone()
     {
         using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
         var (t, run) = await Play(
             new Seat(Battlefield: ["Mogg Flunkies", "Grizzly Bears", "Wastes", "Wastes", "Wastes", "Wastes"]),
             new Seat(Battlefield: ["Propaganda"]),
-            attack: ["Mogg Flunkies", "Grizzly Bears"],
-            pay: q => q.Contains("Mogg Flunkies"));
+            attack: ["Mogg Flunkies", "Grizzly Bears"], pay: _ => false);
 
         run.Problems.Should().BeEmpty();
-        run.Questions.Should().HaveCount(2);
-        t.Bob.LifeTotal.Should().Be(20, "Grizzly Bears was removed for its unpaid tax, and Mogg Flunkies can't attack alone");
-        ((Majik.Core.Cards.Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mogg Flunkies")).IsTapped
-            .Should().BeFalse("it was taken out of the attack before attackers tap");
-        faults.Faults.Should().BeEmpty("removing it is the rules working, not an illegal declaration");
+        run.Questions.Should().ContainSingle().Which.Should().Contain("{4}");
+        t.Bob.LifeTotal.Should().Be(20);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Majik.Core.Cards.Permanent>()
+            .Should().OnlyContain(p => !p.IsTapped);
+        faults.Faults.Should().BeEmpty("a declined cost is the rules working");
     }
 }

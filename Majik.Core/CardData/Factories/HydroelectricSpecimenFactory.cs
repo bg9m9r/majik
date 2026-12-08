@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -208,12 +209,9 @@ public static class HydroelectricSpecimenFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery spell with a single target",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection),
+                TargetRequest.For(
+                    TargetSpec.Target("target instant or sorcery spell with a single target", min: 0, max: 1),
+                    BotIntent.Protection),
             });
 
         card.AddAbility(etbTrigger);

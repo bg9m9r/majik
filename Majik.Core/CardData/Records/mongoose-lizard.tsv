@@ -1,0 +1,6 @@
+card	line	proved by	text
+Mongoose Lizard	hash	2ddee806de045d8a	
+Mongoose Lizard	0	-	{4}{R}{R} Creature — Mongoose Lizard 5/6
+Mongoose Lizard	1	-	Menace
+Mongoose Lizard	2	-	When this creature enters, it deals 1 damage to any target.
+Mongoose Lizard	3	family:typecycling(Mountaincycling;{2})	Mountaincycling {2}

@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -194,11 +195,7 @@ public static class EscapeTunnelFactory
             effects: new IEffect[] { unblockableEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with power 2 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target creature with power 2 or less")),
             });
 
         land.AddAbility(unblockableAbility);

@@ -294,7 +294,7 @@ public sealed class SearchAgent : IPlayerAgent
         // Rollout mode short-circuit: script empty + strategy set → delegate to
         // the heuristic strategy with the live context (no pause, no TCS).
         if (_script.Count == 0 && _rolloutStrategy != null)
-            return _rolloutStrategy.PickAttackers(ctx, _seat, eligibleAttackers);
+            return LegalAttacks.Ensure(ctx, _rolloutStrategy.PickAttackers(ctx, _seat, eligibleAttackers));
 
         // Build legal attacker-subset moves. Always include the empty-attack
         // move (pass) first.
@@ -310,9 +310,9 @@ public sealed class SearchAgent : IPlayerAgent
         // clones (GameStateCloner preserves InstanceId).
         var rawPlan = chosen.CombatPlan;
         if (rawPlan == null || rawPlan.Attackers.Count == 0)
-            return CombatPlan.None;
+            return LegalAttacks.Ensure(ctx, CombatPlan.None);
 
-        return RemapCombatPlan(rawPlan, eligibleAttackers, ctx);
+        return LegalAttacks.Ensure(ctx, RemapCombatPlan(rawPlan, eligibleAttackers, ctx));
     }
 
     /// <summary>
@@ -415,7 +415,8 @@ public sealed class SearchAgent : IPlayerAgent
 
         // Rollout mode short-circuit.
         if (_script.Count == 0 && _rolloutStrategy != null)
-            return LegalBlocks.Ensure(_rolloutStrategy.PickBlockers(ctx, _seat, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll);
+            return LegalBlocks.Ensure(ctx, LegalBlocks.Ensure(
+                _rolloutStrategy.PickBlockers(ctx, _seat, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll));
 
         var moves = BuildBlockerMoves(ctx, attackers, eligibleBlockers);
         var decision = new SimDecision(SimDecisionKind.DeclareBlockers, moves);
@@ -430,7 +431,8 @@ public sealed class SearchAgent : IPlayerAgent
         if (rawPlan == null || rawPlan.Blockers.Count == 0)
             return BlockPlan.None;
 
-        return LegalBlocks.Ensure(RemapBlockPlan(rawPlan, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll);
+        return LegalBlocks.Ensure(ctx, LegalBlocks.Ensure(
+            RemapBlockPlan(rawPlan, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll));
     }
 
     /// <inheritdoc/>

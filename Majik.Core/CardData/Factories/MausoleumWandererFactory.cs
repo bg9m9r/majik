@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -242,23 +243,10 @@ public static class MausoleumWandererFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // CR 601.2c — choose-time legality. Enumerate the
-                    // live stack and filter to spells whose card is
-                    // an Instant or Sorcery. Counter intent in the bot
-                    // ranker picks the most expensive eligible spell.
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<ISpell>()
-                        .Where(s => s.Card != null
-                                    && (s.Card.HasType(CardType.Instant)
-                                        || s.Card.HasType(CardType.Sorcery)))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target instant or sorcery spell"),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(ability);

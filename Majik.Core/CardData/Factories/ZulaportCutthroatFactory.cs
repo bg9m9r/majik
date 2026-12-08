@@ -46,10 +46,8 @@ namespace Majik.Core.CardData.Factories;
 ///   leaving the battlefield; trigger resolves from the graveyard).
 ///   v1 keeps activeZones at Battlefield + Graveyard so the self-death
 ///   case still drains correctly.
-/// - <b>Each-opponent semantics</b>: CR 102.4 — each opponent of the
-///   Cutthroat's controller. In a 2-player game this is 1 player; in
-///   multiplayer it scales. The resolver supplies the list (typically
-///   all <c>Game.Players</c> minus controller).
+/// - <b>Each-opponent semantics</b>: CR 102.2, 806 — each opponent of the
+///   Cutthroat's controller loses the life.
 /// - <b>Discrete life events</b>: CR 119.3 — lifegain and lifeloss are
 ///   separate events; matters for lifegain-payoff / life-loss-matters
 ///   triggers downstream.

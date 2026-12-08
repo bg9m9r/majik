@@ -110,5 +110,6 @@ public static class InvariantCatalog
         new LandPlayInvariant(),
         new OfferedIsExecutableInvariant(),
         new ReversedCastInvariant(),
+        new ReversedDeclarationInvariant(),
     };
 }

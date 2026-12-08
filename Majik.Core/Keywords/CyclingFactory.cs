@@ -98,14 +98,32 @@ public static class CyclingFactory
                 nameof(source));
         }
 
-        var owner = source.Owner;
-
         // CR 702.32a — Cycling is a *keyword* activated ability. The
         // KeywordAbility marker exposes "Cycling" so any consumer that
         // keys on keyword presence (oracle audit, future static effects
         // that grant or remove cycling, bot decision layer) can see it
         // without scanning the activated-ability cost stack.
-        source.AddAbility(new KeywordAbility("Cycling", source, owner));
+        source.AddAbility(new KeywordAbility("Cycling", source, source.Owner));
+        return AddAbility(source, cycleCost, label: null, eventBus);
+    }
+
+    /// <summary>
+    /// The cycling ability alone, with no keyword marker: what
+    /// <c>KeywordBinder</c> gives every card that prints "Cycling [cost]"
+    /// (<see cref="ZoneKeywords"/>; it has already added the printed
+    /// keyword's marker), and what <see cref="Build"/> adds after its marker.
+    /// <paramref name="label"/> is the keyword as printed ("Cycling {2}").
+    /// </summary>
+    public static ActivatedAbility AddAbility(
+        ICard source,
+        ICost cycleCost,
+        string? label = null,
+        IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(cycleCost);
+        var owner = source.Owner
+            ?? throw new ArgumentException("A cycling ability draws for the card's owner: set the owner first.", nameof(source));
 
         // CR 702.32a — "[Cost], Discard this card: Draw a card."
         // Cost stack: caller-supplied cycle cost + DiscardSelfCost.
@@ -133,7 +151,11 @@ public static class CyclingFactory
                 // activation, in a real game as well as in a wired test.
                 new DiscardSelfCost(source, cycling: true, cyclingBus: eventBus),
             },
-            effects: new IEffect[] { drawEffect });
+            effects: new IEffect[] { drawEffect })
+        {
+            Label = label,
+            KeywordName = ZoneKeywords.Cycling,
+        };
 
         source.AddAbility(ability);
         return ability;

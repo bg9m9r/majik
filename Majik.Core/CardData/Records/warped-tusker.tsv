@@ -1,0 +1,6 @@
+card	line	proved by	text
+Warped Tusker	hash	891c317ab3ad6ef9	
+Warped Tusker	0	-	{7} Creature — Eldrazi Boar Beast 6/8
+Warped Tusker	1	-	Reach
+Warped Tusker	2	-	When you cast or cycle Warped Tusker, create a 0/1 colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
+Warped Tusker	3	family:cycling({2}{G})	Cycling {2}{G}

@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -91,7 +92,7 @@ public class DoppelgangFactoryTests
             _alice, 1, StepStateType.PreCombatMain,
             new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx).ToList();
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx).ToList();
 
         // CR 109 — Doppelgang has no controller restriction: a permanent ANY
         // player controls is a legal target.

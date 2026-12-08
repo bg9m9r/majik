@@ -188,13 +188,11 @@ public static class BristlebudFarmerFactory
                 // gap). The SacrificeAFoodCost picks + sacrifices the first
                 // Food the controller controls.
                 var foodCost = new UnderworldCookbookFactory.SacrificeAFoodCost();
-                if (!foodCost.CanPay(controller))
+                if (!Majik.Core.Primitives.ResolutionPayment.PayChosen(controller, foodCost))
                 {
                     // No Food → "if you do" fails; mill + recur don't happen.
                     return;
                 }
-
-                foodCost.Pay(controller);
 
                 // "If you do, mill three cards. You may put a permanent card
                 // from among them into your hand." (CR 701.13b mill = top N

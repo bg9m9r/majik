@@ -1,0 +1,23 @@
+{
+  "name": "Stone Retrieval Unit",
+  "manaCost": "{4}",
+  "types": ["Creature", "Artifact"],
+  "subtypes": ["Construct"],
+  "power": 2,
+  "toughness": 3,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Powerstone",
+          "tapped": true
+        }
+      ]
+    }
+  ]
+}

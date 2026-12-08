@@ -26,7 +26,7 @@ public sealed class CastPipelineGuardTests
             .SelectMany(f => Code(f).Where(line => payment.IsMatch(line))
                 .Select(line => $"{Path.GetFileName(f)}: {line.Trim()}"))
             // The companion special action (CR 116.2g) is not a cast.
-            .Where(use => !use.StartsWith("SpellCastFlow.cs: ", StringComparison.Ordinal) || !use.Contains("PayMana("))
+            .Where(use => !use.StartsWith("SpellCastFlow.cs: ", StringComparison.Ordinal) || !use.Contains("Execute(tax"))
             .ToList();
 
         found.Should().ContainSingle("a cost paid ahead of a step that can be cancelled would stay paid")

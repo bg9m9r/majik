@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -115,10 +116,10 @@ public static class PyroblastFactory
         {
             // Mode 0 — counter target spell (any spell on the stack; the blue
             // gate is a resolution-time check, not a targeting restriction).
-            new TargetRequest("target spell", 0, 1, Array.Empty<object>(), BotIntent.Counter),
+            TargetRequest.For(TargetSpec.Target("target spell", min: 0, max: 1), BotIntent.Counter),
             // Mode 1 — destroy target permanent (any permanent; blue gate at
             // resolution).
-            new TargetRequest("target permanent", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target permanent", min: 0, max: 1), BotIntent.Removal),
         };
 
         return new SpellDefinition(

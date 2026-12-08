@@ -154,8 +154,10 @@ public static class OracleTriggeredAbilityBinder
     private static readonly Regex GetEnergy = new(
         @"you get\s+((?:\{E\}\s*)+)",
         RegexOptions.IgnoreCase);
+    // Only an unconditional, unrestricted "target land": an "if it was kicked"
+    // or "that player controls" line is not this one (#4731).
     private static readonly Regex DestroyTargetLand = new(
-        @"(?:you\s+may\s+)?destroy\s+target\s+land",
+        @"^\s*(?:you\s+may\s+)?destroy\s+target\s+land\b(?!\s+(?:that|you|an))",
         RegexOptions.IgnoreCase);
     // "Target player puts all the cards from their graveyard on the bottom
     // of their library in a random order." — Endurance (MH2).
@@ -247,7 +249,7 @@ public static class OracleTriggeredAbilityBinder
     // effect sacrifices Glimmervoid (Battlefield → owner's graveyard, CR
     // 701.16). Ports GlimmervoidFactory's end-step sac trigger.
     private static readonly Regex EndStepIfNoArtifactsSacSelf = new(
-        @"at\s+the\s+beginning\s+of\s+(?:the\s+|your\s+|each\s+player'?s\s+)?end\s+step\s*,\s*"
+        @"at\s+the\s+beginning\s+of\s+the\s+end\s+step\s*,\s*"
         + @"if\s+you\s+control\s+no\s+artifacts\s*,\s*sacrifice\s+(?:~|this\s+land|this\s+permanent)",
         RegexOptions.IgnoreCase);
 
@@ -372,7 +374,7 @@ public static class OracleTriggeredAbilityBinder
                 source, ctrl,
                 Triggers.OnEnterBattlefieldSelf(source),
                 effects: new IEffect[] { ForTheController(etbEffectText, source, allPlayers, Described(built)) },
-                targetRequests: PlayerTargets(etbEffectText, source, ctrl));
+                targetRequests: LineTargets(etbEffectText, source, ctrl));
         }
 
         foreach (Match m in DiesLine.Matches(text))
@@ -392,7 +394,7 @@ public static class OracleTriggeredAbilityBinder
                 Triggers.OnDies(source),
                 effects: effects,
                 activeZones: activeZones,
-                targetRequests: PlayerTargets(effectText, source, ctrl));
+                targetRequests: LineTargets(effectText, source, ctrl));
         }
 
         foreach (Match m in CombatDamagePlayer.Matches(text))
@@ -435,7 +437,7 @@ public static class OracleTriggeredAbilityBinder
                     return true;
                 }),
                 effects: effects,
-                targetRequests: PlayerTargets(effectText, source, ctrl));
+                targetRequests: LineTargets(effectText, source, ctrl));
         }
 
         // "Whenever ~ attacks, ..." per-attacker trigger (CR 508.1f).
@@ -447,7 +449,7 @@ public static class OracleTriggeredAbilityBinder
                 source, ctrl,
                 Triggers.OnAttackSelf(source),
                 effects: effects,
-                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
+                targetRequests: LineTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // Goblin Guide attack pattern (CR 508.1f). Whole-text match because
@@ -737,7 +739,7 @@ public static class OracleTriggeredAbilityBinder
                 source, ctrl,
                 Triggers.OnStepBegin(ctrl, Majik.Core.StateMachine.StepStateType.Upkeep),
                 effects: new IEffect[] { ForTheController(effectText, source) },
-                targetRequests: PlayerTargets(effectText, source, ctrl));
+                targetRequests: LineTargets(effectText, source, ctrl));
         }
 
         // "At the beginning of your end step, …"
@@ -749,12 +751,12 @@ public static class OracleTriggeredAbilityBinder
                 source, ctrl,
                 Triggers.OnStepBegin(ctrl, Majik.Core.StateMachine.StepStateType.End),
                 effects: new IEffect[] { ForTheController(effectText, source) },
-                targetRequests: PlayerTargets(effectText, source, ctrl));
+                targetRequests: LineTargets(effectText, source, ctrl));
         }
 
         // Glimmervoid: "At the beginning of the end step, if you control no
-        // artifacts, sacrifice this land." (CR 603.4 — intervening if.) Fires
-        // on the controller's own end step. The intervening-if predicate
+        // artifacts, sacrifice this land." (CR 603.4 — intervening if.) "The
+        // end step" is every player's (CR 513.1a). The intervening-if predicate
         // ("you control no artifacts") is read at trigger time AND re-checked
         // at resolution; the effect sacrifices the source to its owner's
         // graveyard (CR 701.16). Glimmervoid itself is a Land, not an Artifact,
@@ -787,7 +789,8 @@ public static class OracleTriggeredAbilityBinder
 
             yield return new TriggeredAbility(
                 source, ctrl,
-                Triggers.OnStepBegin(ctrl, Majik.Core.StateMachine.StepStateType.End),
+                new EventTriggerCondition<StepStartedEvent>(
+                    static (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End),
                 effects: new IEffect[] { sacEffect },
                 interveningIf: ControllerHasNoArtifacts,
                 activeZones: new[] { ZoneType.Battlefield });
@@ -827,7 +830,7 @@ public static class OracleTriggeredAbilityBinder
                 source, ctrl,
                 Triggers.OnLandEntersUnderControl(ctrl),
                 effects: effects,
-                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
+                targetRequests: LineTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // "Whenever another creature you control enters, ..." — Soul Warden,
@@ -840,7 +843,7 @@ public static class OracleTriggeredAbilityBinder
                 source, ctrl,
                 Triggers.OnAnotherCreatureYouControlEnters(ctrl, source),
                 effects: effects,
-                targetRequests: PlayerTargets(m.Groups["effect"].Value, source, ctrl));
+                targetRequests: LineTargets(m.Groups["effect"].Value, source, ctrl));
         }
 
         // City of Brass: "Whenever this land becomes tapped, it deals N damage
@@ -944,6 +947,15 @@ public static class OracleTriggeredAbilityBinder
         string effectText, Player controller, ICard? source = null,
         IReadOnlyList<Player>? allPlayers = null)
     {
+        // CR 701.47, 701.36 — an effect that is exactly one keyword action of
+        // a family ("amass Orcs 2", "populate"): the family's effect, and
+        // nothing else is read out of the text.
+        if (Majik.Core.Keywords.KeywordActionEffects.Read(effectText, controller) is { } keywordAction)
+        {
+            yield return keywordAction;
+            yield break;
+        }
+
         var m = YouGainLife.Match(effectText);
         if (m.Success)
         {
@@ -1009,31 +1021,16 @@ public static class OracleTriggeredAbilityBinder
                 CountersService.Add(perm, Majik.Core.Counters.CounterType.PlusOnePlusOne, n));
         }
 
-        // "destroy target land" (Fulminator Mage — CR 701.7).
-        // v1: pick the first land on any opponent's battlefield and destroy it
-        // (move to graveyard). Real targeting / "you may" prompt waits for the
-        // triggered-ability target system. Opponent resolution requires allPlayers;
-        // if null (factory path without game context) the effect no-ops.
-        m = DestroyTargetLand.Match(effectText);
-        if (m.Success)
+        // "destroy target land" (CR 701.8): the land is the chosen target
+        // (LineTargets), any player's (CR 115.1); indestructible and
+        // regeneration apply (CR 702.12b, 701.19).
+        if (DestroyTargetLand.IsMatch(effectText))
         {
-            // Capture allPlayers list at bind time so the closure doesn't hold
-            // a mutable reference that might be re-assigned.
-            var players = allPlayers;
-            yield return new Effect("destroy target land", () =>
+            yield return new Effect("destroy target land", ctx =>
             {
-                if (players == null) return;
-                foreach (var opponent in ApnapOrdering.PlayersThisTurn(players).Where(p => !ReferenceEquals(p, controller)))
-                {
-                    var land = opponent.Zones.Battlefield.GetCards()
-                        .OfType<Permanent>()
-                        .FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Land));
-                    if (land == null) continue;
-                    opponent.Zones.Battlefield.RemoveCard(land);
-                    opponent.Zones.Graveyard.AddCard(land);
-                    land.SetZone(ZoneType.Graveyard);
-                    break; // destroy only one land (CR 701.7)
-                }
+                if (ChosenObject(ctx) is Permanent land)
+                    Majik.Core.Primitives.Fx.MoveToGraveyard(land, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                return ValueTask.CompletedTask;
             });
         }
 
@@ -1566,12 +1563,12 @@ public static class OracleTriggeredAbilityBinder
                 .Cast<object>().ToList());
 
     /// <summary>
-    /// The player an effect line targets, as a real <see cref="TargetRequest"/>
-    /// (CR 603.3d), so its controller chooses among every seat; null when the
-    /// line targets none. The matching effects read it from the resolution
+    /// The player or land an effect line targets, as a real
+    /// <see cref="TargetRequest"/> (CR 603.3d), so its controller chooses among
+    /// every seat; null when the line targets none. The matching effects read it from the resolution
     /// context.
     /// </summary>
-    private static TargetRequest[]? PlayerTargets(string effectText, ICard source, Player ctrl)
+    private static TargetRequest[]? LineTargets(string effectText, ICard source, Player ctrl)
     {
         static IReadOnlyList<object> Players(Majik.Core.Game.GameContext c) =>
             c.AllPlayers.Cast<object>().ToList();
@@ -1597,6 +1594,12 @@ public static class OracleTriggeredAbilityBinder
                             .SelectMany(p => p.Zones.Battlefield.GetCards())
                             .Where(Majik.Core.Targeting.DamageTargeting.IsPlaneswalkerDamageTarget))
                         .ToList()),
+            };
+
+        if (DestroyTargetLand.IsMatch(effectText))
+            return new[]
+            {
+                TargetRequest.For(Majik.Core.Targeting.TargetSpec.Land(), Majik.Core.Cards.BotIntent.Removal),
             };
 
         var graveyardToLibrary = EtbGraveyardToLibraryBottom.IsMatch(effectText);

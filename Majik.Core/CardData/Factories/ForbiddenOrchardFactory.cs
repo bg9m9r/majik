@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -65,13 +66,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Events.CardMovedEvent"/> fires (mirrors Doomed
 ///   Traveler / Manabarbs wiring posture).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Target-opponent selection in multiplayer</b>: "target opponent"
-///   limits the trigger to exactly one chosen opponent. In a 2-player game
-///   that opponent is unambiguous; the controller's agent picks in
-///   multiplayer (same posture as <see cref="ArchonOfCrueltyFactory"/>). The
-///   target is set via <see cref="TriggeredAbility.SetChosenTargets"/> before
-///   resolution. No target chosen → the resolution body is a no-op.
+/// The controller chooses the target opponent as the trigger is put on the
+/// stack (CR 603.3d). No target chosen → the resolution body is a no-op.
 /// </summary>
 [CardName("Forbidden Orchard")]
 public static class ForbiddenOrchardFactory
@@ -156,11 +152,7 @@ public static class ForbiddenOrchardFactory
                 TokenFactory.CreateOnBattlefield(spec, opponent, ResolvingGame.Zones(rc, zoneService));
             });
 
-        var targetRequest = new TargetRequest(
-            Description: "target opponent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>());
+        var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
         trigger = new TriggeredAbility(
             source: land,

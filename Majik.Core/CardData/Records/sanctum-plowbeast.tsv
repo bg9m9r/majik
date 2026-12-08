@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sanctum Plowbeast	hash	fbcda8a7fe8bf0a8	
+Sanctum Plowbeast	0	-	{4}{W}{U} Artifact Creature — Beast 3/6
+Sanctum Plowbeast	1	-	Defender
+Sanctum Plowbeast	2	family:typecycling(Plainscycling;{2})+typecycling(Islandcycling;{2})	Plainscycling {2}, islandcycling {2}

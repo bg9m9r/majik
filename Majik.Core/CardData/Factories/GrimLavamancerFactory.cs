@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -119,20 +120,7 @@ public static class GrimLavamancerFactory
             effects: new IEffect[] { pingEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR 115.4 — "any target": a creature, planeswalker or battle
-                    // on the battlefield, or a player. Without a gatherer the
-                    // request had no candidates and the activation was dropped.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(Majik.Core.Targeting.DamageTargeting.IsAnyDamageTarget)
-                        .Cast<object>()
-                        .Concat(ctx.AllPlayers.Cast<object>())
-                        .ToList()),
+                TargetRequest.For(TargetSpec.AnyTarget(), bringsItsPool: true),
             },
             rebindSafe: true);
 

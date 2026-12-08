@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -56,9 +57,6 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Opponent-chooses sac prompt UI</b>: agent receives the full
 ///   creature/planeswalker list. Portal decision panel wiring deferred.
-/// - <b>Multi-opponent targeting</b>: "target opponent" limits the trigger to
-///   exactly one chosen opponent. In multiplayer the caster picks which
-///   opponent to target; v1 test fixtures target a single opponent directly.
 ///
 /// CR references: 702.9 (Flying), 603.1 / 603.6a (triggered abilities),
 /// 508.1f (attack trigger), 701.16 (sacrifice), 701.8 (discard), 119.3
@@ -135,11 +133,7 @@ public static class ArchonOfCrueltyFactory
         // CR 603.1 / CR 603.6a. Fires on CardMovedEvent → Battlefield for
         // this card specifically.
         // ----------------------------------------------------------------
-        var targetRequest = new TargetRequest(
-            Description: "target opponent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>());
+        var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
         etbTrigger = new TriggeredAbility(
             source: card,

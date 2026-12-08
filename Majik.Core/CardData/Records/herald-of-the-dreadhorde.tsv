@@ -1,0 +1,4 @@
+card	line	proved by	text
+Herald of the Dreadhorde	hash	125e9657c4fafdd7	
+Herald of the Dreadhorde	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Zombie Warrior 3/2
+Herald of the Dreadhorde	1	family:amass(you;2 Zombies;this dies)	When this creature dies, amass Zombies 2.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Gust Walker	hash	99a9cbd3438d09ae	
+Gust Walker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Wizard 2/2
+Gust Walker	1	LinesBesideArmyTokenAndExertInAGameTests.ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn	You may exert this creature as it attacks. When you do, it gets +1/+1 and gains flying until end of turn.

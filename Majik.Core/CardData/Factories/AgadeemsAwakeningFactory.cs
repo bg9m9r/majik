@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -148,12 +149,9 @@ public static class AgadeemsAwakeningFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target creature cards in your graveyard with different mana value X or less",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate),
+                TargetRequest.For(
+                    TargetSpec.Target("any number of target creature cards in your graveyard with different mana value X or less", min: 0, max: int.MaxValue),
+                    BotIntent.Reanimate),
             },
             EffectFactory: chosen =>
             {

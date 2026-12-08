@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sokka's Sword Training	hash	02932fc7e26ddc5a	
+Sokka's Sword Training	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Instant — Lesson
+Sokka's Sword Training	1	family:target-creature-gets(+2/+2)	Target creature gets +2/+2 until end of turn.
+Sokka's Sword Training	2	family:clue(you;1)	Create a Clue token.

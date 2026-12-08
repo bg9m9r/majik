@@ -113,70 +113,9 @@ public static class DriftOfPhantasmsFactory
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Defender", card, owner));
 
-        // ----------------------------------------------------------------
-        // CR 702.49 — Transmute {1}{U}{U}.
-        //   "[Cost], Discard this card: Search your library for a card
-        //    with the same mana value as the discarded card, reveal it,
-        //    put it into your hand, then shuffle."
-        // Activated-from-hand via DiscardSelfCost (CR 702.49a hand-zone
-        // gate, same shape as Cycling). Sorcery-speed via the
-        // ActivatedAbility flag (CR 702.49b).
-        // ----------------------------------------------------------------
-        card.AddAbility(new KeywordAbility("Transmute", card, owner));
-
-        var transmuteEffect = new Effect(
-            $"{CardName}: transmute — tutor MV {card.ManaCostValue.TotalValue} card to hand",
-            async ctx =>
-            {
-                var targetMv = card.ManaCostValue.TotalValue;
-
-                bool Pred(ICard c)
-                {
-                    // ICard exposes the printed mana-cost string; parse for
-                    // a defensive MV read (production Card instances cache
-                    // this as ManaCostValue but the contract here is only
-                    // ICard).
-                    if (string.IsNullOrEmpty(c.ManaCost)) return targetMv == 0;
-                    try
-                    {
-                        return ManaCost.Parse(c.ManaCost).TotalValue == targetMv;
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                }
-
-                var candidates = owner.Zones.Library.GetCards().Where(Pred).ToList();
-
-                // CR 701.19a — prompt agent even on zero candidates so
-                // the human searcher sees the failed search (see
-                // LibrarySearch xmldoc).
-                var pick = await Majik.Core.Zones.LibrarySearch.PromptOnlyAsync(
-                    ctx, owner, candidates, $"card with mana value {targetMv}").ConfigureAwait(false);
-
-                if (pick != null)
-                {
-                    owner.Zones.Library.RemoveCard(pick);
-                    owner.Zones.Hand.AddCard(pick);
-                    pick.SetZone(ZoneType.Hand);
-                }
-                // CR 701.20a — shuffle whether or not a card was found.
-                LibraryShuffle.ShuffleLibrary(owner, "drift-of-phantasms");
-            });
-
-        var transmute = new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[]
-            {
-                new ManaCostCost(TransmuteCost),
-                new DiscardSelfCost(card),
-            },
-            effects: new IEffect[] { transmuteEffect },
-            sorcerySpeed: true);
-
-        card.AddAbility(transmute);
+        // Transmute {1}{U}{U} (CR 702.53) is bound from the keyword line for
+        // every card that prints it: Majik.Core.Keywords.Transmute, by
+        // KeywordBinder.
 
         return card;
     }

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -189,12 +190,7 @@ public static class ThoughtKnotSeerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.HandHate),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.HandHate),
             });
 
         card.AddAbility(etb);
@@ -239,17 +235,7 @@ public static class ThoughtKnotSeerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Drawing a card for the opponent is a downside for
-                    // the Thought-Knot Seer controller — but the printed
-                    // text doesn't gate the trigger; tag with Draw so the
-                    // bot ranker recognises the shape (the rider is paid
-                    // for by the ETB exile + the body's mana value).
-                    Intent: BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Draw),
             });
 
         card.AddAbility(ltb);

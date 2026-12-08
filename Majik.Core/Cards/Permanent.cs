@@ -184,6 +184,13 @@ public class Permanent : Card
     /// off battlefield via SBA 704.5d. Set via <see cref="MarkAsToken"/>.</summary>
     public bool IsToken { get; internal set; }
 
+    /// <summary>CR 707.2, 111.4 — for a token made from a
+    /// <see cref="Majik.Core.Tokens.TokenFactory.TokenSpec"/>, the characteristics
+    /// the effect that created it gave it: what a token that's a copy of this
+    /// one is created with (<see cref="Majik.Core.Tokens.TokenFactory.CopiableValuesOf"/>).
+    /// Null for a card and for a token made another way.</summary>
+    public Majik.Core.Tokens.TokenFactory.TokenSpec? TokenDefinition { get; internal set; }
+
     /// <summary>Optional Battle-card tracker. SBA 704.5n consults this.
     /// Set via <see cref="AttachBattleState"/>.</summary>
     public Majik.Core.CardData.Battles.BattleState? BattleState { get; internal set; }
@@ -454,6 +461,7 @@ public class Permanent : Card
         _hasBeenOnTheBattlefield = src._hasBeenOnTheBattlefield;
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         IsToken = src.IsToken;
+        TokenDefinition = src.TokenDefinition; // immutable record
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
@@ -598,12 +606,7 @@ public class Permanent : Card
         {
             // CR 303.4a — a resolving Aura keeps its target.
             if (was is not null) Unlink(was, keepsHost: State.AttachedTo is not null);
-            // CR 303.4a — what it enchants names the Aura as the permanent it is now.
-            if (State.AttachedTo is { } enchanted)
-            {
-                enchanted.State.ForgetAttachment(this);
-                enchanted.State.AttachmentList.Add(TrackedObject.Of(this)!);
-            }
+            NameAgainOnItsHost();
             // CR 716.2a — a Class enters as a level-1 Class.
             if (to == ZoneType.Battlefield) ClassState?.ResetToLevelOne();
             return null;
@@ -626,6 +629,16 @@ public class Permanent : Card
         // was attacking or blocking (CombatState, by ObjectRef), and this is no
         // longer that object (CR 400.7).
         return gone;
+    }
+
+    /// <summary>CR 303.4a, 303.4f — what it is attached to as it enters (a
+    /// resolving Aura, a token created attached) names it as the object it is
+    /// now.</summary>
+    internal void NameAgainOnItsHost()
+    {
+        if (State.AttachedTo is not { } host) return;
+        host.State.ForgetAttachment(this);
+        host.State.AttachmentList.Add(TrackedObject.Of(this)!);
     }
 
     // An object that ended is no longer on the list of what it was attached to;
@@ -652,6 +665,20 @@ public class Permanent : Card
         IsEffectivelyCreature()
             ? (GetEffectivePower(), GetEffectiveToughness())
             : (null, null);
+
+    /// <summary>
+    /// CR 508.1f, 732.1 — NOT a tap anyone is told of yet: a creature chosen to
+    /// attack is tapped while the attack's costs are paid. The declaration
+    /// that stands takes this back and taps it announced
+    /// (<see cref="Majik.Core.Primitives.Fx.Tap"/>); a reversed one only takes
+    /// it back (<see cref="ReverseTap"/>), so nothing triggers.
+    /// </summary>
+    internal void HoldTapped()
+    {
+        if (State.IsTapped) return;
+        State.IsTapped = true;
+        ActiveEffects?.BumpGeneration();
+    }
 
     /// <summary>
     /// CR 732.1 / 614.1c — NOT an untap: takes back a tapped status that by the
@@ -700,6 +727,17 @@ public class Permanent : Card
     {
         get => State.LoyaltyAbilityActivatedThisTurn;
         internal set => State.LoyaltyAbilityActivatedThisTurn = value;
+    }
+
+    /// <summary>CR 701.43 — this object has been exerted this turn, by
+    /// whatever exerted it ("If this creature hasn't been exerted this turn").
+    /// A new object has not been (CR 400.7). Set by
+    /// <see cref="Majik.Core.Keywords.ExertAction"/>, cleared in the cleanup
+    /// step.</summary>
+    public bool ExertedThisTurn
+    {
+        get => State.ExertedThisTurn;
+        internal set => State.ExertedThisTurn = value;
     }
 
     // -----------------------------------------------------------------------

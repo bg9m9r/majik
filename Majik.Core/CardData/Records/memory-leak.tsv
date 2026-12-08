@@ -1,0 +1,5 @@
+card	line	proved by	text
+Memory Leak	hash	7816b7740c6c0b7b	
+Memory Leak	0	-	{2}{B} Sorcery
+Memory Leak	1	-	Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it.
+Memory Leak	2	family:cycling({1})	Cycling {1}

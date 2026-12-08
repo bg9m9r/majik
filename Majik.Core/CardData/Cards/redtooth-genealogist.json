@@ -1,0 +1,23 @@
+{
+  "name": "Redtooth Genealogist",
+  "manaCost": "{2}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Elf", "Advisor"],
+  "power": 2,
+  "toughness": 3,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Royal Role",
+          "attachedTo": "another target creature you control"
+        }
+      ]
+    }
+  ]
+}

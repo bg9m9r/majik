@@ -468,6 +468,14 @@ public class ActionValidator
                 new RuleViolation("602.5c", "name-targeted activated-ability suppression"));
         }
 
+        // CR 113.6 / 602.2 — an ability is activated only while its card is in
+        // a zone the ability works from, and one that works from the hand or
+        // a graveyard only by the card's owner, of a card the engine plays.
+        if (Abilities.ActivationZone.WhyNotFromItsZone(action.Ability, action.Player) is { } zone)
+        {
+            return ValidationResult.Invalid(zone, new RuleViolation("113.6", "ability does not function in this zone"));
+        }
+
         // CR 602.5c / 605.1a — "Activate only if <condition>" gate
         // (Metalcraft, Delirium, "you control a Forest", a hand-size check,
         // …). The ability carries a live predicate; reject the activation

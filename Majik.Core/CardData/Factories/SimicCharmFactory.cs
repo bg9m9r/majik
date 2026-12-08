@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -126,11 +127,11 @@ public static class SimicCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — target creature (+3/+3).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.CombatTrick),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.CombatTrick),
             // Mode 1 — no target (permanents you control).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Protection),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Protection),
             // Mode 2 — target creature (bounce).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Bounce),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.Bounce),
         };
 
         return new SpellDefinition(

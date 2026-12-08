@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -143,7 +144,7 @@ public class FlickerwispFactoryTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
-        var candidates = request.CandidateGatherer!(ctx).OfType<Permanent>().ToList();
+        var candidates = request.CandidatesIn(ctx, wisp).OfType<Permanent>().ToList();
 
         // All five permanents should be gatherable.
         candidates.Should().Contain(creature, "creatures are legal targets");

@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -46,7 +47,7 @@ public static class ForceOfWillFactory
         new(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Spell()) },
             EffectFactory: p =>
             {
                 var raw = p.Targets[0][0];

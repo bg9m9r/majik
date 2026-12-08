@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mintstrosity	hash	8a2bc3a8c24a1a52	
+Mintstrosity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Horror 3/1
+Mintstrosity	1	family:food(you;1;this dies)	When this creature dies, create a Food token.

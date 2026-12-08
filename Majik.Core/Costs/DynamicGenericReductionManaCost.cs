@@ -28,7 +28,7 @@ namespace Majik.Core.Costs;
 /// <para>
 /// The reduced cost is exposed through <see cref="ManaCostCost.CostFor"/>,
 /// which the base class's every <c>CanPay</c> / <c>Pay</c> overload (with or
-/// without a spend context) and <see cref="ActivationMana.ManaPart"/> (the
+/// without a spend context) and <see cref="Payments.TotalCost.Of"/> (the
 /// offer's and payment's source selection) read, so the affordability check,
 /// the source selection and the payment all use the reduced cost (#3717: only
 /// the context-free overloads used to, so a real game charged the printed
@@ -85,7 +85,7 @@ public sealed class DynamicGenericReductionManaCost : ManaCostCost
     /// <summary>The cost <paramref name="player"/> pays: the base cost less
     /// the reduction, never below its coloured part (CR 601.2f). The base
     /// <see cref="ManaCostCost"/> checks and pays this under any spend context,
-    /// and <see cref="ActivationMana.ManaPart"/> selects sources for it.</summary>
+    /// and <see cref="Payments.TotalCost.Of"/> asks for it.</summary>
     public override ValueObjects.ManaCost CostFor(Player? player) =>
         player == null ? Cost : EffectiveCost(player);
 }

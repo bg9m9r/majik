@@ -1,0 +1,5 @@
+card	line	proved by	text
+Cold Case Cracker	hash	da24f6a31f75b7f7	
+Cold Case Cracker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Spirit Detective 3/3
+Cold Case Cracker	1	family:combat-keyword(flying)	Flying
+Cold Case Cracker	2	family:investigate(you;1;this dies)	When this creature dies, investigate.

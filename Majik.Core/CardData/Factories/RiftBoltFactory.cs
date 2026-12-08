@@ -7,6 +7,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -65,7 +66,7 @@ public static class RiftBoltFactory
         new(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("any target", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.AnyTarget()) },
             EffectFactory: chosen =>
             {
                 var target = resolver(chosen.Targets[0][0]);

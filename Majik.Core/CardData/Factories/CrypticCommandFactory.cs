@@ -8,6 +8,7 @@ using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -112,11 +113,17 @@ public static class CrypticCommandFactory
         var targetRequests = new[]
         {
             // Mode 0 — counter target spell.
-            new TargetRequest("target spell", 0, 1, Array.Empty<object>(),
-                BotIntent.Counter, PrintedMinTargets: 1, ModeIndex: ModeCounter),
+            TargetRequest.For(
+                TargetSpec.Target("target spell", min: 0, max: 1),
+                BotIntent.Counter,
+                printedMinTargets: 1,
+                modeIndex: ModeCounter),
             // Mode 1 — return target permanent to its owner's hand.
-            new TargetRequest("target permanent", 0, 1, Array.Empty<object>(),
-                BotIntent.Bounce, PrintedMinTargets: 1, ModeIndex: ModeBounce),
+            TargetRequest.For(
+                TargetSpec.Target("target permanent", min: 0, max: 1),
+                BotIntent.Bounce,
+                printedMinTargets: 1,
+                modeIndex: ModeBounce),
         };
 
         return new SpellDefinition(
@@ -203,11 +210,8 @@ public static class CrypticCommandFactory
     private static IEffect BuildTapOpponentsEffect(Player caster, ChosenSpellParams p) =>
         new Effect("Cryptic Command — tap all creatures your opponents control", () =>
         {
-            // Iterate every player and tap creatures controlled by anyone
-            // who isn't the caster. AllPlayers covers multiplayer; falls
-            // back to a single-opponent search via caster's view if absent
-            // (lossy — without AllPlayers we can't reach opponents in
-            // n-player; v1 best-effort).
+            // Every creature a player other than the caster controls. Without
+            // AllPlayers there is no player list to read.
             var players = p.AllPlayers;
             if (players == null) return;
             foreach (var pl in ApnapOrdering.PlayersThisTurn(players))

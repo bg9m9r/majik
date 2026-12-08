@@ -1,0 +1,23 @@
+{
+  "name": "Eager Trufflesnout",
+  "manaCost": "{2}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Boar"],
+  "power": 4,
+  "toughness": 2,
+  "keywords": ["Trample"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "whenever_this_deals_combat_damage_to_a_player"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Food"
+        }
+      ]
+    }
+  ]
+}

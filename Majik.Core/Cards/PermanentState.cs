@@ -119,6 +119,9 @@ public sealed class PermanentState
 
     internal bool LoyaltyAbilityActivatedThisTurn { get; set; }
 
+    /// <summary>See <see cref="Permanent.ExertedThisTurn"/>.</summary>
+    internal bool ExertedThisTurn { get; set; }
+
     /// <summary>CR 711 — the printed loyalty of the planeswalker face or copied
     /// card a non-planeswalker permanent has.</summary>
     internal int? LoyaltyBody { get; set; }

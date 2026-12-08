@@ -28,6 +28,7 @@ public static class KeywordEnforcement
     public const string CastOption = "cast option";
     public const string CrewOrSaddleAbility = "crew or saddle";
     public const string NinjutsuAbility = "ninjutsu";
+    public const string ZoneAbility = "hand or graveyard ability";
 
     /// <summary>The mechanisms, by name, with what each enforces.</summary>
     public static readonly IReadOnlyDictionary<string, string> Mechanisms = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -43,6 +44,7 @@ public static class KeywordEnforcement
         [EquipAbility] = "an equip activated ability that attaches the Equipment (CR 702.6)",
         [CastOption] = "the printed flashback, suspend, spectacle or escape cost the cast options are built from, on a spell the game can cast (CR 702.34, 702.62, 702.118, 702.138)",
         [NinjutsuAbility] = "an activated ability of the card in the hand whose cost returns an unblocked attacking creature and which puts the card onto the battlefield tapped and attacking (CR 702.49)",
+        [ZoneAbility] = "an activated ability of the card in its owner's hand or graveyard, built from the keyword line and tagged with the keyword and its zone (transmute CR 702.53, reinforce 702.77, unearth 702.84, scavenge 702.97, embalm 702.128, eternalize 702.129; CR 113.6)",
         [CrewOrSaddleAbility] = "an activated ability whose cost taps creatures with enough total power (crew CR 702.122, saddle 702.171); what \"saddled\" turns on is each card's own line, proven per card",
     };
 
@@ -71,6 +73,7 @@ public static class KeywordEnforcement
         [CastOption] = ["Flashback", "Suspend", "Spectacle", "Escape"],
         [CrewOrSaddleAbility] = ["Crew", "Saddle"],
         [NinjutsuAbility] = ["Ninjutsu"],
+        [ZoneAbility] = ["Transmute", "Reinforce", "Unearth", "Scavenge", "Embalm", "Eternalize"],
     };
 
     private static readonly Dictionary<string, string> RowOf = Rows
@@ -109,6 +112,8 @@ public static class KeywordEnforcement
             CyclingAbility => card.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.OfType<DiscardSelfCost>().Any(c => c.Cycling)),
             EquipAbility => card.Abilities.OfType<EquipActivatedAbility>().Any(),
             NinjutsuAbility => card.Abilities.OfType<IActivatedAbility>().Any(Majik.Core.Keywords.Ninjutsu.IsNinjutsu),
+            ZoneAbility => Majik.Core.Keywords.ZoneKeywords.AbilityOf(card, family) is { } zoned
+                && ActivationZone.Of(zoned) == Majik.Core.Keywords.ZoneKeywords.Family(family)?.Zone,
             CrewOrSaddleAbility => card.Abilities.OfType<ActivatedAbility>()
                 .Any(a => a.Label?.StartsWith(family + " ", StringComparison.OrdinalIgnoreCase) == true),
             // #3963 ruling — a cast option on a spell the game cannot cast

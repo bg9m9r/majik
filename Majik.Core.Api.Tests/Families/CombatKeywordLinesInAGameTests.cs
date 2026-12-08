@@ -51,6 +51,7 @@ public sealed class CombatKeywordLinesInAGameTests
         ["Bristlebud Farmer"] = "#4964 another line of the card asks a yes/no",
         ["Cabal Therapist"] = "#4964 another line of the card asks a yes/no",
         ["Drakuseth, Maw of Flames"] = "#4964 another line of the card asks for targets",
+        ["Earthshaker Khenra"] = "#4964 another line of the card asks for targets",
         ["Falkenrath Noble"] = "#4964 another line of the card asks for targets",
         ["Fear of Falling"] = "#4964 another line of the card asks for targets",
         ["Felothar, Dawn of the Abzan"] = "#4964 another line of the card asks a yes/no",
@@ -144,7 +145,7 @@ public sealed class CombatKeywordLinesInAGameTests
                 var fought = await Fight(g, g.Alice, [card], (bears, card));
                 fought.Attacked(card).Should().BeTrue($"{name} attacks");
                 fought.Blocks.Should().BeEmpty($"{name} has flying: Grizzly Bears, with neither flying nor reach, cannot block it (CR 702.9b)");
-                fought.Refused.Should().ContainSingle().Which.Should().Contain("Bob declared illegal blockers");
+                fought.Refused.Should().ContainSingle().Which.Should().Contain("Bob answered a decision").And.Contain("DeclareBlockers");
                 if (!Prints(name, "menace")) fought.Refused[0].Should().Contain($"Grizzly Bears can't block {name}").And.Contain("flying");
                 bears.Zone.Should().Be(ZoneType.Battlefield);
             }
@@ -183,7 +184,7 @@ public sealed class CombatKeywordLinesInAGameTests
         fought.Blocked(card, crow).Should().BeTrue($"{name} has reach: it blocks a creature with flying (CR 702.17b)");
         fought.Blocked(bears, crow).Should().BeFalse("Grizzly Bears beside it has neither flying nor reach (CR 702.9b)");
         fought.Refused.Should().ContainSingle().Which.Should()
-            .Contain("Alice declared illegal blockers").And.Contain("Grizzly Bears can't block Storm Crow");
+            .Contain("Alice answered a decision").And.Contain("DeclareBlockers").And.Contain("Grizzly Bears can't block Storm Crow");
     }
 
     /// <summary>CR 702.20b — attacking does not tap it.</summary>
@@ -219,7 +220,7 @@ public sealed class CombatKeywordLinesInAGameTests
         fought.Attacked(card).Should().BeTrue($"{name} has haste: it attacks the turn it arrived (CR 702.10b, 302.6)");
         fought.Attacked(bears).Should().BeFalse("Grizzly Bears arrived the same turn without haste (CR 302.6)");
         fought.Refused.Should().ContainSingle().Which.Should()
-            .Contain("Alice declared illegal attackers").And.Contain("Grizzly Bears can't attack");
+            .Contain("Alice answered a decision").And.Contain("DeclareAttackers").And.Contain("Grizzly Bears can't attack");
     }
 
     /// <summary>CR 702.15b — its damage also has its controller gain that much life.</summary>
@@ -320,7 +321,7 @@ public sealed class CombatKeywordLinesInAGameTests
             fought.Attacked(card).Should().BeTrue($"{name} attacks");
             fought.Blocks.Should().BeEmpty($"{name} has menace: one creature cannot block it (CR 702.111b)");
             fought.Refused.Should().ContainSingle().Which.Should()
-                .Contain("Bob declared illegal blockers").And.Contain("or more creatures");
+                .Contain("Bob answered a decision").And.Contain("DeclareBlockers").And.Contain("or more creatures");
         }
 
         using (var g = NewGame())
@@ -347,7 +348,7 @@ public sealed class CombatKeywordLinesInAGameTests
             fought.Attacked(bears).Should().BeTrue("Grizzly Bears beside it attacks");
             card.IsTapped.Should().BeFalse();
             fought.Refused.Should().ContainSingle().Which.Should()
-                .Contain("Alice declared illegal attackers").And.Contain($"{name} can't attack");
+                .Contain("Alice answered a decision").And.Contain("DeclareAttackers").And.Contain($"{name} can't attack");
         }
 
         if (CanBlock(name))

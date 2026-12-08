@@ -59,6 +59,18 @@ public class BotCommanderDeckCatalogTests
         BotCommanderDeckCatalog.Available.Should().Contain(deck);
     }
 
+    /// <summary>#4817 — Commander seats more than two (CR 903.2): asked for
+    /// such a table, the deck names exactly its cards with a line that names
+    /// opponents and has no three-seat proof.</summary>
+    [Theory]
+    [MemberData(nameof(Decks))]
+    public void AtATableOfFour_TheDeckNamesItsCardsNotProvedAtThreeSeats(string name)
+    {
+        var deck = BotCommanderDeckCatalog.Get(name);
+        deck.Problems(Repo, seats: 4).Select(p => p.CardName).Should().BeEquivalentTo(
+            deck.DistinctCards.Where(c => ThreeSeatProofs.RefusalOf(c) is not null));
+    }
+
     /// <summary>CR 903.6, 903.7 — a Commander game built from the deck: the
     /// commander face up in the command zone, the other 99 cards in the
     /// library, 40 life.</summary>

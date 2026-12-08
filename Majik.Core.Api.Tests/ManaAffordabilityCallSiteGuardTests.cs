@@ -22,10 +22,8 @@ public sealed class ManaAffordabilityCallSiteGuardTests
 
     private static readonly Dictionary<(string File, string Call), (int Count, string Role)> Expected = new()
     {
-        [("Majik.Core/Combat/CombatFlow.cs", "CanProduce")] = (1, AnySource),                       // attack tax: ask the question
-        [("Majik.Core/Costs/ActivationMana.cs", "TryAutoSelectSources")] = (1, AutoPay),  // incl. an empty answer that names Phyrexian pips to pay with life (#3885)
-        [("Majik.Core/Costs/ActivationMana.cs", "TrySelectSourcesAllowing")] = (1, AnySource),     // prompt or no prompt; CanProduce; an empty answer when only a sacrifice source pays (#3916)
         [("Majik.Core/Costs/ManaPaymentOptions.cs", "TryAutoSelectSources")] = (2, AutoPay),      // #3885: whether auto-pay pays a Phyrexian cost with no life (a person names life pips); #4075: what auto-pay will pay beyond tapping, said before paying
+        [("Majik.Core/Payments/PaymentRequest.cs", "TryAutoSelectSources")] = (1, AutoPay),        // an empty answer that names Phyrexian pips to pay with life (#3885)
         [("Majik.Core/Players/Agents/BotLifePolicy.cs", "TryAutoSelectSources")] = (1, AutoPay),  // #3885: the Phyrexian life the bot's payment would need
         [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (4, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, the last life #4023, restricted mana, the source the cost spends)
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TryAutoSelectSources")] = (1, AutoPay),          // #4023: does auto-pay decline only for the last life?
@@ -35,8 +33,7 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Primitives/ResolutionPayment.cs", "CanPayWithAnySource")] = (1, AnySource),  // a payment during resolution: ask only when payable (#3952)
         [("Majik.Core/Primitives/ResolutionPayment.cs", "TryAutoSelectSources")] = (1, AutoPay),   // no card to name the prompt after: auto-pay
         [("Majik.Core/Payments/Payment.cs", "TryAutoSelectSources")] = (1, AutoPay),               // the engine's proposal (Payment.Propose), for every payment prompt
-        [("Majik.Core/Payments/Payment.cs", "TrySelectSourcesAllowing")] = (1, AnySource),         // Payment.IsPayable: may any source pay
-        [("Majik.Core/Game/TurnDriver.cs", "TrySelectSourcesAllowing")] = (1, AnySource),          // activation stale-proposal check
+        [("Majik.Core/Payments/Payment.cs", "TrySelectSourcesAllowing")] = (1, AnySource),         // Payment.IsPayable: may any source pay (every offer and refusal of a payment that is not a cast: activation, attack tax, resolution; #4600)
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
         [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (7, AnySource),  // one place offers a cast, with and without a delve, improvise or convoke plan (#4860), under the cast's spend (CastSpend, #4907); incl. each Phyrexian split's plain cost (#3885) and the cost left after a sacrifice cost (#4328)
         [("Majik.Bot/BotPlayerAgent.cs", "CanAutoPay")] = (3, AutoPay),                      // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)

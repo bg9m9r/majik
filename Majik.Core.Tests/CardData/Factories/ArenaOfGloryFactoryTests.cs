@@ -252,7 +252,7 @@ public class ArenaOfGloryFactoryTests : IDisposable
     {
         var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
+        var land = (Land)_game.Place(alice, "Arena of Glory");
 
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeFalse(
             "no exert yet");
@@ -260,7 +260,7 @@ public class ArenaOfGloryFactoryTests : IDisposable
         ExertDoubleRed(land).Activate();
 
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeTrue(
-            "exerting the land marks it to skip the controller's next untap step (CR 502.1)");
+            "an exerted permanent won't untap during its controller's next untap step (CR 701.43a)");
     }
 
     [Fact]
@@ -269,16 +269,21 @@ public class ArenaOfGloryFactoryTests : IDisposable
         var bus = _game.Services.EventBus;
         var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
+        var land = (Land)_game.Place(alice, "Arena of Glory");
 
         ExertDoubleRed(land).Activate();
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeTrue();
 
-        // Controller's next Untap step fires → the one-shot exert skip lifts.
+        // The untap step's event comes before its untap (TurnDriver), so the
+        // restriction still holds as that step begins...
         bus.Publish(new StepStartedEvent(StepStateType.Untap, alice));
+        UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeTrue(
+            "it holds through her next untap step");
 
+        // ...and ends as the step after it begins.
+        bus.Publish(new StepStartedEvent(StepStateType.Upkeep, alice));
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeFalse(
-            "the exert skip is a one-shot — it lifts after the controller's next untap step");
+            "only her next untap step (CR 701.43a)");
     }
 
     // -----------------------------------------------------------------------

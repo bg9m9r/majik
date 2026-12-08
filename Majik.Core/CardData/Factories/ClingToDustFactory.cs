@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -88,7 +89,7 @@ public static class ClingToDustFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target card in a graveyard", 1, 1, Array.Empty<object>(), BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target card in a graveyard"), BotIntent.Removal),
             },
             EffectFactory: p => new[] { BuildEffect(caster, p, resolver) });
     }

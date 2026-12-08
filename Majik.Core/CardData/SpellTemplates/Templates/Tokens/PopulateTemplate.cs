@@ -4,15 +4,13 @@ using Majik.Core.Cards;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
-using Majik.Core.Tokens;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Tokens;
 
 /// <summary>
-/// CR 701.31 — Populate. "Create a token that's a copy of a creature
-/// token you control." The agent-prompt choice ("a creature token") is
-/// auto-resolved at v1 as the first creature token the caster controls.
-/// Returns no-op when the caster controls no creature tokens.
+/// CR 701.36 — Populate. "Create a token that's a copy of a creature
+/// token you control." The action is <see cref="Majik.Core.Keywords.PopulateAction"/>;
+/// this template reads the sentence.
 ///
 /// Triggers on bare "Populate." sentences (Wake the Reflections,
 /// Druid's Deliverance's second clause); multi-populate ("Populate X
@@ -41,32 +39,8 @@ public sealed class PopulateTemplate : ISpellTemplate
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText) =>
         Pattern.IsMatch(oracleText) ? EmptyParams.Instance : null;
 
-    public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
-    {
-        var caster = ctx.Caster;
-        return new SpellDefinition(
-            Modes: Array.Empty<string>(),
-            HasVariableX: false,
-            TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("populate", () =>
-            {
-                var pick = caster.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .FirstOrDefault(c => c.IsToken);
-                if (pick == null) return;
-                var keywords = pick.Abilities.OfType<KeywordAbility>()
-                    .Select(k => k.Keyword)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
-                var spec = new TokenFactory.TokenSpec(
-                    Name: pick.Name,
-                    DefinedPowerToughness: pick.CharacteristicPowerToughness,
-                    OwnModifier: pick.PowerToughnessModifier,
-                    Power: pick.BasePower,
-                    Toughness: pick.BaseToughness,
-                    Subtypes: pick.Subtypes.ToArray(),
-                    Keywords: keywords);
-                TokenFactory.CreateOnBattlefield(spec, caster, zones: null);
-            }) });
-    }
+    // CR 701.36 — the one populate (PopulateAction): the player's choice of
+    // creature token, a copy of it, the action's event.
+    public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
+        SpellDefinition.Of(new Majik.Core.Keywords.PopulateEffect(ctx.Caster));
 }

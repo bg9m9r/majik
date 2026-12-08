@@ -1,4 +1,5 @@
 using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -16,7 +17,18 @@ public class ManaAbility : IManaAbility
     private readonly bool _tapsAsCost;
 
     public object Source { get; }
-    public Player Controller { get; }
+
+    private readonly Player _controller;
+
+    /// <summary>
+    /// CR 602.2, 605.3a — only the controller of an object can activate its
+    /// ability, and that is whoever controls the permanent now: a mana ability
+    /// of a permanent on the battlefield follows a control change (#4942).
+    /// For any other source (a card in hand, a player's ability) it is the
+    /// player the ability was built for.
+    /// </summary>
+    public Player Controller =>
+        Source is Cards.Permanent { Zone: Zones.ZoneType.Battlefield, Controller: { } now } ? now : _controller;
 
     // Backing field for the inspection seed. For DYNAMIC abilities whose
     // generator is side-effect-FREE (chosen-color lands reading a ColorChoice
@@ -128,7 +140,7 @@ public class ManaAbility : IManaAbility
         SpendRestriction? spendRestriction)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck;
         _manaGenerator = () => manaGenerated;
@@ -188,7 +200,7 @@ public class ManaAbility : IManaAbility
         Func<ManaCost>? livePreview = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _manaGenerator = manaGenerator ?? throw new ArgumentNullException(nameof(manaGenerator));
         _canActivateCheck = canActivateCheck;
         // #4126 — with no printed seed, the generator is the preview: what
@@ -227,7 +239,7 @@ public class ManaAbility : IManaAbility
         ManaCost? printedManaGenerated = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _manaGenerator = manaGenerator ?? throw new ArgumentNullException(nameof(manaGenerator));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
@@ -262,7 +274,7 @@ public class ManaAbility : IManaAbility
         Action<Player> additionalCostPayer)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
@@ -298,7 +310,7 @@ public class ManaAbility : IManaAbility
         bool tapsAsCost)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
@@ -306,6 +318,9 @@ public class ManaAbility : IManaAbility
         _manaGenerator = () => manaGenerated;
         _tapsAsCost = tapsAsCost;
     }
+
+    /// <summary>Whether the activation cost includes {T}.</summary>
+    internal bool TapsAsCost => _tapsAsCost;
 
     public bool CanActivate()
     {
@@ -418,7 +433,9 @@ public class ManaAbility : IManaAbility
         if (ExtraCost is not { } cost) return;
         if (cost.Energy > Controller.EnergyCounters
             || (cost.Mana is { IsZero: false } manaCost
-                && !Controller.PayManaUnderSpendContext(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)))
+                && !Payment.PayFromPool(
+                    TotalCost.OfMana(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)),
+                    PaymentContext.For(Controller)).Paid)
             || !Controller.PayEnergy(cost.Energy))
         {
             throw new InvalidOperationException("Cannot pay the mana ability's cost");

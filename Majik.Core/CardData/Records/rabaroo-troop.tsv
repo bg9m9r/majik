@@ -1,0 +1,5 @@
+card	line	proved by	text
+Rabaroo Troop	hash	147f7e80623aee41	
+Rabaroo Troop	0	-	{3}{W}{W} Creature — Rabbit Kangaroo 3/5
+Rabaroo Troop	1	-	Landfall — Whenever a land you control enters, this creature gains flying until end of turn and you gain 1 life.
+Rabaroo Troop	2	family:typecycling(Plainscycling;{2})	Plainscycling {2}

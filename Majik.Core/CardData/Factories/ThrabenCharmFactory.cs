@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -104,11 +105,11 @@ public static class ThrabenCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — target creature for dynamic damage.
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Burn),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.Burn),
             // Mode 1 — target enchantment to destroy.
-            new TargetRequest("target enchantment", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target enchantment", min: 0, max: 1), BotIntent.Removal),
             // Mode 2 — target player whose graveyard is exiled.
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Removal),
         };
 
         return new SpellDefinition(

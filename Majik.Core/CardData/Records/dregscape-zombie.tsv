@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dregscape Zombie	hash	41ce0f46e67d41e0	
+Dregscape Zombie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Zombie 2/1
+Dregscape Zombie	1	family:unearth({B})	Unearth {B}

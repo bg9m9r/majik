@@ -972,4 +972,20 @@ public enum CardSubtype
     /// <summary>Shard enchantment subtype — the predefined Shard token
     /// (CR 111.10e, 205.3h).</summary>
     Shard,
+
+    /// <summary>Gold artifact subtype — the predefined Gold token
+    /// (CR 111.10c, 205.3g).</summary>
+    Gold,
+    /// <summary>Junk artifact subtype — the predefined Junk token
+    /// (CR 111.10t, 205.3g).</summary>
+    Junk,
+    /// <summary>Lander artifact subtype — the predefined Lander token
+    /// (CR 111.10u, 205.3g).</summary>
+    Lander,
+    /// <summary>Incubator artifact subtype — the predefined Incubator token
+    /// (CR 111.10i, 205.3g).</summary>
+    Incubator,
+    /// <summary>Role enchantment subtype — the predefined Role tokens, each
+    /// an Aura (CR 111.10j to 111.10r, 205.3h, 303.7).</summary>
+    Role,
 }

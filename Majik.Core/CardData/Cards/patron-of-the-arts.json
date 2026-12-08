@@ -1,0 +1,34 @@
+{
+  "name": "Patron of the Arts",
+  "manaCost": "{2}{R}",
+  "types": ["Creature"],
+  "subtypes": ["Dragon", "Noble"],
+  "power": 3,
+  "toughness": 1,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

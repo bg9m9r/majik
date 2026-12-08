@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -64,10 +65,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Reveal event</b>: the five cards move Library → Hand / Graveyard
 ///   without publishing a reveal event — same gap as every reveal/tutor
 ///   factory (Gifts Ungiven, Borderland Ranger, Mystical Tutor, Consider).
-/// - <b>"An opponent" multi-opponent choice</b>: in multiplayer the active
-///   player chooses which opponent separates the piles (CR 115.2). v1 resolves
-///   the single supplied opponent slot verbatim — sufficient for the 1v1
-///   Modern pool, same posture as Gifts Ungiven's "target opponent".
+/// - <b>"An opponent" is built as a target</b>: the printed card has the
+///   caster choose the opponent on resolution, not target one
+///   (Majik-Gaming/majik#4912).
 /// - <b>No shuffle</b>: Fact or Fiction does not search, so there is no shuffle
 ///   step (contrast Gifts Ungiven, which tutors and therefore shuffles).
 /// </summary>
@@ -125,11 +125,7 @@ public static class FactOrFictionFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Opponent()),
             },
             EffectFactory: p =>
             {

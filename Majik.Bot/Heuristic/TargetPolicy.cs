@@ -30,7 +30,11 @@ public static class TargetPolicy
         var effect = EffectOfSpellBeingCast(ctx, self, request);
         // A synthesized pool's label defaults all aim at the opponent: a spell
         // that helps its target is ranked within the pool instead.
-        var labelDefaults = request.CandidatesSynthesized && effect.Polarity != TargetPolarity.Beneficial;
+        // An optional harmful pick ("any number of target players" of an
+        // ability, CR 115.1d) has no required target to default: it is ranked
+        // within the pool, or the bot would choose nobody.
+        var labelDefaults = request.CandidatesSynthesized && effect.Polarity != TargetPolarity.Beneficial
+            && !(request.MinTargets == 0 && request.Intent == BotIntent.Removal);
         if (request.LegalCandidates.Count == 0 || labelDefaults)
         {
             // Empty candidate pool + a REQUIRED target: card binders that lack a
@@ -57,10 +61,12 @@ public static class TargetPolicy
         // When the effect is known, an optional target is taken only if it
         // does something good: no "up to" pump on the opponent's creature.
         // Nor is an optional target of a removal effect taken on the bot's own
-        // side (#4145: Yawgmoth's -1/-1 counter with no opposing creature).
+        // side (#4145: Yawgmoth's -1/-1 counter with no opposing creature;
+        // the bot itself, for Priest of Forgotten Gods).
         var chosen = scored.Take(request.MaxTargets)
             .Where((s, i) => i < request.MinTargets
-                || (effect.Polarity == TargetPolarity.Unknown && !(request.Intent == BotIntent.Removal && s.score < 0))
+                || (effect.Polarity == TargetPolarity.Unknown
+                    && !(request.Intent == BotIntent.Removal && (s.score < 0 || ReferenceEquals(s.candidate, self))))
                 || s.score > 0)
             .Select(s => s.candidate)
             .ToList();

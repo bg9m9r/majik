@@ -133,7 +133,7 @@ public sealed class SpringleafDrumManaAbility : ManaAbility
             canActivateCheck: () => source is Permanent p
                 && !p.IsTapped
                 && tapCost.CanPay(controller),
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control", OnlyTaps: true), p => tapCost.Pay(p)))
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control", OnlyTaps: true), ManaAbilityCosts.Pays(tapCost)))
     {
         ColorPip = colorPip;
         TapChoice = tapCost;

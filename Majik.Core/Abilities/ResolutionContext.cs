@@ -74,6 +74,11 @@ public sealed record ResolutionContext(
     /// <see cref="TriggeredAbility.TriggeringObject"/>; else null.</summary>
     public TriggeringObject? TriggeringObject { get; init; }
 
+    /// <summary>CR 603.2 / 608.2h — the "that much" / "that many" of the
+    /// resolving TRIGGERED ability's event, from
+    /// <see cref="TriggeredAbility.TriggeringAmount"/>; else null.</summary>
+    public int? TriggeringAmount { get; init; }
+
     /// <summary>
     /// #4225 — "you" for an ability of <paramref name="source"/>: the
     /// resolving ability's controller (CR 603.3a). A context with no
@@ -106,6 +111,14 @@ public sealed record ResolutionContext(
     public Majik.Core.Decisions.IDecisions Decisions =>
         Controller?.Game?.Services.Decisions
         ?? (Majik.Core.Decisions.IDecisions)new Majik.Core.Decisions.AgentDecisions(AgentFor);
+
+    /// <summary>
+    /// CR 701.27f — how many times the source of the resolving ACTIVATED
+    /// ability had transformed when the ability went on the stack
+    /// (<see cref="ActivatedAbility.SourceTransformsWhenActivated"/>). Null on
+    /// every other path and for a source with one face.
+    /// </summary>
+    public int? SourceTransformsWhenActivated { get; init; }
 
     /// <summary>
     /// CR 113.7a / 608.2h — the object of the source card the resolving spell or

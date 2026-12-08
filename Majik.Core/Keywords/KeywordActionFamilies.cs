@@ -21,27 +21,41 @@ public sealed record KeywordActionFamily(
     string Name, string Rule, string EntryPoint, string ScryfallKeyword, bool Proved, int MaxAmount = 1);
 
 /// <summary>A printed line that is one keyword action: as a spell's or
-/// ability's whole instruction, or as the whole effect of the permanent's own
-/// "enters" or "dies" trigger.</summary>
+/// ability's whole instruction, as the whole effect of the permanent's own
+/// "enters" or "dies" trigger, as the whole effect of its activated ability
+/// with a mana cost (adapt, populate), or as the optional cost to attack
+/// (exert).</summary>
 /// <param name="Family">The action.</param>
 /// <param name="Who">Who performs it, as printed and in lower case: "you",
 /// "target player", "target opponent", "each opponent", "each player"; for
-/// a fight, the first creature; "it" for the permanent itself exploring.</param>
+/// a fight, the first creature; "it" for the permanent itself exploring or
+/// adapting.</param>
 /// <param name="Amount">The printed N; 1 when the action has none. For a
 /// fight, 0.</param>
 /// <param name="Other">For a fight, the second creature as printed; else empty.</param>
 /// <param name="Trigger">"enters", "dies" or "enters or dies" when the line is
 /// "When this [permanent] ..., [action]."; empty when the line is the
 /// instruction alone.</param>
+/// <param name="Subtype">For amass, the printed creature type ("Orcs"); else empty.</param>
+/// <param name="Cost">The printed cost of the activated ability whose whole
+/// effect the action is ("{1}{G}", "{1}{G}{W}, {T}"); else empty.</param>
+/// <param name="As">"it attacks" for the optional cost "You may exert this
+/// creature as it attacks."; else empty.</param>
 public sealed record KeywordActionLine(
-    KeywordActionFamily Family, string Who, int Amount, string Other = "", string Trigger = "")
+    KeywordActionFamily Family, string Who, int Amount, string Other = "", string Trigger = "",
+    string Subtype = "", string Cost = "", string As = "")
 {
     /// <summary>What a done record's line says when the family proves it:
-    /// <c>family:mill(target player;2)</c>, <c>family:scry(you;1;this enters)</c>.
+    /// <c>family:mill(target player;2)</c>, <c>family:scry(you;1;this enters)</c>,
+    /// <c>family:amass(you;2 Orcs;this enters)</c>, <c>family:adapt(it;2;cost {1}{G})</c>,
+    /// <c>family:exert(you;1;as it attacks)</c>.
     /// No comma (a record lists its proofs separated by commas).</summary>
     public string Citation => Majik.Core.CardData.CardRecords.FamilyProofPrefix + Family.Name + "(" + Who + ";"
         + (Other.Length > 0 ? Other : Amount.ToString(CultureInfo.InvariantCulture))
-        + (Trigger.Length > 0 ? ";this " + Trigger : "") + ")";
+        + (Subtype.Length > 0 ? " " + Subtype : "")
+        + (Trigger.Length > 0 ? ";this " + Trigger : "")
+        + (Cost.Length > 0 ? ";cost " + Cost.Replace(", ", " + ", StringComparison.Ordinal) : "")
+        + (As.Length > 0 ? ";as " + As : "") + ")";
 }
 
 /// <summary>
@@ -58,6 +72,13 @@ public sealed record KeywordActionLine(
 /// else ("{1}, {T}: Scry 2.", "Draw a card. Investigate.", "Scry 2, then draw
 /// a card.") is not one family's, and is proved by its own test.
 /// </para>
+/// <para>
+/// Adapt is printed only as an activated ability's effect (CR 701.46a names
+/// "this permanent"), so its line is the ability: a mana cost, a colon and
+/// the action. Populate has the same shape on a permanent. The family's
+/// mechanism proof plays such an ability; the per-card proof pays the printed
+/// cost.
+/// </para>
 /// </summary>
 public static class KeywordActionFamilies
 {
@@ -72,6 +93,7 @@ public static class KeywordActionFamilies
     public const string Amass = "amass";
     public const string Adapt = "adapt";
     public const string Populate = "populate";
+    public const string Exert = "exert";
 
     /// <summary>The actions the engine implements. The numbers a proved
     /// family's proof covers run from 1 to <see cref="KeywordActionFamily.MaxAmount"/>:
@@ -86,10 +108,11 @@ public static class KeywordActionFamilies
         new(Proliferate, "CR 701.34", "Proliferate.RunAsync", "Proliferate", Proved: true),
         new(Explore, "CR 701.44", "ExploreAction.ExploreAsync", "Explore", Proved: true),
         new(Connive, "CR 701.50", "ConniveAction.ApplyNAsync", "Connive", Proved: true, MaxAmount: 5),
-        // Implemented, with no mechanism proof yet (#4888 is split per action).
-        new(Amass, "CR 701.47", "AmassAction.Apply", "Amass", Proved: false),
-        new(Adapt, "CR 701.46", "AdaptFactory", "Adapt", Proved: false),
-        new(Populate, "CR 701.36", "PopulateTemplate", "Populate", Proved: false),
+        // #4927.
+        new(Amass, "CR 701.47", "AmassAction.AmassAsync", "Amass", Proved: true, MaxAmount: 5),
+        new(Adapt, "CR 701.46", "AdaptAction.Adapt", "Adapt", Proved: true, MaxAmount: 5),
+        new(Populate, "CR 701.36", "PopulateAction.PopulateAsync", "Populate", Proved: true),
+        new(Exert, "CR 701.43", "ExertAction.Exert", "Exert", Proved: true),
     ];
 
     /// <summary>Keyword actions of the card data that the engine does not
@@ -102,11 +125,8 @@ public static class KeywordActionFamilies
 
     /// <summary>Keyword actions a few cards run each in their own code: no
     /// entry point, so no family and no proof. Their lines are proved card
-    /// by card.</summary>
-    public static readonly IReadOnlyDictionary<string, string> NoSharedAction = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["Exert"] = "CR 701.43",
-    };
+    /// by card. None is left (#4927 gave exert its entry point).</summary>
+    public static readonly IReadOnlyDictionary<string, string> NoSharedAction = new Dictionary<string, string>(StringComparer.Ordinal);
 
     private static readonly Dictionary<string, KeywordActionFamily> ByName =
         All.ToDictionary(f => f.Name, StringComparer.Ordinal);
@@ -134,7 +154,20 @@ public static class KeywordActionFamilies
         (Investigate, Whole(This + @"investigate\.")),
         (Proliferate, Whole(This + @"proliferate\.")),
         (Explore, Whole(This + @"(?<who>it) explores\.")),
+        (Amass, Whole(@"Amass " + Army + @"\.")),
+        (Amass, Whole(This + @"amass " + Army + @"\.")),
+        (Adapt, Whole(ManaCost + @": Adapt (?<n>\d+)\.")),
+        (Populate, Whole(@"Populate\.")),
+        (Populate, Whole(This + @"populate\.")),
+        (Populate, Whole(ManaCost + @": Populate\.")),
+        (Exert, Whole(@"You may exert this creature (?<as>as it attacks)\.")),
     ];
+
+    // "Orcs 2": the printed creature type, then N (CR 701.47a).
+    private const string Army = @"(?<subtype>[A-Z][a-z]+s) (?<n>\d+)";
+
+    // An activated ability's cost of mana alone, or of mana and {T}.
+    private const string ManaCost = @"(?<cost>(?:\{[0-9WUBRGCXSP/]+\})+(?:, \{T\})?)";
 
     private static Regex Whole(string pattern) => new("^" + pattern + "$", RegexOptions.CultureInvariant);
 
@@ -161,10 +194,13 @@ public static class KeywordActionFamilies
             var amount = name == Fight ? 0 : m.Groups["n"].Success ? Number(m.Groups["n"].Value) : 1;
             if (name != Fight && (amount < 1 || amount > family.MaxAmount)) return null;
             return new KeywordActionLine(family,
-                m.Groups["who"].Success ? m.Groups["who"].Value.ToLowerInvariant() : "you",
+                name == Adapt ? "it" : m.Groups["who"].Success ? m.Groups["who"].Value.ToLowerInvariant() : "you",
                 amount,
                 m.Groups["other"].Success ? m.Groups["other"].Value : "",
-                m.Groups["trigger"].Success ? m.Groups["trigger"].Value : "");
+                m.Groups["trigger"].Success ? m.Groups["trigger"].Value : "",
+                m.Groups["subtype"].Success ? m.Groups["subtype"].Value : "",
+                m.Groups["cost"].Success ? m.Groups["cost"].Value : "",
+                m.Groups["as"].Success ? m.Groups["as"].Value[3..] : "");
         }
         return null;
     }

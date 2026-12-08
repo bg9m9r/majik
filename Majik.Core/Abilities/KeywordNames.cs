@@ -67,8 +67,11 @@ public static class KeywordNames
             printed = exact;
             return true;
         }
-        if ((k.EndsWith("cycling", StringComparison.OrdinalIgnoreCase) && !k.Contains(' '))
-            || k.Equals("Basic landcycling", StringComparison.OrdinalIgnoreCase))
+        // "Swampcycling", and with one more word of the quality: "Basic
+        // landcycling", "Artifact landcycling".
+        if (k.EndsWith("cycling", StringComparison.OrdinalIgnoreCase)
+            && k.Count(c => c == ' ') <= 1 && !k.EndsWith(" cycling", StringComparison.OrdinalIgnoreCase)
+            && k.All(c => char.IsLetter(c) || c == ' '))
         {
             printed = char.ToUpperInvariant(k[0]) + k[1..].ToLowerInvariant();
             return true;

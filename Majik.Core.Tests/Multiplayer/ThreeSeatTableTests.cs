@@ -33,7 +33,7 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
         output.WriteLine($"THREE SEATS all: {rows.Select(r => r.Card).Distinct().Count()} cards");
 
         var text = ThreeSeatTable.Text(rows);
-        var path = Path.Combine(Here(), ThreeSeatTable.FileName);
+        var path = Path.Combine(Here(), "..", "..", ThreeSeatTable.RepoPath);
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_THREE_SEAT_TABLE") == "1")
         {
             File.WriteAllText(path, text);
@@ -60,9 +60,9 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
 
     public static TheoryData<OpponentWordings> ListedWordings() => new(UnprovedThreeSeatLines.Listed.Keys);
 
-    /// <summary>"Each opponent" (#4812), "target opponent" (#4813) and "each
-    /// player" (#4814): every line is proved or names the open issue that
-    /// says why not.</summary>
+    /// <summary>"Each opponent" (#4812), "target opponent" (#4813), "each
+    /// player" (#4814) and "an opponent" (#4815): every line is proved or
+    /// names the open issue that says why not.</summary>
     [Theory]
     [MemberData(nameof(ListedWordings))]
     public void EveryLineOfAListedWording_IsProved_OrListedWithAnIssue(OpponentWordings wording)
@@ -85,15 +85,16 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
 
     /// <summary>#4869 — the unproved rows per wording, read from the table
     /// here and on main: the number only falls, and no number is checked in.
-    /// "Each opponent", "target opponent" and "each player" have their own
-    /// lists, with an issue per line.</summary>
+    /// "Each opponent", "target opponent", "each player" and "an opponent"
+    /// have their own lists, with an issue per line.</summary>
     [Fact]
     public void TheUnprovedCount_OnlyFalls()
     {
         var listed = UnprovedThreeSeatLines.Listed.Keys.Select(OpponentWording.Name).ToHashSet();
 
         Ratchet.Rises("three-seat-unproved", tree =>
-                Ratchet.Rows(tree.Read("Majik.Core.Tests/Multiplayer/" + ThreeSeatTable.FileName))
+                // A base from before #4817 has the table at its former place.
+                Ratchet.Rows(tree.Read(ThreeSeatTable.RepoPath) ?? tree.Read(ThreeSeatTable.FormerRepoPath))
                     .Skip(1)
                     .Where(r => r[3] == "-" && !listed.Contains(r[2]))
                     .GroupBy(r => r[2])

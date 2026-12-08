@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -98,19 +99,10 @@ public static class NoxiousRevivalFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in a graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CardAdvantage,
-                    // Agent-prompt: walk every graveyard (CR 109.5 — "a
-                    // graveyard" = any player's). Mirrors AncientGrudge's
-                    // all-battlefield gather, over the graveyard zone.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target card in a graveyard"),
+                    BotIntent.CardAdvantage,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

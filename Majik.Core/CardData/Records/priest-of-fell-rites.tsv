@@ -2,4 +2,4 @@ card	line	proved by	text
 Priest of Fell Rites	hash	eebf2341f7418b0c	
 Priest of Fell Rites	0	-	{W}{B} Creature — Human Warlock 2/2
 Priest of Fell Rites	1	-	{T}, Pay 3 life, Sacrifice this creature: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.
-Priest of Fell Rites	2	-	Unearth {3}{W}{B}
+Priest of Fell Rites	2	family:unearth({3}{W}{B})	Unearth {3}{W}{B}

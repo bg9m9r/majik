@@ -1,0 +1,6 @@
+card	line	proved by	text
+Kathari Bomber	hash	f8657fa95fa50ff4	
+Kathari Bomber	0	-	{1}{B}{R} Creature — Bird Shaman 2/2
+Kathari Bomber	1	-	Flying
+Kathari Bomber	2	-	When this creature deals combat damage to a player, create two 1/1 red Goblin creature tokens and sacrifice this creature.
+Kathari Bomber	3	family:unearth({3}{B}{R})	Unearth {3}{B}{R}

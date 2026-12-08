@@ -55,11 +55,12 @@ kind_of() {
         Majik.Core/CardData/Records/*.tsv) echo records ;;
         Majik.Core.Tests/Zones/zone-funnel-sites.tsv) echo zones ;;
         Majik.Core.Tests/Effects/damage-funnel-sites.tsv) echo damage ;;
+        Majik.Core.Tests/Targeting/target-pool-sites.tsv) echo targets ;;
         Majik.Core.Tests/CardData/CostModifierInventory.tsv) echo costs ;;
         Majik.Core/CardData/uncalled-overload-losses.tsv | \
             Majik.Core.Tests/CardData/uncalled-overload-factories.txt) echo overloads ;;
         Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv) echo refusals ;;
-        Majik.Core.Tests/Multiplayer/three-seat-proofs.tsv) echo seats ;;
+        Majik.Core/CardData/three-seat-proofs.tsv) echo seats ;;
         Majik.Core.Api.Tests/DeckCoverage/*.tsv) echo coverage ;;
         Majik.Core.Api.Tests/DeckValidation/*-validation.tsv) echo validation ;;
         Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv) echo enters ;;
@@ -82,9 +83,10 @@ records|MAJIK_UPDATE_CARD_RECORDS|Majik.Core.Api.Tests|CardRecordGuardTests.Ever
 overloads|MAJIK_UPDATE_UNCALLED_OVERLOADS|Majik.Core.Tests|UncalledOverloadGuardTests.NoCardGetsLess,UncalledOverloadGuardTests.NoFactoryGains|:(glob)Majik.Core*/CardData/uncalled-overload-*
 zones|MAJIK_UPDATE_ZONE_FUNNEL_SITES|Majik.Core.Tests|ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel|Majik.Core.Tests/Zones/zone-funnel-sites.tsv
 damage|MAJIK_UPDATE_DAMAGE_FUNNEL_SITES|Majik.Core.Tests|DamageFunnelScanTests.NoNewSiteDealsDamageAroundTheFunnel|Majik.Core.Tests/Effects/damage-funnel-sites.tsv
+targets|MAJIK_UPDATE_TARGET_POOL_SITES|Majik.Core.Tests|TargetSpecInFactoriesGuardTests.NoNewHandWrittenTargetPool|Majik.Core.Tests/Targeting/target-pool-sites.tsv
 costs|MAJIK_UPDATE_COST_INVENTORY|Majik.Core.Tests|CostModifierInventoryTests.Inventory_IsCurrent|Majik.Core.Tests/CardData/CostModifierInventory.tsv
 refusals|MAJIK_UPDATE_SWEEP_REFUSALS|Majik.Core.Tests|TemplateRefusalGuardTests.EveryCardWhoseBindingARefusalChanges_IsListed|Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv
-seats|MAJIK_UPDATE_THREE_SEAT_TABLE|Majik.Core.Tests|ThreeSeatTableTests.TheTable_IsCurrent|Majik.Core.Tests/Multiplayer/three-seat-proofs.tsv
+seats|MAJIK_UPDATE_THREE_SEAT_TABLE|Majik.Core.Tests|ThreeSeatTableTests.TheTable_IsCurrent|Majik.Core/CardData/three-seat-proofs.tsv
 coverage|MAJIK_UPDATE_DECK_COVERAGE|Majik.Core.Api.Tests|BuiltInDeckCoverageTests.EveryBuiltInDeckCard_InARealGame|:(glob)Majik.Core.Api.Tests/DeckCoverage/*.tsv
 validation|MAJIK_UPDATE_DECK_VALIDATION|Majik.Core.Api.Tests|DeckValidationTableTests.TheDecksValidationTable_IsCurrent|:(glob)Majik.Core.Api.Tests/DeckValidation/*-validation.tsv
 enters|MAJIK_UPDATE_ENTERS_INVENTORY|Majik.Core.Api.Tests|EntersTriggerLookBackInventoryTests.EveryEntersAbility|Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv

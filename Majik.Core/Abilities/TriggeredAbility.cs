@@ -92,6 +92,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     // CR 603.4 — an intervening "if" that asks about its own firing.
     private readonly Func<TriggeredAbility, bool>? _interveningIfFor;
 
+    // CR 603.3d — target requirements that depend on what the firing's event
+    // named ("target planeswalker that player controls").
+    private readonly Func<TriggeredAbility, IReadOnlyList<TargetRequest>>? _targetRequestsFor;
+
     public IReadOnlySet<ZoneType> ActiveZones { get; }
 
     /// <summary>
@@ -117,7 +121,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// ability is about to be placed on the stack (Rule 603.3).
     /// Empty when the ability needs no targets.
     /// </summary>
-    public IReadOnlyList<TargetRequest> TargetRequests { get; }
+    public IReadOnlyList<TargetRequest> TargetRequests { get; private set; }
 
     /// <summary>
     /// The targets chosen by the controller's agent (parallel list-of-lists
@@ -234,37 +238,26 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     public IReadOnlyList<Game.DamageAllocation>? ChosenDamageDivision => _chosenDamageDivision;
 
     /// <summary>
-    /// CR 603.3 — the player identified by THIS trigger's event as it was
-    /// evaluated (the "that player" / triggering player), captured by the
-    /// trigger condition the moment it matches and read back by an UNTARGETED
-    /// resolve effect that punishes the triggering player (e.g. Ash Zealot's
-    /// "deals 3 damage to that player"). This is the declarative analogue of the
-    /// boxed-closure idiom the hand-rolled Ash Zealot / Eidolon factories use:
-    /// the condition stamps it before the ability goes on the stack, so the
-    /// captured player is the correct "that player" by resolution time. Null
-    /// when no trigger has identified a player (or the slot was never used). The
-    /// slot is reused per-instance — the engine reuses one ability instance
-    /// across re-fires, so the same single-instance overwrite posture as the
-    /// hand-rolled boxed idiom applies (CR 603.3 — drained before re-evaluation
-    /// in the ordinary priority loop).
+    /// What this firing's trigger event named, kept per firing
+    /// (<see cref="TriggerFiring"/>).
     /// </summary>
-    public Player? TriggeringPlayer { get; private set; }
+    internal TriggerFiring Firing { get; private set; }
 
     /// <summary>
-    /// Stamp the triggering player (CR 603.3) — called by a trigger condition as
-    /// it matches, so an untargeted "deal N damage to that player" effect can
-    /// read it at resolution off <see cref="ResolutionContext.TriggeringPlayer"/>.
-    /// </summary>
-    public void SetTriggeringPlayer(Player? player) => TriggeringPlayer = player;
-
-    /// <summary>
-    /// CR 603.3 — the "it" / "that creature" the trigger event named, stamped
+    /// CR 603.3 — "that player": the player this firing's event named, stamped
     /// by the condition as it matches and read at resolution off
-    /// <see cref="ResolutionContext.TriggeringObject"/>. Kept per firing like
-    /// <see cref="TriggeringPlayer"/>, so two creatures attacking at once each
-    /// get their own.
+    /// <see cref="ResolutionContext.TriggeringPlayer"/>.
     /// </summary>
-    public TriggeringObject? TriggeringObject { get; private set; }
+    public Player? TriggeringPlayer => Firing.Player;
+
+    /// <summary>Stamp the triggering player (<see cref="TriggeringPlayer"/>).</summary>
+    public void SetTriggeringPlayer(Player? player) => Firing = Firing with { Player = player };
+
+    /// <summary>
+    /// CR 603.3 — the "it" / "that creature" the trigger event named, read at
+    /// resolution off <see cref="ResolutionContext.TriggeringObject"/>.
+    /// </summary>
+    public TriggeringObject? TriggeringObject => Firing.Object;
 
     /// <summary>Stamp the object the trigger event named (CR 603.3), as it
     /// currently is (CR 400.7).</summary>
@@ -273,21 +266,21 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <summary>Stamp an object of <paramref name="card"/> that the trigger event
     /// named and that may be gone already (the permanent that left).</summary>
     public void SetTriggeringObject(Cards.Card card, ObjectRef named) =>
-        TriggeringObject = new TriggeringObject(card, named);
-
-    internal void RestoreTriggeringObject(TriggeringObject? value) => TriggeringObject = value;
+        Firing = Firing with { Object = new TriggeringObject(card, named) };
 
     /// <summary>
-    /// CR 603.2 / 119.9 — the "that much" / "that many" of the trigger event (the
-    /// life gained or lost), stamped by the condition as it matches. Kept per
-    /// firing like <see cref="TriggeringPlayer"/>, so two gains while the first
-    /// trigger waits each keep their own amount.
+    /// CR 603.2 / 119.9 / 608.2h — the "that much" / "that many" of the trigger
+    /// event (the life gained or lost, the damage dealt), read at resolution
+    /// off <see cref="ResolutionContext.TriggeringAmount"/>, so two events
+    /// while the first firing waits each keep their own amount.
     /// </summary>
-    public int? TriggeringAmount { get; private set; }
+    public int? TriggeringAmount => Firing.Amount;
 
     /// <summary>Stamp the amount of the trigger event
     /// (<see cref="TriggeringAmount"/>).</summary>
-    public void SetTriggeringAmount(int? amount) => TriggeringAmount = amount;
+    public void SetTriggeringAmount(int? amount) => Firing = Firing with { Amount = amount };
+
+    internal void RestoreFiring(TriggerFiring earlier) => Firing = earlier;
 
     /// <summary>
     /// CR 603.10a / 113.7a — the object of the source card this firing is about:
@@ -460,7 +453,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         ModeRequest? modeRequest = null,
         Game.DamageDivisionSpec? damageDivision = null,
         OptionalTriggerPrompt? optionalPrompt = null,
-        Func<TriggeredAbility, bool>? interveningIfFor = null)
+        Func<TriggeredAbility, bool>? interveningIfFor = null,
+        Func<TriggeredAbility, IReadOnlyList<TargetRequest>>? targetRequestsFor = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         _builtFor = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -485,9 +479,11 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             ? DefaultActiveZones
             : new HashSet<ZoneType>(activeZones);
 
-        TargetRequests = targetRequests is null
-            ? Array.Empty<TargetRequest>()
-            : targetRequests.ToList().AsReadOnly();
+        _targetRequestsFor = targetRequestsFor;
+        TargetRequests = targetRequestsFor?.Invoke(this)
+            ?? (targetRequests is null
+                ? Array.Empty<TargetRequest>()
+                : targetRequests.ToList().AsReadOnly());
 
         ModeRequest = modeRequest;
         DamageDivision = damageDivision;
@@ -533,7 +529,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
             optionalPrompt: OptionalPrompt,
-            interveningIfFor: _interveningIfFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
+            interveningIfFor: _interveningIfFor,
+            targetRequestsFor: _targetRequestsFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -567,6 +564,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         copy._firingStamps = new();
         copy._entryStamps = new();
         if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
+        if (_targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
         return copy;
     }
 
@@ -692,6 +690,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             {
                 TriggeringPlayer = TriggeringPlayer,
                 TriggeringObject = TriggeringObject,
+                TriggeringAmount = TriggeringAmount,
                 SourceObject = SourceObject,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
@@ -753,8 +752,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // #4130 — a second firing lends its choices to the registered ability
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
-        var lent = _firingOf?.Lend(_held, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            TriggeringAmount, (SourceObject, ControllerWhenTriggered));
+        var lent = _firingOf?.Lend(_held, _chosenModes, _chosenDamageDivision, Firing,
+            (SourceObject, ControllerWhenTriggered));
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -769,7 +768,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
             Resolving.Value = outer;
             if (lent is { } back)
-                _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Object, back.Amount, back.Stamp);
+                _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Firing, back.Stamp);
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
@@ -826,23 +825,20 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     }
 
     private (HeldTargets Targets, IReadOnlyList<int>? Modes,
-        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object, int? Amount,
+        IReadOnlyList<Game.DamageAllocation>? Division, TriggerFiring Firing,
         (ObjectRef? Object, Player? Controller) Stamp) Lend(
         HeldTargets targets, IReadOnlyList<int>? modes,
-        IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering, int? amount,
+        IReadOnlyList<Game.DamageAllocation>? division, TriggerFiring firing,
         (ObjectRef? Object, Player? Controller) stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
-        var mine = (_held, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            TriggeringAmount, (SourceObject, ControllerWhenTriggered));
+        var mine = (_held, _chosenModes, _chosenDamageDivision, Firing, (SourceObject, ControllerWhenTriggered));
         (SourceObject, ControllerWhenTriggered) = stamp;
         _held = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;
-        TriggeringPlayer = player;
-        TriggeringObject = triggering;
-        TriggeringAmount = amount;
+        Firing = firing;
         return mine;
     }
 }
