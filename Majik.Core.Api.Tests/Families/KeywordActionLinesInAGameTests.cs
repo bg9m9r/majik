@@ -119,6 +119,20 @@ public sealed class KeywordActionLinesInAGameTests
         var seen = game.Record<KeywordActionEvent>();
         var life = game.Players.Select(p => p.LifeTotal).ToList();
 
+        // The choice of a scry or surveil is the player's (CR 701.22a, 701.25a):
+        // Alice keeps every card she looks at, in the other order. A line that
+        // does not ask her puts them all away, which is what happens unasked.
+        IReadOnlyList<ICard> kept = [];
+        if (!emptyLibraries && lines[0].Action.Family.Name is KeywordActionFamilies.Scry or KeywordActionFamilies.Surveil
+            && lines.Count(l => l.Action.Family.Name is KeywordActionFamilies.Scry or KeywordActionFamilies.Surveil) == 1)
+        {
+            kept = game.Alice.Zones.Library.GetCards().Take(lines[0].Action.Amount).Reverse().ToList();
+            if (lines[0].Action.Family.Name == KeywordActionFamilies.Scry)
+                game.Script(game.Alice).QueueScryDecision(new ScryAction.ScryDecision([], kept));
+            else
+                game.Script(game.Alice).QueueSurveilDecision(new SurveilAction.SurveilDecision([], kept));
+        }
+
         switch (way)
         {
             case Way.Dies:
@@ -129,6 +143,11 @@ public sealed class KeywordActionLinesInAGameTests
                 break;
             default:
                 game.AddMana(game.Alice, Mana(row.ManaCost));
+                // The printed targets are the only ones (CR 115.1): not its
+                // caster for "target opponent", not the two creatures swapped.
+                if (lines.Any(l => l.Action.Who == "target opponent"))
+                    (await game.CastAsync(game.Alice, card, game.Alice)).Should().BeFalse($"{row.Name} targets an opponent");
+                if (mine is not null) await TheCreaturesCannotBeSwapped(row);
                 (await game.CastAsync(game.Alice, card, targets.ToArray())).Should().BeTrue(
                     $"{row.Name} is cast ({CardImplementation.RefusalOf(card)?.Reason})");
                 break;
@@ -163,6 +182,15 @@ public sealed class KeywordActionLinesInAGameTests
             }
         }
 
+        if (kept.Count > 0)
+        {
+            // A later line of the card may draw from the top; what is left of
+            // the kept cards is on top of the library, in her order.
+            var left = kept.Where(c => c.Zone == ZoneType.Library).ToList();
+            kept.Should().OnlyContain(c => c.Zone == ZoneType.Library || c.Zone == ZoneType.Hand, $"{row.Name} lets its controller keep the cards");
+            game.Alice.Zones.Library.GetCards().Take(left.Count).Should().Equal(left, $"{row.Name} puts the kept cards back in the chosen order");
+        }
+
         if (!onlyFamilyLines) return;
         // Nothing the card does not print.
         game.Players.Select(p => p.LifeTotal).Should().Equal(life);
@@ -174,6 +202,19 @@ public sealed class KeywordActionLinesInAGameTests
         var surveilled = seen.Where(e => e.Action == KeywordActionFamilies.Surveil).SelectMany(e => e.Objects).Count(c => c.Zone == ZoneType.Graveyard);
         game.Players.Sum(p => p.Zones.Library.GetCards().Count()).Should().Be(3 * library.Length - milled - surveilled - (explored ? 1 : 0));
         game.Alice.Zones.Battlefield.GetCards().Count(c => c != card && c != mine).Should().Be(clues);
+    }
+
+    /// <summary>"Target creature you control fights target creature you don't
+    /// control": neither target can be the other player's (CR 115.1).</summary>
+    private static async Task TheCreaturesCannotBeSwapped(CardEntity row)
+    {
+        using var game = new TestGame();
+        var mine = game.Place(game.Alice, "Craw Wurm");
+        var theirs = game.Place(game.Bob, "Grizzly Bears");
+        var card = game.Place(game.Alice, row.Name, ZoneType.Hand);
+        game.AddMana(game.Alice, Mana(row.ManaCost));
+
+        (await game.CastAsync(game.Alice, card, theirs, mine)).Should().BeFalse($"{row.Name} names whose creature each is");
     }
 
     /// <summary>Who performs the action, in the order the engine does it.</summary>
