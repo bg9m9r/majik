@@ -175,6 +175,8 @@ public static class UnimplementedCards
         ["Sai of the Shinobi"] = new(4798, "Whenever a creature you control enters, you may attach this Equipment to it."),
         ["The One Ring"] = new(4798, "you gain protection from everything until your next turn."),
         ["Urza's Bauble"] = new(4798, "Look at a card at random in target player's hand."),
+        // #4905 — found by #4804's review: the static bonus is bound to nothing.
+        ["Force of Virtue"] = new(4905, "Creatures you control get +1/+1."),
         // #3858 — delve cannot be used to pay (same owner decision).
         ["Treasure Cruise"] = new(3858, "Delve"),
         // #4824 — a mana ability that works from the hand is never offered to a player.

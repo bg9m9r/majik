@@ -309,6 +309,26 @@ public class PrintedAlternativeCostTests
     }
 
     [Fact]
+    public void PayingWithAChoiceThatIsNoLongerThere_IsIllegal_AndPaysNothing()
+    {
+        // CR 601.2g-h / 732.1 — the chosen creature left while the mana was
+        // paid (sacrificed to a mana ability): the cast is illegal, never free.
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var spell = game.Place(alice, new Instant("Demon's Bargain", "{6}{B}{B}{B}"), ZoneType.Hand);
+        var rats = game.Place(alice, "Typhoid Rats");
+        var cost = PrintedAlternativeCost.For(Read("You may pay 6 life and sacrifice a black creature rather than pay this spell's mana cost."));
+        cost.Choose(0, new ICard[] { rats });
+        cost.CanPayAtCast(spell, alice).Should().BeTrue();
+
+        game.Services.Zones.MoveCard(rats, ZoneType.Battlefield, ZoneType.Graveyard, alice);
+
+        var pay = () => cost.PayAtCast(spell, alice);
+        pay.Should().Throw<InvalidOperationException>("the spell is not cast without its cost");
+        alice.LifeTotal.Should().Be(20, "no part of the cost is paid");
+    }
+
+    [Fact]
     public void ACostForANewCast_KeepsNoChoice()
     {
         using var game = new TestGame();

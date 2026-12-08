@@ -200,9 +200,17 @@ public class PrintedAlternativeCost : IAlternativeCost
     /// paid it. Every move goes through the engine's own exile, discard,
     /// return and sacrifice, so replacements and triggers see it.
     /// </summary>
+    /// <exception cref="InvalidOperationException">A chosen object is no
+    /// longer there to take (it left while the mana was paid, CR 601.2g): the
+    /// cast is illegal and is reversed (CR 732.1). Nothing of this cost is
+    /// paid, and the spell is never cast without it.</exception>
     public void PayAtCast(ICard card, Player caster)
     {
-        if (Picks(card, caster) is not { } picks) return;
+        if (Picks(card, caster) is not { } picks)
+        {
+            throw new InvalidOperationException(
+                $"Cannot cast {card?.Name}: {Description} can no longer be paid (CR 601.2h).");
+        }
         Fx.PayLife(caster, Spec.Life);
         for (var i = 0; i < picks.Length; i++)
         {

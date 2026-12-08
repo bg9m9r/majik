@@ -112,4 +112,23 @@ public sealed class BotCastsForAPrintedAlternativeCostTests
             "the only green cards have mana value 0: X would be 0 and no life gained");
         game.Alice.LifeTotal.Should().Be(20);
     }
+
+    /// <summary>Found by the full-game gate: a second counterspell cast in
+    /// response to the bot's own first was aimed at that one (the top of the
+    /// stack), which let the opposing spell resolve.</summary>
+    [Fact]
+    public async Task ASecondCounterspell_IsAimedAtTheOpposingSpell_NotAtTheBotsOwnFirst()
+    {
+        using var game = Table("AzoriusLotusBelcher", botIsAlice: false, "Daze", "Daze");
+        game.Place(game.Bob, "Island");
+        game.Place(game.Bob, "Island");
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        game.AddMana(game.Alice, "R");
+
+        (await game.CastAsync(game.Alice, bolt, game.Bob)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        game.Bob.LifeTotal.Should().Be(20, "the Bolt is countered: Alice has no {1} to pay");
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+    }
 }
