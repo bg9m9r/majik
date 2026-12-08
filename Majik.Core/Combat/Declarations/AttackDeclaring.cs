@@ -162,9 +162,14 @@ internal static class AttackDeclaring
                     .ToList();
                 foreach (var cost in costs)
                 {
-                    var pays = await context.Agent.ChooseOptionalAsync(
-                        $"Exert {attack.Attacker.Name} as it attacks? {cost.Description}",
-                        cost.Intent, attack.Attacker.Name, ct).ConfigureAwait(false);
+                    var pays = await AgentDecisions.Of(context.Agent).Ask(new YesNo(
+                        context.Player,
+                        new DecisionContext(DecisionReason.May, $"Exert {attack.Attacker.Name} as it attacks? {cost.Description}")
+                        {
+                            View = context.View,
+                            Intent = cost.Intent,
+                            SourceName = attack.Attacker.Name,
+                        }), ct).ConfigureAwait(false);
                     if (pays) chosen.Add((attack.Attacker, cost));
                 }
             }

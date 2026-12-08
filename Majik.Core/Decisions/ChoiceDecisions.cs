@@ -12,7 +12,10 @@ namespace Majik.Core.Decisions;
 /// A yes or no: a "you may" (<see cref="DecisionReason.May"/>), whether to pay
 /// (<see cref="DecisionReason.PayCost"/>, with the <see cref="Offer"/>), or
 /// whether a revealed <see cref="Card"/> stays on top
-/// (<see cref="DecisionReason.Explore"/>, <see cref="DecisionReason.Clash"/>).
+/// (<see cref="DecisionReason.Explore"/>, <see cref="DecisionReason.Clash"/>),
+/// whether to pay what a declaration costs
+/// (<see cref="DecisionReason.DeclarationCost"/>) or to cast a card an effect
+/// offers (<see cref="DecisionReason.CastOffer"/>).
 /// </summary>
 public sealed record YesNo(Player For, DecisionContext Context) : Decision<bool>(For, Context)
 {
@@ -350,6 +353,17 @@ public sealed record Separation(IReadOnlyList<ICard> Kept, IReadOnlyList<ICard> 
 public sealed record DeclarativeChoice(Player For, DecisionContext Context, ChoiceRequest Request)
     : Decision<IReadOnlyList<object>>(For, Context)
 {
+    /// <summary><paramref name="request"/> asked of <paramref name="player"/>,
+    /// worded and classified as the request says.</summary>
+    public static DeclarativeChoice Of(Player player, Game.GameContext? view, ChoiceRequest request) => new(
+        player,
+        new DecisionContext(DecisionReason.Declarative, request?.Description ?? "")
+        {
+            View = view,
+            Intent = request?.Intent ?? BotIntent.None,
+        },
+        request!);
+
     /// <summary>What may be chosen: the candidates the request lists.</summary>
     public IReadOnlyList<object> Candidates() => Request.Candidates ?? Array.Empty<object>();
 

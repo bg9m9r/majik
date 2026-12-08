@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -49,7 +50,10 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         var usedUp = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
         if (payment is null)
         {
-            await agent.ChoosePaymentAsync(ctx, new PaymentRequest(cost, paymentContext, card), ct).ConfigureAwait(false);
+            await AgentDecisions.Of(agent).Ask(new Pay(
+                caster,
+                new DecisionContext(DecisionReason.Mana) { View = ctx, Source = card },
+                new PaymentRequest(cost, paymentContext, card)), ct).ConfigureAwait(false);
             cost = cost.WithoutMana();
         }
         else if (payment.AsksPlayer)

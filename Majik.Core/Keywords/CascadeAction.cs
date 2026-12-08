@@ -119,10 +119,16 @@ public static class CascadeAction
             var wants = willCast != null
                 ? willCast(eligible)
                 : rc.Agent == null
-                    || await rc.Agent.ChooseYesNoAsync(
-                        rc.Game,
-                        $"Cascade: cast {eligible.Name} without paying its mana cost?",
-                        eligible.Name,
+                    || await Majik.Core.Decisions.AgentDecisions.Of(rc.Agent).Ask(
+                        new Majik.Core.Decisions.YesNo(
+                            controller,
+                            new Majik.Core.Decisions.DecisionContext(
+                                Majik.Core.Decisions.DecisionReason.CastOffer,
+                                $"Cascade: cast {eligible.Name} without paying its mana cost?")
+                            {
+                                View = rc.Game,
+                                SourceName = eligible.Name,
+                            }),
                         rc.Ct).ConfigureAwait(false);
             if (wants && ManaValueOf(eligible) < sourceManaValue)
             {

@@ -282,10 +282,14 @@ public sealed class CombatFlow
         // trampler's excess) is its controller's choice: the attacking
         // player's for attackers, each blocker's controller's for blockers
         // (CR 802.5).
-        var attackingAgent = agents[combat.AttackingPlayer];
-        CombatDamageChooser attackingChooses = (choice, c) => attackingAgent.ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        var attackingChooses = CombatDamageAssignment.Asking(
+            Majik.Core.Decisions.AgentDecisions.Of(agents[combat.AttackingPlayer]), _ => combat.AttackingPlayer, ctx);
         CombatDamageChooser defendingChooses = (choice, c) =>
-            agents[((Permanent)choice.Source).Controller!].ChooseCombatDamageAssignmentAsync(ctx, choice, c);
+        {
+            var controller = ((Permanent)choice.Source).Controller!;
+            return CombatDamageAssignment.Asking(
+                Majik.Core.Decisions.AgentDecisions.Of(agents[controller]), _ => controller, ctx)(choice, c);
+        };
         var assigned = await CombatDamageAssignment.AssignAsync(
             attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct,
             combat.DefendingPlayers).ConfigureAwait(false);

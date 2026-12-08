@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.Core.Decisions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -96,6 +97,47 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
             + "which reaches a person's seat; the intent-only ChooseYesNoAsync is a bot's answer (#4134). Found:\n"
             + string.Join("\n", sites.Select(s => $"{s.File}:{s.Line} {s.Call}")));
     }
+
+    /// <summary>
+    /// #4979 — a "you may" asked natively is a <see cref="YesNo"/> the adapter
+    /// routes by its reason: never to the intent-only answer, and a plain "may"
+    /// to <c>ChooseOptionalAsync</c>. Only the adapter's own files name that
+    /// method for a call made of it.
+    /// </summary>
+    [Fact]
+    public void ANativeYesNo_NeverReachesABotsHeuristic()
+    {
+        using var game = new Majik.TestSupport.TestGame();
+        foreach (var reason in Enum.GetValues<DecisionReason>())
+        {
+            var asked = new YesNo(game.Alice, new DecisionContext(reason));
+            AgentDecider.RouteOf(asked).Should().NotBe(PromptMethod.ChooseYesNoByIntent, $"{reason}");
+        }
+        AgentDecider.RouteOf(new YesNo(game.Alice, new DecisionContext(DecisionReason.May)))
+            .Should().Be(PromptMethod.ChooseOptional);
+
+        var repo = RepoRoot();
+        var sep = Path.DirectorySeparatorChar;
+        ScannedProjects
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(repo, p), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{sep}obj{sep}") && !f.Contains($"{sep}bin{sep}"))
+            .Select(f => (Full: f, Relative: Path.GetRelativePath(repo, f).Replace('\\', '/')))
+            .Where(f => f.Relative is not ("Majik.Core/Decisions/AgentDecider.cs" or "Majik.Core/Decisions/ChannelAgent.cs"))
+            .Where(f => NamesTheIntentOnlyRoute(File.ReadAllText(f.Full)))
+            .Should().BeEmpty("a decision sent to that method with Via would reach a bot's heuristic (#4134)");
+    }
+
+    private static bool NamesTheIntentOnlyRoute(string source) =>
+        CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes().OfType<MemberAccessExpressionSyntax>()
+            .Any(m => m.Name.Identifier.ValueText == "ChooseYesNoByIntent"
+                && m.Expression.ToString().EndsWith("PromptMethod", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("var d = new YesNo(p, cx) { Via = PromptMethod.ChooseYesNoByIntent };", true)]
+    [InlineData("var d = new YesNo(p, cx) { Via = Majik.Core.Decisions.PromptMethod.ChooseYesNoByIntent };", true)]
+    [InlineData("var d = new YesNo(p, cx);", false)]
+    public void TheRouteScan_FindsAPlantedViolation(string statement, bool found) =>
+        NamesTheIntentOnlyRoute($"class C {{ void M() {{ {statement} }} }}").Should().Be(found);
 
     /// <summary>
     /// The class behind Vexing Devil and Browbeat (review of #4190): an agent

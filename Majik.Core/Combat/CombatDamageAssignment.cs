@@ -31,7 +31,9 @@ public sealed record CombatDamageChoice(
     bool Trample);
 
 /// <summary>Asks a creature's controller for a division (one amount per
-/// recipient, in recipient order).</summary>
+/// recipient, in recipient order). The answer is used as given: a chooser asks
+/// through the decisions channel (<c>CombatDamageAssignment.Asking</c>), which
+/// judges it.</summary>
 public delegate Task<IReadOnlyList<int>> CombatDamageChooser(CombatDamageChoice choice, CancellationToken ct);
 
 /// <summary>
@@ -48,9 +50,9 @@ public delegate Task<IReadOnlyList<int>> CombatDamageChooser(CombatDamageChoice 
 /// (CR 510.1c, 510.1d). Only trample constrains the division: lethal to every
 /// blocker before any reaches the player, planeswalker or battle (CR 702.19b).
 /// The active player announces every attacker's division first, then the
-/// defending players every blocker's, in APNAP order (CR 510.1, 802.5). An illegal division is
-/// replaced by the default (CR 510.1e asks for a new one; the engine does not
-/// re-ask).
+/// defending players every blocker's, in APNAP order (CR 510.1, 802.5). The
+/// decisions channel judges each division (CR 510.1e): a bot's illegal one is
+/// replaced by the default, a remote seat is asked again.
 /// </para>
 /// </summary>
 public static class CombatDamageAssignment
@@ -234,14 +236,30 @@ public static class CombatDamageAssignment
         return division;
     }
 
+    /// <summary>
+    /// The division <paramref name="who"/> makes, asked through
+    /// <paramref name="decisions"/> (CR 510.1c-d). The channel judges it
+    /// (<see cref="IsLegal"/>) and takes the default division for one the
+    /// rules do not allow, so <see cref="AssignAsync"/> checks nothing.
+    /// </summary>
+    internal static CombatDamageChooser Asking(
+        Decisions.IDecisions decisions, Func<CombatDamageChoice, Player> who, Game.GameContext? view) =>
+        (choice, ct) => decisions.Ask(new Decisions.Distribute(
+            who(choice),
+            new Decisions.DecisionContext(Decisions.DecisionReason.CombatDamage) { View = view, Source = choice.Source },
+            choice.Total,
+            choice.Recipients.Select(r => (object)r.Target).ToList())
+        {
+            Combat = choice,
+        }, ct);
+
     private static async Task<IEnumerable<AssignedCombatDamage>> DivideAsync(
         CombatDamageChoice choice, CombatDamageChooser? chooser, CancellationToken ct)
     {
         IReadOnlyList<int> division = DefaultDivision(choice);
         if (chooser is not null && HasChoice(choice))
         {
-            var chosen = await chooser(choice, ct).ConfigureAwait(false);
-            if (IsLegal(choice, chosen)) division = chosen;
+            division = await chooser(choice, ct).ConfigureAwait(false);
         }
         return choice.Recipients
             .Select((r, i) => new AssignedCombatDamage(choice.Source, r.Target, division[i]))

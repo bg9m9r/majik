@@ -313,7 +313,11 @@ public sealed class PriorityLoop
                 _priority.SetDecidingPlayer(current);
                 try
                 {
-                    action = await agent.ChoosePriorityActionAsync(ctx, ct).ConfigureAwait(false);
+                    action = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                        new Majik.Core.Decisions.ChoosePriorityAction(
+                            current,
+                            new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Priority) { View = ctx }),
+                        ct).ConfigureAwait(false);
                 }
                 finally
                 {

@@ -82,7 +82,8 @@ public static class AdditionalCostChooserPrompt
             var request = chooser.BuildChoiceRequest(caster);
             if (request == null) continue; // no prompt (forced / pre-supplied).
 
-            var chosen = await agent.ChooseAsync(ctx, request, ct).ConfigureAwait(false);
+            var chosen = await Majik.Core.Decisions.AgentDecisions.Of(agent)
+                .Ask(Majik.Core.Decisions.DeclarativeChoice.Of(caster, ctx, request), ct).ConfigureAwait(false);
             chooser.ApplyChoice(chosen);
         }
     }

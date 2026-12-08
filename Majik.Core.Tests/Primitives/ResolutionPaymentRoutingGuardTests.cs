@@ -91,31 +91,53 @@ public sealed class ResolutionPaymentRoutingGuardTests
     }
 
     /// <summary>Only the shared path asks "do you pay?": a bespoke prompt
-    /// would skip the choice of which permanent or card.</summary>
+    /// would skip the choice of which permanent or card. Both ways of asking
+    /// are found: the agent's method, and (#4979) the decision asked natively,
+    /// which the adapter hands to that method.</summary>
     [Fact]
     public void OnlyTheSharedPath_AsksWhetherToPay()
     {
-        var core = Path.Combine(RepoRoot(), "Majik.Core");
-        var callers = Directory.GetFiles(core, "*.cs", SearchOption.AllDirectories)
+        var callers = new[] { "Majik.Core", "Majik.Core.Api" }
+            .SelectMany(p => Directory.GetFiles(Path.Combine(RepoRoot(), p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(f => Regex.IsMatch(
-                // #4610 — an agent's own ChooseToPayAsync that forwards to the
-                // shared baseline answer is the question being answered, not
-                // asked. Only that whole expression body is set aside; any other
-                // call, to the baseline too, still counts.
-                Regex.Replace(
-                    StripComments(File.ReadAllText(f)),
-                    @"Task<bool>\s+ChooseToPayAsync\([^)]*\)\s*=>\s*BaselineAnswers\.ChooseToPayAsync\(",
-                    string.Empty),
-                @"\.ChooseToPayAsync\("))
+            .Where(f => AsksWhetherToPay(Path.GetRelativePath(RepoRoot(), f).Replace('\\', '/'), File.ReadAllText(f)))
             .Select(f => Path.GetFileName(f))
-            // #4609 — the adapter that hands the payer's agent the question
-            // asked of its front on the decisions channel (ChannelAgent). It
-            // asks nothing itself: whoever asked is found where they asked.
-            .Where(f => f != "AgentDecider.cs")
             .ToList();
         callers.Should().BeEquivalentTo(new[] { "ResolutionPayment.cs" });
     }
+
+    private static bool AsksWhetherToPay(string file, string source)
+    {
+        var code = StripComments(source);
+        // The question as a decision. The channel's own files declare the
+        // reason and route it (#4609); they ask nothing.
+        if (file is not ("Majik.Core/Decisions/Decision.cs" or "Majik.Core/Decisions/ChannelAgent.cs"
+                or "Majik.Core/Decisions/AgentDecider.cs" or "Majik.Core/Decisions/ChoiceDecisions.cs")
+            && Regex.IsMatch(code, @"DecisionReason\.PayCost\b"))
+        {
+            return true;
+        }
+        // The agent's method. The adapter hands the payer's agent a question
+        // asked elsewhere (found where it is asked, above or here), and the
+        // replay agents pass a call on to the agent they record.
+        if (file == "Majik.Core/Decisions/AgentDecider.cs" || file.StartsWith("Majik.Core.Api/BotReplay/", StringComparison.Ordinal))
+            return false;
+        // #4610 — an agent's own ChooseToPayAsync that forwards to the shared
+        // baseline answer is the question being answered, not asked. Only that
+        // whole expression body is set aside.
+        code = Regex.Replace(
+            code, @"Task<bool>\s+ChooseToPayAsync\([^)]*\)\s*=>\s*BaselineAnswers\.ChooseToPayAsync\(", string.Empty);
+        return Regex.IsMatch(code, @"\.ChooseToPayAsync\(");
+    }
+
+    [Theory]
+    [InlineData("await agent.ChooseToPayAsync(game, offer, ct);", true)]
+    [InlineData("await decisions.Ask(new YesNo(p, new DecisionContext(DecisionReason.PayCost)) { Offer = offer });", true)]
+    [InlineData("var cx = new DecisionContext(Majik.Core.Decisions.DecisionReason.PayCost, q);", true)]
+    [InlineData("await decisions.Ask(new YesNo(p, new DecisionContext(DecisionReason.May)));", false)]
+    public void TheAskScan_FindsAPlantedViolation(string statement, bool asks) =>
+        AsksWhetherToPay("Majik.Core/Effects/Planted.cs", $"class C {{ async void M() {{ {statement} }} }}")
+            .Should().Be(asks);
 
     private static Dictionary<string, string> FactorySources()
     {

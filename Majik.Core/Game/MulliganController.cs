@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -46,13 +47,17 @@ public sealed class MulliganController
             // is the size of the hand it would keep.
             var cardsOwed = Math.Max(0, mulligansTaken - freeMulligans);
             var hand = player.Zones.Hand.GetCards().ToList();
-            var decision = await agent.ChooseMulliganAsync(ctx, hand, cardsOwed, ct);
+            var decisions = AgentDecisions.Of(agent);
+            var decision = await decisions.Ask(new ChooseMulligan(
+                player, new DecisionContext(DecisionReason.Mulligan) { View = ctx }, hand, cardsOwed), ct);
 
             if (decision == MulliganDecision.Keep || cardsOwed >= maxMulligans)
             {
                 if (cardsOwed > 0)
                 {
-                    var chosen = await agent.ChooseCardsToBottomAsync(ctx, hand, cardsOwed, ct);
+                    var chosen = await decisions.Ask(new ChooseSome<ICard>(
+                        player, new DecisionContext(DecisionReason.MulliganBottom) { View = ctx },
+                        hand, cardsOwed, cardsOwed), ct);
                     foreach (var c in chosen)
                     {
                         ZoneService.PutIntoLibraryForMulligan((Card)c, player);

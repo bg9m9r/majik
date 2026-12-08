@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Game.Proposals;
@@ -82,7 +83,9 @@ internal sealed class AnnounceActivationChoices : IActivationStage
     {
         if (!VariableXCostExpansion.HasVariableX(proposal.Costs) || proposal.What.Source is not ICard source)
             return proposal;
-        var x = await context.Agent.ChooseXAsync(context.Game, source, ct).ConfigureAwait(false);
+        var x = await AgentDecisions.Of(context.Agent).Ask(new ChooseNumber(
+            proposal.Activator, new DecisionContext(DecisionReason.X) { View = context.Game, Source = source }), ct)
+            .ConfigureAwait(false);
         proposal.What.Announced(x);
         return proposal with { Costs = VariableXCostExpansion.Expand(proposal.Costs, x) };
     }

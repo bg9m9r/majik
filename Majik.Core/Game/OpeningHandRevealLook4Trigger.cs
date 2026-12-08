@@ -115,9 +115,15 @@ public sealed class OpeningHandRevealLook4Trigger
             // Defensive: skip if the card somehow left the hand mid-loop.
             if (card.Zone != ZoneType.Hand) continue;
 
-            var answer = await agent.ChooseOptionalAsync(
-                $"Reveal {card.Name} from your opening hand?",
-                BotIntent.CardAdvantage, card.Name);
+            var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(new Majik.Core.Decisions.YesNo(
+                evt.Player,
+                new Majik.Core.Decisions.DecisionContext(
+                    Majik.Core.Decisions.DecisionReason.May,
+                    $"Reveal {card.Name} from your opening hand?")
+                {
+                    Intent = BotIntent.CardAdvantage,
+                    SourceName = card.Name,
+                }));
 
             if (!answer) continue;
 
@@ -157,7 +163,16 @@ public sealed class OpeningHandRevealLook4Trigger
                 // rider). Use the revealer's registered agent.
                 var pickAgent = _agents.TryGetValue(revealer, out var a) ? a : null;
                 ICard? keep = pickAgent != null
-                    ? (await pickAgent.ChooseLibraryPickAsync( ctx: ctx.Game, peeked, "card to keep on top of your library").ConfigureAwait(false))
+                    ? await Majik.Core.Decisions.AgentDecisions.Of(pickAgent).Ask(new Majik.Core.Decisions.ChooseOne<ICard>(
+                        revealer,
+                        new Majik.Core.Decisions.DecisionContext(
+                            Majik.Core.Decisions.DecisionReason.LibrarySearch, "card to keep on top of your library")
+                        {
+                            View = ctx.Game,
+                            Intent = BotIntent.Tutor,
+                        },
+                        peeked,
+                        Optional: true), ctx.Ct).ConfigureAwait(false)
                     : null;
 
                 // Remove all peeked cards from the library first.

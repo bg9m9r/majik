@@ -62,14 +62,15 @@ public static class SacrificeChoice
     /// sacrifice while a cost is paid. When there are no more candidates than
     /// the cost needs, they are used without asking. The prompt is
     /// cancellable (<see cref="ChoiceRequest.Cancellable"/>): a person may
-    /// Cancel (CancelCastCommand), and Cancel or a short answer backs out of
-    /// the cast or activation before anything is paid (CR 732.1; null here). A bot answers through the same prompt
+    /// Cancel (CancelCastCommand), which backs out of the cast or activation
+    /// before anything is paid (CR 732.1). A bot answers through the same prompt
     /// (<see cref="BotIntent.Sacrifice"/>), giving up the first candidates:
     /// least valuable first, the source last.
     /// </summary>
-    public static async Task<IReadOnlyList<Permanent>?> ChooseForCostAsync(
+    public static async Task<IReadOnlyList<Permanent>> ChooseForCostAsync(
         IPlayerAgent agent,
         Majik.Core.Game.GameContext ctx,
+        Player payer,
         IReadOnlyList<Permanent> eligible,
         int count,
         string description,
@@ -78,16 +79,15 @@ public static class SacrificeChoice
     {
         var ordered = SacrificeTradePolicy.LeastValuableFirst(eligible, source);
         if (ordered.Count <= count) return ordered;
-        var chosen = await agent.ChooseAsync(ctx, new ChoiceRequest(
+        var chosen = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(Majik.Core.Decisions.DeclarativeChoice.Of(payer, ctx, new ChoiceRequest(
             Kind: count == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
             Description: description,
             Min: count,
             Max: count,
             Candidates: ordered.Cast<object>().ToList(),
             Intent: BotIntent.Sacrifice)
-        { Cancellable = true }, ct).ConfigureAwait(false);
-        var picks = chosen.OfType<Permanent>().Where(ordered.Contains).Distinct().ToList();
-        return picks.Count == count ? picks : null;
+        { Cancellable = true }), ct).ConfigureAwait(false);
+        return chosen.Cast<Permanent>().ToList();
     }
 
     /// <summary>

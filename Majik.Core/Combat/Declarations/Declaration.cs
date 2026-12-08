@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -57,7 +58,10 @@ internal sealed class DeclarationContext(
         var payment = new PaymentContext(Player, Effects, Events);
         var unpaid = new DeclarationReversedException(rule, $"{cost.ToBraceString()} to {what} was not paid");
         if (!Payment.IsPayable(total, payment)
-            || !await Agent.ChooseYesNoAsync(View, question, source.Name, ct).ConfigureAwait(false))
+            || !await AgentDecisions.Of(Agent).Ask(new YesNo(
+                Player,
+                new DecisionContext(DecisionReason.DeclarationCost, question) { View = View, SourceName = source.Name }),
+                ct).ConfigureAwait(false))
             throw unpaid;
 
         var receipt = await Payment.PayAsync(total, payment, source, Agent, View, ct).ConfigureAwait(false);

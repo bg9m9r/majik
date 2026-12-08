@@ -142,6 +142,7 @@ public class CollectiveDefianceTests
         // Two modes need one escalate {1}, but Alice's pool is empty.
         // CR 601.2g — the cast is illegal and throws.
         var cd = NewDefiance();
+        _game.Place(_bob, "Grizzly Bears"); // so the 4-damage mode can be chosen (CR 700.2)
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeDamageThree,
@@ -158,18 +159,38 @@ public class CollectiveDefianceTests
     {
         // CR 601.2c — a chosen targeted mode with no legal target makes the
         // WHOLE cast illegal. Alice chooses mode 1 (4 damage to target
-        // creature) but no creature exists; the agent returns an empty slot.
+        // creature) and the agent returns an empty slot.
         var cd = NewDefiance();
+        _game.Place(_bob, "Grizzly Bears");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeDamageFour);
-        agent.QueueTargets(System.Array.Empty<object>()); // no legal creature
+        agent.QueueTargets(System.Array.Empty<object>()); // names none
         agent.QueueMana(PaymentAnswer.Proposed);
 
         Func<Task> act = async () => await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
 
         await act.Should().ThrowAsync<System.InvalidOperationException>()
             .WithMessage("*target creature*");
+    }
+
+    [Fact]
+    public async Task AModeWithNoLegalTarget_CannotBeChosen()
+    {
+        // CR 700.2 — no creature exists, so the answer "4 damage to target
+        // creature" is refused where every answer is judged.
+        var cd = NewDefiance();
+        var refused = new List<Majik.Core.Decisions.RefusedAnswer>();
+        _game.Services.Decisions.Refused += refused.Add;
+        var agent = new ScriptedAgent();
+        agent.QueueModes(CollectiveDefianceFactory.ModeDamageFour);
+        agent.QueueTargets(new object[] { _bob });
+        agent.QueueMana(PaymentAnswer.Proposed);
+
+        await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
+
+        refused.Should().ContainSingle(r => r.Decision is Majik.Core.Decisions.ChooseOption)
+            .Which.Check.Problem.Should().Contain("CR 700.2");
     }
 
     [Fact]

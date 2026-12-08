@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
@@ -275,7 +276,10 @@ public sealed class PaymentTests
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()), agent, ctx,
             additionalCosts: additional, payment: CastPayment.Asked(Context));
 
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*mana payment failed*");
+        // The plan is refused where every answer is judged (#4610), and a seat
+        // with no proposal to fall back on backs out.
+        await act.Should().ThrowAsync<CastCancelledException>();
+        _game.Services.Decisions.IllegalAnswers(SeatKind.Bot).Should().Be(1);
         bear.Zone.Should().Be(ZoneType.Battlefield, "the sacrifice was not paid");
         mountain.IsTapped.Should().BeFalse("nothing was activated");
         spell.Zone.Should().Be(ZoneType.Hand);

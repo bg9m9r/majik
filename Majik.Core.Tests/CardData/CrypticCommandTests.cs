@@ -88,15 +88,16 @@ public class CrypticCommandTests
         // CR 601.2c — a CHOSEN targeted mode (mode 1, bounce) that the agent
         // can't supply a legal target for makes the WHOLE cast illegal (the
         // cast rewinds) rather than no-opping on resolution. Alice chooses
-        // modes 1 (bounce) + 3 (draw); there is no permanent to bounce, so the
-        // agent returns an empty target slot. The cast must throw, and the
+        // modes 1 (bounce) + 3 (draw); there is a permanent (a mode with none
+        // can't be chosen, CR 700.2) but the agent returns an empty target slot. The cast must throw, and the
         // Cryptic Command must remain in Alice's hand (it never reached the
         // stack).
         var cc = NewCryptic();
+        _game.Place(_bob, "Grizzly Bears");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CrypticCommandFactory.ModeBounce, CrypticCommandFactory.ModeDraw);
-        agent.QueueTargets(System.Array.Empty<object>()); // no legal permanent to bounce
+        agent.QueueTargets(System.Array.Empty<object>()); // names none
         agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
