@@ -366,7 +366,7 @@ public class BirthingRitualTests
     /// Test agent that supplies a pre-canned sacrifice pick + library
     /// pick for Birthing Ritual's two-step "may sac / may put" prompt.
     /// </summary>
-    private sealed class RitualTestAgent : IPlayerAgent
+    private sealed class RitualTestAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard? _sacrificePick;
         private readonly ICard? _libraryPick;

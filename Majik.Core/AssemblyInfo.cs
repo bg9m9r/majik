@@ -13,3 +13,5 @@ using System.Runtime.CompilerServices;
 // The invariant checker (#4465) reads which card a back-face object stands for.
 [assembly: InternalsVisibleTo("Majik.Bot.Tests")]
 [assembly: InternalsVisibleTo("Majik.Bot.Tests.Integration")]
+// Which agent a server game seats, under the channel's own wrapper (#4610).
+[assembly: InternalsVisibleTo("Majik.Server.Tests")]

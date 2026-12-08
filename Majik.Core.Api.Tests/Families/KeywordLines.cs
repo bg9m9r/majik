@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
+using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -69,6 +71,28 @@ internal static class KeywordLines
     /// 117.1): the actions a client shows and the bot chooses among.</summary>
     public static Majik.Core.Api.Dtos.LegalActionsDto Offer(TestGame game, Player player) =>
         PriorityLegalActions.Build(game.Context(player));
+
+    /// <summary>
+    /// The targets the game offered while <paramref name="act"/> cast or
+    /// activated something with one target (CR 115.1, 601.2c). What may be
+    /// targeted is read from the question the seat was asked, so a game proves
+    /// what is no target without answering with it: the decisions channel
+    /// reports such an answer as a fault of the seat (#4610).
+    /// </summary>
+    public static async Task<IReadOnlyList<object>> TargetsOffered(TestGame game, Func<Task<bool>> act)
+    {
+        var asked = new List<ChooseTargets>();
+        void Note(DecisionLogEntry entry)
+        {
+            if (entry.Decision is ChooseTargets targets) asked.Add(targets);
+        }
+
+        game.Services.Decisions.Decided += Note;
+        var done = await act();
+        game.Services.Decisions.Decided -= Note;
+        done.Should().BeTrue("it is announced with a legal target");
+        return asked.Should().ContainSingle("its one target is asked for once").Subject.Candidates();
+    }
 
     /// <summary>Mana in a player's pool; "" adds none.</summary>
     public static void Give(TestGame game, Player player, string mana)

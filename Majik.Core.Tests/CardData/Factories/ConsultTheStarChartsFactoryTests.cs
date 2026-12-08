@@ -254,7 +254,7 @@ public class ConsultTheStarChartsFactoryTests : IDisposable
     /// calls consume the next name in the list (so a kicked Consult can pick two
     /// distinct cards). Falls back to the first candidate when out of names.
     /// </summary>
-    private sealed class PickByNameAgent : IPlayerAgent
+    private sealed class PickByNameAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Queue<string> _names;
         public PickByNameAgent(params string[] names) { _names = new Queue<string>(names); }

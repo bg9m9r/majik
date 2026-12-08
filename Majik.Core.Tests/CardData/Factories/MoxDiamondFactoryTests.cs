@@ -278,7 +278,7 @@ public class MoxDiamondFactoryTests
     /// pick returns the supplied forest. Proves the Mox Diamond replacement
     /// genuinely awaits the agent.
     /// </summary>
-    private sealed class DeferredDiscardAgent : IPlayerAgent
+    private sealed class DeferredDiscardAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly TaskCompletionSource<bool> _yesNo =
             new(TaskCreationOptions.RunContinuationsAsynchronously);

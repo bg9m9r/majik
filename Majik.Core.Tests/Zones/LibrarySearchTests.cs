@@ -50,7 +50,7 @@ public class LibrarySearchTests : IDisposable
     // Minimal IPlayerAgent that only implements the choice we care about.
     // Throws on anything else so a test that accidentally exercises an
     // unrelated agent surface fails loudly rather than silently passing.
-    private sealed class RecordingAgent : IPlayerAgent
+    private sealed class RecordingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int CallCount { get; private set; }
         public IReadOnlyList<ICard>? LastCandidates { get; private set; }

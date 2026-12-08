@@ -211,7 +211,7 @@ public sealed class ChannelAgentTests : IDisposable
     private async Task<Asked> AskAsync(MethodInfo method)
     {
         var agent = NewAgent();
-        var answer = SampleAnswer(method.ReturnType.GetGenericArguments()[0]);
+        var answer = SampleAnswerTo(method);
         agent.Answers[method] = answer;
         var entries = new List<DecisionLogEntry>();
         var channel = _game.Services.Decisions;
@@ -286,6 +286,30 @@ public sealed class ChannelAgentTests : IDisposable
         throw new NotSupportedException($"No sample argument for {type} ({parameter.Member.Name}.{parameter.Name}).");
     }
 
+    /// <summary>
+    /// The answer the agent gives to <paramref name="method"/>'s sample
+    /// question: one that question allows, and not the one the channel would
+    /// take itself. The channel judges every answer (#4610), so an answer the
+    /// question does not allow would not come back.
+    /// </summary>
+    private object? SampleAnswerTo(MethodInfo method) => method.Name switch
+    {
+        // 3 damage, one recipient.
+        nameof(IPlayerAgent.ChooseCombatDamageAssignmentAsync) => new List<int> { 3 },
+        // 4 damage among two targets, at least 1 each (CR 601.2d).
+        nameof(IPlayerAgent.ChooseDamageDivisionAsync) => new List<int> { 1, 3 },
+        // As many modes as asked for: all three.
+        nameof(IPlayerAgent.ChooseModesAsync) => new List<int> { 2, 0, 1 },
+        // The second mode has no legal target (CR 700.2).
+        nameof(IPlayerAgent.ChooseModesAmongAsync) => new List<int> { 2, 0 },
+        nameof(IPlayerAgent.ChooseModeAmongAsync) => 2,
+        // Both cards are asked for.
+        nameof(IPlayerAgent.ChooseCardsToBottomAsync)
+            or nameof(IPlayerAgent.ChooseAndOrderFromHandAsync)
+            or nameof(IPlayerAgent.ChooseSubsetToSacrificeAsync) => (IReadOnlyList<ICard>)new List<ICard> { _bears, _bolt },
+        _ => SampleAnswer(method.ReturnType.GetGenericArguments()[0]),
+    };
+
     /// <summary>An answer of type <paramref name="type"/> that is not the type's default.</summary>
     private object? SampleAnswer(Type type)
     {
@@ -325,6 +349,9 @@ public class RecordingAgent : DispatchProxy
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
     {
         var method = targetMethod!;
+        // What kind of seat it is, is no prompt: it is read by the channel to
+        // know how an answer of this seat is judged.
+        if (method.ReturnType == typeof(SeatKind)) return SeatKind.Bot;
         Calls.Add((method, args ?? []));
         if (method.ReturnType == typeof(void)) return null;
         if (method.ReturnType == typeof(bool)) return true;

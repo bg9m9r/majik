@@ -1995,9 +1995,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/NurturingPixieFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/NurturingPixieFactory.cs	2
 non-static card lambda	CardData/Factories/NurturingPixieFactory.cs	3
 non-static card lambda	CardData/Factories/NykthosShrineToNyxFactory.cs	2
-ICard.HasType(CardType)	CardData/Factories/OblivionSowerFactory.cs	1
-class test: Creature	CardData/Factories/OblivionSowerFactory.cs	1
-non-static card lambda	CardData/Factories/OblivionSowerFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/OblivionStoneFactory.cs	2
 non-static card lambda	CardData/Factories/OblivionStoneFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ObscuraStorefrontFactory.cs	1

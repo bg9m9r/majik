@@ -137,7 +137,7 @@ public class DeclareAttackersPriorityTriggerTests
     /// Passes every priority window, never blocks, but declares ALL eligible
     /// attackers against the given defender so combat actually happens.
     /// </summary>
-    private sealed class AttackAllAgent : IPlayerAgent
+    private sealed class AttackAllAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Player _defender;
         public AttackAllAgent(Player defender) => _defender = defender;

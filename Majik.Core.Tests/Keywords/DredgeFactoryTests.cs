@@ -374,7 +374,7 @@ public class DredgeFactoryTests
     /// awaits the agent (no sync-over-async bridge). Only the yes/no prompt is
     /// exercised; the rest of the surface throws.
     /// </summary>
-    private sealed class DeferredDredgeAgent : Majik.Core.Players.Agents.IPlayerAgent
+    private sealed class DeferredDredgeAgent : Majik.TestSupport.StubAgent, Majik.Core.Players.Agents.IPlayerAgent
     {
         private readonly TaskCompletionSource<bool> _yesNo =
             new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -208,7 +208,7 @@ public class PrimeSpeakerVannifarTests
     /// Test agent that supplies a pre-canned library pick for Vannifar's tutor
     /// prompt; all other decision hooks throw to flag unexpected use.
     /// </summary>
-    private sealed class VannifarTestAgent : IPlayerAgent
+    private sealed class VannifarTestAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard? _libraryPick;
 

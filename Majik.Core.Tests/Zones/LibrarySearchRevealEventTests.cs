@@ -62,7 +62,7 @@ public class LibrarySearchRevealEventTests : IDisposable
         EventBusRegistry.SetDefault(null);
     }
 
-    private sealed class FixedPickAgent : IPlayerAgent
+    private sealed class FixedPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ICard? PickToReturn { get; init; }
 

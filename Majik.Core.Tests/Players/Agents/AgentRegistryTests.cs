@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -48,7 +49,10 @@ public class AgentRegistryTests : IDisposable
 
         AgentRegistry.Set(_alice, agent);
 
-        AgentRegistry.Get(_alice).Should().BeSameAs(agent);
+        // #4610 — what is handed out asks the registered agent through the
+        // channel; the seat itself is the registered one.
+        AgentRegistry.Registered(_alice).Should().BeSameAs(agent);
+        AgentRegistry.Get(_alice).Should().BeOfType<ChannelAgent>().Which.Agent.Should().BeSameAs(agent);
     }
 
     [Fact]
@@ -78,7 +82,7 @@ public class AgentRegistryTests : IDisposable
         AgentRegistry.Set(_alice, first);
         AgentRegistry.Set(_alice, second);
 
-        AgentRegistry.Get(_alice).Should().BeSameAs(second);
+        AgentRegistry.Registered(_alice).Should().BeSameAs(second);
     }
 
     // -------------------------------------------------------------------------

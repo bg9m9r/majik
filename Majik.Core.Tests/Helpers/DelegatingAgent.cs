@@ -17,7 +17,7 @@ namespace Majik.Core.Tests.Helpers;
 /// silent default. Used to prove a specific resolve path routes a choice
 /// through a real (non-null) GameContext on the PLAN 01 async path.
 /// </summary>
-public abstract class DelegatingAgent : IPlayerAgent
+public abstract class DelegatingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
 {
     private static Task<T> Unexpected<T>(string method)
         => throw new NotSupportedException(

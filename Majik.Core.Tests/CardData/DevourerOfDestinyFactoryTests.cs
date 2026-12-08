@@ -453,7 +453,7 @@ public class DevourerOfDestinyFactoryTests
     /// Used for the look-4 keep/exile coverage tests where ScriptedAgent
     /// (sealed; ChooseLibraryPickAsync isn't queue-driven there) doesn't
     /// expose enough hooks.</summary>
-    private sealed class PickIndexAgent : IPlayerAgent
+    private sealed class PickIndexAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly bool _yesNo;
         private readonly int? _pickIndex;

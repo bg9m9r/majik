@@ -147,7 +147,7 @@ public class AwaitedEntryChoicesInAGameTests
 
     /// <summary>Answers the replacement order with a fixed index and records
     /// what it was shown; every other question takes the default.</summary>
-    private sealed class OrderAgent(int answer) : IPlayerAgent
+    private sealed class OrderAgent(int answer) : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public List<IReadOnlyList<string>> Asked { get; } = new();
 

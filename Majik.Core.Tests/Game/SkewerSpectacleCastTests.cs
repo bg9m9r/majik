@@ -37,7 +37,7 @@ public class SkewerSpectacleCastTests
     /// <summary>Records every cost the engine asked the agent to fund.
     /// Delegates everything else to a wrapped <see cref="ScriptedAgent"/>.
     /// </summary>
-    private sealed class CostCapturingAgent : IPlayerAgent
+    private sealed class CostCapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ScriptedAgent _inner = new();
         public List<ManaCost> AskedCosts { get; } = new();

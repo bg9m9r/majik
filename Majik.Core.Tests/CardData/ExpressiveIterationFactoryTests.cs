@@ -199,7 +199,7 @@ public class ExpressiveIterationFactoryTests
     /// the exile pick gets whatever remains (no explicit choice needed —
     /// factory assigns it automatically).
     /// </summary>
-    private sealed class ScriptedPickAgent : IPlayerAgent
+    private sealed class ScriptedPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly string _handPick;
         private readonly string _bottomPick;

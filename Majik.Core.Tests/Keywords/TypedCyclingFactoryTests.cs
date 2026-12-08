@@ -385,7 +385,7 @@ public class TypedCyclingFactoryTests
     /// Throws on every other surface so an accidental unrelated prompt fails
     /// loudly.
     /// </summary>
-    private sealed class ScriptedLibraryPickAgent : Majik.Core.Players.Agents.IPlayerAgent
+    private sealed class ScriptedLibraryPickAgent : Majik.TestSupport.StubAgent, Majik.Core.Players.Agents.IPlayerAgent
     {
         private readonly ICard _pick;
         public int CallCount { get; private set; }
