@@ -159,6 +159,8 @@ Dispatchers that collect targets must not swallow `CastCancelledException` as an
 
 Card hierarchy: `Card` -> `Permanent` -> `Creature` / `Artifact` / `Enchantment` / `Land` / `Planeswalker`; plus `Instant` / `Sorcery`. Types under `Majik.Core/Cards/Types/`. Zones (`Majik.Core/Zones/`) are managed by `ZoneManager` + `ZoneService`; movement always goes through these, so every move is offered to the `ReplacementBus` (`Majik.Core/Effects/`) and announced once by a `CardMovedEvent` carrying last-known information (Rule 603.10). Characteristics come from the Rule 613 layers in `ContinuousEffectsService` (`ActiveEffects` on cards).
 
+The layer engine that replaces it is `Majik.Core/Layers/` (structural step 6, #4584): `LayerEngine.Compute(BoardState, effects)` is a pure function that gives the characteristics of every object of a board in one pass, from effects that are data (`ContinuousEffectDef`: a `Selector` read from the view under construction, one `LayerPart` type per sublayer, a duration). A part's type is its layer; nothing takes a layer number. `Layers/Legacy/LegacyBoard.Capture(game)` is the only code there that reads a game: it wraps every legacy `ContinuousEffect` class as an opaque part until the class is ported. **Nothing reads the view yet** (the switch is step 6.10, #4592): a new effect still registers with `ContinuousEffectsService`. Data-only tests of the engine are in `Majik.Core.Tests/Layers/` (`LayerBoard`); `MAJIK_LAYER_TIMING=1` with filter `Category=LayerTiming` (`Majik.Bot.Tests`, `-c Release`) times it on the gate's boards and compares it with the legacy answers.
+
 ### Keyword parsing (data side, not gameplay)
 
 `Majik.Core/CardData/Parsing/`:

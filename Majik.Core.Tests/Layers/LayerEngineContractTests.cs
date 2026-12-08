@@ -1,10 +1,12 @@
 using System.Collections.Immutable;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Layers;
+using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.TestSupport;
 using Xunit;
@@ -68,13 +70,53 @@ public sealed class LayerEngineContractTests
             // A sibling namespace is visible without a using (Effects.X, Game.Game), so the
             // code itself, comments apart, must not name one either.
             var code = Regex.Replace(text, @"^\s*//.*$", string.Empty, RegexOptions.Multiline);
-            Regex.Matches(code, @"(?<![\w.])(?:Majik\.Core\.)?(Effects|Game|Services|Abilities|Events|Simulation|Stack|Rules|Spells|Combat|StateMachine|Domain|CardData|Costs|Mana)\.[A-Z]\w*")
+            Regex.Matches(code, @"(?<![\w.])(?:Majik\.Core\.)?(Effects|Game|Services|Events|Simulation|Stack|Rules|Spells|Combat|StateMachine|Domain|CardData|Costs)\.[A-Z]\w*")
                 .Select(m => m.Value)
                 .Should().BeEmpty($"{file} must not reach a service or a game");
             // The value namespaces it may import also hold the card and player objects.
             Regex.Matches(code, @"(?<![\w.])(Permanent|ICard|Card|Creature|Player|Game|GameContext|IPlayer)(\s+\w|<|\?|\[)")
                 .Select(m => m.Value)
                 .Should().BeEmpty($"{file} must not name a card, a player or a game object");
+        }
+    }
+
+    /// <summary>No member of the engine's types holds, takes or returns a card, a player, a game
+    /// or anything of a service's namespace: what goes in and comes out is values.</summary>
+    [Fact]
+    public void TheEnginesTypes_HoldAndPassValuesOnly()
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        string[] allowed =
+        [
+            "Majik.Core.Layers", "Majik.Core.Cards", "Majik.Core.Cards.Types", "Majik.Core.Counters",
+            "Majik.Core.Players", "Majik.Core.Targeting", "Majik.Core.ValueObjects", "Majik.Core.Zones",
+        ];
+        Type[] objects = [typeof(ICard), typeof(Player), typeof(global::Majik.Core.Game.Game), typeof(SelectorView)];
+
+        var types = typeof(LayerEngine).Assembly.GetTypes()
+            .Where(t => t.Namespace == "Majik.Core.Layers").ToList();
+        types.Should().Contain(typeof(LayerEngine)).And.Contain(typeof(LayerPart.Opaque));
+
+        var used = types.SelectMany(t => t.GetFields(all).Select(f => (Member: $"{t.Name}.{f.Name}", Type: f.FieldType))
+                .Concat(t.GetProperties(all).Select(p => (Member: $"{t.Name}.{p.Name}", Type: p.PropertyType)))
+                .Concat(t.GetMethods(all).SelectMany(m => m.GetParameters().Select(p => p.ParameterType).Append(m.ReturnType)
+                    .Select(x => (Member: $"{t.Name}.{m.Name}", Type: x))))
+                .Concat(t.GetConstructors(all).SelectMany(c => c.GetParameters().Select(p => (Member: $"{t.Name}.ctor", Type: p.ParameterType)))))
+            .SelectMany(u => Flatten(u.Type).Select(x => (u.Member, Type: x)))
+            .Where(u => !u.Type.IsGenericParameter)
+            .ToList();
+
+        used.Where(u => u.Type.Namespace is { } ns && ns.StartsWith("Majik", StringComparison.Ordinal) && !allowed.Contains(ns))
+            .Select(u => $"{u.Member}: {u.Type.FullName}").Distinct()
+            .Should().BeEmpty("the engine reaches no service");
+        used.Where(u => objects.Any(o => o.IsAssignableFrom(u.Type)))
+            .Select(u => $"{u.Member}: {u.Type.FullName}").Distinct()
+            .Should().BeEmpty("the engine is given values, not the game's objects");
+
+        static IEnumerable<Type> Flatten(Type type)
+        {
+            if (type.HasElementType) return Flatten(type.GetElementType()!);
+            return type.IsGenericType ? type.GetGenericArguments().SelectMany(Flatten).Append(type.GetGenericTypeDefinition()) : [type];
         }
     }
 
@@ -229,6 +271,25 @@ public sealed class LayerEngineContractTests
         b.Resolve(b.Alice, gone, [], Gets(3, 3));
 
         b.Compute()[bears].PowerToughness().Should().Be((2, 2));
+    }
+
+    /// <summary>A position the engine does not reproduce yet is marked with the open issue that
+    /// will (<see cref="LayerEngineIssues"/>), and the marks only fall (#4869: against main's count,
+    /// no number is checked in).</summary>
+    [Fact]
+    public void ThePositionsNotReproducedYet_NameTheirIssue_AndOnlyFall()
+    {
+        const string marker = @"ExpectedFailure\.Because\(";
+        static int Count(Ratchet.ITree tree, string pattern) =>
+            tree.Files("Majik.Core.Tests/Layers")
+                .Where(f => f.EndsWith(".cs", StringComparison.Ordinal)
+                            && !f.EndsWith("/" + nameof(LayerEngineContractTests) + ".cs", StringComparison.Ordinal))
+                .Sum(f => Regex.Matches(tree.Read(f) ?? string.Empty, pattern).Count);
+
+        Count(Ratchet.Working, marker + @"LayerEngineIssues\.\w+,").Should().Be(Count(Ratchet.Working, marker),
+            "every marker names its issue in LayerEngineIssues");
+        Ratchet.Rises("layer-engine", tree => new Dictionary<string, int> { ["expected failures"] = Count(tree, marker) })
+            .Should().BeEmpty("a position the engine reproduces loses its marker; none is added for an engine change");
     }
 
     private static string Describe(ObjectCharacteristics c) =>

@@ -59,7 +59,9 @@ internal sealed record LegacyCapture(BoardState Board, IReadOnlyList<ActiveEffec
 /// </summary>
 internal static class LegacyBoard
 {
-    private static readonly ZoneType[] Zones = Enum.GetValues<ZoneType>();
+    /// <summary>The zones a game keeps cards in (CR 400.1); the sideboard is outside the game.</summary>
+    private static readonly ZoneType[] Zones =
+        Enum.GetValues<ZoneType>().Where(z => z is not (ZoneType.None or ZoneType.Sideboard)).ToArray();
 
     /// <summary>Reads <paramref name="game"/> as it is now. Call inside the game's scope.</summary>
     public static LegacyCapture Capture(LiveGame game)
