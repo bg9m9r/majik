@@ -481,8 +481,8 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        if (!CanAfford(card, self, cost, sources)) return false;
-        if (!SacrificeLeavesCostPayable(card, self, cost, sources,
+        if (AffordableWith(card, self, cost, sources, alternative: null) is not var (rest, untapped)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, rest, untapped,
                 ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts)) return false;
 
         // CR 601.2c — a spell that requires targets can be cast only if enough
@@ -513,6 +513,7 @@ public static class PriorityLegalActions
         {
             if (!alternative.CanCastFor(card, self)) return false;
             if (alternative is PitchAlternativeCost pitch && !pitch.IsLegalInContext(ctx.ActivePlayer)) return false;
+            if (alternative is PrintedAlternativeCost printed && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, self)) return false;
         }
 
         var action = new CastSpellAction(
@@ -529,9 +530,9 @@ public static class PriorityLegalActions
         var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
             ? total.WithColoredFoldedToGeneric()
             : total;
-        if (!CanAfford(card, self, cost, sources)) return false;
+        if (AffordableWith(card, self, cost, sources, option.Alternative) is not var (rest, untapped)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
-        if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, rest, untapped, option.Additional)) return false;
 
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
@@ -605,7 +606,7 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        if (!CanAfford(card, self, cost, sources)) return false;
+        if (AffordableWith(card, self, cost, sources, face) is null) return false;
         if (face.Definition(card, self, ctx) is not { } definition) return false;
         return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -633,6 +634,35 @@ public static class PriorityLegalActions
                 AtLeastX(legality) is { } x ? CastOptions.TotalCostOf(option, self, ctx, x) : option.ManaCost, sources);
     }
 
+    /// <summary>
+    /// CR 601.2f-h — whether the player can pay <paramref name="cost"/>, the
+    /// total cost of casting <paramref name="card"/>: with mana alone, or with
+    /// delve, improvise or convoke paying part of it
+    /// (<see cref="TotalCostPayments.Plans"/>, the same payments the cast then
+    /// asks for) and mana the rest. A permanent tapped for such a payment
+    /// makes no mana for the spell. Returns what mana must pay and the sources
+    /// left to pay it, or null when the cost cannot be paid.
+    /// </summary>
+    private static (ManaCost Mana, IReadOnlyList<ManaSource> Sources)? AffordableWith(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources, IAlternativeCost? alternative)
+    {
+        // One spend for the cast (CastSpend): what its other costs use makes
+        // no mana that would use it too.
+        var spend = Majik.Core.Game.CastSpend.For(card, self, alternative);
+        if (Usable(spend) is { } all) return (cost, all);
+        foreach (var plan in TotalCostPayments.Plans(card, self, cost, alternative))
+        {
+            if (Usable(spend.Withholding(plan.Tapped), plan.Rest) is { } left) return (plan.Rest, left);
+        }
+        return null;
+
+        IReadOnlyList<ManaSource>? Usable(ManaSpendContext under, ManaCost? rest = null)
+        {
+            var usable = sources.Select(s => s.For(under)).OfType<ManaSource>().ToList();
+            return CanAfford(card, self.SpendablePool(under), self, rest ?? cost, usable) ? usable : null;
+        }
+    }
+
     /// <summary>The X to price a cast with: the smallest it can be announced
     /// with when that is above 0, else none.</summary>
     private static int? AtLeastX(ValidationResult legality) => legality.MinimumX > 0 ? legality.MinimumX : null;
@@ -648,7 +678,7 @@ public static class PriorityLegalActions
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
         public ManaSource? For(ManaSpendContext spend)
         {
-            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
+            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction) && !spend.Withholds(a)).ToList();
             return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
         }
     }

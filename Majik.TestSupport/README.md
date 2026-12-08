@@ -105,8 +105,8 @@ over the game's other services, and has a row with the reason in its project's
 
 The build bans the old arrange steps (`Majik.Core.Analyzers/README.md`). A file
 that still uses them is counted in its project's `BannedApiBaseline.tsv`; when you
-migrate it, run `python scripts/banned-api-baseline.py --update` and lower the
-ceilings in `BannedApiBaselineTests`.
+migrate it, run `python scripts/banned-api-baseline.py --update`. No total is
+checked in: the guard compares the sums with main's (`Ratchet.cs`, #4869).
 
 ## Traps
 

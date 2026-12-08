@@ -119,7 +119,7 @@ public sealed class LifeFunnelInAGameTests
         PlusOneCounters(kavu).Should().Be(5);
     }
 
-    /// <summary>Placed attached: casting an Aura of this kind is refused (#4191).</summary>
+    /// <summary>Placed attached: casting an Aura of this kind is refused (#4895).</summary>
     [Fact]
     public async Task Sunbond_PutsThatManyCountersOnTheEnchantedCreature()
     {

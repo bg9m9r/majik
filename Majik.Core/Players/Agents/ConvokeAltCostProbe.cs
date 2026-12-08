@@ -54,8 +54,8 @@ public sealed class ConvokeAltCostProbe : IAlternativeCostProbe
     /// the FIRST <c>maxCount</c> (deterministic, matches a "max convoke"
     /// policy).
     /// </summary>
-    public delegate IReadOnlyList<Creature> ChoiceStrategy(
-        IReadOnlyList<Creature> available, int maxCount);
+    public delegate IReadOnlyList<Permanent> ChoiceStrategy(
+        IReadOnlyList<Permanent> available, int maxCount);
 
     private readonly Func<ICard, bool> _isConvokeCard;
     private readonly ChoiceStrategy _chooser;
@@ -116,12 +116,12 @@ public sealed class ConvokeAltCostProbe : IAlternativeCostProbe
     /// available creatures (battlefield-iteration order). Deterministic; the
     /// bot doesn't yet preserve combat-relevant creatures. Callers wiring
     /// richer policies should supply a custom chooser.</summary>
-    public static IReadOnlyList<Creature> DefaultChooser(
-        IReadOnlyList<Creature> available, int maxCount)
+    public static IReadOnlyList<Permanent> DefaultChooser(
+        IReadOnlyList<Permanent> available, int maxCount)
     {
         if (maxCount <= 0 || available.Count == 0)
         {
-            return Array.Empty<Creature>();
+            return Array.Empty<Permanent>();
         }
         var take = Math.Min(maxCount, available.Count);
         return available.Take(take).ToList();

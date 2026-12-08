@@ -83,10 +83,13 @@ public sealed class MutableFieldTripwireTests
             "SelfManagesEntersWithCounters",        // COPIED (SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters — factory self-manages X counters)
             "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
             "PrintedSuspend",                       // COPIED (immutable value — printed suspend, CR 702.62a)
+            "PrintedEscape",                        // COPIED (immutable record — printed escape, CR 702.138a)
             "PrintedKickerCost",                    // COPIED (immutable value — printed kicker, CR 702.33a)
             "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
             "PrintedSpectacleCost",                 // COPIED (immutable value — printed spectacle, CR 702.118a)
             "PrintedDiscardedThisTurnCost",         // COPIED (immutable value — printed discard-gated cost, CR 118.9)
+            "PrintedAlternativeCost",               // COPIED (immutable value: printed alternative cost, CR 118.9)
+            "UnreadAlternativeCost",                // COPIED (immutable value: an alternative cost line the grammar does not read)
             "TokenColorsOverride",                  // COPIED (immutable list ref)
         },
 

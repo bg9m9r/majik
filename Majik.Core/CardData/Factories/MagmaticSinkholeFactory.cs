@@ -24,8 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Majik.Core.Costs.DelveCost"/> + <see cref="SpellCastFlow"/>;
-///   callers cast Magmatic Sinkhole via the cast-flow's <c>delveCost</c>
-///   parameter when they want to substitute graveyard exiles for generic mana
+///   callers cast Magmatic Sinkhole through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
+///    when they want to substitute graveyard exiles for generic mana
 ///   — same wire-up as Murderous Cut / Treasure Cruise / Dig Through Time.
 /// - On-resolve "deals 5 damage to target creature or planeswalker" effect,
 ///   exposed via <see cref="BuildSpellDefinition"/>. Single 1..1 "target

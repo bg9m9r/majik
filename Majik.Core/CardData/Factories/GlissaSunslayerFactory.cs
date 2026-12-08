@@ -52,8 +52,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Modes
 /// - <b>Mode 0 — You draw a card and lose 1 life</b> (CR 121.1 / CR 119.3):
-///   identical draw-then-lose body to
-///   <see cref="ClingToDustFactory"/>'s "draw 1, lose 1" arm (empty library
+///   the same draw-then-lose body as
+///   <see cref="HeritageReclamationFactory"/>'s draw (empty library
 ///   flags <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/> per
 ///   CR 704.5b; the life loss runs regardless of the draw).
 /// - <b>Mode 1 — Destroy target enchantment</b> (CR 701.7): mirrors
@@ -249,7 +249,7 @@ public static class GlissaSunslayerFactory
 
     /// <summary>
     /// Mode 0 — "You draw a card and lose 1 life" (CR 121.1 / CR 119.3).
-    /// Mirrors <see cref="ClingToDustFactory"/>'s draw-then-lose arm: an
+    /// Draw, then lose: an
     /// empty library flags the player for state-based loss (CR 704.5b) and
     /// the life loss runs regardless of whether the draw succeeded.
     /// </summary>
