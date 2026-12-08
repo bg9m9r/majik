@@ -23,10 +23,12 @@ public sealed class KeywordLinesBesidePredefinedTokensInAGameTests
     /// <summary>CR 702.9b — it can be blocked only by a creature with flying
     /// or reach.</summary>
     [Theory]
+    [Validates("Charmed Clothier", 1)]
     [Validates("Cold Case Cracker", 1)]
     [Validates("Koilos Roc", 2)]
     [Validates("Rapacious Dragon", 1)]
     [Validates("Waterwind Scout", 1)]
+    [InlineData("Charmed Clothier")]
     [InlineData("Cold Case Cracker")]
     [InlineData("Koilos Roc")]
     [InlineData("Rapacious Dragon")]
@@ -242,6 +244,25 @@ public sealed class KeywordLinesBesidePredefinedTokensInAGameTests
         afterMemnite.Should().Be(printed);
         afterShock.Should().Be((printed.Item1 + 1, printed.Item2 + 1));
         (creature.GetPower(), creature.GetToughness()).Should().Be(printed, "the turn has ended");
+    }
+
+    /// <summary>CR 702.15b — damage it deals also causes its controller to
+    /// gain that much life; the Grizzly Bears beside it gain her none.</summary>
+    [Theory]
+    [Validates("Cursed Courtier", 1)]
+    [InlineData("Cursed Courtier")]
+    public async Task Lifelink_ItsDamageGainsItsControllerThatMuchLife(string card)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: [card, "Grizzly Bears"]), new Seat());
+        var attacker = (Creature)t.In(t.Alice, ZoneType.Battlefield, card);
+        t.Attack.Add(attacker.InstanceId);
+        t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+
+        await t.RunAsync(_ => null);
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(20 - attacker.GetPower() - 2);
+        t.Alice.LifeTotal.Should().Be(20 + attacker.GetPower());
     }
 
     /// <summary>CR 702.20b — attacking doesn't cause it to tap.</summary>

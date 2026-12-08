@@ -27,7 +27,8 @@ public sealed class PredefinedTokenFamilyInAGameTests
     public static TheoryData<string> Tokens()
     {
         var data = new TheoryData<string>();
-        foreach (var token in PredefinedToken.All) data.Add(token.Name);
+        // A Role is created attached to a creature: RoleTokenFamilyInAGameTests.
+        foreach (var token in PredefinedToken.All.Where(t => !t.IsAura)) data.Add(token.Name);
         return data;
     }
 
@@ -36,7 +37,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
     public static TheoryData<string> TokensWithAnAbility()
     {
         var data = new TheoryData<string>();
-        foreach (var token in PredefinedToken.All.Where(t => t.AbilityText.Length > 0)) data.Add(token.Name);
+        foreach (var token in PredefinedToken.All.Where(t => t.AbilityText.Length > 0 && !t.IsAura)) data.Add(token.Name);
         return data;
     }
 
@@ -123,7 +124,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
         var t = LiveTable.Create(
             new Seat(Hand: ["Mountain", "Plains"], Battlefield: ["Mayhem Devil", "Wastes", "Wastes"], Library: ["Forest"]),
             new Seat());
-        var devilSeesIt = token != PredefinedToken.Powerstone;
+        var devilSeesIt = token.SacrificesItself;
         Permanent? made = null, creature = null;
         var hand = 0;
         var pool = "";
@@ -156,6 +157,11 @@ public sealed class PredefinedTokenFamilyInAGameTests
             made!.Zone.Should().Be(ZoneType.Battlefield);
             made.IsTapped.Should().BeTrue();
         }
+        else if (!token.SacrificesItself)
+        {
+            made!.Zone.Should().Be(ZoneType.Battlefield, "its cost sacrifices nothing");
+            made.IsTapped.Should().BeFalse();
+        }
         else
         {
             Anywhere(t, made!).Should().BeFalse("a sacrificed token ceases to exist (CR 111.7)");
@@ -179,6 +185,18 @@ public sealed class PredefinedTokenFamilyInAGameTests
         {
             var exiled = you.Zones.Exile.GetCards().Should().ContainSingle("the top card of the library is exiled").Subject;
             exiled.Name.Should().BeOneOf("Forest", "Island");
+            hand.Should().HaveCount(handBefore);
+        }
+        else if (token == PredefinedToken.Incubator)
+        {
+            // CR 111.10i, 701.27a, 712.8e — its back face is up: a Phyrexian artifact creature.
+            var phyrexian = you.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => p.IsToken && p.UpBackFace is not null)
+                .Should().ContainSingle("the Incubator transformed").Subject;
+            phyrexian.Name.Should().Be("Phyrexian Token");
+            phyrexian.CardTypes.Should().BeEquivalentTo([CardType.Artifact, CardType.Creature]);
+            phyrexian.Subtypes.Should().Equal(CardSubtype.Phyrexian);
+            (phyrexian.GetEffectivePower(), phyrexian.GetEffectiveToughness()).Should().Be((IncubatorCounters, IncubatorCounters),
+                "a 0/0 with the +1/+1 counters it entered with (CR 701.53a, 122.1a)");
             hand.Should().HaveCount(handBefore);
         }
         else if (token == PredefinedToken.Lander)
@@ -255,7 +273,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
     public static TheoryData<string> ArtifactTokens()
     {
         var data = new TheoryData<string>();
-        foreach (var token in PredefinedToken.All.Where(p => p.Type == CardType.Artifact)) data.Add(token.Name);
+        foreach (var token in PredefinedToken.All.Where(p => p.Type == CardType.Artifact && p.BackFace is null)) data.Add(token.Name);
         return data;
     }
 
@@ -438,7 +456,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
         using var game = new Majik.TestSupport.TestGame(carol: new(Deck: ["Forest", "Island"]));
         var carol = game.Carol;
         game.SetTurn(carol);
-        var made = TokenFactory.CreatePredefined(token, carol, zones: game.Services.Zones).Single();
+        var made = Create(token, carol, game.Services.Zones).Single();
         made.Controller.Should().Be(carol);
         made.Owner.Should().Be(carol, "the player who creates a token is its owner (CR 111.2)");
         var creature = TokenFactory.CreateOnBattlefield(
@@ -507,7 +525,7 @@ public sealed class PredefinedTokenFamilyInAGameTests
         await t.RunAsync(t.InMain(
             () =>
             {
-                made = TokenFactory.CreatePredefined(token, t.Bob, zones: t.Facade.Zones).Single();
+                made = Create(token, t.Bob, t.Facade.Zones).Single();
                 if (token == PredefinedToken.Map) creature = MakeCreature(t, t.Alice);
                 if (ReadsTheTopCard(token)) PutOnTop(t.Alice, "Forest");
                 if (token == PredefinedToken.Lander) FindTheForest(t);
@@ -529,12 +547,15 @@ public sealed class PredefinedTokenFamilyInAGameTests
 
         t.Problems.Should().BeEmpty();
         controller.Should().Be(t.Alice, "Zealous Conscripts gained control of it");
-        AssertEffect(token, t.Alice, hand, pool, creature);
+        // The Incubator is not sacrificed: transformed by Alice, it is Bob's again after her turn.
+        if (token == PredefinedToken.Incubator) made!.UpBackFace.Should().NotBeNull("its new controller transformed it");
+        else AssertEffect(token, t.Alice, hand, pool, creature);
         t.Bob.Zones.Hand.GetCards().Should().HaveCount(bobsHand, "its effect is not Bob's");
         t.Bob.Zones.Exile.GetCards().Should().BeEmpty();
         t.Bob.Zones.Battlefield.GetCards().Where(c => c != made).Should().BeEmpty();
         t.Bob.LifeTotal.Should().Be(20);
         if (token == PredefinedToken.Powerstone) made!.IsTapped.Should().BeTrue();
+        else if (!token.SacrificesItself) made!.Zone.Should().Be(ZoneType.Battlefield);
         else Anywhere(t, made!).Should().BeFalse("its new controller sacrificed it");
     }
 
@@ -719,6 +740,209 @@ public sealed class PredefinedTokenFamilyInAGameTests
 
     // ── Powerstone's restriction (CR 111.10h) ───────────────────────────
 
+    // ── the Incubator (CR 111.10i, 701.53, 701.27) ──────────────────────
+
+    /// <summary>Each face through the facade: an Incubator artifact with the
+    /// counters it entered with and no power or toughness, then a colorless
+    /// Phyrexian artifact creature named Phyrexian Token with no ability and
+    /// mana value 0, the same object with the same counters (CR 712.18).</summary>
+    [Fact]
+    public async Task AnIncubator_HasOneFaceUp_ThenTheOther()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Plains"], Battlefield: ["Wastes", "Wastes"]), new Seat());
+        Permanent? made = null;
+        CardSnapshotDto? front = null, back = null;
+
+        await t.RunAsync(t.InMain(
+            () =>
+            {
+                Make(t, PredefinedToken.Incubator);
+                return PlayPlains(t);
+            },
+            () =>
+            {
+                made = On(t.Alice, PredefinedToken.Incubator).Single();
+                front = Snapshot(t, made);
+                return Activate(made);
+            },
+            () =>
+            {
+                back = Snapshot(t, made!);
+                return null;
+            }));
+
+        t.Problems.Should().BeEmpty();
+        HasTheCharacteristicsOf(front!, PredefinedToken.Incubator);
+        front!.Counters.Should().Contain("+1/+1", IncubatorCounters);
+        back!.InstanceId.Should().Be(front.InstanceId, "a permanent that transforms is the same object (CR 712.18)");
+        back.Name.Should().Be("Phyrexian Token");
+        back.Types.Should().BeEquivalentTo(["Artifact", "Creature"]);
+        back.Subtypes.Should().Equal("Phyrexian");
+        back.Colors.Should().BeEmpty();
+        back.ManaCost.Should().BeEmpty();
+        back.ManaValue.Should().Be(0);
+        (back.Power, back.Toughness).Should().Be((IncubatorCounters, IncubatorCounters));
+        back.Counters.Should().Contain("+1/+1", IncubatorCounters);
+        back.Abilities.Should().BeEmpty("the transform ability is the front face's (CR 712.8e)");
+    }
+
+    /// <summary>CR 701.27f — activated twice, it transforms once: the second
+    /// ability to resolve does nothing, because the token has transformed
+    /// since that ability went on the stack.</summary>
+    [Fact]
+    public async Task AnIncubator_ActivatedTwiceInResponse_TransformsOnce()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Plains"], Battlefield: ["Wastes", "Wastes", "Wastes", "Wastes"]), new Seat());
+        Permanent? made = null;
+        var activations = 0;
+
+        await t.RunAsync(_ =>
+        {
+            if (!t.AliceTurn || !t.IsMain) return null;
+            if (made is null)
+            {
+                Make(t, PredefinedToken.Incubator);
+                made = On(t.Alice, PredefinedToken.Incubator).Single();
+                return PlayPlains(t);
+            }
+            // The second is activated with the first on the stack.
+            if (activations < 2 && t.StackCount == activations && made.UpBackFace is null)
+            {
+                activations++;
+                return Activate(made);
+            }
+            return null;
+        });
+
+        t.Problems.Should().BeEmpty();
+        activations.Should().Be(2);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.IsTapped && p.Name is "Wastes" or "Plains")
+            .Should().Be(4, "both activations were paid for");
+        made!.MdfcState!.TransformCount.Should().Be(1);
+        made.UpBackFace.Should().NotBeNull("it is still a Phyrexian");
+    }
+
+    /// <summary>An Incubator with no counter transforms into a 0/0, which is
+    /// put into its owner's graveyard and ceases to exist (CR 704.5f, 111.7).</summary>
+    [Fact]
+    public async Task AnIncubatorWithNoCounters_TransformsIntoACreatureThatDies()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Plains"], Battlefield: ["Wastes", "Wastes"]), new Seat());
+        Permanent? made = null;
+
+        await t.RunAsync(t.InMain(
+            () =>
+            {
+                made = TokenFactory.CreatePredefined(PredefinedToken.Incubator, t.Alice, zones: t.Facade.Zones).Single();
+                return PlayPlains(t);
+            },
+            () => Activate(made!)));
+
+        t.Problems.Should().BeEmpty();
+        Anywhere(t, made!).Should().BeFalse();
+    }
+
+    /// <summary>The Phyrexian is a creature its controller has controlled
+    /// since the Incubator entered (CR 302.6): it attacks on their next turn
+    /// and deals damage equal to its counters.</summary>
+    [Fact]
+    public async Task ThePhyrexianAnIncubatorBecomes_Attacks()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Plains"], Battlefield: ["Wastes", "Wastes"]), new Seat());
+        Permanent? made = null;
+        bool? sickTheTurnItEntered = null;
+        var main = t.InMain(
+            () =>
+            {
+                Make(t, PredefinedToken.Incubator);
+                made = On(t.Alice, PredefinedToken.Incubator).Single();
+                return PlayPlains(t);
+            },
+            () => Activate(made!),
+            () =>
+            {
+                sickTheTurnItEntered = Snapshot(t, made!).SummoningSickness;
+                return null;
+            });
+
+        await t.RunAsync(
+            p =>
+            {
+                var command = main(p);
+                if (sickTheTurnItEntered is not null && t.Attack.Count == 0 && !Snapshot(t, made!).SummoningSickness)
+                    t.Attack.Add(made!.InstanceId);
+                return command;
+            },
+            bob: null, maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        sickTheTurnItEntered.Should().BeTrue("the token came under Alice's control this turn (CR 302.6)");
+        t.Bob.LifeTotal.Should().Be(20 - IncubatorCounters);
+        made!.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    /// <summary>A token doubler makes two Incubators, each with the counters
+    /// (CR 614.1a, 701.53a).</summary>
+    [Fact]
+    public async Task ADoubledIncubate_GivesEachIncubatorItsCounters()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Plains"], Battlefield: ["Parallel Lives"]), new Seat());
+
+        await t.RunAsync(t.InMain(() =>
+        {
+            Make(t, PredefinedToken.Incubator);
+            return PlayPlains(t);
+        }));
+
+        t.Problems.Should().BeEmpty();
+        On(t.Alice, PredefinedToken.Incubator).Should().HaveCount(2).And.OnlyContain(p =>
+            p.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) == IncubatorCounters);
+    }
+
+    /// <summary>A permanent that is not double-faced and becomes a copy of an
+    /// Incubator has the front face's ability, and transforming it does
+    /// nothing (CR 701.27c).</summary>
+    [Fact]
+    public async Task ACopyOfAnIncubator_DoesNotTransform()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Saheeli, Sublime Artificer", "Ornithopter", "Wastes", "Wastes"]), new Seat());
+        Permanent? original = null, copy = null;
+        var copiedName = "";
+
+        await t.RunAsync(t.InMain(
+            () =>
+            {
+                Make(t, PredefinedToken.Incubator);
+                original = On(t.Alice, PredefinedToken.Incubator).Single();
+                copy = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Ornithopter");
+                t.TargetOrder.Enqueue(copy.InstanceId);
+                t.TargetOrder.Enqueue(original.InstanceId);
+                return null;
+            },
+            () =>
+            {
+                var saheeli = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Saheeli, Sublime Artificer");
+                return new ActivateLoyaltyAbilityCommand(saheeli.InstanceId,
+                    saheeli.EffectiveAbilities.OfType<LoyaltyAbility>().Single(l => l.LoyaltyChange == -2).Id);
+            },
+            () =>
+            {
+                copiedName = copy!.GetEffectiveName();
+                return Activate(copy!);
+            }));
+
+        t.Problems.Should().BeEmpty();
+        copiedName.Should().Be("Incubator");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.Name == "Wastes" && p.IsTapped)
+            .Should().Be(2, "the copy's ability was activated and paid for");
+        copy!.Zone.Should().Be(ZoneType.Battlefield);
+        copy.UpBackFace.Should().BeNull();
+        original!.UpBackFace.Should().BeNull("the copy's ability is the copy's, and the copy has one face");
+        original.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
     [Fact]
     public async Task PowerstoneMana_CastsNoNonartifactSpell_ButPaysForAnArtifactAndAnAbility()
     {
@@ -780,8 +1004,15 @@ public sealed class PredefinedTokenFamilyInAGameTests
 
     /// <summary>Creates the token through the family's one creator: the
     /// position a card's "create a … token" leaves.</summary>
-    private static void Make(LiveTable t, PredefinedToken token) =>
-        TokenFactory.CreatePredefined(token, t.Alice, zones: t.Facade.Zones);
+    private static void Make(LiveTable t, PredefinedToken token) => Create(token, t.Alice, t.Facade.Zones);
+
+    /// <summary>The +1/+1 counters the family's Incubator enters with: it is
+    /// made by incubating (CR 701.53a).</summary>
+    private const int IncubatorCounters = 3;
+
+    private static IReadOnlyList<Permanent> Create(PredefinedToken token, Player player, Majik.Core.Services.ZoneService zones) =>
+        TokenFactory.CreatePredefined(token, player, zones: zones,
+            plusOneCounters: token == PredefinedToken.Incubator ? IncubatorCounters : 0);
 
     /// <summary>A land drop keeps priority and the next prompt offers what the
     /// token just made can do.</summary>

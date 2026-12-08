@@ -134,6 +134,8 @@ public class AbilityActivator
         // (after the costs: a source sacrificed or exiled for them has moved).
         activatedAbility.SetSourceZoneChangesWhenActivated(
             (ability.Source as Majik.Core.Cards.Card)?.ZoneChangeCount);
+        activatedAbility.SourceTransformsWhenActivated =
+            (ability.Source as Majik.Core.Cards.Card)?.MdfcState?.TransformCount;
         activatedAbility.SourceObject = sourceObject;
         activatedAbility.CostSacrifice = costList.OfType<Majik.Core.Costs.IRecordsSacrifice>()
             .Select(c => c.Record)

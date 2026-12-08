@@ -1,0 +1,23 @@
+{
+  "name": "Protective Parents",
+  "manaCost": "{2}{W}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Peasant"],
+  "power": 3,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Young Hero Role",
+          "attachedTo": "up to one target creature you control"
+        }
+      ]
+    }
+  ]
+}

@@ -71,6 +71,9 @@ public sealed class PredefinedToken
     /// (CR 111.10j to 111.10r, 303.7).</summary>
     public bool IsAura => Subtypes.Contains(CardSubtype.Aura);
 
+    /// <summary>Whether its ability has "Sacrifice this token" in its cost.</summary>
+    public bool SacrificesItself => AbilityText.Contains("Sacrifice this token", StringComparison.Ordinal);
+
     /// <summary>Whether its ability is a mana ability (CR 605.1a).</summary>
     public bool MakesMana => this == Treasure || this == Gold || this == Powerstone;
 
@@ -98,6 +101,37 @@ public sealed class PredefinedToken
     public static readonly PredefinedToken Powerstone = new("Powerstone", "111.10h", CardType.Artifact, [CardSubtype.Powerstone],
         "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.");
 
+    public static readonly PredefinedToken Incubator = new("Incubator", "111.10i", CardType.Artifact, [CardSubtype.Incubator],
+        "{2}: Transform this token.",
+        backFace: new PredefinedTokenFace("Phyrexian Token", [CardType.Artifact, CardType.Creature], [CardSubtype.Phyrexian], 0, 0));
+
+    public static readonly PredefinedToken CursedRole = Role("Cursed", "111.10j",
+        "Enchanted creature has base power and toughness 1/1.");
+
+    public static readonly PredefinedToken MonsterRole = Role("Monster", "111.10k",
+        "Enchanted creature gets +1/+1 and has trample.");
+
+    public static readonly PredefinedToken RoyalRole = Role("Royal", "111.10m",
+        "Enchanted creature gets +1/+1 and has ward {1}.");
+
+    public static readonly PredefinedToken SorcererRole = Role("Sorcerer", "111.10n",
+        "Enchanted creature gets +1/+1 and has \"Whenever this creature attacks, scry 1.\"");
+
+    public static readonly PredefinedToken VirtuousRole = Role("Virtuous", "111.10p",
+        "Enchanted creature gets +1/+1 for each enchantment you control.");
+
+    public static readonly PredefinedToken WickedRole = Role("Wicked", "111.10q",
+        "Enchanted creature gets +1/+1.\nWhen this token is put into a graveyard from the battlefield, each opponent loses 1 life.");
+
+    public static readonly PredefinedToken YoungHeroRole = Role("Young Hero", "111.10r",
+        "Enchanted creature has \"Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it.\"");
+
+    /// <summary>CR 111.10j-r, 303.7 — a colorless Aura Role enchantment token
+    /// named <paramref name="name"/> with enchant creature and the quoted ability.</summary>
+    private static PredefinedToken Role(string name, string rule, string ability) =>
+        new($"{name} Role", rule, CardType.Enchantment, [CardSubtype.Aura, CardSubtype.Role],
+            "Enchant creature\n" + ability, statedName: name);
+
     public static readonly PredefinedToken Map = new("Map", "111.10s", CardType.Artifact, [CardSubtype.Map],
         "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.");
 
@@ -109,21 +143,16 @@ public sealed class PredefinedToken
 
     /// <summary>Every predefined token the engine makes, in the order of the rule.</summary>
     public static IReadOnlyList<PredefinedToken> All { get; } =
-        [Treasure, Food, Gold, Walker, Shard, Clue, Blood, Powerstone, Map, Junk, Lander];
+        [
+        Treasure, Food, Gold, Walker, Shard, Clue, Blood, Powerstone, Incubator,
+        CursedRole, MonsterRole, RoyalRole, SorcererRole, VirtuousRole, WickedRole, YoungHeroRole,
+        Map, Junk, Lander,
+    ];
 
     /// <summary>The predefined tokens of CR 111.10 the engine does not make,
-    /// with their rules. A card that creates one stays refused.</summary>
-    public static IReadOnlyDictionary<string, string> NotImplemented { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["Incubator"] = "111.10i",
-        ["Cursed Role"] = "111.10j",
-        ["Monster Role"] = "111.10k",
-        ["Royal Role"] = "111.10m",
-        ["Sorcerer Role"] = "111.10n",
-        ["Virtuous Role"] = "111.10p",
-        ["Wicked Role"] = "111.10q",
-        ["Young Hero Role"] = "111.10r",
-    };
+    /// with their rules: none now. A card that creates one stays refused.</summary>
+    public static IReadOnlyDictionary<string, string> NotImplemented { get; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>The token of this name.</summary>
     public static PredefinedToken Named(string name) => All.Single(t => t.Name == name);

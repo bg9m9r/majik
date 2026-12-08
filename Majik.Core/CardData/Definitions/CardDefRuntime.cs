@@ -1553,7 +1553,7 @@ public static class CardDefRuntime
             AmassSelfEffectDef amass => BuildAmassSelfEffect(amass, card, controller),
             CounterTargetSpellEffectDef counter => BuildCounterTargetSpellEffect(counter, card, targetRequestIndex),
             SearchLibraryEffectDef search => BuildSearchLibraryEffect(search, card, controller),
-            CreatePredefinedTokenEffectDef token => BuildCreatePredefinedTokenEffect(token, card, controller),
+            CreatePredefinedTokenEffectDef token => BuildCreatePredefinedTokenEffect(token, card, targetRequestIndex),
             _ => throw new NotSupportedException(
                 $"Effect '{definition.GetType().Name}' is not yet supported by CardDefRuntime."),
         };
@@ -1666,7 +1666,7 @@ public static class CardDefRuntime
     }
 
     private static IEffect BuildCreatePredefinedTokenEffect(
-        CreatePredefinedTokenEffectDef def, ICard card, Player controller)
+        CreatePredefinedTokenEffectDef def, ICard card, int targetRequestIndex)
     {
         // CR 701.7, 111.10 — the card names a predefined token and adds
         // nothing: the one builder makes it.
@@ -1676,7 +1676,22 @@ public static class CardDefRuntime
             throw new InvalidOperationException(
                 $"Card '{card.Name}': to investigate is to create a Clue token (CR 701.16a).");
         }
-        return new Majik.Core.Effects.CreatePredefinedTokenEffect(token, def.Count, def.Tapped, def.Investigate);
+        if (def.PlusOneCounters != 0 && (token != Majik.Core.Tokens.PredefinedToken.Incubator || def.PlusOneCounters < 0))
+        {
+            throw new InvalidOperationException(
+                $"Card '{card.Name}': only an Incubator token is created with +1/+1 counters, by incubating (CR 701.53a).");
+        }
+        // CR 111.10j-r — a Role is created attached to a creature, and only a Role is.
+        if (token.IsAura != (def.AttachedTo.Length > 0))
+        {
+            throw new InvalidOperationException(
+                $"Card '{card.Name}': a Role token is created attached to a creature, and no other predefined token is (CR 111.10).");
+        }
+        var host = def.AttachedTo.Length == 0 ? Majik.Core.Effects.RoleHost.None
+            : def.AttachedTo == "it" ? Majik.Core.Effects.RoleHost.Source
+            : Majik.Core.Effects.RoleHost.Target;
+        return new Majik.Core.Effects.CreatePredefinedTokenEffect(
+            token, def.Count, def.Tapped, def.Investigate, def.PlusOneCounters, host, targetRequestIndex);
     }
 
     private static IEffect BuildSearchLibraryEffect(
@@ -1710,8 +1725,10 @@ public static class CardDefRuntime
                 // the player who activated it, or who controlled its source
                 // when it triggered). Not the source's controller now: a
                 // source sacrificed as a cost is back with its owner, who may
-                // be another player (#4942).
-                var searcher = ctx.Controller;
+                // be another player (#4942). An effect run with no resolving
+                // ability behind it (a unit test executing it directly) has no
+                // controller in its context: the card's then.
+                var searcher = ctx.Controller ?? (ctx.Source ?? card as Permanent)?.Controller ?? controller;
 
                 await RunLibrarySearchAsync(
                         ctx, searcher, subtypes, requireBasic, includeBasicLands, cardType,

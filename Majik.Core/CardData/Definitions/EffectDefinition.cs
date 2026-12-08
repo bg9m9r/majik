@@ -1782,4 +1782,25 @@ public sealed class CreatePredefinedTokenEffectDef : EffectDefinition
     /// <summary>The tokens are created by investigating (CR 701.16a): the
     /// token is a Clue, and "whenever you investigate" sees it.</summary>
     public bool Investigate { get; set; }
+
+    /// <summary>"Incubate N" (CR 701.53a): the token is an Incubator that
+    /// enters with N +1/+1 counters on it.</summary>
+    public int PlusOneCounters { get; set; }
+
+    /// <summary>What a Role token is created attached to (CR 111.10j-r), as
+    /// the card prints it: <c>it</c>, or a target phrase such as
+    /// <c>target creature you control</c>, <c>another target creature you
+    /// control</c> or <c>up to one target creature you control</c>. Empty for
+    /// a token that is not a Role.</summary>
+    public string AttachedTo { get; set; } = "";
+
+    private const string UpToOne = "up to one ";
+
+    /// <inheritdoc />
+    public override Majik.Core.Players.Agents.TargetRequest? ToTargetRequest() =>
+        !AttachedTo.Contains("target", StringComparison.Ordinal) ? null
+        : Majik.Core.Players.Agents.TargetRequest.For(
+            AttachedTo.StartsWith(UpToOne, StringComparison.Ordinal)
+                ? Majik.Core.Targeting.TargetSpec.Target(AttachedTo[UpToOne.Length..], min: 0)
+                : Majik.Core.Targeting.TargetSpec.Target(AttachedTo));
 }
