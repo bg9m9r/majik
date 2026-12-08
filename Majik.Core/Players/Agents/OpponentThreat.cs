@@ -34,6 +34,24 @@ public static class OpponentThreat
     /// <summary>One opponent and its score; higher is more of a threat.</summary>
     public readonly record struct Rating(Player Opponent, double Score);
 
+    /// <summary>What combat damage does to a player's chance of losing: the
+    /// life it takes and the poison counters it gives.</summary>
+    public readonly record struct Harm(int Life, int Poison)
+    {
+        public static Harm operator +(Harm a, Harm b) => new(a.Life + b.Life, a.Poison + b.Poison);
+
+        /// <summary>CR 704.5a — the life this takes is all
+        /// <paramref name="player"/> has.</summary>
+        public bool TakesTheLastLife(Player player) => Life > 0 && Life >= player.LifeTotal;
+
+        /// <summary>CR 704.5c — with the counters <paramref name="player"/>
+        /// already has, these are enough.</summary>
+        public bool PoisonsOut(Player player) =>
+            Poison > 0 && player.PoisonCounters + Poison >= Player.LethalPoisonCounters;
+
+        public bool Kills(Player player) => TakesTheLastLife(player) || PoisonsOut(player);
+    }
+
     /// <summary>The threat <paramref name="opponent"/> is to
     /// <paramref name="self"/>. Always positive for a player still in the game.</summary>
     public static double Score(Player self, Player opponent)
@@ -66,8 +84,9 @@ public static class OpponentThreat
 
     /// <summary>
     /// Whether <paramref name="opponent"/>'s board as it stands kills
-    /// <paramref name="self"/> with one unblocked attack: by damage (CR 704.5a)
-    /// or by one commander's combat damage (CR 704.6c). Creatures with defender
+    /// <paramref name="self"/> with one unblocked attack: by damage (CR 704.5a),
+    /// by poison counters (CR 704.5c) or by one commander's combat damage
+    /// (CR 704.6c). Creatures with defender
     /// do not attack (CR 702.3b); tapped ones untap first.
     /// </summary>
     public static bool CanWinSoon(Player self, Player opponent)
@@ -76,13 +95,13 @@ public static class OpponentThreat
         ArgumentNullException.ThrowIfNull(opponent);
 
         var commanders = self.Game?.Commanders;
-        var damage = 0;
+        var harm = new Harm();
         foreach (var creature in opponent.Zones.Battlefield.GetCards().Creatures())
         {
             if (CombatAbilities.HasDefender(creature)) continue;
             var dealt = AttackDamage(creature);
             if (dealt <= 0) continue;
-            damage += dealt;
+            harm += HarmOf(creature, dealt);
             if (commanders?.Of(creature) is { } commander
                 && commanders.CombatDamageDealt(commander.Card, self.Id) + dealt >= CommanderState.LethalCombatDamage)
             {
@@ -90,7 +109,7 @@ public static class OpponentThreat
             }
         }
 
-        return damage > 0 && damage >= self.LifeTotal;
+        return harm.Kills(self);
     }
 
     /// <summary>The combat damage <paramref name="attacker"/> deals unblocked
@@ -99,6 +118,22 @@ public static class OpponentThreat
     {
         var power = Math.Max(0, attacker.GetEffectivePower());
         return CombatAbilities.HasDoubleStrike(attacker) ? power * 2 : power;
+    }
+
+    /// <summary>
+    /// What <paramref name="through"/> of <paramref name="attacker"/>'s combat
+    /// damage does to the player it reaches, read as the engine deals it:
+    /// poison counters instead of life with infect (CR 702.90b), and its total
+    /// toxic value on top each time it deals damage (CR 702.164c). A double
+    /// striker deals it twice when more than its power gets through.
+    /// </summary>
+    public static Harm HarmOf(Permanent attacker, int through)
+    {
+        if (through <= 0) return default;
+        var asPoison = CombatAbilities.DealsPlayerDamageAsPoison(attacker);
+        var hits = CombatAbilities.HasDoubleStrike(attacker) && through > attacker.GetEffectivePower() ? 2 : 1;
+        var toxic = CombatAbilities.GetToxic(attacker) * hits;
+        return asPoison ? new Harm(0, through + toxic) : new Harm(through, toxic);
     }
 
     /// <summary>The most combat damage one of <paramref name="opponent"/>'s
