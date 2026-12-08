@@ -1467,7 +1467,7 @@ public partial class Card : ICard
     /// at mana-PAY time, BEFORE the <see cref="Majik.Core.Spells.Spell"/> object
     /// exists. Boseiju, Who Shelters All ("If that mana is spent on an instant
     /// or sorcery spell, that spell can't be countered.") rides its produced
-    /// {C} with a <see cref="Majik.Core.Abilities.ManaAbility.ProvenanceReaction"/>
+    /// {C} with a <see cref="Majik.Core.Abilities.ManaAbility.Rider"/>
     /// that, when one of its colorless units pays a pip on this card (and it is
     /// an instant or sorcery), sets this flag. The cast flow's
     /// <c>StampSpellAndCardSentinels</c> reads it onto

@@ -26,25 +26,16 @@ namespace Majik.Core.CardData.Factories;
 ///   and vanishes when it leaves; stacks additively with Azusa / Exploration
 ///   (same posture as <see cref="AzusaLostButSeekingFactory"/>).
 /// - <b>Play with the top card revealed + play lands from the top</b>
-///   (CR 715.4 / CR 601.3e / CR 305.6): a battlefield-gated continuous
-///   permission registered into <see cref="LibraryTopPlayPermissions"/> by a
-///   <see cref="LibraryTopPlayStaticEffect"/> while Oracle is on the
-///   battlefield (revoked on leave, CR 603.6e). The grant is
+///   (CR 401.5 / 601.3 / 305.1): a permission
+///   registered with <see cref="ZonePlayPermissions.WhileOnBattlefield"/>, so it is
+///   held while Oracle is on the battlefield and ends as it leaves. The grant is
 ///   <see cref="TopPlayFilter.Lands"/> + reveal-top — when the controller's top
 ///   library card is a land they may play it as their land for the turn (still
 ///   consuming the CR 305.2 land drop). Identical surface to
 ///   <see cref="CourserOfKruphixFactory"/> / <see cref="AugurOfAutumnFactory"/>.
 ///
-/// ## Production wiring
-/// The live play-lands-from-top grant requires the per-game
-/// <see cref="ContinuousEffectsService"/>'s event bus, so the grant follows
-/// Oracle in / out of the battlefield. The effects-aware overload
-/// <see cref="Create(Player, ContinuousEffectsService)"/> — the overload the
-/// production source-generated dispatch invokes — reads
-/// <see cref="ContinuousEffectsService.EventBus"/> and attaches the lifecycle.
-/// The single-arg <see cref="Create(Player)"/> path stamps the additional-land
-/// grant (live in real matches via the instance-swap rebuild) + attaches
-/// description-only markers for shape / dispatch tests.
+/// ## Wiring
+/// Both grants follow the card itself, so every way of building it has them.
 /// </summary>
 [CardName("Oracle of Mul Daya")]
 public static class OracleOfMulDayaFactory
@@ -66,22 +57,11 @@ public static class OracleOfMulDayaFactory
     public const string PlayLandsFromTopDescription =
         "You may play lands from the top of your library.";
 
-    /// <summary>
-    /// Shape-only build (no live play-from-top grant). The additional-land grant
-    /// is stamped (live in real matches via GameFacade's instance-swap rebuild)
-    /// and the description markers are attached for shape / dispatch tests. Use
-    /// <see cref="Create(Player, ContinuousEffectsService)"/> (the production
-    /// routing overload) for the live play-lands-from-top permission.
-    /// </summary>
+    /// <summary>Build Oracle of Mul Daya.</summary>
     public static Creature Create(Player owner) => Create(owner, continuousEffects: null);
 
-    /// <summary>
-    /// Effects-aware build — the overload the production
-    /// <c>NamedCardFactory.CreateGeneratedWithEffects</c> dispatch invokes.
-    /// When <paramref name="continuousEffects"/> carries an event bus, the
-    /// play-lands-from-top + reveal-top grant is registered (and revoked) as
-    /// Oracle enters / leaves the battlefield.
-    /// </summary>
+    /// <summary>The overload the production dispatch invokes; it needs no
+    /// service from <paramref name="continuousEffects"/>.</summary>
     public static Creature Create(Player owner, ContinuousEffectsService? continuousEffects)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -114,18 +94,10 @@ public static class OracleOfMulDayaFactory
             description: PlayLandsFromTopDescription,
             isActiveCheck: () => card.Zone == ZoneType.Battlefield));
 
-        // CR 601.3e / CR 305.6 / CR 715.4 — live "may play lands from the top,
-        // revealed" grant, battlefield-gated.
-        var bus = continuousEffects?.EventBus;
-        if (bus != null)
-        {
-            new LibraryTopPlayStaticEffect(
-                source: card,
-                controller: owner,
-                filter: TopPlayFilter.Lands,
-                eventBus: bus,
-                revealsTop: true).Attach();
-        }
+        // CR 601.3e / 305.1 / 401.5 — "you may play lands from the top of your library",
+        // revealed, while Oracle is on the battlefield.
+        ZonePlayPermissions.WhileOnBattlefield(
+            card, LibraryTopPlayPermissions.Permission(TopPlayFilter.Lands));
 
         return card;
     }

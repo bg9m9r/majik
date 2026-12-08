@@ -65,7 +65,7 @@ public class RiteOfFlameTests
         effect.Execute();
 
         _alice.ManaPool.Red.Should().Be(2);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         _alice.ManaPool.Total.Should().Be(2);
     }
 

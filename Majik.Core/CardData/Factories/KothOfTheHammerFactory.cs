@@ -200,7 +200,7 @@ public static class KothOfTheHammerFactory
 
             // Build "{R}" × mountains and add it to the controller's pool.
             var red = ManaCost.Parse(string.Concat(Enumerable.Repeat("{R}", mountains)));
-            controller.AddManaToPool(red);
+            controller.AddManaToPool(red, koth.Ref, Majik.Core.Mana.ManaDuration.Step);
         }));
 
         // -- −5: You get an emblem with "Mountains you control have '{T}: This

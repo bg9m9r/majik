@@ -469,7 +469,9 @@ public sealed partial class GameFacade : IDisposable
 
     private PriorityLoop BuildPriorityLoop()
     {
-        var agents = AgentsByPlayer();
+        // Each seat's agent, asked through the game's decisions channel, as a
+        // GameDriver's are.
+        var agents = _game.Services.Decisions.Through(AgentsByPlayer());
 
         // Mirror TurnDriver.PriorityRound's dispatcher wiring (Majik.Core/Game/TurnDriver.cs)
         // so the legacy single-round StartAsync path can also accept

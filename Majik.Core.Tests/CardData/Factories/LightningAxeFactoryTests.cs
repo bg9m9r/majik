@@ -144,7 +144,7 @@ public class LightningAxeFactoryTests
         cost.Discarded.Should().Be(spareCard, "a card is in hand — discard mode wins (v1 deterministic)");
         cost.PaidMana.Should().BeFalse();
         spareCard.Zone.Should().Be(ZoneType.Graveyard);
-        _alice.ManaPool.Pay(ManaCost.Parse("{5}")).Success.Should().BeTrue(
+        _alice.ManaPool.CanPay(ManaCost.Parse("{5}")).Should().BeTrue(
             "the floating {5} was NOT spent — discard mode was used");
     }
 

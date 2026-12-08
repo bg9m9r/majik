@@ -95,7 +95,7 @@ public sealed partial class ManaPaymentResolver
     {
         ArgumentNullException.ThrowIfNull(payer);
         ArgumentNullException.ThrowIfNull(cost);
-        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
         var listed = new List<ManaSourceOption>();
         var candidates = new List<ICard>();
         var untapped = payer.Zones.Battlefield.GetCards().OfType<Permanent>()
@@ -170,7 +170,7 @@ public sealed partial class ManaPaymentResolver
     /// 601.2g). So each subset of those is tried, with every other candidate
     /// that makes mana the set still needs.
     /// </summary>
-    private HashSet<ICard> AcceptedSources(Player payer, ManaCost cost, IReadOnlyList<ICard> candidates, ManaPool pool,
+    private HashSet<ICard> AcceptedSources(Player payer, ManaCost cost, IReadOnlyList<ICard> candidates, ManaCounts pool,
         ManaSpendContext? spend, ICard? exclude)
     {
         var accepted = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
@@ -217,7 +217,7 @@ public sealed partial class ManaPaymentResolver
         if (exclude is not null && named.FirstOrDefault(s => ReferenceEquals(s, exclude)) is { } self)
             return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { self },
                 $"{self.Name} is tapped or sacrificed by {what}'s own cost, so it cannot also pay its mana (CR 602.2b).");
-        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
         var need = NeedWithFeeding(cost,
             named.OfType<Permanent>().Where(p => !p.IsTapped && payer.Zones.Battlefield.GetCards().Any(c => ReferenceEquals(c, p))).ToList(),
             pool, spend);
@@ -231,7 +231,7 @@ public sealed partial class ManaPaymentResolver
                 $"Those sources cannot pay all of {cost.ToBraceString()} for {what}; name more of them (CR 601.2g).");
     }
 
-    private string? WhyCannotHelp(ICard source, ManaCost cost, ManaPool pool, ManaSpendContext? spend, Player payer)
+    private string? WhyCannotHelp(ICard source, ManaCost cost, ManaCounts pool, ManaSpendContext? spend, Player payer)
     {
         if (source is not Permanent perm || !payer.Zones.Battlefield.GetCards().Any(c => ReferenceEquals(c, source)))
             return $"{source.Name} is not a permanent you control, so it cannot pay mana.";
@@ -259,7 +259,7 @@ public sealed partial class ManaPaymentResolver
     /// once. The list and the refusal both judge against it, so a feeder is
     /// listed exactly when naming it with the others is accepted (#3916).
     /// </summary>
-    private ManaCost NeedWithFeeding(ManaCost cost, IReadOnlyList<Permanent> sources, ManaPool pool, ManaSpendContext? spend)
+    private ManaCost NeedWithFeeding(ManaCost cost, IReadOnlyList<Permanent> sources, ManaCounts pool, ManaSpendContext? spend)
     {
         var need = cost;
         var feeding = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
@@ -284,13 +284,13 @@ public sealed partial class ManaPaymentResolver
     /// now, whose mana the payment may spend, and that make mana the cost still
     /// needs after the floating pool (any plain resolution of its hybrid pips;
     /// a Phyrexian pip can be paid with its colour).</summary>
-    private List<IManaAbility> HelpingAbilities(Permanent perm, ManaCost cost, ManaPool pool, ManaSpendContext? spend) =>
+    private List<IManaAbility> HelpingAbilities(Permanent perm, ManaCost cost, ManaCounts pool, ManaSpendContext? spend) =>
         EffectiveManaAbilities.For(perm, _layers)
             .Where(a => Permitted(a, spend) && CouldActivate(a)
                 && cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
             .ToList();
 
-    private static bool Helps(ManaCost plain, IReadOnlyList<ManaColor> phyrexian, ManaPool pool, ManaCost output)
+    private static bool Helps(ManaCost plain, IReadOnlyList<ManaColor> phyrexian, ManaCounts pool, ManaCost output)
     {
         // A dynamic ability shows nothing before it is activated (Cabal
         // Coffers): it may help, and the payment decides.
@@ -318,7 +318,7 @@ public sealed partial class ManaPaymentResolver
     {
         if (cost.PhyrexianPips.Count == 0) return true;
         var noLife = new ManaPayment(Array.Empty<ICard>()) { PhyrexianLife = Array.Empty<ManaColor>() };
-        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
         return pool.CanPay(cost.PayPhyrexian(Array.Empty<ManaColor>()))
             || TryAutoSelectSources(payer, cost, noLife, out _, exclude, spend);
     }

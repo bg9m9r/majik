@@ -83,12 +83,12 @@ public sealed class ManaEmptiesAsStepsEndInAGameTests
 
         var seen = await Play(t, _ =>
         {
-            if (t.Facade.CurrentPhase == PreCombatMain) trackedInMain = t.Alice.ManaProvenance.Count;
+            if (t.Facade.CurrentPhase == PreCombatMain) trackedInMain = t.Alice.ManaPool.Units.Count(u => u.Restriction is not null);
         }, At(Upkeep, () => new ActivateManaAbilityCommand(ziggurat.InstanceId, "G")));
 
         seen.Pool(Upkeep).Should().Contain(1);
         seen.Pool(PreCombatMain).Should().OnlyContain(n => n == 0);
-        trackedInMain.Should().Be(0, "the tracked unit left with its mana");
+        trackedInMain.Should().Be(0, "the restricted unit emptied");
         t.Problems.Should().BeEmpty();
     }
 

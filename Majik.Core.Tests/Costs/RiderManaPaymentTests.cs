@@ -100,7 +100,7 @@ public class RiderManaPaymentTests
         var arena = OnBattlefield(ArenaOfGloryFactory.Create(_alice));
         _alice.AddManaToPool(ManaCost.Parse("R"));
         new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(
-            arena.Abilities.OfType<Majik.Core.Abilities.ManaAbility>().Single(a => a.ProvenanceReaction is not null),
+            arena.Abilities.OfType<Majik.Core.Abilities.ManaAbility>().Single(a => a.Rider is not null),
             _alice);
         _alice.AddManaToPool(ManaCost.Parse("W"));
         ICard spell = creatureSpell

@@ -281,7 +281,7 @@ public static class PriestOfForgottenGodsFactory
                     {
                         var controller =
                             ctx.Controller ?? ctx.Source?.Controller ?? owner;
-                        controller.AddManaToPool(ManaCost.Parse("{B}{B}"));
+                        controller.AddManaToPool(ManaCost.Parse("{B}{B}"), ctx.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
                         return ValueTask.CompletedTask;
                     }),
 

@@ -42,7 +42,7 @@ public class ManaAbilityDynamicCostTests
         var produced = ability.Activate();
 
         produced.Black.Should().Be(3, "dynamic generator produced {B}{B}{B}");
-        alice.ManaPool.Generic.Should().Be(0, "the {2} additional cost was paid");
+        alice.ManaPool.Colorless.Should().Be(0, "the {2} additional cost was paid");
         land.IsTapped.Should().BeTrue("{T} is part of the activation cost");
     }
 
