@@ -4,10 +4,10 @@ using Xunit;
 namespace Majik.Bot.Tests.FullGameGate;
 
 /// <summary>
-/// #4199 — the gate's rule for allow-list entries, for both lists: NEW fails
-/// everywhere; GONE fails in a local or verifier run and, in CI (pull requests,
-/// the merge queue, main pushes), warns while its item is open and fails once
-/// its item is closed. Main pushes write every GONE entry for the rolling item.
+/// #4199 — the gate's rule for allow-list entries, for both lists: NEW fails;
+/// GONE warns while its item is open and fails as stale once its item is closed,
+/// locally and in CI alike (#5060). Main pushes write every GONE entry for the
+/// rolling item.
 /// </summary>
 public sealed class GateAllowListPolicyTests
 {
@@ -19,52 +19,41 @@ public sealed class GateAllowListPolicyTests
     private static readonly GoneEntry GoneNoChange = new("nochange", "NoChange|Cast|Spell Snare", 3899);
     private static readonly GoneEntry GoneSignature = new("signature", "ZoneIntegrity|Some Card|Exile+Graveyard", 3545);
 
-    [Theory]
-    [InlineData(GateMode.Ci)]
-    [InlineData(GateMode.Strict)]
-    public void ANewEntry_FailsInEveryMode(GateMode mode)
+    [Fact]
+    public void ANewEntry_Fails()
     {
-        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl", "signature Fault|X"], [], mode, NeverAsked);
+        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl", "signature Fault|X"], [], NeverAsked);
 
         verdict.Failures.Should().HaveCount(2).And.OnlyContain(f => f.StartsWith("NEW "));
         verdict.Warnings.Should().BeEmpty();
     }
 
     [Fact]
-    public void AGoneEntryWithAnOpenItem_WarnsInCi_ForBothLists()
+    public void AGoneEntryWithAnOpenItem_Warns_ForBothLists()
     {
-        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange, GoneSignature], GateMode.Ci, Open);
+        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange, GoneSignature], Open);
 
-        verdict.Failures.Should().BeEmpty("an open defect reached by other seeds today does not fail CI");
+        verdict.Failures.Should().BeEmpty("an open defect reached by other seeds today does not fail the gate");
         verdict.Warnings.Should().HaveCount(2);
         verdict.Warnings.Should().Contain(w => w.Contains("Spell Snare") && w.Contains("#3899 is open"));
         verdict.Warnings.Should().Contain(w => w.Contains("Exile+Graveyard") && w.Contains("#3545 is open"));
     }
 
     [Fact]
-    public void AGoneEntry_FailsInALocalRun_ForBothLists_WithoutLookingUpItems()
+    public void AGoneEntryWithAClosedItem_FailsAsStale_NotAsANewFault()
     {
-        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange, GoneSignature], GateMode.Strict, NeverAsked);
+        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange], Closed);
 
-        verdict.Failures.Should().HaveCount(2).And.OnlyContain(f => f.StartsWith("GONE "),
-            "whoever runs the gate locally sees an entry that no longer occurs");
+        verdict.Failures.Should().ContainSingle().Which.Should()
+            .StartWith("STALE ").And.Contain("#3899 is closed").And.Contain("not a new fault");
         verdict.Warnings.Should().BeEmpty();
     }
 
     [Fact]
-    public void AGoneEntryWithAClosedItem_FailsInCi()
-    {
-        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange], GateMode.Ci, Closed);
-
-        verdict.Failures.Should().ContainSingle().Which.Should().Contain("#3899 is closed");
-        verdict.Warnings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void AGoneEntryWithNoItemOrAnUnreadableItem_WarnsInCi()
+    public void AGoneEntryWithNoItemOrAnUnreadableItem_Warns()
     {
         var legitimateNoOp = new GoneEntry("nochange", "NoChange|Cast|Pyroclasm", null);
-        var verdict = GateAllowListPolicy.Judge([], [legitimateNoOp, GoneNoChange], GateMode.Ci, Unknown);
+        var verdict = GateAllowListPolicy.Judge([], [legitimateNoOp, GoneNoChange], Unknown);
 
         verdict.Failures.Should().BeEmpty();
         verdict.Warnings.Should().HaveCount(2);
@@ -73,23 +62,13 @@ public sealed class GateAllowListPolicyTests
     }
 
     [Fact]
-    public void NewAndGoneTogetherInCi_FailOnTheNewOne_AndWarnOnTheGoneOne()
+    public void NewAndGoneTogether_FailOnTheNewOne_AndWarnOnTheGoneOne()
     {
-        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl"], [GoneNoChange], GateMode.Ci, Open);
+        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl"], [GoneNoChange], Open);
 
         verdict.Failures.Should().ContainSingle().Which.Should().Contain("Wild Nacatl");
         verdict.Warnings.Should().ContainSingle().Which.Should().Contain("Spell Snare");
     }
-
-    [Theory]
-    [InlineData("ci", GateMode.Ci)]
-    [InlineData("pr", GateMode.Ci)]
-    [InlineData("PR", GateMode.Ci)]
-    [InlineData("strict", GateMode.Strict)]
-    [InlineData("", GateMode.Strict)]
-    [InlineData(null, GateMode.Strict)]
-    public void TheMode_IsCiOnlyWhenCiSaysSo(string? value, GateMode expected) =>
-        GateAllowListPolicy.ModeFrom(value).Should().Be(expected, "unset (a local or verifier run) is strict");
 
     [Fact]
     public void Warnings_AreWrittenToTheStepSummaryAndTheAnnotationsFile()

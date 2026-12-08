@@ -5,15 +5,6 @@ using System.Text.Json;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
-/// <summary>How the gate treats an allow-list entry that no longer occurs.</summary>
-public enum GateMode
-{
-    /// <summary>A local or verifier run (the default): a GONE entry fails, so whoever runs it sees it.</summary>
-    Strict,
-    /// <summary>CI (pull requests, the merge queue and main pushes): a GONE entry fails only when its item is closed (#4199).</summary>
-    Ci,
-}
-
 /// <summary>An allow-list entry that no longer occurs: which list, its key, its item.</summary>
 public sealed record GoneEntry(string List, string Key, int? Issue);
 
@@ -22,57 +13,39 @@ public sealed record AllowListVerdict(IReadOnlyList<string> Failures, IReadOnlyL
 
 /// <summary>
 /// #4199 — the gate's rule for both allow-lists (the GATE signature list in
-/// <see cref="FullGameGateTests"/> and <see cref="NoChangeAllowList"/>).
-/// Entries for open defects are reached only by particular seeded games, so a
+/// <see cref="FullGameGateTests"/> and <see cref="NoChangeAllowList"/>), the same
+/// locally and in CI (#5060). Entries for open defects are reached only by particular seeded games, so a
 /// change in bot play elsewhere makes them appear or disappear.
 /// <list type="bullet">
-/// <item>NEW (seen, not listed): fails, in every mode.</item>
-/// <item>GONE (listed, not seen) in CI (<see cref="GateMode.Ci"/>: pull requests, the
-/// merge queue and main pushes): a warning while its item is open, when it has
+/// <item>NEW (seen, not listed): fails.</item>
+/// <item>GONE (listed, not seen): a warning while its item is open, when it has
 /// no item (a legitimate no-op the games no longer reach) or when the item's
-/// state cannot be read; a failure when its item is closed (the defect is fixed:
-/// remove the entry). Main pushes also keep one rolling item listing every GONE
+/// state cannot be read; a failure when its item is closed (the entry is stale:
+/// remove it). Main pushes also keep one rolling item listing every GONE
 /// entry (<see cref="WriteGone"/>, the CI job <c>gate-allow-list-item</c>), so
 /// the lists do not go stale unseen.</item>
-/// <item>GONE in a local or verifier run (<see cref="GateMode.Strict"/>, the default): fails.</item>
 /// </list>
 /// </summary>
 public static class GateAllowListPolicy
 {
-    /// <summary><c>ci</c> (or <c>pr</c>) in CI; anything else, or unset, is strict.</summary>
-    public const string ModeVariable = "MAJIK_GATE_MODE";
-
     /// <summary>A file the gate appends one line per warning to, for CI to annotate.</summary>
     public const string WarningsFileVariable = "MAJIK_GATE_WARNINGS";
 
     /// <summary>A file the gate writes every GONE entry to (one per line), for the rolling item on main.</summary>
     public const string GoneFileVariable = "MAJIK_GATE_GONE";
 
-    public static GateMode ModeFromEnvironment() => ModeFrom(Environment.GetEnvironmentVariable(ModeVariable));
-
-    public static GateMode ModeFrom(string? value) => value?.Trim().ToLowerInvariant() switch
-    {
-        "ci" or "pr" => GateMode.Ci,
-        _ => GateMode.Strict,
-    };
-
-    /// <param name="isOpen">An item's state: true open, false closed, null unknown. Asked only for GONE entries in CI.</param>
-    public static AllowListVerdict Judge(IEnumerable<string> newEntries, IEnumerable<GoneEntry> gone, GateMode mode, Func<int, bool?> isOpen)
+    /// <param name="isOpen">An item's state: true open, false closed, null unknown. Asked only for GONE entries.</param>
+    public static AllowListVerdict Judge(IEnumerable<string> newEntries, IEnumerable<GoneEntry> gone, Func<int, bool?> isOpen)
     {
         var failures = newEntries.Select(n => $"NEW {n}").ToList();
         var warnings = new List<string>();
         foreach (var g in Ordered(gone))
         {
             var item = g.Issue is { } i ? $"#{i}" : "no item";
-            if (mode == GateMode.Strict)
-            {
-                failures.Add($"GONE {g.List} {g.Key} ({item}): it no longer occurs; remove the entry, or confirm its item is fixed");
-                continue;
-            }
             switch (g.Issue is { } issue ? isOpen(issue) : null)
             {
                 case false:
-                    failures.Add($"GONE {g.List} {g.Key} ({item} is closed): the defect is fixed; remove the entry");
+                    failures.Add($"STALE {g.List} {g.Key} ({item} is closed): a stale allow-list entry, not a new fault; it no longer occurs and its item is closed, so remove the entry");
                     break;
                 case true:
                     warnings.Add($"GONE {g.List} {g.Key} ({item} is open): not reached by this run's games; listed on the rolling gate item until removed or reached again");
@@ -121,8 +94,9 @@ public static class GateAllowListPolicy
 }
 
 /// <summary>
-/// Reads an item's state from GitHub (open or closed), for GONE entries on a
-/// pull request. Uses <c>GITHUB_TOKEN</c> when set; any failure is "unknown".
+/// Reads an item's state from GitHub (open or closed), for GONE entries. Uses
+/// <c>GITHUB_TOKEN</c> when set (CI); a local run asks without one, and any
+/// failure (offline, rate limit) is "unknown".
 /// </summary>
 public static class GitHubIssueState
 {

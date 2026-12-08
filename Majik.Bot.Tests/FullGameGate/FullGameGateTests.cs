@@ -17,13 +17,12 @@ namespace Majik.Bot.Tests.FullGameGate;
 ///
 /// <para>Known failures are allow-listed by signature, each with a reason and
 /// an issue. The gate fails on a signature that is NOT listed (a new bug). A
-/// listed signature that no longer occurs fails in a local or verifier run
-/// (fixed: remove the entry, so the list cannot go stale and hide a
-/// regression); in CI it fails only when its item is closed, and otherwise
-/// warns, because which seeded games reach an open defect moves with bot play;
+/// listed signature that no longer occurs is stale, and fails, only when its
+/// item is closed; otherwise it warns, because which seeded games reach an open
+/// defect moves with bot play. The rule is the same locally and in CI (#5060);
 /// main pushes list such entries on one rolling item (#4199,
-/// <see cref="GateAllowListPolicy"/>). The same rule holds for
-/// <see cref="NoChangeAllowList"/>.</para>
+/// <see cref="GateAllowListPolicy"/>). It holds for
+/// <see cref="NoChangeAllowList"/> too.</para>
 ///
 /// <para>#4465: every game is also checked against the invariants
 /// (<see cref="InvariantCatalog"/>), and <see cref="ChaosGames"/> are played
@@ -237,9 +236,8 @@ public class FullGameGateTests
         var (chaos, chaosWall) = await RunChaosGamesAsync();
         ReportInvariants(results, chaos, chaosWall);
 
-        // #4199: NEW fails everywhere; GONE fails in a local or verifier run
-        // (strict) and, in CI, warns while its item is open (GateAllowListPolicy).
-        var mode = GateAllowListPolicy.ModeFromEnvironment();
+        // #4199, #5060: NEW fails; GONE warns while its item is open and fails
+        // once it is closed, locally and in CI alike (GateAllowListPolicy).
         var allGames = results.Concat(chaos).ToList();
         var gone = vanishedKeys.Select(k => new GoneEntry("signature", k, AllowList[k].Issue))
             .Concat(goneNoChange.Select(k => new GoneEntry("nochange", k, NoChangeAllowList.Entries[k].Issue)))
@@ -252,8 +250,8 @@ public class FullGameGateTests
             unlisted.Select(u => $"signature {u}").Concat(newNoChange.Select(n => $"nochange {n}"))
                 // #4587 — unlisted differences between the two layer systems in the shadowed games.
                 .Concat(FullGameGateRunner.LayerShadowProblems(allGames)),
-            gone, mode, GitHubIssueState.IsOpen);
-        _out.WriteLine($"GATE allow-list mode={mode} failures={verdict.Failures.Count} warnings={verdict.Warnings.Count}");
+            gone, GitHubIssueState.IsOpen);
+        _out.WriteLine($"GATE allow-list failures={verdict.Failures.Count} warnings={verdict.Warnings.Count}");
         foreach (var w in verdict.Warnings) _out.WriteLine($"GATE warning {w}");
         GateAllowListPolicy.WriteGone(gone, Environment.GetEnvironmentVariable(GateAllowListPolicy.GoneFileVariable));
         GateAllowListPolicy.Publish(verdict.Warnings,
@@ -261,7 +259,7 @@ public class FullGameGateTests
             Environment.GetEnvironmentVariable(GateAllowListPolicy.WarningsFileVariable));
 
         verdict.Failures.Should().BeEmpty(
-            "a signature or no-change card not on its allow-list is a new engine bug; a listed one that no longer occurs " +
-            "fails in a local run (remove it), and in CI only when its item is closed (#4199)");
+            "NEW (a signature or no-change card not on its allow-list) is a new engine bug; STALE (a listed one that no " +
+            "longer occurs and whose item is closed) is not a new fault: remove the entry (#4199)");
     }
 }
