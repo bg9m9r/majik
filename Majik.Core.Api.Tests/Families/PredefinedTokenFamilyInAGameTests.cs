@@ -367,6 +367,29 @@ public sealed class PredefinedTokenFamilyInAGameTests
         On(t.Alice, name).Should().BeEmpty();
     }
 
+    /// <summary>The same for a creature token that Eldrazi Displacer exiles and
+    /// would return at once.</summary>
+    [Fact]
+    public async Task ACreatureTokenThatEldraziDisplacerExiles_DoesNotComeBack()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Plains"], Battlefield: ["Eldrazi Displacer", "Wastes", "Wastes", "Wastes"]), new Seat());
+        Permanent? made = null;
+
+        await t.RunAsync(t.InMain(
+            () =>
+            {
+                made = MakeCreature(t, t.Bob);
+                t.PreferTargets.Add(made.InstanceId);
+                return PlayPlains(t);
+            },
+            () => Activate((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Eldrazi Displacer"))));
+
+        t.Problems.Should().BeEmpty();
+        made.Should().NotBeNull();
+        Anywhere(t, made!).Should().BeFalse("a token that has left the battlefield can't come back (CR 111.8)");
+    }
+
     // ── a third player ──────────────────────────────────────────────────
 
     [Theory]
