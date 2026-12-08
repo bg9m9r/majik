@@ -46,6 +46,10 @@ public sealed class ManifestedCreature : Creature
     // one ObjectRef, whichever of the two C# objects holds it.
     private protected override Card Identity => UnderlyingCard as Card ?? this;
 
+    // This object was made for this face-down permanent: its own id has been
+    // shown for no card, so it is the id everyone may know it by.
+    private protected override Guid NewFaceDownId() => InstanceId;
+
     /// <summary>
     /// Construct a face-down 2/2 manifested creature wrapping
     /// <paramref name="underlying"/>. The wrapper starts face-down.

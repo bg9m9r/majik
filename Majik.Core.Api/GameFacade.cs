@@ -378,7 +378,7 @@ public sealed partial class GameFacade : IDisposable
         for (var i = 0; i < _seats.Length; i++)
         {
             var player = game.Players[i];
-            var remote = new RemoteAgent(player, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
+            var remote = new RemoteAgent(player, id => LookupCard(id, player), LookupPlayer) { Layers = ContinuousEffects };
             remote.PromptRaised = (kinds, payload) => OnPromptRaised(player, kinds, payload);
             _seats[i] = new FacadeSeat(i, remote);
         }
@@ -2232,7 +2232,9 @@ public sealed partial class GameFacade : IDisposable
     private Player? LookupPlayer(Guid playerId) =>
         _seatsById.TryGetValue(playerId, out var seat) ? seat.Player : null;
 
-    private ICard? LookupCard(Guid instanceId)
+    // A command names a card by the id its sender was given (CR 708.2, 406.3):
+    // a face-down object the sender may not look at, by its face-down id only.
+    private ICard? LookupCard(Guid id, Player sender)
     {
         foreach (var player in Seats)
         {
@@ -2240,7 +2242,7 @@ public sealed partial class GameFacade : IDisposable
             {
                 foreach (var card in player.Zones.GetZone(zoneType).GetCards())
                 {
-                    if (card.InstanceId == instanceId)
+                    if (StateSnapshotter.IdFor(card, sender) == id)
                     {
                         return card;
                     }

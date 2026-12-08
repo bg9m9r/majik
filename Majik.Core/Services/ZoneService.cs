@@ -688,6 +688,7 @@ public class ZoneService
         var (lkiTypes, lkiSubtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
         // CR 406.3 — read before the zone change clears it.
         var leftFaceDownExile = card is Card { IsExiledFaceDown: true };
+        var leftFaceDown = FaceDownBeforeTheMove(card);
         // CR 122.6 — the counters it entered with, announced after the move.
         IReadOnlyList<(CounterType Type, int Amount)> entryCounters = [];
 
@@ -748,6 +749,7 @@ public class ZoneService
             LkiCardTypes = lkiTypes,
             LkiSubtypes = lkiSubtypes,
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
+            LeftFaceDown = leftFaceDown,
         });
 
         // CR 122.6 / 603.2 — the counters it entered with were put on it, so
@@ -758,6 +760,17 @@ public class ZoneService
         {
             _eventBus?.Publish(new CounterAddedEvent((Permanent)card, type, amount));
         }
+    }
+
+    // CR 708.5 / 406.3 — a face-down object about to move, and who may look at
+    // it: the players an exiling effect named, else its controller.
+    private static FaceDownDeparture? FaceDownBeforeTheMove(ICard card)
+    {
+        if (card is not Card { FaceDownId: { } id } faceDown) return null;
+        Player[] lookers = faceDown.IsExiledFaceDown
+            ? faceDown.FaceDownExileLookers.ToArray()
+            : (faceDown.Controller ?? faceDown.Owner) is { } controller ? [controller] : [];
+        return new FaceDownDeparture(id, lookers);
     }
 
     /// <summary>
