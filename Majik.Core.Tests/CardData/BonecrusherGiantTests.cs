@@ -98,7 +98,7 @@ public class BonecrusherGiantTests
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
         var spell = new Majik.Core.Spells.Spell(bolt, _bob, new[] { Target.Permanent(bcg) });
 
-        // Simulate SpellCaster publishing the TargetsChosenEvent.
+        // Simulate CastPipeline publishing the TargetsChosenEvent.
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
 
         triggers.PendingCount.Should().Be(1,

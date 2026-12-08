@@ -19,6 +19,7 @@ in card behaviour (structural step 9, umbrella
 | Non-static lambdas in card behaviour (`MJKB09`) | the `Majik.Core.CardData` namespaces | `BannedApi.props` |
 | A card factory named by engine code (`MJKB10`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Paying a cost outside `Payment` (`CountedBans.Payment.txt`; `MJKB05`) | `Majik.Core`, `Majik.Core.Api`, `Majik.Bot` | `BannedApi.props`, `BannedApi.Payment.props` |
+| Pushing onto the stack outside the commit stage (`CountedBans.Stack.txt`; `MJKB05`) | `Majik.Core`, `Majik.Core.Api`, `Majik.Bot` | `BannedApi.props`, `BannedApi.Payment.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 | Process-wide fault sinks (`CountedBans.Diagnostics.txt`; `MJKB05`, #5023) | the four test projects, `Majik.TestSupport`, `Majik.Server.Tests` | `BannedApi.Tests.props`; `BannedApi.Diagnostics.props` for the server tests |
@@ -49,9 +50,12 @@ baselines to the classified floor.
 **Payment (CR 601.2f-h, 118).** A cost is a component of a `TotalCost`; the player's choice of mana abilities
 and units is a `PaymentPlan`; `Payment.Execute` validates the plan and pays. Banned elsewhere: `Player`'s pool
 spends, `ManaPool.Remove`, `Pay` on a cost object (through an interface or its own class), `PayAtCast` and
-`new ManaPaymentResolver`. The baseline holds what is not yet moved: activated abilities, the costs of mana
-abilities, attack taxes, resolution-time payments and a few affordability probes. A cast also says how it is
-paid (`CastPaymentGuardTests`): one with no `CastPayment` charges no mana.
+`new ManaPaymentResolver`. Nothing is baselined (#4600): the ways through are the funnels. A cast also says how
+it is paid (`CastPaymentGuardTests`): one with no `CastPayment` charges no mana.
+
+**The stack (CR 601.2i, 602.2b).** A spell or ability gets onto the stack as the last stage of its proposal.
+`Stack.Push` is open to `BecomeCast`, `BecomeActivated`, the trigger drain (CR 603.3) and `SpellCopier`
+(CR 707.10), and to nothing else: no use is baselined (#4608).
 
 **Card factories.** The engine does not name a card. It builds one by name (`NamedCardFactory`, and for a spell's
 definition `NamedSpellDefinitions`: a factory opts in with `Create(CardBuildContext)` or `Definition(SpellBindContext)`),

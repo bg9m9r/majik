@@ -112,3 +112,7 @@ Player.SpendUnits(IReadOnlyList<ManaUnit>, ICard?)	Payments/Payment.cs	Payment.E
 new ManaPaymentResolver	Payments/PaymentContext.cs	PaymentContext.Search: Payment's own source search
 ManaPool.Remove(IEnumerable<ManaUnit>)	Players/Player.cs	the only writer of a pool: the spends Payment calls
 Player.PayManaUnderSpendContext(ManaCost, ManaSpendContext)	Players/Player.cs	PayMana is PayManaUnderSpendContext with no context; both are banned elsewhere
+Stack.Push(IStackObject)	Game/Casting/BecomeCast.cs	CR 601.2i: the last stage of a cast
+Stack.Push(IStackObject)	Game/Activating/BecomeActivated.cs	CR 602.2b, 601.2i: the last stage of an activation or loyalty ability
+Stack.Push(IStackObject)	Abilities/TriggerManager.cs	CR 603.3: the trigger drain; a triggered ability is not proposed
+Stack.Push(IStackObject)	Services/SpellCopier.cs	CR 707.10: a copy of a spell is created on the stack, not cast

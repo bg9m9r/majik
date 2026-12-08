@@ -124,7 +124,7 @@ public sealed class HexproofWhileYouHaventCastSpellEffect : StaticAbilityEffect
     }
 
     // CR 601 — the player who cast the spell is its controller. Prefer the
-    // concrete spell's Controller (set at cast time by SpellCaster /
+    // concrete spell's Controller (set at cast time by CastPipeline /
     // SpellCastFlow — CR 601.2a, authoritative even before the spell card's
     // own Controller is stamped), falling back to the spell card's Controller.
     // If that's this creature's controller, the condition lapses for the rest

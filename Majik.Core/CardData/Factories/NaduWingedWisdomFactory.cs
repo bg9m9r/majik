@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   that is a creature controlled by Nadu's controller (covers both the
 ///   spell + activated/triggered ability sources, since the engine
 ///   publishes <see cref="TargetsChosenEvent"/> from both
-///   <see cref="Majik.Core.Services.SpellCaster"/> and
+///   <c>CastPipeline</c> and
 ///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>).
 /// - Per-turn cap: the trigger only fires for the first two events each
 ///   turn (CR 603.2 / 603.3 — "this ability triggers only twice each
@@ -131,7 +131,7 @@ public static class NaduWingedWisdomFactory
         // creature controlled by Nadu's controller AND we haven't yet
         // surfaced two triggers this turn.
         //
-        // The event is published by both SpellCaster and ActivationPipeline,
+        // The event is published by both CastPipeline and ActivationPipeline,
         // so "spell or ability" is covered automatically (mirrors
         // Phantasmal Image's spell-or-ability self-sac trigger).
         // ----------------------------------------------------------------

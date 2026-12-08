@@ -22,7 +22,6 @@ public sealed class TriggerTargetLegalityGuardTests
         ["Abilities/TriggerManager.cs"] = (2, "triggers: the async drain (checked below) and the sync drain, which the live path suppresses (PriorityManager.SuppressInternalTriggerDrain)"),
         ["Game/Activating/BecomeActivated.cs"] = (1, "an activated or loyalty ability (CR 601.2i)"),
         ["Game/Casting/BecomeCast.cs"] = (1, "a spell (CR 601.2i)"),
-        ["Services/SpellCaster.cs"] = (1, "a spell"),
         ["Services/SpellCopier.cs"] = (2, "a copy of a spell (CR 707.10)"),
     };
 

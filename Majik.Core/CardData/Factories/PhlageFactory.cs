@@ -59,7 +59,7 @@ public static class PhlageFactory
     /// CR 702.138 — Phlage's printed Escape alt-cost ({2}{R}{W}, exile
     /// three OTHER graveyard cards). The cast pipeline picks this up
     /// from <see cref="EscapeAltCostProbe"/> / direct
-    /// <c>SpellCaster</c> calls; ETB resolution is unchanged.
+    /// <c>CastPipeline</c> calls; ETB resolution is unchanged.
     /// </summary>
     public static EscapeAlternativeCost BuildAlternativeCost() =>
         new(ValueObjects.ManaCost.Parse(EscapeManaCost), EscapeExileCount);

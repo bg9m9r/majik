@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   posture as <see cref="AbruptDecayFactory"/>; the JSON schema cannot
 ///   carry keywords, so the marker is stamped in <see cref="Create"/>).
 ///   CR 701.5b — an uncounterable spell can't be countered. The marker is
-///   structural / observable; enforcement at the StackResolver / SpellCaster
+///   structural / observable; enforcement at the StackResolver / CastPipeline
 ///   layer is deferred (same posture as Abrupt Decay / Veil of Summer).
 /// - <b>4 damage to target white or blue creature</b> —
 ///   <see cref="BuildSpellDefinition"/> builds a <see cref="SpellDefinition"/>
@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Can't-be-countered enforcement</b>: the keyword marker is attached but
-///   counter effects do not yet consult it at the StackResolver / SpellCaster
+///   counter effects do not yet consult it at the StackResolver / CastPipeline
 ///   layer (same deferral as <see cref="AbruptDecayFactory"/>).
 /// - <b>Target colour filtering</b>: v1 <c>ActionValidator</c> does not pre-
 ///   filter the agent's target list by colour; the resolve-time guard catches

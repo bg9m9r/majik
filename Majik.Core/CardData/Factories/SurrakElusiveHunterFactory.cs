@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a spell or ability an opponent controls, draw a card." Wired via
 ///   <see cref="TargetsChosenEvent"/>, the engine's existing "becomes the
 ///   target" seam (published by both
-///   <see cref="Majik.Core.Services.SpellCaster"/> and
+///   <c>CastPipeline</c> and
 ///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "a spell or
 ///   ability" is covered uniformly — same attachment point as
 ///   <see cref="PawpatchRecruitFactory"/> / <see cref="NaduWingedWisdomFactory"/>).

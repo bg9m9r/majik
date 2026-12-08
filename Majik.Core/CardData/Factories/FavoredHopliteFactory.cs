@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   controller (CR 109.5).
 /// - <b>"Targets Favored Hoplite"</b>: at least one element of
 ///   <see cref="Majik.Core.Spells.ISpell.Targets"/> resolves to Hoplite.
-///   The target list is populated by <see cref="SpellCaster"/> /
+///   The target list is populated by <c>CastPipeline</c> /
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> at cast time (601.2c),
 ///   and SpellCastEvent fires after target selection — so the targets
 ///   list is fully populated when the trigger evaluates.

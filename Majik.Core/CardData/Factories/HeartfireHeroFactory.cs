@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   controls. "you control" is read off
 ///   <see cref="Majik.Core.Stack.IStackObject.Controller"/> on the event's
 ///   stack object; <see cref="TargetsChosenEvent"/> is published by both
-///   <see cref="Majik.Core.Services.SpellCaster"/> and
+///   <c>CastPipeline</c> and
 ///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "spell or
 ///   ability" is covered automatically (same attachment point as
 ///   <see cref="EmberheartChallengerFactory"/>). The once-per-turn cap is a
@@ -158,7 +158,7 @@ public static class HeartfireHeroFactory
 
             // "you control" — the spell or ability must be controlled by the
             // hero's controller (CR 109.5 / 603.6c). TargetsChosenEvent is
-            // published by both SpellCaster and ActivationPipeline, so this
+            // published by both CastPipeline and ActivationPipeline, so this
             // covers "a spell or ability you control" uniformly.
             if (!ReferenceEquals(e.StackObject.Controller, card.Controller)) return false;
 

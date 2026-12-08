@@ -85,7 +85,7 @@ public static class UroTitanFactory
     /// CR 702.138 — Uro's printed Escape alt-cost ({G}{G}{U}{U}, exile
     /// five OTHER graveyard cards). The cast pipeline picks this up
     /// from <see cref="Players.Agents.EscapeAltCostProbe"/> / direct
-    /// <c>SpellCaster</c> calls; the ETB sacrifice trigger reads the
+    /// <c>CastPipeline</c> calls; the ETB sacrifice trigger reads the
     /// resulting <see cref="Card.WasCastForEscape"/> stamp to skip
     /// the sacrifice when Uro escaped.
     /// </summary>

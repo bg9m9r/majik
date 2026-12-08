@@ -101,6 +101,35 @@ public class InvariantDetectionTests
         Kinds(new CombatStateInvariant(), Game(StepStateType.DeclareBlockers)).Should().BeEmpty();
     }
 
+    /// <summary>#4608 — the combat record names objects and players by
+    /// reference: each must be one this game has, or had.</summary>
+    [Fact]
+    public void Combat_AReferenceThatDoesNotResolve_IsFound()
+    {
+        var attacker = Put(ZoneType.Battlefield);
+        var neverInTheGame = new Creature("Ghost", "{1}{G}", 2, 2);
+        var combat = LiveAttack.Begin(_facade.Alice);
+        combat.PutAttacking(attacker, new AttackTarget(Guid.NewGuid(), new ObjectRef(Guid.NewGuid(), 1)));
+        combat.PutBlocking(neverInTheGame, attacker);
+        combat.PutAttacking(neverInTheGame, AttackTarget.Player(_facade.Bob));
+
+        Kinds(new CombatStateInvariant(), Game(StepStateType.DeclareBlockers)).Should().BeEquivalentTo(
+            "unresolved-defending-player", "unresolved-attacked-permanent",
+            "unresolved-attacker", "unresolved-blocker");
+    }
+
+    /// <summary>CR 400.7, 506.4 — a creature that has left is still named by
+    /// the record, and its last known information answers for it.</summary>
+    [Fact]
+    public void Combat_AnAttackerThatHasDied_StillResolves()
+    {
+        var attacker = Put(ZoneType.Battlefield);
+        LiveAttack.Declare(_facade.Alice, _facade.Bob, attacker);
+        _facade.Alice.Game!.Services.Zones.MoveCard(attacker, ZoneType.Battlefield, ZoneType.Graveyard);
+
+        Kinds(new CombatStateInvariant(), Game(StepStateType.DeclareBlockers)).Should().BeEmpty();
+    }
+
     [Fact]
     public void ManaPools_ManaLeftAfterAStep_IsFound_UnlessItDoesNotEmpty()
     {
@@ -120,6 +149,15 @@ public class InvariantDetectionTests
 
         _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), source: default, Majik.Core.Mana.ManaDuration.Step);
         Kinds(new ManaUnitSourceInvariant(), Game()).Should().Equal("mana-without-source");
+    }
+
+    [Fact]
+    public void ManaPools_AUnitWithNoDuration_IsFound()
+    {
+        var source = Put(ZoneType.Battlefield);
+        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), source.Ref, (Majik.Core.Mana.ManaDuration)99);
+
+        Kinds(new ManaUnitSourceInvariant(), Game()).Should().Equal("mana-without-duration");
     }
 
     [Fact]
@@ -194,6 +232,49 @@ public class InvariantDetectionTests
         card.Tap();
 
         Kinds(new ReversedProposalInvariant(), game).Should().Equal("refused activation left a change");
+    }
+
+    [Fact]
+    public void AReversedCast_ThatLeftAChange_IsFound()
+    {
+        var card = Put(ZoneType.Hand);
+        var land = Put(ZoneType.Battlefield, "Mana Source");
+        var game = Game();
+        game.CompletedAction = Taken(new PriorityAction.CastSpell(card, Array.Empty<object>()),
+            card, StepStateType.PreCombatMain, game.Fingerprint(game.Stack));
+        Kinds(new ReversedProposalInvariant(), game).Should().BeEmpty();
+
+        land.Tap();
+
+        Kinds(new ReversedProposalInvariant(), game).Should().Equal("refused cast left a change");
+    }
+
+    [Fact]
+    public void AReversedDeclaration_ThatLeftAChange_IsFound()
+    {
+        var attacker = Put(ZoneType.Battlefield);
+        var game = Game(StepStateType.DeclareAttackers);
+        var before = game.Fingerprint(game.Stack);
+        attacker.Tap();
+        game.ReversedDeclarations.Add((_facade.Alice, before, game.Fingerprint(game.Stack)));
+
+        Kinds(new ReversedDeclarationInvariant(), game).Should().Equal("reversed declaration left a change");
+    }
+
+    /// <summary>#4608 — the four invariants of structural step 7 (plan,
+    /// section 4) are in the set every gate and soak game is checked
+    /// against.</summary>
+    [Fact]
+    public void TheStep7Invariants_RunInEveryGame()
+    {
+        InvariantCatalog.ForOneGame().Select(i => i.GetType()).Should().Contain(new[]
+        {
+            typeof(OfferedIsExecutableInvariant),
+            typeof(ManaUnitSourceInvariant),
+            typeof(ReversedProposalInvariant),
+            typeof(ReversedDeclarationInvariant),
+            typeof(CombatStateInvariant),
+        });
     }
 
     private sealed class Throws : IInvariant

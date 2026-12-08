@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>FromZone stamping for every cast path</b>: same gap that the
 ///   Drannith Magistrate factory documents — the production
-///   <see cref="Majik.Core.Services.SpellCaster"/> /
+///   <c>CastPipeline</c> /
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> pipeline does not yet
 ///   stamp <see cref="Majik.Core.Rules.CastSpellAction.FromZone"/> for
 ///   every cast path. When the caller doesn't stamp,
