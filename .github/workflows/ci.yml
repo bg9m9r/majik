@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Kept so a merge queue can be turned on for `main` (#4834): the required
+  # check (build-test) must report on merge_group or a queue never moves, so
+  # do not remove this trigger or filter it by path.
   merge_group:
 
 # One run per pull request (or ref): a new push to a pull request cancels its
