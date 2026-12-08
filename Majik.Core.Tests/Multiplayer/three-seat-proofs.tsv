@@ -119,7 +119,7 @@ Flame Rift	1	each player	ThreeSeatEachPlayerTests.ASpell_DamagesEachPlayer	Flame
 Floodpits Drowner	3	an opponent	-	When this creature enters, tap target creature an opponent controls and put a stun counter on it.
 Forbidden Orchard	2	target opponent	ThreeSeatOpponentTests.ForbiddenOrchard_TheTargetedOpponentGetsTheSpirit	Whenever you tap this land for mana, target opponent creates a 1/1 colorless Spirit creature token.
 Frost Lynx	1	an opponent	-	When this creature enters, tap target creature an opponent controls. That creature doesn't untap during its controller's next untap step.
-Geier Reach Sanitarium	2	each player	ThreeSeatEachPlayerTests.ALand_EachPlayerDraws	{2}, {T}: Each player draws a card, then discards a card.
+Geier Reach Sanitarium	2	each player	ThreeSeatEachPlayerTests.GeierReachSanitarium_EachPlayerDrawsThenDiscardsACardOfTheirChoice	{2}, {T}: Each player draws a card, then discards a card.
 Geralf's Messenger	2	target opponent	ThreeSeatTargetOpponentTests.WhenItEnters_TheTargetedOpponentLosesLife	When this creature enters, target opponent loses 2 life.
 Gibbering Descent	1	each player	ThreeSeatEachPlayerTests.GibberingDescent_AtEachPlayersUpkeep_ThatPlayerLosesOneAndDiscards	At the beginning of each player's upkeep, that player loses 1 life and discards a card.
 Gifts Ungiven	1	target opponent	ThreeSeatTargetOpponentTests.GiftsUngiven_TheTargetedOpponentChoosesTheTwo	Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest into your hand. Then shuffle.
@@ -185,7 +185,7 @@ Massacre Wurm	1	an opponent	-	When this creature enters, creatures your opponent
 Massacre Wurm	2	an opponent	-	Whenever a creature an opponent controls dies, that player loses 2 life.
 Merfolk Trickster	2	an opponent	-	When this creature enters, tap target creature an opponent controls. It loses all abilities until end of turn.
 Meteor Golem	1	an opponent	-	When this creature enters, destroy target nonland permanent an opponent controls.
-Mikokoro, Center of the Sea	2	each player	ThreeSeatEachPlayerTests.ALand_EachPlayerDraws	{2}, {T}: Each player draws a card.
+Mikokoro, Center of the Sea	2	each player	ThreeSeatEachPlayerTests.Mikokoro_EachPlayerDraws	{2}, {T}: Each player draws a card.
 Mind Sculpt	1	target opponent	ThreeSeatTargetOpponentTests.MindSculpt_TheTargetedOpponentMillsSeven	Target opponent mills seven cards.
 Mindcrank	1	an opponent	-	Whenever an opponent loses life, that player mills that many cards.
 Narset, Parter of Veils	1	each opponent	-	Each opponent can't draw more than one card each turn.

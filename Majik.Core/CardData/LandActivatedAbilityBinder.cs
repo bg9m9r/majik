@@ -1870,8 +1870,8 @@ public static class LandActivatedAbilityBinder
     // illegal at resolution the whole ability does nothing; otherwise the
     // destroy and then each clause of the DestroyRider, in printed order.
     //
-    // Field of Ruin's mandatory "Each player searches …" walks the live roster
-    // (ctx.Game.AllPlayers; the facade's player order is turn order, CR 101.4).
+    // Field of Ruin's mandatory "Each player searches …" asks the players in
+    // APNAP order (CR 101.4). Their lands still enter one at a time (#4775).
     // Tectonic Edge's CR 602.5b gate binds through canActivateCheckCtx.
     // ----------------------------------------------------------------------
     private static void BindDestroyTargetLand(
@@ -1909,10 +1909,10 @@ public static class LandActivatedAbilityBinder
                 if (rider.ActivatorSearches)
                     await LandSearchRider.BasicLandCard.SearchAsync(ctx, you, land.Name).ConfigureAwait(false);
 
-                if (rider.EachPlayerSearches && ctx.Game?.AllPlayers is { } roster)
+                if (rider.EachPlayerSearches)
                 {
                     var mandatory = LandSearchRider.BasicLandCard with { Optional = false };
-                    foreach (var pl in roster)
+                    foreach (var pl in EachPlayer.Of(ctx))
                         await mandatory.SearchAsync(ctx, pl, land.Name).ConfigureAwait(false);
                 }
 

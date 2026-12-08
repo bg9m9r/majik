@@ -1,8 +1,6 @@
 using FluentAssertions;
-using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
-using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -80,31 +78,6 @@ public class ThreeSeatEachPlayerNotYetTests
         {
             foreach (var player in Everyone) player.Zones.Hand.Count.Should().Be(1, $"{player.Name} is a player too");
         });
-    }
-
-    // ── A discard the player does not choose (#4970) ────────────────────
-
-    /// <summary>The line is proved (every player draws and discards); what
-    /// is missing is the choice: each player chooses their own discard
-    /// (CR 701.9), the active player first (CR 101.4, #4780).</summary>
-    [Fact]
-    public async Task GeierReachSanitarium_EachPlayerChoosesTheirDiscard()
-    {
-        var asked = new List<string>();
-        foreach (var player in Everyone)
-        {
-            GiveLibrary(player, 1);
-            _game.Place(player, "Forest", ZoneType.Hand);
-            _game.Script(player).QueueFromHand(hand => { asked.Add(player.Name); return hand[0]; });
-        }
-        var sanitarium = _game.Place(Alice, "Geier Reach Sanitarium");
-        _game.AddMana(Alice, "2");
-
-        (await _game.ActivateAsync(Alice, sanitarium.Abilities.OfType<IActivatedAbility>().Single(a => a is not IManaAbility)))
-            .Should().BeTrue();
-        await _game.ResolveAsync();
-
-        ExpectedFailure.Because(4970, () => asked.Should().BeEquivalentTo(["Alice", "Bob", "Carol"]));
     }
 
     // ── Cards the engine refuses for another reason ─────────────────────
