@@ -30,6 +30,10 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// with a <see cref="ChaosAgent"/> seat. Both are report-only: violations are
 /// listed against <see cref="InvariantAllowList"/> and nothing about them, nor
 /// any fault of a chaos game, fails the gate yet.</para>
+///
+/// <para>#4587: a fixed part of the games is shadowed by the layer engine
+/// (<see cref="IsShadowed"/>), because the shadow about doubles a game's time;
+/// the invariant soak shadows every game.</para>
 /// </summary>
 [Trait("Category", "FullGameGate")]
 [Collection(HandlerHookCollection.Name)]
@@ -38,6 +42,21 @@ public class FullGameGateTests
     private const int MaxTurns = 30;
     private static readonly int[] Seeds = { 0, 1 };
     private static readonly TimeSpan GameTimeout = TimeSpan.FromSeconds(20);
+
+    /// <summary>Every Nth bot game is shadowed. Odd, so both seeds are taken.</summary>
+    private const int ShadowEvery = 11;
+
+    private static readonly Lazy<IReadOnlySet<GateGame>> ShadowedBotGames = new(
+        () => AllGames().Where((_, i) => i % ShadowEvery == 0).ToHashSet());
+
+    /// <summary>Whether the gate shadows this game: every chaos game, and every
+    /// <see cref="ShadowEvery"/>th of <see cref="AllGames"/>.</summary>
+    public static bool IsShadowed(GateGame game) => game.Chaos.Length > 0 || ShadowedBotGames.Value.Contains(game);
+
+    /// <summary>One game as the gate plays it, shadowed or not by <see cref="IsShadowed"/>.</summary>
+    internal static Task<GateGameResult> PlayAsync(GateGame game, Func<LayerShadow>? shadow = null) =>
+        FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout,
+            shadow: IsShadowed(game) ? shadow ?? (static () => new LayerShadow()) : null);
 
     private sealed record Known(string Reason, int Issue);
 
@@ -96,16 +115,17 @@ public class FullGameGateTests
         {
             await Parallel.ForEachAsync(ChaosGames(),
                 new ParallelOptions { MaxDegreeOfParallelism = Shards },
-                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout)));
+                async (game, _) => results.Add(await PlayAsync(game)));
         }
         return (results.ToList(), wall.Elapsed);
     }
 
-    /// <summary>#4587 — what the shadow cost: its time in each game.</summary>
-    private void ReportShadow(IReadOnlyCollection<GateGameResult> results)
+    /// <summary>#4587 — what the shadow cost: its time in each shadowed game.</summary>
+    private void ReportShadow(IReadOnlyCollection<GateGameResult> all)
     {
+        var results = all.Where(r => r.Shadow is not null).ToList();
         var spent = results.Select(r => r.Shadow!.Spent.TotalMilliseconds).Order().ToList();
-        _out.WriteLine($"GATE layer shadow comparisons={results.Sum(r => r.Shadow!.Comparisons)} " +
+        _out.WriteLine($"GATE layer shadow games={results.Count} of {all.Count} comparisons={results.Sum(r => r.Shadow!.Comparisons)} " +
                        $"per game p50={spent[spent.Count / 2]:F0}ms mean={spent.Average():F0}ms max={spent[^1]:F0}ms " +
                        $"({spent.Sum() / results.Sum(r => r.Elapsed.TotalMilliseconds):P0} of game time)");
     }
@@ -142,7 +162,7 @@ public class FullGameGateTests
         {
             await Parallel.ForEachAsync(games,
                 new ParallelOptions { MaxDegreeOfParallelism = Shards },
-                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout)));
+                async (game, _) => results.Add(await PlayAsync(game)));
         }
         wall.Stop();
 
@@ -224,11 +244,11 @@ public class FullGameGateTests
             // #4587 — a baseline row the gate is named for that no game reaches.
             .Concat(LayerShadowBaseline.Rows
                 .Where(r => r.SeenBy == LayerShadowBaseline.Gate
-                            && !allGames.Any(g => g.Shadow!.Found.ContainsKey((r.EffectClass, r.Characteristic))))
+                            && !allGames.Any(g => g.Shadow?.Found.ContainsKey((r.EffectClass, r.Characteristic)) == true))
                 .Select(r => new GoneEntry("layer shadow", $"{r.EffectClass}|{r.Characteristic}", int.Parse(r.Issue[1..]))));
         var verdict = GateAllowListPolicy.Judge(
             unlisted.Select(u => $"signature {u}").Concat(newNoChange.Select(n => $"nochange {n}"))
-                // #4587 — unlisted differences between the two layer systems, chaos games included.
+                // #4587 — unlisted differences between the two layer systems in the shadowed games.
                 .Concat(FullGameGateRunner.LayerShadowProblems(allGames)),
             gone, mode, GitHubIssueState.IsOpen);
         _out.WriteLine($"GATE allow-list mode={mode} failures={verdict.Failures.Count} warnings={verdict.Warnings.Count}");

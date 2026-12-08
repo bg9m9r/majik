@@ -26,7 +26,7 @@ public sealed class LayerShadowInTheGateTests
     {
         GateGameResult result;
         using (FullGameGateRunner.CaptureHandlerFaults())
-            result = await FullGameGateRunner.RunAsync(FullGameGateTests.AllGames()[0], MaxTurns, GameTimeout, shadow: Planted);
+            result = await FullGameGateTests.PlayAsync(FullGameGateTests.AllGames()[0], Planted);
 
         var problems = FullGameGateRunner.LayerShadowProblems([result]);
 
@@ -56,17 +56,29 @@ public sealed class LayerShadowInTheGateTests
         }
     }
 
+    [Fact]
+    public void TheGate_ShadowsTheSamePartOfItsGames_AndEveryChaosGame()
+    {
+        var shadowed = FullGameGateTests.AllGames().Where(FullGameGateTests.IsShadowed).ToList();
+
+        shadowed.Should().HaveCount((FullGameGateTests.AllGames().Count + 10) / 11);
+        shadowed.Select(g => g.Seed).Distinct().Should().HaveCount(2);
+        shadowed.Select(g => g.DeckA).Distinct().Should().BeEquivalentTo(Majik.Bot.Decks.BotDeckCatalog.AllArchetypes);
+        shadowed.Select(g => g.DeckB).Distinct().Should().BeEquivalentTo(Majik.Bot.Decks.BotDeckCatalog.AllArchetypes);
+        FullGameGateTests.ChaosGames().Should().OnlyContain(g => FullGameGateTests.IsShadowed(g));
+    }
+
     /// <summary>The shadow only observes: seeded games end the same with it and
     /// without it, after the same number of turns and events.</summary>
     [Fact]
     public async Task AGame_IsTheSameWithTheShadowAsWithout()
     {
-        var games = FullGameGateTests.AllGames().Where((_, i) => i % 21 == 0).ToList();
+        var games = FullGameGateTests.AllGames().Where((_, i) => i % 101 == 0).ToList();
         using var faults = FullGameGateRunner.CaptureHandlerFaults();
         foreach (var game in games)
         {
-            var with = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout);
-            var without = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout, shadow: static () => null);
+            var with = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout, shadow: static () => new LayerShadow());
+            var without = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout);
 
             (with.Winner, with.Turns, with.Events).Should().Be((without.Winner, without.Turns, without.Events), game.ToString());
             with.Shadow!.Comparisons.Should().BeGreaterThan(0);

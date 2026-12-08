@@ -73,7 +73,8 @@ public class InvariantSoakTests
         using (FullGameGateRunner.CaptureHandlerFaults())
         {
             await Parallel.ForEachAsync(games, new ParallelOptions { MaxDegreeOfParallelism = shards },
-                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout, shadow: shadow)));
+                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout,
+                    shadow: shadow ?? (static () => new Majik.TestSupport.LayerShadow()))));
         }
 
         var report = new StringBuilder();

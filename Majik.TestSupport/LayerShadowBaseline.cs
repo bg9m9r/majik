@@ -12,7 +12,7 @@ public static class LayerShadowBaseline
 {
     public const string Table = "Majik.TestSupport/layer-shadow-differences.tsv";
 
-    /// <summary><see cref="Row.SeenBy"/> of a row the full-game gate's bot games reach.</summary>
+    /// <summary><see cref="Row.SeenBy"/> of a row the full-game gate's shadowed games reach.</summary>
     public const string Gate = "gate";
 
     /// <summary><see cref="Row.SeenBy"/> of a row only the invariant soak's chaos games reach.</summary>

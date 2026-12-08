@@ -185,8 +185,8 @@ public sealed class LayerEngineTimingTests
         {
             foreach (var game in games)
             {
-                var without = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout, shadow: static () => null);
-                var with = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout);
+                var without = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout);
+                var with = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout, shadow: static () => new Majik.TestSupport.LayerShadow());
                 runs.Add((without, with));
                 if ((without.Winner, without.Turns, without.Events) != (with.Winner, with.Turns, with.Events))
                     changed.Add($"{game}: {without.Winner}/{without.Turns}/{without.Events} without, {with.Winner}/{with.Turns}/{with.Events} with");

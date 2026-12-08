@@ -69,7 +69,8 @@ kind_of() {
         Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv) echo maytriggers ;;
         */BannedApiFunnels.tsv | Majik.Core.Tests/Abilities/source-zone-checks.tsv | \
             Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt | \
-            Majik.TestSupport/ratchet-growth.tsv) echo rows ;;
+            Majik.TestSupport/ratchet-growth.tsv | \
+            Majik.TestSupport/layer-shadow-differences.tsv) echo rows ;;
         *) echo source ;;
     esac
 }

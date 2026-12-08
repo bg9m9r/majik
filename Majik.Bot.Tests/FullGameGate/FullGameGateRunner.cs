@@ -159,8 +159,10 @@ public static class FullGameGateRunner
             .ToList();
     }
 
-    /// <param name="shadow">The game's shadow of the layer engine; every gate
-    /// and soak game has one. <c>() =&gt; null</c> plays without, to compare.</param>
+    /// <param name="shadow">The game's shadow of the layer engine; omitted, it
+    /// has none, because the shadow about doubles a game's time: only a caller
+    /// that judges what it found asks for one (the gate for the games
+    /// <see cref="FullGameGateTests.IsShadowed"/> names, the invariant soak for all).</param>
     public static async Task<GateGameResult> RunAsync(GateGame game, int maxTurns, TimeSpan timeout,
         Action<GameFacade>? configure = null, Func<LayerShadow?>? shadow = null)
     {
@@ -174,7 +176,7 @@ public static class FullGameGateRunner
         long eventCount = 0;
         NoChangeDetector? noChange = null;
         InvariantMonitor? invariants = null;
-        var layerShadow = shadow is null ? new LayerShadow() : shadow();
+        var layerShadow = shadow?.Invoke();
         try
         {
             using var ids = DeterministicIdScope.Push(new DeterministicIdSource(game.Seed));
