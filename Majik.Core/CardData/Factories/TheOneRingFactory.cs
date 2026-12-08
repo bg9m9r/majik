@@ -167,7 +167,7 @@ public static class TheOneRingFactory
             "The One Ring: lose 1 life per burden counter",
             rc =>
             {
-                var controller = ring.Controller ?? owner;
+                var controller = rc.You(ring); // CR 603.3a (#4225)
                 var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
                 if (burdens > 0)
                 {

@@ -433,7 +433,10 @@ public static class OracleSpellBinder
 
         if (owner != null)
         {
-            owner.Zones.Battlefield.RemoveCard(card);
+            // #4225 — out of the battlefield list that holds it (a permanent
+            // another player controls is in theirs), so it is in one zone.
+            if (card is Card { HeldBy: { Type: ZoneType.Battlefield } held }) held.RemoveCard(card);
+            else owner.Zones.Battlefield.RemoveCard(card);
             owner.Zones.Graveyard.AddCard(card);
         }
         card.SetZone(ZoneType.Graveyard);

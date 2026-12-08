@@ -184,17 +184,11 @@ public static class KatakiWarsWageFactory
         // sacrificed. The legacy / shape-only sync path keeps "pay if able".
         var taxEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
             "Kataki: at upkeep, sacrifice this artifact unless you pay {1}",
-            bearerController,
+            bearer,
             ManaCost.Parse(UpkeepTax),
-            consequence: () =>
-            {
-                // Sacrifice — Battlefield -> Graveyard (CR 701.16). Raw zone
-                // move, same shape as StasisFactory's upkeep tail.
-                var payer = bearer.Controller ?? bearerController;
-                payer.Zones.Battlefield.RemoveCard(bearer);
-                payer.Zones.Graveyard.AddCard(bearer);
-                bearer.SetZone(ZoneType.Graveyard);
-            },
+            // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
+            // the artifact, only if they still control it, through the zone service.
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(bearer, you, ResolvingGame.EventBus(rc, null)),
             promptText: "Pay {1} to keep this artifact?",
             guard: () => bearer.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

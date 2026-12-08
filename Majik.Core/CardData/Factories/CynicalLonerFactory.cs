@@ -149,7 +149,8 @@ public static class CynicalLonerFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may search library for a card → graveyard, then shuffle",
-            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
+            // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+            ctx => ResolveSurvivalAsync(card, ctx.You(card), ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -187,7 +188,9 @@ public static class CynicalLonerFactory
         // has left (CR 608.2h), so a source that has left still resolves.
         if (card.Zone == ZoneType.Battlefield && !card.IsTapped) return;
 
-        var controller = card.Controller ?? owner;
+        // CR 603.3a (#4225): `owner` here is the player the trigger passes,
+        // the resolving ability's controller (ctx.You(card)).
+        var controller = owner;
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
 
         var agent = ctx.AgentFor(controller);
