@@ -61,7 +61,7 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
   python scripts/merge-rows.py --install
   ```
 
-  A merge or rebase then resolves the tables listed in `.gitattributes` by itself: a row changed on one side is taken, and in a count table the lower count wins when both sides lowered the same row. Without the driver, after a merge stopped on conflicts, `python scripts/merge-rows.py --resolve` does the same for every conflicted table and stages it. GitHub does not run merge drivers, so a pull request can still show "conflicts" for neighbouring rows: merge `main` locally and push.
+  A merge or rebase then resolves the tables listed in `.gitattributes` by itself: a row changed on one side is taken, and in a count table the lower count wins when both sides lowered the same row. Without the driver, after a merge stopped on conflicts, `python scripts/merge-rows.py --resolve` does the same for every conflicted table and stages it. GitHub does not run merge drivers, so after each push to `main` a workflow (`.github/workflows/merge-rows.yml`, #4897) merges `main` into every open pull request whose only conflicts are in these tables and pushes the result: pull before you push again. It leaves alone a pull request with any other conflict, one where both sides changed a row that no count rule settles, and one from a fork; merge `main` locally for those.
 - **When both sides changed the same row** (or the table's test fails after a merge), regenerate the table from the merged tree with its one command:
 
 | Table | Regenerate |
