@@ -124,9 +124,13 @@ public sealed class RemoteAgent : IPlayerAgent
         Player? Defender,
         Majik.Core.Combat.AttackRestrictionRegistry? Restrictions);
 
-    // Why a ChooseMana answer cannot pay, for the open mana prompt (an activated
-    // ability's, #3708); null when the engine checks the payment itself.
-    private Func<ManaPayment, Majik.Core.Costs.ManaPaymentProblem?>? _pendingManaRefusal;
+    // The open payment prompt's request: it checks a ChooseMana answer (one
+    // that cannot pay is refused and the prompt stays open, #3708) and makes
+    // the plan an answer naming only sources stands for.
+    private Majik.Core.Payments.PaymentRequest? _pendingPayment;
+    // The units of mana the open payment prompt lists, by the key a plan
+    // names them with (ManaUnitDto.Key).
+    private Dictionary<string, Majik.Core.Mana.ManaUnit> _pendingUnits = new();
     // CR 107.4f — the Phyrexian pips of the open mana prompt's cost, which a
     // ChooseManaCommand names by index to pay with life.
     private IReadOnlyList<Majik.Core.ValueObjects.ManaColor> _pendingPhyrexianPips = Array.Empty<Majik.Core.ValueObjects.ManaColor>();
@@ -399,24 +403,39 @@ public sealed class RemoteAgent : IPlayerAgent
                 break;
             case ChooseManaCommand mp:
             {
-                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList())
+                var request = _pendingPayment;
+                Majik.Core.Payments.PaymentAnswer answer;
+                Majik.Core.Costs.ManaPaymentProblem? problem;
+                if (mp.Plan is { } planDto && request is not null)
                 {
+                    // CR 601.2g-h — the player's own plan: checked whole, as
+                    // the payment will check it.
+                    answer = Majik.Core.Payments.PaymentAnswer.Of(ToPlan(planDto, request));
+                    problem = request.Check(answer);
+                }
+                else
+                {
+                    var sources = mp.SourceInstanceIds.Select(ResolveCard).ToList();
                     // #3885 — CR 601.2b: pips not named are paid with mana;
                     // the engine never spends a person's life unasked.
-                    PhyrexianLife = PhyrexianLifeColors(mp.PhyrexianLifePips)
-                        ?? (_pendingPhyrexianPips.Count > 0 ? Array.Empty<Majik.Core.ValueObjects.ManaColor>() : null),
-                };
+                    var life = PhyrexianLifeColors(mp.PhyrexianLifePips)
+                        ?? (_pendingPhyrexianPips.Count > 0 ? Array.Empty<Majik.Core.ValueObjects.ManaColor>() : null);
+                    problem = request?.CheckSources(sources, life);
+                    answer = request is null || (sources.Count == 0 && life is null)
+                        ? Majik.Core.Payments.PaymentAnswer.Proposed
+                        : request.AnswerFrom(sources, life);
+                }
                 // CR 601.2g — an answer that cannot pay is refused with the
                 // reason and the mana prompt stays open (nothing is tapped).
-                if (_pendingManaRefusal?.Invoke(answer) is { } why)
+                if (problem is { } why)
                 {
                     throw new ManaPaymentRefusedException(ToDto(why));
                 }
-                _pendingManaRefusal = null;
-                complete = Done<ManaPayment>(tcs, answer);
+                _pendingPayment = null;
+                complete = Done<Majik.Core.Payments.PaymentAnswer>(tcs, answer);
                 break;
             }
-            case CancelCastCommand when tcs is not TaskCompletionSource<ManaPayment>:
+            case CancelCastCommand when tcs is not TaskCompletionSource<Majik.Core.Payments.PaymentAnswer>:
                 // CR 601.2 / 732.1 — backing out at a mode, X or targets
                 // prompt of a cast: the agent throws CastCancelledException
                 // and the cast flow reverses the cast as it does an illegal
@@ -432,8 +451,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 // (must be a ChooseManaCommand awaiting) is enforced by
                 // _pendingKinds in Submit — a CancelCastCommand sent at
                 // any other prompt is rejected before reaching here.
-                _pendingManaRefusal = null;
-                complete = Done<ManaPayment>(tcs, ManaPayment.Cancelled);
+                _pendingPayment = null;
+                complete = Done<Majik.Core.Payments.PaymentAnswer>(tcs, Majik.Core.Payments.PaymentAnswer.Cancelled);
                 break;
             case ActivateManaAbilityCommand ama:
             {
@@ -1724,18 +1743,19 @@ public sealed class RemoteAgent : IPlayerAgent
         return ids;
     }
 
-    /// <summary>CR 601.2g-h — the mana prompt, naming what it pays for on
+    /// <summary>CR 601.2g-h — the payment prompt: what it pays for, the
+    /// engine's proposal and what a plan of the player's own can name, on
     /// <see cref="PromptDto.ManaPayment"/>.</summary>
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(cost);
-        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(request);
         if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
-        _pendingManaRefusal = subject.Refusal;
+        _pendingPayment = request;
+        var cost = request.Mana;
         // #3916 — built here, for the seat that shows the prompt; a bot never
         // builds it.
-        var options = subject.Options?.Invoke();
+        var options = request.Options;
         _pendingPhyrexianPips = cost.PhyrexianPips;
         var phyrexian = cost.PhyrexianPips.Count == 0 ? null
             : cost.PhyrexianPips.Select(c => "{" + c switch
@@ -1746,25 +1766,91 @@ public sealed class RemoteAgent : IPlayerAgent
                 Majik.Core.ValueObjects.ManaColor.Red => "R",
                 _ => "G",
             } + "/P}").ToList();
+
+        // CR 106.6, 605.3a — what a plan can name: each kind of unit, floating
+        // or made by an ability the player could activate, under a key.
+        var abilities = request.Abilities;
+        var floating = _player.ManaPool.Units;
+        _pendingUnits = new Dictionary<string, Majik.Core.Mana.ManaUnit>();
+        var keys = new Dictionary<Majik.Core.Mana.ManaUnit, string>();
+        foreach (var unit in floating.Concat(abilities.SelectMany(a => a.Makes)))
+        {
+            if (keys.ContainsKey(unit)) continue;
+            var key = "u" + keys.Count;
+            keys[unit] = key;
+            _pendingUnits[key] = unit;
+        }
+        var units = keys.Select(k => new ManaUnitDto(
+            k.Value, Majik.Core.Payments.CostSymbol.Of(k.Key.Color).ToString(),
+            k.Key.Source == default ? null : k.Key.Source.CardId,
+            floating.Count(u => u.Equals(k.Key)), k.Key.Restriction?.Description, k.Key.Rider?.Description)).ToList();
+        var abilityOptions = abilities.Select(a => new ManaAbilityOptionDto(
+            StateSnapshotter.IdFor(a.Source, _player), a.Use.Ability, a.Ability.ManaGenerated.ToBraceString(),
+            a.Makes.Select(u => keys[u]).ToList(), a.Ability.CostSacrificesOrDiscards)).ToList();
+
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
-            subject.StackEntryId, StateSnapshotter.IdFor(subject.Source, _player),
-            StateSnapshotter.DisplayName(subject.Source, _player),
-            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool.Counts), subject.AutoPayAvailable && options?.AutoPayUnavailable is null,
-            options?.Sources.Select(o => new ManaSourceOptionDto(
+            request.StackEntryId, request.Source is { } paying ? StateSnapshotter.IdFor(paying, _player) : Guid.Empty,
+            request.Source is { } source ? StateSnapshotter.DisplayName(source, _player) : request.Cost.What,
+            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool.Counts), request.AutoPayAvailable && options.AutoPayUnavailable is null,
+            options.Sources.Select(o => new ManaSourceOptionDto(
                 StateSnapshotter.IdFor(o.Source, _player), StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
-            options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
+            options.AutoPayUnavailable is { } why ? ToDto(why) : null,
             phyrexian, phyrexian is null ? null : _player.LifeTotal,
-            options?.AutoPayCosts));
+            options.AutoPayCosts,
+            request.Proposal is { } proposal ? ToDto(proposal, keys) : null,
+            units, abilityOptions));
         try
         {
-            return ChooseManaSourcesAsync(ctx, cost, ct);
+            // CR 601.2 / CR 727 — CancelCastCommand is offered alongside
+            // ChooseManaCommand at the cost-payment prompt so the remote
+            // (human) player can back out before any mana is spent.
+            return Prompt<Majik.Core.Payments.PaymentAnswer>(ct, typeof(ChooseManaCommand), typeof(CancelCastCommand));
         }
         catch
         {
             _pendingPayload = null;
             throw;
         }
+    }
+
+    /// <summary>A plan as the wire carries it: each unit by its key on this
+    /// prompt, each Phyrexian pip paid with life by its index.</summary>
+    private PaymentPlanDto ToDto(Majik.Core.Payments.PaymentPlan plan, Dictionary<Majik.Core.Mana.ManaUnit, string> keys)
+    {
+        var pips = _pendingPhyrexianPips.ToList();
+        var life = new List<int>();
+        foreach (var color in plan.LifePips)
+        {
+            var index = Enumerable.Range(0, pips.Count).FirstOrDefault(i => pips[i] == color && !life.Contains(i), -1);
+            if (index >= 0) life.Add(index);
+        }
+        return new PaymentPlanDto(
+            plan.Activations.Select(a => new ManaAbilityUseDto(a.Source.CardId, a.Ability)).ToList(),
+            plan.Assignments.Where(a => keys.ContainsKey(a.Unit))
+                .Select(a => new UnitAssignmentDto(keys[a.Unit], a.Pays.ToString())).ToList(),
+            life.Count == 0 ? null : life);
+    }
+
+    /// <summary>The plan <paramref name="dto"/> names, for the open prompt.
+    /// A plan that names no units leaves them to the engine.</summary>
+    private Majik.Core.Payments.PaymentPlan ToPlan(PaymentPlanDto dto, Majik.Core.Payments.PaymentRequest request)
+    {
+        var activations = (dto.Activations ?? Array.Empty<ManaAbilityUseDto>())
+            .Select(a => Majik.Core.Payments.ManaAbilityUse.Of(ResolveCard(a.PermanentId), a.Ability)).ToList();
+        var life = PhyrexianLifeColors(dto.PhyrexianLifePips) ?? Array.Empty<Majik.Core.ValueObjects.ManaColor>();
+        if (dto.Assignments is null) return request.PlanWith(activations, life);
+        var assignments = dto.Assignments.Select(a =>
+        {
+            if (!_pendingUnits.TryGetValue(a.Unit, out var unit))
+                throw new InvalidOperationException($"This prompt lists no unit of mana '{a.Unit}'.");
+            if (!Majik.Core.Payments.CostSymbol.TryParse(a.Pays, out var pays))
+                throw new InvalidOperationException($"'{a.Pays}' is not a symbol a unit of mana pays; use {{W}}, {{U}}, {{B}}, {{R}}, {{G}}, {{C}} or {{1}}.");
+            return new Majik.Core.Payments.UnitAssignment(unit, pays);
+        });
+        return new Majik.Core.Payments.PaymentPlan(
+            [.. activations], [.. assignments],
+            [.. life.Select(c => (Majik.Core.Payments.NonManaChoice)new Majik.Core.Payments.PhyrexianLife(c))]);
     }
 
     /// <summary>CR 107.4f — the colours of the open prompt's Phyrexian pips that
@@ -1783,13 +1869,6 @@ public sealed class RemoteAgent : IPlayerAgent
 
     private ManaPaymentProblemDto ToDto(Majik.Core.Costs.ManaPaymentProblem problem) =>
         new(problem.Kind.ToString(), problem.Sources.Select(s => StateSnapshotter.IdFor(s, _player)).ToList(), problem.Text);
-
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        // CR 601.2 / CR 727 — CancelCastCommand is offered alongside
-        // ChooseManaCommand at the cost-payment prompt so the remote
-        // (human) player can back out before any mana is spent. The
-        // resolver translates Cancelled → no-op cast at the dispatch site.
-        => Prompt<ManaPayment>(ct, typeof(ChooseManaCommand), typeof(CancelCastCommand));
 
     // The id this player knows a permanent by (CR 708.2).
     private Guid Known(Permanent permanent) => StateSnapshotter.IdFor(permanent, _player);
@@ -2656,7 +2735,7 @@ public sealed class RemoteAgent : IPlayerAgent
             var t when t == typeof(MulliganDecision) => MulliganDecision.Keep,
             var t when t == typeof(CombatPlan) => CombatPlan.None,
             var t when t == typeof(BlockPlan) => BlockPlan.None,
-            var t when t == typeof(ManaPayment) => ManaPayment.Cancelled,
+            var t when t == typeof(Majik.Core.Payments.PaymentAnswer) => Majik.Core.Payments.PaymentAnswer.Cancelled,
             var t when t == typeof(IReadOnlyList<object>) => Array.Empty<object>(),
             var t when t == typeof(bool) => false,
             var t when t == typeof(int) => 0,

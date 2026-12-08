@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -90,7 +91,7 @@ public class StaticDischargeTemplateTests
         var chosen = new ChosenSpellParams(
             null, null,
             new[] { (IReadOnlyList<object>)new object[] { bob } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 

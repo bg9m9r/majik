@@ -1,11 +1,12 @@
-# Banned members (#4467, #4512, #4614, #4624, #4665)
+# Banned members (#4467, #4512, #4599, #4614, #4624, #4665)
 
 Stops new code from bypassing the replacement pipeline or the CR 613 layer system (structural review,
 umbrella `docs/superpowers/specs/2026-12-07-engine-structural-review.md`, sections 2.2 and 2.3), and from
 building a game anywhere but `GameBuilder` (structural step 4, umbrella
 `docs/superpowers/plans/2026-12-07-structural-step-4-game-builder.md`, section 4), and from capturing a game
 in card behaviour (structural step 9, umbrella
-`docs/superpowers/plans/2026-12-07-structural-step-9-card-definitions.md`, item 9.3).
+`docs/superpowers/plans/2026-12-07-structural-step-9-card-definitions.md`, item 9.3), and from paying a cost anywhere but `Payment` (structural step 7, umbrella
+`docs/superpowers/plans/2026-12-07-structural-step-7-cast-pipeline.md`, item 7.2).
 
 ## What is banned where
 
@@ -17,6 +18,7 @@ in card behaviour (structural step 9, umbrella
 | One player taken from several (`MJKB08`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Non-static lambdas in card behaviour (`MJKB09`) | the `Majik.Core.CardData` namespaces | `BannedApi.props` |
 | A card factory named by engine code (`MJKB10`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
+| Paying a cost outside `Payment` (`CountedBans.Payment.txt`; `MJKB05`) | `Majik.Core`, `Majik.Core.Api`, `Majik.Bot` | `BannedApi.props`, `BannedApi.Payment.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 | Process-wide fault sinks (`CountedBans.Diagnostics.txt`; `MJKB05`, #5023) | the four test projects, `Majik.TestSupport`, `Majik.Server.Tests` | `BannedApi.Tests.props`; `BannedApi.Diagnostics.props` for the server tests |
@@ -38,6 +40,13 @@ in card behaviour (structural step 9, umbrella
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
 baselines to the classified floor.
+
+**Payment (CR 601.2f-h, 118).** A cost is a component of a `TotalCost`; the player's choice of mana abilities
+and units is a `PaymentPlan`; `Payment.Execute` validates the plan and pays. Banned elsewhere: `Player`'s pool
+spends, `ManaPool.Remove`, `Pay` on a cost object (through an interface or its own class), `PayAtCast` and
+`new ManaPaymentResolver`. The baseline holds what is not yet moved: activated abilities, the costs of mana
+abilities, attack taxes, resolution-time payments and a few affordability probes. A cast also says how it is
+paid (`CastPaymentGuardTests`): one with no `CastPayment` charges no mana.
 
 **Card factories.** The engine does not name a card. It builds one by name (`NamedCardFactory`, and for a spell's
 definition `NamedSpellDefinitions`: a factory opts in with `Create(CardBuildContext)` or `Definition(SpellBindContext)`),

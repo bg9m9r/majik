@@ -522,6 +522,32 @@ public sealed partial class BannedApiAnalyzerTests
         diagnostics.Should().BeEmpty();
     }
 
+    private const string PayProbe = """
+        using System;
+        interface IZzCost { void Pay(); }
+        class ZzSacrifice : IZzCost { public virtual void Pay() { } }
+        class ZzBigger : ZzSacrifice { public override void Pay() { } }
+        class ZzNotACost { public void Pay() { } }
+
+        """;
+
+    /// <summary>#4599 — a banned interface member covers every way to call it:
+    /// a cost is paid through its own class as often as through the interface.</summary>
+    [Theory]
+    [InlineData("void M(IZzCost c) => c.Pay();", 1)]
+    [InlineData("void M(ZzSacrifice c) => c.Pay();", 1)]
+    [InlineData("void M(ZzBigger c) => c.Pay();", 1)]
+    [InlineData("void M<T>(T c) where T : IZzCost => c.Pay();", 1)]
+    [InlineData("Action M(ZzSacrifice c) => c.Pay;", 1)]
+    [InlineData("void M(ZzNotACost c) => c.Pay();", 0)]
+    public async Task CountedBan_OfAnInterfaceMember_CoversWhatImplementsIt(string member, int expected)
+    {
+        var diagnostics = await Run(PayProbe + $"class Zz {{ {member} }}", counted: "M:IZzCost.Pay;Pay through Payment");
+
+        diagnostics.Where(d => d.Id == "MJKB05").Should().HaveCount(expected)
+            .And.OnlyContain(d => d.GetMessage(null).Contains("'IZzCost.Pay()'"));
+    }
+
     /// <param name="list">The ban list the project is given, which decides the
     /// rules that run.</param>
     /// <param name="counted">A CountedBans list, for MJKB05.</param>

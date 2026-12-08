@@ -2351,6 +2351,16 @@
               "array"
             ]
           },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentPlanDto"
+              }
+            ]
+          },
           "playerId": {
             "format": "uuid",
             "type": "string"
@@ -2950,6 +2960,63 @@
         ],
         "type": "object"
       },
+      "ManaAbilityOptionDto": {
+        "properties": {
+          "ability": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "permanentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "produces": {
+            "type": "string"
+          },
+          "spendsPermanent": {
+            "type": "boolean"
+          },
+          "unitKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "permanentId",
+          "ability",
+          "produces",
+          "unitKeys",
+          "spendsPermanent"
+        ],
+        "type": "object"
+      },
+      "ManaAbilityUseDto": {
+        "properties": {
+          "ability": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "permanentId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "permanentId",
+          "ability"
+        ],
+        "type": "object"
+      },
       "ManaPaymentProblemDto": {
         "properties": {
           "kind": {
@@ -2975,6 +3042,15 @@
       },
       "ManaPaymentViewDto": {
         "properties": {
+          "abilities": {
+            "items": {
+              "$ref": "#/components/schemas/ManaAbilityOptionDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "autoPayAvailable": {
             "type": "boolean"
           },
@@ -3024,6 +3100,16 @@
               "array"
             ]
           },
+          "proposal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentPlanDto"
+              }
+            ]
+          },
           "remainingCost": {
             "type": "string"
           },
@@ -3043,6 +3129,15 @@
           },
           "totalCost": {
             "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/ManaUnitDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [
@@ -3156,6 +3251,52 @@
           "produces",
           "spendsPermanent",
           "costNote"
+        ],
+        "type": "object"
+      },
+      "ManaUnitDto": {
+        "properties": {
+          "floating": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "mana": {
+            "type": "string"
+          },
+          "restriction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "mana",
+          "sourceId",
+          "floating",
+          "restriction",
+          "rider"
         ],
         "type": "object"
       },
@@ -3289,6 +3430,43 @@
           "sideboard",
           "unknown",
           "warnings"
+        ],
+        "type": "object"
+      },
+      "PaymentPlanDto": {
+        "properties": {
+          "activations": {
+            "items": {
+              "$ref": "#/components/schemas/ManaAbilityUseDto"
+            },
+            "type": "array"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/UnitAssignmentDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "phyrexianLifePips": {
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "activations"
         ],
         "type": "object"
       },
@@ -4495,6 +4673,21 @@
           "abilityId",
           "kind",
           "reason"
+        ],
+        "type": "object"
+      },
+      "UnitAssignmentDto": {
+        "properties": {
+          "pays": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "pays"
         ],
         "type": "object"
       },

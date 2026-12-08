@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -210,7 +211,7 @@ public class LegionLeadershipFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { nonCreature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // CR 608.2b — non-Creature resolver result → effect resolves as no-op.
         var act = () => { foreach (var e in def.EffectFactory(chosen)) e.Execute(); };
@@ -360,7 +361,7 @@ public class LegionLeadershipFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 

@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -79,7 +80,7 @@ public class FoilFactoryTests
         var pitchCost = new PitchAndDiscardAlternativeCost(ManaColor.Blue, blueFuel, discardFuel);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -142,7 +143,7 @@ public class FoilFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -170,7 +171,7 @@ public class FoilFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new object[] { bobSpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 

@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -159,7 +160,7 @@ public class GetALegUpFactoryTests
         ModeIndex: null,
         X:         null,
         Targets:   new[] { (IReadOnlyList<object>)new object[] { target } },
-        Mana:      ManaPayment.Empty);
+        Mana:      PaymentPlan.Empty);
 
     private Creature NewBattlefieldCreature(Player owner, string name, int p, int t)
     {

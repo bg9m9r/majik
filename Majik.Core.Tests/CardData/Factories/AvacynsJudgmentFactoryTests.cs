@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -182,5 +183,5 @@ public class AvacynsJudgmentFactoryTests
             ModeIndex: null,
             X: x,
             Targets: new IReadOnlyList<object>[] { targets },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 }

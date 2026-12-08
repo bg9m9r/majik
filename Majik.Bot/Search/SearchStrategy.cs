@@ -937,7 +937,7 @@ internal sealed class SearchStrategy : IBotStrategy
     public int PickMode(GameContext ctx, Player self, IReadOnlyList<string> modes)
         => _heuristic.PickMode(ctx, self, modes);
 
-    public ManaPayment PickMana(GameContext ctx, Player self, ManaCost cost)
+    public IReadOnlyList<ICard> PickMana(GameContext ctx, Player self, ManaCost cost)
         => _heuristic.PickMana(ctx, self, cost);
 
     public IReadOnlyList<ITriggeredAbility> OrderTriggers(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine)

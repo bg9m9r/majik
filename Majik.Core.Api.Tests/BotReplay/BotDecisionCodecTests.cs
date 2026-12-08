@@ -12,6 +12,7 @@ using Majik.Core.Zones;
 using Moq;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Api.Tests.BotReplay;
@@ -236,15 +237,59 @@ public class BotDecisionCodecTests
         var (self, opp) = BuildPlayers();
         var forest = SeedLand(self, "Forest");
 
-        var payload = BotDecisionCodec.EncodeManaSources(new ManaPayment(new ICard[] { forest }));
+        var request = Majik.TestSupport.TestPayments.Request(self, "{G}");
+        var payload = BotDecisionCodec.EncodePayment(request.AnswerFrom(new ICard[] { forest }));
         AssertIdLevelOnly(payload);
-        var decoded = BotDecisionCodec.DecodeManaSources(payload, Ctx(self, opp));
+        var decoded = BotDecisionCodec.DecodePayment(payload, Ctx(self, opp), request);
         decoded.IsCancelled.Should().BeFalse();
-        decoded.Sources.Should().ContainSingle().Which.InstanceId.Should().Be(forest.InstanceId);
+        Majik.TestSupport.TestPayments.SourcesOf(decoded, self).Should().ContainSingle().Which.InstanceId.Should().Be(forest.InstanceId);
 
-        var cancelled = BotDecisionCodec.DecodeManaSources(
-            BotDecisionCodec.EncodeManaSources(ManaPayment.Cancelled), Ctx(self, opp));
+        var cancelled = BotDecisionCodec.DecodePayment(
+            BotDecisionCodec.EncodePayment(PaymentAnswer.Cancelled), Ctx(self, opp), request);
         cancelled.IsCancelled.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Payment_RoundTripsThePlan_WithItsAbilitiesAndUnits_ThroughJson()
+    {
+        // #4599 — a recorded answer is the plan: each ability and each unit.
+        var (self, opp) = BuildPlayers();
+        _game.Place(self, "Forest");
+        _game.Place(self, "Mountain");
+        var request = TestPayments.Request(self, "{1}{G}");
+        var answer = PaymentAnswer.Of(request.Proposal!);
+        answer.Plan!.Activations.Should().HaveCount(2);
+        answer.Plan.Assignments.Should().HaveCount(2);
+
+        var payload = BotDecisionCodec.EncodePayment(answer);
+        AssertIdLevelOnly(payload);
+        var json = System.Text.Json.JsonSerializer.Serialize(payload);
+        var back = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(json)!;
+        var decoded = BotDecisionCodec.DecodePayment(back, Ctx(self, opp), request);
+
+        decoded.Plan.Should().Be(answer.Plan);
+        request.Check(decoded).Should().BeNull("the decoded plan pays");
+    }
+
+    [Fact]
+    public void Payment_ALogWrittenBeforePlans_IsReadAsThePlanItsSourcesStandFor()
+    {
+        // #4599 — an old log has only the sources named; none meant auto-pay.
+        var (self, opp) = BuildPlayers();
+        var forest = _game.Place(self, "Forest");
+        var request = TestPayments.Request(self, "{G}");
+        var old = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(
+            $$"""{"$type":"mana-sources","SourceIds":["{{forest.InstanceId}}"],"IsCancelled":false}""")!;
+
+        var decoded = BotDecisionCodec.DecodePayment(old, Ctx(self, opp), request);
+
+        decoded.Plan.Should().Be(request.PlanFrom(new ICard[] { forest }));
+        decoded.Plan!.Assignments.Should().ContainSingle("the adapter fills in the unit the Forest makes");
+        request.Check(decoded).Should().BeNull();
+
+        var autoPay = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(
+            """{"$type":"mana-sources","SourceIds":[],"IsCancelled":false}""")!;
+        BotDecisionCodec.DecodePayment(autoPay, Ctx(self, opp), request).Should().BeSameAs(PaymentAnswer.Proposed);
     }
 
     [Fact]

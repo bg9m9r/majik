@@ -279,7 +279,7 @@ public static class SowingMycospawnFactory
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: Majik.Core.Payments.PaymentPlan.Empty,
             Caster: owner);
         foreach (var ef in spellDef.EffectFactory(chosen))
         {

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Control;
 
@@ -92,7 +93,7 @@ public class MultiBounceTargetTemplateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { c1, c2 } },
-            Mana: new ManaPayment(Array.Empty<ICard>()));
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
@@ -114,7 +115,7 @@ public class MultiBounceTargetTemplateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { Array.Empty<object>() },
-            Mana: new ManaPayment(Array.Empty<ICard>()));
+            Mana: PaymentPlan.Empty);
 
         var resolved = def!.EffectFactory(chosen);
         var act = () => { foreach (var e in resolved) e.Execute(); };

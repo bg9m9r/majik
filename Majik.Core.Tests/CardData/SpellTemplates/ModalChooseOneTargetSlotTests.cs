@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -47,7 +48,7 @@ public class ModalChooseOneTargetSlotTests
     private static void Run(SpellDefinition def, int mode, IReadOnlyList<IReadOnlyList<object>> targets)
     {
         var effects = def.EffectFactory(new ChosenSpellParams(
-            ModeIndex: mode, X: null, Targets: targets, Mana: ManaPayment.Empty,
+            ModeIndex: mode, X: null, Targets: targets, Mana: PaymentPlan.Empty,
             AllPlayers: null, ModeIndexes: new[] { mode }));
         foreach (var e in effects) e.Execute();
     }

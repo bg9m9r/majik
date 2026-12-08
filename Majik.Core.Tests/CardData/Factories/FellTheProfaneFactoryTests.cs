@@ -14,6 +14,7 @@ using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -202,7 +203,7 @@ public class FellTheProfaneFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { bear } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -231,7 +232,7 @@ public class FellTheProfaneFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { liliana } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -258,7 +259,7 @@ public class FellTheProfaneFactoryTests : IDisposable
         bob.Zones.Graveyard.AddCard(bear);
 
         var def = FellTheProfaneFactory.BuildDefinition(o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -282,7 +283,7 @@ public class FellTheProfaneFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(island);
 
         var def = FellTheProfaneFactory.BuildDefinition(o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

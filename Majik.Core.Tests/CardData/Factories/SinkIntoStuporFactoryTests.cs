@@ -14,6 +14,7 @@ using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -130,7 +131,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -156,7 +157,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         // Deliberately NOT pushed.
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bobSpell } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bobSpell } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -180,7 +181,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(bear);
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack: null);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -207,7 +208,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(island);
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack: null);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -229,7 +230,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         stack.Push(aliceSpell);
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { aliceSpell } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { aliceSpell } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

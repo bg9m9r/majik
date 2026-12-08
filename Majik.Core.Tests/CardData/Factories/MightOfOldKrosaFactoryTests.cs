@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -88,7 +89,7 @@ public class MightOfOldKrosaFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Alice's own precombat main phase (CR 505) — the "instead" clause applies.
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -111,7 +112,7 @@ public class MightOfOldKrosaFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Cast at instant speed during Alice's upkeep — NOT a main phase, so the
         // base +2/+2 applies (CR 116.3a — instants may be cast any time priority
@@ -136,7 +137,7 @@ public class MightOfOldKrosaFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // It is Bob's main phase, not Alice's. "Your main phase" means the
         // caster's own main phase (only the active player has a main phase,
@@ -162,7 +163,7 @@ public class MightOfOldKrosaFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(_alice, mok, MightOfOldKrosaFactory.BuildDefinition(ctx, _alice), agent, ctx);
@@ -192,7 +193,7 @@ public class MightOfOldKrosaFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { dead });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         // CR 601.2c: the target is already illegal when the spell is cast, so

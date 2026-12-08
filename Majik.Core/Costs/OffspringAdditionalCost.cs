@@ -30,8 +30,9 @@ namespace Majik.Core.Costs;
 /// <see cref="MultikickerAdditionalCost"/> / <see cref="BargainAdditionalCost"/>,
 /// but a single yes/no mana payment that stamps a boolean sentinel rather than
 /// a multiplicity. Because Offspring is optional, this cost is only added to the
-/// cast when the caster chooses to pay it; <see cref="Pay"/> drains the
-/// additional mana and stamps the spell so its ETB trigger fires.</para>
+/// cast when the caster chooses to pay it; its mana is part of the total cost
+/// (CR 601.2f) and <see cref="Pay"/> stamps the spell so its ETB trigger
+/// fires.</para>
 ///
 /// <para>The Offspring sentinel is deliberately NOT cleared by SpellCastFlow's
 /// resolution cleanup (unlike Kicker / Bargain). The flag is read AFTER the
@@ -39,7 +40,7 @@ namespace Majik.Core.Costs;
 /// (CR 603.6b) — clearing it during the creature spell's own resolution would
 /// zero it before the ETB ever reads it. The ETB trigger clears it itself.</para>
 /// </summary>
-public sealed class OffspringAdditionalCost : IAdditionalCost
+public sealed class OffspringAdditionalCost : IAddsManaToTotalCost
 {
     private readonly ICard _card;
     private readonly ManaCost _cost;
@@ -60,31 +61,26 @@ public sealed class OffspringAdditionalCost : IAdditionalCost
 
     public string Description => $"Offspring {_cost}";
 
-    /// <summary>
-    /// CR 702.169a / CR 601.2g — payable when the caster can produce the
-    /// Offspring mana from the current pool. Checked against a non-destructive
-    /// copy of the pool so a shortfall is caught before any mana is committed.
-    /// </summary>
+    /// <summary>CR 601.2f / 702.169a — the offspring mana joins the total.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) => _cost;
+
+    /// <summary>Whether the mana can be paid is the payment's question
+    /// (<see cref="Majik.Core.Payments.Payment"/>): the cost has no other
+    /// part.</summary>
     public bool CanPay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        return caster.ManaPool.CanPay(_cost);
+        return true;
     }
 
     /// <summary>
-    /// CR 702.169a / CR 601.2f — pay the Offspring additional mana and stamp
-    /// the spell's <see cref="Card.WasOffspringPaid"/> sentinel so its ETB
-    /// trigger creates the 1/1 token copy (CR 702.169b). Affordability is
-    /// verified first (CR 601.2g — no partial payment leaks into resolution);
-    /// only then is the payment committed and the card stamped. Returns false
-    /// (no stamp, pool untouched) when the cost can't be paid.
+    /// CR 702.169b — stamp the spell's <see cref="Card.WasOffspringPaid"/>
+    /// sentinel so its ETB trigger creates the 1/1 token copy. Called by the
+    /// payment, after it has validated the total.
     /// </summary>
     public bool Pay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        if (!CanPay(caster)) return false;
-        if (!caster.PayMana(_cost)) return false;
-
         if (_card is Card concrete) concrete.SetWasOffspringPaid(true);
         return true;
     }

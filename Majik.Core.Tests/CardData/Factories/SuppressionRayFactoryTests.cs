@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -50,7 +51,7 @@ public class SuppressionRayFactoryTests
     private static ChosenSpellParams TargetParams(Player victim) =>
         new(ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { victim } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell, Player victim)
     {

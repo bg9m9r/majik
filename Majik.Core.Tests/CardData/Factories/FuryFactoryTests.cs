@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -118,7 +119,7 @@ public class FuryFactoryTests
         _alice.Zones.Hand.AddCard(fury);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // ETB damage trigger: choose grizzly + bear, then announce 3/1.
         agent.QueueTriggerOrder(new ITriggeredAbility[]
         {
@@ -172,7 +173,7 @@ public class FuryFactoryTests
         var evokeCost = new EvokeAlternativeCost(ManaCost.Zero, ManaColor.Red, pitch);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Order the two ETB triggers (damage + evoke sacrifice); pick the
         // damage trigger first so its prompt drains first.
         var damageTrigger = fury.Abilities.OfType<TriggeredAbility>()

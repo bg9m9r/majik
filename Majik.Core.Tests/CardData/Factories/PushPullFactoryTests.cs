@@ -16,6 +16,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -286,7 +287,7 @@ public class PushPullFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { Array.Empty<object>() },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var act = () =>
         {
@@ -310,7 +311,7 @@ public class PushPullFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { grizzly, bear } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in def.EffectFactory(chosen)) fx.Execute();
 
         grizzly.Zone.Should().Be(ZoneType.Battlefield);
@@ -344,7 +345,7 @@ public class PushPullFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in def.EffectFactory(chosen)) fx.Execute();
     }
 
@@ -355,7 +356,7 @@ public class PushPullFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets.Cast<object>().ToArray() },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in def.EffectFactory(chosen)) fx.Execute();
     }
 

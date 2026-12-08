@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -156,7 +157,7 @@ public class BoundLandBinderTests
         var bolt = new Instant("Lightning Bolt", manaCost: "1");
         var success = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { land }),
+            new ICard[] { land },
             spentOn: bolt, out _, out _);
 
         success.Should().BeTrue("Boseiju's {C} pays the {1} instant cost");
@@ -168,7 +169,7 @@ public class BoundLandBinderTests
         var bear = new Creature("Grizzly Bears", manaCost: "1", power: 2, toughness: 2);
         resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { land }),
+            new ICard[] { land },
             spentOn: bear, out _, out _);
         bear.PendingCastUncounterable.Should().BeFalse(
             "the rider only triggers for instant/sorcery spells");

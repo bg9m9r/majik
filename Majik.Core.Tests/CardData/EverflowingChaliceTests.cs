@@ -17,6 +17,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -209,7 +210,8 @@ public class EverflowingChaliceTests
 
         var spell = await _flow.CastAsync(
             _alice, chalice, ChaliceSpellDef(), agent, ctx,
-            additionalCosts: additional);
+            additionalCosts: additional,
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
         // CR 702.32c — the kick count is stamped on the card + spell.
         chalice.TimesKicked.Should().Be(2);
@@ -230,7 +232,8 @@ public class EverflowingChaliceTests
 
         await _flow.CastAsync(
             _alice, chalice, ChaliceSpellDef(), agent, ctx,
-            additionalCosts: new[] { EverflowingChaliceFactory.BuildAdditionalCost(chalice, times: 2) });
+            additionalCosts: new[] { EverflowingChaliceFactory.BuildAdditionalCost(chalice, times: 2) },
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
         // Resolve the chalice off the stack through the real resolver — the
         // CR 614.1d replacement fires during the Stack → Battlefield move.
@@ -279,13 +282,14 @@ public class EverflowingChaliceTests
 
         Func<Task> act = async () => await _flow.CastAsync(
             _alice, chalice, ChaliceSpellDef(), agent, ctx,
-            additionalCosts: new[] { EverflowingChaliceFactory.BuildAdditionalCost(chalice, times: 3) });
+            additionalCosts: new[] { EverflowingChaliceFactory.BuildAdditionalCost(chalice, times: 3) },
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
         await act.Should().ThrowAsync<InvalidOperationException>(
             "CR 601.2g — the multikicker is unaffordable so the cast is illegal");
 
         // Pool untouched (no partial payment).
-        _alice.ManaPool.IsEmpty.Should().BeFalse();
+        _alice.ManaPool.Total.Should().Be(4);
     }
 
     [Fact]
@@ -299,7 +303,8 @@ public class EverflowingChaliceTests
 
         await _flow.CastAsync(
             _alice, chalice, ChaliceSpellDef(), agent, ctx,
-            additionalCosts: new[] { EverflowingChaliceFactory.BuildAdditionalCost(chalice, times: 2) });
+            additionalCosts: new[] { EverflowingChaliceFactory.BuildAdditionalCost(chalice, times: 2) },
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
         await _resolver.ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
 
@@ -321,7 +326,7 @@ public class EverflowingChaliceTests
     private (ScriptedAgent, GameContext) ScriptedCast()
     {
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
         return (agent, ctx);

@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -70,7 +71,7 @@ public class PyrokinesisFactoryTests
         var pitchCost = new ExileColoredCardAlternativeCost(ManaColor.Red, pitchFuel);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobBear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // On Alice's own turn — Pyrokinesis is a sorcery, but the pitch
         // primitive has no timing restriction (no "if it's not your turn"
         // clause). Cast at sorcery speed during main phase.
@@ -108,7 +109,7 @@ public class PyrokinesisFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new object[] { bobBearA, bobBearB } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 
@@ -136,7 +137,7 @@ public class PyrokinesisFactoryTests
         var picks = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new object[] { t1, t2, t3, t4 } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 

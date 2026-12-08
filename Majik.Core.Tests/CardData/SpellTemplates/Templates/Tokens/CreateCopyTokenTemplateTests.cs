@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Tokens;
 
@@ -44,7 +45,7 @@ public class CreateCopyTokenTemplateTests
         var p = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { source } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in spell!.EffectFactory(p)) fx.Execute();
 
         var tokens = caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
@@ -75,7 +76,7 @@ public class CreateCopyTokenTemplateTests
         var p = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { new object() } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in spell!.EffectFactory(p)) fx.Execute();
 
         caster.Zones.Battlefield.GetCards().Should().BeEmpty();

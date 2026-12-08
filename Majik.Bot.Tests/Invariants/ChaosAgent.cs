@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Payments;
 using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
 using BlockerDeclaration = Majik.Core.Players.Agents.BlockerDeclaration;
 
@@ -179,26 +180,20 @@ public sealed class ChaosAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<ITriggeredAbility>>(Shuffled(mine));
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) =>
-        Task.FromResult(ManaPayment.Empty);
-
-    /// <summary>Auto-pay half the time; otherwise sources it names itself,
+    /// <summary>The proposal half the time; otherwise sources it names itself,
     /// checked with the engine's own refusal rule.</summary>
-    public Task<ManaPayment> ChooseManaSourcesForAsync(GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+    public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
     {
-        if (subject.AutoPayAvailable && Coin()) return Task.FromResult(ManaPayment.Empty);
-        if (subject.Options is { } options && subject.Refusal is { } refusal)
+        if (request.AutoPayAvailable && Coin()) return Task.FromResult(PaymentAnswer.Proposed);
+        var listed = request.Options.Sources.Select(s => s.Source).ToList();
+        for (var attempt = 0; attempt < 8 && listed.Count > 0; attempt++)
         {
-            var listed = options().Sources.Select(s => s.Source).ToList();
-            for (var attempt = 0; attempt < 8 && listed.Count > 0; attempt++)
-            {
-                var payment = new ManaPayment(Some(listed, 1, listed.Count));
-                if (refusal(payment) is null) return Task.FromResult(payment);
-            }
-            if (listed.Count > 0 && refusal(new ManaPayment(listed)) is null)
-                return Task.FromResult(new ManaPayment(listed));
+            var named = Some(listed, 1, listed.Count);
+            if (request.CheckSources(named) is null) return Task.FromResult(request.AnswerFrom(named));
         }
-        return Task.FromResult(ManaPayment.Empty);
+        if (listed.Count > 0 && request.CheckSources(listed) is null)
+            return Task.FromResult(request.AnswerFrom(listed));
+        return Task.FromResult(PaymentAnswer.Proposed);
     }
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)

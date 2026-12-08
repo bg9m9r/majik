@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -85,7 +86,7 @@ public class PactOfNegationTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -118,7 +119,7 @@ public class PactOfNegationTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         bobBolt.Zone.Should().Be(ZoneType.Graveyard);
@@ -157,7 +158,7 @@ public class PactOfNegationTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Alice's mana pool is empty — PayMana({3}{U}{U}) will fail.
@@ -190,7 +191,7 @@ public class PactOfNegationTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Bob's upkeep first — should NOT fire Alice's pact.

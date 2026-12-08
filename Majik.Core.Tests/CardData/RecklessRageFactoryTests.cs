@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -143,5 +144,5 @@ public class RecklessRageFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { first, second },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 }

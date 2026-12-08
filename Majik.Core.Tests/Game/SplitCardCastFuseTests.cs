@@ -10,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -126,7 +127,7 @@ public class SplitCardCastFuseTests
                 new object[] { artifact },
                 new object[] { enchantment },
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             ModeIndexes: SplitCardCast.FusedModeChoice);
 
         foreach (var fx in fused.EffectFactory(chosen))
@@ -168,7 +169,7 @@ public class SplitCardCastFuseTests
         agent.QueueModes(SplitCardCast.FusedModeChoice.ToArray());
         agent.QueueTargets(new[] { (object)artifact });
         agent.QueueTargets(new[] { (object)enchantment });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
@@ -177,9 +178,8 @@ public class SplitCardCastFuseTests
         ManaCost? effectiveCost = null;
         var spell = await flow.CastAsync(
             _alice, card, fusedDef, agent, ctx,
-            alternativeCost: fuseCost,
-            preChosenMana: ManaPayment.Empty,
-            payManaCost: c => { effectiveCost = c; return true; });
+            alternativeCost: fuseCost);
+        effectiveCost = agent.PaymentsAsked[^1].Mana;
 
         card.Zone.Should().Be(ZoneType.Stack);
         // CR 702.102b — the combined cost ({1}{R} + {W} = {1}{R}{W}) was the
@@ -215,7 +215,7 @@ public class SplitCardCastFuseTests
             ModeIndex: null,
             X: null,
             Targets: System.Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             ModeIndexes: SplitCardCast.FusedModeChoice);
 
         foreach (var fx in fused.EffectFactory(chosen))

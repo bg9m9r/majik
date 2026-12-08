@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -63,7 +64,7 @@ public class DamagePreventionTemplateTests
 
         foreach (var fx in spell!.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }
@@ -120,7 +121,7 @@ public class DamagePreventionTemplateTests
 
         foreach (var fx in spell!.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }
@@ -179,7 +180,7 @@ public class DamagePreventionTemplateTests
 
         foreach (var fx in spell!.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }
