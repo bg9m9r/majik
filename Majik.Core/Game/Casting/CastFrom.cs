@@ -14,6 +14,8 @@ namespace Majik.Core.Game.Casting;
 /// CR 702.34a; escape, CR 702.138a). An alternative cost is a price, not a
 /// permission (CR 118.9): the one proposed must be the price a permission or
 /// ability names, and no cost object is trusted to say where its card may be.
+/// <para>Whether a card has the cost proposed at all is <see cref="CastCosts"/>'
+/// question, a step later (CR 601.2b).</para>
 /// <para>Asked by <see cref="ProposeTheSpell"/>, so by the priority offer's dry
 /// run and by every proposed cast alike. A cast an effect makes while it
 /// resolves (cascade, suspend; CR 608.2g) does not come here: the effect is its
@@ -53,29 +55,12 @@ internal static class CastFrom
         {
             // A permission that names no price casts the card as from the
             // hand, so for any cost of its own (CR 118.9a).
-            if (way.Cost is null ? IsAPriceAlone(alternative) : SamePrice(way.Cost, alternative)) return null;
+            if (way.Cost is null ? IsAPriceAlone(alternative) : CastCosts.SamePrice(way.Cost, alternative)) return null;
         }
 
-        return HasItsOwnWay(card, caster, alternative)
+        return CastCosts.IsOwnGraveyardWay(card, caster, alternative)
             ? null
             : $"Cannot cast {card.Name}: it is not in your hand and no effect or ability lets you cast it from where it is (CR 601.3).";
-    }
-
-    // CR 702.34a / 702.138a — cast from your own graveyard by the card's own
-    // flashback or escape, printed or given to it there.
-    private static bool HasItsOwnWay(ICard card, Player caster, IAlternativeCost? alternative)
-    {
-        if (card is not Card concrete || !Holds(caster.Zones.Graveyard.GetCards(), card)) return false;
-        return alternative switch
-        {
-            FlashbackAlternativeCost flashback =>
-                flashback.AlternativeManaCost.Equals(PrintedCastCosts.Flashback(concrete)?.ManaCost)
-                || flashback.AlternativeManaCost.Equals(concrete.RuntimeFlashbackCost),
-            EscapeAlternativeCost escape => PrintedCastCosts.Escapes(concrete).Any(e =>
-                e.Cost.ExileFromGraveyardCount == escape.ExileFromGraveyardCount
-                && e.Cost.AlternativeManaCost.Equals(escape.AlternativeManaCost)),
-            _ => false,
-        };
     }
 
     // The costs that stand for a permission or a zone of their own: none of
@@ -84,15 +69,6 @@ internal static class CastFrom
         FlashbackAlternativeCost or EscapeAlternativeCost or MadnessAlternativeCost
         or CastFromExileAlternativeCost or ExileCastAlternativeCost
         or GraveyardCastAlternativeCost or GraveyardNonOwnerCastAlternativeCost);
-
-    // A permission's cost is built again at each reading, so it is matched by
-    // what it charges.
-    private static bool SamePrice(IAlternativeCost permitted, IAlternativeCost? proposed) =>
-        proposed is not null
-        && proposed.GetType() == permitted.GetType()
-        && proposed.AlternativeManaCost.Equals(permitted.AlternativeManaCost)
-        && (permitted is not GraveyardCastAlternativeCost graveyard
-            || graveyard.SameRidersAs((GraveyardCastAlternativeCost)proposed));
 
     // The object itself, not one that answers to the same id.
     private static bool Holds(IEnumerable<ICard> cards, ICard card) =>

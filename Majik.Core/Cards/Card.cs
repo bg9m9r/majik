@@ -910,6 +910,12 @@ public partial class Card : ICard
 
     public void SetPrintedDiscardedThisTurnCost(string? cost) => PrintedDiscardedThisTurnCost = cost;
 
+    /// <summary>CR 702.47a — the card's own "splice onto Arcane", or null. Set
+    /// by the card's definition; read as an Arcane spell is cast (601.2b).</summary>
+    public Majik.Core.Costs.PrintedSplice? PrintedSplice { get; private set; }
+
+    public void SetPrintedSplice(Majik.Core.Costs.PrintedSplice? splice) => PrintedSplice = splice;
+
     /// <summary>
     /// CR 118.9 — the card's printed "You may [cost] rather than pay this
     /// spell's mana cost", read from its oracle text when a deck card is
@@ -2660,6 +2666,7 @@ public partial class Card : ICard
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
         PrintedEscape = src.PrintedEscape;              // printed escape (CR 702.138a)
         PrintedDiscardedThisTurnCost = src.PrintedDiscardedThisTurnCost; // printed discard-gated cost (CR 118.9)
+        PrintedSplice = src.PrintedSplice;              // printed splice onto Arcane (CR 702.47a)
         PrintedAlternativeCost = src.PrintedAlternativeCost; // printed "rather than pay this spell's mana cost" (CR 118.9)
         UnreadAlternativeCost = src.UnreadAlternativeCost;
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
