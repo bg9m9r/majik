@@ -1,0 +1,357 @@
+using FluentAssertions;
+using Majik.Core.Api.Tests.DeckValidation;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Events;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
+using Majik.TestSupport;
+using Xunit;
+using F = Majik.Core.Keywords.KeywordActionFamilies;
+
+namespace Majik.Core.Api.Tests.Families;
+
+/// <summary>
+/// #4927 — the lines printed beside an amass, adapt, populate or exert line a
+/// family proves, on cards that are fully proved once these are: the keyword
+/// of a creature that amasses or adapts, and the exert line with its linked
+/// "When you do" (CR 701.43d, 607.2h), which is one printed line and not the
+/// family's whole-line shape.
+/// </summary>
+public sealed class LinesBesideArmyTokenAndExertInAGameTests
+{
+    private static readonly string[] Library = Enumerable.Repeat("Wastes", 20).ToArray();
+
+    private static TestGame Game() => new(new TestSeat(Deck: Library), new TestSeat(Deck: Library));
+
+    private static int Printed(string? number) => int.Parse(number!, System.Globalization.CultureInfo.InvariantCulture);
+
+    private static CardEntity Row(string name) => EmbeddedCardRepository.Shared.GetByName(name)!;
+
+    private static void Attack(TestGame game, params Permanent[] attackers) =>
+        game.Script(game.Alice).QueueAttackers(new CombatPlan(attackers.Select(a => new AttackerDeclaration(a, game.Bob)).ToList()));
+
+    private static void Block(TestGame game, Permanent attacker, params Permanent[] blockers) =>
+        game.Script(game.Bob).QueueBlockers(new BlockPlan(blockers.Select(b => new BlockerDeclaration(b, attacker)).ToList()));
+
+    // ── Keywords beside a family line ───────────────────────────────────
+
+    /// <summary>CR 702.9b — a creature with flying can't be blocked except by
+    /// creatures with flying or reach.</summary>
+    [Theory]
+    [ExpectsContainedFault]
+    [Validates("Aeromunculus", 1)]
+    [Validates("Aven Eternal", 1)]
+    [Validates("Dunland Crebain", 1)]
+    [Validates("Tah-Crop Elite", 1)]
+    [InlineData("Aeromunculus")]
+    [InlineData("Aven Eternal")]
+    [InlineData("Dunland Crebain")]
+    [InlineData("Tah-Crop Elite")]
+    public async Task AFlyer_IsBlockedByAFlyer_AndNotByACreatureWithout(string name)
+    {
+        var power = Printed(Row(name).Power);
+        foreach (var blockerName in new[] { "Grizzly Bears", "Wind Drake" })
+        {
+            using var game = Game();
+            var card = (Creature)game.Place(game.Alice, name);
+            var blocker = (Creature)game.Place(game.Bob, blockerName);
+            Attack(game, card);
+            if (card.Abilities.OfType<Majik.Core.Keywords.ExertAsItAttacksAbility>().Any()) game.Script(game.Alice).QueueYesNo(false);
+            Block(game, card, blocker);
+
+            await game.RunTurnAsync(game.Alice, turn: 2);
+
+            var flies = blockerName == "Wind Drake";
+            game.Bob.LifeTotal.Should().Be(flies ? 20 : 20 - power,
+                flies ? $"a creature with flying blocks {name}" : $"{name} has flying: a creature without flying or reach can't block it");
+        }
+    }
+
+    /// <summary>CR 702.7b — a creature with first strike deals its combat
+    /// damage before a creature without.</summary>
+    [Fact]
+    [Validates("Grim Initiate", 1)]
+    public async Task GrimInitiate_FirstStrike_KillsItsBlockerBeforeItDealsDamage()
+    {
+        using var game = Game();
+        var initiate = (Creature)game.Place(game.Alice, "Grim Initiate");
+        var blocker = (Creature)game.Place(game.Bob, "Mons's Goblin Raiders");
+        Attack(game, initiate);
+        Block(game, initiate, blocker);
+
+        await game.RunTurnAsync(game.Alice, turn: 2);
+
+        blocker.Zone.Should().Be(ZoneType.Graveyard);
+        initiate.Zone.Should().Be(ZoneType.Battlefield, "the 1/1 blocker died in the first-strike damage step and dealt none");
+    }
+
+    /// <summary>CR 702.111b — a creature with menace can't be blocked except
+    /// by two or more creatures.</summary>
+    [Theory]
+    [ExpectsContainedFault]
+    [Validates("Khenra Scrapper", 1)]
+    [InlineData("Khenra Scrapper")]
+    public async Task ACreatureWithMenace_IsBlockedByTwo_AndNotByOne(string name)
+    {
+        var power = Printed(Row(name).Power);
+        foreach (var two in new[] { false, true })
+        {
+            using var game = Game();
+            var card = (Creature)game.Place(game.Alice, name);
+            var first = (Creature)game.Place(game.Bob, "Grizzly Bears");
+            var second = (Creature)game.Place(game.Bob, "Grizzly Bears");
+            Attack(game, card);
+            game.Script(game.Alice).QueueYesNo(false);
+            if (two) Block(game, card, first, second); else Block(game, card, first);
+
+            await game.RunTurnAsync(game.Alice, turn: 2);
+
+            game.Bob.LifeTotal.Should().Be(two ? 20 : 20 - power,
+                two ? $"two creatures block {name}" : $"{name} has menace: one creature can't block it");
+        }
+    }
+
+    /// <summary>CR 702.19b — a creature with trample assigns the damage beyond
+    /// lethal to the player it attacks.</summary>
+    [Theory]
+    [Validates("Nef-Crop Entangler", 1)]
+    [InlineData("Nef-Crop Entangler")]
+    public async Task ACreatureWithTrample_AssignsTheRestToThePlayer(string name)
+    {
+        var power = Printed(Row(name).Power);
+        using var game = Game();
+        var card = (Creature)game.Place(game.Alice, name);
+        var blocker = (Creature)game.Place(game.Bob, "Mons's Goblin Raiders");
+        Attack(game, card);
+        game.Script(game.Alice).QueueYesNo(false);
+        Block(game, card, blocker);
+
+        await game.RunTurnAsync(game.Alice, turn: 2);
+
+        blocker.Zone.Should().Be(ZoneType.Graveyard);
+        game.Bob.LifeTotal.Should().Be(20 - (power - 1), "lethal damage to the 1/1, the rest to the player");
+    }
+
+    // ── "You may exert this creature as it attacks. When you do, ..." ───
+
+    /// <summary>What the creature is as it deals its combat damage.</summary>
+    private sealed record AsItDealsDamage(int Power, int Toughness, bool HasKeyword);
+
+    private static async Task<(TestGame Game, Creature Card, AsItDealsDamage? Seen, List<KeywordActionEvent> Actions)> AttackAlone(
+        string name, bool exert, string? keyword)
+    {
+        var game = Game();
+        var card = (Creature)game.Place(game.Alice, name);
+        var actions = game.Record<KeywordActionEvent>();
+        AsItDealsDamage? seen = null;
+        game.Services.EventBus.Subscribe<CombatDamageDealtEvent>(e =>
+        {
+            if (ReferenceEquals(e.SourceCard, card))
+                seen = new(card.Power, card.Toughness, keyword is not null && Majik.Core.Combat.CombatAbilities.HasKeyword(card, keyword));
+        });
+        Attack(game, card);
+        game.Script(game.Alice).QueueYesNo(exert);
+        await game.RunTurnAsync(game.Alice, turn: 2);
+        return (game, card, seen, actions);
+    }
+
+    /// <summary>CR 701.43d, 607.2h — the linked ability triggers only when the
+    /// creature was exerted, and gives it the printed bonus until end of turn.</summary>
+    [Theory]
+    [Validates("Bitterblade Warrior", 1)]
+    [Validates("Emberhorn Minotaur", 1)]
+    [Validates("Glory-Bound Initiate", 1)]
+    [Validates("Gust Walker", 1)]
+    [Validates("Hooded Brawler", 1)]
+    [Validates("Khenra Scrapper", 2)]
+    [Validates("Nef-Crop Entangler", 2)]
+    [Validates("Rhet-Crop Spearmaster", 1)]
+    [InlineData("Bitterblade Warrior", 1, 0, "Deathtouch")]
+    [InlineData("Emberhorn Minotaur", 1, 1, "Menace")]
+    [InlineData("Glory-Bound Initiate", 1, 3, "Lifelink")]
+    [InlineData("Gust Walker", 1, 1, "Flying")]
+    [InlineData("Hooded Brawler", 2, 2, null)]
+    [InlineData("Khenra Scrapper", 2, 0, null)]
+    [InlineData("Nef-Crop Entangler", 1, 2, null)]
+    [InlineData("Rhet-Crop Spearmaster", 1, 0, "First strike")]
+    public async Task ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn(string name, int power, int toughness, string? keyword)
+    {
+        var (basePower, baseToughness) = (Printed(Row(name).Power), Printed(Row(name).Toughness));
+
+        var (game, card, seen, actions) = await AttackAlone(name, exert: true, keyword);
+        using (game)
+        {
+            actions.Select(e => (e.Action, e.Player, e.Objects.Single())).Should().Equal((F.Exert, game.Alice, (ICard)card));
+            seen.Should().Be(new AsItDealsDamage(basePower + power, baseToughness + toughness, keyword is not null),
+                $"{name} was exerted: it gets +{power}/+{toughness}{(keyword is null ? "" : " and gains " + keyword)}");
+            game.Bob.LifeTotal.Should().Be(20 - basePower - power);
+            if (keyword == "Lifelink") game.Alice.LifeTotal.Should().Be(20 + basePower + power);
+            // "Until end of turn" (CR 514.2).
+            (card.Power, card.Toughness).Should().Be((basePower, baseToughness));
+            if (keyword is not null && !Row(name).ScryfallKeywords.Contains(keyword, StringComparer.OrdinalIgnoreCase))
+                Majik.Core.Combat.CombatAbilities.HasKeyword(card, keyword).Should().BeFalse();
+            // CR 701.43a — exerted: it stays tapped through her next untap step.
+            await game.RunTurnAsync(game.Bob, turn: 3);
+            await game.RunTurnAsync(game.Alice, turn: 4);
+            card.IsTapped.Should().BeTrue();
+        }
+
+        (game, card, seen, actions) = await AttackAlone(name, exert: false, keyword);
+        using (game)
+        {
+            actions.Should().BeEmpty();
+            seen.Should().Be(new AsItDealsDamage(basePower, baseToughness,
+                keyword is not null && Row(name).ScryfallKeywords.Contains(keyword, StringComparer.OrdinalIgnoreCase)),
+                $"{name} was not exerted: the linked ability does not trigger");
+            game.Bob.LifeTotal.Should().Be(20 - basePower);
+            await game.RunTurnAsync(game.Bob, turn: 3);
+            await game.RunTurnAsync(game.Alice, turn: 4);
+            card.IsTapped.Should().BeFalse();
+        }
+    }
+
+    /// <summary>Tah-Crop Elite: "When you do, creatures you control get +1/+1
+    /// until end of turn" — the ones she controls as it resolves, itself too.</summary>
+    [Fact]
+    [Validates("Tah-Crop Elite", 2)]
+    public async Task TahCropElite_Exerted_HerCreaturesGetPlusOnePlusOneUntilEndOfTurn()
+    {
+        foreach (var exert in new[] { true, false })
+        {
+            using var game = Game();
+            var elite = (Creature)game.Place(game.Alice, "Tah-Crop Elite");
+            var bears = (Creature)game.Place(game.Alice, "Grizzly Bears");
+            var theirs = (Creature)game.Place(game.Bob, "Grizzly Bears");
+            var actions = game.Record<KeywordActionEvent>();
+            (int, int, int)? powers = null;
+            game.Services.EventBus.Subscribe<CombatDamageDealtEvent>(e =>
+            {
+                if (ReferenceEquals(e.SourceCard, elite)) powers = (elite.Power, bears.Power, theirs.Power);
+            });
+            Attack(game, elite, bears);
+            game.Script(game.Alice).QueueYesNo(exert);
+
+            await game.RunTurnAsync(game.Alice, turn: 2);
+
+            actions.Count(e => e.Action == F.Exert).Should().Be(exert ? 1 : 0);
+            powers.Should().Be(exert ? (3, 3, 2) : (2, 2, 2));
+            game.Bob.LifeTotal.Should().Be(exert ? 14 : 16);
+            (elite.Power, elite.Toughness, bears.Power, bears.Toughness).Should().Be((2, 2, 2, 2), "until end of turn");
+        }
+    }
+
+    /// <summary>Watchful Naga: "When you do, draw a card."</summary>
+    [Fact]
+    [Validates("Watchful Naga", 1)]
+    public async Task WatchfulNaga_Exerted_ItsControllerDrawsACard()
+    {
+        foreach (var exert in new[] { true, false })
+        {
+            var (game, naga, _, actions) = await AttackAlone("Watchful Naga", exert, keyword: null);
+            using (game)
+            {
+                actions.Count(e => e.Action == F.Exert).Should().Be(exert ? 1 : 0);
+                // Her turn's own draw, and the linked ability's.
+                game.Alice.Zones.Hand.GetCards().Should().HaveCount(exert ? 2 : 1);
+                game.Bob.Zones.Hand.GetCards().Should().BeEmpty();
+                game.Bob.LifeTotal.Should().Be(18);
+                naga.IsTapped.Should().BeTrue();
+            }
+        }
+    }
+
+    /// <summary>Ahn-Crop Champion: "When you do, untap all other creatures you
+    /// control" — the ones that attacked with it, and not itself.</summary>
+    [Fact]
+    [Validates("Ahn-Crop Champion", 1)]
+    public async Task AhnCropChampion_Exerted_HerOtherCreaturesUntap()
+    {
+        foreach (var exert in new[] { true, false })
+        {
+            using var game = Game();
+            var champion = (Creature)game.Place(game.Alice, "Ahn-Crop Champion");
+            var bears = (Creature)game.Place(game.Alice, "Grizzly Bears");
+            var theirs = (Creature)game.Place(game.Bob, "Grizzly Bears");
+            using (game.Game.EnterScope()) Majik.Core.Primitives.Fx.Tap(theirs, game.Bob);
+            var actions = game.Record<KeywordActionEvent>();
+            Attack(game, champion, bears);
+            game.Script(game.Alice).QueueYesNo(exert);
+
+            await game.RunTurnAsync(game.Alice, turn: 2);
+
+            actions.Count(e => e.Action == F.Exert).Should().Be(exert ? 1 : 0);
+            game.Bob.LifeTotal.Should().Be(14, "both attacked");
+            champion.IsTapped.Should().BeTrue("\"all other creatures\"");
+            bears.IsTapped.Should().Be(!exert);
+            theirs.IsTapped.Should().BeTrue("\"you control\"");
+        }
+    }
+
+    // ── Glorybringer and Combat Celebrant ───────────────────────────────
+
+    /// <summary>CR 702.9b, 702.10b — "Flying, haste".</summary>
+    [Fact]
+    [ExpectsContainedFault]
+    [Validates("Glorybringer", 1)]
+    public async Task Glorybringer_FliesAndAttacksTheTurnItEnters()
+    {
+        using var game = Game();
+        var blocker = (Creature)game.Place(game.Bob, "Grizzly Bears");
+        for (var i = 0; i < 5; i++) game.Place(game.Alice, "Mountain");
+        var dragon = (Creature)game.Place(game.Alice, "Glorybringer", ZoneType.Hand);
+        game.Script(game.Alice).QueuePriorityAt(Majik.Core.StateMachine.StepStateType.PreCombatMain,
+            _ => new PriorityAction.CastSpell(dragon, []));
+        Attack(game, dragon);
+        game.Script(game.Alice).QueueYesNo(false);
+        Block(game, dragon, blocker);
+
+        await game.RunTurnAsync(game.Alice, turn: 2);
+
+        dragon.Zone.Should().Be(ZoneType.Battlefield);
+        game.Bob.LifeTotal.Should().Be(16, "haste: it attacked this turn; flying: the Bears can't block it");
+    }
+
+    /// <summary>CR 701.43d, 506.1 — Combat Celebrant: exerted as it attacks,
+    /// her other creatures untap and there is another combat phase, in which
+    /// it is not offered again ("if this creature hasn't been exerted this
+    /// turn").</summary>
+    [Fact]
+    [Validates("Combat Celebrant", 1)]
+    public async Task CombatCelebrant_Exerted_UntapsTheOthers_AndThereIsAnotherCombat_OnceATurn()
+    {
+        using var game = Game();
+        var celebrant = (Creature)game.Place(game.Alice, "Combat Celebrant");
+        var bears = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var actions = game.Record<KeywordActionEvent>();
+        // In the second combat it attacks again, untapped by hand between the
+        // two, and she is not asked: only one answer is queued.
+        var combats = 0;
+        game.Services.EventBus.Subscribe<Majik.Core.Events.StepStartedEvent>(e =>
+        {
+            if (e.StepType != Majik.Core.StateMachine.StepStateType.BeginningOfCombat) return;
+            if (++combats == 2) Majik.Core.Primitives.Fx.Untap(celebrant);
+        });
+        Attack(game, celebrant, bears);
+        Attack(game, celebrant, bears);
+        game.Script(game.Alice).QueueYesNo(true);
+
+        await game.RunTurnAsync(game.Alice, turn: 2);
+
+        combats.Should().Be(2, "after this phase, there is an additional combat phase");
+        actions.Count(e => e.Action == F.Exert).Should().Be(1, "it was exerted this turn: not offered in the second combat");
+        game.Bob.LifeTotal.Should().Be(20 - 2 * (4 + 2), "the Bears untapped and attacked in both combats");
+
+        // Declined, nothing happens beyond the attack.
+        using var declined = Game();
+        var second = (Creature)declined.Place(declined.Alice, "Combat Celebrant");
+        var others = (Creature)declined.Place(declined.Alice, "Grizzly Bears");
+        Attack(declined, second, others);
+        declined.Script(declined.Alice).QueueYesNo(false);
+        await declined.RunTurnAsync(declined.Alice, turn: 2);
+        declined.Bob.LifeTotal.Should().Be(14);
+        others.IsTapped.Should().BeTrue();
+    }
+}

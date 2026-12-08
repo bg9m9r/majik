@@ -487,8 +487,6 @@ new ReplacementBus	CardData/Factories/ColdsteelHeartFactoryTests.cs	4
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/CollectorOupheFactoryTests.cs	11
 new EventBus	CardData/Factories/CollectorOupheFactoryTests.cs	1
 new Player	CardData/Factories/CollectorOupheFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/CombatCelebrantFactoryTests.cs	9
-new EventBus	CardData/Factories/CombatCelebrantFactoryTests.cs	1
 new Player	CardData/Factories/CombatCelebrantFactoryTests.cs	2
 Card.Zone.set	CardData/Factories/CombatResearchTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/CombatResearchTests.cs	2

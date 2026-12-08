@@ -32,6 +32,52 @@ public sealed class SourceGetsUntilEndOfTurnEffect(int power, int toughness, IRe
     }
 }
 
+/// <summary>"Creatures you control get +P/+T until end of turn": the creatures
+/// the controller controls as it resolves (CR 611.2c).</summary>
+public sealed class CreaturesYouControlGetUntilEndOfTurnEffect(int power, int toughness) : IEffect
+{
+    public string Description => $"creatures you control get +{power}/+{toughness} until end of turn";
+
+    public ValueTask ExecuteAsync(ResolutionContext ctx)
+    {
+        if ((Players.Player?)ctx.Controller is not { } you) return ValueTask.CompletedTask;
+        foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
+        {
+            (you.Game?.Services.Effects ?? creature.ActiveEffects)?.Register(new PumpUntilEndOfTurnEffect(creature, power, toughness));
+        }
+        return ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>"Untap all other creatures you control": every creature the
+/// controller controls but the ability's source (CR 701.26).</summary>
+public sealed class UntapAllOtherCreaturesYouControlEffect : IEffect
+{
+    public string Description => "untap all other creatures you control";
+
+    public ValueTask ExecuteAsync(ResolutionContext ctx)
+    {
+        if ((Players.Player?)ctx.Controller is not { } you) return ValueTask.CompletedTask;
+        foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
+        {
+            if (!ReferenceEquals(creature, ctx.Source)) Primitives.Fx.Untap(creature);
+        }
+        return ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>"Draw a card": the ability's controller draws (CR 121.1).</summary>
+public sealed class YouDrawEffect(int count) : IEffect
+{
+    public string Description => count == 1 ? "draw a card" : $"draw {count} cards";
+
+    public async ValueTask ExecuteAsync(ResolutionContext ctx)
+    {
+        if ((Players.Player?)ctx.Controller is not { } you) return;
+        await Primitives.Fx.DrawCardsAsync(you, count, ctx).ConfigureAwait(false);
+    }
+}
+
 /// <summary>
 /// The linked "When you do" effects the text route reads after "You may exert
 /// this creature as it attacks." (CR 701.43d). The whole sentence must be the
@@ -42,6 +88,9 @@ public static partial class ExertLinkedEffects
 {
     [GeneratedRegex(@"^it gets \+(?<p>\d+)/\+(?<t>\d+)(?: and gains (?<keyword>[a-z]+(?: strike)?))? until end of turn$", RegexOptions.CultureInvariant)]
     private static partial Regex ItGets();
+
+    [GeneratedRegex(@"^creatures you control get \+(?<p>\d+)/\+(?<t>\d+) until end of turn$", RegexOptions.CultureInvariant)]
+    private static partial Regex TeamGets();
 
     private static readonly Dictionary<string, string> Keywords = new(StringComparer.Ordinal)
     {
@@ -54,7 +103,20 @@ public static partial class ExertLinkedEffects
     /// <summary>The effects of "When you do, <paramref name="effectText"/>.", or null.</summary>
     public static IReadOnlyList<IEffect>? Read(string effectText)
     {
-        var m = ItGets().Match(effectText.Trim());
+        var text = effectText.Trim();
+        if (text == "untap all other creatures you control") return [new UntapAllOtherCreaturesYouControlEffect()];
+        if (text == "draw a card") return [new YouDrawEffect(1)];
+        var team = TeamGets().Match(text);
+        if (team.Success)
+        {
+            return
+            [
+                new CreaturesYouControlGetUntilEndOfTurnEffect(
+                    int.Parse(team.Groups["p"].Value, CultureInfo.InvariantCulture),
+                    int.Parse(team.Groups["t"].Value, CultureInfo.InvariantCulture)),
+            ];
+        }
+        var m = ItGets().Match(text);
         if (!m.Success) return null;
         var keywords = new List<string>();
         if (m.Groups["keyword"].Success)
