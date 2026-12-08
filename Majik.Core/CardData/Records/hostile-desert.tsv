@@ -1,5 +1,5 @@
 card	line	proved by	text
 Hostile Desert	hash	abfb3d82927855e7	
 Hostile Desert	0	-	(no mana cost) Land — Desert
-Hostile Desert	1	-	{T}: Add {C}.
+Hostile Desert	1	family:tap-for-mana(C)	{T}: Add {C}.
 Hostile Desert	2	-	{2}, Exile a land card from your graveyard: This land becomes a 3/4 Elemental creature until end of turn. It's still a land.

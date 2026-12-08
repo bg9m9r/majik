@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -33,6 +34,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class QuicksandFactoryTests
 {
+    private readonly TestGame _game = new();
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
 
@@ -129,11 +131,28 @@ public class QuicksandFactoryTests
     [Fact]
     public void PumpAbility_CandidateGatherer_NoLookup_ReturnsEmpty()
     {
-        // Shape-only / dispatcher path — no live combat wired.
-        var land = QuicksandFactory.Create(_alice);
+        // Dispatcher path, outside combat: no creature is attacking.
+        var land = QuicksandFactory.Create(_game.Alice);
         var pump = land.Abilities.OfType<ActivatedAbility>().Single();
 
-        pump.TargetRequests[0].CandidateGatherer!(null!).Should().BeEmpty();
+        pump.TargetRequests[0].CandidateGatherer!(_game.Context(_game.Alice)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PumpAbility_CandidateGatherer_NoLookup_OffersTheGamesAttackers()
+    {
+        // Dispatcher path, in combat (CR 506.2): the attacking creatures of
+        // the game's combat, and no other creature.
+        var land = QuicksandFactory.Create(_game.Alice);
+        var pump = land.Abilities.OfType<ActivatedAbility>().Single();
+        var attacker = _game.Place(_game.Bob, new Creature("Attacker", "{1}{G}", 2, 2));
+        var blocker = _game.Place(_game.Alice, new Creature("Blocker", "{1}{G}", 2, 2));
+        _game.Place(_game.Bob, new Creature("Idle", "{1}{G}", 2, 2));
+        LiveAttack.Declare(_game.Bob, _game.Alice, attacker);
+        LiveAttack.Block(blocker, attacker);
+
+        pump.TargetRequests[0].CandidateGatherer!(_game.Context(_game.Alice))
+            .Should().Equal(attacker);
     }
 
     // -----------------------------------------------------------------------

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Talisman of Creativity	hash	4277f6257b6c5b6a	
-Talisman of Creativity	0	-	{2} Artifact
-Talisman of Creativity	1	-	{T}: Add {C}.
-Talisman of Creativity	2	-	{T}: Add {U} or {R}. This artifact deals 1 damage to you.
+Talisman of Creativity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Creativity	1	family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Creativity	2	family:tap-for-mana-and-damage(U or R;1)	{T}: Add {U} or {R}. This artifact deals 1 damage to you.

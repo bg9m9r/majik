@@ -121,7 +121,7 @@ public static class AjaniNacatlPariahFactory
             {
                 Fx.Inline($"{FrontName}: you may exile him, then return him transformed", async rc =>
                 {
-                    if (!rc.SourceIsTheObjectThatTriggered(card)) return;
+                    if (!rc.SourceIsStillThatPermanent(card)) return;
                     if (rc.AgentFor(rc.Controller) is { } agent
                         && !await agent.ChooseOptionalAsync(
                             "Exile Ajani, then return him to the battlefield transformed?",

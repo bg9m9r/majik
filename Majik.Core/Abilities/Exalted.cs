@@ -26,7 +26,7 @@ public static class Exalted
     /// <summary>The exalted trigger of <paramref name="source"/> (any permanent:
     /// Cathedral of War is a land). <paramref name="attackingCreatures"/> reads
     /// the creatures declared as attackers; it defaults to the game's combat
-    /// (<see cref="Majik.Core.Combat.LiveCombat"/>).</summary>
+    /// (<see cref="Majik.Core.Combat.CombatState"/>).</summary>
     public static TriggeredAbility Build(
         Permanent source,
         Player controller,
@@ -34,7 +34,7 @@ public static class Exalted
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
-        attackingCreatures ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
+        attackingCreatures ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(controller);
 
         // Exalted triggers once per declaration (CR 508.1m), and the trigger
         // resolves before attackers can be declared again, so one captured

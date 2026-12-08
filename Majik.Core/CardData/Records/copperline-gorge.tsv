@@ -2,4 +2,4 @@ card	line	proved by	text
 Copperline Gorge	hash	ce4f62ae240ffe7b	
 Copperline Gorge	0	-	(no mana cost) Land
 Copperline Gorge	1	-	This land enters tapped unless you control two or fewer other lands.
-Copperline Gorge	2	-	{T}: Add {R} or {G}.
+Copperline Gorge	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.

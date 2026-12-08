@@ -1,6 +1,6 @@
 card	line	proved by	text
 Simic Growth Chamber	hash	be452d286fb71c35	
 Simic Growth Chamber	0	-	(no mana cost) Land
-Simic Growth Chamber	1	-	This land enters tapped.
+Simic Growth Chamber	1	family:enters-tapped(this)	This land enters tapped.
 Simic Growth Chamber	2	-	When this land enters, return a land you control to its owner's hand.
-Simic Growth Chamber	3	-	{T}: Add {G}{U}.
+Simic Growth Chamber	3	family:tap-for-mana(GU)	{T}: Add {G}{U}.

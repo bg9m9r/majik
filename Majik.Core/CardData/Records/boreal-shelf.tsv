@@ -1,5 +1,5 @@
 card	line	proved by	text
 Boreal Shelf	hash	d73fd65182e3292c	
-Boreal Shelf	0	-	(no mana cost) Snow Land
-Boreal Shelf	1	-	This land enters tapped.
-Boreal Shelf	2	-	{T}: Add {W} or {U}.
+Boreal Shelf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land
+Boreal Shelf	1	family:enters-tapped(this)	This land enters tapped.
+Boreal Shelf	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

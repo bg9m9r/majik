@@ -97,7 +97,7 @@ public class CardDrawScanTests
         ["CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Bespoke/RevealUntilNonlandToHandTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs"] = 1,
-        ["CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs"] = 2,
+        ["CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs"] = 1,
         // Opening hands (CR 103.5) are dealt before the game starts; no
         // draw trigger, miracle or turn tally applies to them.
         ["Game/MulliganController.cs"] = 1,

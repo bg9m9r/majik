@@ -81,7 +81,7 @@ public class AdantoVanguardFactoryTests
         _game.Place(_alice, c);
 
         // What the game's combat records as the Vanguard is declared (CR 508.1).
-        CombatMembershipRegistryProvider.Current.RecordAttacker(c);
+        LiveAttack.Declare(_alice, _bob, c);
         _game.Services.EventBus.Publish(new CreatureAttacksEvent(c, _bob));
 
         var chars = svc.Compute(c);

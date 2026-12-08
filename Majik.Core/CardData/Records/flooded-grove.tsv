@@ -1,5 +1,5 @@
 card	line	proved by	text
 Flooded Grove	hash	e8b3b01b55778887	
 Flooded Grove	0	-	(no mana cost) Land
-Flooded Grove	1	-	{T}: Add {C}.
+Flooded Grove	1	family:tap-for-mana(C)	{T}: Add {C}.
 Flooded Grove	2	-	{G/U}, {T}: Add {G}{G}, {G}{U}, or {U}{U}.

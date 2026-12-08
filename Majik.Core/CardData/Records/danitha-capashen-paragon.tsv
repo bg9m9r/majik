@@ -1,5 +1,5 @@
 card	line	proved by	text
 Danitha Capashen, Paragon	hash	db9348e1da1d01e8	
 Danitha Capashen, Paragon	0	-	{2}{W} Legendary Creature — Human Knight 2/2
-Danitha Capashen, Paragon	1	-	First strike, vigilance, lifelink
+Danitha Capashen, Paragon	1	family:combat-keyword(first strike;vigilance;lifelink)	First strike, vigilance, lifelink
 Danitha Capashen, Paragon	2	-	Aura and Equipment spells you cast cost {1} less to cast.

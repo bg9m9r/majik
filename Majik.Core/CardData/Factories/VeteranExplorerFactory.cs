@@ -180,11 +180,7 @@ public static class VeteranExplorerFactory
             player.Zones.Library.RemoveCard(pick);
             player.Zones.Battlefield.AddCard(pick);
             pick.SetZone(ZoneType.Battlefield);
-            if (pick is Permanent perm)
-            {
-                perm.SetController(player);
-                perm.MarkEnteredBattlefield();
-            }
+            if (pick is Permanent perm) perm.SetController(player);
         }
     }
 

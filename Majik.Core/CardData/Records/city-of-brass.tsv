@@ -2,4 +2,4 @@ card	line	proved by	text
 City of Brass	hash	cf27b61e7a475fa3	
 City of Brass	0	-	(no mana cost) Land
 City of Brass	1	-	Whenever this land becomes tapped, it deals 1 damage to you.
-City of Brass	2	-	{T}: Add one mana of any color.
+City of Brass	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

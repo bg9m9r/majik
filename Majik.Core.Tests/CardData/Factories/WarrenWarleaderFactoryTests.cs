@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Tests.Helpers;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -38,6 +39,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class WarrenWarleaderFactoryTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------------
     // Identity
     // -----------------------------------------------------------------------
@@ -97,8 +100,8 @@ public class WarrenWarleaderFactoryTests
     [Fact]
     public void AttackTrigger_OnlyFiresWhenControllerIsAttackingPlayer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var combat = new CombatManager(eventBus);
@@ -148,8 +151,8 @@ public class WarrenWarleaderFactoryTests
     [Fact]
     public void DefaultMode_CreatesTappedAndAttacking1_1WhiteRabbitToken()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
@@ -197,8 +200,8 @@ public class WarrenWarleaderFactoryTests
     [Fact]
     public async System.Threading.Tasks.Task PumpMode_GivesAttackingCreaturesYouControlPlusOnePlusOne()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);

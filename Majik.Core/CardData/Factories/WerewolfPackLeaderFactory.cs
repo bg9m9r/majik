@@ -142,8 +142,8 @@ public static class WerewolfPackLeaderFactory
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         // Base shape (name / Creature — Human Werewolf / {G}{G} / 3/3) from the
         // embedded JSON.

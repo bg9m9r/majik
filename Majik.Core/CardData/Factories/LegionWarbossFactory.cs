@@ -158,11 +158,11 @@ public static class LegionWarbossFactory
         // pipeline / tests; resolution rechecks legality (CR 608.2b).
         // ----------------------------------------------------------------
         // #4369 — CR 506.4 / 702.134a: the attacking creatures now. With no
-        // source supplied (the deck path), the game's combat registry.
+        // source supplied (the deck path), the game's combat.
         System.Collections.Generic.IReadOnlyList<Permanent> Attackers() =>
             attackingCreaturesSource is not null
                 ? attackingCreaturesSource() ?? (System.Collections.Generic.IReadOnlyList<Permanent>)System.Array.Empty<Permanent>()
-                : Majik.Core.Combat.CombatMembershipRegistryProvider.Current.Attacking();
+                : Majik.Core.Combat.CombatStatus.AttackingCreatures(card.Controller ?? owner);
 
         TriggeredAbility? mentorTrigger = null;
         var mentorEffect = Effect.WithContext(

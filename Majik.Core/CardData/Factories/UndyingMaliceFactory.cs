@@ -159,9 +159,6 @@ public static class UndyingMaliceFactory
 
                 // One +1/+1 counter (the granted ability's text).
                 CountersService.Add(source, CounterType.PlusOnePlusOne, 1);
-
-                // ETB bookkeeping (re-stamp entry timestamp for the legend rule).
-                source.MarkEnteredBattlefield();
             });
 
         // No intervening-if — Undying Malice returns the creature

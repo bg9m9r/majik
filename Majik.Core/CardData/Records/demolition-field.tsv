@@ -1,5 +1,5 @@
 card	line	proved by	text
 Demolition Field	hash	ec7aab3ca42e75d6	
 Demolition Field	0	-	(no mana cost) Land
-Demolition Field	1	-	{T}: Add {C}.
+Demolition Field	1	family:tap-for-mana(C)	{T}: Add {C}.
 Demolition Field	2	-	{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. That land's controller may search their library for a basic land card, put it onto the battlefield, then shuffle. You may search your library for a basic land card, put it onto the battlefield, then shuffle.

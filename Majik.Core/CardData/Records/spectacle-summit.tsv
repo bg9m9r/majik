@@ -1,6 +1,6 @@
 card	line	proved by	text
 Spectacle Summit	hash	44bd6431b0ce425d	
 Spectacle Summit	0	-	(no mana cost) Land
-Spectacle Summit	1	-	This land enters tapped.
-Spectacle Summit	2	-	{T}: Add {U} or {R}.
+Spectacle Summit	1	family:enters-tapped(this)	This land enters tapped.
+Spectacle Summit	2	family:tap-for-mana(U or R)	{T}: Add {U} or {R}.
 Spectacle Summit	3	-	{2}{U}{R}, {T}: Surveil 1.

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Orzhov Basilica	hash	ea1fd1affd5d9d8f	
 Orzhov Basilica	0	-	(no mana cost) Land
-Orzhov Basilica	1	-	This land enters tapped.
+Orzhov Basilica	1	family:enters-tapped(this)	This land enters tapped.
 Orzhov Basilica	2	-	When this land enters, return a land you control to its owner's hand.
-Orzhov Basilica	3	-	{T}: Add {W}{B}.
+Orzhov Basilica	3	family:tap-for-mana(WB)	{T}: Add {W}{B}.

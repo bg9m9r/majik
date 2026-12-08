@@ -2,4 +2,4 @@ card	line	proved by	text
 Darksteel Ingot	hash	6cbd769e0f51fe9d	
 Darksteel Ingot	0	-	{3} Artifact
 Darksteel Ingot	1	-	Indestructible
-Darksteel Ingot	2	-	{T}: Add one mana of any color.
+Darksteel Ingot	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

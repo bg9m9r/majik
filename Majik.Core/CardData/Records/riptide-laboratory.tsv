@@ -1,5 +1,5 @@
 card	line	proved by	text
 Riptide Laboratory	hash	7df7f67cef9a7f19	
 Riptide Laboratory	0	-	(no mana cost) Land
-Riptide Laboratory	1	-	{T}: Add {C}.
+Riptide Laboratory	1	family:tap-for-mana(C)	{T}: Add {C}.
 Riptide Laboratory	2	-	{1}{U}, {T}: Return target Wizard you control to its owner's hand.

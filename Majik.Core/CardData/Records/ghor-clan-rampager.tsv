@@ -1,5 +1,5 @@
 card	line	proved by	text
 Ghor-Clan Rampager	hash	d7c111544c5f8947	
 Ghor-Clan Rampager	0	-	{2}{R}{G} Creature — Beast 4/4
-Ghor-Clan Rampager	1	-	Trample
+Ghor-Clan Rampager	1	family:combat-keyword(trample)	Trample
 Ghor-Clan Rampager	2	-	Bloodrush — {R}{G}, Discard this card: Target attacking creature gets +4/+4 and gains trample until end of turn.

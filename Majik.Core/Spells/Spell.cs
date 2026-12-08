@@ -39,8 +39,14 @@ public class Spell : ISpell, IHoldsObjects
     /// (Spellskite, Misdirection, Deflecting Swat … CR 115.7), the CR 608.2b
     /// recheck reads it, and resolution builds the effects from it
     /// (<see cref="ResolveAsync"/>). Copies fill it directly.
+    /// <para>CR 400.7 — each target is held as the object it was when it became
+    /// this spell's target (<see cref="HeldTarget"/>), whoever wrote it: a card
+    /// that has changed zones since, even back to the same zone, is a new
+    /// object and no longer the spell's target.</para>
     /// </summary>
-    public IList<object> ChosenTargets { get; } = new List<object>();
+    public IList<object> ChosenTargets => _chosen;
+
+    private readonly HeldTargetList _chosen = new();
 
     // Slot sizes of a cast spell's targets (one per target request), so the
     // flat ChosenTargets can be cut back into the slots its EffectFactory reads.
@@ -49,12 +55,6 @@ public class Spell : ISpell, IHoldsObjects
     // pipeline), and the targets the current effects were built for.
     private SpellEffectBuilder? _rebuildEffects;
     private object[]? _effectsBuiltFor;
-    // CR 608.2b / 400.7 — each current target as the spell took it (announced,
-    // or put there by a redirect) and a card target's zone-change count at that
-    // moment. A card that has changed zones since, even back to the same zone,
-    // is a new object: no longer the spell's target.
-    private object[]? _announced;
-    private int?[]? _announcedZoneChanges;
     // The live game the spell is resolving in, for the per-request recheck.
     private GameContext? _resolvingIn;
 
@@ -97,11 +97,7 @@ public class Spell : ISpell, IHoldsObjects
         _slotSizes = slots.Select(s => s.Count).ToArray();
         _rebuildEffects = rebuildEffects;
         _effectsBuiltFor = ChosenTargets.ToArray();
-        _announced = ChosenTargets.ToArray();
-        _announcedZoneChanges = _announced.Select(ZoneChangesOf).ToArray();
     }
-
-    private static int? ZoneChangesOf(object target) => target is Card c ? c.ZoneChangeCount : null;
 
     /// <summary>
     /// CR 707.10 — a copy has the original's targets, slot shape and target
@@ -116,11 +112,9 @@ public class Spell : ISpell, IHoldsObjects
     internal void CopyTargetsFrom(Spell original)
     {
         RetargetRequests = original.RetargetRequests;
-        ChosenTargets.Clear();
-        foreach (var t in original.ChosenTargets) ChosenTargets.Add(t);
+        // Each as the object the original's target is (CR 707.10, 400.7).
+        _chosen.ReplaceWith(original._chosen.AllHeld);
         _slotSizes = original._slotSizes?.ToArray();
-        _announced = original._announced?.ToArray();
-        _announcedZoneChanges = original._announcedZoneChanges?.ToArray();
         _rebuildEffects = original._rebuildEffects;
         if (_rebuildEffects is not null && _slotSizes is not null)
         {
@@ -134,48 +128,33 @@ public class Spell : ISpell, IHoldsObjects
     /// slot of the original. The slot record (and so the copy's own effects,
     /// rebuilt as it resolves) follows the new choice, which may change the
     /// number of targets in a slot ("up to" requests).
+    /// <para>CR 400.7 — a target of a slot in <paramref name="chosenAnew"/> was
+    /// chosen for the copy and is held as the object it is now, also when it is
+    /// the card the original targeted (which may have left and come back
+    /// since). A target the copy kept stays the object the original's is.</para>
     /// </summary>
-    internal void SetCopyTargetSlots(IReadOnlyList<IReadOnlyList<object>> slots)
+    internal void SetCopyTargetSlots(
+        IReadOnlyList<IReadOnlyList<object>> slots, IReadOnlyCollection<int>? chosenAnew = null)
     {
-        if (_slotSizes is null || slots.Count != _slotSizes.Length)
+        var previous = _chosen.AllHeld.ToList();
+        var held = new List<HeldTarget>();
+        for (var slot = 0; slot < slots.Count; slot++)
         {
-            SetCopyTargets(slots.SelectMany(s => s).ToList());
-            return;
+            var anew = chosenAnew?.Contains(slot) == true;
+            foreach (var t in slots[slot])
+            {
+                var kept = anew ? null : previous.FirstOrDefault(p => ReferenceEquals(p.Chosen, t));
+                held.Add(kept ?? HeldTarget.Take(t));
+            }
         }
-        var flat = slots.SelectMany(s => s).ToList();
-        var previous = ChosenTargets.ToArray();
-        var previousChanges = _announcedZoneChanges;
-        ChosenTargets.Clear();
-        foreach (var t in flat) ChosenTargets.Add(t);
-        _slotSizes = slots.Select(s => s.Count).ToArray();
-        // A kept target keeps the zone-change count it was taken with
-        // (CR 400.7); a new one is taken now.
-        _announced = flat.ToArray();
-        _announcedZoneChanges = flat.Select(t =>
-        {
-            var i = Array.FindIndex(previous, p => ReferenceEquals(p, t));
-            return i >= 0 && previousChanges is not null && i < previousChanges.Length
-                ? previousChanges[i]
-                : ZoneChangesOf(t);
-        }).ToArray();
-    }
-
-    /// <summary>CR 707.10c — the new targets chosen for a copy with no slot
-    /// record. A choice that changes the number of targets no longer fits the
-    /// recorded slots, so the slot record is dropped.</summary>
-    internal void SetCopyTargets(IReadOnlyList<object> targets)
-    {
-        if (targets.Count == ChosenTargets.Count)
-        {
-            for (var i = 0; i < targets.Count; i++)
-                if (!ReferenceEquals(targets[i], ChosenTargets[i])) RedirectTarget(i, targets[i]);
-            return;
-        }
-        ChosenTargets.Clear();
-        foreach (var t in targets) ChosenTargets.Add(t);
-        _slotSizes = null;
-        _announced = null;
-        _announcedZoneChanges = null;
+        _chosen.ReplaceWith(held);
+        // A slot record the choice no longer fits (a different number of
+        // targets) is dropped; the kept targets still keep their objects
+        // (CR 400.7).
+        if (_slotSizes is not null && slots.Count == _slotSizes.Length)
+            _slotSizes = slots.Select(s => s.Count).ToArray();
+        else if (held.Count != previous.Count)
+            _slotSizes = null;
     }
 
     /// <summary>
@@ -187,12 +166,8 @@ public class Spell : ISpell, IHoldsObjects
     public void RedirectTarget(int index, object newTarget)
     {
         ArgumentNullException.ThrowIfNull(newTarget);
+        // Taken as the object it is now (CR 400.7).
         ChosenTargets[index] = newTarget;
-        if (_announced is not null && _announcedZoneChanges is not null && index < _announced.Length)
-        {
-            _announced[index] = newTarget;
-            _announcedZoneChanges[index] = ZoneChangesOf(newTarget);
-        }
     }
 
     /// <summary>
@@ -267,39 +242,39 @@ public class Spell : ISpell, IHoldsObjects
     /// <summary>
     /// CR 608.2b — whether the target at <paramref name="index"/> of
     /// <see cref="ChosenTargets"/> is still legal.
-    /// <para>For a spell cast through SpellCastFlow, a target is legal when
-    /// all of these hold:</para>
-    /// <list type="bullet">
-    ///   <item>CR 400.7 — it is the same object: a card target has not
-    ///   changed zones since the spell took it (announced, or redirected via
-    ///   <see cref="RedirectTarget"/>);</item>
-    ///   <item>#4601 — CR 608.2b / 115.4: it is still a candidate for its
-    ///   slot's requirement, by the evaluation the cast offered it from
-    ///   (<see cref="Majik.Core.Targeting.TargetEvaluator.StillLegal"/> on the
-    ///   request's <see cref="TargetRequest.Spec"/>), judged now (with
-    ///   <paramref name="game"/>, or the game it is resolving in) for the
-    ///   spell's controller: its filter still picks it out (a rider that
-    ///   stopped holding, "tapped", "power or toughness 1 or less",
-    ///   "nonblack", "you don't control", makes it illegal) and the spell can
-    ///   still target it (hexproof, shroud, protection gained in response).</item>
-    /// </list>
+    /// <para>For every spell, however it was built: CR 400.7 — it is still the
+    /// object it was when it became this spell's target (announced, written to
+    /// <see cref="ChosenTargets"/>, or redirected via <see cref="RedirectTarget"/>;
+    /// <see cref="HeldTarget.Current"/>). A card that has changed zones since is
+    /// a new object.</para>
+    /// <para>For a spell cast through SpellCastFlow, also #4601 — CR 608.2b /
+    /// 115.4: it is still a candidate for its slot's requirement, by the
+    /// evaluation the cast offered it from
+    /// (<see cref="Majik.Core.Targeting.TargetEvaluator.StillLegal(TargetSpec, HeldTarget, GameContext?, TargetChooser)"/>
+    /// on the request's <see cref="TargetRequest.Spec"/>), judged now (with
+    /// <paramref name="game"/>, or the game it is resolving in) for the spell's
+    /// controller: its filter still picks it out (a rider that stopped holding,
+    /// "tapped", "power or toughness 1 or less", "nonblack", "you don't
+    /// control", makes it illegal) and the spell can still target it (hexproof,
+    /// shroud, protection gained in response).</para>
     /// <para>A slot with no requirement recorded is judged by the first and
     /// targetability alone; a spell built without the cast pipeline (a test's)
-    /// by <see cref="TargetLegalityPredicate"/>, else legal.</para>
+    /// by the first and <see cref="TargetLegalityPredicate"/>.</para>
     /// </summary>
     public bool IsTargetLegal(int index) => IsTargetLegal(index, null);
 
     /// <inheritdoc cref="IsTargetLegal(int)"/>
-    public bool IsTargetLegal(int index, GameContext? game)
-    {
-        var target = ChosenTargets[index];
-        if (_announced is null || _announcedZoneChanges is null)
-            return TargetLegalityPredicate?.Invoke(target) ?? true;
+    public bool IsTargetLegal(int index, GameContext? game) => LegalTarget(index, game) is not null;
 
+    /// <summary>The target at <paramref name="index"/> as the object it is now
+    /// (CR 708.8: for a permanent turned face up, another card than the one
+    /// chosen), or null when it is illegal (<see cref="IsTargetLegal(int)"/>).</summary>
+    private object? LegalTarget(int index, GameContext? game)
+    {
         // CR 400.7 — the same object it was when it became a target.
-        var sameObject = !(index < _announced.Length && ReferenceEquals(_announced[index], target)
-            && target is Card card && _announcedZoneChanges[index] is { } changes
-            && card.ZoneChangeCount != changes);
+        if (_chosen.Held(index).Current is not { } target) return null;
+        if (_slotSizes is null)
+            return TargetLegalityPredicate?.Invoke(target) ?? true ? target : null;
 
         // #4601 — CR 608.2b: still a candidate for its slot's requirement, by
         // the one evaluation the cast offered it from (TargetEvaluator): its
@@ -312,11 +287,11 @@ public class Spell : ISpell, IHoldsObjects
             X: Card is Majik.Core.Cards.Card own ? ObjectViews.Of(own, SourceObject).Cast.PendingCastX : null) { Self = this };
         game ??= _resolvingIn;
         if (RequestForTarget(index) is { } request)
-            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, target, game, who, sameObject);
+            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, target, game, who) ? target : null;
 
         // A slot with no requirement recorded (a copy of a spell cast with
         // none): the same object, and targetable by this spell.
-        return sameObject && Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(target, Controller, Card);
+        return Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(target, Controller, Card) ? target : null;
     }
 
     /// <summary>
@@ -331,15 +306,15 @@ public class Spell : ISpell, IHoldsObjects
     /// A copy rebuilds through the original's pipeline for the copy's own
     /// controller (CR 707.10). No-op for spells without a rebuild (test spells).
     /// </summary>
-    private void SyncEffectsWithTargets()
+    private object[] SyncEffectsWithTargets()
     {
-        if (_rebuildEffects is null || _slotSizes is null) return;
         var current = new object[ChosenTargets.Count];
         for (var i = 0; i < current.Length; i++)
-            current[i] = IsTargetLegal(i) ? ChosenTargets[i] : IllegalTarget.Instance;
+            current[i] = LegalTarget(i, null) ?? IllegalTarget.Instance;
+        if (_rebuildEffects is null || _slotSizes is null) return current;
         if (_effectsBuiltFor is not null && current.Length == _effectsBuiltFor.Length
             && current.Zip(_effectsBuiltFor).All(p => ReferenceEquals(p.First, p.Second)))
-            return;
+            return current;
 
         var slots = new List<IReadOnlyList<object>>(_slotSizes.Length);
         var at = 0;
@@ -352,6 +327,7 @@ public class Spell : ISpell, IHoldsObjects
         _effects.Clear();
         _effects.AddRange(rebuilt);
         _effectsBuiltFor = current;
+        return current;
     }
 
     /// <summary>
@@ -607,7 +583,15 @@ public class Spell : ISpell, IHoldsObjects
     /// </summary>
     public ObjectRef? SourceObject { get; internal set; }
 
-    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects => SourceObject is { } held ? [held] : [];
+    // The object the spell is, and the objects its targets are.
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects =>
+        SourceObject is { } held ? _chosen.Objects.Prepend(held) : _chosen.Objects;
+
+    /// <summary>This spell's targets in a simulated copy of the game, where
+    /// <paramref name="copyOf"/> gives the copy's object for one of this
+    /// game's: each is the same object there (CR 400.7).</summary>
+    internal void CopyTargetsInto(Spell copy, Func<object, object> copyOf) =>
+        copy._chosen.ReplaceWith(_chosen.AllHeld.Select(t => t.CopyFor(copyOf)));
 
     public Spell(ICard card, Player controller, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null)
     {
@@ -667,13 +651,15 @@ public class Spell : ISpell, IHoldsObjects
         _resolutionState = ResolutionState.Resolving();
 
         _resolvingIn = game;
-        SyncEffectsWithTargets();
+        // CR 608.2b — the targets as the objects they are now; an illegal one
+        // is IllegalTarget, which no effect acts on.
+        var current = SyncEffectsWithTargets();
 
         // Spell.ChosenTargets is a flat list (CR 601.2c); present it to the
         // resolution context as a single target group so async effects can
         // read ChosenTargets[0] uniformly with the ability paths.
-        var chosen = ChosenTargets.Count > 0
-            ? new IReadOnlyList<object>[] { ChosenTargets.ToList() }
+        var chosen = current.Length > 0
+            ? new IReadOnlyList<object>[] { current }
             : Array.Empty<IReadOnlyList<object>>();
         // CR 608 — surface the resolving spell's underlying card so resolution
         // effects can read per-cast state stamped at payment time, most notably

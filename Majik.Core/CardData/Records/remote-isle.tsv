@@ -1,6 +1,6 @@
 card	line	proved by	text
 Remote Isle	hash	3f8ad84c12231d9a	
 Remote Isle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Remote Isle	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	This land enters tapped.
-Remote Isle	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	{T}: Add {U}.
+Remote Isle	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:enters-tapped(this)	This land enters tapped.
+Remote Isle	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:tap-for-mana(U)	{T}: Add {U}.
 Remote Isle	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}

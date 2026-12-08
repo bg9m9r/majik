@@ -1,5 +1,5 @@
 card	line	proved by	text
 Griselbrand	hash	13b7c85dc4250a71	
 Griselbrand	0	-	{4}{B}{B}{B}{B} Legendary Creature — Demon 7/7
-Griselbrand	1	-	Flying, lifelink
+Griselbrand	1	family:combat-keyword(flying;lifelink)	Flying, lifelink
 Griselbrand	2	-	Pay 7 life: Draw seven cards.

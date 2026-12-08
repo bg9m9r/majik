@@ -2,4 +2,4 @@ card	line	proved by	text
 Blackcleave Cliffs	hash	4ff73df1bff5a62e	
 Blackcleave Cliffs	0	-	(no mana cost) Land
 Blackcleave Cliffs	1	-	This land enters tapped unless you control two or fewer other lands.
-Blackcleave Cliffs	2	-	{T}: Add {B} or {R}.
+Blackcleave Cliffs	2	family:tap-for-mana(B or R)	{T}: Add {B} or {R}.

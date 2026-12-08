@@ -133,10 +133,93 @@ public class RehydrateTests
             "rehydration from checkpoint@K + commands(K+1..N) must equal full replay from 0");
     }
 
+    [Fact]
+    public async Task Rehydrate_FromALogThatEndsInCombat_IsInThatCombat()
+    {
+        // #4606 — the combat is data of the game (Game.Combat): who attacks
+        // what, by object. A log that stops once the attack is declared is
+        // replayed into a game in that combat, like every other part of its
+        // state; nothing resumes a combat on the side.
+        IReadOnlyList<LoggedCommand> log;
+        IReadOnlyList<Majik.Core.Combat.Attack> attacks;
+        Guid attackingPlayer;
+        using (DeterministicIdScope.Push(new DeterministicIdSource(Seed)))
+        {
+            var original = BuildAttackFacade();
+            (await DriveAsync(original, stopAt: _ => original.Alice.Game!.Combat is not null))
+                .Should().BeTrue("the scenario attacks, and a player has priority in that combat");
+            var combat = original.Alice.Game!.Combat!;
+            attacks = combat.Attacks;
+            attackingPlayer = combat.AttackingPlayerId;
+            log = original.SaveSnapshot().Log;
+        }
+        attacks.Should().NotBeEmpty();
+
+        // The replay answers every logged prompt; the next one is the prompt
+        // the original stopped at, asked with the game in its combat.
+        var inCombat = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var rehydrated = await GameFacade.Rehydrate(
+            BuildAttackFacade, Seed, log,
+            onFacadeCreated: f => f.SubscribePrompts(_ =>
+            {
+                if (f.Alice.Game!.Combat is not null) inCombat.TrySetResult();
+            }));
+        await inCombat.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        var rebuilt = rehydrated.Alice.Game!.Combat;
+        rebuilt.Should().NotBeNull("the rehydrated game is in the combat the log stopped in");
+        rebuilt!.AttackingPlayerId.Should().Be(attackingPlayer);
+        rebuilt.Attacks.Should().Equal(attacks, "the same objects attack the same players");
+        rebuilt.BlockersDeclared.Should().BeFalse("the block is still to be declared");
+        rebuilt.AttackingCreatures().Should().HaveCount(attacks.Count)
+            .And.OnlyContain(c => c.IsTapped, "they tapped to attack, in the replay as in the game");
+    }
+
+    [Fact]
+    public async Task FromSnapshot_TakenInCombat_IsInThatCombat()
+    {
+        // #4606 — a snapshot taken with attackers declared: the rebuilt game
+        // is in that combat, with the same objects attacking the same player.
+        GameSnapshot snapshot;
+        IReadOnlyList<Majik.Core.Combat.Attack> attacks;
+        using (DeterministicIdScope.Push(new DeterministicIdSource(Seed)))
+        {
+            var original = BuildAttackFacade();
+            (await DriveAsync(original, stopAt: _ => original.Alice.Game!.Combat is not null))
+                .Should().BeTrue("the scenario attacks, and a player has priority in that combat");
+            attacks = original.Alice.Game!.Combat!.Attacks;
+            snapshot = original.SaveSnapshot();
+        }
+
+        var inCombat = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        GameFacade rebuilt;
+        using (DeterministicIdScope.Push(new DeterministicIdSource(Seed)))
+        {
+            rebuilt = await GameFacade.FromSnapshot(
+                snapshot, BuildAttackFacade,
+                onFacadeCreated: f => f.SubscribePrompts(_ =>
+                {
+                    if (f.Alice.Game!.Combat is not null) inCombat.TrySetResult();
+                }));
+        }
+        await inCombat.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        var combat = rebuilt.Alice.Game!.Combat!;
+        combat.AttackingPlayer.Should().BeSameAs(rebuilt.Alice);
+        combat.Attacks.Should().Equal(attacks, "the same objects attack the same players");
+        combat.AttackingCreatures().Select(c => c.Name)
+            .Should().BeEquivalentTo("Grizzly Bears", "Hill Giant");
+        combat.AttackedPlayers.Should().Equal(rebuilt.Bob);
+        combat.BlockersDeclared.Should().BeFalse("the block is still to be declared");
+    }
+
     // -----------------------------------------------------------------------
     // Drive helpers.
     // -----------------------------------------------------------------------
-    private static async Task DriveAsync(GameFacade facade)
+
+    /// <summary>Plays the scripted game to its end, or until a prompt
+    /// <paramref name="stopAt"/> accepts arrives, which is left unanswered (true).</summary>
+    private static async Task<bool> DriveAsync(GameFacade facade, Func<PromptDto, bool>? stopAt = null)
     {
         var channel = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
         using var sub = facade.SubscribePrompts(p => channel.Writer.TryWrite(p));
@@ -147,17 +230,19 @@ public class RehydrateTests
         var game = facade.FullGameTask!;
         for (var step = 0; step < 1000; step++)
         {
-            if (game.IsCompleted) return;
+            if (game.IsCompleted) return false;
             var read = channel.Reader.WaitToReadAsync().AsTask();
             var winner = await Task.WhenAny(read, game);
-            if (winner == game) return;
-            if (!await read) return;
+            if (winner == game) return false;
+            if (!await read) return false;
             if (!channel.Reader.TryRead(out var prompt)) continue;
+            if (stopAt is not null && stopAt(prompt)) return true;
 
             var cmd = NextCommand(facade, prompt) with { PlayerId = prompt.PlayerId };
             try { await facade.SubmitAsync(cmd); }
-            catch (InvalidOperationException) { return; }
+            catch (InvalidOperationException) { return false; }
         }
+        return false;
     }
 
     /// <summary>
@@ -259,6 +344,21 @@ public class RehydrateTests
 
         SeedBattlefieldCreature(facade.Alice, "Llanowar Hero", 1, 1, legendary: true);
         SeedBattlefieldCreature(facade.Alice, "Llanowar Hero", 1, 1, legendary: true);
+
+        return facade;
+    }
+
+    /// <summary>A board whose first turn has an attack: the shared scenario
+    /// stops at its legend rule choice, before any combat.</summary>
+    private static GameFacade BuildAttackFacade()
+    {
+        var facade = GameFacade.Create("Alice", "Bob",
+            Array.Empty<ICard>(), Array.Empty<ICard>());
+
+        SeedBattlefieldLand(facade.Alice, "Forest");
+        SeedBattlefieldLand(facade.Bob, "Island");
+        SeedBattlefieldCreature(facade.Alice, "Grizzly Bears", 2, 2, legendary: false);
+        SeedBattlefieldCreature(facade.Alice, "Hill Giant", 3, 3, legendary: false);
 
         return facade;
     }

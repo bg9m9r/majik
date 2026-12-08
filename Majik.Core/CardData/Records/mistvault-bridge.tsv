@@ -1,6 +1,6 @@
 card	line	proved by	text
 Mistvault Bridge	hash	a6c40829cd0d9c34	
 Mistvault Bridge	0	-	(no mana cost) Artifact Land
-Mistvault Bridge	1	-	This land enters tapped.
+Mistvault Bridge	1	family:enters-tapped(this)	This land enters tapped.
 Mistvault Bridge	2	-	Indestructible
-Mistvault Bridge	3	-	{T}: Add {U} or {B}.
+Mistvault Bridge	3	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

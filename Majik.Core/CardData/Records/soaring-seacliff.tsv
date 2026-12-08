@@ -1,6 +1,6 @@
 card	line	proved by	text
 Soaring Seacliff	hash	e3185ceb76d47ec0	
 Soaring Seacliff	0	-	(no mana cost) Land
-Soaring Seacliff	1	-	This land enters tapped.
+Soaring Seacliff	1	family:enters-tapped(this)	This land enters tapped.
 Soaring Seacliff	2	-	When this land enters, target creature gains flying until end of turn.
-Soaring Seacliff	3	-	{T}: Add {U}.
+Soaring Seacliff	3	family:tap-for-mana(U)	{T}: Add {U}.

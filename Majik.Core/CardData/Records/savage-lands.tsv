@@ -1,5 +1,5 @@
 card	line	proved by	text
 Savage Lands	hash	1326f5751f44030d	
-Savage Lands	0	-	(no mana cost) Land
-Savage Lands	1	-	This land enters tapped.
-Savage Lands	2	-	{T}: Add {B}, {R}, or {G}.
+Savage Lands	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Savage Lands	1	family:enters-tapped(this)	This land enters tapped.
+Savage Lands	2	family:tap-for-mana(B or R or G)	{T}: Add {B}, {R}, or {G}.

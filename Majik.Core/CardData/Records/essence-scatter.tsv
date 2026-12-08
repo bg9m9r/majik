@@ -1,4 +1,4 @@
 card	line	proved by	text
 Essence Scatter	hash	5f2ff4ee0b3b5039	
-Essence Scatter	0	-	{1}{U} Instant
-Essence Scatter	1	-	Counter target creature spell.
+Essence Scatter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Instant
+Essence Scatter	1	family:counter-target-spell(creature)	Counter target creature spell.

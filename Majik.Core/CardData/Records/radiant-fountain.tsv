@@ -2,4 +2,4 @@ card	line	proved by	text
 Radiant Fountain	hash	e66fda22e32e0caf	
 Radiant Fountain	0	-	(no mana cost) Land
 Radiant Fountain	1	-	When this land enters, you gain 2 life.
-Radiant Fountain	2	-	{T}: Add {C}.
+Radiant Fountain	2	family:tap-for-mana(C)	{T}: Add {C}.

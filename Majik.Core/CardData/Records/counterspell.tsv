@@ -1,4 +1,4 @@
 card	line	proved by	text
 Counterspell	hash	e17a6c7c6c466cb2	
-Counterspell	0	-	{U}{U} Instant
-Counterspell	1	-	Counter target spell.
+Counterspell	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U}{U} Instant
+Counterspell	1	family:counter-target-spell(any)	Counter target spell.

@@ -2,5 +2,5 @@ card	line	proved by	text
 Kaheera, the Orphanguard	hash	41dcee7dcc42cf5d	
 Kaheera, the Orphanguard	0	-	{1}{G/W}{G/W} Legendary Creature — Cat Beast 3/2
 Kaheera, the Orphanguard	1	-	Companion — Each creature card in your starting deck is a Cat, Elemental, Nightmare, Dinosaur, or Beast card.
-Kaheera, the Orphanguard	2	-	Vigilance
+Kaheera, the Orphanguard	2	family:combat-keyword(vigilance)	Vigilance
 Kaheera, the Orphanguard	3	-	Each other creature you control that's a Cat, Elemental, Nightmare, Dinosaur, or Beast gets +1/+1 and has vigilance.
