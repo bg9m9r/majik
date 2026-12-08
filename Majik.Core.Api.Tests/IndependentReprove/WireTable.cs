@@ -20,7 +20,8 @@ internal sealed record WireSeat(
     ZoneType CommanderStarts = ZoneType.Command,
     string[]? Hand = null,
     string[]? Battlefield = null,
-    int Wastes = 20);
+    int Wastes = 20,
+    string[]? Graveyard = null);
 
 /// <summary>
 /// A Commander game of two to five seats (CR 903) played through the wire
@@ -30,9 +31,9 @@ internal sealed record WireSeat(
 /// with commands. Nothing here names a seat: a seat is its index in
 /// <see cref="GameStateDto.Players"/>.
 /// <para>
-/// The script decides what a seat does at its priority prompts, its attacks
-/// and its yes/no answers. Every other prompt gets a plain answer: keep the
-/// hand, pay automatically, no blocks, triggers in the listed order.
+/// The script decides what a seat does at its priority prompts, its attacks,
+/// its blocks and its yes/no answers. Every other prompt gets a plain answer: keep the
+/// hand, pay automatically, triggers in the listed order.
 /// </para>
 /// </summary>
 internal sealed class WireTable : IDisposable
@@ -60,6 +61,9 @@ internal sealed class WireTable : IDisposable
     /// <summary>A seat's attack declaration; null declares no attackers.</summary>
     public Func<int, PromptDto, IReadOnlyList<AttackerDeclarationDto>?> Attack { get; set; } = (_, _) => null;
 
+    /// <summary>A seat's block declaration; null declares no blockers.</summary>
+    public Func<int, PromptDto, IReadOnlyList<BlockerDeclarationDto>?> Block { get; set; } = (_, _) => null;
+
     /// <summary>A seat's answer to a yes/no prompt. A probe that expects one
     /// sets it: the default records a problem and answers no.</summary>
     public Func<int, PromptDto, bool>? YesNo { get; set; }
@@ -84,7 +88,7 @@ internal sealed class WireTable : IDisposable
             [
                 commander,
                 .. Enumerable.Range(0, seat.Wastes).Select(_ => Shell("Wastes")),
-                .. (seat.Hand ?? []).Concat(seat.Battlefield ?? []).Select(Shell),
+                .. (seat.Hand ?? []).Concat(seat.Battlefield ?? []).Concat(seat.Graveyard ?? []).Select(Shell),
             ];
             return new SeatSetup($"Seat {i + 1}", deck) { Commanders = [commander] };
         }).ToList();
@@ -112,6 +116,8 @@ internal sealed class WireTable : IDisposable
             _placedHand.Add(StartingPosition.Put(Facade, player, Take(name), ZoneType.Hand).InstanceId);
         foreach (var name in seat.Battlefield ?? [])
             StartingPosition.Put(Facade, player, Take(name), ZoneType.Battlefield);
+        foreach (var name in seat.Graveyard ?? [])
+            StartingPosition.Put(Facade, player, Take(name), ZoneType.Graveyard);
         if (seat.CommanderStarts == ZoneType.Command) return;
         var commander = player.Zones.Command.GetCards().Single();
         StartingPosition.Put(Facade, player, commander, seat.CommanderStarts);
@@ -206,7 +212,7 @@ internal sealed class WireTable : IDisposable
         if (Expects(nameof(DeclareAttackersCommand)))
             return new DeclareAttackersCommand(Attack(seat, prompt) ?? Array.Empty<AttackerDeclarationDto>());
         if (Expects(nameof(DeclareBlockersCommand)))
-            return new DeclareBlockersCommand(Array.Empty<BlockerDeclarationDto>());
+            return new DeclareBlockersCommand(Block(seat, prompt) ?? Array.Empty<BlockerDeclarationDto>());
         if (Expects(nameof(OrderTriggersCommand)))
             return new OrderTriggersCommand(prompt.TriggerOptions!.Select(t => t.TriggerId).ToList());
         Problem("a prompt the table cannot answer: " + string.Join("/", prompt.ExpectedKinds));

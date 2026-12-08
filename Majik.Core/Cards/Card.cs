@@ -444,10 +444,23 @@ public partial class Card : ICard
     public bool MayLookAtFaceDownExile(Player? viewer) =>
         !IsExiledFaceDown || viewer is null || System.Array.Exists(Lookers, p => ReferenceEquals(p, viewer));
 
+    /// <summary>
+    /// CR 708.2 / 708.5 / 406.3 — the id this face-down object is known by to a
+    /// player who may not look at it; null for a face-up card. A card keeps
+    /// <see cref="InstanceId"/> in every zone, so showing that id would say
+    /// which card this is. The id here is made as the object turns face down
+    /// and lasts as long as it stays face down (a face-down spell and the
+    /// permanent it becomes share it). Only for the views players are given;
+    /// the rules go by <see cref="InstanceId"/>.
+    /// </summary>
+    internal Guid? FaceDownId =>
+        IsExiledFaceDown ? _object!.Exile!.FaceDownId : _object?.Permanent?.FaceDownId;
+
     /// <summary>Stamp the face-down state on a card just put into exile.</summary>
     internal void MarkExiledFaceDown(IEnumerable<Player> mayLook)
     {
         ExileWrite.ExiledFaceDown = true;
+        ExileWrite.FaceDownId ??= Majik.Core.Game.DeterministicIdScope.NewId();
         ExileWrite.FaceDownLookers = mayLook.Distinct().ToArray();
     }
 

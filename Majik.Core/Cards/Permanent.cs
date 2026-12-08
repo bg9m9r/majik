@@ -229,12 +229,17 @@ public class Permanent : Card
         if (!State.IsFaceDown && Zone == ZoneType.Battlefield)
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = true;
+        State.FaceDownId ??= NewFaceDownId();
         // CR 708.2 — face-down flips the permanent to a 2/2 with no other
         // characteristics. Creature.GetPower/GetToughness short-circuit on
         // IsFaceDown, but the layer pipeline's seed (types/subtypes/keywords/
         // colours) also changes, so invalidate the memoization cache.
         ActiveEffects?.BumpGeneration();
     }
+
+    /// <summary>The <see cref="Card.FaceDownId"/> a permanent turned face down
+    /// gets: one no zone has shown for this card.</summary>
+    private protected virtual Guid NewFaceDownId() => Majik.Core.Game.DeterministicIdScope.NewId();
 
     /// <summary>
     /// CR 708.6 — turn this permanent face-up, restoring native
@@ -250,6 +255,7 @@ public class Permanent : Card
         if (State.IsFaceDown && Zone == ZoneType.Battlefield)
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = false;
+        State.FaceDownId = null;
         // CR 708.6 — restoring native characteristics changes the layer
         // pipeline's seed; invalidate the memoization cache (see MarkFaceDown).
         ActiveEffects?.BumpGeneration();
