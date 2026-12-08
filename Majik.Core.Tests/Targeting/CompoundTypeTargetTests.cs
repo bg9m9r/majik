@@ -50,6 +50,9 @@ public class CompoundTypeTargetTests
         "Darksteel Citadel,Darksteel Relic,Dryad Arbor,Glorious Anthem,Grizzly Bears,Jace Beleren,Nyxborn Courser,Ornithopter,Smuggler's Copter")]
     [InlineData("target nonland permanent", "Darksteel Relic,Glorious Anthem,Grizzly Bears,Jace Beleren,Nyxborn Courser,Ornithopter,Smuggler's Copter")]
     [InlineData("up to two target artifact creatures", "Ornithopter")]
+    [InlineData("target Forest or Plains", "Dryad Arbor,Forest")]
+    [InlineData("target creature, planeswalker, or Clue", "Dryad Arbor,Grizzly Bears,Jace Beleren,Nyxborn Courser,Ornithopter")]
+    [InlineData("target creature or Food", "Dryad Arbor,Grizzly Bears,Nyxborn Courser,Ornithopter")]
     [InlineData("target artifact creature or enchantment land", "Ornithopter")]
     public void APhraseThatJoinsTypes_OffersExactlyWhatItNames(string phrase, string expected)
     {
