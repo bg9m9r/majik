@@ -136,11 +136,6 @@ public class Spell : ISpell, IHoldsObjects
     internal void SetCopyTargetSlots(
         IReadOnlyList<IReadOnlyList<object>> slots, IReadOnlyCollection<int>? chosenAnew = null)
     {
-        if (_slotSizes is null || slots.Count != _slotSizes.Length)
-        {
-            SetCopyTargets(slots.SelectMany(s => s).ToList());
-            return;
-        }
         var previous = _chosen.AllHeld.ToList();
         var held = new List<HeldTarget>();
         for (var slot = 0; slot < slots.Count; slot++)
@@ -153,23 +148,13 @@ public class Spell : ISpell, IHoldsObjects
             }
         }
         _chosen.ReplaceWith(held);
-        _slotSizes = slots.Select(s => s.Count).ToArray();
-    }
-
-    /// <summary>CR 707.10c — the new targets chosen for a copy with no slot
-    /// record. A choice that changes the number of targets no longer fits the
-    /// recorded slots, so the slot record is dropped.</summary>
-    internal void SetCopyTargets(IReadOnlyList<object> targets)
-    {
-        if (targets.Count == ChosenTargets.Count)
-        {
-            for (var i = 0; i < targets.Count; i++)
-                if (!ReferenceEquals(targets[i], ChosenTargets[i])) RedirectTarget(i, targets[i]);
-            return;
-        }
-        ChosenTargets.Clear();
-        foreach (var t in targets) ChosenTargets.Add(t);
-        _slotSizes = null;
+        // A slot record the choice no longer fits (a different number of
+        // targets) is dropped; the kept targets still keep their objects
+        // (CR 400.7).
+        if (_slotSizes is not null && slots.Count == _slotSizes.Length)
+            _slotSizes = slots.Select(s => s.Count).ToArray();
+        else if (held.Count != previous.Count)
+            _slotSizes = null;
     }
 
     /// <summary>

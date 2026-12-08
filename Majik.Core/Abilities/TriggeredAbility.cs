@@ -709,15 +709,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return;
         }
 
-        // CR 603.7c / 400.7 — a delayed ability created for objects that have
-        // all become new objects affects none of them.
-        if (HasNothingLeftToActOn)
-        {
-            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
-            ForgetChoices();
-            return;
-        }
-
         // CR 603.5 / CR 117.x — an OPTIONAL ("you may") trigger asks its
         // controller at resolution whether to perform the instruction. On a NO
         // the ability resolves as a no-op (no effects run). The agent is the
