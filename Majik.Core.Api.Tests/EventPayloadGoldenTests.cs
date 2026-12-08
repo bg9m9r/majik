@@ -152,10 +152,13 @@ public class EventPayloadGoldenTests
     {
         var game = new TestGame();
         var alice = game.Alice;
-        var payload = EventPayloadBuilder.Build(new PlayerLostEvent(alice));
+        var payload = EventPayloadBuilder.Build(new PlayerLostEvent(alice, LeaveReason.Conceded, 4));
 
-        Keys(payload).Should().BeEquivalentTo(new[] { "playerId" });
+        // #4778 — how the player left the game and on which turn (CR 104.3a, 800.4a).
+        Keys(payload).Should().BeEquivalentTo(new[] { "playerId", "reason", "turn" });
         payload.GetProperty("playerId").GetGuid().Should().Be(alice.Id);
+        payload.GetProperty("reason").GetString().Should().Be("Conceded");
+        payload.GetProperty("turn").GetInt32().Should().Be(4);
     }
 
     [Fact]

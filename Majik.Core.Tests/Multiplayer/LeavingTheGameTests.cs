@@ -443,6 +443,35 @@ public sealed class LeavingTheGameTests
             + "that turn would have begun");
     }
 
+    // ── CR 800.4b: nothing comes under the control of a player who left ─────
+
+    [Fact]
+    public async Task AfterTheyLeft_NothingComesUnderTheirControl()
+    {
+        var giant = (Creature)_game.Place(Alice, "Hill Giant");
+        var lions = (Card)_game.Place(Carol, "Savannah Lions", ZoneType.Graveyard);
+        var token = _game.Game.CreateCard(Alice, "Grizzly Bears");
+        await BobLosesAsync();
+        var moves = _game.Record<CardMovedEvent>();
+
+        // "Target player gains control of ..." whose player has left.
+        giant.ChangeController(Bob);
+        giant.Controller.Should().BeSameAs(Alice, "CR 800.4b: it does not change to his control");
+
+        // "... onto the battlefield under target player's control."
+        _game.Services.Zones.MoveCard(lions, ZoneType.Graveyard, ZoneType.Battlefield, controller: Bob);
+        lions.Zone.Should().Be(ZoneType.Graveyard, "CR 800.4b: it remains in its current zone");
+        Carol.Zones.Graveyard.GetCards().Should().Contain(lions);
+
+        // "That player creates a token."
+        _game.Services.Zones.PutNewObjectOntoBattlefield(token, Bob);
+        token.Zone.Should().NotBe(ZoneType.Battlefield, "CR 800.4b: no token is created");
+
+        Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
+        _game.Players.SelectMany(p => p.Zones.Battlefield.GetCards()).Should().Equal(new[] { giant });
+        moves.Should().BeEmpty("nothing moved");
+    }
+
     // ── Conceding (CR 104.3a) ───────────────────────────────────────────────
 
     [Fact]

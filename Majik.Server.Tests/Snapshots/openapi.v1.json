@@ -2651,6 +2651,16 @@
             },
             "type": "array"
           },
+          "standing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StandingDto"
+              }
+            ]
+          },
           "turnNumber": {
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -3385,6 +3395,19 @@
           "playerId": {
             "format": "uuid",
             "type": "string"
+          },
+          "reason": {
+            "default": "Lost",
+            "type": "string"
+          },
+          "turn": {
+            "default": 0,
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
           }
         },
         "required": [
@@ -4076,6 +4099,66 @@
           "controllerId",
           "kind",
           "description"
+        ],
+        "type": "object"
+      },
+      "StandingDto": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StandingRowDto"
+            },
+            "type": "array"
+          },
+          "winnerId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "rows",
+          "winnerId"
+        ],
+        "type": "object"
+      },
+      "StandingRowDto": {
+        "properties": {
+          "left": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "leftOnTurn": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "place": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "playerId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId",
+          "place",
+          "left",
+          "leftOnTurn"
         ],
         "type": "object"
       },
