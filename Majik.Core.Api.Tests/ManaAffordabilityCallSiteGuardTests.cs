@@ -40,7 +40,7 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core.Api/GameFacade.cs", "CanAfford")] = (1, AutoPay),
         [("Majik.Core.Api/GameFacade.cs", "CanPayWithAnySource")] = (1, AnySource),               // #4860: the rest after a delve, improvise or convoke choice, as in SpellCastFlow
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
-        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (8, AnySource),  // one place offers a cast, with and without a delve, improvise or convoke plan (#4860); incl. each Phyrexian split's plain cost (#3885) and the cost left after a sacrifice cost (#4328)
+        [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (7, AnySource),  // one place offers a cast, with and without a delve, improvise or convoke plan (#4860), under the cast's spend (CastSpend, #4907); incl. each Phyrexian split's plain cost (#3885) and the cost left after a sacrifice cost (#4328)
         [("Majik.Core.Api/GameFacade.cs", "TryAutoSelectSources")] = (1, AutoPay),
         [("Majik.Bot/BotPlayerAgent.cs", "TryAutoSelectSources")] = (3, AutoPay),            // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)
         [("Majik.Bot/BotPlayerAgent.cs", "TrySelectSourcesAllowing")] = (2, BotNames),       // token pick; the X it can pay

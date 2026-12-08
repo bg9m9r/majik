@@ -42,6 +42,15 @@ public static class PrintedCastCosts
         card is Card { PrintedSpectacleCost: { } cost } ? cost : null;
 
     /// <summary>
+    /// CR 118.9 — the printed "You may [cost] rather than pay this spell's
+    /// mana cost" of <paramref name="card"/>, as a cost for one cast with
+    /// nothing chosen yet, or null when the card prints none. The one read of
+    /// it: the cast options and the bot both offer this.
+    /// </summary>
+    public static PrintedAlternativeCost? Alternative(ICard card) =>
+        card is Card { PrintedAlternativeCost: { } spec } ? PrintedAlternativeCost.For(spec) : null;
+
+    /// <summary>
     /// CR 702.138a — the escape costs <paramref name="card"/> could be cast
     /// for from its owner's graveyard: its printed one, and one an effect
     /// gives it there (Underworld Breach). Each exiles other cards of that

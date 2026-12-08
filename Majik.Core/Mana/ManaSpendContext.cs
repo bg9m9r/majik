@@ -63,13 +63,20 @@ public readonly struct ManaSpendContext
     public bool SpendsAsAnyColor { get; }
 
     /// <summary>
-    /// CR 601.2g-h — permanents that make no mana for this spend because the
-    /// same cost taps them another way: an artifact tapped for improvise
-    /// (CR 702.126a) or a creature tapped for convoke (CR 702.51a) pays for
-    /// mana of the total itself. The source selection, the refusal of a named
-    /// source and the offer all read it (<see cref="Withholds"/>). Null: none.
+    /// CR 601.2g-h — the objects the other costs of the same cast use, one
+    /// rule for all of them (<see cref="Withholds"/>): the permanents a cost
+    /// taps (<see cref="Tapped"/>: an artifact for improvise, CR 702.126a; a
+    /// creature for convoke, CR 702.51a) and the objects a cost takes away
+    /// (<see cref="Taken"/>: what a printed alternative cost sacrifices,
+    /// returns, exiles or discards, CR 118.9). Built for a cast by
+    /// <see cref="Game.CastSpend"/>; the source selection, the refusal of a
+    /// named source and the offer all read it. Null: none.
     /// </summary>
-    public IReadOnlyCollection<ICard>? Withheld { get; private init; }
+    public IReadOnlyCollection<ICard>? Tapped { get; private init; }
+
+    /// <summary>The objects another cost of the same cast takes away
+    /// (<see cref="Tapped"/> has the rule).</summary>
+    public IReadOnlyCollection<ICard>? Taken { get; private init; }
 
     private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend,
         bool spendsAsAnyColor = false)
@@ -80,14 +87,40 @@ public readonly struct ManaSpendContext
         SpendsAsAnyColor = spendsAsAnyColor;
     }
 
-    /// <summary>This spend with <paramref name="permanents"/> making no mana
-    /// for it (<see cref="Withheld"/>).</summary>
+    /// <summary>This spend with <paramref name="permanents"/> also tapped by
+    /// another cost of the same cast (<see cref="Tapped"/>).</summary>
     public ManaSpendContext Withholding(IReadOnlyCollection<ICard>? permanents) =>
-        permanents is { Count: > 0 } ? this with { Withheld = permanents } : this;
+        permanents is { Count: > 0 } ? this with { Tapped = Tapped is { } t ? [.. t, .. permanents] : permanents } : this;
 
-    /// <summary>True when <paramref name="source"/> makes no mana for this spend.</summary>
-    public bool Withholds(object? source) =>
-        Withheld is { } withheld && source is ICard card && withheld.Contains(card, ReferenceEqualityComparer.Instance);
+    /// <summary>This spend with <paramref name="objects"/> also taken away by
+    /// another cost of the same cast (<see cref="Taken"/>).</summary>
+    public ManaSpendContext Taking(IReadOnlyCollection<ICard>? objects) =>
+        objects is { Count: > 0 } ? this with { Taken = Taken is { } t ? [.. t, .. objects] : objects } : this;
+
+    /// <summary>
+    /// CR 601.2g-h — true when <paramref name="ability"/> makes no mana for
+    /// this spend, because another cost of the same cast uses what it would:
+    /// <list type="bullet">
+    /// <item>its source is tapped by a cost (it cannot be tapped twice, and a
+    /// mana ability that sacrifices it would take it from that cost);</item>
+    /// <item>its source is taken away by a cost and the ability would use it
+    /// up (a Treasure chosen for "sacrifice three artifacts"). Tapping such a
+    /// source for mana is legal: it is still there when costs are paid
+    /// (Fireblast's Mountains);</item>
+    /// <item>it sacrifices or discards something the player chooses later
+    /// (Phyrexian Tower, Lion's Eye Diamond) while a cost uses anything: it
+    /// could take that object.</item>
+    /// </list>
+    /// </summary>
+    public bool Withholds(Abilities.IManaAbility? ability)
+    {
+        if (ability is null || (Tapped is null && Taken is null)) return false;
+        var source = ability.Source as ICard;
+        if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)) return true;
+        if (!ability.CostSacrificesOrDiscards) return false;
+        return !ability.CostSacrificesOnlyItsSource
+            || (source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance));
+    }
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a
     /// restriction permits no such spend). Restricted mana is unavailable.</summary>

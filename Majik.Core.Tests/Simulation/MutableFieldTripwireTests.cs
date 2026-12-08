@@ -88,6 +88,8 @@ public sealed class MutableFieldTripwireTests
             "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
             "PrintedSpectacleCost",                 // COPIED (immutable value — printed spectacle, CR 702.118a)
             "PrintedDiscardedThisTurnCost",         // COPIED (immutable value — printed discard-gated cost, CR 118.9)
+            "PrintedAlternativeCost",               // COPIED (immutable value: printed alternative cost, CR 118.9)
+            "UnreadAlternativeCost",                // COPIED (immutable value: an alternative cost line the grammar does not read)
             "TokenColorsOverride",                  // COPIED (immutable list ref)
         },
 

@@ -41,6 +41,11 @@ internal static class CastOptions
     public const string NormalKind = "Normal";
     public const string FlashbackKind = "Flashback";
     public const string PitchKind = "Pitch";
+    /// <summary>CR 118.9 — cast for the card's printed "You may [cost] rather
+    /// than pay this spell's mana cost". One option; what the cost takes
+    /// (cards from hand, permanents) is asked as the spell is cast.</summary>
+    public const string AlternativeKind = "Alternative";
+    public const string AlternativeId = "alternative";
     public const string FromExileKind = "FromExile";
     /// <summary>The back face of a modal double-faced card in hand: a land
     /// face is played, a spell face is cast.</summary>
@@ -87,6 +92,9 @@ internal static class CastOptions
     /// <summary>Brace form ("{2}{R}"); "{0}" for a cost of no mana.</summary>
     public static string Braces(ManaCost cost) =>
         cost.ToBraceString() is { Length: > 0 } braced ? braced : "{0}";
+
+    private static string LowerFirst(string text) =>
+        text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
     public static IEnumerable<CastOption> Candidates(Player self, GameContext ctx)
     {
@@ -239,7 +247,8 @@ internal static class CastOptions
         // CR 118.9 — pitch: exile a card of the named colour from hand (and
         // maybe pay life) rather than pay the mana cost. One option per card
         // that could be exiled, so the label names it.
-        if (PitchAltCostProbe.DefaultLookup(card) is { } pitch)
+        var pitched = PitchAltCostProbe.DefaultLookup(card);
+        if (pitched is { } pitch)
         {
             foreach (var other in self.Zones.Hand.GetCards())
             {
@@ -250,6 +259,17 @@ internal static class CastOptions
                     ManaCost.Zero, $"Exile {other.Name} from your hand{life} rather than pay {card.Name}'s mana cost",
                     new PitchAlternativeCost(pitch.RequiredColor, other, pitch.LifeCost, pitch.OnlyIfNotYourTurn), Additional: null);
             }
+        }
+
+        // CR 118.9 / 601.2b — the card's printed "You may [cost] rather than
+        // pay this spell's mana cost", read from its text: one option, and the
+        // cast asks what the cost takes (the cards exiled or discarded, the
+        // permanents returned or sacrificed). The Force cycle keeps its
+        // per-card pitch options above.
+        if (pitched is null && PrintedCastCosts.Alternative(card) is { } alternative)
+        {
+            yield return new CastOption(AlternativeId, card, ZoneType.Hand, AlternativeKind, alternative.AlternativeManaCost,
+                $"Cast {card.Name}: {LowerFirst(alternative.Description)}", alternative, Additional: null);
         }
     }
 

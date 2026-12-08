@@ -182,12 +182,8 @@ public static class UnimplementedCards
         ["Sai of the Shinobi"] = new(4798, "Whenever a creature you control enters, you may attach this Equipment to it."),
         ["The One Ring"] = new(4798, "you gain protection from everything until your next turn."),
         ["Urza's Bauble"] = new(4798, "Look at a card at random in target player's hand."),
-        // #4804 — pool widening: the alternative cost is never offered. Refused, not
-        // listed in CastWays (owner decision, 2026-12-07).
-        ["Daze"] = new(4804, "You may return an Island you control to its owner's hand rather than pay this spell's mana cost."),
-        ["Fireblast"] = new(4804, "You may sacrifice two Mountains rather than pay this spell's mana cost."),
-        ["Foil"] = new(4804, "You may discard an Island card and another card rather than pay this spell's mana cost."),
-        ["Snuff Out"] = new(4804, "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost."),
+        // #4905 — found by #4804's review: the static bonus is bound to nothing.
+        ["Force of Virtue"] = new(4905, "Creatures you control get +1/+1."),
         // #4824 — a mana ability that works from the hand is never offered to a player.
         ["Simian Spirit Guide"] = new(4824, "Exile this card from your hand: Add {R}."),
     };
@@ -343,8 +339,5 @@ public static class UnimplementedCards
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
-        ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
-        ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
-        ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
     };
 }

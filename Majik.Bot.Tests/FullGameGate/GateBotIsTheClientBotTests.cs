@@ -84,6 +84,8 @@ public sealed class GateBotIsTheClientBotTests
             "Force of Negation", "Think Twice", "Opt",
             "Solitude", "Bonecrusher Giant", "Force of Vigor", "Llanowar Elves", "Skewer the Critics",
             "Rift Bolt", "Cling to Dust",
+            // CR 118.9 — a printed alternative cost (sacrifice two of the three Mountains).
+            "Fireblast",
         };
         var lands = new[] { "Mountain", "Mountain", "Mountain", "Island", "Island", "Plains", "Swamp" };
         var deck = names.Concat(lands)
@@ -136,6 +138,7 @@ public sealed class GateBotIsTheClientBotTests
                 { AlternativeCost: ExileCastAlternativeCost } => "FromExile",
                 { AlternativeCost: FlashbackAlternativeCost } => "Flashback",
                 { AlternativeCost: EscapeAlternativeCost } => "Escape",
+                { AlternativeCost: Majik.Core.Costs.PrintedAlternativeCost } => "Alternative",
                 { AlternativeCost: PitchAlternativeCost } => "Pitch",
                 { AlternativeCost: AdventureAlternativeCost } => "Adventure",
                 { AlternativeCost: SpectacleAlternativeCost } => "Spectacle",

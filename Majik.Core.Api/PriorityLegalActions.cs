@@ -513,6 +513,7 @@ public static class PriorityLegalActions
         {
             if (!alternative.CanCastFor(card, self)) return false;
             if (alternative is PitchAlternativeCost pitch && !pitch.IsLegalInContext(ctx.ActivePlayer)) return false;
+            if (alternative is PrintedAlternativeCost printed && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, self)) return false;
         }
 
         var action = new CastSpellAction(
@@ -645,15 +646,21 @@ public static class PriorityLegalActions
     private static (ManaCost Mana, IReadOnlyList<ManaSource> Sources)? AffordableWith(
         ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources, IAlternativeCost? alternative)
     {
-        if (CanAfford(card, self, cost, sources)) return (cost, sources);
+        // One spend for the cast (CastSpend): what its other costs use makes
+        // no mana that would use it too.
+        var spend = Majik.Core.Game.CastSpend.For(card, self, alternative);
+        if (Usable(spend) is { } all) return (cost, all);
         foreach (var plan in TotalCostPayments.Plans(card, self, cost, alternative))
         {
-            var left = plan.Tapped.Count == 0
-                ? sources
-                : sources.Where(s => !plan.Tapped.Contains(s.Permanent, ReferenceEqualityComparer.Instance)).ToList();
-            if (CanAfford(card, self, plan.Rest, left)) return (plan.Rest, left);
+            if (Usable(spend.Withholding(plan.Tapped), plan.Rest) is { } left) return (plan.Rest, left);
         }
         return null;
+
+        IReadOnlyList<ManaSource>? Usable(ManaSpendContext under, ManaCost? rest = null)
+        {
+            var usable = sources.Select(s => s.For(under)).OfType<ManaSource>().ToList();
+            return CanAfford(card, self.SpendablePool(under), self, rest ?? cost, usable) ? usable : null;
+        }
     }
 
     /// <summary>The X to price a cast with: the smallest it can be announced
@@ -671,7 +678,7 @@ public static class PriorityLegalActions
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
         public ManaSource? For(ManaSpendContext spend)
         {
-            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
+            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction) && !spend.Withholds(a)).ToList();
             return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
         }
     }

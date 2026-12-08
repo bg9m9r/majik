@@ -521,6 +521,21 @@ public sealed partial class GameFacade : IDisposable
             // resolving effect (ChosenSpellParams.X) + ETB-with-X (PendingCastX).
             // One rule for every cast (SpellX, CR 107.3): asked when the cost
             // being paid has {X}; each {X} symbol is paid with X.
+            // CR 601.2b / 601.2h — a printed alternative cost's objects are
+            // chosen before the mana prompt, as in TurnDriver.DispatchCast, so
+            // the prompt keeps them out of the mana abilities that would use
+            // them up (CastSpend).
+            if (cast.AlternativeCost is Majik.Core.Costs.PrintedAlternativeCost printedAlternative)
+            {
+                if (!printedAlternative.IsLegalOnTurnOf(ctx.ActivePlayer, actor)
+                    || !printedAlternative.CanCastFor(cast.Card, actor))
+                {
+                    return false;
+                }
+                await Majik.Core.Game.AlternativeCostChoice.ChooseAsync(
+                    printedAlternative, actor, cast.Card, agent, ctx, reask: true, CancellationToken.None);
+            }
+
             int? chosenX = null;
             if (Majik.Core.Game.SpellX.IsAnnounced(definition: null, cost))
             {
@@ -537,7 +552,7 @@ public sealed partial class GameFacade : IDisposable
             // CR 601.2f-h — delve, improvise and convoke: what pays part of
             // the locked-in total is chosen before the mana prompt, which asks
             // for the rest. Mirrors TurnDriver.DispatchCast (#4860, #3858).
-            var baseSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor);
+            var baseSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost);
             var partPayments = await Majik.Core.Costs.TotalCostPayments.ChooseAsync(
                 cast.Card, actor, agent, ctx, cost, cast.AdditionalCosts, cast.AlternativeCost,
                 (rest, tapped) => manaResolver.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), CancellationToken.None);
@@ -545,7 +560,7 @@ public sealed partial class GameFacade : IDisposable
                 ? cast.AdditionalCosts
                 : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();
             cost = Majik.Core.Costs.TotalCostPayments.Remaining(cost, partPayments);
-            var castSpend = baseSpend.Withholding(Majik.Core.Costs.TotalCostPayments.TappedFor(partPayments));
+            var castSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost, partPayments);
 
             // CR 609.4b — a cast from exile under a "spend mana as though it were
             // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
