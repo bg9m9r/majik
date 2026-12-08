@@ -86,6 +86,33 @@ public sealed class GameContext
 
     /// <summary>Marks <paramref name="activator"/> as announcing an activation
     /// until the returned scope is disposed (see <see cref="ActivatingPlayer"/>).</summary>
+    /// <summary>CR 508.1 — the attack declaration <see cref="Self"/> is being
+    /// asked for, when that is the question; null at every other time.</summary>
+    public Majik.Core.Combat.AttackRequest? AttackDeclaration { get; private init; }
+
+    /// <summary>CR 509.1 — the block declaration <see cref="Self"/> is being
+    /// asked for, when that is the question; null at every other time.</summary>
+    public Majik.Core.Combat.BlockRequest? BlockDeclaration { get; private init; }
+
+    /// <summary>This view, asking for <paramref name="declaration"/>.</summary>
+    public GameContext Declaring(Majik.Core.Combat.AttackRequest declaration) =>
+        Copy(Self, CurrentPhase, declaration, null);
+
+    /// <inheritdoc cref="Declaring(Majik.Core.Combat.AttackRequest)"/>
+    public GameContext Declaring(Majik.Core.Combat.BlockRequest declaration) =>
+        Copy(Self, CurrentPhase, null, declaration);
+
+    private GameContext Copy(Player self, StepStateType? step,
+        Majik.Core.Combat.AttackRequest? attack, Majik.Core.Combat.BlockRequest? block) =>
+        new(self, AllPlayers, ActivePlayer, TurnNumber, step, Stack, LandPlayAvailable, TurnState)
+        {
+            SpellDefinitions = SpellDefinitions,
+            CastWithoutPayingManaCost = CastWithoutPayingManaCost,
+            RefusesUnimplementedCards = RefusesUnimplementedCards,
+            AttackDeclaration = attack,
+            BlockDeclaration = block,
+        };
+
     /// <summary>CR 506 — the combat being fought in <see cref="Self"/>'s game
     /// (<see cref="Game.Combat"/>); null when no creature is attacking.</summary>
     public Majik.Core.Combat.CombatState? Combat => Self.Game?.Combat;
@@ -176,24 +203,14 @@ public sealed class GameContext
     {
         ArgumentNullException.ThrowIfNull(self);
         if (ReferenceEquals(self, Self)) return this;
-        return new GameContext(self, AllPlayers, ActivePlayer, TurnNumber, CurrentPhase, Stack, LandPlayAvailable, TurnState)
-        {
-            SpellDefinitions = SpellDefinitions,
-            CastWithoutPayingManaCost = CastWithoutPayingManaCost,
-            RefusesUnimplementedCards = RefusesUnimplementedCards,
-        };
+        return Copy(self, CurrentPhase, null, null);
     }
 
     /// <summary>The same view of the game once <paramref name="step"/> has begun.</summary>
     public GameContext AtStep(StepStateType step)
     {
         if (CurrentPhase == step) return this;
-        return new GameContext(Self, AllPlayers, ActivePlayer, TurnNumber, step, Stack, LandPlayAvailable, TurnState)
-        {
-            SpellDefinitions = SpellDefinitions,
-            CastWithoutPayingManaCost = CastWithoutPayingManaCost,
-            RefusesUnimplementedCards = RefusesUnimplementedCards,
-        };
+        return Copy(Self, step, AttackDeclaration, BlockDeclaration);
     }
 
     public GameContext(

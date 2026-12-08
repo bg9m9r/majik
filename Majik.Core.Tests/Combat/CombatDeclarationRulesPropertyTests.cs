@@ -273,10 +273,10 @@ public class CombatDeclarationRulesPropertyTests
             foreach (var plan in plans)
             {
                 var expected = RestrictionsOk(plan) && Obeyed(plan) == max;
-                var reason = CombatDeclarationRules.ValidateAttacks(plan, eligible, alice, bob, players, null, null);
+                var reason = CombatDeclarationRules.ValidateAttacks(plan, eligible, alice, players, null, null);
                 (reason is null).Should().Be(expected, $"board {board}: {reason}");
-                var repaired = CombatDeclarationRules.RepairAttacks(plan, eligible, alice, bob, players, null, null);
-                CombatDeclarationRules.ValidateAttacks(repaired, eligible, alice, bob, players, null, null)
+                var repaired = CombatDeclarationRules.RepairAttacks(plan, eligible, alice, players, null, null);
+                CombatDeclarationRules.ValidateAttacks(repaired, eligible, alice, players, null, null)
                     .Should().BeNull($"board {board}: the repair must be legal");
             }
         }
@@ -296,15 +296,19 @@ public class CombatDeclarationRulesPropertyTests
         flunkies.AddAbility(new KeywordAbility("CantAttackAlone", flunkies, alice));
         var bears = Make(_game, alice, "Bears", rng, Array.Empty<(string, int)>());
         var registry = new AttackRestrictionRegistry();
-        var tax = PayPerAttackerRestriction.FlatMana(bob, Majik.Core.ValueObjects.ManaCost.Parse("{2}"));
-        registry.Register(tax);
-        tax.MarkPaid(flunkies); // Flunkies may attack for free; Bears only through the tax.
+        registry.Register(new TaxOn(bears)); // Flunkies may attack for free; Bears only through the tax.
         var eligible = new Permanent[] { flunkies, bears };
         var players = new[] { alice, bob };
 
         CombatDeclarationRules.MustAttack(eligible, alice, players, null, registry).Should().Equal(flunkies);
         CombatDeclarationRules.MaxAttackRequirements(eligible, alice, players, null, registry).Should().Be(0);
-        CombatDeclarationRules.ValidateAttacks(CombatPlan.None, eligible, alice, bob, players, null, registry).Should().BeNull();
+        CombatDeclarationRules.ValidateAttacks(CombatPlan.None, eligible, alice, players, null, registry).Should().BeNull();
+    }
+
+    private sealed class TaxOn(Permanent taxed) : AttackRestriction
+    {
+        public override bool Protects(object defender) => true;
+        public override int CostToAttack(Permanent attacker, object defender) => ReferenceEquals(attacker, taxed) ? 2 : 0;
     }
 
     private static string Describe(BlockPlan p) =>

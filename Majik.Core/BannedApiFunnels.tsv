@@ -11,6 +11,8 @@ CounterCollection.Add(CounterType, int)	Cards/Permanent.cs	status carried to a s
 CounterCollection.Clear()	Cards/Permanent.cs	new object on a zone change and turning face up (CR 400.7, 708.8)
 Permanent.Tap(Player?)	Cards/Permanent.cs	Permanent.Tap() calls Tap(causedBy)
 Permanent.ReverseTap()	Payments/ProducedMana.cs	a reversed mana payment is not an untap (CR 732.1)
+Permanent.HoldTapped()	Combat/Declarations/Declaration.cs	an attacker is tapped while the attack's costs are paid (CR 508.1f)
+Permanent.ReverseTap()	Combat/Declarations/Declaration.cs	a reversed declaration is not an untap (CR 732.1)
 Permanent.MarkDamage(int)	Cards/Planeswalker.cs	Planeswalker.MarkDamage override calls its base
 Card.CardTypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
 Card.Subtypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)

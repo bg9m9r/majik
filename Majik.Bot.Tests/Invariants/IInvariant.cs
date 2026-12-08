@@ -149,6 +149,11 @@ public sealed class InvariantContext
     /// (CR 800.4k says none does): the player and the turn number.</summary>
     public List<(Player Player, int Turn)> TurnsBegunForAPlayerWhoHadLeft { get; } = new();
 
+    /// <summary>The declarations reversed since the last check point, with the
+    /// state when the player was asked and after the reversal
+    /// (<see cref="Majik.TestSupport.StateFingerprint"/>).</summary>
+    public List<(Player By, string Before, string After)> ReversedDeclarations { get; } = new();
+
     /// <summary>
     /// CR 800.4a — <paramref name="player"/> left a game that went on without
     /// them: two or more players were still in it. Everything they owned left

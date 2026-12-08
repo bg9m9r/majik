@@ -82,6 +82,9 @@ public class EventPayloadCoverageTests
     private static readonly HashSet<string> KnownEmptyPayload = new()
     {
         "AllPlayersPassedEvent",
+        // #4607 — a reversed combat declaration (CR 732.1): nothing happened;
+        // the seat is told why through NotifyActionReversed.
+        "DeclarationReversedEvent",
         // #3991 — engine-defect diagnostics (damage with no source / damage
         // marked outside the damage funnel); raised only by an engine bug and
         // surfaced by the test harness, so no client payload.

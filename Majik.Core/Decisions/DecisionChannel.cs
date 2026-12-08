@@ -221,7 +221,7 @@ public sealed class DecisionChannel : IDecisions
                 return TakeFallback(decision, AnswerOrigin.FallbackTimedOut, sequence);
             }
 
-            var check = decision.AtTheChannel(answer);
+            var check = decision.Check(answer);
             if (check.IsLegal)
             {
                 Decided?.Invoke(new DecisionLogEntry(sequence, decision, answer, AnswerOrigin.Decider));
@@ -249,7 +249,7 @@ public sealed class DecisionChannel : IDecisions
                     Game.EngineDiagnostics.WithOrigin(new IllegalAnswerException(refused), new System.Diagnostics.StackTrace()),
                     $"{decision.For?.Name} answered a decision with something it does not allow; the fallback was taken");
             }
-            return TakeFallback(decision, AnswerOrigin.FallbackIllegalAnswer, sequence);
+            return Take(decision, decision.Corrected(answer), AnswerOrigin.FallbackIllegalAnswer, sequence);
         }
     }
 
@@ -260,9 +260,11 @@ public sealed class DecisionChannel : IDecisions
         return limit;
     }
 
-    private TAnswer TakeFallback<TAnswer>(Decision<TAnswer> decision, AnswerOrigin origin, int sequence)
+    private TAnswer TakeFallback<TAnswer>(Decision<TAnswer> decision, AnswerOrigin origin, int sequence) =>
+        Take(decision, decision.Fallback, origin, sequence);
+
+    private TAnswer Take<TAnswer>(Decision<TAnswer> decision, TAnswer answer, AnswerOrigin origin, int sequence)
     {
-        var answer = decision.Fallback;
         Interlocked.Increment(ref _fallbacks);
         Decided?.Invoke(new DecisionLogEntry(sequence, decision, answer, origin));
         return answer;
