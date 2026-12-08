@@ -30,6 +30,7 @@ public static class FamilyProofs
         DestroyTargetLinesInAGameTests.Family,
         CounterTargetSpellLinesInAGameTests.Family,
         DrawCardsLinesInAGameTests.Family, FetchLandLinesInAGameTests.Family,
+        .. KeywordLineFamilies.All,
     ];
 
     /// <summary>Cards all of whose rules text is claimed by families: line 0
