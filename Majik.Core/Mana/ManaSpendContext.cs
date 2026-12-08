@@ -62,6 +62,34 @@ public readonly struct ManaSpendContext
     /// </summary>
     public bool SpendsAsAnyColor { get; }
 
+    /// <summary>
+    /// CR 601.2g-h — the objects another cost of the same cast takes (the
+    /// permanents a printed alternative cost sacrifices or returns, the cards
+    /// it exiles or discards). Tapping one of them for mana is legal: it is
+    /// still there to be taken when costs are paid. A mana ability that would
+    /// use one up is not (<see cref="Keeps"/>): the cost could then not be
+    /// paid. Null: none.
+    /// </summary>
+    public IReadOnlyCollection<ICard>? KeptForCost { get; private init; }
+
+    /// <summary>This spend with <paramref name="objects"/> kept for another
+    /// cost of the same cast (<see cref="KeptForCost"/>).</summary>
+    public ManaSpendContext KeepingForCost(IReadOnlyCollection<ICard>? objects) =>
+        objects is { Count: > 0 } ? this with { KeptForCost = objects } : this;
+
+    /// <summary>
+    /// True when <paramref name="ability"/> makes no mana for this spend
+    /// because its cost could use up an object kept for another cost: it
+    /// sacrifices its own source and the source is kept (a Treasure chosen for
+    /// "sacrifice three artifacts"), or it sacrifices or discards something
+    /// the player chooses later (Phyrexian Tower, Lion's Eye Diamond) while
+    /// anything is kept.
+    /// </summary>
+    public bool Keeps(Abilities.IManaAbility? ability) =>
+        KeptForCost is { } kept && ability is { CostSacrificesOrDiscards: true }
+        && (!ability.CostSacrificesOnlyItsSource
+            || (ability.Source is ICard source && kept.Contains(source, ReferenceEqualityComparer.Instance)));
+
     private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend,
         bool spendsAsAnyColor = false)
     {

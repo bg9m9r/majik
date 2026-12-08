@@ -530,7 +530,7 @@ public static class PriorityLegalActions
         var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
             ? total.WithColoredFoldedToGeneric()
             : total;
-        if (!CanAfford(card, self, cost, sources)) return false;
+        if (!CanAfford(card, self, cost, sources, Majik.Core.Game.CastSpend.For(card, self, option.Alternative))) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
         if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
 
@@ -649,7 +649,7 @@ public static class PriorityLegalActions
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
         public ManaSource? For(ManaSpendContext spend)
         {
-            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
+            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction) && !spend.Keeps(a)).ToList();
             return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
         }
     }
@@ -699,9 +699,14 @@ public static class PriorityLegalActions
     // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
     // pays only a creature spell, Cavern of Souls' only through its {C}
     // otherwise (#3726).
-    private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources) =>
+        CanAfford(card, self, cost, sources, ManaSpendContext.ForProspectiveCast(card, self));
+
+    /// <summary>CR 601.2g-h — under <paramref name="spend"/>, which may keep
+    /// the objects an alternative cost takes out of the mana abilities that
+    /// would use them up (<see cref="Majik.Core.Game.CastSpend"/>).</summary>
+    private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources, ManaSpendContext spend)
     {
-        var spend = ManaSpendContext.ForProspectiveCast(card, self);
         var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
         return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
     }

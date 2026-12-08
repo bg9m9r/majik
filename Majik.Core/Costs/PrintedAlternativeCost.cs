@@ -95,7 +95,12 @@ public class PrintedAlternativeCost : IAlternativeCost
         var p = Spec.Parts[part];
         if (!p.FromHand)
         {
-            return SacrificeChoice.Eligible(caster, c => !ReferenceEquals(c, spell) && p.Filter.Matches(c));
+            // A permanent with a mana ability that uses it up (a Treasure, an
+            // Eldrazi Spawn) last: taken for this cost it makes no mana for
+            // the same cast (Kept), so the others are given up first.
+            return SacrificeChoice.Eligible(caster, c => !ReferenceEquals(c, spell) && p.Filter.Matches(c))
+                .OrderBy(c => c.EffectiveAbilities.OfType<Majik.Core.Abilities.IManaAbility>().Any(a => a.CostSacrificesOrDiscards) ? 1 : 0)
+                .ToList<ICard>();
         }
         var cards = caster.Zones.Hand.GetCards()
             .Where(c => c.Zone == ZoneType.Hand && !ReferenceEquals(c, spell) && p.Filter.Matches(c))
@@ -110,6 +115,31 @@ public class PrintedAlternativeCost : IAlternativeCost
             cards.Remove(next);
         }
         return ordered;
+    }
+
+    /// <summary>
+    /// CR 601.2g-h — the objects this cost takes, which the mana payment of
+    /// the same cast must leave to it (<see cref="Majik.Core.Game.CastSpend"/>):
+    /// each part's chosen objects, or, before the choice, the first of its
+    /// candidates (the ones a bot gives up, and the ones that make no mana by
+    /// being used up, so an offer is judged against the choice that leaves the
+    /// most mana).
+    /// </summary>
+    public IReadOnlyCollection<ICard> Kept(ICard spell, Player caster)
+    {
+        var kept = new List<ICard>();
+        var cost = _chosen.Any(c => c is null) ? ForNewCast() : this;
+        if (!ReferenceEquals(cost, this))
+        {
+            for (var i = 0; i < _chosen.Length; i++) cost.Choose(i, _chosen[i]);
+            foreach (var i in cost.ChoiceOrder(spell, caster))
+            {
+                if (cost.ChosenFor(i) is null) cost.Choose(i, cost.Eligible(i, spell, caster).Take(Spec.Parts[i].Count).ToList());
+            }
+        }
+        for (var i = 0; i < _chosen.Length; i++)
+            if (cost.ChosenFor(i) is { } chosen) kept.AddRange(chosen);
+        return kept;
     }
 
     /// <summary>The mana value a card in hand has (CR 202.3).</summary>

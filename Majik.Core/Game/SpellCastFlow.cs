@@ -381,7 +381,7 @@ public sealed class SpellCastFlow
             mergedAdditional, caster, card, agent, ctx, reask: false,
             () => optionResolver.CanPayWithAnySource(caster,
                 Majik.Core.Costs.CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional),
-                Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster)),
+                CastSpend.For(card, caster, alternativeCost)),
             ct).ConfigureAwait(false);
 
         // CR 702.51 — cast-time Convoke creature-tap prompt. When the card

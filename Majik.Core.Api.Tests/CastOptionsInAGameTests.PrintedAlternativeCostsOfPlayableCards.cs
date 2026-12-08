@@ -174,9 +174,10 @@ public partial class CastOptionsInAGameTests
 
     // ---- Hand of Emrakul ---------------------------------------------------
 
-    private static Table WithSpawn(int count)
+    private static Table WithSpawn(int count, CardSubtype[]? lands = null, bool trinisphere = false)
     {
-        var t = Build(Hand("Hand of Emrakul"), NoLands, Nothing, NoLands);
+        var t = Build(Hand("Hand of Emrakul"), lands ?? NoLands,
+            trinisphere ? new[] { ("Trinisphere", ZoneType.Battlefield) } : Nothing, NoLands);
         for (var i = 0; i < count; i++)
         {
             var spawn = TokenFactory.CreateEldraziSpawn(t.Alice);
@@ -212,6 +213,57 @@ public partial class CastOptionsInAGameTests
 
         Offered(prompts, hand, "Alternative").Should().BeNull("three Spawn cannot pay for four");
         t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Eldrazi Spawn").Should().Be(3);
+    }
+
+    /// <summary>The permanents Alice's mana prompts offered as sources.</summary>
+    private static HashSet<Guid> OfferedAsMana(IEnumerable<Majik.Core.Api.Dtos.PromptDto> prompts, Table t) =>
+        prompts.Where(p => p.PlayerId == t.Alice.Id && p.ManaPayment?.PayableSources is not null)
+            .SelectMany(p => p.ManaPayment!.PayableSources!.Select(s => s.PermanentId)).ToHashSet();
+
+    /// <summary>CR 601.2g-h — under Trinisphere the cost is {3} as well as the
+    /// four Spawn. A Spawn makes mana by being sacrificed, so the four chosen
+    /// for the cost are not mana sources of the same cast: the lands pay.</summary>
+    [Fact]
+    public async Task HandOfEmrakul_UnderTrinisphere_TheSpawnTakenForTheCost_AreNotManaSources()
+    {
+        var t = WithSpawn(4, new[] { CardSubtype.Forest, CardSubtype.Forest, CardSubtype.Forest }, trinisphere: true);
+        var hand = t.Find(t.Alice, "Hand of Emrakul");
+        var spawn = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Eldrazi Spawn").Select(c => c.InstanceId).ToList();
+
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, hand, Alternative));
+
+        Offered(prompts, hand, "Alternative")!.ManaCost.Should().Be("{3}");
+        OfferedAsMana(prompts, t).Should().NotBeEmpty().And.NotIntersectWith(spawn,
+            "a Spawn sacrificed for mana could not be sacrificed to the cost");
+        hand.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Eldrazi Spawn");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().HaveCount(3).And.OnlyContain(l => l.IsTapped);
+    }
+
+    [Fact]
+    public async Task HandOfEmrakul_UnderTrinisphere_SevenSpawnPayBoth_FourForTheCostAndThreeForMana()
+    {
+        var t = WithSpawn(7, trinisphere: true);
+        var hand = t.Find(t.Alice, "Hand of Emrakul");
+
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, hand, Alternative));
+
+        Offered(prompts, hand, "Alternative").Should().NotBeNull("three Spawn make {3} and four more pay the cost");
+        hand.Zone.Should().Be(ZoneType.Battlefield);
+        t.Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Eldrazi Spawn", "every Spawn was used, each once");
+    }
+
+    [Fact]
+    public async Task HandOfEmrakul_UnderTrinisphere_IsNotOffered_WhenTheSpawnCannotPayBoth()
+    {
+        // Six Spawn: four for the cost leave two, which make only {2} of {3}.
+        var t = WithSpawn(6, trinisphere: true);
+        var hand = t.Find(t.Alice, "Hand of Emrakul");
+
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (_, _) => null);
+
+        Offered(prompts, hand, "Alternative").Should().BeNull("a Spawn cannot be sacrificed for mana and to the cost");
+        t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Eldrazi Spawn").Should().Be(6);
     }
 
     // ---- Snapback ----------------------------------------------------------

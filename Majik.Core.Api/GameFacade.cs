@@ -521,6 +521,21 @@ public sealed partial class GameFacade : IDisposable
             // resolving effect (ChosenSpellParams.X) + ETB-with-X (PendingCastX).
             // One rule for every cast (SpellX, CR 107.3): asked when the cost
             // being paid has {X}; each {X} symbol is paid with X.
+            // CR 601.2b / 601.2h — a printed alternative cost's objects are
+            // chosen before the mana prompt, as in TurnDriver.DispatchCast, so
+            // the prompt keeps them out of the mana abilities that would use
+            // them up (CastSpend).
+            if (cast.AlternativeCost is Majik.Core.Costs.PrintedAlternativeCost printedAlternative)
+            {
+                if (!printedAlternative.IsLegalOnTurnOf(ctx.ActivePlayer, actor)
+                    || !printedAlternative.CanCastFor(cast.Card, actor))
+                {
+                    return false;
+                }
+                await Majik.Core.Game.AlternativeCostChoice.ChooseAsync(
+                    printedAlternative, actor, cast.Card, agent, ctx, reask: true, CancellationToken.None);
+            }
+
             int? chosenX = null;
             if (Majik.Core.Game.SpellX.IsAnnounced(definition: null, cost))
             {
@@ -550,7 +565,7 @@ public sealed partial class GameFacade : IDisposable
             // TurnDriver.DispatchCast — see comment there for rationale
             // and the hybrid/Phyrexian guardrail.
             var canAutoPayFromPool = cost.PhyrexianPips.Count == 0
-                && actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost);
+                && actor.SpendablePool(Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost)).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -559,8 +574,8 @@ public sealed partial class GameFacade : IDisposable
             }
             else
             {
-                var auto = manaResolver.CanAfford(actor, payableCost, cast.Card);
-                var castSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor);
+                var auto = manaResolver.CanAfford(actor, payableCost, Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost));
+                var castSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost);
                 var subject = new ManaPaymentSubject(
                     cast.Card, castFlow.PeekNextCastId(cast.Card), auto)
                 {
@@ -571,7 +586,7 @@ public sealed partial class GameFacade : IDisposable
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                         actor, payableCost, answer, exclude: null,
-                        Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor), manaResolver,
+                        Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost), manaResolver,
                         // An empty answer goes on to payment when auto-pay
                         // works or nothing can pay (the cast then fails and is
                         // reversed, CR 732.1); otherwise it is refused with why.
@@ -594,9 +609,9 @@ public sealed partial class GameFacade : IDisposable
                 // already cover the cost, auto-select untapped sources.
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
-                    && !actor.SpendablePool(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)).CanPay(payableCost)
+                    && !actor.SpendablePool(Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost)).CanPay(payableCost)
                     && manaResolver.TryAutoSelectSources(actor, payableCost, payment, out var autoPayment, exclude: null,
-                        spend: Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor)))
+                        spend: Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost)))
                 {
                     payment = autoPayment;
                 }
