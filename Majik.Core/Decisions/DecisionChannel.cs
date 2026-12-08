@@ -217,7 +217,7 @@ public sealed class DecisionChannel : IDecisions
             try
             {
                 Interlocked.Increment(ref _put);
-                answer = await decider.Decide(decision, limit?.Token ?? ct).ConfigureAwait(false);
+                answer = decision.Read(await decider.Decide(decision, limit?.Token ?? ct).ConfigureAwait(false));
             }
             catch (UnansweredDecisionException)
             {
@@ -232,7 +232,7 @@ public sealed class DecisionChannel : IDecisions
             if (check.IsLegal)
             {
                 Decided?.Invoke(new DecisionLogEntry(sequence, decision, answer, AnswerOrigin.Decider));
-                return answer;
+                return decision.Accepted(answer);
             }
 
             var refused = new RefusedAnswer(sequence, decision, answer, check, kind);
@@ -250,11 +250,13 @@ public sealed class DecisionChannel : IDecisions
             }
             else
             {
+                if (refusals++ < decision.AsksAgain) continue;
                 // A defect of the seat's program. Not thrown: the game goes on
                 // by the rules, and the report is what a test fails on.
                 Game.EngineDiagnostics.Report(
                     Game.EngineDiagnostics.WithOrigin(new IllegalAnswerException(refused), new System.Diagnostics.StackTrace()),
-                    $"{decision.For?.Name} answered a decision with something it does not allow; the fallback was taken");
+                    (decision.Context.SourceName is { } source ? $"{source}: " : "")
+                        + $"{decision.For?.Name} answered a decision with something it does not allow; the fallback was taken");
             }
             return Take(decision, decision.Corrected(answer), AnswerOrigin.FallbackIllegalAnswer, sequence);
         }
@@ -274,7 +276,7 @@ public sealed class DecisionChannel : IDecisions
     {
         Interlocked.Increment(ref _fallbacks);
         Decided?.Invoke(new DecisionLogEntry(sequence, decision, answer, origin));
-        return answer;
+        return decision.Accepted(answer);
     }
 
     private int NextSequence() => Interlocked.Increment(ref _asked) - 1;

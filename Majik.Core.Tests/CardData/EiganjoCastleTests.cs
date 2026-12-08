@@ -75,9 +75,18 @@ public class EiganjoCastleTests
         var ctx = NewContext(_game.Services.Stack);
 
         var agent = new ScriptedAgent();
-        agent.QueueTargets(chosen != null ? new[] { chosen } : System.Array.Empty<object>());
-
-        await ChooseTargets(ability, agent, ctx);
+        if (chosen != null)
+        {
+            agent.QueueTargets(new[] { chosen });
+            await ChooseTargets(ability, agent, ctx);
+        }
+        else
+        {
+            // No seat may answer "none" for a required target (#4611): the
+            // ability is arranged as holding none.
+            ability.SetChosenTargets(ability.TargetRequests
+                .Select(_ => (IReadOnlyList<object>)System.Array.Empty<object>()).ToList());
+        }
         await ability.ResolveAsync(agent, ctx);
     }
 

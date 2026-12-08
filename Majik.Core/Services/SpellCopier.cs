@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Abilities;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -181,8 +182,8 @@ public static class SpellCopier
     /// live pool a cast would (<see cref="TargetCollection"/>'s pool for the
     /// slot's request, including a request read from its description), as the
     /// copy's controller sees it, and only objects the copy can target. An
-    /// empty pick keeps the slot's targets; a pick must name as many targets
-    /// as the slot has (CR 707.10, 115.7), otherwise the slot is kept. The copy's effects are rebuilt for
+    /// empty pick keeps the slot's targets; a pick names as many targets as
+    /// the slot has (CR 707.10, 115.7), or the decision refuses it. The copy's effects are rebuilt for
     /// its targets as it resolves (<see cref="Spell.SetCopyTargetSlots"/>).
     /// </summary>
     private static async System.Threading.Tasks.ValueTask RetargetCopyAsync(
@@ -230,11 +231,17 @@ public static class SpellCopier
                 CopyRetarget = new SpellCopyRetarget(copy.Card, slots[slot].ToList(), slot, requests.Count),
             };
 
-            var picks = await agent.ChooseTargetsAsync(game, prompt, ct).ConfigureAwait(false);
-            var legal = picks?.Where(p => candidates.Any(c => ReferenceEquals(c, p))).Distinct().ToList();
-            if (legal is { Count: > 0 } && legal.Count == count)
+            // #4611 — the decision judges the answer: all of the slot's new
+            // targets from the pool, or none.
+            var picks = await AgentDecisions.Of(agent).Ask(
+                new ChooseTargets(
+                    copy.Controller,
+                    new DecisionContext(DecisionReason.Targets, prompt.Description) { View = game, Intent = prompt.Intent },
+                    prompt),
+                ct).ConfigureAwait(false);
+            if (picks.Count > 0)
             {
-                slots[slot] = legal;
+                slots[slot] = picks.ToList();
                 chosenAnew.Add(slot);
             }
         }

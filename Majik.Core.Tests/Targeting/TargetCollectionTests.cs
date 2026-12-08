@@ -87,18 +87,22 @@ public class TargetCollectionTests
     }
 
     [Fact]
-    public async Task CollectAsync_AbilityPath_AcceptsUnderfilledPick()
+    public async Task CollectAsync_AbilityPath_RefusesAnUnderfilledPick_ThenCompletesIt()
     {
         var c0 = Card("c");
         var agent = new FixedTargetAgent(System.Array.Empty<object>());
         var req = new TargetRequest("target", MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { c0 });
 
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+
         var collected = await TargetCollection.CollectAsync(
             new[] { req }, c0, NewContext(), agent, throwOnInsufficient: false);
 
+        // CR 603.3d — a target there is must be chosen: asked again, then filled.
         collected.Should().HaveCount(1);
-        collected[0].Should().BeEmpty();
+        collected[0].Should().Equal(c0);
+        faults.Faults.Should().ContainSingle();
     }
 
     [Fact]
