@@ -74,7 +74,10 @@ public sealed class TrackedObject
         get
         {
             Observe();
-            return !_awaitsTheBattlefield && !_missedTheBattlefield && _card.Ref == _object ? _card : null;
+            // CR 800.4a — a card that has left the game is no object of it.
+            return !_awaitsTheBattlefield && !_missedTheBattlefield && _card.Ref == _object && !_card.HasLeftTheGame
+                ? _card
+                : null;
         }
     }
 
@@ -86,7 +89,7 @@ public sealed class TrackedObject
         get
         {
             Observe();
-            return _missedTheBattlefield || (!_awaitsTheBattlefield && _card.Ref != _object);
+            return _missedTheBattlefield || _card.HasLeftTheGame || (!_awaitsTheBattlefield && _card.Ref != _object);
         }
     }
 

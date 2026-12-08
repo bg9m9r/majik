@@ -77,7 +77,27 @@ public sealed class GameDriver
     /// this driver installs as ambient for the duration of <see cref="RunGameAsync"/>.</summary>
     public ILogicalClock LogicalClock => _logicalClock;
 
-    public sealed record GameResult(int TurnsPlayed, Player? Winner, Player? StartingPlayer);
+    /// <summary>
+    /// The result of a run. <see cref="Winner"/> is the one player left in the
+    /// game, or null (a draw, or a run that stopped with two or more in it).
+    /// </summary>
+    public sealed record GameResult(int TurnsPlayed, Player? Winner, Player? StartingPlayer)
+    {
+        /// <summary>
+        /// The result as a standing: every player, how and on which turn they
+        /// left, and the winner if there is one. The same record for two
+        /// players (two rows) as for five.
+        /// </summary>
+        public GameStanding Standing { get; init; } =
+            new(Array.Empty<StandingRow>(), Winner);
+    }
+
+    /// <summary>The result of a run that stopped after <paramref name="turns"/> turns.</summary>
+    private GameResult ResultAfter(int turns, Player? winner, Player? startingPlayer) =>
+        new(turns, winner, startingPlayer)
+        {
+            Standing = _game?.Standing ?? GameStanding.Of(_players, Array.Empty<Departure>()),
+        };
 
     /// <summary>The game's own attack restrictions, installed as the ambient
     /// registry while the game runs; null installs a fresh one.</summary>
@@ -530,8 +550,6 @@ public sealed class GameDriver
             if (TryFinalizeOnSurvivorCount(turnNumber, startingPlayer) is { } early)
                 return early;
 
-            turnNumber++;
-
             // CR 500.7 — extra-turn queue takes precedence over round-robin.
             Player active;
             if (_extraTurns.TryDequeueNext(out var extra))
@@ -543,6 +561,17 @@ public sealed class GameDriver
                 active = _players[activeIndex];
                 activeIndex = (activeIndex + 1) % _players.Count;
             }
+
+            // CR 800.4k — the turn of a player who has left the game does not
+            // begin: it is no turn, so it has no number. CR 800.4m — what
+            // lasted until that turn ends now, when it would have begun.
+            if (active.HasLost)
+            {
+                _turnDriver.TurnOfAPlayerWhoLeftWouldBegin(active, turnNumber + 1);
+                continue;
+            }
+
+            turnNumber++;
             await _turnDriver.RunTurnAsync(active, turnNumber, ct);
         }
 
@@ -550,7 +579,7 @@ public sealed class GameDriver
             _players,
             _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
         var stillAlive = _players.Where(p => !p.HasLost).ToList();
-        return new GameResult(
+        return ResultAfter(
             turnNumber, stillAlive.Count == 1 ? stillAlive[0] : null, startingPlayer);
     }
 
@@ -637,8 +666,8 @@ public sealed class GameDriver
     private GameResult? TryFinalizeOnSurvivorCount(int turnNumber, Player startingPlayer)
     {
         var alive = _players.Where(p => !p.HasLost).ToList();
-        if (alive.Count == 1) return new GameResult(turnNumber, alive[0], startingPlayer);
-        if (alive.Count == 0) return new GameResult(turnNumber, null, startingPlayer);
+        if (alive.Count == 1) return ResultAfter(turnNumber, alive[0], startingPlayer);
+        if (alive.Count == 0) return ResultAfter(turnNumber, null, startingPlayer);
         return null;
     }
 

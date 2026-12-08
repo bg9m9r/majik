@@ -42,7 +42,7 @@ public class ObjectStateClassificationTests
         "Card.SelfManagesEntersWithCounters", "Card.PrintedEvoke", "Card.PrintedFlashback",
         "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedDiscardedThisTurnCost", "Card.PrintedAlternativeCost", "Card.UnreadAlternativeCost", "Card.PrintedSuspend", "Card.PrintedEscape", "Card.MiracleCost",
         "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.Timestamp", "Card.ZoneChanged", "Card.HeldBy",
-        "Card._commitDepth", "Card._keepsIdentity",
+        "Card._commitDepth", "Card._keepsIdentity", "Card.HasLeftTheGame",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
         "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",

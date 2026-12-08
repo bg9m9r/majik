@@ -192,7 +192,7 @@ public sealed class RemoteAgent : IPlayerAgent
             if (_closed)
             {
                 throw new InvalidOperationException(
-                    "The game is over (a player conceded); no further commands are accepted.");
+                    "This seat accepts no further commands: its player conceded, or the game is over.");
             }
 
             if (_pending == null || _pendingKinds == null)
@@ -1208,7 +1208,8 @@ public sealed class RemoteAgent : IPlayerAgent
             BottomCount: countToBottom);
         try
         {
-            return Prompt<IReadOnlyList<ICard>>(ct, typeof(ChooseCardsToBottomCommand));
+            // A closed seat (CR 104.3a) puts its first cards on the bottom.
+            return Prompt<IReadOnlyList<ICard>>(() => hand.Take(countToBottom).ToList(), ct, typeof(ChooseCardsToBottomCommand));
         }
         catch
         {
@@ -1689,7 +1690,8 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingPayload = new PromptPayload(TriggerOptions: mine.Select((t, i) => DescribeTrigger(t, entryIds[i])).ToList());
         try
         {
-            return Prompt<IReadOnlyList<ITriggeredAbility>>(ct, typeof(OrderTriggersCommand));
+            // A closed seat (CR 104.3a) keeps the order listed.
+            return Prompt<IReadOnlyList<ITriggeredAbility>>(() => mine, ct, typeof(OrderTriggersCommand));
         }
         catch
         {
@@ -2115,7 +2117,9 @@ public sealed class RemoteAgent : IPlayerAgent
             ScryView: snapshots);
         try
         {
-            return Prompt<ScryAction.ScryDecision>(ct, typeof(ChooseScryCommand));
+            // A closed seat (CR 104.3a) leaves the cards on top as they are.
+            return Prompt<ScryAction.ScryDecision>(
+                () => new ScryAction.ScryDecision(Array.Empty<ICard>(), peeked), ct, typeof(ChooseScryCommand));
         }
         catch
         {
@@ -2161,7 +2165,9 @@ public sealed class RemoteAgent : IPlayerAgent
             SurveilView: snapshots);
         try
         {
-            return Prompt<SurveilAction.SurveilDecision>(ct, typeof(ChooseSurveilCommand));
+            // A closed seat (CR 104.3a) leaves the cards on top as they are.
+            return Prompt<SurveilAction.SurveilDecision>(
+                () => new SurveilAction.SurveilDecision(Array.Empty<ICard>(), peeked), ct, typeof(ChooseSurveilCommand));
         }
         catch
         {
@@ -2218,7 +2224,8 @@ public sealed class RemoteAgent : IPlayerAgent
             LibraryView: libraryView);
         try
         {
-            return Prompt<ICard?>(ct, typeof(ChooseLibraryPickCommand));
+            // A closed seat (CR 104.3a) finds nothing (CR 701.23b).
+            return Prompt<ICard?>(() => null, ct, typeof(ChooseLibraryPickCommand));
         }
         catch
         {
@@ -2284,7 +2291,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 Label: label));
         try
         {
-            return Prompt<ICard?>(ct, typeof(ChooseFromRevealedCommand));
+            // A closed seat (CR 104.3a) takes none, or the first it must take.
+            return Prompt<ICard?>(() => optional ? null : eligible.FirstOrDefault(), ct, typeof(ChooseFromRevealedCommand));
         }
         catch
         {
@@ -2319,7 +2327,9 @@ public sealed class RemoteAgent : IPlayerAgent
             CardNameView: new CardNameViewDto(request.Label, request.Suggested, request.NonlandOnly, request.SourceCardName));
         try
         {
-            return Prompt<string>(ct, typeof(ChooseCardNameCommand));
+            // A closed seat (CR 104.3a) names the first suggestion.
+            return Prompt<string>(
+                () => request.Suggested.Count > 0 ? request.Suggested[0] : string.Empty, ct, typeof(ChooseCardNameCommand));
         }
         catch
         {
@@ -2460,7 +2470,10 @@ public sealed class RemoteAgent : IPlayerAgent
                 Targets: targetRows));
         try
         {
-            return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));
+            // A closed seat (CR 104.3a): one to each target (CR 601.2d), the rest to the first.
+            return Prompt<IReadOnlyList<int>>(
+                () => targets.Select((_, i) => i == 0 ? Math.Max(totalDamage - (targets.Count - 1), 0) : 1).ToList(),
+                ct, typeof(ChooseDamageDivisionCommand));
         }
         catch
         {
@@ -2515,7 +2528,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 MinimumPerTarget: 0));
         try
         {
-            return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));
+            // A closed seat (CR 104.3a) assigns the division suggested.
+            return Prompt<IReadOnlyList<int>>(() => suggested, ct, typeof(ChooseDamageDivisionCommand));
         }
         catch
         {
@@ -2525,7 +2539,14 @@ public sealed class RemoteAgent : IPlayerAgent
         }
     }
 
-    private Task<T> Prompt<T>(CancellationToken ct, params Type[] acceptedKinds)
+    private Task<T> Prompt<T>(CancellationToken ct, params Type[] acceptedKinds) =>
+        Prompt<T>(whenClosed: null, ct, acceptedKinds);
+
+    /// <param name="whenClosed">The answer a closed seat gives (CR 104.3a) for
+    /// a prompt whose type has no decline value of its own: the plainest legal
+    /// answer, so that a game that goes on without this player (CR 800.4) is
+    /// never cancelled by their leaving. Null: <see cref="Decline{T}"/>'s.</param>
+    private Task<T> Prompt<T>(Func<T>? whenClosed, CancellationToken ct, params Type[] acceptedKinds)
     {
         TaskCompletionSource<T> tcs;
         PromptPayload? payload;
@@ -2543,14 +2564,14 @@ public sealed class RemoteAgent : IPlayerAgent
                 // asked anything any more. Answer with the decline value so the
                 // engine runs straight to its game-over gate.
                 ClearPendingState();
-                Decline(tcs);
+                Decline(tcs, whenClosed);
                 return tcs.Task;
             }
 
             ct.Register(() => tcs.TrySetCanceled(ct));
             _pending = tcs;
             _pendingKinds = acceptedKinds;
-            _pendingAbort = () => Decline(tcs);
+            _pendingAbort = () => Decline(tcs, whenClosed);
             // Captured with the prompt: an answer clears _pendingPayload, and
             // one can arrive as soon as the first observer has seen the prompt.
             payload = _pendingPayload;
@@ -2572,7 +2593,7 @@ public sealed class RemoteAgent : IPlayerAgent
         try { GameFacade.RunOffEngineFlow(() => PromptRequested?.Invoke(acceptedKinds)); }
         catch { /* observer fault must not abort the engine */ }
 
-        return DeliverUnlessClosed(tcs.Task);
+        return DeliverUnlessClosed(tcs.Task, whenClosed);
     }
 
     /// <summary>Runs on the engine flow right before <see cref="PromptRequested"/>
@@ -2593,21 +2614,13 @@ public sealed class RemoteAgent : IPlayerAgent
     }
 
     /// <summary>
-    /// CR 104.3a — the game ended by concession. Completes the outstanding
-    /// prompt (if any) with its decline value — pass priority, keep, no
-    /// attackers / blockers, cancelled mana payment, no optional targets, X = 0,
-    /// mode 0, "no" — or cancels it when no safe decline exists, and makes every
-    /// later prompt resolve the same way immediately, so the engine never waits
-    /// on this seat again. Idempotent.
-    /// </summary>
-    /// <summary>
     /// CR 104.3a — an answer given before a concession but picked up by the
     /// engine after it must not be acted on: the conceder has left the game.
     /// The engine awaits this instead of the answer itself: if the seat has
     /// been closed by the time the answer is handed over, it gets the decline
     /// value (or a cancellation) instead.
     /// </summary>
-    private Task<T> DeliverUnlessClosed<T>(Task<T> answer)
+    private Task<T> DeliverUnlessClosed<T>(Task<T> answer, Func<T>? whenClosed)
     {
         var delivered = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         answer.ContinueWith(t =>
@@ -2628,7 +2641,7 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             if (IsClosed && t.IsCompletedSuccessfully)
             {
-                Decline(delivered);
+                Decline(delivered, whenClosed);
                 return;
             }
             if (t.IsCanceled) delivered.TrySetCanceled();
@@ -2675,6 +2688,16 @@ public sealed class RemoteAgent : IPlayerAgent
         }
     }
 
+    /// <summary>
+    /// CR 104.3a — this seat's player conceded (or the game ended by a
+    /// concession). Completes the outstanding prompt (if any) with its decline
+    /// value — pass priority, keep, no attackers / blockers, cancelled mana
+    /// payment, no optional targets, X = 0, mode 0, "no", and for the prompts
+    /// that have none the plainest legal answer (the order listed, the cards
+    /// left on top, nothing found) — and makes every later prompt resolve the
+    /// same way immediately, so the engine never waits on this seat again.
+    /// Idempotent.
+    /// </summary>
     public void Close()
     {
         Action? abort;
@@ -2727,8 +2750,24 @@ public sealed class RemoteAgent : IPlayerAgent
     /// compare the person's list with the bot's (<see cref="OfferedPriorityActions"/>).</summary>
     internal GameContext? PendingPriorityContext => _pendingPriorityContext;
 
-    private static void Decline<T>(TaskCompletionSource<T> tcs)
+    private static void Decline<T>(TaskCompletionSource<T> tcs, Func<T>? whenClosed = null)
     {
+        if (whenClosed is not null)
+        {
+            T plain;
+            try
+            {
+                plain = whenClosed();
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+                return;
+            }
+            tcs.TrySetResult(plain);
+            return;
+        }
+
         object? decline = typeof(T) switch
         {
             var t when t == typeof(PriorityAction) => PriorityAction.Pass,
@@ -2747,9 +2786,9 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         else
         {
-            // No answer is safe to fabricate (trigger order, scry split, bottom
-            // cards, …): cancel. The engine observes an OperationCanceledException,
-            // which the facade's concede path absorbs.
+            // A type no prompt gives a plain answer for: cancel. The engine
+            // observes an OperationCanceledException, which the facade's
+            // concede path absorbs when the concession ended the game.
             tcs.TrySetCanceled();
         }
     }

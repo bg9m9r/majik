@@ -316,6 +316,13 @@ public partial class Card : ICard
     private void TakeControl(Player? controller)
     {
         var previous = _controller;
+        // CR 800.4b — an object that would change to the control of a player
+        // who has left the game does not.
+        if (controller is { HasLost: true } && Zone == ZoneType.Battlefield
+            && !ReferenceEquals(previous, controller))
+        {
+            return;
+        }
         _controller = controller;
         if (!ReferenceEquals(previous, controller))
         {
@@ -665,6 +672,24 @@ public partial class Card : ICard
         CurrentObject.Spell = null;
         CurrentObject.Permissions = before.Permissions?.Copy();
         CurrentObject.Exile = before.Exile?.Copy();
+    }
+
+    /// <summary>
+    /// CR 800.4a — this object has left the game with its owner: it is in no
+    /// zone and never comes back (CR 800.4d: an object that would be owned by
+    /// a player who has left is not created in any zone). Set only by
+    /// <see cref="Services.ZoneService.RemoveFromGame"/>.
+    /// </summary>
+    public bool HasLeftTheGame { get; private set; }
+
+    /// <summary>CR 800.4a — the commit of leaving the game: out of the list
+    /// that holds it and into no zone, which ends the object like any other
+    /// zone change (CR 400.7), so whatever tracks it stops applying.</summary>
+    internal void LeaveTheGame()
+    {
+        HeldBy?.RemoveCard(this);
+        HasLeftTheGame = true;
+        Zone = ZoneType.None;
     }
 
     /// <summary>True while <see cref="Services.ZoneService"/> is committing a

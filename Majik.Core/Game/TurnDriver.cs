@@ -366,6 +366,7 @@ public sealed class TurnDriver
         _currentTurnNumber = turnNumber;
         _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
+        if (activePlayer.Game is { } game) game.TurnNumber = turnNumber;
 
         // CR 720.1 — if another player was granted control of this turn's
         // player (Mindslaver / Emrakul), promote that pending grant to
@@ -418,7 +419,7 @@ public sealed class TurnDriver
         // even though the previous turn ended in TurnEnding.
         _currentTurnState = null;
 
-        var defender = _players.First(p => !ReferenceEquals(p, activePlayer));
+        var defender = DefenderFor(activePlayer);
 
         // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most one
         // player remains. Each phase block can end the game (lethal burn in
@@ -449,8 +450,9 @@ public sealed class TurnDriver
         _currentTurnNumber = turnNumber;
         _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
+        if (activePlayer.Game is { } game) game.TurnNumber = turnNumber;
         Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
-        var defender = _players.First(p => !ReferenceEquals(p, activePlayer));
+        var defender = DefenderFor(activePlayer);
 
         var resume = NormalizeResumePhase(resumePhase);
         // A copy has its source game's combat (Game.Combat). It goes on with
@@ -483,6 +485,25 @@ public sealed class TurnDriver
     /// the turn stops advancing the moment the game has a winner.
     /// </summary>
     private bool GameIsOver() => _players.Count(p => !p.HasLost) <= 1;
+
+    /// <summary>The player combat asks for blocks: the first other player
+    /// still in the game (CR 800.4a), or the first other player when the game
+    /// is over anyway.</summary>
+    private Player DefenderFor(Player activePlayer) =>
+        _players.FirstOrDefault(p => !ReferenceEquals(p, activePlayer) && !p.HasLost)
+        ?? _players.First(p => !ReferenceEquals(p, activePlayer));
+
+    /// <summary>
+    /// CR 800.4k — the turn of <paramref name="player"/>, who has left the
+    /// game, does not begin. CR 800.4m — what lasts "until your next turn" for
+    /// them lasts until this moment, when that turn would have begun.
+    /// </summary>
+    internal void TurnOfAPlayerWhoLeftWouldBegin(Player player, int turnNumber)
+    {
+        _continuousEffects?.ExpireAtControllersNextUntap(player, turnNumber);
+        // CR 720.1 — nor is that turn controlled by anyone.
+        _controlRegistry?.PlayerLeft(player);
+    }
 
     // -----------------------------------------------------------------
     // Phase-block helpers — ONE source of truth per phase block.
@@ -539,7 +560,9 @@ public sealed class TurnDriver
         // CR 117.5 / 614.12 — "Skip your draw step" replacement effects
         // (Necropotence, Yawgmoth's Bargain, etc.) are consulted via
         // SkipDrawRegistry.
-        if (!skippedAtStart && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
+        // CR 800.4j — a turn whose player has left the game goes on with no
+        // active player: there is nobody to draw.
+        if (!skippedAtStart && !activePlayer.HasLost && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
         {
             await DrawStepDrawAsync(activePlayer, ct);
         }
@@ -605,6 +628,8 @@ public sealed class TurnDriver
     /// </summary>
     private async Task RunOneCombatPhaseAsync(Player activePlayer, Player defender, CancellationToken ct)
     {
+        // CR 800.4a — the defender named as the turn began may have left the game.
+        if (defender.HasLost) defender = DefenderFor(activePlayer);
         SetTurnState(PhaseStateType.Combat);
         // CR 508.1 — reset the per-combat attacker tally so current-combat X
         // effects (Raffine, Scheming Seer) count THIS combat's attackers, not
@@ -1023,6 +1048,7 @@ public sealed class TurnDriver
     {
         _currentTurnNumber = turnNumber;
         _activePlayerForStepEvents = activePlayer;
+        if (activePlayer.Game is { } game) game.TurnNumber = turnNumber;
         _currentPhase = step;
         _stepInProgress = true;
         Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
@@ -1988,7 +2014,8 @@ public sealed class TurnDriver
         // is legal). We do still publish StepStartedEvent for the phase
         // (SetPhase already fired at the caller) so "until end of combat"
         // and step-aware triggers continue to land.
-        var fullControl = _autoPassPrefsProvider?.Invoke(attacker)?.FullControl ?? false;
+        // CR 800.4j — a turn with no active player has no attacking player.
+        var fullControl = !attacker.HasLost && (_autoPassPrefsProvider?.Invoke(attacker)?.FullControl ?? false);
         if (eligibleAttackers.Count == 0 && !fullControl)
         {
             // Still run a priority round on the empty combat step so the

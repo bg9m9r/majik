@@ -14,6 +14,9 @@ namespace Majik.Core.Effects;
 /// (CR 613.7); with none, the player who controlled it before the first of them
 /// (CR 110.2). So when one of several ends, control goes to the one that is
 /// left, in whatever order they end.</para>
+///
+/// <para>A player who has left the game is given nothing (CR 800.4b), and an
+/// object that would go back to one is exiled (CR 800.4c).</para>
 /// </summary>
 public abstract class ControlEffect : ContinuousEffect
 {
@@ -70,6 +73,18 @@ public abstract class ControlEffect : ContinuousEffect
     {
         // CR 400.7 — an object that left is not the one this effect was about.
         if (_withoutControlEffects is null || Target.Zone != ZoneType.Battlefield || TrackedObjectGone()) return;
-        Target.ChangeController(OnTarget().MaxBy(e => e.Timestamp)?.NewController ?? _withoutControlEffects);
+        // CR 800.4a-b — an effect naming a player who has left gives nothing.
+        var next = OnTarget().Where(e => !e.NewController.HasLost).MaxBy(e => e.Timestamp)?.NewController
+            ?? _withoutControlEffects;
+        // CR 800.4c — no effect gives it to a player in the game, and the player
+        // it entered under has left: it is exiled as the effect ends. (What that
+        // player owns left the game with them.)
+        if (next.HasLost && Target.Controller is { HasLost: false } && !ReferenceEquals(Target.Owner, next)
+            && Target.Owner?.Game?.Services.Zones is { } zones)
+        {
+            zones.MoveCard(Target, ZoneType.Battlefield, ZoneType.Exile);
+            return;
+        }
+        Target.ChangeController(next);
     }
 }
