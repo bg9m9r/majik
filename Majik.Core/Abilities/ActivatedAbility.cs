@@ -444,15 +444,11 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 })
                 : null,
             effects: _effects.Count > 0 ? _effects : null,
-            // STAGE 1 (gatherer) — re-home each "... you control"-scoped
-            // candidate gatherer onto the NEW controller so a re-sourced
-            // "target creature YOU control" request gathers the bearer's
-            // controller's board, not the exiled card owner's
-            // (agatha-mother-of-runes-style-candidate-gatherer-controller-rebind).
-            // Requests with a static pool or a non-rebindable closure pass
-            // through unchanged (RebindController no-ops).
+            // A target spec reads "you" from whoever is choosing (CR 109.5),
+            // so a re-sourced "target creature you control" offers the new
+            // controller's board with the requests as they are.
             targetRequests: TargetRequests.Count > 0
-                ? TargetRequests.Select(r => r.RebindController(newController)).ToList()
+                ? TargetRequests
                 : null,
             sorcerySpeed: IsSorcerySpeed,
             canActivateCheck: _canActivateCheck,

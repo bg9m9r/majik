@@ -92,10 +92,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     // CR 603.4 — an intervening "if" that asks about its own firing.
     private readonly Func<TriggeredAbility, bool>? _interveningIfFor;
 
-    // CR 603.3d — target requirements that depend on what the firing's event
-    // named ("target planeswalker that player controls").
-    private readonly Func<TriggeredAbility, IReadOnlyList<TargetRequest>>? _targetRequestsFor;
-
     public IReadOnlySet<ZoneType> ActiveZones { get; }
 
     /// <summary>
@@ -453,8 +449,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         ModeRequest? modeRequest = null,
         Game.DamageDivisionSpec? damageDivision = null,
         OptionalTriggerPrompt? optionalPrompt = null,
-        Func<TriggeredAbility, bool>? interveningIfFor = null,
-        Func<TriggeredAbility, IReadOnlyList<TargetRequest>>? targetRequestsFor = null)
+        Func<TriggeredAbility, bool>? interveningIfFor = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         _builtFor = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -479,11 +474,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             ? DefaultActiveZones
             : new HashSet<ZoneType>(activeZones);
 
-        _targetRequestsFor = targetRequestsFor;
-        TargetRequests = targetRequestsFor?.Invoke(this)
-            ?? (targetRequests is null
-                ? Array.Empty<TargetRequest>()
-                : targetRequests.ToList().AsReadOnly());
+        TargetRequests = targetRequests is null
+            ? Array.Empty<TargetRequest>()
+            : targetRequests.ToList().AsReadOnly();
 
         ModeRequest = modeRequest;
         DamageDivision = damageDivision;
@@ -529,8 +522,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
             optionalPrompt: OptionalPrompt,
-            interveningIfFor: _interveningIfFor,
-            targetRequestsFor: _targetRequestsFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
+            interveningIfFor: _interveningIfFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -564,7 +556,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         copy._firingStamps = new();
         copy._entryStamps = new();
         if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
-        if (_targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
         return copy;
     }
 
@@ -593,7 +584,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// slot, as the objects they are now, and whether it resolves at all.</summary>
     private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
         Majik.Core.Targeting.TargetEvaluator.Recheck(
-            TargetRequests, _held, game, new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard));
+            TargetRequests, _held, game, new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard) { ThatPlayer = TriggeringPlayer });
 
     /// <summary>
     /// CR 700.2d / CR 603.3 — store the mode index(es) chosen by the

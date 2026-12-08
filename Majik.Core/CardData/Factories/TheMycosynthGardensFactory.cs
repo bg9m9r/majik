@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -170,14 +171,12 @@ public static class TheMycosynthGardensFactory
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nontoken artifact you control with mana value X",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    CandidateGatherer: _ => TargetArtifacts(
-                        land.Controller ?? owner, xValueProvider?.Invoke() ?? 0)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nontoken artifact you control with mana value X",
+                        xValueProvider,
+                        static (view, x) => TargetArtifacts(view.Viewer, x?.Invoke() ?? 0)),
+                    BotIntent.None),
             });
 
         land.AddAbility(copyAbility);

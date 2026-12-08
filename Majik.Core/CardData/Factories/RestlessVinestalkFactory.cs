@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -191,12 +192,11 @@ public static class RestlessVinestalkFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "up to one other target creature",
-            MinTargets: 0,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: ctx => GatherOtherCreatures(land));
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "up to one other target creature",
+                    static view => view.SourceCard is { } self ? GatherOtherCreatures(self) : Array.Empty<object>(),
+                    min: 0));
 
         var pumpEffect = Effect.WithContext(
             $"{CardName}: up to one OTHER target creature has base P/T {TargetBasePower}/{TargetBaseToughness} until EOT (CR 613.7b)",
@@ -239,7 +239,7 @@ public static class RestlessVinestalkFactory
     /// itself (the land can be a creature while animated, but the oracle
     /// says "other"). Scans both players' battlefields.
     /// </summary>
-    private static IReadOnlyList<object> GatherOtherCreatures(Land self)
+    private static IReadOnlyList<object> GatherOtherCreatures(ICard self)
     {
         return new[] { self.Owner, self.Controller }
             .Where(p => p != null)

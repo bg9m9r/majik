@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Exile target nonland permanent</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target nonland permanent" <see cref="TargetRequest"/>.
-///   The live <c>CandidateGatherer</c> walks every player's battlefield,
+///   The live target filter walks every player's battlefield,
 ///   yielding permanents whose card-type set does NOT include
 ///   <see cref="CardType.Land"/> (CR 305 — Lands are a card type, not a
 ///   subtype, so the filter rejects e.g. Dryad Arbor too).

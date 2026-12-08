@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target tapped creature</b> — <see cref="BuildDefinition"/>
 ///   builds a <see cref="SpellDefinition"/> with a single 1..1
 ///   "target tapped creature" <see cref="TargetRequest"/>. The
-///   <see cref="TargetRequest.CandidateGatherer"/> restricts legal
+///   target filter restricts legal
 ///   targets to <see cref="Creature"/>s whose <see cref="Permanent.IsTapped"/>
 ///   flag is <see langword="true"/> at targeting time (CR 115.5 — a target
 ///   must be legal when chosen).
@@ -53,7 +53,7 @@ public static class TakeVengeanceFactory
     /// <summary>
     /// Build the "destroy target tapped creature" <see cref="SpellDefinition"/>.
     ///
-    /// The <see cref="TargetRequest.CandidateGatherer"/> enumerates every
+    /// The target filter enumerates every
     /// <see cref="Creature"/> on any player's battlefield that is currently
     /// tapped. On resolve, the legality guard re-checks that the target is
     /// still a creature on the battlefield AND still tapped (CR 608.2b).

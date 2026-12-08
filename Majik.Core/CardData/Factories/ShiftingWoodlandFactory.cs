@@ -70,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 /// instances — creature / artifact / enchantment / land / planeswalker;
 /// CR 110.4a). Instants and sorceries are excluded (not permanents). The
 /// candidate pool is gathered live via
-/// <see cref="TargetRequest.CandidateGatherer"/> so a card milled / discarded
+/// target filter so a card milled / discarded
 /// after the land entered is still selectable. The resolution closure reads
 /// <see cref="ActivatedAbility.ChosenTargets"/> and copies the chosen
 /// permanent's full copiable characteristics onto the land.

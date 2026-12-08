@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -127,12 +128,8 @@ public static class EternalWitnessFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target card in your graveyard")),
             });
 
         card.AddAbility(etb);

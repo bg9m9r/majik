@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   ("Phyrexian"), same shape as Dismember / Surgical Extraction.
 /// - <see cref="BuildSpellDefinition"/> wires a 1..1 "target artifact or
 ///   creature you control" <see cref="TargetRequest"/> with a live
-///   <c>CandidateGatherer</c> filtering to controller-side artifacts +
+///   target filter filtering to controller-side artifacts +
 ///   creatures. <see cref="ChooseProtectionQuality(Player, ICard)"/> is
 ///   sampled at resolve time (delegated default: artifact-typed
 ///   incoming-removal contexts pick "artifacts", colour-incoming

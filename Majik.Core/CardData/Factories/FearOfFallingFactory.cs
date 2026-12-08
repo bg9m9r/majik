@@ -105,16 +105,12 @@ public static class FearOfFallingFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        // The defending player snapshotted from the attack event; the
-        // target-candidate gatherer scopes to creatures THAT player controls
-        // (CR 509.1a — "defending player" = the player being attacked).
-        Player? defendingPlayer = null;
-
-        var attackCondition = new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
+        var attackCondition = new EventTriggerCondition<CreatureAttacksEvent>((e, ability) =>
         {
             if (!ReferenceEquals(e.Attacker, card)) return false;
-            // CR 509.1a — capture the defending player for target scoping.
-            defendingPlayer = e.DefendingPlayerOrPlaneswalker as Player;
+            // CR 509.1a — the target is scoped to the player this attack named,
+            // kept per firing.
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(e.DefendingPlayerOrPlaneswalker as Player);
             return true;
         });
 
@@ -179,32 +175,24 @@ public static class FearOfFallingFactory
             targetRequests: new[]
             {
                 // "target creature defending player controls" (CR 509.1a).
-                new TargetRequest(
-                    Description: "target creature defending player controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // No "debuff/shrink" BotIntent exists; a -2/-0 +
-                    // lose-flying on an opposing creature is a weakening /
-                    // removal-style effect, so flag it Removal for the ranker.
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx =>
-                    {
-                        // Prefer the captured defending player; fall back to
-                        // every opponent of the controller when the event
-                        // wasn't observed (direct test/bot probe path).
-                        var controller = card.Controller ?? owner;
-                        var defenders = defendingPlayer != null
-                            ? new[] { defendingPlayer }
-                            : ctx.AllPlayers
-                                .Where(p => !ReferenceEquals(p, controller))
-                                .ToArray();
-                        return defenders
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .Creatures()
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature defending player controls",
+                        static view =>
+                        {
+                            // CR 509.1a — "defending player" is the one this firing's attack named.
+                            var defenders = view.ThatPlayer is { } defending
+                                ? new[] { defending }
+                                : view.Game.AllPlayers
+                                    .Where(p => !ReferenceEquals(p, view.Viewer))
+                                    .ToArray();
+                            return defenders
+                                .SelectMany(p => p.Zones.Battlefield.GetCards())
+                                .Creatures()
+                                .Cast<object>()
+                                .ToList();
+                        }),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(attackTrigger);

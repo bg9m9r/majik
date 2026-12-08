@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -26,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 118 / 602.2). The recursion target is an enchantment CARD in the
 ///   CONTROLLER's graveyard (CR 109.5 / 110.4 — "your graveyard" = the ability's
 ///   controller's graveyard), chosen via a <see cref="TargetRequest"/> +
-///   CandidateGatherer and read at resolution from
+///   target filter and read at resolution from
 ///   <see cref="ResolutionContext.ChosenTargets"/> (CR 601.2c), re-validated per
 ///   CR 608.2b. Resolution returns the chosen card to that controller's hand via
 ///   <see cref="Majik.Core.Primitives.Fx.ReturnFromGraveyardToHand(Majik.Core.Cards.ICard, Majik.Core.Services.ZoneService?)"/>
@@ -37,11 +38,9 @@ namespace Majik.Core.CardData.Factories;
 ///   effect reads its source / controller off the live
 ///   <see cref="ResolutionContext.Source"/> (<c>(ctx.Source as Permanent)?.Controller
 ///   ?? card.Controller ?? owner</c>) rather than capturing the authoring
-///   <c>card</c>, and the candidate gatherer is a re-homeable
-///   <see cref="Majik.Core.Players.Agents.ControllerScopedGatherer"/>
-///   (<see cref="TargetRequest.ControllerScoped"/>) — so
-///   <see cref="ActivatedAbility.RebindTo"/> re-scopes "your graveyard" onto the
-///   new bearer's controller rather than enumerating the exiled controller's.
+///   <c>card</c>, and the target spec reads "your graveyard" from whoever is
+///   choosing (CR 109.5), so a re-homed ability offers the new controller's
+///   graveyard rather than the exiled card's.
 ///   The ability is marked
 ///   <see cref="ActivatedAbility.RebindSafe"/> = true. Its {T} cost is a
 ///   source-capturing <see cref="AdditionalCost.Tap"/> that
@@ -103,22 +102,13 @@ public static class DowsingShamanFactory
         // CR 601.2c — the chosen target is read at resolution from
         // ResolutionContext.ChosenTargets[0][0]; the candidate pool is the
         // controller's graveyard ENCHANTMENT cards (CR 109.5 / 110.4).
-        //
-        // agatha-mother-of-runes-style-controller-scoped-candidate-gatherer-tail —
-        // the gatherer is a re-homeable ControllerScopedGatherer
-        // (TargetRequest.ControllerScoped) rather than a closure that captures
-        // `card`/`owner`: the controller flows in as the `who` argument (never
-        // captured), so RebindTo re-scopes "from YOUR graveyard" onto a new
-        // bearer's controller (Agatha's Soul Cauldron, CR 707.2 / 613.1f) with
-        // no behavioural drift. This mirrors the {T} cost's
-        // AdditionalCost.RebindSource (Stage 1) — every verb now re-homes.
-        var targetRequest = TargetRequest.ControllerScoped(
-            description: "target enchantment card from your graveyard",
-            minTargets: 1,
-            maxTargets: 1,
-            controller: card.Controller ?? owner,
-            select: (who, _) => GraveyardEnchantmentCards(who),
-            intent: BotIntent.Draw);
+        // "Your" is whoever is choosing (CR 109.5), so a re-homed ability
+        // (Agatha's Soul Cauldron, CR 707.2 / 613.1f) needs nothing rebound.
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target enchantment card from your graveyard",
+                    static view => GraveyardEnchantmentCards(view.Viewer)),
+                BotIntent.Draw);
 
         var recurEffect = new Effect(
             $"{CardName}: return target enchantment card from your graveyard to your hand",

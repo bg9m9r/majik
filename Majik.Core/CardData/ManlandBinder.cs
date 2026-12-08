@@ -143,7 +143,7 @@ namespace Majik.Core.CardData;
 /// target creature becomes base 3/3), and Fortress (defending player loses 2 /
 /// you gain 2) — bind here as real <see cref="TriggeredAbility"/>s. The five
 /// targeting ones declare a <see cref="Players.Agents.TargetRequest"/> with a
-/// <c>CandidateGatherer</c> scoped per the oracle; the live
+/// target filter scoped per the oracle; the live
 /// <see cref="TriggerManager"/> collects the agent's chosen target via
 /// <see cref="Targeting.TargetCollection.CollectAsync"/> and the effect reads
 /// <see cref="TriggeredAbility.ChosenTargets"/> on resolution (CR 608.2b
@@ -801,7 +801,7 @@ public static class ManlandBinder
 
         // ------------------------------------------------------------------
         // Targeted / defender-capturing Restless attack triggers (CR 603.3).
-        // Each declares a TargetRequest with a CandidateGatherer (or, for
+        // Each declares a TargetRequest with a target filter (or, for
         // Fortress, captures the defender off CreatureAttacksEvent). The live
         // TriggerManager collects the agent's chosen target and the effect
         // reads ChosenTargets on resolution (CR 608.2b legality recheck).
@@ -984,13 +984,11 @@ public static class ManlandBinder
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "another target attacking creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => GatherOtherCreatures(land, ctx)),
+                Majik.Core.Players.Agents.TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target attacking creature",
+                        static view => GatherOtherCreatures(view.SourceCard, view.AsViewer)),
+                    BotIntent.Buff),
             });
 
         land.AddAbility(trigger);
@@ -1100,18 +1098,10 @@ public static class ManlandBinder
         return chosen[0][0];
     }
 
-    /// <summary>CR 601.2c — the controller's battlefield creatures.</summary>
-    private static IReadOnlyList<object> GatherControllerCreatures(Land land)
-    {
-        var ctrl = land.Controller ?? land.Owner;
-        if (ctrl == null) return Array.Empty<object>();
-        return ctrl.Zones.Battlefield.GetCards().Creatures().Cast<object>().ToList();
-    }
-
     /// <summary>CR 601.2c — every creature on the battlefield except the source
     /// land itself ("another" / "other"). Scans every player's battlefield.</summary>
     private static IReadOnlyList<object> GatherOtherCreatures(
-        Land land, Majik.Core.Game.GameContext ctx)
+        ICard? land, Majik.Core.Game.GameContext ctx)
     {
         return ctx.AllPlayers
             .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())

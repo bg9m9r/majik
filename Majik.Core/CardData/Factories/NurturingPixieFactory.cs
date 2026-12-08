@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   for this card.
 ///   - TargetRequest declares <b>0..1</b> ("up to one target" — CR 115.1c,
 ///     so MinTargets = 0 honours the "may choose no target" path).
-///   - CandidateGatherer enumerates the controller's battlefield for
+///   - target filter enumerates the controller's battlefield for
 ///     permanents that are <i>non-Faerie</i> (CR 205.3 subtype check) and
 ///     <i>nonland</i> (CR 305 — "nonland permanent"). Controller-scoped:
 ///     "you control" reads <see cref="Permanent.Controller"/> at

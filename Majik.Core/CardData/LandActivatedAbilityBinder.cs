@@ -58,7 +58,7 @@ namespace Majik.Core.CardData;
 ///
 /// <para><b>Targeted variants</b> (Cave of Temptation, Buried Ruin, Riptide
 /// Laboratory, Barbarian Ring, the destroy-target-land cycle) ride the
-/// <see cref="TargetRequest"/> + <c>CandidateGatherer</c> path already drained
+/// <see cref="TargetRequest"/> + target filter path already drained
 /// in production by the live ability-activation pipeline. The effect reads the
 /// agent-chosen target off the ability's <see cref="ActivatedAbility.ChosenTargets"/>
 /// with a CR 608.2b resolve-time legality recheck.</para>
@@ -820,22 +820,6 @@ public static class LandActivatedAbilityBinder
         return true;
     }
 
-    private static IReadOnlyList<object> GatherBoseijuTargets(
-        GameContext ctx, Land land, Player controller)
-    {
-        var you = land.Controller ?? controller;
-        var result = new List<object>();
-        foreach (var p in ctx.AllPlayers)
-        {
-            if (ReferenceEquals(p, you)) continue; // "an opponent controls"
-            foreach (var c in p.Zones.Battlefield.GetCards())
-            {
-                if (IsBoseijuTarget(c)) result.Add(c);
-            }
-        }
-        return result;
-    }
-
     private static bool IsBoseijuTarget(ICard c) =>
         CurrentTypes.HasType(c, CardType.Artifact) || CurrentTypes.HasType(c, CardType.Enchantment)
         || (CurrentTypes.HasType(c, CardType.Land) && !c.HasSupertype(CardSupertype.Basic));
@@ -1520,12 +1504,12 @@ public static class LandActivatedAbilityBinder
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: $"target {subtype} you control",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    CandidateGatherer: _ => GatherControllerSubtype(land, controller, subtype)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        $"target {subtype} you control",
+                        subtype,
+                        static (view, named) => GatherControllerSubtype(view.Viewer, named)),
+                    BotIntent.Bounce),
             });
 
         land.AddAbility(ability);
@@ -1902,12 +1886,13 @@ public static class LandActivatedAbilityBinder
             canActivateCheckCtx: canActivateCheckCtx,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => GatherLands(ctx, land, controller, nonbasicOnly, opponentOnly)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land",
+                        (nonbasicOnly, opponentOnly),
+                        static (view, rider) => GatherLands(
+                            view.AsViewer, view.SourceCard, rider.nonbasicOnly, rider.opponentOnly)),
+                    BotIntent.Removal),
             });
 
         land.AddAbility(ability);
@@ -2085,15 +2070,6 @@ public static class LandActivatedAbilityBinder
         return m.Success ? int.Parse(m.Groups["n"].Value) : 0;
     }
 
-    private static IReadOnlyList<object> GatherAllCreatures(GameContext ctx)
-    {
-        return ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())
-            .Distinct()
-            .Cast<object>()
-            .ToList();
-    }
-
     // Eiganjo, Seat of the Empire (Channel) — "target attacking or blocking
     // creature" (CR 601.2c). Reads the game's combat, which CombatFlow fills
     // at declare-attackers (CR 508) / declare-blockers (CR 509) and the turn
@@ -2120,26 +2096,18 @@ public static class LandActivatedAbilityBinder
         return result;
     }
 
-    private static IReadOnlyList<object> GatherControllerGraveyardArtifacts(Land land, Player controller)
+    private static IReadOnlyList<object> GatherControllerSubtype(Player you, CardSubtype subtype)
     {
-        var ctrl = land.Controller ?? controller;
-        return ctrl.Zones.Graveyard.GetCards()
-            .Where(c => CurrentTypes.HasType(c, CardType.Artifact)).Cast<object>().ToList();
-    }
-
-    private static IReadOnlyList<object> GatherControllerSubtype(Land land, Player controller, CardSubtype subtype)
-    {
-        var ctrl = land.Controller ?? controller;
-        return ctrl.Zones.Battlefield.GetCards()
+        return you.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(c => CurrentTypes.HasSubtype(c, subtype))
             .Cast<object>().ToList();
     }
 
     private static IReadOnlyList<object> GatherLands(
-        GameContext ctx, Land land, Player controller, bool nonbasicOnly, bool opponentOnly)
+        GameContext ctx, ICard? land, bool nonbasicOnly, bool opponentOnly)
     {
-        var you = land.Controller ?? controller;
+        var you = ctx.Self;
         var result = new List<object>();
         foreach (var p in ctx.AllPlayers)
         {

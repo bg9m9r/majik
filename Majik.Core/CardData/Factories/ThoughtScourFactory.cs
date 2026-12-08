@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant {U} (Blue) card shape with owner / controller wired.
 /// - <b>Mill 2 target player, then draw 1</b> — <see cref="BuildDefinition"/>
 ///   declares a single 1..1 "target player" <see cref="TargetRequest"/> whose
-///   <c>CandidateGatherer</c> yields ALL players (caster + opponents), since
+///   target filter yields ALL players (caster + opponents), since
 ///   Thought Scour allows targeting yourself for self-mill. On resolve:
 ///   <ol>
 ///     <li>Mills <see cref="MillCount"/> cards from the chosen target via
@@ -64,7 +64,7 @@ public static class ThoughtScourFactory
     ///
     /// <para>The <paramref name="caster"/> is needed to:
     /// <list type="bullet">
-    ///   <item>populate the <c>CandidateGatherer</c> (caster is a legal
+    ///   <item>populate the target filter (caster is a legal
     ///     self-mill target), and</item>
     ///   <item>resolve the "draw a card" half of the effect.</item>
     /// </list>
@@ -77,7 +77,7 @@ public static class ThoughtScourFactory
     /// and the draw no-op per CR 608.2b.</para>
     /// </summary>
     /// <param name="caster">The player casting this spell — determines the
-    /// draw recipient and seeds the CandidateGatherer.</param>
+    /// draw recipient and seeds the target filter.</param>
     /// <param name="targetResolver">Resolves the raw target token chosen
     /// by the caster.</param>
     public static SpellDefinition BuildDefinition(

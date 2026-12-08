@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant shape, mana cost {1}{R}, Red.
 /// - <b>Destroy target artifact</b> — <see cref="BuildDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target artifact"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding permanents that have type Artifact
 ///   (CR 301).
 /// - On resolution: re-checks the target is still a Permanent on the

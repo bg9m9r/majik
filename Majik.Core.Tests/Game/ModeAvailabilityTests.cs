@@ -11,6 +11,7 @@ using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Tests.Game;
 
@@ -30,13 +31,15 @@ public class ModeAvailabilityTests
 
     private SpellDefinition Charm(bool sparse = false)
     {
-        var artifact = new TargetRequest("target artifact", 0, 1, Array.Empty<object>(),
-            CandidateGatherer: ctx => ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards())
-                .Where(c => c is Artifact).Cast<object>().ToList(),
-            PrintedMinTargets: 1, ModeIndex: sparse ? 0 : null);
-        var player = new TargetRequest("target player", 0, 1, Array.Empty<object>(),
-            CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList(),
-            PrintedMinTargets: 1, ModeIndex: sparse ? 2 : null);
+        var artifact = TargetRequest.For(
+            TargetSpec.Matching("target artifact",
+                static view => view.Game.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .Where(c => c is Artifact).Cast<object>().ToList(), min: 0),
+            printedMinTargets: 1, modeIndex: sparse ? 0 : null);
+        var player = TargetRequest.For(
+            TargetSpec.Matching("target player",
+                static view => view.Game.AllPlayers.Cast<object>().ToList(), min: 0),
+            printedMinTargets: 1, modeIndex: sparse ? 2 : null);
         return new SpellDefinition(
             Modes: sparse
                 ? new[] { "Destroy target artifact.", "Draw a card.", "Target player discards a card." }

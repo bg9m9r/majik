@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/> declares a single 1..1 "target
 ///   creature" <see cref="TargetRequest"/> (Intent:
 ///   <see cref="BotIntent.Bounce"/>) with a live
-///   <see cref="TargetRequest.CandidateGatherer"/> that enumerates every
+///   target filter that enumerates every
 ///   creature on the battlefield across every player. On resolution the
 ///   targeted creature returns to its OWNER'S hand (CR 701.20) via
 ///   <see cref="ZoneService.MoveCard"/> when supplied (so any

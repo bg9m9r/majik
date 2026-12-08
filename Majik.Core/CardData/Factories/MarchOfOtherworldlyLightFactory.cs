@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   targets (CR 301, 302, 303 — only artifact, creature, and enchantment
 ///   types are named). Planeswalkers are NOT legal targets (only artifact,
 ///   creature, and enchantment types named). Target legality is validated
-///   at both target selection (CandidateGatherer) and resolution (CR
+///   at both target selection (target filter) and resolution (CR
 ///   608.2b re-check). The MV check uses
 ///   <see cref="ManaCost.Parse(string).TotalValue"/> on the card's printed
 ///   mana cost string (CR 202.3 — mana value of a permanent on the stack
@@ -115,7 +115,7 @@ public static class MarchOfOtherworldlyLightFactory
     /// exiles the chosen artifact, creature, or enchantment if its mana
     /// value is ≤ X (CR 608.2b re-checks legality at resolution).
     ///
-    /// Target legality (CandidateGatherer):
+    /// Target legality (target filter):
     ///   - Must be on the battlefield.
     ///   - Must be artifact, creature, OR enchantment.
     ///   - Lands and planeswalkers are NOT legal targets.

@@ -176,8 +176,12 @@ public class SpellStackExitTests
     public async Task AFlashbackSpellWithEveryTargetIllegal_IsExiled()
     {
         var (stack, spell, card) = OnStack(s => s.ExileWhenLeavesStack = true);
-        spell.ChosenTargets.Add(new object());
-        spell.TargetLegalityPredicate = _ => false;
+        spell.AnnouncedTargets = [[new object()]];
+        spell.RetargetRequests =
+        [
+            Majik.Core.Players.Agents.TargetRequest.For(
+                Majik.Core.Targeting.TargetSpec.Among("target", Array.Empty<object>())),
+        ];
 
         await _game.Services.Resolver.ResolveTopAsync(stack);
 

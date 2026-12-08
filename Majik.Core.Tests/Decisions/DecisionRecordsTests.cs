@@ -9,6 +9,7 @@ using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.Core.Targeting;
 using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
 using BlockerDeclaration = Majik.Core.Players.Agents.BlockerDeclaration;
 
@@ -445,8 +446,8 @@ public sealed class DecisionRecordsTests : IDisposable
         Decision decision = new ChooseTargets(Alice, new DecisionContext(DecisionReason.Targets, "Target creature")
         {
             SourceName = "Lightning Bolt",
-        }, new TargetRequest("target creature", 1, 1, Array.Empty<object>(),
-            CandidateGatherer: _ => throw new InvalidOperationException("printing a decision gathers nothing")));
+        }, TargetRequest.For(TargetSpec.Matching("target creature",
+            static _ => throw new InvalidOperationException("printing a decision gathers nothing"))));
 
         decision.For.Should().BeSameAs(Alice);
         decision.AnswerType.Should().Be(typeof(IReadOnlyList<object>));

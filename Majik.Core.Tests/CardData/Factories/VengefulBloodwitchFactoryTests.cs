@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -118,7 +119,7 @@ public class VengefulBloodwitchFactoryTests
         var trigger = witch.Abilities.OfType<TriggeredAbility>().Single();
         var req = trigger.TargetRequests.Single();
 
-        var candidates = req.CandidateGatherer!(NewContext());
+        var candidates = req.CandidatesIn(NewContext());
 
         candidates.Should().Contain(_bob, "Bob is Alice's opponent");
         candidates.Should().NotContain(_alice, "the controller is not their own opponent (CR 102.2)");

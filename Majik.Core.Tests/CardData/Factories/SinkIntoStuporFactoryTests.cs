@@ -15,6 +15,7 @@ using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport.Blocking;
 using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -285,7 +286,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: stack);
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(bobSpell, "opponent-controlled spell on the stack is a candidate");
         candidates.Should().Contain(bobBear, "opponent-controlled nonland permanent is a candidate");

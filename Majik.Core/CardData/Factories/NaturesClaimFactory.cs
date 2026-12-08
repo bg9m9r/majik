@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory.Build"/>.
 /// - <b>Destroy target artifact or enchantment</b> — single 1..1
 ///   "target artifact or enchantment" <see cref="TargetRequest"/>. The
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   permanents that have type Artifact or Enchantment (CR 301–303).
 /// - On resolution: re-checks the target is still a Permanent on the
 ///   Battlefield (CR 608.2b illegal-target gate) and has type Artifact or

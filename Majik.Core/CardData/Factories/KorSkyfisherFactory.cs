@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///     creature), Kor Skyfisher returns one of the CONTROLLER's OWN
 ///     permanents (self-bounce). The bounce is not optional: "return a
 ///     permanent you control" (CR 608 — if the controller has any permanent,
-///     one must be chosen). The CandidateGatherer enumerates the controller's
+///     one must be chosen). The target filter enumerates the controller's
 ///     own battlefield permanents (Kor Skyfisher itself is a legal choice and
 ///     is typically the only target if it's the controller's sole permanent).
 ///   - On resolution: the chosen permanent is returned to its owner's hand via

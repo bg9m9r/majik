@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -200,13 +201,12 @@ public static class BloodthirstyAdversaryFactory
                 var legal = LegalTargets(controller);
                 if (legal.Count == 0) return;
 
-                var request = new TargetRequest(
-                    Description: $"up to {n} target instant and/or sorcery card(s) with mana value {MaxTargetManaValue} or less from your graveyard",
-                    MinTargets: 0,
-                    MaxTargets: n,
-                    // #3982 — the shared targetability filter (graveyard cards have no hexproof, CR 115.4).
-                    LegalCandidates: Majik.Core.Targeting.TargetCollection.TargetableOnly(legal.Cast<object>().ToList(), controller, null),
-                    Intent: BotIntent.Reanimate);
+                var request = TargetRequest.For(
+                        TargetSpec.Among(
+                            $"up to {n} target instant and/or sorcery card(s) with mana value {MaxTargetManaValue} or less from your graveyard",
+                            Majik.Core.Targeting.TargetCollection.TargetableOnly(legal.Cast<object>().ToList(), controller, null),
+                            min: 0, max: n),
+                        BotIntent.Reanimate);
 
                 var chosen = await ctx.Agent
                     .ChooseTargetsAsync(ctx.Game, request, ctx.Ct)

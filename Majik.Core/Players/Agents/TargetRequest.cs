@@ -1,6 +1,4 @@
 using Majik.Core.Cards;
-using Majik.Core.Game;
-using Majik.Core.Players;
 
 namespace Majik.Core.Players.Agents;
 
@@ -10,12 +8,10 @@ namespace Majik.Core.Players.Agents;
 /// the `object` slot — engine validates per the source spell's rules.
 ///
 /// <para>
-/// <see cref="LegalCandidates"/> is the static candidate pool snapshotted at
-/// request construction. For dynamic candidate enumeration (e.g. "creatures
-/// an opponent controls AT RESOLUTION time"), supply a
-/// <see cref="CandidateGatherer"/> instead — the agent-prompt pipeline will
-/// invoke it with the live <see cref="GameContext"/> just before prompting
-/// and merge the result into <see cref="LegalCandidates"/>.
+/// A card builds a request from its <see cref="Majik.Core.Targeting.TargetSpec"/>
+/// (<see cref="For"/>). <see cref="LegalCandidates"/> is what a prompt offers:
+/// the engine fills it from the spec just before asking, and a choice an effect
+/// raises carries its objects from the start.
 /// </para>
 ///
 /// <para>
@@ -71,76 +67,15 @@ public sealed record TargetRequest(
     int MaxTargets,
     IReadOnlyList<object> LegalCandidates,
     BotIntent Intent = BotIntent.None,
-    Func<GameContext, IReadOnlyList<object>>? CandidateGatherer = null,
     int? PrintedMinTargets = null,
     int? ModeIndex = null,
-    IRebindableGatherer? RebindableGatherer = null,
     int? DistinctFromRequest = null,
     int? ControlledByRequest = null)
 {
     /// <summary>
-    /// agatha-mother-of-runes-style-candidate-gatherer-controller-rebind —
-    /// build a "... you control"-scoped request whose candidate gatherer is a
-    /// re-homeable <see cref="ControllerScopedGatherer"/> rather than a closure
-    /// that captures the controller. Both <see cref="CandidateGatherer"/> (so
-    /// every existing read path is unchanged) and
-    /// <see cref="RebindableGatherer"/> (so
-    /// <see cref="Majik.Core.Abilities.ActivatedAbility.RebindTo"/> can re-scope
-    /// it onto a new bearer's controller) are wired from the SAME gatherer
-    /// object, keeping them in lockstep.
-    /// </summary>
-    public static TargetRequest ControllerScoped(
-        string description,
-        int minTargets,
-        int maxTargets,
-        Player controller,
-        Func<Player, GameContext?, IReadOnlyList<object>> select,
-        BotIntent intent = BotIntent.None,
-        int? printedMinTargets = null,
-        int? modeIndex = null)
-    {
-        var gatherer = new ControllerScopedGatherer(controller, select);
-        return new TargetRequest(
-            Description: description,
-            MinTargets: minTargets,
-            MaxTargets: maxTargets,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: intent,
-            CandidateGatherer: gatherer.Gather,
-            PrintedMinTargets: printedMinTargets,
-            ModeIndex: modeIndex,
-            RebindableGatherer: gatherer);
-    }
-
-    /// <summary>
-    /// agatha-mother-of-runes-style-candidate-gatherer-controller-rebind —
-    /// return a copy of this request whose controller-scoped gatherer is
-    /// re-homed onto <paramref name="newController"/> (the new bearer's
-    /// controller). When this request carries a <see cref="RebindableGatherer"/>
-    /// its captured controller is swapped and BOTH
-    /// <see cref="CandidateGatherer"/> and <see cref="RebindableGatherer"/> are
-    /// re-derived from the re-homed gatherer; otherwise the request is returned
-    /// unchanged (a request with a static pool or a non-rebindable closure has
-    /// no controller to swap). Pure — never mutates this instance (CR 707.2 —
-    /// the copy is a separate object from the source ability's request).
-    /// </summary>
-    public TargetRequest RebindController(Player newController)
-    {
-        if (RebindableGatherer is null) return this;
-        var rebound = RebindableGatherer.RebindController(newController);
-        if (ReferenceEquals(rebound, RebindableGatherer)) return this;
-        return this with
-        {
-            CandidateGatherer = rebound.Gather,
-            RebindableGatherer = rebound,
-        };
-    }
-
-    /// <summary>
     /// #4601 (structural step 7.4) — the filter this request was built with
-    /// (<see cref="For"/>), or null for a request built from the legacy fields
-    /// (a pool, a gatherer, or a phrase alone), whose filter <see cref="Spec"/>
-    /// derives from them.
+    /// (<see cref="For"/>), or null for one made from its fields alone, whose
+    /// filter <see cref="Spec"/> derives from them.
     /// </summary>
     public Majik.Core.Targeting.Selector? Filter { get; init; }
 
@@ -154,14 +89,13 @@ public sealed record TargetRequest(
     /// count and the rules. Every question about its targets is answered from
     /// it by <see cref="Majik.Core.Targeting.TargetEvaluator"/>: the candidates
     /// offered, the dry run and the CR 608.2b recheck.
-    /// <para>A request built from the legacy fields gets the filter that
-    /// reproduces the pool it has always offered: its own pool united with its
-    /// gatherer's (<see cref="Majik.Core.Targeting.Selector.LegacyGatherer"/>,
-    /// counted), its own pool alone, or with neither, the engine's reading of
-    /// its phrase (<see cref="Majik.Core.Targeting.Selector.Described"/>).</para>
+    /// <para>A request with no <see cref="Filter"/> offers its own objects
+    /// (<see cref="Majik.Core.Targeting.Selector.Objects"/>), or with none, the
+    /// engine's reading of its phrase
+    /// (<see cref="Majik.Core.Targeting.Selector.Described"/>).</para>
     /// </summary>
     public Majik.Core.Targeting.TargetSpec Spec =>
-        new(Filter ?? LegacyFilter(), MinTargets, MaxTargets,
+        new(Filter ?? FieldFilter(), MinTargets, MaxTargets,
             new Majik.Core.Targeting.TargetRules(
                 NotItsSource: NotItsSource || Majik.Core.Targeting.TargetRules.FromPhrase(Description).NotItsSource) with
             {
@@ -172,21 +106,19 @@ public sealed record TargetRequest(
             Description = Description,
         };
 
-    private Majik.Core.Targeting.Selector LegacyFilter() =>
-        CandidateGatherer is { } gather
-            ? Majik.Core.Targeting.Selector.LegacyGatherer(gather, LegalCandidates)
-            : LegalCandidates.Count > 0
-                ? Majik.Core.Targeting.Selector.Objects(LegalCandidates)
-                : Majik.Core.Targeting.Selector.Described(Description);
+    private Majik.Core.Targeting.Selector FieldFilter() =>
+        LegalCandidates.Count > 0
+            ? Majik.Core.Targeting.Selector.Objects(LegalCandidates)
+            : Majik.Core.Targeting.Selector.Described(Description);
 
     /// <summary>True when this request's candidates come from its phrase alone:
     /// a phrase filter (<see cref="Majik.Core.Targeting.Selector.Described"/>),
-    /// or no filter, pool or gatherer of its own. Never for a request that
+    /// or no filter and no objects of its own. Never for a request that
     /// <see cref="BringsItsPool"/>.</summary>
     internal bool ReadsItsPhrase =>
         !BringsItsPool
         && (Filter is Majik.Core.Targeting.DescribedSelector
-            || (Filter is null && CandidateGatherer is null && RebindableGatherer is null && LegalCandidates.Count == 0));
+            || (Filter is null && LegalCandidates.Count == 0));
 
     /// <summary>
     /// #4602 (structural step 7.5) — transitional. Set on a request whose card
@@ -226,7 +158,7 @@ public sealed record TargetRequest(
             Description: spec.Description,
             MinTargets: spec.Min,
             MaxTargets: spec.Max,
-            LegalCandidates: Array.Empty<object>(),
+            LegalCandidates: spec.Filter is Majik.Core.Targeting.ObjectsSelector named ? named.Fixed : Array.Empty<object>(),
             Intent: intent,
             PrintedMinTargets: printedMinTargets,
             ModeIndex: modeIndex,
@@ -289,43 +221,12 @@ public sealed record TargetRequest(
             ? this with { MinTargets = EffectiveChosenMinTargets }
             : this;
     /// <summary>
-    /// Materialize the live candidate pool for this request. Returns the
-    /// union of <see cref="LegalCandidates"/> and any objects produced by
-    /// <see cref="CandidateGatherer"/> (deduped by reference). When neither
-    /// source yields anything, returns <see cref="LegalCandidates"/> as-is.
-    /// </summary>
-    public IReadOnlyList<object> ResolveCandidates(GameContext ctx)
-    {
-        if (CandidateGatherer == null) return LegalCandidates;
-        var gathered = CandidateGatherer(ctx);
-        if (gathered == null || gathered.Count == 0) return LegalCandidates;
-        if (LegalCandidates.Count == 0) return gathered;
-        // Union dedupe by reference.
-        var merged = new List<object>(LegalCandidates);
-        foreach (var g in gathered)
-        {
-            if (!merged.Any(m => ReferenceEquals(m, g))) merged.Add(g);
-        }
-        return merged;
-    }
-
-    /// <summary>
-    /// Return a copy of this request with <see cref="LegalCandidates"/>
-    /// replaced by the supplied list. Used by the engine-side prompt
-    /// pipeline to substitute gathered candidates before calling
-    /// <see cref="IPlayerAgent.ChooseTargetsAsync"/>.
+    /// #3982 — the request as a prompt offers it: exactly
+    /// <paramref name="candidates"/>, already gathered and filtered to what the
+    /// spell or ability can target (CR 115.4).
     /// </summary>
     public TargetRequest WithCandidates(IReadOnlyList<object> candidates) =>
         this with { LegalCandidates = candidates, Filter = null };
-
-    /// <summary>
-    /// #3982 — the request as a prompt offers it: exactly
-    /// <paramref name="candidates"/>, with no gatherer left for the agent to
-    /// re-resolve and union back in. The pool has already been gathered and
-    /// filtered to what the spell or ability can target (CR 115.4).
-    /// </summary>
-    public TargetRequest OfferOnly(IReadOnlyList<object> candidates) =>
-        this with { LegalCandidates = candidates, CandidateGatherer = null, RebindableGatherer = null, Filter = null };
 
     /// <summary>
     /// Return a copy of this request whose <see cref="Description"/> names the

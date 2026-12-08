@@ -38,6 +38,20 @@ public sealed record TargetSpec(Selector Filter, int Min, int Max, TargetRules R
         string phrase, Func<SelectorView, IReadOnlyList<object>> select, int min = 1, int max = 1) =>
         new(Selector.Custom(select), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
 
+    /// <summary><see cref="Matching(string, Func{SelectorView, IReadOnlyList{object}}, int, int)"/>
+    /// for a filter with a parameter
+    /// (<see cref="Selector.Custom{TArgument}"/>).</summary>
+    public static TargetSpec Matching<TArgument>(
+        string phrase, TArgument argument, Func<SelectorView, TArgument, IReadOnlyList<object>> select,
+        int min = 1, int max = 1) =>
+        new(Selector.Custom(argument, select), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
+
+    /// <summary>A choice among objects an effect has already worked out, raised
+    /// as it resolves or as a spell's definition is built
+    /// (<see cref="Selector.Objects"/>).</summary>
+    public static TargetSpec Among(string phrase, IReadOnlyList<object> objects, int min = 1, int max = 1) =>
+        new(Selector.Objects(objects), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
+
     // ---- Builders for the common shapes (the histogram in #4601's PR). Each
     // reads exactly what the phrase says through the one engine reading, so a
     // builder and a template that prints the same phrase agree by construction.

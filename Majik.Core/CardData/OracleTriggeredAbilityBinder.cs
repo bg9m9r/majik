@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
 namespace Majik.Core.CardData;
@@ -496,7 +497,7 @@ public static class OracleTriggeredAbilityBinder
         // OTHER Mountains (the just-entered one excluded by reference). The
         // intervening-if is checked at trigger time AND re-checked at resolution
         // (CR 603.4). A 1..1 "any target" TargetRequest carries a
-        // CandidateGatherer over every creature / player / planeswalker; "you
+        // target filter over every creature / player / planeswalker; "you
         // may" auto-accepts in v1 when a target was chosen (same posture as the
         // named ValakutTheMoltenPinnacleFactory); the M damage is dealt via
         // Fx.DealDamageAny on resolution.
@@ -552,13 +553,12 @@ public static class OracleTriggeredAbilityBinder
                 activeZones: new[] { ZoneType.Battlefield },
                 targetRequests: new[]
                 {
-                    new Majik.Core.Players.Agents.TargetRequest(
-                        Description: "any target",
-                        MinTargets: 0, // "you may" — optional; no legal/chosen target → no-op
-                        MaxTargets: 1,
-                        LegalCandidates: Array.Empty<object>(),
-                        Intent: Majik.Core.Cards.BotIntent.Removal,
-                        CandidateGatherer: GatherAnyTarget),
+                    TargetRequest.For(
+                        TargetSpec.Matching(
+                            "any target",
+                            static view => GatherAnyTarget(view.AsViewer),
+                            min: 0),
+                        Majik.Core.Cards.BotIntent.Removal),
                 });
 
             yield return valakutTrigger;
@@ -1450,10 +1450,10 @@ public static class OracleTriggeredAbilityBinder
                     new Majik.Core.Effects.PumpUntilEndOfTurnEffect(creature, p, t));
                 return ValueTask.CompletedTask;
             });
-            return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(
-                "target creature", 1, 1, Array.Empty<object>(),
-                Majik.Core.Cards.BotIntent.Buff,
-                CandidateGatherer: c => GatherCreatures(c, controllerOnly: false, You())));
+            return trig = MakeEtbTrigger(source, ctrl, eff, TargetRequest.For(
+                    TargetSpec.Target("target creature"),
+                    Majik.Core.Cards.BotIntent.Buff,
+                    bringsItsPool: true));
         }
 
         // ---- Sejiri Steppe — "target creature you control gains protection
@@ -1477,10 +1477,10 @@ public static class OracleTriggeredAbilityBinder
                 grant.Sync();
                 return ValueTask.CompletedTask;
             });
-            return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(
-                "target creature you control", 1, 1, Array.Empty<object>(),
-                Majik.Core.Cards.BotIntent.Protection,
-                CandidateGatherer: c => GatherCreatures(c, controllerOnly: true, You())));
+            return trig = MakeEtbTrigger(source, ctrl, eff, TargetRequest.For(
+                    TargetSpec.Target("target creature you control"),
+                    Majik.Core.Cards.BotIntent.Protection,
+                    bringsItsPool: true));
         }
 
         // ---- Soaring Seacliff — "target creature gains flying until EOT." --
@@ -1496,10 +1496,10 @@ public static class OracleTriggeredAbilityBinder
                     new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(creature, "Flying"));
                 return ValueTask.CompletedTask;
             });
-            return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(
-                "target creature", 1, 1, Array.Empty<object>(),
-                Majik.Core.Cards.BotIntent.Buff,
-                CandidateGatherer: c => GatherCreatures(c, controllerOnly: false, You())));
+            return trig = MakeEtbTrigger(source, ctrl, eff, TargetRequest.For(
+                    TargetSpec.Target("target creature"),
+                    Majik.Core.Cards.BotIntent.Buff,
+                    bringsItsPool: true));
         }
 
         // ---- Mortuary Mire — "you may put target creature card from your
@@ -1521,11 +1521,10 @@ public static class OracleTriggeredAbilityBinder
                     you.Zones.Library.InsertCardAt(0, pick);
                     return ValueTask.CompletedTask;
                 });
-            return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(
-                "target creature card in your graveyard", 0, 1, Array.Empty<object>(),
-                Majik.Core.Cards.BotIntent.Reanimate,
-                CandidateGatherer: c => You().Zones.Graveyard.GetCards()
-                    .Where(x => CurrentTypes.HasType(x, CardType.Creature)).Cast<object>().ToList()));
+            return trig = MakeEtbTrigger(source, ctrl, eff, TargetRequest.For(
+                    TargetSpec.Target("target creature card in your graveyard", min: 0),
+                    Majik.Core.Cards.BotIntent.Reanimate,
+                    bringsItsPool: true));
         }
 
         return null;
@@ -1557,10 +1556,7 @@ public static class OracleTriggeredAbilityBinder
 
     private static TargetRequest TargetOpponent(
         ICard source, Player ctrl, Majik.Core.Cards.BotIntent intent) =>
-        new("target opponent", 1, 1, Array.Empty<object>(), intent,
-            CandidateGatherer: c => ContextOpponents
-                .Of(c.AllPlayers, (source as Permanent)?.Controller ?? ctrl)
-                .Cast<object>().ToList());
+        Majik.Core.Players.Agents.TargetRequest.For(TargetSpec.Opponent(), intent, bringsItsPool: true);
 
     /// <summary>
     /// The player or land an effect line targets, as a real
@@ -1570,15 +1566,13 @@ public static class OracleTriggeredAbilityBinder
     /// </summary>
     private static TargetRequest[]? LineTargets(string effectText, ICard source, Player ctrl)
     {
-        static IReadOnlyList<object> Players(Majik.Core.Game.GameContext c) =>
-            c.AllPlayers.Cast<object>().ToList();
-
         // #4908 — "target opponent or planeswalker" is read from its words
         // (CR 115.1): the planeswalker is a legal target, whoever controls it.
         if (Regex.IsMatch(effectText, EtbDealsDamageToTargetOpponentFragment + @"\s+or\s+planeswalker", RegexOptions.IgnoreCase))
             return new[]
             {
-                new TargetRequest("target opponent or planeswalker", 1, 1, Array.Empty<object>(),
+                TargetRequest.For(
+                    TargetSpec.Target("target opponent or planeswalker"),
                     Majik.Core.Cards.BotIntent.Burn),
             };
         if (EtbDealsDamageToTargetOpponentFragment.IsMatch(effectText))
@@ -1587,13 +1581,10 @@ public static class OracleTriggeredAbilityBinder
         if (DealsDamageToTargetPlayerOrPw.IsMatch(effectText))
             return new[]
             {
-                new TargetRequest("target player or planeswalker", 1, 1, Array.Empty<object>(),
+                TargetRequest.For(
+                    TargetSpec.Target("target player or planeswalker"),
                     Majik.Core.Cards.BotIntent.Burn,
-                    CandidateGatherer: c => Players(c)
-                        .Concat(c.AllPlayers
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .Where(Majik.Core.Targeting.DamageTargeting.IsPlaneswalkerDamageTarget))
-                        .ToList()),
+                    bringsItsPool: true),
             };
 
         if (DestroyTargetLand.IsMatch(effectText))
@@ -1612,21 +1603,11 @@ public static class OracleTriggeredAbilityBinder
             && effectText.Contains("up to one target player", StringComparison.OrdinalIgnoreCase);
         return new[]
         {
-            new TargetRequest("target player", upToOne ? 0 : 1, 1, Array.Empty<object>(),
-                Majik.Core.Cards.BotIntent.Removal, CandidateGatherer: Players),
+            TargetRequest.For(
+                TargetSpec.Target("target player", min: upToOne ? 0 : 1),
+                Majik.Core.Cards.BotIntent.Removal,
+                bringsItsPool: true),
         };
-    }
-
-    private static IReadOnlyList<object> GatherCreatures(
-        Majik.Core.Game.GameContext ctx, bool controllerOnly, Player you)
-    {
-        IEnumerable<Player> players = controllerOnly ? new[] { you } : ctx.AllPlayers;
-        return players
-            .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .Creatures()
-            .Where(c => c.Zone == ZoneType.Battlefield)
-            .Cast<object>()
-            .ToList();
     }
 
     private static Permanent? FirstCreature(

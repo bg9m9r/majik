@@ -10,6 +10,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -33,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AdditionalCost.Tap"/> + <see cref="AdditionalCost.PayLife"/>(3)
 ///   + <see cref="AdditionalCost.Sacrifice"/>(self) (CR 118 / 701.16 / 119.3).
 ///   The reanimation target is a creature CARD in the controller's graveyard
-///   (CR 110.4); chosen via a <see cref="TargetRequest"/> + CandidateGatherer
+///   (CR 110.4); chosen via a <see cref="TargetRequest"/> + target filter
 ///   and read at resolution from <see cref="ResolutionContext.ChosenTargets"/>
 ///   (CR 601.2c), re-validated per CR 608.2b. Sorcery-speed (CR 117.1a / 307.5).
 ///   <para>
@@ -146,21 +147,12 @@ public static class PriestOfFellRitesFactory
         // CR 601.2c — the chosen target is read at resolution from
         // ResolutionContext.ChosenTargets[0][0]; the candidate pool is the
         // controller's graveyard creature CARDS (CR 110.4).
-        //
-        // agatha-mother-of-runes-style-controller-scoped-candidate-gatherer-tail —
-        // the gatherer is a re-homeable ControllerScopedGatherer
-        // (TargetRequest.ControllerScoped) rather than a closure that captures
-        // `card`/`owner`: the controller flows in as the `who` argument (never
-        // captured), so RebindTo re-scopes "from YOUR graveyard" onto a new
-        // bearer's controller (Agatha's Soul Cauldron, CR 707.2 / 613.1f) with
-        // no behavioural drift — matching the Tap / Sacrifice costs that already
-        // re-home via AdditionalCost.RebindSource (Stage 1).
-        var targetRequest = TargetRequest.ControllerScoped(
-            description: "target creature card from your graveyard",
-            minTargets: 1,
-            maxTargets: 1,
-            controller: card.Controller ?? owner,
-            select: (who, _) => GraveyardCreatureCards(who));
+        // "Your" is whoever is choosing (CR 109.5), so a re-homed ability
+        // (Agatha's Soul Cauldron, CR 707.2 / 613.1f) needs nothing rebound.
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature card from your graveyard",
+                    static view => GraveyardCreatureCards(view.Viewer)));
 
         var reanimateEffect = new Effect(
             $"{CardName}: return target creature card from your graveyard to the battlefield",

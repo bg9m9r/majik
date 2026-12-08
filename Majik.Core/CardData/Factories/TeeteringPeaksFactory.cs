@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// destroy / exile / return / untap / tap / damage / prevent-damage /
 /// lose-life / gain-control). The trigger declares a single 1..1
 /// "target creature" <see cref="TargetRequest"/> whose
-/// <see cref="TargetRequest.CandidateGatherer"/> enumerates every creature on
+/// target filter enumerates every creature on
 /// the battlefield ("target creature" means ANY creature — no opponent
 /// restriction). On resolution it reads the chosen target off
 /// <see cref="TriggeredAbility.ChosenTargets"/> and registers a

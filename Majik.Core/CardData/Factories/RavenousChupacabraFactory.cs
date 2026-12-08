@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ReclamationSageFactory"/> and <see cref="EternalWitnessFactory"/>.
 ///   - Mandatory 1..1 <see cref="TargetRequest"/> for "target creature an
 ///     opponent controls" — NOT a "may" ability (printed oracle has no
-///     optional clause). <see cref="TargetRequest.CandidateGatherer"/>
+///     optional clause). target filter
 ///     enumerates every creature controlled by a player OTHER than the
 ///     Chupacabra's controller (CR 109.1 — opponent = any other player in
 ///     the game), tagged with <see cref="BotIntent.Removal"/> so the bot's

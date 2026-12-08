@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Cast body</b> — <see cref="BuildSpellDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> sourced from a live
-///   <c>CandidateGatherer</c> walking every player's battlefield for
+///   target filter walking every player's battlefield for
 ///   <see cref="CardType.Creature"/> permanents (no controller-side filter
 ///   — Long Road Home can target any creature, including opponents'). Bot
 ///   intent <see cref="BotIntent.Protection"/> because the dominant casting

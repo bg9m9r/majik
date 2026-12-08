@@ -12,7 +12,7 @@ namespace Majik.Core.Targeting;
 /// <para>
 /// It is the FALLBACK pool used by <see cref="TargetCollection"/> ONLY when a
 /// card ships no machine-readable candidates (its <c>TargetRequest</c> resolves
-/// to an empty pool). Bespoke <c>CandidateGatherer</c>s (color / controller /
+/// to an empty pool). Bespoke target filters (color / controller /
 /// power-toughness / mana-value filters) win and are never consulted here.
 /// </para>
 ///

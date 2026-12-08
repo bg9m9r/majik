@@ -180,20 +180,17 @@ public static class HivespineWolverineFactory
             targetRequests: new[]
             {
                 // Slot 0 — mode 0: target creature you control.
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 0; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => (ctx.Self ?? owner)
-                        .Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => view.Viewer.Zones.Battlefield.GetCards()
+                            .OfType<Creature>()
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0),
+                    BotIntent.Buff,
+                    printedMinTargets: 1,
+                    modeIndex: 0),
                 // Slot 1 — mode 1: target creature token (any controller; CR 111).
                 TargetRequest.For(
                     TargetSpec.Target("target creature token", min: 0, max: 1),

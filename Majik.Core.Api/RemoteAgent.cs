@@ -84,7 +84,7 @@ public sealed class RemoteAgent : IPlayerAgent
     // CR 115.4 / 608.2b — engine-resolved legal candidate pool for the most
     // recent ChooseTargetsAsync prompt. The TargetRequest handed to us by the
     // shared targeting pipeline (TargetCollection.CollectAsync) already has its
-    // CandidateGatherer / "you control" / type restriction resolved into
+    // target filter / "you control" / type restriction resolved into
     // LegalCandidates; we stash that pool so Resolve can DROP any picked
     // instance id the client smuggled in that is not in the offered set (the
     // CR 608.2b illegality recheck at the agent boundary). Before this, the
@@ -326,7 +326,7 @@ public sealed class RemoteAgent : IPlayerAgent
                 // CR 115.4 / 601.2c / 608.2b — validate every picked instance id
                 // against the engine-offered legal candidate pool (resolved
                 // upstream by TargetCollection from the TargetRequest's
-                // CandidateGatherer / "you control" / type restriction). A pick
+                // target filter / "you control" / type restriction). A pick
                 // not in the offered set, or the same object picked twice
                 // (CR 601.2c), is ILLEGAL: the answer is rejected with the prompt
                 // left pending so the client can answer again — the agent-boundary
@@ -1214,7 +1214,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// CR 115 / 601.2c / 603.3 — target prompt. The <paramref name="request"/>
     /// arrives from the shared targeting pipeline
     /// (<c>TargetCollection.CollectAsync</c>) with its
-    /// <see cref="TargetRequest.CandidateGatherer"/> already resolved into
+    /// target filter already resolved into
     /// <see cref="TargetRequest.LegalCandidates"/> (the "you control" / type
     /// restriction). We stash that legal pool (CR 608.2b recheck in
     /// <see cref="Resolve"/>) and ship the card candidates onto the prompt
@@ -1248,10 +1248,9 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
 
-        // The pipeline resolves the CandidateGatherer before calling us, but
-        // re-resolve defensively (ctx may differ) and union — ResolveCandidates
-        // returns LegalCandidates unchanged when there's no gatherer.
-        var candidates = request.ResolveCandidates(ctx);
+        // The prompt offers exactly these: the collection evaluated the spec,
+        // and an effect's own choice carries its objects.
+        var candidates = request.LegalCandidates;
         _pendingTargetCandidates = candidates;
         _pendingTargetMax = request.MaxTargets;
 

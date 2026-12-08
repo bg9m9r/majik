@@ -59,19 +59,17 @@ public class TargetCollectionTests
     private static Card Card(string name) => new(name, "");
 
     [Fact]
-    public async Task CollectAsync_MergesGathererCandidates_BeforePrompting()
+    public async Task CollectAsync_OffersTheFiltersCandidates()
     {
-        var c0 = Card("static");
-        var gathered = Card("gathered");
+        var c0 = Card("first");
+        var other = Card("second");
         var agent = new FixedTargetAgent(new object[] { c0 });
-        var req = new TargetRequest(
-            "target", MinTargets: 1, MaxTargets: 1,
-            LegalCandidates: new object[] { c0 },
-            CandidateGatherer: _ => new object[] { gathered });
+        var req = TargetRequest.For(TargetSpec.Matching(
+            "target", new object[] { c0, other }, static (_, offered) => offered));
 
         await TargetCollection.CollectAsync(new[] { req }, c0, NewContext(), agent);
 
-        agent.OfferedCandidates.Should().Contain(new object[] { c0, gathered });
+        agent.OfferedCandidates.Should().Equal(c0, other);
     }
 
     [Fact]

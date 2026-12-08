@@ -217,7 +217,7 @@ public static class GetOutFactory
                     && !target.HasType(CardType.Enchantment)) continue;
 
                 // CR 109.5 — "you own": only permanents owned by the Get Out
-                // caster are eligible. (Mirrors the CandidateGatherer filter;
+                // caster are eligible. (Mirrors the target filter filter;
                 // re-checked here so a stale / illegal slot can't bounce an
                 // opponent's permanent.)
                 if (!ReferenceEquals(target.Owner, caster)) continue;

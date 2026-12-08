@@ -7,6 +7,8 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -141,7 +143,7 @@ public class CadaverImpFactoryTests
     public void CadaverImp_Etb_NoncreatureInGraveyard_IsNotLegalCandidate()
     {
         // A Sorcery lives in Alice's graveyard — Cadaver Imp says "creature
-        // card" so it must not appear among TargetRequest.LegalCandidates.
+        // card" so it must not appear among the request's candidates.
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(_alice);
         bolt.SetZone(ZoneType.Graveyard);
@@ -150,7 +152,7 @@ public class CadaverImpFactoryTests
         var imp = CadaverImpFactory.Create(_alice);
 
         var req = imp.Abilities.OfType<TriggeredAbility>().Single().TargetRequests[0];
-        req.LegalCandidates.Should().NotContain(bolt,
+        req.CandidatesIn(ContextResolve.Game(_alice, _alice, _bob)).Should().NotContain(bolt,
             "Lightning Bolt is not a creature card");
     }
 
@@ -158,13 +160,13 @@ public class CadaverImpFactoryTests
     public void CadaverImp_Etb_CreatureInGraveyard_IsLegalCandidate()
     {
         // Seed one creature card into the graveyard; confirm it appears
-        // in the TargetRequest's LegalCandidates at factory time.
+        // among the request's candidates.
         var elf = MakeCreatureInZone("Llanowar Elves", "{G}", _alice);
 
         var imp = CadaverImpFactory.Create(_alice);
 
         var req = imp.Abilities.OfType<TriggeredAbility>().Single().TargetRequests[0];
-        req.LegalCandidates.Should().Contain(elf,
+        req.CandidatesIn(ContextResolve.Game(_alice, _alice, _bob)).Should().Contain(elf,
             "Llanowar Elves is a creature card in the graveyard");
     }
 

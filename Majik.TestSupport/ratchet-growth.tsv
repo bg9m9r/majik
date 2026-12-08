@@ -2,6 +2,5 @@
 # A row lets the key go from exactly "from" on main up to "to" (a new key has from 0). See Ratchet.cs.
 # Delete a row when the guard says it is spent.
 three-seat-unproved	defending player	9	10	Terisian Mindbreaker gains a done record with #4863; its attack line is unproved at three seats (#5069)
-target-pool-sites	own-pool	103	134	#4602: a gatherer whose phrase reads the same pool keeps the standing of a request with its own pool
-target-pool-sites	custom	0	174	#4602: a gatherer the phrase reader cannot express becomes a counted static filter
-target-pool-sites	gatherer	0	58	#4602: a new count of gatherers that were already there
+target-pool-sites	own-pool	134	159	#4602: the last hand-written requests whose phrase reads the same pool keep the standing of a request with its own pool
+target-pool-sites	custom	174	224	#4602: the last candidate gatherers the phrase reader cannot express become counted static filters

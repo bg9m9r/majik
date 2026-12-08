@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -267,7 +268,7 @@ public class PriestOfFellRitesTests
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack());
 
-        var candidates = rebound.TargetRequests.Single().CandidateGatherer!(ctx);
+        var candidates = rebound.TargetRequests.Single().CandidatesIn(ctx);
 
         candidates.Should().Contain(bobZombie,
             "the re-homed gatherer scopes to the BEARER's controller's graveyard (Bob's)");

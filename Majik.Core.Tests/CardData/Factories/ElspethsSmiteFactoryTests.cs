@@ -10,6 +10,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.TestSupport;
+using System.Threading.Tasks;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -86,22 +88,47 @@ public class ElspethsSmiteFactoryTests
     }
 
     [Fact]
-    public void CandidateGatherer_ReturnsInjectedCombatCreatures()
+    public void Candidates_AreTheAttackingAndBlockingCreatures()
     {
-        var attacker = CreatureOnBattlefield(_bob, 2, 2);
-        var def = ElspethsSmiteFactory.BuildSpellDefinition(
-            t => t,
-            combatCreatureLookup: () => new[] { attacker });
+        var game = new TestGame();
+        var attacker = game.Place(game.Bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var blocker = game.Place(game.Alice, new Creature("Blocker", "{1}{W}", 2, 2));
+        game.Place(game.Bob, new Creature("Idle", "{1}{G}", 2, 2));
+        LiveAttack.Declare(game.Bob, game.Alice, attacker);
+        LiveAttack.Block(blocker, attacker);
 
-        var candidates = def.TargetRequests[0].CandidateGatherer!(null!);
-        candidates.Should().ContainSingle().Which.Should().BeSameAs(attacker);
+        var def = ElspethsSmiteFactory.BuildSpellDefinition(t => t);
+
+        def.TargetRequests[0].CandidatesIn(game.Context(game.Alice))
+            .Should().BeEquivalentTo(new object[] { attacker, blocker });
     }
 
     [Fact]
-    public void CandidateGatherer_NullLookup_YieldsEmptyPool()
+    public void Candidates_OutsideCombat_AreEmpty()
     {
+        var game = new TestGame();
+        game.Place(game.Bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+
         var def = ElspethsSmiteFactory.BuildSpellDefinition(t => t);
-        def.TargetRequests[0].CandidateGatherer!(null!).Should().BeEmpty();
+
+        def.TargetRequests[0].CandidatesIn(game.Context(game.Alice)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnAttackingLandCreature_TakesTheDamageAndIsExiled()
+    {
+        // CR 205.1b — Dryad Arbor is a creature by its types, whatever class
+        // the card is built as, so it is offered and the effect acts on it.
+        var game = new TestGame();
+        var smite = game.Place(game.Alice, "Elspeth's Smite", ZoneType.Hand);
+        var arbor = game.Place(game.Bob, "Dryad Arbor");
+        LiveAttack.Declare(game.Bob, game.Alice, (Permanent)arbor);
+        game.AddMana(game.Alice, "W");
+
+        (await game.CastAsync(game.Alice, smite, arbor)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        arbor.Zone.Should().Be(ZoneType.Exile);
     }
 
     // -----------------------------------------------------------------------

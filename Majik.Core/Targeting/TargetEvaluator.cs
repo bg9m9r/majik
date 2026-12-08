@@ -20,6 +20,10 @@ public sealed record TargetChooser(Player Controller, object? Source = null, boo
     /// When unset, <see cref="SourceIsSpell"/> compares the card (a spell being
     /// cast is the only spell with that card).</summary>
     public object? Self { get; init; }
+
+    /// <summary>A triggered ability's "that player" for this firing
+    /// (<see cref="SelectorView.ThatPlayer"/>).</summary>
+    public Player? ThatPlayer { get; init; }
 }
 
 /// <summary>
@@ -79,7 +83,7 @@ public static class TargetEvaluator
     public static IReadOnlyList<object> Pool(TargetSpec spec, GameContext game, TargetChooser chooser)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return spec.Filter.Select(new SelectorView(game, chooser.Controller, chooser.X) { Source = chooser.Source });
+        return spec.Filter.Select(new SelectorView(game, chooser.Controller, chooser.X) { Source = chooser.Source, ThatPlayer = chooser.ThatPlayer });
     }
 
     /// <summary>The per-object half of the evaluation: the chooser can target
@@ -98,7 +102,7 @@ public static class TargetEvaluator
         // CR 115.1 — the kind the phrase names. A gathered or fixed pool is the
         // filter itself (a card's own pool may hold what the phrase reader does
         // not model), so the phrase is read only when it is the filter.
-        return spec.Filter is CustomSelector or LegacyGathererSelector or ObjectsSelector
+        return spec.Filter is CustomSelector or ObjectsSelector
             || TargetCandidateService.IsLegalChoice(o, spec.Description, chooser.Controller);
     }
 

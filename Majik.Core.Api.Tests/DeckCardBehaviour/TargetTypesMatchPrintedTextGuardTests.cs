@@ -266,7 +266,7 @@ public sealed class TargetTypesMatchPrintedTextGuardTests(ITestOutputHelper outp
     }
 
     private static string How(TargetRequest r) =>
-        r.ReadsItsPhrase ? "text" : r.CandidateGatherer is not null || r.RebindableGatherer is not null ? "gatherer" : "filter";
+        r.ReadsItsPhrase ? "text" : "filter";
 
     /// <summary>An assignment of every requirement to a printed phrase of its
     /// own, or null when there is none.</summary>

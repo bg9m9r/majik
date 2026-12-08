@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Targeting;
 using Creature = Majik.Core.Cards.Creature;
 
 /// <summary>
@@ -26,30 +27,28 @@ public class AgentPromptTargetingTests
     private Player _alice => _game.Alice;
     private Player _bob => _game.Bob;
 
-    // ---------------- TargetRequest.ResolveCandidates / WithCandidates ----------------
+    // ---------------- a request's candidates / WithCandidates ----------------
 
     [Fact]
-    public void ResolveCandidates_NoGatherer_ReturnsLegalCandidates()
+    public void Candidates_ANamedPool_IsWhatTheRequestOffers()
     {
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
         var req = new TargetRequest("any", 1, 1, new[] { (object)bear });
 
-        var resolved = req.ResolveCandidates(NewContext());
+        var resolved = req.CandidatesIn(NewContext());
 
-        resolved.Should().BeSameAs(req.LegalCandidates);
+        resolved.Should().Equal(req.LegalCandidates);
     }
 
     [Fact]
-    public void ResolveCandidates_GathererSupplies_ReturnsMergedList()
+    public void Candidates_ALiveFilter_SuppliesThem()
     {
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
         var wolf = new Creature("Wolf", "2G", 3, 3) { Owner = _bob };
-        var req = new TargetRequest(
-            "any", 1, 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ => new object[] { bear, wolf });
+        var req = TargetRequest.For(TargetSpec.Matching(
+            "any", new object[] { bear, wolf }, static (_, offered) => offered));
 
-        var resolved = req.ResolveCandidates(NewContext());
+        var resolved = req.CandidatesIn(NewContext());
 
         resolved.Should().HaveCount(2);
         resolved.Should().Contain(bear);
@@ -231,15 +230,12 @@ public class AgentPromptTargetingTests
     {
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
 
-        // Mirrors the shape every pilot factory uses:
-        // empty LegalCandidates + non-null gatherer.
-        var req = new TargetRequest(
-            "target creature", 1, 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: _ => new object[] { bear });
+        // Mirrors the shape a factory with its own filter uses.
+        var req = TargetRequest.For(
+            TargetSpec.Matching("target creature", new object[] { bear }, static (_, offered) => offered),
+            BotIntent.Removal);
 
-        var resolved = req.ResolveCandidates(NewContext());
+        var resolved = req.CandidatesIn(NewContext());
 
         resolved.Should().ContainSingle().Which.Should().BeSameAs(bear);
     }

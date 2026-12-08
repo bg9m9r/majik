@@ -76,8 +76,8 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1) — loyalty target prompts
 /// - <b>-1 / -4 declare real <see cref="TargetRequest"/>s</b> (CR 602.2b):
 ///   the -1 (target artifact) and -4 (target player) declare a TargetRequest
-///   with a live <c>CandidateGatherer</c> so the loyalty dispatch path
-///   (<c>TurnDriver.DispatchLoyalty</c> → <c>CandidateGatherer</c> →
+///   with a live target filter so the loyalty dispatch path
+///   (<c>TurnDriver.DispatchLoyalty</c> → target filter →
 ///   <c>agent.ChooseTargetsAsync</c> → <c>SetChosenTargets</c>) prompts the
 ///   activating player's agent. Each body reads the CHOSEN target off the
 ///   <see cref="ResolutionContext"/> (<c>rc.ChosenTargets[0][0]</c>) with a

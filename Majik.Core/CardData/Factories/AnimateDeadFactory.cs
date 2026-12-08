@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -207,22 +208,9 @@ public static class AnimateDeadFactory
         ArgumentNullException.ThrowIfNull(aura);
         ArgumentNullException.ThrowIfNull(graveyardSources);
 
-        // CR 700.6 — collect creature cards across every player's
-        // graveyard so a single TargetRequest sees them all. The agent
-        // picks one; if no candidate exists, the spell is illegal at
-        // cast (CR 601.2c) — empty LegalCandidates list signals this.
-        var candidates = graveyardSources
-            .Where(p => p != null)
-            .SelectMany(p => p.Zones.Graveyard.GetCards())
-            .OfType<Creature>()
-            .Cast<object>()
-            .ToList();
-
-        var request = new TargetRequest(
-            Description: "target creature card in a graveyard",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: candidates);
+        var request = TargetRequest.For(
+                TargetSpec.Target("target creature card in a graveyard"),
+                bringsItsPool: true);
 
         var caster = aura.Controller ?? aura.Owner
             ?? throw new InvalidOperationException(

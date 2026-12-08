@@ -149,14 +149,14 @@ public class TextReadRiderResolutionRecheckTests
     }
 
     [Fact]
-    public void ARequestWithItsOwnPoolOrGatherer_IsNotJudgedByTheDescription()
+    public void ARequestWithItsOwnPoolOrFilter_IsNotJudgedByTheDescription()
     {
         var c = Creature(_bob, "Any", 3, 3);
         var withPool = new TargetRequest("target creature with power 2 or less", 1, 1, new object[] { c });
-        var withGatherer = new TargetRequest("target creature with power 2 or less", 1, 1, Array.Empty<object>(),
-            CandidateGatherer: _ => new object[] { c });
+        var withFilter = TargetRequest.For(TargetSpec.Matching(
+            "target creature with power 2 or less", new object[] { c }, static (_, offered) => offered));
         TargetCandidateService.StillMeetsTextReadRequest(withPool, c, Ctx(), _alice, null).Should().BeNull();
-        TargetCandidateService.StillMeetsTextReadRequest(withGatherer, c, Ctx(), _alice, null).Should().BeNull();
+        TargetCandidateService.StillMeetsTextReadRequest(withFilter, c, Ctx(), _alice, null).Should().BeNull();
         TargetCandidateService.StillMeetsTextReadRequest(
             new TargetRequest("target creature with power 2 or less", 1, 1, Array.Empty<object>()), c, Ctx(), _alice, null)
             .Should().BeFalse();

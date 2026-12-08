@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Keywords;
 
@@ -143,18 +144,16 @@ public static class ModularFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: g => g.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures() // CR 205.1b / 613.1d — by current type (#4348)
-                        .Where(c => IsArtifactCreatureOnTheBattlefield(c, source))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures() // CR 205.1b / 613.1d — by current type (#4348)
+                            .Where(c => IsArtifactCreatureOnTheBattlefield(c, view.SourceCard))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Buff),
             },
             optionalPrompt: new OptionalTriggerPrompt(MayQuestion, BotIntent.CardAdvantage)) { KeywordName = "Modular" };
 
@@ -178,7 +177,7 @@ public static class ModularFactory
         CountersService.Add(card, CounterType.PlusOnePlusOne, n);
     }
 
-    private static bool IsArtifactCreatureOnTheBattlefield(Permanent c, Permanent self) =>
+    private static bool IsArtifactCreatureOnTheBattlefield(Permanent c, ICard? self) =>
         !ReferenceEquals(c, self)
         && c.Zone == ZoneType.Battlefield
         && c.IsEffectivelyCreature()

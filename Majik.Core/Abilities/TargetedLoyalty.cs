@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
+using Majik.Core.Targeting;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -39,9 +40,15 @@ public sealed record LoyaltyTarget(
     private static bool IsCreature(Permanent p) => CurrentTypes.HasType(p, CardType.Creature);
 
     /// <summary>The request the activation asks for (CR 602.2b).</summary>
-    public TargetRequest ToRequest() => new(
-        Description, Min, Max, Array.Empty<object>(), Intent,
-        CandidateGatherer: ctx => (Universe ?? Battlefield)(ctx).Where(o => IsLegal(o, ctx.Self)).Distinct().ToList());
+    public TargetRequest ToRequest() => TargetRequest.For(
+        TargetSpec.Matching(
+            Description,
+            this,
+            static (view, target) => (target.Universe ?? Battlefield)(view.AsViewer)
+                .Where(o => target.IsLegal(o, view.Viewer)).Distinct().ToList(),
+            Min,
+            Max),
+        Intent);
 
     /// <summary>"[up to one] target creature".</summary>
     public static LoyaltyTarget Creature(string description, BotIntent intent, bool upToOne = false) =>

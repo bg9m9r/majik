@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -191,13 +192,11 @@ public static class RestlessRidgelineFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "another target attacking creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Buff,
-            CandidateGatherer: _ => GatherOtherCreatures(land));
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "another target attacking creature",
+                    static view => view.SourceCard is { } self ? GatherOtherCreatures(self) : Array.Empty<object>()),
+                BotIntent.Buff);
 
         var pumpEffect = Effect.WithContext(
             $"{CardName}: another target attacking creature gets +{PumpPower}/+{PumpToughness} until EOT; untap it",
@@ -240,7 +239,7 @@ public static class RestlessRidgelineFactory
     /// the engine has no per-creature attacking flag reachable here — so all
     /// other creatures are offered. Scans both players' battlefields.
     /// </summary>
-    private static IReadOnlyList<object> GatherOtherCreatures(Land self)
+    private static IReadOnlyList<object> GatherOtherCreatures(ICard self)
     {
         return new[] { self.Owner, self.Controller }
             .Where(p => p != null)

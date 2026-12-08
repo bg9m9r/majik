@@ -167,20 +167,9 @@ public static class PersistCardFactory
     {
         ArgumentNullException.ThrowIfNull(caster);
 
-        // CR 202.3b — printed mana value from ManaCost.Parse. Filter the
-        // caster's graveyard down to creature cards with mv ≤ 3 at cast
-        // time so the agent prompt only sees legal candidates.
-        var candidates = caster.Zones.Graveyard.GetCards()
-            .OfType<Creature>()
-            .Where(c => c.ManaCostValue.TotalValue <= ManaValueCeiling)
-            .Cast<object>()
-            .ToList();
-
-        var request = new TargetRequest(
-            Description: $"target creature card with mana value {ManaValueCeiling} or less from your graveyard",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: candidates);
+        var request = TargetRequest.For(
+                TargetSpec.Target($"target creature card with mana value {ManaValueCeiling} or less from your graveyard"),
+                bringsItsPool: true);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),

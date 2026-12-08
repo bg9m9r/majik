@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -37,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   colorless or from the color of your choice until end of turn.</c>
 ///   Cost = <see cref="AdditionalCost.Tap"/> (the printed {T}). The chosen
 ///   target is a 1..1 "another target creature you control"
-///   <see cref="TargetRequest"/>; the <c>CandidateGatherer</c> scopes to
+///   <see cref="TargetRequest"/>; the target filter scopes to
 ///   controller-side creatures EXCLUDING Giver of Runes itself (CR 602.1 —
 ///   "another target creature"). Same {T}+target-request shape as
 ///   <see cref="ArborElfFactory"/>.
@@ -128,15 +129,14 @@ public static class GiverOfRunesFactory
         // ctx.ChosenTargets — rather than capturing a captured ability handle
         // (grantAbility.ChosenTargets) or `owner`. The {T} cost re-homes onto
         // the new source via AdditionalCost.RebindSource (Stage 1), the
-        // "another creature you control" candidate gatherer is a re-homeable
-        // ControllerScopedGatherer (Stage 1 gatherer seam) that excludes the
-        // re-homed SOURCE itself off ctx.Source ("another", CR 602.1), and the
+        // "another creature you control" spec reads whoever is choosing and
+        // excludes the re-homed source ("another", CR 115.1), and the
         // protection grant is self-sourced on the chosen TARGET (Resolve
         // registers a GrantAbilityEffect with source: target), so re-homing
         // does not re-read Giver of Runes. Marked RebindSafe below so Agatha's
         // Soul Cauldron re-homes the REAL ability onto a counter-bearing bearer
         // via ActivatedAbility.RebindTo (CR 707.2 / 613.1f) — the {T} taps the
-        // BEARER, "you" is the BEARER's controller, the gatherer enumerates the
+        // BEARER, "you" is the BEARER's controller, the spec offers the
         // BEARER controller's board (excluding the bearer), never the exiled
         // Giver of Runes. A "another target creature you control gains
         // protection from a chosen colour" grant is outside
@@ -173,32 +173,17 @@ public static class GiverOfRunesFactory
             effects: new IEffect[] { grantEffect },
             targetRequests: new[]
             {
-                // CR 602.1 — "another target creature you control". The gatherer
-                // is CONTROLLER-SCOPED via a re-homeable ControllerScopedGatherer
-                // (not an `owner`-capturing closure) so RebindTo onto an Agatha's-
-                // Soul-Cauldron bearer re-scopes it to the BEARER's controller's
-                // board. The "another" exclusion can't reference the source from
-                // inside the controller-parametric `select` (it must not capture
-                // the original card / bearer); instead the source itself is
-                // excluded at resolution via the ctx.Source "another" gate in
-                // Resolve. The gatherer offering the source as a candidate is
-                // harmless — CR 608.2b re-validates and the source-gate no-ops it
-                // — but to keep the candidate list honest we exclude any creature
-                // whose own controller-scope already names it via the picker; the
-                // simplest sound form lists every creature the (current)
-                // controller controls, and the resolution-time "another" gate is
-                // authoritative (agatha-mother-of-runes-style-candidate-gatherer-
-                // controller-rebind).
-                TargetRequest.ControllerScoped(
-                    description: "another target creature you control",
-                    minTargets: 1,
-                    maxTargets: 1,
-                    controller: owner,
-                    select: (ctrl, _) => ctrl.Zones.Battlefield.GetCards()
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList(),
-                    intent: BotIntent.Protection),
+                // CR 602.1 — "another target creature you control": "you" is
+                // whoever is choosing (CR 109.5) and "another" leaves out the
+                // source (CR 115.1). Resolve checks the source again.
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target creature you control",
+                        static view => view.Viewer.Zones.Battlefield.GetCards()
+                            .Where(c => c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection),
             },
             rebindSafe: true);
 

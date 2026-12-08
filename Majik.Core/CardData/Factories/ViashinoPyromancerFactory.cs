@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   it deals 2 damage to target player or planeswalker." Wired via
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> with a single 1..1
 ///   <see cref="TargetRequest"/> ("target player or planeswalker"). The
-///   request's <see cref="TargetRequest.CandidateGatherer"/> surfaces every
+///   request's target filter surfaces every
 ///   live <see cref="Player"/> plus every <see cref="Planeswalker"/> on any
 ///   battlefield (CR 115.1 — Viashino Pyromancer specifically excludes
 ///   creature targets), so the agent only sees legal picks. On resolution

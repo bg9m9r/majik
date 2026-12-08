@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - On-resolve "Destroy target creature" effect (CR 701.7), exposed via
 ///   <see cref="BuildSpellDefinition"/>. Single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> (Intent: <see cref="BotIntent.Removal"/>,
-///   CandidateGatherer: all battlefield creatures across all players).
+///   target filter: all battlefield creatures across all players).
 ///   Indestructible (CR 702.12) and regeneration shields (CR 701.15) are
 ///   honoured at the destroy site via
 ///   <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>

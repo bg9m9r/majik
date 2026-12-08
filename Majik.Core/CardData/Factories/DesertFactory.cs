@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -105,13 +106,11 @@ public static class DesertFactory
         // ----------------------------------------------------------------
         ActivatedAbility? pinger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "target attacking creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: _ => GatherCreatures(land));
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target attacking creature",
+                    static view => view.SourceCard is { } self ? GatherCreatures(self) : Array.Empty<object>()),
+                BotIntent.Removal);
 
         var damageEffect = new Effect(
             $"{CardName}: deal {DamageAmount} damage to target attacking creature",
@@ -173,7 +172,7 @@ public static class DesertFactory
     /// (same posture as <see cref="RestlessRidgelineFactory"/>). Scans both
     /// players' battlefields, deduped by reference.
     /// </summary>
-    private static IReadOnlyList<object> GatherCreatures(Land self)
+    private static IReadOnlyList<object> GatherCreatures(ICard self)
     {
         return new[] { self.Owner, self.Controller }
             .Where(p => p != null)
