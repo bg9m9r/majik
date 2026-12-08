@@ -128,17 +128,17 @@ public sealed class UncalledOverloadGuardTests
             UncalledOverloadLosses.Reason(name).Should().Contain($"#{loss.Issue}").And.StartWith($"{name} is not implemented in full");
             var summary = UncalledOverloadLosses.Summary(name);
             summary.Should().StartWith("Part of this card is not supported yet: ").And.EndWith(".")
-                .And.NotContain(name).And.NotContain("#").And.NotContain("Effect").And.NotContain("Event");
+                .And.NotContain(name).And.NotContain("#").And.NotContain(";").And.NotContain("Effect").And.NotContain("Event");
         }
     }
 
     /// <summary>What a player is shown, for each kind the scan reports.</summary>
     [Theory]
-    [InlineData("Kird Ape", "a continuous effect it prints is not applied; text that applies while it is on the battlefield is not applied")]
+    [InlineData("Kird Ape", "a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied")]
     [InlineData("Ledger Shredder", "text that counts or resets each turn does not work")]
     [InlineData("Mox Diamond", "a replacement effect it prints is not applied")]
-    [InlineData("Null Rod", "a restriction it prints is not enforced; text that applies while it is on the battlefield is not applied")]
-    [InlineData("Thing in the Ice", "an ability it prints is missing; it does not have defender")]
+    [InlineData("Null Rod", "a restriction it prints is not enforced, text that applies while it is on the battlefield is not applied")]
+    [InlineData("Thing in the Ice", "an ability it prints is missing, it does not have defender")]
     public void TheSummary_SaysWhatIsMissing_InPlainWords(string name, string missing)
     {
         if (!UncalledOverloadLosses.TryGet(name, out _)) return; // built in full since: its row is gone

@@ -105,6 +105,8 @@ public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper out
 
         output.WriteLine($"permanents checked: {tokens} tokens, {cards} cards");
         wrong.Distinct().Should().BeEmpty("a permanent a game makes, token or card, has the game's services (CR 111.4)");
-        tokens.Should().BeGreaterThan(20, "the decks made tokens");
+        // A floor, so that the check cannot pass by seeing no token. 19 since
+        // #4887 refused Ocelot Pride and Cori-Steel Cutter, which made tokens.
+        tokens.Should().BeGreaterThan(10, "the decks made tokens");
     }
 }

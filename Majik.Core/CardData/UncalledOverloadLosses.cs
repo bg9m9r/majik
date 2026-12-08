@@ -40,7 +40,7 @@ public static class UncalledOverloadLosses
     /// report; null when it is not listed.</summary>
     public static string? Reason(string? name) =>
         TryGet(name, out var loss)
-            ? $"{name} is not implemented in full: a game builds it without part of what its factory gives ({Words(loss)}; #{loss.Issue})."
+            ? $"{name} is not implemented in full: a game builds it without part of what its factory gives, {Words(loss)} (#{loss.Issue})."
             : null;
 
     /// <summary>What a listed card is missing, in plain words for a player:
@@ -65,9 +65,10 @@ public static class UncalledOverloadLosses
         };
     }
 
-    /// <summary>What the scan's kinds mean for the card in play, each said once.</summary>
+    /// <summary>What the scan's kinds mean for the card in play, each said
+    /// once. Joined with commas: a deck report lists refusals apart with "; ".</summary>
     private static string Words(Loss loss) =>
-        string.Join("; ", loss.Missing.Select(InWords).Distinct(StringComparer.Ordinal));
+        string.Join(", ", loss.Missing.Select(InWords).Distinct(StringComparer.Ordinal));
 
     private static string InWords(string missing)
     {
