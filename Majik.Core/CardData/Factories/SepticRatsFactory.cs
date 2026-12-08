@@ -45,35 +45,23 @@ namespace Majik.Core.CardData.Factories;
 ///   the ability would be put on the stack and again on resolution). "Poisoned"
 ///   means the defending player has at least one poison counter (CR 122.3 — a
 ///   player with one or more poison counters is "poisoned"). The defending
-///   player is read from the injected <paramref name="defendingPlayerSource"/>
-///   closure — the same live-attack snapshot pattern Werewolf Pack Leader uses
-///   for its attacker source. On resolution (with the intervening-if still met)
+///   player is the firing's (<see cref="TriggeredAbility.DefendingPlayer"/>,
+///   CR 508.5, 802.2a). On resolution (with the intervening-if still met)
 ///   this creature gets +1/+1 until end of turn via a
 ///   <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, CR 613.7c / CR 514.2
 ///   end-of-turn expiry) registered against the supplied
 ///   <see cref="ContinuousEffectsService"/>.
 ///
 /// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only. Infect + the attack trigger are
-///   attached; the intervening-if reads a null defending player (never poisoned,
-///   so <see cref="TriggeredAbility.CanBePutOnStack"/> is false) and the pump
-///   body is a no-op (no effects service). Suitable for dispatcher / shape
-///   tests.
-/// - <see cref="Create(Player, TriggerManager?, Func{Player?}?, ContinuousEffectsService?)"/>
-///   — fully wired: the attack trigger registers with the
-///   <see cref="TriggerManager"/>, the intervening-if reads the live defending
-///   player, and the pump registers its Layer 7c effect.
+/// - <see cref="Create(Player)"/> — Infect and the attack trigger, as the game
+///   builds it; the pump registers with the game it resolves in.
+/// - <see cref="Create(Player, TriggerManager?, ContinuousEffectsService?)"/> —
+///   with the services given, for a resolution outside a game.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Infect damage replacement</b>: same engine-side gap as every Infect
 ///   card — the marker is present so combat / damage code can consult it once
 ///   the replacement primitive lands.
-/// - <b>Live defending-player snapshot on the production load path</b>: the
-///   intervening-if's defending-player source is injected. The production binder
-///   chain builds the card via <see cref="Create(Player)"/> (no live snapshot),
-///   so the pump is observable in tests / EV search but not auto-fed from the
-///   combat manager yet — same posture as Werewolf Pack Leader's attacker
-///   closure.
 /// </summary>
 [CardName("Septic Rats")]
 public static class SepticRatsFactory
@@ -91,12 +79,10 @@ public static class SepticRatsFactory
 
     /// <summary>
     /// Single-arg dispatcher path (used by <see cref="NamedCardFactory"/>).
-    /// Attaches Infect + the attack trigger structurally; the intervening-if
-    /// reads a null defending player (never poisoned) and the pump body is a
-    /// no-op (no effects service). No TriggerManager wiring.
+    /// Attaches Infect + the attack trigger. No TriggerManager wiring.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, triggers: null, defendingPlayerSource: null, effects: null);
+        Create(owner, triggers: null, effects: null);
 
     /// <summary>
     /// Fully-wired construction.
@@ -105,17 +91,12 @@ public static class SepticRatsFactory
     /// <param name="triggers">TriggerManager to register the attack trigger
     /// against. May be null — the trigger is still attached to the card
     /// shape.</param>
-    /// <param name="defendingPlayerSource">Closure returning the player being
-    /// attacked, read by the intervening-if to test "if defending player is
-    /// poisoned". May be null — treated as no defending player, so the trigger
-    /// never meets the condition.</param>
     /// <param name="effects">Continuous-effects service the pump registers its
     /// Layer 7c +1/+1 against. May be null — the trigger still resolves but no
     /// continuous effect is recorded.</param>
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        Func<Player?>? defendingPlayerSource,
         ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -153,13 +134,6 @@ public static class SepticRatsFactory
         //             trigger's InterveningIf.
         // CR 122.3  — a player with one or more poison counters is "poisoned".
         // ----------------------------------------------------------------
-        bool DefendingPlayerPoisoned()
-        {
-            var defender = defendingPlayerSource?.Invoke();
-            // CR 122.3 — "poisoned" = at least one poison counter.
-            return defender != null && defender.PoisonCounters >= 1;
-        }
-
         var pumpEffect = Effect.WithContext(
             $"{CardName}: gets +{PumpPower}/+{PumpToughness} until EOT "
             + "(CR 603.4 intervening-if: defending player poisoned)",
@@ -171,7 +145,7 @@ public static class SepticRatsFactory
                 // CR 603.4 — re-check the intervening-if on resolution. If the
                 // defending player is no longer poisoned (e.g. counters removed
                 // in response), the ability does nothing.
-                if (!DefendingPlayerPoisoned()) return;
+                if (!DefendingPlayerPoisoned(rc.DefendingPlayer)) return;
 
                 // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
                 effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
@@ -183,7 +157,7 @@ public static class SepticRatsFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { pumpEffect },
-            interveningIf: DefendingPlayerPoisoned,
+            interveningIfFor: static fired => DefendingPlayerPoisoned(fired.DefendingPlayer),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(attackTrigger);
@@ -191,4 +165,7 @@ public static class SepticRatsFactory
 
         return card;
     }
+
+    /// <summary>CR 122.3 — "poisoned" is at least one poison counter.</summary>
+    private static bool DefendingPlayerPoisoned(Player? defender) => defender is { PoisonCounters: >= 1 };
 }

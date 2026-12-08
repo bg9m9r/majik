@@ -98,16 +98,8 @@ public static class FearOfTheDarkFactory
         // boxed cell from the condition and read it back in the intervening-if.
         var defender = new Player?[] { null };
 
-        // CR 508.1f — "Whenever this creature attacks, …" per-attacker trigger.
-        // Capture the defending player as a side effect of the match so the
-        // intervening-if can consult it (the grant has no target).
-        var attackCondition =
-            new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
-            {
-                if (!ReferenceEquals(e.Attacker, card)) return false;
-                defender[0] = e.DefendingPlayerOrPlaneswalker as Player;
-                return true;
-            });
+        // CR 508.1m — "Whenever this creature attacks, …".
+        var attackCondition = Triggers.OnAttackSelf(card);
 
         var grantEffect = Effect.WithContext(
             $"{CardName}: gains menace and deathtouch until end of turn (CR 702.111 / 702.2)",
@@ -132,9 +124,8 @@ public static class FearOfTheDarkFactory
             effects: new IEffect[] { grantEffect },
             // CR 603.4 — "if defending player controls no Glimmer creatures"
             // (CR 702 intervening-if), checked both on trigger and on
-            // resolution. A null defender (e.g. attacking a planeswalker) is
-            // treated as "controls no Glimmer creatures" so the grant lands.
-            interveningIf: () => DefendingPlayerControlsNoGlimmer(defender[0]),
+            // resolution, of this firing's defending player (CR 508.5, 802.2a).
+            interveningIfFor: static fired => DefendingPlayerControlsNoGlimmer(fired.DefendingPlayer),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(attackTrigger);

@@ -113,9 +113,9 @@ public class KozilekButcherOfTruthFactoryTests
 
         var annihilator = c.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<CreatureAttacksEvent>);
-        annihilator.Condition.Matches(new CreatureAttacksEvent(c, _bob), annihilator)
+        annihilator.IsTriggered(new CreatureAttacksEvent(c, _bob))
             .Should().BeTrue();
-        foreach (var e in annihilator.Effects) e.Execute();
+        annihilator.Resolve();
 
         seeded.Take(4).Should().OnlyContain(b => b.Zone == ZoneType.Graveyard,
             "Annihilator 4 — defending player sacrifices four permanents.");

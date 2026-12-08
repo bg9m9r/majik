@@ -280,6 +280,22 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// (<see cref="TriggeringAmount"/>).</summary>
     public void SetTriggeringAmount(int? amount) => Firing = Firing with { Amount = amount };
 
+    /// <summary>CR 508.1b, 802.2a — the attack this firing triggered on
+    /// ("whenever a creature attacks"), stamped by <see cref="IsTriggered"/>
+    /// for every such ability; null for any other event. Read at resolution off
+    /// <see cref="ResolutionContext.TriggeringAttack"/>.</summary>
+    public TriggeringAttack? TriggeringAttack => Firing.Attack;
+
+    /// <summary>
+    /// CR 508.5, 802.2a — "defending player" for this firing: that of the attack
+    /// it triggered on, else that of its source, the attacking creature the
+    /// ability belongs to. A card asks this (or
+    /// <see cref="ResolutionContext.DefendingPlayer"/> as it resolves) and keeps
+    /// no defending player of its own: there is none for a whole combat.
+    /// </summary>
+    public Player? DefendingPlayer => Firing.Attack?.DefendingPlayer
+        ?? (SourceObject is { } self ? Combat.CombatStatus.Of(Controller)?.DefendingPlayerOf(self) : null);
+
     internal void RestoreFiring(TriggerFiring earlier) => Firing = earlier;
 
     /// <summary>
@@ -632,7 +648,15 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return false;
         }
 
-        return Condition.Matches(e, this);
+        if (!Condition.Matches(e, this)) return false;
+
+        // CR 508.1b, 802.2a — each firing keeps its own attack, so two creatures
+        // attacking two players give two firings with two defending players.
+        Firing = Firing with
+        {
+            Attack = e is Domain.DomainEvents.CreatureAttacksEvent attack ? TriggeringAttack.Of(attack) : null,
+        };
+        return true;
     }
 
     // The source as it last existed, for an event about it leaving.
@@ -682,6 +706,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringPlayer = TriggeringPlayer,
                 TriggeringObject = TriggeringObject,
                 TriggeringAmount = TriggeringAmount,
+                TriggeringAttack = TriggeringAttack,
                 SourceObject = SourceObject,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,

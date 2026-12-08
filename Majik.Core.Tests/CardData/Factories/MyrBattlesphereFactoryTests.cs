@@ -170,7 +170,7 @@ public class MyrBattlesphereFactoryTests
         // Trigger fires for the Battlesphere attacking Bob.
         var trigger = GetAttackTrigger(sphere);
         trigger.IsTriggered(new CreatureAttacksEvent(sphere, _bob)).Should().BeTrue();
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.Resolve();
 
         myr1.IsTapped.Should().BeTrue("X untapped Myr are tapped as the cost.");
         myr2.IsTapped.Should().BeTrue();

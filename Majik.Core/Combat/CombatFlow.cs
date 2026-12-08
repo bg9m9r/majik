@@ -287,7 +287,8 @@ public sealed class CombatFlow
         CombatDamageChooser defendingChooses = (choice, c) =>
             agents[((Permanent)choice.Source).Controller!].ChooseCombatDamageAssignmentAsync(ctx, choice, c);
         var assigned = await CombatDamageAssignment.AssignAsync(
-            attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct).ConfigureAwait(false);
+            attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct,
+            combat.DefendingPlayers).ConfigureAwait(false);
 
         // CR 510.2 — all combat damage of the step is dealt at once: one
         // lifelink gain per source (CR 119.9, 702.15b).

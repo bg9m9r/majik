@@ -128,19 +128,16 @@ public static class GoblinGuideFactory
         //   "Whenever Goblin Guide attacks, defending player reveals the
         //    top card of their library. If it's a land card, that player
         //    puts it into their hand."
-        // Defender is captured off the live CreatureAttacksEvent (same
-        // closure pattern as UlamogTheCeaselessHungerFactory + Ragavan,
-        // Nimble Pilferer).
+        // "Defending player" is the firing's (CR 508.5, 802.2a): the player
+        // attacked, or the controller of the planeswalker attacked.
         // ----------------------------------------------------------------
-        Player? capturedDefender = null;
-
         var attackEffect = Effect.WithContext(
             $"{CardName}: defending player reveals top of library; land → hand",
             rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                var victim = capturedDefender;
-                if (victim == null) return; // PW defender — no-op (no library).
+                var victim = rc.DefendingPlayer;
+                if (victim == null) return;
 
                 var top = victim.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return; // CR 704.5b — empty library is a
@@ -172,17 +169,7 @@ public static class GoblinGuideFactory
         var attackTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) =>
-                {
-                    if (!ReferenceEquals(e.Attacker, card)) return false;
-                    // CR 506.2 — capture the defender for the resolved
-                    // effect. Only Player triggers the reveal; PW defender
-                    // resolves as a no-op (planeswalkers don't have
-                    // libraries to reveal from).
-                    capturedDefender = e.DefendingPlayerOrPlaneswalker as Player;
-                    return true;
-                }),
+            condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { attackEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

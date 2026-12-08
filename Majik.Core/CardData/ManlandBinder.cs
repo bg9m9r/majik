@@ -1068,12 +1068,12 @@ public static class ManlandBinder
         var lose = int.Parse(m.Groups["n"].Value);
         var gain = int.Parse(m.Groups["g"].Value);
 
-        Player? capturedDefender = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: defending player loses {lose} life; you gain {gain} life (attack trigger)",
-            () =>
+            rc =>
             {
-                if (capturedDefender is not null) Fx.LoseLife(capturedDefender, lose);
+                // CR 508.5, 802.2a — the firing's defending player.
+                if (rc.DefendingPlayer is { } defender) Fx.LoseLife(defender, lose);
                 var ctrl = land.Controller ?? controller;
                 Fx.GainLife(ctrl, gain);
             });
@@ -1081,18 +1081,7 @@ public static class ManlandBinder
         var trigger = new TriggeredAbility(
             source: land,
             controller: controller,
-            condition: new Majik.Core.Abilities.EventTriggerCondition<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(
-                (e, _) =>
-                {
-                    // CR 506.2 / 508.4d — the defending player is the attacked
-                    // player OR the CONTROLLER of the attacked planeswalker.
-                    // DefendingPlayerOf consults IsEffectivePlaneswalker() so an
-                    // effective-planeswalker defender (a flipped creature-front
-                    // DFC, CR 711) drains its controller instead of silently
-                    // no-opping — the residual coupling this binds closes.
-                    capturedDefender = e.DefendingPlayer;
-                    return ReferenceEquals(e.Attacker, land);
-                }),
+            condition: Majik.Core.Abilities.Triggers.OnAttackSelf(land),
             effects: new IEffect[] { effect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -1273,6 +1262,9 @@ public static class ManlandBinder
         if (Regex.IsMatch(effectText,
                 @"exile target card from .*graveyard", RegexOptions.IgnoreCase))
         {
+            // CR 508.5, 802.2a — "from defending player's graveyard" is the
+            // attacking firing's defending player's, not any graveyard.
+            var defendingPlayers = effectText.Contains("defending player", StringComparison.OrdinalIgnoreCase);
             return rc =>
             {
                 TriggeredAbility? trigger = null;
@@ -1291,7 +1283,7 @@ public static class ManlandBinder
                     condition: Triggers.OnAttackSelf(land),
                     effects: new IEffect[] { exileEffect },
                     activeZones: new[] { ZoneType.Battlefield },
-                    targetRequests: new[]
+                    targetRequests: defendingPlayers ? null : new[]
                     {
                         new Majik.Core.Players.Agents.TargetRequest(
                             Description: "target card from a graveyard",
@@ -1300,7 +1292,10 @@ public static class ManlandBinder
                             LegalCandidates: Array.Empty<object>(),
                             Intent: BotIntent.Removal,
                             CandidateGatherer: ctx => GatherGraveyardCards(ctx)),
-                    });
+                    },
+                    targetRequestsFor: defendingPlayers
+                        ? DefendingPlayerTargets.GraveyardCard(BotIntent.Removal)
+                        : null);
                 land.AddAbility(trigger);
                 ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(trigger);
             };
