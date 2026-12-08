@@ -160,7 +160,7 @@ public static class ReveillarkFactory
         // ----------------------------------------------------------------
         var ltbEffect = Effect.WithContext(
             $"{CardName}: return up to two target creature cards with power 2 or less from your graveyard to the battlefield",
-            rc => ResolveReanimate(card, owner, rc, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveReanimate(card, rc, ResolvingGame.Zones(rc, zones)));
 
         var ltb = new TriggeredAbility(
             source: card,
@@ -212,13 +212,13 @@ public static class ReveillarkFactory
     /// </summary>
     private static void ResolveReanimate(
         Creature reveillark,
-        Player owner,
         ResolutionContext rc,
         ZoneService? zones)
     {
-        // CR 110.2 — "your graveyard" is the controller's graveyard. Snapshot
-        // the controller as of the event (control-change edge cases).
-        var controller = reveillark.Controller ?? owner;
+        // CR 109.5, 603.3a — "your graveyard" is the graveyard of the ability's
+        // controller, the player the targets were chosen for and rechecked
+        // against (a stolen Reveillark's last controller: #4007).
+        var controller = rc.You(reveillark);
 
         var picks = rc.ChosenTargets.SelectMany(slot => slot).OfType<Creature>().Distinct().ToList();
 

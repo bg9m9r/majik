@@ -23,13 +23,18 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// target does nothing. <see cref="UpToTargetsGuardTests"/> proves the prompt
 /// takes zero targets; this proves the resolution.
 /// <para>Over every implemented card, built through the deck path and put in a
-/// game with creatures, lands, an artifact, an enchantment, a planeswalker and
-/// cards in every graveyard and hand on both sides: each spell, activated,
-/// loyalty and triggered ability with an "up to …" / "any number of …" target
-/// requirement resolves with that requirement answered with no target (a
-/// required one beside it gets a legal target). Nothing that was a legal
-/// candidate of the declined requirement may change: zone, controller,
-/// counters, tapped, damage, power and toughness, keywords, life, hand.</para>
+/// game with creatures (one tapped), lands, an artifact, an enchantment, a
+/// planeswalker and cards in every graveyard and hand on both sides, and a
+/// spell and an ability on the stack: each spell, activated, loyalty and
+/// triggered ability with a target requirement that takes zero targets ("up
+/// to …", "any number of …", or a "you may … target" offered that way)
+/// resolves with that requirement answered with no target (a required one
+/// beside it gets a legal target). Nothing that was a legal candidate of the
+/// declined requirement may change: zone, controller, counters, tapped,
+/// damage, power and toughness, keywords, life, hand. Every such requirement
+/// is judged: one with no candidate, or that throws, fails the test.</para>
+/// <para>Not seen here: abilities not on the built card (granted, delayed,
+/// another face) and prompts raised inside an effect body.</para>
 /// <para>A change that the card's other text makes is listed in
 /// <see cref="ChangedByOtherText"/> with the printed words that make it.</para>
 /// </summary>
@@ -77,6 +82,15 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
         built = library.FirstOrDefault(c => c.Name != "Wastes") ?? library[0];
         t.Alice.Zones.Library.RemoveCard(built);
         StartingPosition.Put(t.Facade, t.Alice, built, spell ? ZoneType.Hand : ZoneType.Battlefield);
+        // Candidates for "target tapped creature", "target spell" (here with a
+        // single target) and "target activated or triggered ability".
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        ((Permanent)bears).Tap();
+        var bolt = new Majik.Core.Spells.Spell(t.In(t.Bob, ZoneType.Hand, "Lightning Bolt"), t.Bob);
+        bolt.ChosenTargets.Add(t.Alice);
+        var stack = t.Alice.Game!.Services.Stack;
+        stack.Push(bolt);
+        stack.Push(new TriggeredAbility(bears, t.Bob, Triggers.OnEnterBattlefieldSelf((Permanent)bears)));
         return t;
     }
 
@@ -84,7 +98,12 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
         new(t.Alice, new[] { t.Alice, t.Bob }, t.Alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, t.Alice.Game!.Services.Stack);
 
-    private static bool IsUpTo(TargetRequest r) => UpToWording.IsMatch(r.Description ?? "") && r.MinTargets == 0 && r.MaxTargets > 0;
+    /// <summary>The requirement takes no target when it is asked. Judged by its
+    /// count, not its label: a card printing "up to one target" may label the
+    /// requirement without those words. A modal mode's request carries 0 until
+    /// the mode is chosen (<see cref="TargetRequest.AsChosenMode"/>).</summary>
+    private static bool IsUpTo(TargetRequest r, bool modal = false) =>
+        (modal || r.ModeIndex is not null ? r.AsChosenMode() : r).MinTargets == 0 && r.MaxTargets > 0;
 
     private static IReadOnlyList<TargetRequest> RequestsOf(IAbility a) => a switch
     {
@@ -120,7 +139,7 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
         }
         if (DefinitionOf(card, t.Alice) is { } def)
             for (var j = 0; j < def.TargetRequests.Count; j++)
-                if (IsUpTo(def.TargetRequests[j])) found.Add(new Case(name, Kind.Spell, 0, j, def.TargetRequests[j].Description));
+                if (IsUpTo(def.TargetRequests[j], def.Modes.Count > 0)) found.Add(new Case(name, Kind.Spell, 0, j, def.TargetRequests[j].Description));
         return found;
     }
 
@@ -128,6 +147,7 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
     {
         ICard c => c.InstanceId,
         Player p => p.Id,
+        Majik.Core.Stack.IStackObject s => s.Id,
         _ => null,
     };
 
@@ -135,7 +155,9 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
     private static Dictionary<Guid, string> Seen(LiveTable t)
     {
         var seen = new Dictionary<Guid, string>();
-        foreach (var p in t.Facade.GetState().Players)
+        var state = t.Facade.GetState();
+        foreach (var o in state.Stack) seen[o.Id] = $"on the stack: {JsonSerializer.Serialize(o)}";
+        foreach (var p in state.Players)
         {
             seen[p.Id] = $"{p.Name}: life {p.Life}, hand {p.Hand.Cards.Count}, library {p.Library.Cards.Count}, lost {p.HasLost}";
             foreach (var (zone, cards) in new[]
@@ -169,10 +191,10 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
         {
             var r = requests[j];
             var pool = TargetEvaluator.Candidates(r.Spec, ctx, chooser);
-            if (IsUpTo(r) || (modal && j != c.Request))
+            if (IsUpTo(r, modal) || (modal && j != c.Request))
             {
                 chosen.Add(Array.Empty<object>());
-                if (IsUpTo(r)) foreach (var o in pool) if (IdOf(o) is { } id) declined.Add(id);
+                if (IsUpTo(r, modal)) foreach (var o in pool) if (IdOf(o) is { } id) declined.Add(id);
                 continue;
             }
             if (pool.Count < r.MinTargets) return new Outcome(c, $"no legal target on this board for required '{r.Description}'", []);
@@ -181,6 +203,7 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
         if (declined.Count == 0) return new Outcome(c, "no candidate on this board", []);
 
         var before = Seen(t);
+        if (declined.Except(before.Keys).Any()) return new Outcome(c, "a candidate this test cannot watch", []);
         try
         {
             switch (ability)
@@ -241,8 +264,9 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
             foreach (var line in o.Changes) output.WriteLine($"    {line}");
         }
 
-        cases.Count.Should().BeGreaterThan(20, "the scan must reach the class");
-        judged.Count.Should().BeGreaterThan(cases.Count * 2 / 3, "most of the class resolves on this board");
+        cases.Count.Should().BeGreaterThan(60, "the scan must reach the class");
+        outcomes.Where(o => o.NotJudged is not null).Select(o => $"{o.Case.Key}: {o.NotJudged}").Should().BeEmpty(
+            "every requirement of the class is judged: give the board the candidate it needs");
 
         var changed = judged.Where(o => o.Changes.Count > 0).Select(o => o.Case.Key).ToList();
         changed.Except(ChangedByOtherText.Keys).Should().BeEmpty(
