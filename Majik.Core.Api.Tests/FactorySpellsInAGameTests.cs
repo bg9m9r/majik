@@ -628,10 +628,7 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    public Task NourishingShoal_GainsXLife() =>
-        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Nourishing Shoal", NourishingShoal_GainsXLife_WhenCast);
-
-    private async Task NourishingShoal_GainsXLife_WhenCast()
+    public async Task NourishingShoal_GainsXLife()
     {
         var alice = new Seat { Hand = ["Nourishing Shoal"], Lands = Lands(CardSubtype.Forest, 5) };
         var bob = new Seat();

@@ -88,8 +88,12 @@ public sealed class GameMadeTokensInAGameTests
             t.Alice.Zones.GetZone(zone).ContainsCard(spawn).Should().BeFalse($"a token that left the battlefield ceases to exist (CR 704.5d), not in {zone}");
     }
 
+    // Refused while eternalize is never offered (#4863); runs as written once it is.
     [Fact]
-    public async Task EarthshakerKhenra_OnASpawn_ItCantBlockThisTurn()
+    public Task EarthshakerKhenra_OnASpawn_ItCantBlockThisTurn() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Earthshaker Khenra", EarthshakerKhenra_OnASpawn_ItCantBlockThisTurn_WhenCast);
+
+    private async Task EarthshakerKhenra_OnASpawn_ItCantBlockThisTurn_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Malevolent Rumble", "Earthshaker Khenra"], Battlefield: ["Forest", "Forest", "Mountain", "Mountain"]),

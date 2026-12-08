@@ -7,19 +7,21 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
 public class AbilityActivationFlowTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task Activate_PushesAbilityOntoStack_FiresEvent()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         var flow = new AbilityActivationFlow(stack, _bus);
         var pinger = new Creature("Pinger", "2U", 1, 1) { Owner = _alice, Controller = _alice };
         var ability = new ActivatedAbility(pinger, _alice);
@@ -48,7 +50,7 @@ public class AbilityActivationFlowTests
     public async Task Activate_UnpayableCost_NeverReachesTheStack()
     {
         // #4492 - CR 602.2b, 732.1: a cost that is not paid reverses the activation.
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         var flow = new AbilityActivationFlow(stack, _bus);
         var pinger = new Creature("Pinger", "2U", 1, 1) { Owner = _alice, Controller = _alice };
         var ability = new ActivatedAbility(pinger, _alice);
@@ -72,7 +74,7 @@ public class AbilityActivationFlowTests
     [Fact]
     public async Task Activate_NoCost_SkipsManaPrompt()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         var flow = new AbilityActivationFlow(stack, _bus);
         var pinger = new Creature("Pinger", "2U", 1, 1) { Owner = _alice, Controller = _alice };
         var ability = new ActivatedAbility(pinger, _alice);

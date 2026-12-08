@@ -54,7 +54,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
         ["NoChange|Cast|Wrath of the Skies"] = Defect(3899, "its resolution-time 'pay any amount of energy' prompt is answered by the bot's spell X rule (0 once the mana is spent), so it destroys only mana value 0"),
-        ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3902, "improvise taps a source that also pays the mana; reversed with 'Cannot activate mana ability'"),
         ["NoChange|Reversed|Kozilek's Command"] = Defect(3902, "paying with an Eldrazi Spawn sacrifice mana ability is reversed with 'Cannot activate mana ability'; the modes and targets it picks are the engine's (#3900)"),
     };
 }

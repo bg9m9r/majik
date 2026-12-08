@@ -28,7 +28,7 @@ namespace Majik.Core.Costs;
 ///
 /// <para>This is intentionally a separate type from
 /// <see cref="DelveCost"/> — that class remains the canonical cast-flow
-/// primitive (called via the <c>delveCost</c> parameter on
+/// primitive (chosen through <c>TotalCostPayments</c> in
 /// <c>SpellCastFlow.CastAsync</c>); this wrapper is the discovery-surface
 /// adapter so the bot's existing alt-cost rail can pick up delve options
 /// without a separate parallel API.</para>

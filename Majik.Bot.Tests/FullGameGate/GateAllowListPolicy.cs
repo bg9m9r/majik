@@ -140,7 +140,7 @@ public static class GitHubIssueState
     }
 
     private static string Repository =>
-        Environment.GetEnvironmentVariable("GITHUB_REPOSITORY") is { Length: > 0 } r ? r : "Majik-Gaming-LLC/majik";
+        Environment.GetEnvironmentVariable("GITHUB_REPOSITORY") is { Length: > 0 } r ? r : "Majik-Gaming/majik";
 
     public static bool? IsOpen(int issue) => Cache.GetOrAdd(issue, static n =>
     {

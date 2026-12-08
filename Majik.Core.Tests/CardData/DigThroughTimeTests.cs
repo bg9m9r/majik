@@ -88,7 +88,7 @@ public class DigThroughTimeTests
 
         var spell = await _flow.CastAsync(
             _alice, dig, def, agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         // All six graveyard cards exiled by delve.
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();

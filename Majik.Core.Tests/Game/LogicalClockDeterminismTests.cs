@@ -11,7 +11,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
-using Moq;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -84,7 +84,8 @@ public class LogicalClockDeterminismTests
     [Fact]
     public void TriggeredAbilityTimestamps_AssignedInConstructionOrder_UnderLogicalClock()
     {
-        var alice = new Player("Alice", 20);
+        using var game = new TestGame();
+        var alice = game.Alice;
         using var _ = LogicalClockScope.Push(new LogicalClock());
 
         var first = MakeTrigger(alice);
@@ -106,9 +107,10 @@ public class LogicalClockDeterminismTests
     {
         static IReadOnlyList<string> Run()
         {
+            using var game = new TestGame();
             using var _ = LogicalClockScope.Push(new LogicalClock());
-            var alice = new Player("Alice", 20);
-            var bob = new Player("Bob", 20);
+            var alice = game.Alice;
+            var bob = game.Bob;
             // Interleave construction across controllers; APNAP must place the
             // active player's (alice) triggers first, sub-ordered by the
             // logical clock, identically every run.
@@ -135,13 +137,13 @@ public class LogicalClockDeterminismTests
     {
         static string Run()
         {
+            using var game = new TestGame(carol: new());
             using var _ = LogicalClockScope.Push(new LogicalClock());
-            var alice = new Player("Alice", 20);
-            var bob = new Player("Bob", 20);
-            var carol = new Player("Carol", 20);
-            var svc = new ContinuousEffectsService();
-            var bear = new Creature("Bear", "1G", 2, 2)
-            { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+            var alice = game.Alice;
+            var bob = game.Bob;
+            var carol = game.Carol;
+            var svc = game.Services.Effects;
+            var bear = game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
             // Two control-change effects on the same permanent. CR 613.2 —
             // latest timestamp wins. Construction order decides; with the
@@ -166,11 +168,10 @@ public class LogicalClockDeterminismTests
     {
         static string Run()
         {
+            using var game = new TestGame();
             using var _ = LogicalClockScope.Push(new LogicalClock());
-            var eventBus = new Mock<IEventBus>().Object;
-            var zones = new ZoneService(eventBus);
-            var sba = new StateBasedActions(eventBus, zones);
-            var alice = new Player("Alice", 20);
+            var sba = game.Services.StateBasedActions;
+            var alice = game.Alice;
 
             var first = new Creature("Emrakul, the Promised End", "13", 13, 13,
                 supertypes: new[] { CardSupertype.Legendary })
@@ -179,14 +180,12 @@ public class LogicalClockDeterminismTests
                 supertypes: new[] { CardSupertype.Legendary })
             { Owner = alice, Controller = alice };
 
-            first.SetZone(ZoneType.Battlefield);
-            second.SetZone(ZoneType.Battlefield);
             // ETB order: first enters before second → first has the earlier
             // logical-clock timestamp → the LATER one (second) is kept (skip(1)
             // keeps the newest in the sort)... LegendRuleCheck sorts ascending
             // and sacrifices everything past index 0, so the EARLIEST survives.
-            zones.MoveCardTo(first, ZoneType.Battlefield, alice);
-            zones.MoveCardTo(second, ZoneType.Battlefield, alice);
+            game.Enter(alice, first);
+            game.Enter(alice, second);
 
             sba.CheckStateBasedActions(
                 new[] { alice },
@@ -212,8 +211,9 @@ public class LogicalClockDeterminismTests
     [Fact]
     public void GameEventTimestamps_AreMonotonicPerGame_SoFencesStayConsistent()
     {
+        using var game = new TestGame();
         using var _ = LogicalClockScope.Push(new LogicalClock());
-        var alice = new Player("Alice", 20);
+        var alice = game.Alice;
         // A "resolvedAt" fence captured from the clock, then a later event.
         var resolvedAt = LogicalClockScope.Current.NextTimestamp();
         var laterEvent = new StepStartedEvent(StepStateType.End, alice);
@@ -250,15 +250,14 @@ public class LogicalClockDeterminismTests
         // Pin BOTH sources of nondeterminism: the RNG (seed) and a fresh
         // logical clock installed as ambient for the whole scenario.
         var rng = new GameRandom(seed);
+        using var game = new TestGame();
         using var _ = LogicalClockScope.Push(new LogicalClock());
 
-        var eventBus = new Mock<IEventBus>().Object;
-        var zones = new ZoneService(eventBus);
-        var sba = new StateBasedActions(eventBus, zones);
-        var effects = new ContinuousEffectsService();
+        var sba = game.Services.StateBasedActions;
+        var effects = game.Services.Effects;
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // (1) Seeded shuffle — proves RNG determinism feeds zone order.
         var library = new List<string>();
@@ -267,8 +266,7 @@ public class LogicalClockDeterminismTests
 
         // (2) Layer effect — an anthem-style +1/+1 on a combatant. The
         //     computed P/T must be reproducible.
-        var attacker = new Creature("Grizzly Bears", "1G", 2, 2)
-        { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield, ActiveEffects = effects };
+        var attacker = game.Place(alice, new Creature("Grizzly Bears", "1G", 2, 2));
         effects.Register(new AnthemPump(attacker, 1, 1));
 
         // (3) Combat — attacker deals its (boosted) power to bob's life.
@@ -294,10 +292,8 @@ public class LogicalClockDeterminismTests
         var legendB = new Creature("Kozilek, the Great Distortion", "8", 12, 12,
             supertypes: new[] { CardSupertype.Legendary })
         { Owner = alice, Controller = alice };
-        legendA.SetZone(ZoneType.Battlefield);
-        legendB.SetZone(ZoneType.Battlefield);
-        zones.MoveCardTo(legendA, ZoneType.Battlefield, alice);
-        zones.MoveCardTo(legendB, ZoneType.Battlefield, alice);
+        game.Enter(alice, legendA);
+        game.Enter(alice, legendB);
         sba.CheckStateBasedActions(
             new[] { alice, bob },
             new ICard[] { legendA, legendB });
@@ -330,7 +326,7 @@ public class LogicalClockDeterminismTests
         // A no-op state-trigger; only its Controller + (logical-clock)
         // Timestamp matter for ordering.
         var source = new Creature("Trigger Source", "1", 1, 1)
-        { Owner = controller, Controller = controller, Zone = ZoneType.Battlefield };
+        { Owner = controller, Controller = controller };
         return new TriggeredAbility(
             source: source,
             controller: controller,

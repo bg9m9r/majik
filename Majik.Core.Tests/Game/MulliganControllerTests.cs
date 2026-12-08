@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Majik.Core.CardData;
+
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -8,30 +8,17 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
 
 [Collection(nameof(StaticRegistryCollection))]
-public class MulliganControllerTests : IDisposable
+public class MulliganControllerTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    public MulliganControllerTests()
-    {
-        // Static registries are shared between tests — start every test
-        // from a clean slate so prior runs can't leak shuffle state.
-        GameRandomRegistry.Clear();
-        EventBusRegistry.Clear();
-        EventBusRegistry.SetDefault(null);
-    }
-
-    public void Dispose()
-    {
-        GameRandomRegistry.Clear();
-        EventBusRegistry.Clear();
-        EventBusRegistry.SetDefault(null);
-    }
 
     [Fact]
     public async Task Keep_OnFirstAsk_Leaves7CardsInHand()
@@ -164,7 +151,7 @@ public class MulliganControllerTests : IDisposable
         // do.
         SeedLibrary(20);
         GameRandomRegistry.Set(_alice, new GameRandom(seed: 7));
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var shuffles = new List<LibraryShuffledEvent>();
         bus.Subscribe<LibraryShuffledEvent>(e => shuffles.Add(e));
         EventBusRegistry.Set(_alice, bus);
@@ -212,11 +199,10 @@ public class MulliganControllerTests : IDisposable
     {
         for (var i = 0; i < count; i++)
         {
-            var card = NamedCardFactory.Create("Mountain", _alice);
-            _alice.Zones.Library.AddCard(card);
+            _game.Place(_alice, "Mountain", ZoneType.Library);
         }
     }
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice }, _alice, 1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        new(_alice, new[] { _alice }, _alice, 1, StepStateType.PreCombatMain, _game.Services.Stack);
 }
