@@ -858,14 +858,15 @@ public class ThreeSeatAnOpponentTests
         _game.SetTurn(Bob, StepStateType.PreCombatMain, 2);
         var memnite = _game.Place(Bob, "Memnite", ZoneType.Hand);
         (await _game.CastAsync(Bob, memnite)).Should().BeTrue();
-        var pact = _game.Place(Carol, "Pact of Negation", ZoneType.Hand);
-        var bobsSpell = _game.Services.Stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
-        (await _game.CastAsync(Carol, pact, bobsSpell)).Should().BeTrue();
+        // The response makes a token if it resolves, so each counter shows.
+        var pact = _game.Place(Carol, "Pact of the Titan", ZoneType.Hand);
+        (await _game.CastAsync(Carol, pact)).Should().BeTrue();
 
         await _game.ResolveAsync();
 
         memnite.Zone.Should().Be(ZoneType.Graveyard);
         pact.Zone.Should().Be(ZoneType.Graveyard);
+        Carol.Zones.Battlefield.Count.Should().Be(0, "the Pact was countered, so it made no Giant");
     }
 
     [Fact]
