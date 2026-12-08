@@ -419,23 +419,49 @@ public class CommanderDeckRulesTests
         }
     }
 
-    /// <summary>CR 717.2, 123.2 — an Attraction card belongs to an Attraction
-    /// deck and a sticker sheet is no card: neither is one of the 100.</summary>
+    /// <summary>CR 717.2 — an Attraction card belongs to an Attraction deck:
+    /// it is none of the 100, in the engine's check and in the client's.</summary>
     [Fact]
-    public void AnAttractionOrAStickerSheetIsNoCardOfTheDeck()
+    public void AnAttractionCardIsNoCardOfTheDeck()
     {
-        var notDeckCards = OnlyCommanderHas()
-            .Where(c => c.TypeLine is "Stickers" || c.TypeLine!.EndsWith("— Attraction")).ToList();
-        notDeckCards.Select(c => c.Name).Should().Contain(["Balloon Stand", "Ancestral Hot Dog Minotaur"]);
+        var attractions = Cards.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(c => c.TypeLine!.Contains("Attraction")).ToList();
+        attractions.Should().HaveCount(22).And.Contain(c => c.Name == "Balloon Stand");
 
-        foreach (var card in notDeckCards)
+        foreach (var card in attractions)
         {
-            Check([Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)]).Should().ContainSingle(card.Name)
+            DeckListEntry[] deck = [Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)];
+            Check(deck).Should().ContainSingle(card.Name)
                 .Which.Should().BeEquivalentTo(new { Kind = DeckProblemKind.NotADeckCard, CardName = card.Name });
+            DeckCheck.Problems(deck, [], Commander, Cards)
+                .Should().Contain(p => p.Kind == DeckProblemKind.NotADeckCard && p.CardName == card.Name);
         }
 
         Check([Cmd(Kenrith), new("Balloon Stand", 1), new("Forest", 98)]).Single().Message.Should().Be(
             "Balloon Stand: an Attraction card is not part of a deck; it belongs to an Attraction deck (CR 717.2)");
+    }
+
+    /// <summary>CR 123.2 — "Sticker sheets are not cards and have no
+    /// characteristics": the pool has no row for one, though the input calls
+    /// it legal in Commander. So no deck holds one, and its name is no card
+    /// name a player may choose (CR 201.4), where an Attraction's is.</summary>
+    [Fact]
+    public void AStickerSheetIsNoCard_SoThePoolHasNone()
+    {
+        const string sheet = "Ancestral Hot Dog Minotaur";
+
+        Cards.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Should().NotContain(c => c.TypeLine == "Stickers");
+        Cards.GetByName(sheet).Should().BeNull();
+
+        DeckListEntry[] deck = [Cmd(Kenrith), new(sheet, 1), new("Forest", 98)];
+        Check(deck).Should().ContainSingle()
+            .Which.Should().BeEquivalentTo(new { Kind = DeckProblemKind.UnknownCard, CardName = sheet });
+        DeckCheck.Problems(deck, [], Commander, Cards)
+            .Should().Contain(p => p.Kind == DeckProblemKind.UnknownCard && p.CardName == sheet);
+
+        CardNameChoice.IsNameable(sheet, nonlandOnly: false).Should().BeFalse();
+        CardNameChoice.IsNameable("Balloon Stand", nonlandOnly: false).Should().BeTrue();
     }
 
     // ----- CR 903.5e, 702.139b, 903.11a: no sideboard, one companion -----

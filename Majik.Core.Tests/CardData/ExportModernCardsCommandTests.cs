@@ -156,7 +156,9 @@ public class ExportModernCardsCommandTests
 
     /// <summary>#4882 — Commander is a pool format of its own: a card whose
     /// only legality is <c>commander</c>, legal or banned, has a row, and the
-    /// row keeps that legality for the Commander deck check.</summary>
+    /// row keeps that legality for the Commander deck check. A sticker sheet
+    /// has none, whatever legality the input gives it: it is not a card
+    /// (CR 123.2).</summary>
     [Fact]
     public async Task Run_KeepsACardOnlyCommanderHas_LegalOrBanned()
     {
@@ -178,6 +180,7 @@ public class ExportModernCardsCommandTests
             "A Commander Only Card",
             "A Commander Banned Card",
         });
+        rows.Should().NotContain(r => r.TypeLine == ExportModernCardsCommand.StickerSheetTypeLine);
 
         var cards = CardSeed.ToEntities(rows).ToDictionary(c => c.Name);
         cards["A Commander Only Card"].LegalityIn(GameFormat.Commander).Should().Be(CardLegality.Legal);
@@ -230,6 +233,17 @@ public class ExportModernCardsCommandTests
             "oracle_text": "...",
             "legalities": { "commander": "not_legal", "brawl": "legal", "oathbreaker": "legal" },
             "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-sheet",
+            "oracle_id": "o-sheet",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Sticker Sheet",
+            "type_line": "Stickers",
+            "oracle_text": "{TK}{TK} — Flying",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "commander": "legal" },
+            "released_at": "2022-10-07"
           }
         ]
         """;
