@@ -45,7 +45,11 @@ public sealed class InvariantMonitor : IGameObserver
         foreach (var p in game.Players)
             foreach (var zone in InvariantContext.Zones)
                 Note(p, zone);
-        _game = new InvariantContext { Services = game.Services, Players = game.Players, StartingCards = _startingCards };
+        _game = new InvariantContext
+        {
+            Services = game.Services, Players = game.Players, StartingCards = _startingCards,
+            Commanders = game.Commanders,
+        };
         game.Services.EventBus.SubscribeAll(OnEvent);
     }
 

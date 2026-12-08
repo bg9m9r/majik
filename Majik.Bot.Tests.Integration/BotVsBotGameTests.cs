@@ -38,7 +38,7 @@ public class BotVsBotGameTests
     /// one theory row per deck, so a newly-added archetype is smoke-tested
     /// automatically with no test edit.</summary>
     public static IEnumerable<object[]> AllArchetypes =>
-        BotDeckCatalog.Archetypes.Select(a => new object[] { a });
+        BotDeckCatalog.AllArchetypes.Select(a => new object[] { a });
 
     /// <summary>
     /// Full-game smoke for EACH bot deck: a mirror match (the archetype

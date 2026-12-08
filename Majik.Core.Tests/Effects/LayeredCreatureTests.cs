@@ -4,13 +4,15 @@ using Majik.Core.Combat;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
 
 public class LayeredCreatureTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Creature_NoService_ReturnsBaseStats()
@@ -24,7 +26,7 @@ public class LayeredCreatureTests
     [Fact]
     public void Creature_WithService_ReturnsModifiedPT()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2) { ActiveEffects = svc };
         svc.Register(new PumpEffect(bear, 3, 3));
 
@@ -35,7 +37,7 @@ public class LayeredCreatureTests
     [Fact]
     public void Creature_WithGrantedFlying_CombatAbilitiesSeesIt()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2) { ActiveEffects = svc };
         svc.Register(new GrantKeywordEffect(bear, "Flying"));
 
@@ -45,7 +47,7 @@ public class LayeredCreatureTests
     [Fact]
     public void Creature_PrintedFlying_StillSeenViaLayerSystem()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var air = new Creature("Air Elemental", "3UU", 4, 4) { ActiveEffects = svc, Owner = _alice };
         air.AddAbility(new KeywordAbility("Flying", air, _alice));
 

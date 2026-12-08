@@ -1,0 +1,7 @@
+card	line	proved by	text
+Boros Charm	hash	079d00f9bc86ae7a	
+Boros Charm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
+Boros Charm	1	FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlayer_NotACreature, FactorySpellsInAGameTests.BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn, FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn	Choose one —
+Boros Charm	2	FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlaneswalker, FactorySpellsInAGameTests.BorosCharm_FirstMode_DealsFourToAPlayer_NotACreature	• Boros Charm deals 4 damage to target player or planeswalker.
+Boros Charm	3	FactorySpellsInAGameTests.BorosCharm_SecondMode_EveryPermanentAliceControlsIsIndestructible_UntilEndOfTurn	• Permanents you control gain indestructible until end of turn.
+Boros Charm	4	FactorySpellsInAGameTests.BorosCharm_ThirdMode_OnlyTheTargetCreatureGainsDoubleStrike_UntilEndOfTurn	• Target creature gains double strike until end of turn.

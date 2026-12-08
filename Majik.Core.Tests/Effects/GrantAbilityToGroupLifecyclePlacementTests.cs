@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -22,15 +23,17 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class GrantAbilityToGroupLifecyclePlacementTests
 {
+    private readonly TestGame _game = new();
+
     private static IReadOnlyList<IAbility> Granted(Permanent bearer) =>
         new IAbility[] { new ManaAbility(bearer, bearer.Controller!, ManaCost.Parse("G")) };
 
     [Fact]
     public void ASourcePlacedOnTheBattlefield_WithNoMoveEvent_GrantsAndRevokes()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
         var source = new Artifact("Source", "{2}");
         source.SetOwner(alice);
         source.SetController(alice);
@@ -46,15 +49,14 @@ public class GrantAbilityToGroupLifecyclePlacementTests
         lifecycle.IsActive.Should().BeFalse("the source is not on the battlefield yet");
 
         // Placed, not moved: no CardMovedEvent is published.
-        alice.Zones.Battlefield.AddCard(source);
-        alice.Zones.Battlefield.AddCard(bear);
-        source.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bear);
+        _game.Place(alice, source);
 
         lifecycle.IsActive.Should().BeTrue("the source's own zone change registers the grant");
         effects.Compute(bear);
         bear.Abilities.OfType<IManaAbility>().Should().HaveCount(1);
 
-        source.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
         lifecycle.IsActive.Should().BeFalse();
         bear.Abilities.OfType<IManaAbility>().Should().BeEmpty("the grant ends when the source leaves (CR 613.6e)");
     }

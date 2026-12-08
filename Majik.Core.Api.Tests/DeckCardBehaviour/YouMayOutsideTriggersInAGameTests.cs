@@ -47,7 +47,11 @@ public class YouMayOutsideTriggersInAGameTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task RiskFactor_TheTargetOpponentChoosesWhetherToTakeFour_IfNot_TheCasterDrawsThree(bool yes)
+    public Task RiskFactor_TheTargetOpponentChoosesWhetherToTakeFour_IfNot_TheCasterDrawsThree(bool yes) =>
+        // Refused while jump-start is never offered (#4859); runs as written once it is.
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Risk Factor", () => RiskFactor_TheTargetOpponentChooses_WhenCast(yes));
+
+    private async Task RiskFactor_TheTargetOpponentChooses_WhenCast(bool yes)
     {
         var t = LiveTable.Create(new Seat(Hand: ["Risk Factor"], Battlefield: ["Mountain", "Mountain", "Mountain"]), new Seat());
         var risk = t.In(t.Alice, ZoneType.Hand, "Risk Factor");

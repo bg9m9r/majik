@@ -1,0 +1,6 @@
+card	line	proved by	text
+Urza's Saga	hash	811b1fb4a0741749	
+Urza's Saga	0	-	(no mana cost) Enchantment Land — Urza's Saga
+Urza's Saga	1	-	I — This Saga gains "{T}: Add {C}."
+Urza's Saga	2	-	II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
+Urza's Saga	3	-	III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.

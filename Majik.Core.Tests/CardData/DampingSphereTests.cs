@@ -10,6 +10,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -37,8 +38,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DampingSphereTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---------------------------------------------------------------------
     // Identity + dispatch
@@ -47,7 +49,7 @@ public class DampingSphereTests
     [Fact]
     public void Create_HasArtifactShape_TwoGenericCost()
     {
-        var sphere = DampingSphereFactory.Create(_alice);
+        var sphere = (Artifact)_game.Game.CreateCard(_alice, "Damping Sphere");
 
         sphere.Name.Should().Be("Damping Sphere");
         sphere.HasType(CardType.Artifact).Should().BeTrue();
@@ -79,19 +81,17 @@ public class DampingSphereTests
     public void TronTower_WithDampingSphereOut_TapsForC_NotTwo()
     {
         // Assemble Tron on Alice.
-        var mine = UrzasMineFactory.Create(_alice);
-        var tower = UrzasTowerFactory.Create(_alice);
-        var plant = UrzasPowerPlantFactory.Create(_alice);
+        var mine = (Land)_game.Game.CreateCard(_alice, "Urza's Mine");
+        var tower = (Land)_game.Game.CreateCard(_alice, "Urza's Tower");
+        var plant = (Land)_game.Game.CreateCard(_alice, "Urza's Power Plant");
         foreach (var land in new Permanent[] { mine, tower, plant })
         {
-            _alice.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, land);
         }
 
         // Bob plops a Damping Sphere — symmetric, caps Alice's lands too.
-        var sphere = DampingSphereFactory.Create(_bob);
-        _bob.Zones.Battlefield.AddCard(sphere);
-        sphere.SetZone(ZoneType.Battlefield);
+        var sphere = (Artifact)_game.Game.CreateCard(_bob, "Damping Sphere");
+        _game.Place(_bob, sphere);
 
         // Sanity baseline: WITHOUT the all-players list, Tron tower still
         // produces {C}{C}{C} via the printed Func<ManaCost> ability.
@@ -129,12 +129,10 @@ public class DampingSphereTests
         mountain.SetController(_alice);
         mountain.AddAbility(new ManaAbility(
             mountain, _alice, Majik.Core.ValueObjects.ManaCost.Parse("R")));
-        _alice.Zones.Battlefield.AddCard(mountain);
-        mountain.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mountain);
 
-        var sphere = DampingSphereFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(sphere);
-        sphere.SetZone(ZoneType.Battlefield);
+        var sphere = (Artifact)_game.Game.CreateCard(_alice, "Damping Sphere");
+        _game.Place(_alice, sphere);
 
         var abilities = EffectiveManaAbilities.For(
             mountain,
@@ -152,13 +150,12 @@ public class DampingSphereTests
     {
         // Regression — when Damping Sphere is NOT in play (anywhere), the
         // cap path is inert even when allPlayers is supplied.
-        var mine = UrzasMineFactory.Create(_alice);
-        var tower = UrzasTowerFactory.Create(_alice);
-        var plant = UrzasPowerPlantFactory.Create(_alice);
+        var mine = (Land)_game.Game.CreateCard(_alice, "Urza's Mine");
+        var tower = (Land)_game.Game.CreateCard(_alice, "Urza's Tower");
+        var plant = (Land)_game.Game.CreateCard(_alice, "Urza's Power Plant");
         foreach (var land in new Permanent[] { mine, tower, plant })
         {
-            _alice.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, land);
         }
 
         var abilities = EffectiveManaAbilities.For(
@@ -179,9 +176,8 @@ public class DampingSphereTests
     public void SpellCost_ScalesWithCasterSpellsThisTurn()
     {
         var turnState = new TurnState();
-        var sphere = DampingSphereFactory.Create(_alice, turnState);
-        _alice.Zones.Battlefield.AddCard(sphere);
-        sphere.SetZone(ZoneType.Battlefield);
+        var sphere = (Artifact)_game.Game.CreateCard(_alice, "Damping Sphere");
+        _game.Place(_alice, sphere);
 
         // A simple 1-mana spell to gauge the cost progression.
         var lightningBolt = new Instant("Lightning Bolt", "{R}");
@@ -215,9 +211,8 @@ public class DampingSphereTests
     public void SpellCost_IsPerPlayer_OneCastersTallyDoesntAffectOther()
     {
         var turnState = new TurnState();
-        var sphere = DampingSphereFactory.Create(_alice, turnState);
-        _alice.Zones.Battlefield.AddCard(sphere);
-        sphere.SetZone(ZoneType.Battlefield);
+        var sphere = (Artifact)_game.Game.CreateCard(_alice, "Damping Sphere");
+        _game.Place(_alice, sphere);
 
         var aliceSpell = new Instant("Alice Spell", "{1}{U}");
         aliceSpell.SetOwner(_alice);
@@ -254,9 +249,8 @@ public class DampingSphereTests
             turnState.RecordSpellCast(_alice, new HashSet<Majik.Core.ValueObjects.ManaColor>());
         }
 
-        var sphere = DampingSphereFactory.Create(_alice, turnState);
-        _alice.Zones.Hand.AddCard(sphere); // off-battlefield
-        sphere.SetZone(ZoneType.Hand);
+        var sphere = (Artifact)_game.Game.CreateCard(_alice, "Damping Sphere");
+        _game.Place(_alice, sphere, ZoneType.Hand);
 
         var spell = new Instant("Lightning Bolt", "{R}");
         spell.SetOwner(_alice);

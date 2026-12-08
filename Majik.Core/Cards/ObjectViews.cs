@@ -73,13 +73,15 @@ public sealed class ObjectSnapshot : IObjectView
     ChoiceSlots IObjectView.Choices => _choices;
 
     /// <summary>The same record for a simulated copy of the game, its cards
-    /// those of the copy.</summary>
+    /// those of the copy. It is of the copy of the object this one is of: for a
+    /// face-down permanent that left the battlefield, the face-down object
+    /// (CR 708.9: a 2/2 with no name), not the card it represented.</summary>
     internal ObjectSnapshot CopyFor(
-        IReadOnlyDictionary<Guid, ICard> cards, IReadOnlyDictionary<Players.Player, Players.Player> players)
+        Func<Card, Card> copyOf, IReadOnlyDictionary<Players.Player, Players.Player> players)
     {
-        var card = (Card)cards[Ref.CardId];
+        var card = copyOf(_card);
         var status = Status.CopyFor(card as Permanent);
-        status.RelinkFrom(Status, cards);
+        status.RelinkFrom(Status, copyOf);
         var choices = _choices.Copy();
         if (choices.Player is { } chosen && players.TryGetValue(chosen, out var cloned)) choices.Player = cloned;
         return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy(), choices);

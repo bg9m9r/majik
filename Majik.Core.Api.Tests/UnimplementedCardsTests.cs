@@ -31,9 +31,10 @@ public class UnimplementedCardsTests
         "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
         "Faithless Looting",    // PartialTemplateBinds (c): a built-in deck card, bound in part
         "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
-        "Utopia Sprawl",        // an Aura (#4191)
+        "Utopia Sprawl",        // an Aura not proved (#4895, #4206)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
         "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
+        "Ragavan, Nimble Pilferer", // UnimplementedCards.CastWayKeywords (#4163, #4825): dash is never offered
     ];
 
     private const string ShellLand = "Arena";
@@ -43,14 +44,13 @@ public class UnimplementedCardsTests
     /// cast, the shell land is not offered as a land play, while Lightning
     /// Bolt and a Mountain with the same mana are; a remote cast and a remote
     /// land play of a refused card are rejected with the reason; the snapshot
-    /// marks each refused card not playable with its reason, and Ragavan
-    /// (dash is never offered) playable with the information.
+    /// marks each refused card not playable with its reason.
     /// </summary>
     [Fact]
     public async Task InAGame_ARefusedCardIsNotOffered_ARemoteCastOrLandPlayIsRejected_AndTheSnapshotSaysWhy()
     {
         ICard Wastes() => new Land("Wastes");
-        var inHand = Refused.Concat(new[] { ShellLand, "Lightning Bolt", "Mountain", "Ragavan, Nimble Pilferer" }).ToArray();
+        var inHand = Refused.Concat(new[] { ShellLand, "Lightning Bolt", "Mountain" }).ToArray();
         var aliceDeck = Enumerable.Range(0, 20).Select(_ => Wastes())
             .Concat(inHand.Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)!))).ToList();
         var f = GameFacade.Create("Alice", "Bob", aliceDeck,
@@ -165,13 +165,140 @@ public class UnimplementedCardsTests
             var dto = hand.First(c => c.Name == name);
             dto.IsPlayable.Should().BeFalse(name);
             dto.NotPlayableReason.Should().Contain(name).And.Contain("not implemented", name);
-            dto.PlayNote.Should().BeNull(name);
+            dto.NotPlayableSummary.Should().Be(PlainWords[name], "the snapshot says what {0} is missing in plain words", name);
         }
-        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(c => c.IsPlayable && c.NotPlayableReason == null && c.PlayNote == null);
-        var ragavan = hand.First(c => c.Name == "Ragavan, Nimble Pilferer");
-        ragavan.IsPlayable.Should().BeTrue("only dash is missing; the card casts for its mana cost");
-        ragavan.NotPlayableReason.Should().BeNull("a playable card is not refused");
-        ragavan.PlayNote.Should().Contain("Dash is not implemented (#4163)");
+        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(
+            c => c.IsPlayable && c.NotPlayableReason == null && c.NotPlayableSummary == null);
+    }
+
+    /// <summary>majik.client#52 — what each refused card of <see cref="Refused"/>
+    /// is missing, as a player reads it: one for each source of refusal.</summary>
+    private static readonly Dictionary<string, string> PlainWords = new(StringComparer.Ordinal)
+    {
+        ["Accumulate Wisdom"] = "Part of its text is not supported yet.",
+        ["Night's Whisper"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.ImplementedCards["Night's Whisper"].DroppedText.Trim() + "\"",
+        ["Faithless Looting"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.BuiltInDeckCards["Faithless Looting"].DroppedText.Trim() + "\"",
+        ["Territorial Kavu"] = "Part of its text is not supported yet: \"Exile up to one target card from a graveyard.\"",
+        ["Utopia Sprawl"] = "This Aura is not supported yet.",
+        ["Abzan Kin-Guard"] = "Its rules text is not supported yet.",
+        ["Old Thrush"] = "This card is new and not supported yet.",
+        ["Ragavan, Nimble Pilferer"] = "Dash is not supported yet.",
+        [ShellLand] = "Its rules text is not supported yet.",
+    };
+
+    /// <summary>
+    /// majik.client#52 — every card of a built-in deck that a game refuses is
+    /// reported with a summary a player can read: a sentence that names
+    /// neither the card (the client shows it beside the card) nor an item
+    /// number, while the full reason still does. A name with no card data is
+    /// reported too.
+    /// </summary>
+    [Fact]
+    public void EveryRefusedBuiltInDeckCard_HasASummaryInPlainWords()
+    {
+        var names = BotDeckCatalog.AllArchetypes
+            .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
+            .Distinct(StringComparer.Ordinal).ToList();
+
+        var refused = CardPlayability.RefusedIn(names.Append("No Such Card"), Repo);
+
+        refused.Should().NotBeEmpty();
+        // RefusedIn answers once for each name asked for, NotPlayableIn once for
+        // each card: a card two lists name differently (#4886 refuses many more
+        // cards, one of them under two names) is one reason in both.
+        refused.Select(r => r.Reason).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Should().Equal(
+            CardPlayability.NotPlayableIn(names.Append("No Such Card"), Repo).Select(r => r.Reason).Order(StringComparer.Ordinal),
+            "both lists come from the one check");
+        foreach (var r in refused)
+        {
+            r.Summary.Should().NotBeNullOrWhiteSpace(r.Name);
+            r.Summary.Should().NotContain("#", "{0}'s summary is for a player; the item is in the reason", r.Name);
+            r.Summary.Should().NotContain(r.Name, "the client shows the summary beside the card");
+            r.Summary.Should().NotContain("engine").And.NotContain("template").And.NotContain("factory");
+            r.Summary.Should().NotContain("~", "the lists' stand-in for the card's name is not shown to a player");
+            char.IsUpper(r.Summary[0]).Should().BeTrue(r.Summary);
+        }
+        refused.Single(r => r.Name == "Galvanic Blast").Summary.Should().Be(
+            "Part of its text is not supported yet: \"This spell deals 4 damage instead if you control three or more artifacts.\"");
+        refused.Single(r => r.Name == "No Such Card").Summary.Should().Be("This card is not in the card data.");
+        refused.Single(r => r.Name == "Ragavan, Nimble Pilferer").Summary.Should().Be("Dash is not supported yet.");
+    }
+
+    /// <summary>
+    /// majik.client#52 — a deck a player types or imports (client#185) names
+    /// a card as its list does: a two-faced card by its front face or by
+    /// "Front // Back", a reprint by its own name. <see cref="CardPlayability.RefusedIn"/>
+    /// answers under the name asked for, once for each, so the caller finds
+    /// every refused line of its list; a name the card data resolves to a
+    /// playable card is not reported. <see cref="CardPlayability.NotPlayableIn"/>
+    /// keeps reporting the card once, by its own name.
+    /// </summary>
+    [Fact]
+    public void RefusedIn_AnswersUnderTheNameAskedFor()
+    {
+        const string front = "Glasswing Grace";
+        const string both = "Glasswing Grace // Age-Graced Chapel";
+        const string reprint = "Assaultron Invader"; // CardNameAliases: Walking Ballista
+        Repo.GetByName(front).Should().BeSameAs(Repo.GetByName(both), "both names are the one card");
+        Repo.GetByName(reprint)!.Name.Should().Be("Walking Ballista");
+        string[] names = [front, "Lightning Bolt", both, reprint, "Ragavan, Nimble Pilferer", front];
+
+        var refused = CardPlayability.RefusedIn(names, Repo);
+
+        refused.Select(r => (r.Name, r.Summary)).Should().Equal(
+            (front, "This Aura is not supported yet."),
+            (both, "This Aura is not supported yet."),
+            ("Ragavan, Nimble Pilferer", "Dash is not supported yet."));
+        var cardName = DeckCardShellBuilder.Build(Repo.GetByName(front)!).Name;
+        CardPlayability.NotPlayableIn(names, Repo).Select(r => r.Name).Should().Equal(
+            new[] { cardName, "Ragavan, Nimble Pilferer" }.Order(StringComparer.Ordinal),
+            "the report for a log names each refused card once, by its own name");
+    }
+
+    /// <summary>
+    /// majik.client#52 — a player's own deck may hold any card (client#185),
+    /// so the summary is readable for every listed card, not only those of
+    /// the built-in decks: each name of every refusal list gets a sentence
+    /// with no item number, no engine term and no "~" (the lists' stand-in
+    /// for the card's name), and the card's name opens a sentence capitalised.
+    /// </summary>
+    [Fact]
+    public void EveryListedCard_HasASummaryInPlainWords()
+    {
+        var listed = PartialTemplateBinds.UnimplementedNames
+            .Concat(PartialTemplateBinds.ImplementedCards.Keys)
+            .Concat(PartialTemplateBinds.BuiltInDeckCards.Keys)
+            .Concat(UnchargedAdditionalCosts.Cards.Keys)
+            .Concat(UnimplementedCards.Lines.Keys)
+            .Concat(UnimplementedCards.CastWays.Keys)
+            .Concat(UnsupportedSpells.Names)
+            // Every card of the pool too: a keyword's refusal (#4847) lists no card by name.
+            .Concat(Repo.Search(q: null, implementedOnly: false, limit: int.MaxValue).Select(c => c.Name))
+            .Distinct(StringComparer.Ordinal).ToList();
+
+        var refusals = listed.Select(n => (Name: n, Refusal: CardImplementation.RefusalOf(n)))
+            .Where(r => r.Refusal is not null).ToList();
+
+        refusals.Count.Should().BeGreaterThan(UnsupportedSpells.Names.Count, "the lists refuse cards");
+        var unreadable = refusals.Where(r => r.Refusal!.Summary is var s
+            && (string.IsNullOrWhiteSpace(s) || !char.IsUpper(s[0]) || s.Contains('#') || s.Contains('~')
+                || s.Contains("engine", StringComparison.OrdinalIgnoreCase)
+                || s.Contains("template", StringComparison.OrdinalIgnoreCase)
+                || s.Contains("factory", StringComparison.OrdinalIgnoreCase)
+                || s.Contains(". this spell", StringComparison.Ordinal)
+                || s.Contains("\"this spell", StringComparison.Ordinal)))
+            .Select(r => $"{r.Name}: {r.Refusal!.Summary}").ToList();
+        unreadable.Should().BeEmpty("a summary is for a player");
+
+        foreach (var (name, refusal) in refusals)
+        {
+            CardImplementation.IsPlayable(name, out var reason).Should().BeFalse(name);
+            reason.Should().Be(refusal!.Reason, "the reason and the summary of {0} come from the one check", name);
+        }
+        CardImplementation.RefusalOf("Heated Debate")!.Summary.Should().Be(
+            "Part of its text is not supported yet: \"This spell can't be countered. This spell … or planeswalker.\"");
+        CardImplementation.RefusalOf("Galvanic Blast")!.Summary.Should().Be(
+            "Part of its text is not supported yet: \"This spell deals 4 damage instead if you control three or more artifacts.\"");
     }
 
     /// <summary>
@@ -199,8 +326,10 @@ public class UnimplementedCardsTests
     /// <summary>
     /// Every distinct card of every built-in deck (main deck and sideboard),
     /// built as a game builds it, is playable or is named here, exactly, with
-    /// the item that makes it playable. Shrink-only: a card leaves when its
-    /// item is fixed; a new entry needs the owner.
+    /// the item that makes it playable, or is refused for a way to cast that
+    /// is never offered (<see cref="UnimplementedCards.TryGetCastWay"/>, which
+    /// names its item; owner decision, 2026-12-07, #4825). Shrink-only: a card
+    /// leaves when its item is fixed; a new entry needs the owner.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, int> DeckCardsNotImplemented = new Dictionary<string, int>(StringComparer.Ordinal)
     {
@@ -214,7 +343,7 @@ public class UnimplementedCardsTests
         // UnimplementedCards.Lines.
         ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
         // Auras are not attached when cast.
-        ["Utopia Sprawl"] = 4191,
+        ["Utopia Sprawl"] = 4895,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
         ["Consult the Star Charts"] = 3617, ["Desperate Ritual"] = 3617,
         ["Irencrag Feat"] = 3617, ["Past in Flames"] = 3617, ["Reckless Impulse"] = 3617,
@@ -224,11 +353,28 @@ public class UnimplementedCardsTests
     [Fact]
     public void EveryBuiltInDeckCard_IsPlayable_OrListedWithItsItem()
     {
-        var names = BotDeckCatalog.Archetypes
+        var names = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .Distinct(StringComparer.Ordinal).ToList();
         var notPlayable = CardPlayability.NotPlayableIn(names, Repo);
-        var byName = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+        // #4886 — a card refused only because a printed line is not proved in a
+        // real game is listed by its done record, with the open lines as data:
+        // it needs no entry here.
+        var all = notPlayable.Where(r => r.Reason != CardImplementation.NotProved(r.Name)?.Reason)
+            .ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+        // A card an earlier rule refuses (Desperate Ritual: no rules for the
+        // spell, and it prints splice) keeps that rule's reason and its entry
+        // above; the others are refused for the way to cast, with its item.
+        bool ForAWayToCast(string name) => UnimplementedCards.TryGetCastWay(name, out _)
+            && all[name].Contains("never offered", StringComparison.Ordinal);
+        foreach (var name in all.Keys.Where(ForAWayToCast))
+        {
+            UnimplementedCards.TryGetCastWay(name, out var way);
+            all[name].Should().Contain($"#{way.Issue}", $"{name}'s reason names its item");
+        }
+        DeckCardsNotImplemented.Keys.Where(n => all.ContainsKey(n) && ForAWayToCast(n)).Should().BeEmpty("a card is listed once");
+        var byName = all.Where(r => !ForAWayToCast(r.Key))
+            .ToDictionary(r => r.Key, r => r.Value, StringComparer.Ordinal);
 
         string.Join("\n", byName.Keys.Except(DeckCardsNotImplemented.Keys).Select(n => $"{n}: {byName[n]}")).Should().BeEmpty(
             "a built-in deck card that is not playable is listed with the item that fixes it (owner decision for a new entry)");
@@ -243,15 +389,15 @@ public class UnimplementedCardsTests
 
     /// <summary>
     /// The deck coverage table's defects on built-in deck cards are each
-    /// accounted for: the card is refused, only a way to cast is missing
-    /// (<see cref="UnimplementedCards.CastWays"/>), or the check cannot see
-    /// the effect (listed here, for follow-up; shrink-only).
+    /// accounted for: the card is refused, or the check cannot see the
+    /// effect (listed here, for follow-up; shrink-only).
     /// </summary>
     private static readonly string[] CoverageCannotSeeTheEffect =
     [
         "Artist's Talent",       // class levels: the probe does not read a level (#3689)
         "Dauthi Voidwalker",     // plays an exiled card with a void counter: none in the position (real game: ObjectChoicesAndExileLinksTests)
         "Dalkovan Encampment",   // a delayed "whenever you attack this turn" trigger: no attack in the position
+        "Disrupting Shoal",      // counters only a spell whose mana value is X: the probe announces 2 whatever it aims at (real game: CastOptionsInAGameTests)
         "Force of Despair",      // destroys creatures that entered this turn: none did in the position
         "Isochron Scepter",      // copies the imprinted card: nothing imprinted in the position
         "Mishra's Bauble",       // the draw is at the next upkeep, after the one-turn position
@@ -262,7 +408,7 @@ public class UnimplementedCardsTests
     ];
 
     [Fact]
-    public void EveryDeckCoverageDefect_IsRefused_OrACastWay_OrCannotBeSeenByTheProbe()
+    public void EveryDeckCoverageDefect_IsRefused_OrCannotBeSeenByTheProbe()
     {
         var tsv = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "DeckCoverage", "deck-coverage.tsv");
         var defects = File.ReadAllLines(tsv).Skip(1).Select(l => l.Split('\t'))
@@ -271,11 +417,10 @@ public class UnimplementedCardsTests
         var unaccounted = defects.Where(n =>
                 CardImplementation.IsPlayable(n, out _)
                 && !DeckCardsNotImplemented.ContainsKey(n)
-                && !UnimplementedCards.CastWays.ContainsKey(n)
                 && !CoverageCannotSeeTheEffect.Contains(n))
             .ToList();
         string.Join(", ", unaccounted).Should().BeEmpty(
-            "a deck card the coverage table finds defective is refused (UnimplementedCards.Lines), has only a way to cast missing (UnimplementedCards.CastWays), or is a probe limitation listed here");
+            "a deck card the coverage table finds defective is refused (UnimplementedCards.Lines, or a way to cast that is never offered), or is a probe limitation listed here");
         string.Join(", ", CoverageCannotSeeTheEffect.Where(n => !defects.Contains(n))).Should().BeEmpty(
             "a card the coverage table no longer finds defective leaves the list (shrink-only)");
     }
@@ -287,8 +432,7 @@ public class UnimplementedCardsTests
         Repo.IsImplemented("Faithless Looting").Should().BeFalse("bound in part (PartialTemplateBinds)");
         Repo.IsImplemented("World Breaker").Should().BeFalse("a printed line is not run (#4021)");
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
-        Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");
-        CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");
+        Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeFalse("dash is never offered (#4163; owner decision, 2026-12-07, #4825)");
     }
 
     /// <summary>#4633 — an implemented card whose new Oracle text the factory

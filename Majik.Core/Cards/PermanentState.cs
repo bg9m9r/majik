@@ -113,14 +113,9 @@ public sealed class PermanentState
 
     /// <summary>Point this copy's links at the copied cards for what
     /// <paramref name="source"/> was linked to.</summary>
-    internal void RelinkFrom(PermanentState source, IReadOnlyDictionary<Guid, ICard> cards)
+    internal void RelinkFrom(PermanentState source, Func<Card, Card> copyOf)
     {
-        AttachedTo = source.AttachedTo is { } host && cards.TryGetValue(host.InstanceId, out var copied)
-            ? (Permanent)copied
-            : null;
-        foreach (var attached in source.AttachmentList)
-        {
-            if (cards.TryGetValue(attached.InstanceId, out var card)) AttachmentList.Add((Permanent)card);
-        }
+        AttachedTo = source.AttachedTo is { } host ? (Permanent)copyOf(host) : null;
+        foreach (var attached in source.AttachmentList) AttachmentList.Add((Permanent)copyOf(attached));
     }
 }

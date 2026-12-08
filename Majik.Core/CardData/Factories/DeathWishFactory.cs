@@ -61,12 +61,16 @@ public static class DeathWishFactory
         return card;
     }
 
+    /// <summary>The live definition: the Wish exiles itself as it resolves (CR 608.2m).</summary>
+    public static SpellDefinition Definition(SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Card);
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Death Wish. No target
     /// requests — the wish-tutor resolves via the caster's wishboard
     /// pile (CR 408) and the life-loss targets the caster unconditionally.
     /// </summary>
-    public static SpellDefinition BuildDefinition(Player caster)
+    public static SpellDefinition BuildDefinition(Player caster, Majik.Core.Cards.ICard? card = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
 
@@ -92,6 +96,7 @@ public static class DeathWishFactory
                     if (loss <= 0) return;
                     Fx.LoseLife(caster, loss);
                 }),
+                WishTutorEffect.ExileThisSpell(card),
             });
     }
 }

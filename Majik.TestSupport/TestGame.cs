@@ -15,10 +15,14 @@ using Majik.TestSupport.Blocking;
 namespace Majik.TestSupport;
 
 /// <summary>One seat of a <see cref="TestGame"/>.</summary>
-/// <param name="Life">The starting life total.</param>
+/// <param name="Life">The starting life total; null is the format's (20, or 40 in Commander).</param>
 /// <param name="Deck">Card names, built into the library in this order (first = top).</param>
 /// <param name="Sideboard">Card names, built into the sideboard.</param>
-public sealed record TestSeat(int Life = 20, string[]? Deck = null, string[]? Sideboard = null);
+/// <param name="Commanders">Card names, in addition to <paramref name="Deck"/>:
+/// the seat's commanders (CR 903.3), which start in the command zone. A
+/// Commander game needs one or two per seat.</param>
+public sealed record TestSeat(
+    int? Life = null, string[]? Deck = null, string[]? Sideboard = null, string[]? Commanders = null);
 
 /// <summary>
 /// A real game for a test: built by <see cref="GameBuilder"/> with the embedded
@@ -36,6 +40,7 @@ public sealed class TestGame : IDisposable
 {
     private readonly Dictionary<Player, IPlayerAgent> _agents = new();
     private readonly Dictionary<Player, ScriptedAgent> _scripts = new();
+    private readonly Dictionary<Player, IReadOnlyList<Card>> _commanders = new();
     private readonly GameDriver _driver;
     private readonly IDisposable _scope;
 
@@ -46,8 +51,14 @@ public sealed class TestGame : IDisposable
     /// <param name="format">The format the game is played in.</param>
     /// <param name="dave">A fourth seat, only after a third.</param>
     /// <param name="erin">A fifth seat, only after a fourth.</param>
+    /// <param name="seatingSeed">Seats the players at random for this seed
+    /// (CR 806.3); null seats them in the order above.</param>
+    /// <param name="playersGame">True for a game as a player gets it: a card
+    /// that is not proved in a real game is refused (#4884). False, the
+    /// harness's own: such a card is cast, so that it can be developed and proved.</param>
     public TestGame(TestSeat? alice = null, TestSeat? bob = null, TestSeat? carol = null, int seed = 1,
-        GameFormat format = GameFormat.Modern, TestSeat? dave = null, TestSeat? erin = null)
+        GameFormat format = GameFormat.Modern, TestSeat? dave = null, TestSeat? erin = null, int? seatingSeed = null,
+        bool playersGame = false)
     {
         if ((dave is not null && carol is null) || (erin is not null && dave is null))
             throw new ArgumentException("Seats are filled in order: carol, then dave, then erin.");
@@ -55,18 +66,40 @@ public sealed class TestGame : IDisposable
         if (carol is not null) seats.Add(Seat("Carol", carol));
         if (dave is not null) seats.Add(Seat("Dave", dave));
         if (erin is not null) seats.Add(Seat("Erin", erin));
-        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions { Format = format }));
+        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions
+        {
+            Format = format,
+            // #4884 — the harness is where cards are developed and proved:
+            // a card with a definition may be cast before its record is complete.
+            UnprovedCardsArePlayable = !playersGame,
+        })
+        {
+            SeatingSeed = seatingSeed,
+        });
         foreach (var player in Game.Players)
         {
             _agents[player] = _scripts[player] = new ScriptedAgent { PlainAnswers = true };
+            // CR 903.6 — a seat's commanders are what starts in its command zone.
+            _commanders[player] = player.Zones.Command.GetCards().Cast<Card>().ToList();
         }
 
         _driver = Game.Drive(_agents, new GameRandom(seed));
         _scope = _driver.Open();
     }
 
-    private static SeatSetup Seat(string name, TestSeat? seat) =>
-        new(name, Shells(seat?.Deck), seat?.Sideboard is { } side ? Shells(side) : null, seat?.Life ?? 20);
+    private static SeatSetup Seat(string name, TestSeat? seat)
+    {
+        // CR 903.5a — the commanders are cards of the deck: built first, then the rest.
+        var commanders = Shells(seat?.Commanders);
+        return new(name, [.. commanders, .. Shells(seat?.Deck)], seat?.Sideboard is { } side ? Shells(side) : null, seat?.Life)
+        {
+            Commanders = commanders,
+        };
+    }
+
+    /// <summary>CR 903.3 — <paramref name="player"/>'s commanders, in the
+    /// order the seat named them, wherever they are now.</summary>
+    public IReadOnlyList<Card> CommandersOf(Player player) => _commanders[player];
 
     private static ICard[] Shells(string[]? names) => (names ?? []).Select(name => DeckCardShellBuilder.Build(
         EmbeddedCardRepository.Shared.GetByName(name)
@@ -79,13 +112,15 @@ public sealed class TestGame : IDisposable
     /// <summary>The game's services, for a test whose subject is a service.</summary>
     public GameServices Services => Game.Services;
 
+    /// <summary>The players in seat order, which turn order follows.</summary>
     public IReadOnlyList<Player> Players => Game.Players;
-    public Player Alice => Game.Players[0];
-    public Player Bob => Game.Players[1];
+    public Player Alice => Game.PlayersAsSetUp[0];
+    public Player Bob => Game.PlayersAsSetUp[1];
     public Player Carol => Game.Players.Count > 2
-        ? Game.Players[2]
+        ? Game.PlayersAsSetUp[2]
         : throw new InvalidOperationException("Carol has no seat: new TestGame(carol: new()).");
-    // A fourth and fifth seat are Players[3] and Players[4].
+    // A fourth and fifth seat are Players[3] and Players[4] (Game.PlayersAsSetUp
+    // when the seating is drawn at random).
 
     // ── Arrange ─────────────────────────────────────────────────────────
 
@@ -126,6 +161,28 @@ public sealed class TestGame : IDisposable
 
     /// <summary><see cref="Enter{T}"/> for a real card by name.</summary>
     public Card Enter(Player player, string name) => Enter(player, (Card)Game.CreateCard(player, name));
+
+    /// <summary>
+    /// <see cref="Enter{T}"/> on the awaited move an effect makes
+    /// (<see cref="Majik.Core.Services.ZoneService.MoveCardAsync"/>): a
+    /// replacement that asks a player (CR 614.12: "as this enters, choose a card
+    /// name", "you may pay 2 life or it enters tapped") asks
+    /// <paramref name="player"/> through their agent. <see cref="Enter{T}"/>
+    /// cannot ask, so such a choice is skipped there (#4142, #4710).
+    /// </summary>
+    public async Task<T> EnterAsync<T>(Player player, T card)
+        where T : ICard
+    {
+        Place(player, card, ZoneType.Hand);
+        using var scope = Game.EnterScope();
+        var ctx = new ResolutionContext(player, null, _driver.ContextFor(player), Array.Empty<IReadOnlyList<object>>());
+        await Services.Zones.MoveCardAsync(card, ZoneType.Hand, ZoneType.Battlefield, ctx, player);
+        return card;
+    }
+
+    /// <summary><see cref="EnterAsync{T}"/> for a real card by name.</summary>
+    public async Task<Card> EnterAsync(Player player, string name) =>
+        await EnterAsync(player, (Card)Game.CreateCard(player, name));
 
     /// <summary>A spell already on the stack: <paramref name="card"/> in
     /// <paramref name="controller"/>'s stack zone and a spell for it with
@@ -237,6 +294,23 @@ public sealed class TestGame : IDisposable
     {
         using var scope = Game.EnterScope();
         await _driver.RunTurnAsync(activePlayer, turn);
+    }
+
+    /// <summary>
+    /// The game from its start (CR 103): libraries are shuffled, each player
+    /// takes their opening hand and mulligans in turn order from
+    /// <paramref name="startingPlayer"/> (Alice by default), opening-hand
+    /// actions follow, then <paramref name="turns"/> turns are played. Give
+    /// every seat a deck, and queue mulligan answers
+    /// (<c>Script(p).QueueMulligan</c>) for a seat that should not keep.
+    /// </summary>
+    public async Task<GameDriver.GameResult> PlayFromStartAsync(Player? startingPlayer = null, int turns = 1)
+    {
+        var first = startingPlayer ?? Alice;
+        var index = Players.ToList().FindIndex(p => ReferenceEquals(p, first));
+        if (index < 0) throw new ArgumentException($"{first.Name} is not seated in this game.", nameof(startingPlayer));
+        using var scope = Game.EnterScope();
+        return await _driver.RunGameAsync(maxTurns: turns, startingPlayerIndex: index);
     }
 
     /// <summary>Check state-based actions (CR 704) until none applies. True when any did.</summary>

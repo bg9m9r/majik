@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,8 +31,9 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "B")]
 public class EatenAliveTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity (single assert — exact mana cost for the non-vanilla body)
@@ -40,7 +42,7 @@ public class EatenAliveTests
     [Fact]
     public void Identity_NameTypeManaCost()
     {
-        var card = EatenAliveFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Eaten Alive");
 
         card.Name.Should().Be("Eaten Alive");
         card.ManaCost.Should().Be("{B}");
@@ -94,8 +96,7 @@ public class EatenAliveTests
         var liliana = new Planeswalker("Liliana of the Veil", "{1}{B}{B}", 3);
         liliana.SetOwner(_bob);
         liliana.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(liliana);
-        liliana.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, liliana);
 
         Resolve(liliana);
 
@@ -111,8 +112,7 @@ public class EatenAliveTests
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 1, 1);
         goyf.SetOwner(_bob);
         goyf.SetController(_bob);
-        _bob.Zones.Graveyard.AddCard(goyf);
-        goyf.SetZone(ZoneType.Graveyard);
+        _game.Place(_bob, goyf, ZoneType.Graveyard);
 
         Resolve(goyf);
 
@@ -140,13 +140,12 @@ public class EatenAliveTests
         }
     }
 
-    private static Creature NewControlledCreature(Player owner, string name, string cost)
+    private Creature NewControlledCreature(Player owner, string name, string cost)
     {
         var c = new Creature(name, cost, 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 }

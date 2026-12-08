@@ -106,14 +106,6 @@ public static class SorcerousSpyglassFactory
         return spyglass;
     }
 
-    internal static Artifact Create(Player owner, Majik.Core.Game.GameContext? game, IEventBus? eventBus)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-        Func<Player, string> selector = chooser =>
-            CardNameChoice.ChooseSync(game, chooser, CardNameChoice.AnyCardNameLabel);
-        return Create(owner, nameSelector: selector, eventBus: eventBus);
-    }
-
     /// <summary>
     /// Construct a Sorcerous Spyglass whose printed static is fully wired
     /// against <paramref name="eventBus"/> and resolves the chosen name via

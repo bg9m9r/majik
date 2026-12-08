@@ -9,6 +9,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,6 +37,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FarseekTests
 {
+    private readonly TestGame _game = new();
+
     private static ChosenSpellParams EmptyChoices() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
@@ -67,8 +71,8 @@ public class FarseekTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var owner = new Player("A", 20);
-        var card = FarseekFactory.Create(owner);
+        var owner = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(owner, "Farseek");
 
         card.Name.Should().Be("Farseek");
         card.ManaCost.Should().Be("{1}{G}");
@@ -80,7 +84,7 @@ public class FarseekTests
     [Fact]
     public void NamedCardFactory_Dispatches_Farseek()
     {
-        var owner = new Player("A", 20);
+        var owner = _game.Alice;
         var card = NamedCardFactory.Create("Farseek", owner);
 
         card.Should().BeOfType<Sorcery>();
@@ -91,11 +95,11 @@ public class FarseekTests
     [Fact]
     public void Resolve_BasicLandWithMatchingType_EntersBattlefieldTapped()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         var island = MakeBasicLand("Island", caster, CardSubtype.Island);
-        caster.Zones.Library.AddCard(island);
+        _game.Place(caster, island, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(FarseekFactory.BuildSpellDefinition(caster));
 
@@ -111,13 +115,13 @@ public class FarseekTests
     [Fact]
     public void Resolve_FetchesNonbasicDualCarryingAType()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         // A nonbasic "Hallowed Fountain"-style dual carrying Plains + Island.
         var dual = MakeNonbasicDual("Hallowed Fountain", caster,
             CardSubtype.Plains, CardSubtype.Island);
-        caster.Zones.Library.AddCard(dual);
+        _game.Place(caster, dual, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(FarseekFactory.BuildSpellDefinition(caster));
 
@@ -131,15 +135,15 @@ public class FarseekTests
     [Fact]
     public void Resolve_DoesNotPickForest()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         // Forest is the fifth basic land type — NOT in Farseek's list.
         var forest = MakeBasicLand("Forest", caster, CardSubtype.Forest);
         var island = MakeBasicLand("Island", caster, CardSubtype.Island);
         // Put Forest first so a buggy "any basic" predicate would pick it.
-        caster.Zones.Library.AddCard(forest);
-        caster.Zones.Library.AddCard(island);
+        _game.Place(caster, forest, ZoneType.Library);
+        _game.Place(caster, island, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(FarseekFactory.BuildSpellDefinition(caster));
 
@@ -152,16 +156,16 @@ public class FarseekTests
     [Fact]
     public void Resolve_NoQualifyingLandInLibrary_IsNoOp()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         // Only a Forest (excluded) and a creature — nothing Farseek can take.
         var forest = MakeBasicLand("Forest", caster, CardSubtype.Forest);
         var grizzly = new Creature("Grizzly Bears", "1G", 2, 2);
         grizzly.SetOwner(caster);
         grizzly.SetController(caster);
-        caster.Zones.Library.AddCard(forest);
-        caster.Zones.Library.AddCard(grizzly);
+        _game.Place(caster, forest, ZoneType.Library);
+        _game.Place(caster, grizzly, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(FarseekFactory.BuildSpellDefinition(caster));
 

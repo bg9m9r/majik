@@ -9,7 +9,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.Api.Tests.IndependentReprove;
 
 /// <summary>
-/// Small helpers for the independent re-proof probes (bg9m9r/majik#3825,
+/// Small helpers for the independent re-proof probes (Majik-Gaming-LLC/majik#3825,
 /// #3827). Every probe plays a real game through <see cref="LiveTable"/>:
 /// cards are built by the dispatcher from deck shells, and every action is a
 /// wire command a client could send. The helpers only find ids and read state.

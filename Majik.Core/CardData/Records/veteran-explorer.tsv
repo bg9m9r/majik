@@ -1,0 +1,4 @@
+card	line	proved by	text
+Veteran Explorer	hash	725c8c0196d432bd	
+Veteran Explorer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Human Soldier Scout 1/1
+Veteran Explorer	1	PoolWideningCardsInAGameTests.VeteranExplorer_Dies_AndEachPlayerMayFetchTwoBasics	When this creature dies, each player may search their library for up to two basic land cards, put them onto the battlefield, then shuffle.

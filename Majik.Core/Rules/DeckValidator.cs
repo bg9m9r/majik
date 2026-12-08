@@ -102,6 +102,12 @@ public static partial class DeckValidator
             {
                 Add(DeckProblemKind.NotADeckCard, name, $"{name}: type not legal in Constructed");
             }
+            else if (IsAttraction(typeLine))
+            {
+                // A game has no Attraction deck yet, so the card has no place.
+                Add(DeckProblemKind.NotADeckCard, name,
+                    $"{name}: an Attraction card is not part of a deck; it belongs to an Attraction deck (CR 717.2)");
+            }
 
             switch (card.LegalityIn(format))
             {
@@ -130,6 +136,11 @@ public static partial class DeckValidator
         return problems;
     }
 
+    /// <summary>CR 717.1 — Attraction is an artifact subtype.</summary>
+    private static bool IsAttraction(string typeLine) =>
+        typeLine.Split('—') is [_, var subtypes]
+        && subtypes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("Attraction", StringComparer.Ordinal);
+
     /// <summary>CR 100.2a, 903.5b — any number of a basic land; a card's own
     /// text may raise or lift the format's limit.</summary>
     private static int CopiesAllowed(CardEntity card, int copyLimit)
@@ -148,9 +159,9 @@ public static partial class DeckValidator
             : copyLimit;
     }
 
-    // A plain Regex, not [GeneratedRegex]: a generated Regex subclass in this
-    // assembly is shared by simulated copies and fails SimRebinder's
-    // immutability guard (EveryTypeSharedAsImmutable_IsImmutable).
+    // A plain Regex. It predates the guard's exemption for [GeneratedRegex]
+    // types (SimRebinderTests.EveryTypeSharedAsImmutable_IsImmutable), so
+    // either form is allowed now.
     private static readonly Regex OwnCopyLimit = new(
         "A deck can have (any number of|up to seven|up to nine) cards named ", RegexOptions.Compiled);
 }

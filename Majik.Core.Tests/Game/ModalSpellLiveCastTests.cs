@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -27,29 +28,24 @@ public class ModalSpellLiveCastTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly Majik.Core.Effects.ContinuousEffectsService _effects;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ModalSpellLiveCastTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _effects = new Majik.Core.Effects.ContinuousEffectsService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     private T OnBattlefield<T>(T card, Player owner) where T : Card
     {
-        card.SetOwner(owner); card.SetController(owner);
-        if (card is Permanent p) p.ActiveEffects = _effects;
-        owner.Zones.Battlefield.AddCard(card); card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
         if (card is Creature c) c.ClearSummoningSickness();
         return card;
     }
@@ -59,9 +55,7 @@ public class ModalSpellLiveCastTests
 
     private async Task<Spell> CastAndResolve(string name, int[] modes, params object[][] targets)
     {
-        var card = NamedCardFactory.Create(name, _alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = _game.Place(_alice, name, ZoneType.Hand);
         var def = Definition(card);
         var agent = new ScriptedAgent();
         agent.QueueModes(modes);
@@ -114,7 +108,7 @@ public class ModalSpellLiveCastTests
         // discards, 2 destroy artifact, 3 2 damage to any target.
         var bear = OnBattlefield(new Creature("Bear", "{1}{G}", 2, 2), _bob);
         var held = new Creature("Held", "{G}", 1, 1);
-        held.SetOwner(_bob); _bob.Zones.Hand.AddCard(held); held.SetZone(ZoneType.Hand);
+        _game.Place(_bob, held, ZoneType.Hand);
 
         await CastAndResolve("Kolaghan's Command", new[] { 1, 3 },
             new object[] { _bob }, new object[] { bear });

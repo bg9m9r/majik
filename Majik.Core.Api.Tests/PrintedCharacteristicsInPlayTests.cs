@@ -46,7 +46,7 @@ public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
     [Fact]
     public void EveryBuiltInDeckPermanent_HasItsPrintedCharacteristics_InPlay()
     {
-        var names = BotDeckCatalog.Archetypes
+        var names = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
         var found = new SortedDictionary<string, string>(StringComparer.Ordinal);

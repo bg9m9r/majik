@@ -666,7 +666,7 @@ public partial class Card : ICard
     /// leaves the battlefield in the copy and is made as one enters there. They
     /// are rebound to the copy with the rest of its behaviour
     /// (<see cref="RebindBehaviour"/>). Its other registrations are not carried
-    /// (bg9m9r/majik#3696).
+    /// (Majik-Gaming-LLC/majik#3696).
     /// </summary>
     internal void CarryCastingRestrictionsFrom(Card source) =>
         _battlefieldRegistrations = source._battlefieldRegistrations?.CastingRestrictionsOnly();
@@ -800,9 +800,52 @@ public partial class Card : ICard
     /// </summary>
     public ValueObjects.ManaCost? PrintedSpectacleCost { get; private set; }
 
-    public void SetPrintedCastCosts(
-        ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null)
+    /// <summary>
+    /// CR 118.9 — the printed "As long as you've discarded a card this turn, you
+    /// may pay [cost] to cast this spell": that cost as written ("{B/R}"), or
+    /// null for a card without the text. Set by the card's definition; read by
+    /// <see cref="Majik.Core.Players.Agents.DiscardedThisTurnAltCostProbe"/>.
+    /// </summary>
+    public string? PrintedDiscardedThisTurnCost { get; private set; }
+
+    public void SetPrintedDiscardedThisTurnCost(string? cost) => PrintedDiscardedThisTurnCost = cost;
+
+    /// <summary>
+    /// CR 118.9 — the card's printed "You may [cost] rather than pay this
+    /// spell's mana cost", read from its oracle text when a deck card is
+    /// built. Null for a card without one (or with one the engine does not
+    /// read whole). Read through <see cref="Majik.Core.Costs.PrintedCastCosts.Alternative"/>.
+    /// </summary>
+    public Majik.Core.Costs.PrintedAlternativeCostSpec? PrintedAlternativeCost { get; private set; }
+
+    /// <summary>
+    /// The card's printed alternative-cost line when the engine does not read
+    /// it whole (a Trap's condition, a cost that taps permanents): the cost is
+    /// never offered, so <see cref="Majik.Core.CardData.CardImplementation"/>
+    /// refuses the card. Null otherwise.
+    /// </summary>
+    public string? UnreadAlternativeCost { get; private set; }
+
+    /// <summary>Record the printed alternative cost (deck build time): the
+    /// cost read from the text, or the line that could not be read.</summary>
+    public void SetPrintedAlternativeCost(Majik.Core.Costs.PrintedAlternativeCostSpec? cost, string? unreadLine = null)
     {
+        PrintedAlternativeCost = cost;
+        UnreadAlternativeCost = cost is null ? unreadLine : null;
+    }
+
+    /// <summary>
+    /// CR 702.138a — the card's printed escape cost, read from its oracle text
+    /// when a deck card is built. Null for a card without escape. The cast
+    /// options offer it from the graveyard.
+    /// </summary>
+    public Majik.Core.CardData.EscapeDescriptor? PrintedEscape { get; private set; }
+
+    public void SetPrintedCastCosts(
+        ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null,
+        Majik.Core.CardData.EscapeDescriptor? escape = null)
+    {
+        PrintedEscape = escape;
         PrintedSpectacleCost = spectacle;
         PrintedKickerCost = kicker;
         PrintedEvoke = evoke;
@@ -2508,6 +2551,10 @@ public partial class Card : ICard
         DefaultChosenColor = src.DefaultChosenColor;
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
+        PrintedEscape = src.PrintedEscape;              // printed escape (CR 702.138a)
+        PrintedDiscardedThisTurnCost = src.PrintedDiscardedThisTurnCost; // printed discard-gated cost (CR 118.9)
+        PrintedAlternativeCost = src.PrintedAlternativeCost; // printed "rather than pay this spell's mana cost" (CR 118.9)
+        UnreadAlternativeCost = src.UnreadAlternativeCost;
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
 
         Intensity = src.Intensity;

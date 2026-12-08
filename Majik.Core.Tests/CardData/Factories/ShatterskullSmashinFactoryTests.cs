@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -396,7 +397,7 @@ public class ShatterskullSmashinFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "enters untapped when the controller pays 3 life");
@@ -419,7 +420,7 @@ public class ShatterskullSmashinFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue("enters tapped when agent declines");
         _alice.LifeTotal.Should().Be(20, "no life paid");
@@ -443,7 +444,7 @@ public class ShatterskullSmashinFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after!.EntersTapped.Should().BeTrue(
             "can't pay 3 life with only 2 — enters tapped (CR 119.4)");
         _alice.LifeTotal.Should().Be(2, "no payment taken");
@@ -467,7 +468,7 @@ public class ShatterskullSmashinFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 3 life the payment is legal — enters untapped");
         _alice.LifeTotal.Should().Be(0, "3 - 3 = 0");
@@ -487,7 +488,7 @@ public class ShatterskullSmashinFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after!.EntersTapped.Should().BeTrue("no agent → default decline → enters tapped");
         _alice.LifeTotal.Should().Be(20);
     }

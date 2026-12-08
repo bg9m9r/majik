@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sphere of Resistance	hash	a9d8d6d8c1b89253	
+Sphere of Resistance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Sphere of Resistance	1	PoolWideningCardsInAGameTests.SphereOfResistance_AddsOneToEverySpell_OfBothPlayers	Spells cost {1} more to cast.

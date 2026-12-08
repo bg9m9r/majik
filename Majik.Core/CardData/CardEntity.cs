@@ -6,7 +6,7 @@ namespace Majik.Core.CardData;
 /// <summary>
 /// In-memory model for a single Scryfall card. Populated from the
 /// embedded <c>modern-cards.json.gz</c> resource at startup; one row per
-/// distinct card name across the pool (cards Modern has, banned ones included). There is no database
+/// distinct card name across the pool (cards Modern, Legacy, Vintage or Commander has, banned ones included). There is no database
 /// behind this type — the previous EF-Core entity has been replaced with
 /// a plain POCO. See <see cref="EmbeddedCardRepository"/> for the loader.
 ///

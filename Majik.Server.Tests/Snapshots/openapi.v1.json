@@ -841,14 +841,14 @@
               "string"
             ]
           },
-          "ownerId": {
-            "format": "uuid",
+          "notPlayableSummary": {
             "type": [
               "null",
               "string"
             ]
           },
-          "playNote": {
+          "ownerId": {
+            "format": "uuid",
             "type": [
               "null",
               "string"

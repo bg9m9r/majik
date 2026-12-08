@@ -1,5 +1,5 @@
 # Render Blueprint — Majik backend (API + MongoDB)
-# Deploy: connect this repo (github.com/bg9m9r/majik) as a Blueprint on Render.
+# Deploy: connect this repo (github.com/Majik-Gaming-LLC/majik) as a Blueprint on Render.
 #
 # Secrets to set after first sync (Render dashboard or REST API):
 #   majik-api:

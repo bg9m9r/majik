@@ -1,14 +1,12 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -29,7 +27,6 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class PriorityLoopSbaTests
 {
-    private readonly EventBus _bus = new();
 
     /// <summary>
     /// Direct reproduction of the fuzz crash: the active player has already lost
@@ -43,13 +40,13 @@ public class PriorityLoopSbaTests
     [Fact]
     public async Task LostActivePlayer_NotOfferedPriority_NoManaCrash()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var resolver = new StackResolver(_bus, zones);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var priority = new PriorityManager(new List<Player> { alice, bob }, stack, _bus, triggers);
+        var game = new TestGame();
+        var stack = game.Services.Stack;
+        var zones = game.Services.Zones;
+        var resolver = game.Services.Resolver;
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var priority = game.Services.Priority;
 
         // Bob took lethal — he is at 0 life. Per CR 704.5a loss is a STATE-
         // BASED action, so LoseLife does NOT eagerly flag him lost; the SBA
@@ -60,14 +57,13 @@ public class PriorityLoopSbaTests
         bob.LifeTotal.Should().Be(0);
         bob.HasLost.Should().BeFalse();
 
-        var sba = new StateBasedActions(_bus, zones, triggers);
+        var sba = game.Services.StateBasedActions;
 
         // Bob's agent is scripted to CAST when offered priority — exactly the
         // fuzz path. The cast dispatcher mirrors the live mana-payment step that
         // crashed: AddManaToPool on a lost player throws. If the fix works, this
         // dispatcher is never reached.
-        var bobCard = new Instant("Bolt", "R") { Owner = bob, Zone = ZoneType.Hand };
-        bob.Zones.Hand.AddCard(bobCard);
+        var bobCard = game.Place(bob, new Instant("Bolt", "R"), ZoneType.Hand);
         var bobAgent = new ScriptedAgent();
         for (var i = 0; i < 10; i++)
             bobAgent.QueuePriority(new PriorityAction.CastSpell(bobCard, System.Array.Empty<object>()));
@@ -89,7 +85,7 @@ public class PriorityLoopSbaTests
             new Dictionary<Player, IPlayerAgent>
             { [alice] = aliceAgent, [bob] = bobAgent },
             () => 1, () => StepStateType.PreCombatMain,
-            new LandDropTracker(),
+            game.Services.LandDrops,
             castDispatcher: castDispatcher,
             // CR 704.4 — wire the SBA check the same way TurnDriver does in the
             // live engine (main's PriorityLoop takes an Action delegate, not the
@@ -117,19 +113,19 @@ public class PriorityLoopSbaTests
     [Fact]
     public async Task DeadNonActivePlayer_Skipped_GameContinues()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var resolver = new StackResolver(_bus, zones);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var game = new TestGame(carol: new());
+        var stack = game.Services.Stack;
+        var zones = game.Services.Zones;
+        var resolver = game.Services.Resolver;
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var carol = game.Carol;
         var players = new List<Player> { alice, bob, carol };
-        var priority = new PriorityManager(players, stack, _bus, triggers);
+        var priority = game.Services.Priority;
 
         bob.LoseLife(20); // Bob is at 0 life; the SBA sweep marks him lost.
 
-        var sba = new StateBasedActions(_bus, zones, triggers);
+        var sba = game.Services.StateBasedActions;
 
         var aliceAgent = new ScriptedAgent();
         for (var i = 0; i < 10; i++) aliceAgent.QueuePriority(PriorityAction.Pass);
@@ -143,7 +139,7 @@ public class PriorityLoopSbaTests
             new Dictionary<Player, IPlayerAgent>
             { [alice] = aliceAgent, [bob] = bobAgent, [carol] = carolAgent },
             () => 1, () => StepStateType.PreCombatMain,
-            new LandDropTracker(),
+            game.Services.LandDrops,
             // CR 704.4 — same Action-delegate wiring as TurnDriver / main.
             checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(
                 players,

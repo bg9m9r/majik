@@ -40,7 +40,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
     public static IEnumerable<object[]> Decks() =>
-        Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(d => d, StringComparer.Ordinal).Select(d => new object[] { d });
+        Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(d => d, StringComparer.Ordinal).Select(d => new object[] { d });
 
     [Theory]
     [MemberData(nameof(Decks))]

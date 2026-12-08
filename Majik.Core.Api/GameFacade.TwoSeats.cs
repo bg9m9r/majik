@@ -12,7 +12,7 @@ namespace Majik.Core.Api;
 /// The two-seat names the desktop client and the two-player tests use, each one
 /// a line over the seat list. This file is the only place in the API that names
 /// two players, and it goes when the client reads the list
-/// (bg9m9r/majik.client#188). Engine, server and bot code uses
+/// (Majik-Gaming-LLC/majik.client#188). Engine, server and bot code uses
 /// <see cref="Seats"/>, <see cref="ReplaceAgent"/> and
 /// <see cref="Create(GameSetup)"/>.
 /// </summary>
@@ -31,7 +31,11 @@ public sealed partial class GameFacade
     public void ReplaceBobAgent(IPlayerAgent agent) => ReplaceAgent(Seats[1].Id, agent);
 
     /// <summary>A two-seat game: <see cref="Create(GameSetup)"/> with these two
-    /// decks.</summary>
+    /// decks. It names no commanders, so a format that has them
+    /// (<see cref="GameFormat.Commander"/>) is refused: build that game with
+    /// <see cref="Create(GameSetup)"/> and <see cref="SeatSetup.Commanders"/>.</summary>
+    /// <exception cref="ArgumentException">The format has commanders
+    /// (CR 903.3).</exception>
     public static GameFacade Create(
         string aliceName,
         string bobName,

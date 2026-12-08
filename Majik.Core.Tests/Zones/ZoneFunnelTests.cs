@@ -182,7 +182,7 @@ public sealed class ZoneFunnelTests : IDisposable
     }
 
     [Fact]
-    public void AReplacementThatNeedsAChoice_IsNotAppliedToADirectAdd_AndIsReported()
+    public void AReplacementThatNeedsAChoice_IsNotAskedOnADirectAdd_TakesIfYouDont_AndIsReported()
     {
         var land = new Land("Overgrown Tomb");
         land.SetOwner(_alice);
@@ -194,7 +194,10 @@ public sealed class ZoneFunnelTests : IDisposable
         _alice.Zones.Library.RemoveCard(land);
         _alice.Zones.Battlefield.AddCard(land);
 
-        land.IsTapped.Should().BeFalse("not asked, so not chosen for the player: as before the funnel");
+        // #4710 — CR 614.1c: "you may pay 2 life. If you don't, it enters
+        // tapped." Not asked, so nothing is paid, and the land does not enter
+        // untapped for nothing.
+        land.IsTapped.Should().BeTrue("not asked: 'if you don't, it enters tapped' (CR 614.1c)");
         _alice.LifeTotal.Should().Be(20);
         _skipped.Should().ContainSingle().Which.Should().BeSameAs(shock);
         _moves.Should().ContainSingle();

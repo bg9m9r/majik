@@ -53,7 +53,9 @@ public class CommanderDeckRulesTests
     [Fact]
     public void ADeckWithOneCommanderAnd99CardsInsideItsIdentityIsLegal()
     {
-        using var game = new TestGame(format: Commander);
+        // A Commander game seats a commander per player (CR 903.6).
+        using var game = new TestGame(format: Commander,
+            alice: new(Commanders: [Azusa]), bob: new(Commanders: [Azusa]));
 
         DeckValidator.Check(Deck(Azusa, []), [], game.Game.Options.Format, Cards).Should().BeEmpty();
     }
@@ -257,6 +259,14 @@ public class CommanderDeckRulesTests
     [InlineData("Test Background Red", "Test Adventurer Green", "Mountain", "Forest")]
     [InlineData("Test Companion Red", "Test Doctor Blue", "Mountain", "Island")]   // 702.124n
     [InlineData("Test Doctor Blue", "Test Companion Red", "Island", "Mountain")]
+    // One real pair of each variant, from the cards #4700 brought into the pool.
+    [InlineData("Akroma, Vision of Ixidor", "Alena, Kessig Trapper", "Plains", "Mountain")]  // partner
+    [InlineData("Bjorna, Nightfall Alchemist", "Elmar, Ulvenwald Informant", "Island", "Forest")] // Partner—Friends forever
+    [InlineData("Ellie, Brick Master", "Joel, Resolute Survivor", "Mountain", "Forest")]     // Partner—Survivors
+    [InlineData("Kratos, Stoic Father", "Atreus, Impulsive Son", "Plains", "Island")]        // Partner—Father & son
+    [InlineData("Donatello, the Brains", "Michelangelo, the Heart", "Island", "Forest")]     // Partner—Character select
+    [InlineData("Abdel Adrian, Gorion's Ward", "Candlekeep Sage", "Plains", "Island")]       // choose a Background
+    [InlineData("Adric, Mathematical Genius", "The Fifth Doctor", "Island", "Plains")]       // Doctor's companion
     public void TwoCommandersUnderOnePartnerAbilityAreLegal(string first, string second, string land1, string land2)
     {
         Check([Cmd(first), Cmd(second), new(land1, 49), new(land2, 49)]).Should().BeEmpty();
@@ -331,7 +341,9 @@ public class CommanderDeckRulesTests
 
         foreach (var card in banned)
         {
+            // A banned Conspiracy is reported a second time: it is no card of a deck.
             Check([Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)])
+                .Where(p => !(p.Kind == DeckProblemKind.NotADeckCard && card.TypeLine!.Contains("Conspiracy")))
                 .Should().ContainSingle(card.Name).Which.Should().BeEquivalentTo(
                     new DeckProblem(DeckProblemKind.Banned, card.Name, $"{card.Name}: banned in Commander"));
         }
@@ -346,6 +358,112 @@ public class CommanderDeckRulesTests
         Cards.GetByName("Malevolent Rumble")!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.Banned);
         Cards.GetByName("Malevolent Rumble")!.LegalityIn(Commander).Should().Be(CardLegality.Legal);
         Cards.GetByName("Griselbrand")!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.Legal);
+    }
+
+    /// <summary>#4882 — banned in Commander, whatever Vintage says: Mana
+    /// Crypt is restricted there and Dockside Extortionist is legal.</summary>
+    [Theory]
+    [InlineData(Azusa, "Forest", "Mana Crypt", CardLegality.Restricted)]
+    [InlineData(Ragavan, "Mountain", "Dockside Extortionist", CardLegality.Legal)]
+    public void ACardCommanderBansIsRefused_WhateverVintageSays(
+        string commander, string land, string card, CardLegality inVintage)
+    {
+        Cards.GetByName(card)!.LegalityIn(GameFormat.Vintage).Should().Be(inVintage);
+
+        Check(Deck(commander, [new(card, 1)], land)).Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new DeckProblem(DeckProblemKind.Banned, card, $"{card}: banned in Commander"));
+        DeckCheck.Problems(Deck(commander, [new(card, 1)], land), [], Commander, Cards)
+            .Should().Contain(p => p.Kind == DeckProblemKind.Banned && p.CardName == card);
+    }
+
+    /// <summary>#4882 — Sol Ring is restricted in Vintage and banned in
+    /// Legacy; Commander allows it, and the client's check has nothing to say.</summary>
+    [Fact]
+    public void ACardCommanderAllowsIsAccepted_ThoughVintageRestrictsIt()
+    {
+        var solRing = Cards.GetByName("Sol Ring")!;
+        solRing.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Restricted);
+        solRing.LegalityIn(GameFormat.Legacy).Should().Be(CardLegality.Banned);
+        solRing.LegalityIn(Commander).Should().Be(CardLegality.Legal);
+
+        var deck = Deck(Azusa, [new("Sol Ring", 1)]);
+        Check(deck).Should().BeEmpty();
+        // Sol Ring is proved in a real game; whether the rest of the deck is (#4884) is not asked here.
+        DeckCheck.Problems(deck, [], Commander, Cards).Should().NotContain(p => p.CardName == "Sol Ring");
+        DeckCheck.Problems(deck, [], Commander, Cards).Should().OnlyContain(p => p.Kind == DeckProblemKind.NotPlayable);
+    }
+
+    // ----- #4882: the cards only Commander has -----
+
+    private static List<CardEntity> OnlyCommanderHas() =>
+        Cards.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(c => c.LegalityIn(Commander) != CardLegality.NotLegal
+                && c.LegalityIn(GameFormat.Modern) == CardLegality.NotLegal
+                && c.LegalityIn(GameFormat.Legacy) == CardLegality.NotLegal
+                && c.LegalityIn(GameFormat.Vintage) == CardLegality.NotLegal)
+            .ToList();
+
+    [Fact]
+    public void ACardOnlyCommanderHasIsInThePool_AndIsRefusedWhileItHasNoDefinition()
+    {
+        var onlyCommander = OnlyCommanderHas();
+        onlyCommander.Select(c => c.Name).Should().Contain(["Arzakon", "Balloon Stand"]);
+
+        // The rows came with a refresh (NewCards, #4633): none is playable
+        // before it has a card definition.
+        var awaiting = onlyCommander.Where(c => !c.IsImplemented).ToList();
+        awaiting.Should().NotBeEmpty();
+        awaiting.Should().OnlyContain(c => c.JoinedPool != null);
+        foreach (var card in awaiting)
+        {
+            DeckCheck.Problems([Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)], [], Commander, Cards)
+                .Should().Contain(p => p.Kind == DeckProblemKind.NotImplemented && p.CardName == card.Name);
+        }
+    }
+
+    /// <summary>CR 717.2 — an Attraction card belongs to an Attraction deck:
+    /// it is none of the 100, in the engine's check and in the client's.</summary>
+    [Fact]
+    public void AnAttractionCardIsNoCardOfTheDeck()
+    {
+        var attractions = Cards.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(c => c.TypeLine!.Contains("Attraction")).ToList();
+        attractions.Should().HaveCount(22).And.Contain(c => c.Name == "Balloon Stand");
+
+        foreach (var card in attractions)
+        {
+            DeckListEntry[] deck = [Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)];
+            Check(deck).Should().ContainSingle(card.Name)
+                .Which.Should().BeEquivalentTo(new { Kind = DeckProblemKind.NotADeckCard, CardName = card.Name });
+            DeckCheck.Problems(deck, [], Commander, Cards)
+                .Should().Contain(p => p.Kind == DeckProblemKind.NotADeckCard && p.CardName == card.Name);
+        }
+
+        Check([Cmd(Kenrith), new("Balloon Stand", 1), new("Forest", 98)]).Single().Message.Should().Be(
+            "Balloon Stand: an Attraction card is not part of a deck; it belongs to an Attraction deck (CR 717.2)");
+    }
+
+    /// <summary>CR 123.2 — "Sticker sheets are not cards and have no
+    /// characteristics": the pool has no row for one, though the input calls
+    /// it legal in Commander. So no deck holds one, and its name is no card
+    /// name a player may choose (CR 201.4), where an Attraction's is.</summary>
+    [Fact]
+    public void AStickerSheetIsNoCard_SoThePoolHasNone()
+    {
+        const string sheet = "Ancestral Hot Dog Minotaur";
+
+        Cards.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Should().NotContain(c => c.TypeLine == "Stickers");
+        Cards.GetByName(sheet).Should().BeNull();
+
+        DeckListEntry[] deck = [Cmd(Kenrith), new(sheet, 1), new("Forest", 98)];
+        Check(deck).Should().ContainSingle()
+            .Which.Should().BeEquivalentTo(new { Kind = DeckProblemKind.UnknownCard, CardName = sheet });
+        DeckCheck.Problems(deck, [], Commander, Cards)
+            .Should().Contain(p => p.Kind == DeckProblemKind.UnknownCard && p.CardName == sheet);
+
+        CardNameChoice.IsNameable(sheet, nonlandOnly: false).Should().BeFalse();
+        CardNameChoice.IsNameable("Balloon Stand", nonlandOnly: false).Should().BeTrue();
     }
 
     // ----- CR 903.5e, 702.139b, 903.11a: no sideboard, one companion -----

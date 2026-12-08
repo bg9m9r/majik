@@ -47,7 +47,9 @@ namespace Majik.Core.Api;
 /// same checks for a non-mana activated ability of a card Self owns in its hand
 /// or graveyard, when the ability's cost names that zone
 /// (<see cref="ActivationZone"/>: "Discard this card" for cycling and channel,
-/// "Exile this card from your graveyard"). <see cref="AbilityRefDto.PermanentInstanceId"/>
+/// "Exile this card from your graveyard"), or the ability says it works there
+/// (ninjutsu from the hand, CR 702.49a; commander ninjutsu from the command
+/// zone too, CR 702.49d). <see cref="AbilityRefDto.PermanentInstanceId"/>
 /// is then the card's instance id in that zone.</item>
 /// <item><b>Loyalty</b> — CR 606.3: sorcery window, once per turn, loyalty cost
 /// payable (<see cref="LoyaltyAbility.CanActivate"/>).</item>
@@ -178,14 +180,16 @@ public static class PriorityLegalActions
 
         // CR 113.6 / 602.1 — activated abilities that work from the hand or
         // the graveyard (cycling, typecycling, channel, "Discard this card:",
-        // "Exile this card from your graveyard:"), of cards Self owns there.
-        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards()))
+        // "Exile this card from your graveyard:", ninjutsu), of cards Self
+        // owns there; the command zone for commander ninjutsu (CR 702.49d).
+        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards())
+                     .Concat(self.Zones.Command.GetCards()))
         {
             var list = Guard<IReadOnlyList<IAbility>>(card, "abilities", () => card.Abilities.ToList(), fallback: Array.Empty<IAbility>());
             foreach (var activated in list.OfType<IActivatedAbility>())
             {
                 if (activated is IManaAbility) continue;
-                if (Guard(card, "ability", () => ActivationZone.Of(activated) == card.Zone
+                if (Guard(card, "ability", () => ActivationZone.WorksFrom(activated, card.Zone)
                         && IsActivatable(activated, card, self, ctx, sorceryWindow, sources)))
                 {
                     abilities.Add(new AbilityRefDto(card.InstanceId, activated.Id, ActivatedKind));
@@ -282,7 +286,7 @@ public static class PriorityLegalActions
         }
     }
 
-    /// <summary>bg9m9r/majik.client#114 — why a loyalty ability is not offered,
+    /// <summary>Majik-Gaming-LLC/majik.client#114 — why a loyalty ability is not offered,
     /// in the order <see cref="CollectAbilities"/> checks it (display only).</summary>
     private static string WhyNotLoyalty(LoyaltyAbility loyalty, GameContext ctx, bool sorceryWindow)
     {
@@ -301,7 +305,7 @@ public static class PriorityLegalActions
 
     private const string CantNow = "Can't activate now";
 
-    /// <summary>bg9m9r/majik.client#114 — why an activated ability of a permanent
+    /// <summary>Majik-Gaming-LLC/majik.client#114 — why an activated ability of a permanent
     /// is not offered, from the same gates <see cref="IsActivatable"/> applies
     /// (display only; the first gate that fails names the reason).</summary>
     private static string WhyNotActivatable(
@@ -477,8 +481,8 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        if (!CanAfford(card, self, cost, sources)) return false;
-        if (!SacrificeLeavesCostPayable(card, self, cost, sources,
+        if (AffordableWith(card, self, cost, sources, alternative: null) is not var (rest, untapped)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, rest, untapped,
                 ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts)) return false;
 
         // CR 601.2c — a spell that requires targets can be cast only if enough
@@ -509,6 +513,7 @@ public static class PriorityLegalActions
         {
             if (!alternative.CanCastFor(card, self)) return false;
             if (alternative is PitchAlternativeCost pitch && !pitch.IsLegalInContext(ctx.ActivePlayer)) return false;
+            if (alternative is PrintedAlternativeCost printed && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, self)) return false;
         }
 
         var action = new CastSpellAction(
@@ -525,9 +530,9 @@ public static class PriorityLegalActions
         var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
             ? total.WithColoredFoldedToGeneric()
             : total;
-        if (!CanAfford(card, self, cost, sources)) return false;
+        if (AffordableWith(card, self, cost, sources, option.Alternative) is not var (rest, untapped)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
-        if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, rest, untapped, option.Additional)) return false;
 
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
@@ -601,7 +606,7 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        if (!CanAfford(card, self, cost, sources)) return false;
+        if (AffordableWith(card, self, cost, sources, face) is null) return false;
         if (face.Definition(card, self, ctx) is not { } definition) return false;
         return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -629,6 +634,35 @@ public static class PriorityLegalActions
                 AtLeastX(legality) is { } x ? CastOptions.TotalCostOf(option, self, ctx, x) : option.ManaCost, sources);
     }
 
+    /// <summary>
+    /// CR 601.2f-h — whether the player can pay <paramref name="cost"/>, the
+    /// total cost of casting <paramref name="card"/>: with mana alone, or with
+    /// delve, improvise or convoke paying part of it
+    /// (<see cref="TotalCostPayments.Plans"/>, the same payments the cast then
+    /// asks for) and mana the rest. A permanent tapped for such a payment
+    /// makes no mana for the spell. Returns what mana must pay and the sources
+    /// left to pay it, or null when the cost cannot be paid.
+    /// </summary>
+    private static (ManaCost Mana, IReadOnlyList<ManaSource> Sources)? AffordableWith(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources, IAlternativeCost? alternative)
+    {
+        // One spend for the cast (CastSpend): what its other costs use makes
+        // no mana that would use it too.
+        var spend = Majik.Core.Game.CastSpend.For(card, self, alternative);
+        if (Usable(spend) is { } all) return (cost, all);
+        foreach (var plan in TotalCostPayments.Plans(card, self, cost, alternative))
+        {
+            if (Usable(spend.Withholding(plan.Tapped), plan.Rest) is { } left) return (plan.Rest, left);
+        }
+        return null;
+
+        IReadOnlyList<ManaSource>? Usable(ManaSpendContext under, ManaCost? rest = null)
+        {
+            var usable = sources.Select(s => s.For(under)).OfType<ManaSource>().ToList();
+            return CanAfford(card, self.SpendablePool(under), self, rest ?? cost, usable) ? usable : null;
+        }
+    }
+
     /// <summary>The X to price a cast with: the smallest it can be announced
     /// with when that is above 0, else none.</summary>
     private static int? AtLeastX(ValidationResult legality) => legality.MinimumX > 0 ? legality.MinimumX : null;
@@ -644,7 +678,7 @@ public static class PriorityLegalActions
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
         public ManaSource? For(ManaSpendContext spend)
         {
-            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
+            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction) && !spend.Withholds(a)).ToList();
             return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
         }
     }

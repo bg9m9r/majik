@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -11,12 +12,14 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class PreventAllDamageToCreatureShieldTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void BlocksDamageToProtectedCreature()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var hero = new Creature("Hero", "", 1, 2) { Owner = alice, Controller = alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToCreatureShield(hero));
 
         var src = new Creature("src", "", 3, 3);
@@ -27,10 +30,10 @@ public class PreventAllDamageToCreatureShieldTests
     [Fact]
     public void DoesNotBlockDamageToOtherCreatures()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var hero = new Creature("Hero", "", 1, 2) { Owner = alice, Controller = alice };
         var other = new Creature("Other", "", 2, 2) { Owner = alice, Controller = alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToCreatureShield(hero));
 
         var src = new Creature("src", "", 3, 3);
@@ -43,10 +46,10 @@ public class PreventAllDamageToCreatureShieldTests
     [Fact]
     public void DoesNotBlockDamageToPlayersOrPlaneswalkers()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var hero = new Creature("Hero", "", 1, 2) { Owner = alice, Controller = alice };
         var pw = new Planeswalker("PW", "", 4) { Owner = alice, Controller = alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToCreatureShield(hero));
 
         var src = new Creature("src", "", 3, 3);
@@ -57,9 +60,9 @@ public class PreventAllDamageToCreatureShieldTests
     [Fact]
     public void ZeroAmountDamageDoesNotMatch()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var hero = new Creature("Hero", "", 1, 2) { Owner = alice, Controller = alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToCreatureShield(hero));
 
         var src = new Creature("src", "", 0, 0);
@@ -73,9 +76,9 @@ public class PreventAllDamageToCreatureShieldTests
     [Fact]
     public void DropsAtEndOfTurn()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var hero = new Creature("Hero", "", 1, 2) { Owner = alice, Controller = alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToCreatureShield(hero));
         bus.ExpireEndOfTurn();
 

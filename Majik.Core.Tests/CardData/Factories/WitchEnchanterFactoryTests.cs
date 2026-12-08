@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -303,9 +304,9 @@ public class WitchEnchanterFactoryTests : IDisposable
 
         var land = WitchBlessedMeadowFactory.Create(_alice, replacements: bus);
 
-        var after = bus.Apply(new ZoneMoveIntent(
+        var after = bus.ApplyAsync(new ZoneMoveIntent(
             Card: land, FromZone: ZoneType.Hand,
-            ToZone: ZoneType.Battlefield, Controller: _alice));
+            ToZone: ZoneType.Battlefield, Controller: _alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
@@ -323,9 +324,9 @@ public class WitchEnchanterFactoryTests : IDisposable
 
         var land = WitchBlessedMeadowFactory.Create(_alice, replacements: bus);
 
-        var after = bus.Apply(new ZoneMoveIntent(
+        var after = bus.ApplyAsync(new ZoneMoveIntent(
             Card: land, FromZone: ZoneType.Hand,
-            ToZone: ZoneType.Battlefield, Controller: _alice));
+            ToZone: ZoneType.Battlefield, Controller: _alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
@@ -346,9 +347,9 @@ public class WitchEnchanterFactoryTests : IDisposable
 
         var land = WitchBlessedMeadowFactory.Create(poor, replacements: bus);
 
-        var after = bus.Apply(new ZoneMoveIntent(
+        var after = bus.ApplyAsync(new ZoneMoveIntent(
             Card: land, FromZone: ZoneType.Hand,
-            ToZone: ZoneType.Battlefield, Controller: poor));
+            ToZone: ZoneType.Battlefield, Controller: poor), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
@@ -363,9 +364,9 @@ public class WitchEnchanterFactoryTests : IDisposable
 
         var land = WitchBlessedMeadowFactory.Create(_alice, replacements: bus);
 
-        var after = bus.Apply(new ZoneMoveIntent(
+        var after = bus.ApplyAsync(new ZoneMoveIntent(
             Card: land, FromZone: ZoneType.Hand,
-            ToZone: ZoneType.Battlefield, Controller: _alice));
+            ToZone: ZoneType.Battlefield, Controller: _alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(

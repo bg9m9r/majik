@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,7 +36,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DenOfTheBugbearTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -44,7 +46,7 @@ public class DenOfTheBugbearTests
     [Fact]
     public void DenOfTheBugbear_Identity()
     {
-        var land = DenOfTheBugbearFactory.Create(_alice);
+        var land = (Land)_game.Place(_alice, "Den of the Bugbear");
 
         land.Name.Should().Be("Den of the Bugbear");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -80,7 +82,7 @@ public class DenOfTheBugbearTests
     [Fact]
     public void DenOfTheBugbear_AnimateAbility_HasPrintedManaCost3R()
     {
-        var land = DenOfTheBugbearFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Den of the Bugbear");
 
         var animate = land.Abilities.OfType<ActivatedAbility>().Single();
         animate.Costs.OfType<ManaCostCost>().Should().ContainSingle(
@@ -92,10 +94,9 @@ public class DenOfTheBugbearTests
     [Fact]
     public void DenOfTheBugbear_Animate_AppliesLayer4OnCompute()
     {
-        var effects = new ContinuousEffectsService();
-        var land = DenOfTheBugbearFactory.Create(_alice, effects, replacements: null, triggers: null);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Den of the Bugbear");
+        _game.Place(_alice, land);
 
         var animate = land.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var e in animate.Effects) e.Execute();
@@ -116,8 +117,8 @@ public class DenOfTheBugbearTests
     [Fact]
     public void DenOfTheBugbear_RegistersConditionalEtbTappedReplacement_WhenBusWired()
     {
-        var bus = new ReplacementBus();
-        var land = DenOfTheBugbearFactory.Create(_alice, effects: null, replacements: bus, triggers: null);
+        var bus = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Den of the Bugbear");
 
         var intent = new ZoneMoveIntent(
             Card: land,
@@ -134,10 +135,8 @@ public class DenOfTheBugbearTests
         // Two other lands present (excluding Den) → enters tapped.
         var land1 = NamedCardFactory.Create("Mountain", _alice);
         var land2 = NamedCardFactory.Create("Forest", _alice);
-        _alice.Zones.Battlefield.AddCard(land1);
-        land1.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(land2);
-        land2.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land1);
+        _game.Place(_alice, land2);
 
         var afterTwoOthers = bus.Apply(intent);
         afterTwoOthers.Should().NotBeNull();
@@ -150,11 +149,19 @@ public class DenOfTheBugbearTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void DenOfTheBugbear_AttackTrigger_CreatesRedGoblinToken()
+    public async Task DenOfTheBugbear_AttackTrigger_CreatesRedGoblinToken()
     {
-        var land = DenOfTheBugbearFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Den of the Bugbear");
+        _game.Place(_alice, land);
+
+        // In a game the attack trigger is the animated creature's, so animate first.
+        var animate = land.Abilities
+            .Where(a => a.GetType() == typeof(ActivatedAbility))
+            .Cast<ActivatedAbility>()
+            .Single();
+        _game.AddMana(_alice, "3R");
+        await _game.ActivateAsync(_alice, animate);
+        await _game.ResolveAsync();
 
         var beforeCount = _alice.Zones.Battlefield.GetCards().Count();
 

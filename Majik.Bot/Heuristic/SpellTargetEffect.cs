@@ -17,7 +17,8 @@ internal enum TargetPolarity
 }
 
 /// <summary>
-/// The effect of one target slot of an instant or sorcery, read from the card's
+/// The effect of one target slot of an instant or sorcery, or of an Aura spell's
+/// target (what it will enchant), read from the card's
 /// Oracle text (the request's <see cref="BotIntent"/> can't be used: hand-written
 /// requests carry none, and "target creature" kinds carry Removal even for a
 /// pump spell). <paramref name="Damage"/> is the printed number of damage dealt
@@ -88,10 +89,11 @@ internal readonly record struct TargetEffect(
     /// <summary>
     /// The effect of slot <paramref name="slot"/> of <paramref name="slotCount"/>
     /// target requirements of <paramref name="card"/>. Unknown for a card that is
-    /// not an instant or sorcery, or whose text does not say.
+    /// not an instant, a sorcery or an Aura, or whose text does not say.
     /// </summary>
     public static TargetEffect Of(ICard card, TargetRequest request, int slot, int slotCount)
     {
+        if (card.HasType(CardType.Enchantment) && card.HasSubtype(CardSubtype.Aura)) return OfAura(card);
         if (!card.HasType(CardType.Instant) && !card.HasType(CardType.Sorcery)) return Unknown;
         var text = Cache.GetOrAdd(card.Name, static name => Read(name));
 
@@ -135,6 +137,42 @@ internal readonly record struct TargetEffect(
             : damage.Min();
         return new TargetEffect(TargetPolarity.Harmful, dealt, counters, deals && damage.Count == 0);
     }
+
+    private static readonly ConcurrentDictionary<string, TargetPolarity> AuraCache = new();
+
+    private static readonly Regex EnchantedSentence = Rx(@"\benchanted (?:creature|permanent|land|artifact|planeswalker|enchantment|\w+)\b");
+
+    private static readonly Regex[] AuraHarm =
+    [
+        Rx(@"\bcan['’]t (?:block|attack)\b"),
+        Rx(@"\bdoesn['’]t untap\b"),
+        Rx(@"\bloses all abilities\b"),
+        Rx(@"\bdestroy (?:it|enchanted)\b"),
+        Rx(@"\bsacrifices? (?:it|enchanted)\b"),
+        Rx(@"\bits controller (?:loses|sacrifices|discards)\b"),
+        Rx(@"\bdeals \w+ damage to (?:that|enchanted)\b"),
+        Rx(@"\bactivated abilities can['’]t be activated\b"),
+    ];
+
+    /// <summary>
+    /// CR 303.4a — the target of an Aura spell is what it will enchant. The
+    /// Aura's controller keeps the Aura, so it helps the enchanted permanent
+    /// unless its text about the enchanted permanent harms it (it can't
+    /// attack or block, it gets -N/-N).
+    /// </summary>
+    private static TargetEffect OfAura(ICard card) =>
+        new(AuraCache.GetOrAdd(card.Name, static name =>
+        {
+            var oracle = Reminder.Replace(Majik.Bot.Search.SharedCardData.Repo.GetByName(name)?.OracleText ?? "", "");
+            var harm = false;
+            foreach (var sentence in oracle.Split('\n').SelectMany(l => SentenceBreak.Split(l)).Where(s => EnchantedSentence.IsMatch(s)))
+            {
+                harm |= AuraHarm.Any(r => r.IsMatch(sentence));
+                foreach (Match m in PowerToughness.Matches(sentence))
+                    harm |= Signed(m.Groups[1].Value, m.Groups[2].Value) <= 0 && Signed(m.Groups[3].Value, m.Groups[4].Value) <= 0;
+            }
+            return harm ? TargetPolarity.Harmful : TargetPolarity.Beneficial;
+        }));
 
     private static int Signed(string sign, string amount)
     {

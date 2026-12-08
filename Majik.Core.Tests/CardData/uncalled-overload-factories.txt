@@ -190,7 +190,6 @@ CryptcallerChariotFactory
 CrypticCoatFactory
 CultivatorColossusFactory
 CuratorOfMysteriesFactory
-CuriosityFactory
 CuriousCadaverFactory
 CursecatcherFactory
 CynicalLonerFactory
@@ -312,7 +311,6 @@ FesteringMummyFactory
 FestivalCrasherFactory
 FestivalOfEmbersFactory
 FetidPoolsFactory
-FieldOfTheDeadFactory
 FierceEmpathFactory
 FieryTemperFactory
 FiligreeFamiliarFactory

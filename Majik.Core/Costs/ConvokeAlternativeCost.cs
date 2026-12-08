@@ -118,7 +118,7 @@ public sealed class ConvokeAlternativeCost : IPaysPartOfTotalCost
     /// the actual tap-side-effect ran during the additional-cost loop at
     /// cast time.</para>
     /// </summary>
-    public ConvokeAlternativeCost(ICard source, ManaCost printedCost, IReadOnlyList<Creature> chosen)
+    public ConvokeAlternativeCost(ICard source, ManaCost printedCost, IReadOnlyList<Permanent> chosen)
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
         PrintedCost = printedCost ?? throw new ArgumentNullException(nameof(printedCost));
@@ -145,7 +145,7 @@ public sealed class ConvokeAlternativeCost : IPaysPartOfTotalCost
     /// callers can exercise the reduction in isolation. CR 117.7c floor
     /// (no negative pips) is honoured.
     /// </summary>
-    public static ManaCost ReduceCost(ManaCost printedCost, IReadOnlyList<Creature>? tappedCreatures)
+    public static ManaCost ReduceCost(ManaCost printedCost, IReadOnlyList<Permanent>? tappedCreatures)
     {
         if (printedCost == null) throw new ArgumentNullException(nameof(printedCost));
         if (tappedCreatures == null || tappedCreatures.Count == 0) return printedCost;

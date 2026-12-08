@@ -62,6 +62,14 @@ public sealed class LogicalClock : ILogicalClock
     public long NextOrder() => System.Threading.Interlocked.Increment(ref _counter);
 
     public DateTime NextTimestamp() => Epoch.AddTicks(NextOrder());
+
+    /// <summary>
+    /// #4757 — the clock of a simulated copy of the game this one stamps: it
+    /// goes on from the same moment (CR 613.7: what enters in the copy is newer
+    /// than what the copy started with) and never advances this one.
+    /// </summary>
+    internal LogicalClock ForACopy() =>
+        new() { _counter = System.Threading.Interlocked.Read(ref _counter) };
 }
 
 /// <summary>

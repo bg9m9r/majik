@@ -219,6 +219,10 @@ public static class CastingRestrictions
 
     private static Store Current => _ambient.Current;
 
+    /// <summary>The store of the game running on the current async flow: what
+    /// a copy of that game made here starts from (<see cref="CopyForSimulation"/>).</summary>
+    internal static Store Running => _ambient.Current;
+
     /// <summary>
     /// #4415 — a turn begins: the per-turn spell counts start again (CR 500.1),
     /// whether or not anything that reads them is on the battlefield, and

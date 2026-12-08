@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Costs.DelveCost"/> + <see cref="Game.SpellCastFlow"/>;
-///   callers cast Tasigur via the cast-flow's <c>delveCost</c> parameter
+///   callers cast Tasigur through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
 ///   when they want to substitute graveyard exiles for generic mana —
 ///   same wire-up as Treasure Cruise / Dig Through Time / Murktide Regent.
 /// - Activated ability {2}{G/U}{G/U} (#3686): mill two, then an opponent

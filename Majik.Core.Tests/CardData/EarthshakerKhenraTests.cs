@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,7 +26,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EarthshakerKhenraTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -34,7 +36,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_NameIsCorrect()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         k.Name.Should().Be("Earthshaker Khenra");
     }
@@ -42,7 +44,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_IsCreature()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         k.HasType(CardType.Creature).Should().BeTrue();
     }
@@ -50,7 +52,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_HasCorrectSubtypes()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         k.HasSubtype(CardSubtype.Jackal).Should().BeTrue("printed type is Jackal Warrior");
         k.HasSubtype(CardSubtype.Warrior).Should().BeTrue();
@@ -59,7 +61,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_HasCorrectStats()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         k.BasePower.Should().Be(2);
         k.BaseToughness.Should().Be(1);
@@ -68,7 +70,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_OwnerAndControllerAreSet()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         k.Owner.Should().BeSameAs(_alice);
         k.Controller.Should().BeSameAs(_alice);
@@ -81,7 +83,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_HasHasteKeyword()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         k.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(a => a.Keyword == "Haste",
@@ -91,7 +93,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_HasExactlyOneTriggeredAbility()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         k.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "the ETB target-can't-block trigger is the only triggered ability");
@@ -100,7 +102,7 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_EtbTriggerDeclaresOneTargetRequest()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
 
         var etb = k.Abilities.OfType<TriggeredAbility>().First();
         etb.TargetRequests.Should().HaveCount(1, "the ETB targets one creature");
@@ -115,14 +117,14 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_EtbEffect_RegistersCannotBlockOnLegalTarget()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
-        var bob = new Player("Bob", 20);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
+        var bob = _game.Bob;
 
         var target = new Creature("Bear", "1G", 2, 2);
         target.SetOwner(bob);
         target.SetController(bob);
-        target.SetZone(ZoneType.Battlefield);
-        var service = new ContinuousEffectsService();
+        _game.Place(bob, target);
+        var service = _game.Services.Effects;
         target.ActiveEffects = service;
 
         var etb = k.Abilities.OfType<TriggeredAbility>().First();
@@ -140,15 +142,15 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_EtbEffect_NoRestriction_WhenTargetPowerExceedsThreshold()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
-        var bob = new Player("Bob", 20);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
+        var bob = _game.Bob;
 
         // 3-power target — power exceeds the printed "2 or less" gate.
         var target = new Creature("Hill Giant", "3R", 3, 3);
         target.SetOwner(bob);
         target.SetController(bob);
-        target.SetZone(ZoneType.Battlefield);
-        var service = new ContinuousEffectsService();
+        _game.Place(bob, target);
+        var service = _game.Services.Effects;
         target.ActiveEffects = service;
 
         var etb = k.Abilities.OfType<TriggeredAbility>().First();
@@ -166,15 +168,15 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_EtbEffect_NoActiveEffects_DoesNotThrow()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
-        var bob = new Player("Bob", 20);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
+        var bob = _game.Bob;
 
         // Target with no ContinuousEffectsService wired — shape-only.
         var target = new Creature("Bear", "1G", 2, 2);
         target.SetOwner(bob);
         target.SetController(bob);
-        target.SetZone(ZoneType.Battlefield);
-        // target.ActiveEffects is null.
+        _game.Place(bob, target);
+        target.ActiveEffects = null;
 
         var etb = k.Abilities.OfType<TriggeredAbility>().First();
         etb.SetChosenTargets(new IReadOnlyList<object>[]
@@ -190,16 +192,16 @@ public class EarthshakerKhenraTests
     [Fact]
     public void EarthshakerKhenra_EtbEffect_NoRestriction_WhenTargetLeftBattlefield()
     {
-        var k = EarthshakerKhenraFactory.Create(_alice);
-        var bob = new Player("Bob", 20);
+        var k = (Creature)_game.Game.CreateCard(_alice, "Earthshaker Khenra");
+        var bob = _game.Bob;
 
         // Target was put in graveyard between target-pick and resolution —
         // CR 608.2b illegal-target check fails.
         var target = new Creature("Bear", "1G", 2, 2);
         target.SetOwner(bob);
         target.SetController(bob);
-        target.SetZone(ZoneType.Graveyard);
-        var service = new ContinuousEffectsService();
+        _game.Place(bob, target, ZoneType.Graveyard);
+        var service = _game.Services.Effects;
         target.ActiveEffects = service;
 
         var etb = k.Abilities.OfType<TriggeredAbility>().First();

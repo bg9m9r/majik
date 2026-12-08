@@ -1,0 +1,5 @@
+card	line	proved by	text
+Goblin Bushwhacker	hash	2da4015c7b0ac963	
+Goblin Bushwhacker	0	-	{R} Creature — Goblin Warrior 1/1
+Goblin Bushwhacker	1	-	Kicker {R}
+Goblin Bushwhacker	2	-	When this creature enters, if it was kicked, creatures you control get +1/+0 and gain haste until end of turn.
