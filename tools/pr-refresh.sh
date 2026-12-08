@@ -33,9 +33,6 @@ set -uo pipefail
 FLAKY_TESTS=(
     FerventChampionFactoryTests.EquipTargetingFerventChampion_OnlyAppliesWhileOnBattlefield  # 3802
     BlockEnumerationTests.Search_DoesNotChump_WhenSafe                                       # 4550
-    MatchEngineWatchdogTests.ATimerReplacedByABump_AsItsDelayEnds_DoesNotFire                # 4269
-    ConcedeRaceTests.SubmitRacingConcede_RejectedSubmitsNeverApply_NoFault                   # 4176
-    CombatDeclarationRulesPropertyTests.Blocks_TwentyLureAttackersAgainstTwentyBlockers_AreFast  # 4176
 )
 MAX_ATTEMPTS=3  # a flaky run that failed this often is not run or enqueued again
 
@@ -56,6 +53,7 @@ kind_of() {
         Majik.Core.Tests/Zones/zone-funnel-sites.tsv) echo zones ;;
         Majik.Core.Tests/Effects/damage-funnel-sites.tsv) echo damage ;;
         Majik.Core.Tests/Targeting/target-pool-sites.tsv) echo targets ;;
+        Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv) echo wallclock ;;
         Majik.Core.Tests/CardData/CostModifierInventory.tsv) echo costs ;;
         Majik.Core/CardData/uncalled-overload-losses.tsv | \
             Majik.Core.Tests/CardData/uncalled-overload-factories.txt) echo overloads ;;
@@ -85,6 +83,7 @@ overloads|MAJIK_UPDATE_UNCALLED_OVERLOADS|Majik.Core.Tests|UncalledOverloadGuard
 zones|MAJIK_UPDATE_ZONE_FUNNEL_SITES|Majik.Core.Tests|ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel|Majik.Core.Tests/Zones/zone-funnel-sites.tsv
 damage|MAJIK_UPDATE_DAMAGE_FUNNEL_SITES|Majik.Core.Tests|DamageFunnelScanTests.NoNewSiteDealsDamageAroundTheFunnel|Majik.Core.Tests/Effects/damage-funnel-sites.tsv
 targets|MAJIK_UPDATE_TARGET_POOL_SITES|Majik.Core.Tests|TargetSpecInFactoriesGuardTests.NoNewHandWrittenTargetPool|Majik.Core.Tests/Targeting/target-pool-sites.tsv
+wallclock|MAJIK_UPDATE_WALL_CLOCK_SITES|Majik.Core.Tests|WallClockInTestsGuardTests.NoNewSiteWaitsOnTheWallClock|Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv
 costs|MAJIK_UPDATE_COST_INVENTORY|Majik.Core.Tests|CostModifierInventoryTests.Inventory_IsCurrent|Majik.Core.Tests/CardData/CostModifierInventory.tsv
 refusals|MAJIK_UPDATE_SWEEP_REFUSALS|Majik.Core.Tests|TemplateRefusalGuardTests.EveryCardWhoseBindingARefusalChanges_IsListed|Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv
 seats|MAJIK_UPDATE_THREE_SEAT_TABLE|Majik.Core.Tests|ThreeSeatTableTests.TheTable_IsCurrent|Majik.Core/CardData/three-seat-proofs.tsv
