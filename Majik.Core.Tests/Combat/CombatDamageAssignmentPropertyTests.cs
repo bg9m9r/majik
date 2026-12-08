@@ -2,6 +2,8 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
+using Majik.Core.Decisions;
+using Majik.Core.Players.Agents;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
@@ -54,6 +56,12 @@ public class CombatDamageAssignmentPropertyTests
         }
     }
 
+    private sealed class Dividing(CombatDamageChooser answer) : StubAgent, IPlayerAgent
+    {
+        public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
+            Majik.Core.Game.GameContext? ctx, CombatDamageChoice choice, CancellationToken ct = default) => answer(choice, ct);
+    }
+
     [Fact]
     public async Task AnyAnswer_DealsALegalAssignment()
     {
@@ -84,7 +92,11 @@ public class CombatDamageAssignmentPropertyTests
                 return Task.FromResult(answer);
             }
 
-            var assigned = await CombatDamageAssignment.AssignAsync(attackers, _ => true, Chooser, Chooser);
+            // As combat asks: through the channel, which judges the answer.
+            var channelled = CombatDamageAssignment.Asking(
+                AgentDecisions.Of(new Dividing(Chooser)), c => ((Permanent)c.Source).Controller!, view: null);
+
+            var assigned = await CombatDamageAssignment.AssignAsync(attackers, _ => true, channelled, channelled);
             asked += answers.Count;
 
             foreach (var a in attackers)

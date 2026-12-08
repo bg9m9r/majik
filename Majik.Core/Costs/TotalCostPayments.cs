@@ -204,10 +204,8 @@ public static class TotalCostPayments
                 PaysPartOfTotal = new TotalCostPaymentHint(Needed(kind, spell, offered, rest, used, canPayRest), free),
             };
 
-            var answer = await agent.ChooseAsync(ctx, request, ct).ConfigureAwait(false) ?? [];
-            var picks = answer.OfType<ICard>().Distinct(ReferenceEqualityComparer.Instance).Cast<ICard>().ToList();
-            if (picks.Count != answer.Count || picks.Any(p => !offered.Contains(p, ReferenceEqualityComparer.Instance)))
-                throw new CastCancelledException();
+            var picks = await Majik.Core.Decisions.AgentDecisions.Of(agent)
+                .Ask(Majik.Core.Decisions.DeclarativeChoice.Of(caster, ctx, request), ct).ConfigureAwait(false);
 
             // In the offered order, so the same answer always pays the same way.
             var chosen = Useful(kind, spell, offered.Where(o => picks.Contains(o, ReferenceEqualityComparer.Instance)).ToList(), rest);

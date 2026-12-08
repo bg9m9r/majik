@@ -323,6 +323,8 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
             DecisionReason.PayCost when yesNo.Offer is not null => PromptMethod.ChooseToPay,
             DecisionReason.Explore when yesNo.Card is not null => PromptMethod.ChooseExploreKeepOnTop,
             DecisionReason.Clash when yesNo.Card is not null => PromptMethod.ChooseClashTopOrBottom,
+            // The yes-or-no that is shown with the game and the card it is about.
+            DecisionReason.DeclarationCost or DecisionReason.CastOffer => PromptMethod.ChooseYesNoNamed,
             // The method engine code calls for a "you may" (#4134).
             _ => PromptMethod.ChooseOptional,
         },

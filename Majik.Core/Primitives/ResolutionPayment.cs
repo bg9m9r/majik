@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -72,7 +73,18 @@ public static class ResolutionPayment
         if (agent is null) return Payment.PayFromPool(cost, context).Paid;
 
         var game = ctx.Game?.AsSeenBy(payer);
-        if (!await agent.ChooseToPayAsync(game, offer, ctx.Ct).ConfigureAwait(false)) return false;
+        var whether = new YesNo(
+            payer,
+            new DecisionContext(DecisionReason.PayCost, offer.Question)
+            {
+                View = game,
+                Intent = offer.Intent,
+                Source = offer.Source,
+            })
+        {
+            Offer = offer,
+        };
+        if (!await AgentDecisions.Of(agent).Ask(whether, ctx.Ct).ConfigureAwait(false)) return false;
 
         // CR 118.3 / 601.2h — a non-mana part that uses permanents or cards
         // the payer chooses (ward's "discard a card", "sacrifice two nonland

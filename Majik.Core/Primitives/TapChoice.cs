@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 
@@ -18,8 +19,7 @@ public static class TapChoice
     /// <summary>
     /// Ask <paramref name="actor"/> and record the answer on
     /// <paramref name="cost"/>. Nothing is asked when only one selection pays.
-    /// A cancel or an answer that does not pay throws
-    /// <see cref="CastCancelledException"/> (CR 732.1).
+    /// A cancel throws <see cref="CastCancelledException"/> (CR 732.1).
     /// </summary>
     public static async Task ChooseForCostAsync(
         ITapChoiceCost cost,
@@ -50,7 +50,7 @@ public static class TapChoice
 
         var count = Math.Max(requirement.TotalPower is null ? 1 : 0, fewest.Count);
         var max = requirement.TotalPower is null ? fewest.Count : eligible.Count;
-        var chosen = await agent.ChooseAsync(ctx, new ChoiceRequest(
+        var chosen = await AgentDecisions.Of(agent).Ask(DeclarativeChoice.Of(actor, ctx, new ChoiceRequest(
             Kind: max == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
             Description: requirement.TotalPower is { } power
                 ? $"Choose creatures with total power {power} or more to tap"
@@ -62,11 +62,9 @@ public static class TapChoice
             Chooser = actor,
             Cancellable = true,
             Tap = requirement,
-        }, ct).ConfigureAwait(false);
+        }), ct).ConfigureAwait(false);
 
-        var picks = (chosen ?? Array.Empty<object>()).OfType<Permanent>().Where(eligible.Contains).ToList();
-        if (requirement.Refusal(picks) is not null) throw new CastCancelledException();
-        cost.ChooseTapped(picks);
+        cost.ChooseTapped(chosen.Cast<Permanent>().ToList());
     }
 
     // Only one selection pays: every eligible permanent is needed.

@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -364,7 +365,10 @@ public static class Payment
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(agent);
-        var answer = await agent.ChoosePaymentAsync(ctx, request, ct).ConfigureAwait(false);
+        var answer = await AgentDecisions.Of(agent).Ask(new Pay(
+            request.Context.Payer,
+            new DecisionContext(DecisionReason.Mana) { View = ctx, Source = request.Source },
+            request), ct).ConfigureAwait(false);
         if (answer.IsCancelled) return null;
         var plan = answer.Plan ?? request.Proposal ?? PaymentPlan.Empty;
         try { await ChooseSacrificesAsync(request, plan, agent, ctx, sacrificed, ct).ConfigureAwait(false); }

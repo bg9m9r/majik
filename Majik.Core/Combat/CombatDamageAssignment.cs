@@ -234,14 +234,30 @@ public static class CombatDamageAssignment
         return division;
     }
 
+    /// <summary>
+    /// The division <paramref name="who"/> makes, asked through
+    /// <paramref name="decisions"/> (CR 510.1c-d). The channel judges it
+    /// (<see cref="IsLegal"/>) and takes the default division for one the
+    /// rules do not allow, so <see cref="AssignAsync"/> checks nothing.
+    /// </summary>
+    internal static CombatDamageChooser Asking(
+        Decisions.IDecisions decisions, Func<CombatDamageChoice, Player> who, Game.GameContext? view) =>
+        (choice, ct) => decisions.Ask(new Decisions.Distribute(
+            who(choice),
+            new Decisions.DecisionContext(Decisions.DecisionReason.CombatDamage) { View = view, Source = choice.Source },
+            choice.Total,
+            choice.Recipients.Select(r => (object)r.Target).ToList())
+        {
+            Combat = choice,
+        }, ct);
+
     private static async Task<IEnumerable<AssignedCombatDamage>> DivideAsync(
         CombatDamageChoice choice, CombatDamageChooser? chooser, CancellationToken ct)
     {
         IReadOnlyList<int> division = DefaultDivision(choice);
         if (chooser is not null && HasChoice(choice))
         {
-            var chosen = await chooser(choice, ct).ConfigureAwait(false);
-            if (IsLegal(choice, chosen)) division = chosen;
+            division = await chooser(choice, ct).ConfigureAwait(false);
         }
         return choice.Recipients
             .Select((r, i) => new AssignedCombatDamage(choice.Source, r.Target, division[i]))

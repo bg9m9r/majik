@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -52,7 +53,7 @@ internal sealed class AnnounceChoices : ICastStage
         var giftRecipient = await PromptForGiftRecipientAsync(card, caster, ctx, agent, ct);
 
         // CR 700.2 — modes. CR 702.120a — escalate costs for each mode beyond the first.
-        var modes = await PromptForModesAsync(definition, card, ctx, agent, ct);
+        var modes = await PromptForModesAsync(definition, card, caster, ctx, agent, ct);
         if (definition.Escalate is { } escalate && modes.Count > 1)
         {
             var baseMana = proposal.Payment is null
@@ -163,7 +164,7 @@ internal sealed class AnnounceChoices : ICastStage
             Candidates: opponents.Cast<object>().ToList(),
             Intent: BotIntent.None,
             Optional: true);
-        var chosen = await agent.ChooseAsync(ctx, giftRequest, ct);
+        var chosen = await AgentDecisions.Of(agent).Ask(DeclarativeChoice.Of(caster, ctx, giftRequest), ct);
         var giftRecipient = chosen.Count > 0 ? (Player)chosen[0] : null;
         if (giftRecipient != null)
         {
@@ -175,12 +176,9 @@ internal sealed class AnnounceChoices : ICastStage
     /// <summary>CR 700.2 / CR 700.2d — modal-spell mode prompt. Returns the
     /// chosen mode index set (one entry for "Choose one", N entries for
     /// "Choose one or more" / "Choose two"). Empty when the spell is not
-    /// modal. Single-mode spells route through the scalar
-    /// <see cref="IPlayerAgent.ChooseModeAsync"/> so existing agents /
-    /// scripts keep their behaviour; multi-mode spells route through
-    /// <see cref="IPlayerAgent.ChooseModesAsync"/>.</summary>
+    /// modal.</summary>
     private static async Task<IReadOnlyList<int>> PromptForModesAsync(
-        SpellDefinition definition, ICard card, GameContext ctx, IPlayerAgent agent, CancellationToken ct)
+        SpellDefinition definition, ICard card, Player caster, GameContext ctx, IPlayerAgent agent, CancellationToken ct)
     {
         if (definition.Modes.Count == 0) return Array.Empty<int>();
 
@@ -192,16 +190,13 @@ internal sealed class AnnounceChoices : ICastStage
         {
             throw new InvalidOperationException(modeless);
         }
-        if (!definition.IsMultiMode)
+        var (min, max) = definition.IsMultiMode ? (definition.MinModes, definition.MaxModes) : (1, 1);
+        return await AgentDecisions.Of(agent).Ask(new ChooseOption(
+            caster, new DecisionContext(DecisionReason.Modes) { View = ctx }, definition.Modes, min, max)
         {
-            var single = await agent.ChooseModeAmongAsync(
-                ctx, definition.Modes, unavailable, definition.ModeIntents, ct);
-            return new[] { single };
-        }
-
-        return await agent.ChooseModesAmongAsync(
-            ctx, definition.Modes, definition.MinModes, definition.MaxModes,
-            unavailable, definition.ModeIntents, ct);
+            Unavailable = unavailable,
+            Intents = definition.ModeIntents,
+        }, ct);
     }
 
     /// <summary>CR 702.121 / CR 601.2f / CR 601.2g — build the escalate
@@ -287,6 +282,7 @@ internal sealed class AnnounceChoices : ICastStage
         var costBeingPaid = Majik.Core.Costs.CostReduction.TotalCost(
             card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional);
         if (!SpellX.IsAnnounced(definition, costBeingPaid)) return SpellX.Unannounced(definition, card, alternativeCost);
-        return await agent.ChooseXAsync(ctx, card, ct);
+        return await AgentDecisions.Of(agent).Ask(
+            new ChooseNumber(caster, new DecisionContext(DecisionReason.X) { View = ctx, Source = card }), ct);
     }
 }

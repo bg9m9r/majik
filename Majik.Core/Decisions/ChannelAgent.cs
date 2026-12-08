@@ -105,13 +105,7 @@ internal sealed class ChannelAgent : IPlayerAgent
         }, ct);
 
     public Task<IReadOnlyList<object>> ChooseAsync(GameContext ctx, ChoiceRequest req, CancellationToken ct = default) =>
-        Ask(new DeclarativeChoice(
-            Seat,
-            Cx(DecisionReason.Declarative, ctx, req?.Description ?? "", req?.Intent ?? BotIntent.None),
-            req!)
-        {
-            Via = PromptMethod.Choose,
-        }, ct);
+        Ask(DeclarativeChoice.Of(Seat, ctx, req) with { Via = PromptMethod.Choose }, ct);
 
     public Task<Player?> ChoosePlayerAsync(
         GameContext? ctx,

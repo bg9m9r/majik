@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -116,7 +117,7 @@ public static class SacrificeCostPrompt
                 option.ChooseOption(payable[0].Index);
                 continue;
             }
-            var chosen = await agent.ChooseAsync(ctx, new ChoiceRequest(
+            var chosen = await AgentDecisions.Of(agent).Ask(DeclarativeChoice.Of(actor, ctx, new ChoiceRequest(
                 Kind: ChoiceKind.PickN,
                 Description: $"Choose how to pay: {string.Join(" or ", payable.Select(o => o.Label))}",
                 Min: 1,
@@ -127,10 +128,8 @@ public static class SacrificeCostPrompt
             {
                 Chooser = actor,
                 Cancellable = true,
-            }, ct).ConfigureAwait(false);
-            var pick = (chosen ?? Array.Empty<object>()).OfType<CostOption>().FirstOrDefault(payable.Contains);
-            if (pick is null || chosen!.Count != 1) throw new CastCancelledException();
-            option.ChooseOption(pick.Index);
+            }), ct).ConfigureAwait(false);
+            option.ChooseOption(((CostOption)chosen[0]).Index);
         }
     }
 
@@ -150,7 +149,7 @@ public static class SacrificeCostPrompt
     /// discards and stamp it on <see cref="IChooseCardToDiscardCost.Target"/>,
     /// through the one card-choice path (<see cref="CardChoice"/>). Cards in
     /// <paramref name="taken"/> (already chosen by an earlier cost of the same
-    /// spell) are not offered. A cancel or an invalid answer throws
+    /// spell) are not offered. A cancel throws
     /// <see cref="CastCancelledException"/>: nothing is paid (CR 732.1).
     /// </summary>
     public static async Task ChooseDiscardAsync(
@@ -169,15 +168,15 @@ public static class SacrificeCostPrompt
         var picks = await CardChoice.ChooseForCostAsync(agent, ctx, actor, eligible, 1,
                 $"Choose a card to discard ({discard.Description})", BotIntent.DiscardCost, ct)
             .ConfigureAwait(false);
-        discard.Target = (picks ?? throw new CastCancelledException())[0];
+        discard.Target = picks[0];
         taken?.Add(discard.Target);
     }
 
     /// <summary>
     /// Ask <paramref name="actor"/> which cards <paramref name="cost"/> uses
     /// and stamp them with <see cref="IChooseCardsCost.ChooseCards"/>, through
-    /// the same card-choice path as a discard. A cancel or an invalid answer
-    /// throws <see cref="CastCancelledException"/>.
+    /// the same card-choice path as a discard. A cancel throws
+    /// <see cref="CastCancelledException"/>.
     /// </summary>
     public static async Task ChooseCardsAsync(
         IChooseCardsCost cost,
@@ -194,7 +193,7 @@ public static class SacrificeCostPrompt
         var picks = await CardChoice.ChooseForCostAsync(agent, ctx, actor, eligible, count,
                 $"Choose {count} card{(count == 1 ? "" : "s")} ({cost.Description})", cost.ChoiceIntent, ct)
             .ConfigureAwait(false);
-        cost.ChooseCards(picks ?? throw new CastCancelledException());
+        cost.ChooseCards(picks);
         if (taken != null) foreach (var c in picks) taken.Add(c);
     }
 
@@ -224,10 +223,10 @@ public static class SacrificeCostPrompt
             throw new InvalidOperationException(
                 $"Cannot pay {costText}: the mana abilities chosen sacrifice what it needs (CR 601.2g-h).");
         if (eligible.Count == 0) return Array.Empty<Permanent>();
-        var picks = await SacrificeChoice.ChooseForCostAsync(agent, ctx, eligible, count,
+        var picks = await SacrificeChoice.ChooseForCostAsync(agent, ctx, actor, eligible, count,
                 $"Choose {What(costText, count, eligible)} to sacrifice ({costText})", source, ct)
             .ConfigureAwait(false);
-        cost.ChoosePermanents(picks ?? throw new CastCancelledException());
+        cost.ChoosePermanents(picks);
         return picks;
     }
 

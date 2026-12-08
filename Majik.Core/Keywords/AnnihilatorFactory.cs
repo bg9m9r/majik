@@ -107,20 +107,13 @@ public static class AnnihilatorFactory
                     var agent = agentSelector?.Invoke(victim);
                     if (agent != null)
                     {
-                        pick = (await agent.ChooseFromBattlefieldAsync(
+                        pick = (await Decisions.AgentDecisions.Of(agent).Ask(new Decisions.ChooseOne<ICard>(
                                 victim,
-                                candidates,
-                                Cards.BotIntent.Removal).ConfigureAwait(false));
-                        // CR 608.2b — illegal-on-resolution check. If
-                        // the agent returns something not on the
-                        // defender's battlefield anymore (or null),
-                        // fall back to the first candidate.
-                        if (pick == null
-                            || pick.Zone != ZoneType.Battlefield
-                            || !ReferenceEquals(pick.Controller, victim))
-                        {
-                            pick = candidates[0];
-                        }
+                                new Decisions.DecisionContext(Decisions.DecisionReason.FromBattlefield)
+                                {
+                                    Intent = Cards.BotIntent.Removal,
+                                },
+                                candidates), ctx.Ct).ConfigureAwait(false))!;
                     }
                     else
                     {

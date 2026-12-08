@@ -174,13 +174,15 @@ public static class EntersAttacking
         ResolutionContext ctx, Player controller, Permanent permanent, IReadOnlyList<object> legal)
     {
         if (legal.Count == 1 || ctx.AgentFor(controller) is not { } agent) return legal[0];
-        var chosen = await agent.ChooseAsync(
-            ctx.Game!,
-            new ChoiceRequest(
-                ChoiceKind.PickOne,
-                $"{permanent.Name} enters attacking: choose what it attacks",
-                Min: 1, Max: 1, Candidates: legal),
+        var chosen = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+            Majik.Core.Decisions.DeclarativeChoice.Of(
+                controller,
+                ctx.Game,
+                new ChoiceRequest(
+                    ChoiceKind.PickOne,
+                    $"{permanent.Name} enters attacking: choose what it attacks",
+                    Min: 1, Max: 1, Candidates: legal)),
             ctx.Ct).ConfigureAwait(false);
-        return chosen.FirstOrDefault(legal.Contains) ?? legal[0];
+        return chosen[0];
     }
 }

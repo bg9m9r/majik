@@ -24,8 +24,8 @@ public static class AlternativeCostChoice
     /// left alone. <paramref name="reask"/> false keeps choices already made
     /// (the dispatcher asked); true asks afresh.
     /// </summary>
-    /// <exception cref="CastCancelledException">The player cancelled, or gave
-    /// an answer that is not a legal choice: the cast is backed out.</exception>
+    /// <exception cref="CastCancelledException">The player cancelled: the cast
+    /// is backed out.</exception>
     public static async Task ChooseAsync(
         IAlternativeCost? alternative, Player caster, ICard spell, IPlayerAgent agent, GameContext ctx,
         bool reask, CancellationToken ct = default)
@@ -54,12 +54,12 @@ public static class AlternativeCostChoice
             {
                 eligible = AlternativeCostXPolicy.Order(eligible, ctx.SpellDefinitions?.Invoke(spell, caster), ctx, caster);
             }
-            IReadOnlyList<ICard>? picks = part.FromHand
+            IReadOnlyList<ICard> picks = part.FromHand
                 ? await CardChoice.ChooseForCostAsync(agent, ctx, caster, eligible, part.Count, prompt,
                     BotIntent.None, ct).ConfigureAwait(false)
-                : await SacrificeChoice.ChooseForCostAsync(agent, ctx, eligible.Cast<Permanent>().ToList(), part.Count,
+                : await SacrificeChoice.ChooseForCostAsync(agent, ctx, caster, eligible.Cast<Permanent>().ToList(), part.Count,
                     prompt, spell, ct).ConfigureAwait(false);
-            cost.Choose(index, picks ?? throw new CastCancelledException());
+            cost.Choose(index, picks);
         }
     }
 

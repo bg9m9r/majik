@@ -111,9 +111,15 @@ public sealed class OpeningHandLeylineAlternativeCost
             // Leylines, but stay safe against future shared-state quirks).
             if (card.Zone != ZoneType.Hand) continue;
 
-            var answer = await agent.ChooseOptionalAsync(
-                $"Begin with {card.Name} on the battlefield?",
-                BotIntent.OpeningHandLeyline, card.Name);
+            var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(new Majik.Core.Decisions.YesNo(
+                evt.Player,
+                new Majik.Core.Decisions.DecisionContext(
+                    Majik.Core.Decisions.DecisionReason.May,
+                    $"Begin with {card.Name} on the battlefield?")
+                {
+                    Intent = BotIntent.OpeningHandLeyline,
+                    SourceName = card.Name,
+                }));
 
             if (!answer) continue;
 

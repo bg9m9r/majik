@@ -120,9 +120,15 @@ public sealed class OpeningHandRevealAddManaTrigger
             // Defensive: skip if the card somehow left the hand mid-loop.
             if (card.Zone != ZoneType.Hand) continue;
 
-            var answer = await agent.ChooseOptionalAsync(
-                $"Reveal {card.Name} from your opening hand?",
-                BotIntent.Ramp, card.Name);
+            var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(new Majik.Core.Decisions.YesNo(
+                evt.Player,
+                new Majik.Core.Decisions.DecisionContext(
+                    Majik.Core.Decisions.DecisionReason.May,
+                    $"Reveal {card.Name} from your opening hand?")
+                {
+                    Intent = BotIntent.Ramp,
+                    SourceName = card.Name,
+                }));
 
             if (!answer) continue;
 

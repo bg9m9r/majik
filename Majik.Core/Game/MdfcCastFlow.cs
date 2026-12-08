@@ -93,14 +93,9 @@ public static class MdfcCastFlow
             Intent: BotIntent.None,
             Optional: false);
 
-        var picked = await agent.ChooseAsync(ctx, request, ct);
-        if (picked.Count > 0 && picked[0] is MdfcFaceChoice chosen && chosen.IsBack)
-        {
-            return back;
-        }
-
-        // Front face (explicit pick, decline, or any non-back result).
-        return null;
+        var picked = await Majik.Core.Decisions.AgentDecisions.Of(agent)
+            .Ask(Majik.Core.Decisions.DeclarativeChoice.Of(caster, ctx, request), ct);
+        return ((MdfcFaceChoice)picked[0]).IsBack ? back : null;
     }
 
     /// <summary>

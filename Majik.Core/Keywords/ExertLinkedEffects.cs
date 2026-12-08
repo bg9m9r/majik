@@ -136,8 +136,10 @@ public sealed class DiscardACardThenDrawEffect : IEffect
         if (hand.Count == 0) return;
         var card = hand.Count == 1 || ctx.AgentFor(you) is not { } agent
             ? hand[0]
-            : await agent.ChooseFromHandAsync(you, hand, BotIntent.Discard, ctx.Ct).ConfigureAwait(false);
-        if (card is null || !hand.Contains(card)) return;
+            : (await Decisions.AgentDecisions.Of(agent).Ask(new Decisions.ChooseOne<Cards.ICard>(
+                you,
+                new Decisions.DecisionContext(Decisions.DecisionReason.FromHand) { Intent = BotIntent.Discard },
+                hand), ctx.Ct).ConfigureAwait(false))!;
         Primitives.Fx.DiscardCard(you, card, wasCost: false, you.Game?.Services.EventBus);
         await Primitives.Fx.DrawCardsAsync(you, 1, ctx).ConfigureAwait(false);
     }

@@ -227,4 +227,10 @@ public enum DecisionReason
 
     /// <summary>A <see cref="Players.Agents.ChoiceRequest"/>, which says what it is itself.</summary>
     Declarative,
+
+    /// <summary>CR 508.1i, 509.1e — whether to pay what a declaration of attackers or blockers costs.</summary>
+    DeclarationCost,
+
+    /// <summary>Whether to cast a card an effect lets the player cast (cascade, CR 702.85a).</summary>
+    CastOffer,
 }

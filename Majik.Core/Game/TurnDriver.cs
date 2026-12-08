@@ -996,11 +996,12 @@ public sealed class TurnDriver
             if (WhyNotCastFree(activePlayer, card, def, free, ctx) is not null) continue;
             // CR 702.62a — "you MAY cast it without paying its mana cost. If
             // you don't, it remains exiled."
-            var cast = await agent.ChooseAsync(ctx, new Majik.Core.Players.Agents.ChoiceRequest(
-                Majik.Core.Players.Agents.ChoiceKind.YesNo,
-                $"{card.Name}: its last time counter was removed. Cast it without paying its mana cost?",
-                Min: 0, Max: 1, Candidates: Array.Empty<object>(),
-                Intent: Majik.Core.Cards.BotIntent.CardAdvantage, Optional: true), ct).ConfigureAwait(false);
+            var cast = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                Majik.Core.Decisions.DeclarativeChoice.Of(activePlayer, ctx, new Majik.Core.Players.Agents.ChoiceRequest(
+                    Majik.Core.Players.Agents.ChoiceKind.YesNo,
+                    $"{card.Name}: its last time counter was removed. Cast it without paying its mana cost?",
+                    Min: 0, Max: 1, Candidates: Array.Empty<object>(),
+                    Intent: Majik.Core.Cards.BotIntent.CardAdvantage, Optional: true)), ct).ConfigureAwait(false);
             if (cast.Count == 0) continue;
             try
             {
@@ -1628,7 +1629,8 @@ public sealed class TurnDriver
         var excess = hand.Count - max;
         if (excess <= 0) return;
 
-        var chosen = new List<ICard>();
+        // With nobody to ask, the cards from the start of the hand.
+        IReadOnlyList<ICard> chosen = hand.Take(excess).ToList();
         if (_agents.TryGetValue(active, out var agent))
         {
             var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
@@ -1639,12 +1641,10 @@ public sealed class TurnDriver
                 Max: excess,
                 Candidates: hand.Cast<object>().ToList(),
                 Intent: BotIntent.Discard);
-            var picked = await agent.ChooseAsync(ctx, request, ct).ConfigureAwait(false);
-            chosen.AddRange(picked.OfType<ICard>().Where(c => hand.Contains(c)).Distinct().Take(excess));
+            var picked = await Majik.Core.Decisions.AgentDecisions.Of(agent)
+                .Ask(Majik.Core.Decisions.DeclarativeChoice.Of(active, ctx, request), ct).ConfigureAwait(false);
+            chosen = picked.Cast<ICard>().ToList();
         }
-        // An agent that answers short (or none at all): the rest come from the
-        // start of the hand, so the hand always ends at the maximum.
-        chosen.AddRange(hand.Where(c => !chosen.Contains(c)).Take(excess - chosen.Count));
 
         foreach (var card in chosen)
         {
