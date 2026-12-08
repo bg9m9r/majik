@@ -2,4 +2,4 @@
 # A row lets the key go from exactly "from" on main up to "to" (a new key has from 0). See Ratchet.cs.
 # Delete a row when the guard says it is spent.
 target-pool-sites	own-pool	134	159	#4602: the last hand-written requests whose phrase reads the same pool keep the standing of a request with its own pool
-target-pool-sites	custom	174	223	#4602: the last candidate gatherers the phrase reader cannot express become counted static filters
+target-pool-sites	custom	174	219	#4602: the last candidate gatherers the phrase reader cannot express become counted static filters

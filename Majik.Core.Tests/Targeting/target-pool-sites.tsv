@@ -36,7 +36,6 @@ custom	CardData/Factories/CutDownFactory.cs	1
 custom	CardData/Factories/CyclonicRiftFactory.cs	1
 custom	CardData/Factories/DeadGoneFactory.cs	1
 custom	CardData/Factories/DefibrillatingCurrentFactory.cs	1
-custom	CardData/Factories/DesertFactory.cs	1
 custom	CardData/Factories/DevourerOfDestinyFactory.cs	1
 custom	CardData/Factories/DowsingShamanFactory.cs	1
 custom	CardData/Factories/DreadboreFactory.cs	1
@@ -127,8 +126,6 @@ custom	CardData/Factories/RecklessRageFactory.cs	2
 custom	CardData/Factories/RepealFactory.cs	1
 custom	CardData/Factories/RepelCalamityFactory.cs	1
 custom	CardData/Factories/ReprisalFactory.cs	1
-custom	CardData/Factories/RestlessRidgelineFactory.cs	1
-custom	CardData/Factories/RestlessVinestalkFactory.cs	1
 custom	CardData/Factories/RipApartFactory.cs	2
 custom	CardData/Factories/RoastFactory.cs	1
 custom	CardData/Factories/ScorchingDragonfireFactory.cs	1
@@ -181,7 +178,7 @@ custom	CardData/Factories/WitheringTormentFactory.cs	1
 custom	CardData/Factories/WorldBreakerFactory.cs	2
 custom	CardData/Factories/ZoralineCosmosCallerFactory.cs	1
 custom	CardData/LandActivatedAbilityBinder.cs	4
-custom	CardData/ManlandBinder.cs	2
+custom	CardData/ManlandBinder.cs	1
 custom	CardData/OracleActivatedAbilityBinder.cs	3
 custom	CardData/OracleTriggeredAbilityBinder.cs	1
 custom	CardData/SpellTemplates/Templates/Bespoke/GleefulDemolitionTemplate.cs	1

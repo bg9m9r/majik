@@ -985,9 +985,7 @@ public static class ManlandBinder
             targetRequests: new[]
             {
                 Majik.Core.Players.Agents.TargetRequest.For(
-                    TargetSpec.Matching(
-                        "another target attacking creature",
-                        static view => GatherOtherCreatures(view.SourceCard, view.AsViewer)),
+                    TargetSpec.Target("another target attacking creature"),
                     BotIntent.Buff),
             });
 
@@ -1085,19 +1083,6 @@ public static class ManlandBinder
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return null;
         return chosen[0][0];
-    }
-
-    /// <summary>CR 601.2c — every creature on the battlefield except the source
-    /// land itself ("another" / "other"). Scans every player's battlefield.</summary>
-    private static IReadOnlyList<object> GatherOtherCreatures(
-        ICard? land, Majik.Core.Game.GameContext ctx)
-    {
-        return ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())
-            .Where(c => !ReferenceEquals(c, land))
-            .Distinct()
-            .Cast<object>()
-            .ToList();
     }
 
     /// <summary>CR 601.2c — every card in any player's graveyard.</summary>

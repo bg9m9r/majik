@@ -2308,11 +2308,9 @@ non-static card lambda	CardData/Factories/RestlessCottageFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessFortressFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessPrairieFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessReefFactory.cs	2
-class test: Creature	CardData/Factories/RestlessRidgelineFactory.cs	1
 non-static card lambda	CardData/Factories/RestlessRidgelineFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessSpireFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessVentsFactory.cs	2
-class test: Creature	CardData/Factories/RestlessVinestalkFactory.cs	1
 non-static card lambda	CardData/Factories/RestlessVinestalkFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/RestorationAngelFactory.cs	1
 class test: Creature	CardData/Factories/RestorationAngelFactory.cs	1

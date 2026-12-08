@@ -56,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Triggers.OnAttackSelf"/> against
 ///   <see cref="Majik.Core.Domain.DomainEvents.CreatureAttacksEvent"/>
 ///   (CR 508.1f). A 0..1 <see cref="TargetRequest"/> models "up to one OTHER
-///   target creature" (CR 601.2c — optional, the candidate gatherer excludes
+///   target creature" (CR 601.2c — optional, the target spec excludes
 ///   the land itself). On resolution, when a target is chosen, a
 ///   <see cref="BecomesPTUntilEndOfTurnEffect"/> (Layer 7b, ExpiresAtEndOfTurn)
 ///   is registered against the chosen creature setting its base P/T to 3/3
@@ -184,7 +184,7 @@ public static class RestlessVinestalkFactory
         //
         // CR 508.1f (attack trigger) / CR 601.2c (optional "up to one" =
         // 0..1 target) / CR 613.7b (set-base P/T) / CR 514.2 (EOT expiry).
-        // The candidate gatherer enumerates OTHER creatures (excludes the
+        // The target spec offers OTHER creatures, any player's (excludes the
         // land itself per "other target creature"). On resolution, when a
         // target was chosen, registers a BecomesPTUntilEndOfTurnEffect against
         // that creature setting base P/T 3/3, flagged ExpiresAtEndOfTurn.
@@ -193,10 +193,7 @@ public static class RestlessVinestalkFactory
         TriggeredAbility? attackTrigger = null;
 
         var targetRequest = TargetRequest.For(
-                TargetSpec.Matching(
-                    "up to one other target creature",
-                    static view => view.SourceCard is { } self ? GatherOtherCreatures(self) : Array.Empty<object>(),
-                    min: 0));
+                TargetSpec.Target("up to one other target creature", min: 0));
 
         var pumpEffect = Effect.WithContext(
             $"{CardName}: up to one OTHER target creature has base P/T {TargetBasePower}/{TargetBaseToughness} until EOT (CR 613.7b)",
@@ -234,29 +231,12 @@ public static class RestlessVinestalkFactory
     }
 
     /// <summary>
-    /// CR 601.2c — candidate pool for "up to one OTHER target creature":
-    /// every battlefield <see cref="Creature"/> except the source land
-    /// itself (the land can be a creature while animated, but the oracle
-    /// says "other"). Scans both players' battlefields.
-    /// </summary>
-    private static IReadOnlyList<object> GatherOtherCreatures(ICard self)
-    {
-        return new[] { self.Owner, self.Controller }
-            .Where(p => p != null)
-            .SelectMany(p => p!.Zones.Battlefield.GetCards().Creatures())
-            .Where(c => !ReferenceEquals(c, self))
-            .Distinct()
-            .Cast<object>()
-            .ToList();
-    }
-
-    /// <summary>
     /// CR 608.2c — read the chosen "up to one other target creature" from the
     /// trigger's <see cref="TriggeredAbility.ChosenTargets"/>. Returns null
     /// when zero targets were chosen (legal under "up to one") or the chosen
     /// object is the source land itself (defensive — "other").
     /// </summary>
-    private static Creature? ResolveTargetCreature(TriggeredAbility? trigger, Land self)
+    private static Permanent? ResolveTargetCreature(TriggeredAbility? trigger, Land self)
     {
         if (trigger is null
             || trigger.ChosenTargets.Count == 0
@@ -265,8 +245,10 @@ public static class RestlessVinestalkFactory
             return null;
         }
 
-        var chosen = trigger.ChosenTargets[0][0] as Creature;
-        if (chosen == null || ReferenceEquals(chosen, self)) return null;
+        // CR 205.1b — a creature by its current types (an animated land too).
+        if (trigger.ChosenTargets[0][0] is not Permanent chosen
+            || !CurrentTypes.HasType(chosen, CardType.Creature)
+            || ReferenceEquals(chosen, self)) return null;
         return chosen;
     }
 }

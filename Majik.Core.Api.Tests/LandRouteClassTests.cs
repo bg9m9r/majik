@@ -63,6 +63,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         "target Assembly-Worker creature",
         "target 1/1 creature",
         "target legendary creature",
+        "target attacking creature",
     };
 
     public enum LineKind { Mana, Activated, Triggered, AsItEnters, Keyword, Static }
