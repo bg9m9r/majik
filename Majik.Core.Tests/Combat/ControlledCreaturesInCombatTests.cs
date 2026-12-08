@@ -269,6 +269,28 @@ public class ControlledCreaturesInCombatTests
         vanguard.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
     }
 
+    /// <summary>CR 400.7, 613.7d — a change of control moves a permanent to
+    /// another player's list but is no zone change: the same object, the same
+    /// timestamp, no move announced, no "enters" trigger.</summary>
+    [Fact]
+    public async Task AChangeOfControl_IsNotAZoneChange()
+    {
+        using var game = Table();
+        var visionary = Creature(game, game.Alice, "Elvish Visionary"); // "When this enters, draw a card."
+        var before = (visionary.Ref, visionary.Timestamp, visionary.ZoneChangeCount);
+        var hands = (game.Alice.Zones.Hand.Count, game.Bob.Zones.Hand.Count);
+        var moved = game.Record<Majik.Core.Events.CardMovedEvent>();
+
+        game.Script(game.Bob).QueueTargets([visionary]);
+        game.Enter(game.Bob, "Zealous Conscripts");
+        await game.ResolveAsync();
+
+        ShouldBeControlledBy(game, visionary, game.Bob);
+        (visionary.Ref, visionary.Timestamp, visionary.ZoneChangeCount).Should().Be(before);
+        moved.Should().NotContain(e => ReferenceEquals(e.Card, visionary));
+        (game.Alice.Zones.Hand.Count, game.Bob.Zones.Hand.Count).Should().Be(hands);
+    }
+
     [Fact]
     public async Task AStolenCreatureThatIsBounced_ReturnsToItsOwnersHand()
     {
