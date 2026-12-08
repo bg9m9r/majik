@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
@@ -78,6 +79,14 @@ internal sealed class ProposeTheSpell : ICastStage
     private static string? WhyCantBegin(CastProposal proposal, GameContext ctx, bool stackIsEmpty)
     {
         var (card, caster, alternativeCost) = (proposal.Card, proposal.Caster, proposal.Alternative);
+        // CR 305.9 — a land is played, never cast, whatever else it is and
+        // whatever cost a permission names; casting one would pass by the land
+        // play (#4867).
+        if (CurrentTypes.HasType(card, CardType.Land))
+        {
+            return $"Cannot cast {card.Name}: a land is played, not cast (CR 305.9).";
+        }
+
         // CR 118.6 — an object with no mana cost can't be cast for it.
         if (proposal.WithPriority && alternativeCost is null && card is Card { ManaCost: var printedCost }
             && string.IsNullOrWhiteSpace(printedCost))
