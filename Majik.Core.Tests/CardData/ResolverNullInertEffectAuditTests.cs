@@ -126,7 +126,7 @@ public sealed class ResolverNullInertEffectAuditTests
             {
                 public static object Create(Player owner, Func<IReadOnlyList<Permanent>>? attackers)
                 {
-                    attackers ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
+                    attackers ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
                     return new Effect("count", () => owner.GainLife(attackers().Count));
                 }
             }

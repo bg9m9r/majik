@@ -493,8 +493,8 @@ public class ChannelLandBinderTests
         var blocker = Bears("Blocker", bob);
         var idle = Bears("Idle", bob);
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
-        CombatMembershipRegistryProvider.Current.RecordBlocker(blocker);
+        LiveAttack.Declare(_alice, bob, attacker);
+        LiveAttack.Block(blocker, attacker);
 
         var candidates = request.ResolveCandidates(Ctx(bob));
 
@@ -523,7 +523,7 @@ public class ChannelLandBinderTests
         var ability = BindEiganjo();
         var attacker = Bears("Attacker", bob);
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
+        LiveAttack.Declare(bob, _alice, attacker);
 
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
         ability.Resolve();
@@ -541,11 +541,11 @@ public class ChannelLandBinderTests
         var ability = BindEiganjo();
         var attacker = Bears("Attacker", bob);
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
+        LiveAttack.Declare(bob, _alice, attacker);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
 
         // It is removed from combat (combat ends / fog) before resolution.
-        CombatMembershipRegistryProvider.Current.Clear();
+        LiveAttack.End(bob);
 
         ability.Resolve();
 
@@ -568,19 +568,18 @@ public class ChannelLandBinderTests
         var attacker = Bears("Attacker", bob);
         var stillAttacking = Bears("StillAttacking", bob);
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
-        CombatMembershipRegistryProvider.Current.RecordAttacker(stillAttacking);
+        LiveAttack.Declare(bob, _alice, attacker, stillAttacking);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
 
         // The chosen attacker is removed from combat (regenerated); combat is
         // NOT over — stillAttacking remains.
-        CombatMembershipRegistryProvider.Current.RemoveFromCombat(attacker);
+        attacker.RemoveFromCombat();
 
         ability.Resolve();
 
         attacker.Damage.Should().Be(0,
             "a target removed from combat mid-combat is no longer attacking or blocking (CR 506.4 / 608.2b)");
-        CombatMembershipRegistryProvider.Current.IsAttacking(stillAttacking).Should().BeTrue(
+        stillAttacking.IsAttacking().Should().BeTrue(
             "the rest of the combat is unaffected by one creature leaving combat");
     }
 
@@ -598,12 +597,10 @@ public class ChannelLandBinderTests
         var attacker = Bears("Attacker", bob);
         var stillAttacking = Bears("StillAttacking", bob);
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
-        CombatMembershipRegistryProvider.Current.RecordAttacker(stillAttacking);
+        LiveAttack.Declare(bob, _alice, attacker, stillAttacking);
 
-        // The first attacker leaves the battlefield (e.g. bounced to hand) — the
-        // move routes through OnBecameNewObject, which removes it
-        // from the game's combat-membership registry (CR 506.4a).
+        // The first attacker leaves the battlefield (e.g. bounced to hand): it
+        // is no longer the object the game's combat names (CR 506.4, 400.7).
         _game.Services.Zones.MoveCard(attacker, ZoneType.Battlefield, ZoneType.Hand);
 
         var candidates = request.ResolveCandidates(Ctx(bob));
@@ -620,21 +617,21 @@ public class ChannelLandBinderTests
         // CR 506.4a / 608.2b — the chosen creature was attacking when Eiganjo's
         // ability went on the stack, but it left the battlefield (bounced) before
         // resolution while combat continued. It is no longer a legal target and
-        // takes no damage; leaving the battlefield also drops it from the live
-        // combat-membership registry so it never lingers as a stale member.
+        // takes no damage; having left the battlefield it is not in the game's
+        // combat either, so it never lingers as a stale member.
         var bob = _game.Bob;
         var ability = BindEiganjo();
         var attacker = Bears("Attacker", bob);
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
+        LiveAttack.Declare(bob, _alice, attacker);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
 
         _game.Services.Zones.MoveCard(attacker, ZoneType.Battlefield, ZoneType.Hand); // bounced before Eiganjo resolves
 
         ability.Resolve();
 
-        CombatMembershipRegistryProvider.Current.IsAttackingOrBlocking(attacker)
-            .Should().BeFalse("a creature that left the battlefield is removed from combat (CR 506.4a)");
+        attacker.IsAttackingOrBlocking()
+            .Should().BeFalse("a creature that left the battlefield is removed from combat (CR 506.4)");
         attacker.Damage.Should().Be(0,
             "a target no longer on the battlefield is illegal at resolution (CR 608.2b)");
     }

@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Tests.Helpers;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using CombatAbilities = Majik.Core.Combat.CombatAbilities;

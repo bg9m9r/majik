@@ -10,6 +10,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -34,8 +35,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class StensiaMasqueradeFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Creature NewVampire(string name, Player controller, int power = 2, int toughness = 2)
     {
@@ -135,9 +137,6 @@ public class StensiaMasqueradeFactoryTests
     [Fact]
     public void FirstStrikeStatic_GrantsFirstStrike_OnlyWhileAttacking()
     {
-        var registry = new CombatMembershipRegistry();
-        using var scope = CombatMembershipRegistryProvider.PushScope(registry);
-
         // Wire to a bus so a combat-membership change rides an event and bumps
         // the continuous-effects memoization generation — exactly as the live
         // CombatFlow's AttackersDeclared event does in a real game (the
@@ -159,7 +158,7 @@ public class StensiaMasqueradeFactoryTests
         CombatAbilities.HasFirstStrike(vamp).Should().BeFalse();
 
         // Declared as an attacker → gains first strike (CR 702.7 / CR 613.1f).
-        registry.RecordAttacker(vamp);
+        LiveAttack.Declare(_alice, _bob, vamp);
         bus.Publish(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(vamp, _bob));
         effects.Compute(vamp).Keywords.Should().Contain("First strike",
             "attacking creatures you control have first strike");
@@ -169,16 +168,13 @@ public class StensiaMasqueradeFactoryTests
     [Fact]
     public void FirstStrikeStatic_DoesNotGrantToOpponentsAttackers()
     {
-        var registry = new CombatMembershipRegistry();
-        using var scope = CombatMembershipRegistryProvider.PushScope(registry);
-
         var bus = new Majik.Core.Tests.Helpers.TestEventBus();
         var effects = new ContinuousEffectsService(bus);
         var card = StensiaMasqueradeFactory.Create(_alice, continuousEffects: effects);
         PlaceOnBattlefield(card, _alice);
 
         var enemyVamp = NewVampire("Bob's Vampire", _bob);
-        registry.RecordAttacker(enemyVamp);
+        LiveAttack.Declare(_bob, _alice, enemyVamp);
         bus.Publish(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(enemyVamp, _alice));
 
         effects.Compute(enemyVamp).Keywords.Should().NotContain("First strike",
@@ -195,9 +191,6 @@ public class StensiaMasqueradeFactoryTests
         // path — proving the "Attacking creatures you control have first strike"
         // anthem is registered HERE (not only via a directly-supplied
         // ContinuousEffectsService overload) is the deferral's stated concern.
-        var registry = new CombatMembershipRegistry();
-        using var scope = CombatMembershipRegistryProvider.PushScope(registry);
-
         var bus = new Majik.Core.Tests.Helpers.TestEventBus();
         var effects = new ContinuousEffectsService(bus);
 
@@ -217,7 +210,7 @@ public class StensiaMasqueradeFactoryTests
         // Declared as an attacker → the prod-registered anthem grants first
         // strike (CR 702.7 / CR 613.1f), confirming the instance-swap dispatch
         // wired the continuous effect.
-        registry.RecordAttacker(vamp);
+        LiveAttack.Declare(_alice, _bob, vamp);
         bus.Publish(new CreatureAttacksEvent(vamp, _bob));
         effects.Compute(vamp).Keywords.Should().Contain("First strike",
             "the effects-aware prod dispatch registered the attacking-creatures first-strike anthem");

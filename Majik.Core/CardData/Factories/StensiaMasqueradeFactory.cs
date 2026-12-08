@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ContinuousEffectsService"/>; <see cref="CombatAbilities"/>
 ///   reads the effective keyword set, so an attacking creature gains first
 ///   strike for the combat-damage steps (CR 702.7c). Gated on the live combat
-///   membership via <see cref="Combat.CombatMembershipRegistryProvider"/>.
+///   membership via <see cref="Combat.CombatState"/>.
 ///
 /// ## Lifecycle
 /// The single-arg <see cref="Create(Player)"/> overload produces a shape-only

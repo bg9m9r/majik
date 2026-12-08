@@ -86,6 +86,10 @@ public sealed class GameContext
 
     /// <summary>Marks <paramref name="activator"/> as announcing an activation
     /// until the returned scope is disposed (see <see cref="ActivatingPlayer"/>).</summary>
+    /// <summary>CR 506 — the combat being fought in <see cref="Self"/>'s game
+    /// (<see cref="Game.Combat"/>); null when no creature is attacking.</summary>
+    public Majik.Core.Combat.CombatState? Combat => Self.Game?.Combat;
+
     public IDisposable BeginActivation(Player activator)
     {
         ActivatingPlayer = activator;

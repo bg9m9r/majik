@@ -530,9 +530,10 @@ internal sealed class SearchStrategy : IBotStrategy
     /// attack. The historical D1.5 problem — a sandbox resumed at Combat re-ran
     /// the opponent's attack declaration from scratch, so search could never
     /// see the real attack — is solved by the engine's combat-state resume:
-    /// the root <see cref="SimState"/> carries the live attack as an Id-level
-    /// <see cref="CombatResumeState"/> and every sandbox enters combat PAST
-    /// the declaration at the blocker ask (CR 509).
+    /// every copy of the game has its combat
+    /// (<see cref="Majik.Core.Game.Game.Combat"/>), the root
+    /// <see cref="SimState"/> says the attack is declared, and every sandbox
+    /// enters combat PAST the declaration at the blocker ask (CR 509).
     ///
     /// <para>Fallback guard (the D1.5 lesson): when the search fails, is
     /// gated out, or its chosen root move is not a block plan (a defender
@@ -567,7 +568,7 @@ internal sealed class SearchStrategy : IBotStrategy
             turnNumber: ctx.TurnNumber,
             phase: PhaseStateType.Combat,
             searchedSeat: self,                      // the DEFENDER
-            preDeclaredAttack: Majik.Core.Combat.CombatResumeState.FromAttackers(attackers, self));
+            attackersDeclared: true);
 
         // Concurrency gate (live bots only — null gate is the ungated default).
         // Starvation guard: a bounded wait that times out degrades THIS pick to

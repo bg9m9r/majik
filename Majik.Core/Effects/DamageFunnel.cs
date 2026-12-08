@@ -142,6 +142,18 @@ public static class DamageFunnel
             Depth.Value--;
         }
 
+        // CR 903.10a — combat damage a commander deals to a player is counted
+        // by the game, per commander card and player, from the damage as it was
+        // dealt: after prevention and replacement, to the player it was dealt
+        // to. Being a commander is the card's (CR 903.3), whatever kind of
+        // permanent it is now. The loss is a state-based action (CR 704.6c,
+        // CommanderDamageCheck).
+        if (dealt > 0 && combat && target is Player damaged && source is ICard dealer
+            && damaged.Game?.Commanders is { } commanders && commanders.IsCommander(dealer))
+        {
+            commanders.NoteCombatDamage(dealer, damaged, dealt);
+        }
+
         // CR 120.3 — one damage event per funnel call, published here, so a
         // "deals damage" / "is dealt damage" trigger does not depend on which
         // code dealt the damage.

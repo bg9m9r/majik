@@ -38,8 +38,9 @@ public static partial class TargetCandidateService
             var blocking = words.Contains("blocking");
             if (attacking || blocking)
             {
-                var combat = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
-                var inCombat = (attacking && combat.IsAttacking(p)) || (blocking && combat.IsBlocking(p));
+                var combat = Majik.Core.Combat.CombatStatus.Of(p);
+                var inCombat = combat is not null
+                    && ((attacking && combat.IsAttacking(p)) || (blocking && combat.IsBlocking(p)));
                 if (!inCombat) return false;
             }
         }
