@@ -48,7 +48,7 @@ public sealed class BloodMoonInAGameTests
         // and only Blood Moon can keep the ability from being offered.
         var forest = t.In(t.Alice, ZoneType.Battlefield, "Forest");
         Look? under = null, after = null;
-        var forced = false;
+        bool? forced = null;
         bool? animatedAfterForce = null;
         var tappedAfterForce = -1;
         await t.RunAsync(maxTurns: 3, alice: p =>
@@ -68,12 +68,10 @@ public sealed class BloodMoonInAGameTests
                 // Float {G} from the Forest (basic, so untouched by Blood Moon).
                 if (!((Permanent)forest).IsTapped && under is null) return new ActivateManaAbilityCommand(forest.InstanceId, "G");
                 if (under is null) { under = Now(); }
-                if (!forced)
-                {
-                    // Mutavault's animation, sent anyway, is refused (CR 602.5c).
-                    forced = true;
-                    return new ActivateAbilityCommand(mutavault.InstanceId, animate.Id);
-                }
+                // Mutavault's animation, sent anyway, is refused (CR 602.5c): the
+                // prompt stays open, so this same one is answered below.
+                forced ??= t.Facade.SubmitAsync(
+                    new ActivateAbilityCommand(mutavault.InstanceId, animate.Id) { PlayerId = t.Alice.Id }).IsFaulted;
                 if (animatedAfterForce is null)
                 {
                     animatedAfterForce = t.Facade.ContinuousEffects.Compute(mutavault).Types.Contains(Majik.Core.Cards.Types.CardType.Creature);
@@ -91,6 +89,7 @@ public sealed class BloodMoonInAGameTests
         under.TriomeMana.Should().Be("R", "Raugrin Triome is only a Mountain");
         under.OptCastable.Should().BeFalse("no land makes blue mana under Blood Moon");
         under.MutavaultOffered.Should().BeFalse("Mutavault has lost its activated ability");
+        forced.Should().BeTrue("the engine takes only the actions it offers");
         animatedAfterForce.Should().BeFalse("Mutavault's animation, sent anyway, is refused (CR 602.5c)");
         tappedAfterForce.Should().Be(1, "a refused activation pays nothing: only the Forest, tapped for {G}, is tapped");
 

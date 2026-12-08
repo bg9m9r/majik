@@ -101,6 +101,8 @@ public class RejectedAnswerKeepsPromptTests
     public async Task CastSpell_UnknownCardOrTarget_Rejected_ThenValid()
     {
         var bolt = Put(new Instant("Lightning Bolt", "{R}"), _alice, ZoneType.Hand);
+        var mountain = Put(new Land("Mountain"), _alice, ZoneType.Battlefield); // so the prompt offers the cast
+        mountain.AddAbility(new ManaAbility(mountain, _alice, ManaCost.Parse("R")));
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
@@ -146,7 +148,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
-            Cmd(new ActivateAbilityCommand(pinger.InstanceId, Guid.NewGuid())), "*no non-mana activated ability with id*",
+            Cmd(new ActivateAbilityCommand(pinger.InstanceId, Guid.NewGuid())), "*not offered*",
             Cmd(new ActivateAbilityCommand(pinger.InstanceId, ping.Id)));
 
         action.Should().BeOfType<PriorityAction.ActivateAbility>();
@@ -164,7 +166,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
-            Cmd(new ActivateLoyaltyAbilityCommand(theirs.InstanceId, theirPlus.Id)), "*does not control permanent*",
+            Cmd(new ActivateLoyaltyAbilityCommand(theirs.InstanceId, theirPlus.Id)), "*not offered*",
             Cmd(new ActivateLoyaltyAbilityCommand(mine.InstanceId, plus.Id)));
 
         action.Should().BeOfType<PriorityAction.ActivateLoyaltyAbility>();

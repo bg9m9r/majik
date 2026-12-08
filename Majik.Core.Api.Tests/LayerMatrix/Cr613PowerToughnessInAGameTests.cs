@@ -153,17 +153,25 @@ public sealed class Cr613PowerToughnessInAGameTests
         var tez = (Planeswalker)t.In(t.Alice, ZoneType.Hand, "Tezzeret, Agent of Bolas");
         t.PreferTargets.Add(inkmoth.InstanceId);
         CardSnapshotDto? afterTez = null, afterReanimate = null;
+        // Sent only when the prompt lists it, as a client would (#4940).
+        GameCommand? Minus()
+        {
+            var id = tez.EffectiveAbilities.OfType<LoyaltyAbility>().First(a => a.LoyaltyChange == -1).Id;
+            return t.Prompts[^1].LegalActions!.ActivatableAbilities.Any(a => a.PermanentInstanceId == tez.InstanceId && a.AbilityId == id)
+                ? new ActivateLoyaltyAbilityCommand(tez.InstanceId, id)
+                : null;
+        }
         await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(tez),
             () => new ActivateAbilityCommand(inkmoth.InstanceId, Animation(inkmoth).Id),
-            () => new ActivateLoyaltyAbilityCommand(tez.InstanceId, tez.EffectiveAbilities.OfType<LoyaltyAbility>().First(a => a.LoyaltyChange == -1).Id),
+            Minus,
             () => { afterTez = Look.At(t, inkmoth); return new ActivateAbilityCommand(inkmoth.InstanceId, Animation(inkmoth).Id); },
             () => { afterReanimate = Look.At(t, inkmoth); return null; }));
 
         t.Problems.Should().BeEmpty();
         (afterReanimate!.Power, afterReanimate.Toughness).Should().Be((1, 1), "the second animation has the later timestamp (CR 613.7)");
         // Today Tezzeret's -1 cannot target the animated Inkmoth: "target artifact" reads
-        // printed types (#4482), so the later set is never made.
+        // printed types (#4482), so it is not offered and the later set is never made.
         ExpectedFailure.Because(LayerIssues.SetBaseTimestamp, () =>
             (afterTez!.Power, afterTez.Toughness).Should().Be((5, 5), "Tezzeret's -1 is later than the animation (CR 613.7)"));
     }

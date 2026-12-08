@@ -49,6 +49,14 @@ public class RemoteAgentTests
             .Which.Land.Should().BeSameAs(land);
     }
 
+    private void UntappedMountain()
+    {
+        var mountain = new Land("Mountain") { Owner = _alice };
+        mountain.ChangeController(_alice);
+        mountain.AddAbility(new ManaAbility(mountain, _alice, Majik.Core.ValueObjects.ManaCost.Parse("R")));
+        _game.Place(_alice, mountain);
+    }
+
     [Fact]
     public async Task CastSpell_Submitted_ResolvesToActionWithEmptyTargets()
     {
@@ -59,6 +67,7 @@ public class RemoteAgentTests
         // separate envelopes (CR 601.2b/c/d).
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
         _game.Place(_alice, bolt, ZoneType.Hand);
+        UntappedMountain(); // so the prompt offers the cast
         var agent = new RemoteAgent(_alice, cardLookup: id => id == bolt.InstanceId ? bolt : null);
         var ctx = NewContext();
 
@@ -85,6 +94,7 @@ public class RemoteAgentTests
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
         var goblin = new Creature("Goblin", "R", 1, 1) { Owner = _alice };
         _game.Place(_alice, bolt, ZoneType.Hand);
+        UntappedMountain(); // so the prompt offers the cast
         var agent = new RemoteAgent(_alice, cardLookup: id =>
             id == bolt.InstanceId ? bolt : id == goblin.InstanceId ? goblin : null);
         var ctx = NewContext();
@@ -744,7 +754,7 @@ public class RemoteAgentTests
         });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*does not control*");
+            .WithMessage("*not offered*");
         await Task.CompletedTask;
     }
 
@@ -961,7 +971,7 @@ public class RemoteAgentTests
         });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*no loyalty ability*");
+            .WithMessage("*not offered*");
         await Task.CompletedTask;
     }
 
@@ -990,7 +1000,7 @@ public class RemoteAgentTests
         });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*no non-mana activated ability*");
+            .WithMessage("*not offered*");
         await Task.CompletedTask;
     }
 
@@ -1000,7 +1010,7 @@ public class RemoteAgentTests
         // Alice needs to control SOMETHING with a non-mana activated
         // ability so the ExpectedCommandKinds gate even lets the command
         // through to Resolve; the wrong-kind check would otherwise fire
-        // first and mask the controller assertion under test.
+        // first and mask the refusal under test.
         var bob = _game.Bob;
         var aliceFetch = new Land("Misty Rainforest");
         aliceFetch.SetOwner(_alice);
@@ -1028,7 +1038,7 @@ public class RemoteAgentTests
         });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*does not control*");
+            .WithMessage("*not offered*");
         await Task.CompletedTask;
     }
 

@@ -144,9 +144,8 @@ public class CastAutoTapSourcesTests
     [Fact]
     public async Task Cast_InsufficientSources_FailsGracefully_NothingTapped()
     {
-        // {G}{G} but only one untapped Forest. Auto-select can't cover the
-        // cost → cast fails; the spell stays/returns to hand and NO land is
-        // tapped (atomicity — Pay simulates before committing).
+        // {G}{G} but only one untapped Forest: the cast is not offered, so the
+        // command is refused (CR 601.3) and NO land is tapped.
         var hydra = new Creature("Greenwheel Hydra", "GG", 3, 3);
         var facade = GameFacade.Create("Alice", "Bob",
             new ICard[] { hydra }, Array.Empty<ICard>());
@@ -159,20 +158,17 @@ public class CastAutoTapSourcesTests
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
 
-        await facade.SubmitAsync(new CastSpellCommand(
+        var cast = () => facade.SubmitAsync(new CastSpellCommand(
             CardInstanceId: hydra.InstanceId,
             TargetInstanceIds: Array.Empty<Guid>(),
             XValue: null,
             ModeIndex: null)
         { PlayerId = aliceId });
 
-        await facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>())
-        { PlayerId = aliceId });
-
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not offered*");
         facade.Alice.Zones.Hand.GetCards().Should().Contain(hydra,
-            "auto-select couldn't cover {G}{G}, so the cast failed and the spell stays in hand.");
-        forest.IsTapped.Should().BeFalse(
-            "atomicity — Pay simulates before tapping, so a failed pay leaves the land untapped.");
+            "{G}{G} cannot be paid, so the spell stays in hand.");
+        forest.IsTapped.Should().BeFalse("a refused cast taps nothing.");
         facade.Alice.ManaPool.IsEmpty.Should().BeTrue("no mana was generated for a failed cast.");
     }
 

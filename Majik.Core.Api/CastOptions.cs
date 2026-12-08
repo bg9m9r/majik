@@ -113,7 +113,9 @@ internal static class CastOptions
                 if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
             }
         }
-        foreach (var card in self.Zones.Exile.GetCards())
+        // CR 601.3 — "you may cast that card" names a player, not a zone: the
+        // card may be another player's, in their exile (#4940).
+        foreach (var card in ctx.AllPlayers.SelectMany(p => p.Zones.Exile.GetCards()))
         {
             if (FromExile(card, self) is { } option && WithTotalCost(option, self, ctx) is { } priced) yield return priced;
         }

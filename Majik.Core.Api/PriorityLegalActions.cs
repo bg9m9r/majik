@@ -17,7 +17,8 @@ namespace Majik.Core.Api;
 /// <summary>
 /// Computes the specific legal priority actions for <see cref="GameContext.Self"/>
 /// — shipped on the human seat's priority prompt as
-/// <see cref="PromptDto.LegalActions"/>. Where <see cref="PriorityKinds"/> is the
+/// <see cref="PromptDto.LegalActions"/>, and the only card-naming commands that
+/// prompt accepts (<see cref="RemoteAgent"/>, #4940). Where <see cref="PriorityKinds"/> is the
 /// coarse, permissive list of command TYPES, this names the exact lands, cards
 /// and abilities, built on the same gates the live engine applies when the
 /// command is dispatched (<see cref="Majik.Core.Game.TurnDriver"/>):
@@ -120,7 +121,7 @@ public static class PriorityLegalActions
                 if (Guard(card, "land play", () => card.HasType(CardType.Land) && LandIsPlayable(card))) lands.Add(card.InstanceId);
             }
             var fromExile = Guard<IReadOnlyList<ICard>>(self, "lands playable from exile",
-                () => Majik.Core.Keywords.ExilePlayPermission.PlayableLandsFromExile(self).ToList(),
+                () => Majik.Core.Keywords.ExilePlayPermission.PlayableLandsFromExile(self, ctx.AllPlayers).ToList(),
                 fallback: Array.Empty<ICard>());
             foreach (var card in fromExile)
             {

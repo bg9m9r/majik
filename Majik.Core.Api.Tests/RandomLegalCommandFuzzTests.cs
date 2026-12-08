@@ -418,85 +418,34 @@ public sealed class RandomLegalCommandFuzzTests
         }
 
         // ── Priority window: choose among the legal priority kinds. ─────────
-        return ChoosePriorityAction(facade, prompt, rng);
+        return ChoosePriorityAction(prompt, rng);
     }
 
     /// <summary>
-    /// At a priority window pick uniformly among the legal priority options the
-    /// engine offered (<see cref="PromptDto.ExpectedKinds"/>), but only build a
-    /// concrete command we can prove legal from PUBLIC state:
-    /// pass / play an in-hand land / cast an in-hand non-land / activate a mana
-    /// ability / activate a non-mana ability. Anything we can't legally
-    /// construct degrades to a pass.
+    /// At a priority window pick uniformly among passing and the actions the
+    /// prompt lists (<see cref="PromptDto.LegalActions"/>): the engine accepts
+    /// nothing else (#4940).
     /// </summary>
-    private static GameCommand ChoosePriorityAction(
-        GameFacade facade, PromptDto prompt, GameRandom rng)
+    private static GameCommand ChoosePriorityAction(PromptDto prompt, GameRandom rng)
     {
-        var kinds = prompt.ExpectedKinds;
-        var me = PlayerOf(facade, prompt.PlayerId);
-
-        // Build the menu of CONCRETE legal actions, each as a thunk. Index 0 is
-        // always Pass (CR 117.4) — the dominant option so games progress.
-        var options = new List<Func<GameCommand>>
+        // Index 0 is always Pass (CR 117.4).
+        var options = new List<GameCommand> { new PassPriorityCommand() };
+        if (prompt.LegalActions is { } legal)
         {
-            () => new PassPriorityCommand(),
-        };
-
-        if (kinds.Contains(nameof(PlayLandCommand)))
-        {
-            foreach (var land in me.Hand.Cards.Where(c => c.Types.Contains("Land")))
+            options.AddRange(legal.PlayableLandIds.Select(id => new PlayLandCommand(id)));
+            // No targets at cast time — the engine raises a follow-up
+            // ChooseTargets prompt for spells that need targets, which the
+            // chooser answers. Mana is paid via the auto-tap ChooseMana path.
+            options.AddRange((legal.CastOptions ?? []).Select(o =>
+                new CastSpellCommand(o.CardInstanceId, Array.Empty<Guid>(), null, null, o.Id)));
+            options.AddRange(legal.ActivatableAbilities.Select(a => a.Kind switch
             {
-                var id = land.InstanceId;
-                options.Add(() => new PlayLandCommand(id));
-            }
+                "Mana" => (GameCommand)new ActivateManaAbilityCommand(a.PermanentInstanceId, string.Empty),
+                "Loyalty" => new ActivateLoyaltyAbilityCommand(a.PermanentInstanceId, a.AbilityId),
+                _ => new ActivateAbilityCommand(a.PermanentInstanceId, a.AbilityId),
+            }));
         }
-
-        if (kinds.Contains(nameof(CastSpellCommand)))
-        {
-            foreach (var spell in me.Hand.Cards.Where(c => !c.Types.Contains("Land")))
-            {
-                var id = spell.InstanceId;
-                // No targets at cast time — the engine raises a follow-up
-                // ChooseTargets prompt for spells that need targets, which the
-                // chooser answers. Mana is paid via the auto-tap ChooseMana
-                // path. An unaffordable cast is rejected cleanly.
-                options.Add(() => new CastSpellCommand(id, Array.Empty<Guid>(), null, null));
-            }
-        }
-
-        if (kinds.Contains(nameof(ActivateManaAbilityCommand)))
-        {
-            var sources = me.Battlefield.Cards
-                .Where(c => !c.Tapped && c.Abilities.Any(a =>
-                    string.Equals(a.Kind, "Mana", StringComparison.OrdinalIgnoreCase)))
-                .ToList();
-            foreach (var src in sources)
-            {
-                var id = src.InstanceId;
-                options.Add(() => new ActivateManaAbilityCommand(id, string.Empty));
-            }
-        }
-
-        if (kinds.Contains(nameof(ActivateAbilityCommand)))
-        {
-            var sources = me.Battlefield.Cards
-                .Where(c => !c.Tapped)
-                .SelectMany(c => c.Abilities
-                    .Where(a => a.Id != null
-                        && !string.Equals(a.Kind, "Mana", StringComparison.OrdinalIgnoreCase))
-                    .Select(a => (Permanent: c.InstanceId, AbilityId: a.Id!.Value)))
-                .ToList();
-            foreach (var (permanent, abilityId) in sources)
-            {
-                options.Add(() => new ActivateAbilityCommand(permanent, abilityId));
-            }
-        }
-
-        // Bias toward passing so games terminate: pass ~half the time, else a
-        // random non-pass option. With only pass available we always pass.
-        if (options.Count == 1 || rng.Next(2) == 0)
-            return new PassPriorityCommand();
-        return options[1 + rng.Next(options.Count - 1)]();
+        return options[rng.Next(options.Count)];
     }
 
     // =======================================================================
