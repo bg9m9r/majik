@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -19,6 +20,7 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public sealed class CostOptionChoiceGuardTests
 {
+    private readonly TestGame _game = new();
     private static readonly Regex OptionName = new(@"Or(Pay|Discard|Reveal|Sacrifice|Exile)[A-Z]", RegexOptions.CultureInvariant);
 
     [Fact]
@@ -40,13 +42,12 @@ public sealed class CostOptionChoiceGuardTests
             .Should().BeEmpty("an 'or' cost asks which option is paid (CR 601.2b)");
     }
 
-    private static Player Alice()
+    private Player Alice()
     {
-        var alice = new Player("Alice", 20);
-        alice.Zones.Hand.AddCard(new Instant("Lightning Bolt", "{R}"));
+        var alice = _game.Alice;
+        _game.Place(alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Controller = alice };
-        alice.Zones.Battlefield.AddCard(bears);
-        bears.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bears);
         return alice;
     }
 

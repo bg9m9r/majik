@@ -14,6 +14,7 @@ using Majik.Core.Tests.Game;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -27,44 +28,35 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ManaProductionFunnelTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Land Mountain(Player owner)
     {
         var land = (Land)NamedCardFactory.Create("Mountain", owner);
         land.SetController(owner);
-        land.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(land);
+        _game.Place(owner, land);
         return land;
     }
 
     [Fact]
     public async Task ManabarbsTriggers_WhenALiveCastPaysByTappingAMountain()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var replacements = new Majik.Core.Effects.ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
         var players = new List<Player> { _alice, _bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
 
         var barbs = ManabarbsFactory.Create(_alice, triggers);
-        barbs.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(barbs);
+        _game.Place(_alice, barbs);
         var mountain = Mountain(_alice);
         var goblin = new Creature("Goblin", "{R}", 1, 1) { Owner = _alice, Controller = _alice };
-        goblin.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(goblin);
+        _game.Place(_alice, goblin, ZoneType.Hand);
         foreach (var p in players)
             for (var i = 0; i < 5; i++)
             {
                 var c = NamedCardFactory.Create("Mountain", p);
-                c.SetZone(ZoneType.Library);
-                p.Zones.Library.AddCard(c);
+                _game.Place(p, c, ZoneType.Library);
             }
 
         var manaEvents = new List<ManaAbilityActivatedEvent>();
@@ -73,21 +65,11 @@ public class ManaProductionFunnelTests
         var inner = new ScriptedAgent();
         inner.QueueMana(new ManaPayment(new ICard[] { mountain }));
         var aliceAgent = new MainPhaseCastAgent(inner, goblin, _alice);
-        AgentRegistry.Set(_alice, aliceAgent);
+        _game.SetAgent(_alice, aliceAgent);
         var bobAgent = new DeterministicBotAgent();
-        AgentRegistry.Set(_bob, bobAgent);
+        _game.SetAgent(_bob, bobAgent);
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent> { [_alice] = aliceAgent, [_bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new Majik.Core.Combat.CombatFlow(bus, sba),
-            continuousEffects: null,
-            replacements: replacements,
-            landDropTracker: new LandDropTracker(),
-            eventBus: bus);
-
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice, 2);
 
         goblin.Zone.Should().Be(ZoneType.Battlefield, "the cast was paid by tapping the Mountain");
         mountain.IsTapped.Should().BeTrue();
@@ -99,7 +81,7 @@ public class ManaProductionFunnelTests
     [Fact]
     public void APaymentThatTapsSources_PublishesOneEventPerSource_InPaymentOrder()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var first = Mountain(_alice);
         var second = Mountain(_alice);
         var events = new List<ManaAbilityActivatedEvent>();
@@ -122,8 +104,7 @@ public class ManaProductionFunnelTests
         // floating, it must not pay for an instant.
         var ziggurat = (Land)NamedCardFactory.Create("Ancient Ziggurat", _alice);
         ziggurat.SetController(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ziggurat);
+        _game.Place(_alice, ziggurat);
         var red = ziggurat.Abilities.OfType<IManaAbility>().Single(a => a.ManaGenerated.Red == 1);
 
         new ManaAbilityActivator().ActivateManaAbility(red, _alice);

@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -29,12 +30,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BorealShelfFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void BorealShelf_Identity_IsNonbasicSnowLand_WithNoBasicSubtypes()
     {
-        var land = (Land)NamedCardFactory.Create("Boreal Shelf", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Boreal Shelf");
 
         land.Name.Should().Be("Boreal Shelf");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -49,7 +51,7 @@ public class BorealShelfFactoryTests
     [Fact]
     public void BorealShelf_HasTwoManaAbilities_ProducingWhiteAndBlue()
     {
-        var land = (Land)NamedCardFactory.Create("Boreal Shelf", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Boreal Shelf");
         var mana = land.Abilities.OfType<ManaAbility>().ToList();
 
         mana.Should().HaveCount(2, "{T}: Add {W} or {U}");
@@ -60,7 +62,7 @@ public class BorealShelfFactoryTests
     [Fact]
     public void BorealShelf_HasNoExtraActivatedOrTriggeredAbility()
     {
-        var land = (Land)NamedCardFactory.Create("Boreal Shelf", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Boreal Shelf");
 
         // The plain snow tapland has no rider (no cycling, no life gain, no
         // scry) — only the two mana abilities.
@@ -71,8 +73,8 @@ public class BorealShelfFactoryTests
     [Fact]
     public void BorealShelf_RegistersEntersTappedReplacement_WhenBusSupplied()
     {
-        var replacements = new ReplacementBus();
-        var land = BorealShelfFactory.Create(_alice, replacements: replacements);
+        var replacements = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Boreal Shelf");
 
         land.Should().NotBeNull();
         // The replacement is registered on the supplied bus (CR 614.1c);

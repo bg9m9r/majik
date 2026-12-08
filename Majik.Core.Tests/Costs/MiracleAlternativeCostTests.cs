@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -26,13 +27,14 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class MiracleAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CanCastFor_InHand_OwnedBySelf_WithGrant_Yes()
     {
-        var c = new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice, Zone = ZoneType.Hand };
+        var c = _game.Place(_alice, new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice }, ZoneType.Hand);
         c.GrantRuntimeMiracle(ManaCost.Parse("{W}"));
         var miracle = new MiracleAlternativeCost(ManaCost.Parse("{W}"));
 
@@ -42,7 +44,7 @@ public class MiracleAlternativeCostTests
     [Fact]
     public void CanCastFor_NoGrant_No()
     {
-        var c = new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice, Zone = ZoneType.Hand };
+        var c = _game.Place(_alice, new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice }, ZoneType.Hand);
         var miracle = new MiracleAlternativeCost(ManaCost.Parse("{W}"));
 
         miracle.CanCastFor(c, _alice).Should().BeFalse(
@@ -52,7 +54,7 @@ public class MiracleAlternativeCostTests
     [Fact]
     public void CanCastFor_NotInHand_No()
     {
-        var c = new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice, Zone = ZoneType.Graveyard };
+        var c = _game.Place(_alice, new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice }, ZoneType.Graveyard);
         c.GrantRuntimeMiracle(ManaCost.Parse("{W}"));
         var miracle = new MiracleAlternativeCost(ManaCost.Parse("{W}"));
 
@@ -63,7 +65,7 @@ public class MiracleAlternativeCostTests
     [Fact]
     public void CanCastFor_OwnedByOther_No()
     {
-        var c = new Sorcery("Terminus", "{4}{W}{W}") { Owner = _bob, Zone = ZoneType.Hand };
+        var c = _game.Place(_bob, new Sorcery("Terminus", "{4}{W}{W}") { Owner = _bob }, ZoneType.Hand);
         c.GrantRuntimeMiracle(ManaCost.Parse("{W}"));
         var miracle = new MiracleAlternativeCost(ManaCost.Parse("{W}"));
 
@@ -74,7 +76,7 @@ public class MiracleAlternativeCostTests
     [Fact]
     public void OnResolved_ClearsTheRuntimeMiracleGrant()
     {
-        var c = new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice, Zone = ZoneType.Hand };
+        var c = _game.Place(_alice, new Sorcery("Terminus", "{4}{W}{W}") { Owner = _alice }, ZoneType.Hand);
         c.GrantRuntimeMiracle(ManaCost.Parse("{W}"));
         var miracle = new MiracleAlternativeCost(ManaCost.Parse("{W}"));
 
@@ -96,26 +98,24 @@ public class MiracleAlternativeCostTests
     public async Task Terminus_CastFromHandViaMiracle_ResolvesSweep_LandsInGraveyard_WindowClosed()
     {
         // ── Arrange ──────────────────────────────────────────────────────────
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, bus);
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Terminus freshly drawn — in Alice's hand with its miracle window open
         // (the draw hook would have stamped this when it was her first draw).
         var terminus = TerminusFactory.Create(alice);
-        terminus.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(terminus);
+        _game.Place(alice, terminus, ZoneType.Hand);
         terminus.GrantRuntimeMiracle(ManaCost.Parse(TerminusFactory.MiracleCostText));
 
         // A creature on the battlefield that the Terminus sweep will tuck.
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(bob);
         grizzly.SetController(bob);
-        grizzly.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(grizzly);
+        _game.Place(bob, grizzly);
 
         var altCost = new MiracleAlternativeCost(ManaCost.Parse(TerminusFactory.MiracleCostText));
 

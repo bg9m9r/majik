@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Mana;
 
@@ -29,7 +30,8 @@ namespace Majik.Core.Tests.Mana;
 /// </summary>
 public class SpendRestrictionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // SpendRestriction construction + invariants

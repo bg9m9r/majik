@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 /// <summary>
 /// CR 702.118 (Spectacle) — alt-cost legality + binder parsing + per-turn
@@ -17,6 +18,7 @@ using Xunit;
 /// </summary>
 public class SpectacleAlternativeCostTests
 {
+    private readonly TestGame _game = new();
     private const string SkewerOracle =
         "Spectacle {R} (You may cast this spell for its spectacle cost rather than " +
         "its mana cost if an opponent lost life this turn.)\n" +
@@ -29,7 +31,7 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void LoseLife_IncrementsLifeLostThisTurn()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
 
         p.LoseLife(3);
         p.LifeLostThisTurn.Should().Be(3);
@@ -42,7 +44,7 @@ public class SpectacleAlternativeCostTests
     public void LoseLife_Zero_DoesNotCountAsLifeLoss()
     {
         // CR 119.4 — losing 0 life isn't "losing life".
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         p.LoseLife(0);
         p.LifeLostThisTurn.Should().Be(0);
     }
@@ -50,7 +52,7 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void ResetTurnTrackers_ZeroesLifeLost()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         p.LoseLife(7);
         p.LifeLostThisTurn.Should().Be(7);
 
@@ -65,13 +67,13 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void CanCastFor_OpponentLostLife_CardInHand_True()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         bob.LoseLife(2); // burn earlier in turn
 
         var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(skewer);
+        { Owner = alice };
+        _game.Place(alice, skewer, ZoneType.Hand);
 
         var cost = new SpectacleAlternativeCost(
             ManaCost.Parse("R"), new[] { bob });
@@ -83,12 +85,12 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void CanCastFor_NoOpponentLostLife_False()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20); // bob.LifeLostThisTurn == 0
+        var alice = _game.Alice;
+        var bob = _game.Bob; // bob.LifeLostThisTurn == 0
 
         var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(skewer);
+        { Owner = alice };
+        _game.Place(alice, skewer, ZoneType.Hand);
 
         var cost = new SpectacleAlternativeCost(
             ManaCost.Parse("R"), new[] { bob });
@@ -100,13 +102,13 @@ public class SpectacleAlternativeCostTests
     public void CanCastFor_OnlyCasterLostLife_False()
     {
         // CR 702.118a — must be an OPPONENT's life loss, not the caster's.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         alice.LoseLife(3);
 
         var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(skewer);
+        { Owner = alice };
+        _game.Place(alice, skewer, ZoneType.Hand);
 
         var cost = new SpectacleAlternativeCost(
             ManaCost.Parse("R"), new[] { bob });
@@ -117,12 +119,12 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void CanCastFor_CardNotInHand_False()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         bob.LoseLife(2);
 
-        var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Graveyard };
+        var skewer = _game.Place(alice, new Sorcery("Skewer the Critics", "2R")
+        { Owner = alice }, ZoneType.Graveyard);
 
         var cost = new SpectacleAlternativeCost(
             ManaCost.Parse("R"), new[] { bob });
@@ -133,11 +135,11 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void OnResolved_IsNoOp()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         bob.LoseLife(2);
-        var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Hand };
+        var skewer = _game.Place(alice, new Sorcery("Skewer the Critics", "2R")
+        { Owner = alice }, ZoneType.Hand);
 
         var cost = new SpectacleAlternativeCost(
             ManaCost.Parse("R"), new[] { bob });
@@ -180,8 +182,8 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void Binder_TryBind_OpponentLostLife_YieldsAltCost()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         bob.LoseLife(1);
 
         var alt = SpectacleBinder.TryBind(SkewerOracle, alice, new[] { alice, bob });
@@ -193,8 +195,8 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void Binder_TryBind_NoOpponentLifeLoss_ReturnsNull()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var alt = SpectacleBinder.TryBind(SkewerOracle, alice, new[] { alice, bob });
 
@@ -204,8 +206,8 @@ public class SpectacleAlternativeCostTests
     [Fact]
     public void Binder_TryBind_NoSpectacleText_ReturnsNull()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         bob.LoseLife(3); // would satisfy condition if text matched
 
         var alt = SpectacleBinder.TryBind(

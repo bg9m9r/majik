@@ -12,6 +12,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -31,15 +32,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class AkroanCrusaderFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-
-    public AkroanCrusaderFactoryTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
 
     private static Majik.Core.Spells.Spell NewInstantSpell(Player controller, string name = "Spark",
         params ITarget[] targets)
@@ -51,7 +48,7 @@ public class AkroanCrusaderFactoryTests
     [Fact]
     public void AkroanCrusader_Identity()
     {
-        var ac = AkroanCrusaderFactory.Create(_alice);
+        var ac = (Creature)_game.Game.CreateCard(_alice, "Akroan Crusader");
 
         ac.Name.Should().Be("Akroan Crusader");
         ac.ManaCost.Should().Be("{R}");
@@ -69,12 +66,11 @@ public class AkroanCrusaderFactoryTests
     [Fact]
     public void HeroicTrigger_TargetedSpell_CreatesSoldierToken()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var ac = AkroanCrusaderFactory.Create(_alice, triggers, _zones);
-        ac.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ac);
+        var ac = (Creature)_game.Game.CreateCard(_alice, "Akroan Crusader");
+        _game.Place(_alice, ac);
 
         var preCount = _alice.Zones.Battlefield.GetCards().Count();
 
@@ -104,12 +100,11 @@ public class AkroanCrusaderFactoryTests
     [Fact]
     public void HeroicTrigger_UntargetedSpell_DoesNotFire()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var ac = AkroanCrusaderFactory.Create(_alice, triggers, _zones);
-        ac.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ac);
+        var ac = (Creature)_game.Game.CreateCard(_alice, "Akroan Crusader");
+        _game.Place(_alice, ac);
 
         _bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Tormenting Voice")));
         triggers.PendingCount.Should().Be(0);
@@ -118,12 +113,11 @@ public class AkroanCrusaderFactoryTests
     [Fact]
     public void HeroicTrigger_OpponentCastTargetingCrusader_DoesNotFire()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var ac = AkroanCrusaderFactory.Create(_alice, triggers, _zones);
-        ac.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ac);
+        var ac = (Creature)_game.Game.CreateCard(_alice, "Akroan Crusader");
+        _game.Place(_alice, ac);
 
         var bobsSpell = new Instant("Shock", "R") { Owner = _bob };
         _bus.Publish(new SpellCastEvent(
@@ -136,12 +130,11 @@ public class AkroanCrusaderFactoryTests
     [Fact]
     public void HeroicTrigger_SpellTargetingDifferentPermanent_DoesNotFire()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var ac = AkroanCrusaderFactory.Create(_alice, triggers, _zones);
-        ac.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ac);
+        var ac = (Creature)_game.Game.CreateCard(_alice, "Akroan Crusader");
+        _game.Place(_alice, ac);
 
         var other = new Creature("Other", "", 2, 2) { Owner = _alice, Controller = _alice };
         _bus.Publish(new SpellCastEvent(

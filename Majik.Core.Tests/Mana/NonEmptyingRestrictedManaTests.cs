@@ -4,6 +4,7 @@ using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Mana;
 
@@ -18,6 +19,7 @@ namespace Majik.Core.Tests.Mana;
 /// </summary>
 public class NonEmptyingRestrictedManaTests
 {
+    private readonly TestGame _game = new();
     private static readonly SpendRestriction ArtifactSpellsOnly =
         new("artifact spell",
             spell => spell.Card.HasType(Majik.Core.Cards.Types.CardType.Artifact));
@@ -28,7 +30,7 @@ public class NonEmptyingRestrictedManaTests
         // CR 106.1b — colorless {C} mana lives in the Generic bucket but,
         // when produced with a rider, records ManaColor.Colorless slots so the
         // gate + empty sweep can find them.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var source = new object();
 
         alice.AddManaToPool(
@@ -52,7 +54,7 @@ public class NonEmptyingRestrictedManaTests
         // CR 500.4 exception — "you don't lose this mana as steps and phases
         // end." A step/phase-boundary empty (endOfTurn: false) keeps the
         // flagged units (and their provenance slots) floating.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(
             ManaCost.Parse("CC"),
             provenanceSource: new object(),
@@ -71,7 +73,7 @@ public class NonEmptyingRestrictedManaTests
     {
         // A step/phase boundary empties ordinary mana even while protected
         // mana floats alongside it.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(
             ManaCost.Parse("C"),
             provenanceSource: new object(),
@@ -92,7 +94,7 @@ public class NonEmptyingRestrictedManaTests
     {
         // CR 514.2 — the "until end of turn" rider lapses; the end-of-turn
         // empty (default) clears even doesn't-empty mana.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(
             ManaCost.Parse("2"),
             provenanceSource: new object(),
@@ -110,7 +112,7 @@ public class NonEmptyingRestrictedManaTests
     {
         // Legacy behaviour preserved: with no protected mana floating, a
         // step-boundary empty is a full empty (the fast path).
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("RRG"));
 
         alice.EmptyManaPool(ManaDuration.Step);
@@ -122,7 +124,7 @@ public class NonEmptyingRestrictedManaTests
     [Fact]
     public void GenericCost_SpendsManaThatEmptiesBeforeManaThatIsKept()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"), lasts: ManaDuration.Turn);
         alice.AddManaToPool(ManaCost.Parse("G"));
 
@@ -135,7 +137,7 @@ public class NonEmptyingRestrictedManaTests
     [Fact]
     public void ColouredCost_StillSpendsKeptManaWhenOnlyItCanPay()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"), lasts: ManaDuration.Turn);
         alice.AddManaToPool(ManaCost.Parse("G"));
 

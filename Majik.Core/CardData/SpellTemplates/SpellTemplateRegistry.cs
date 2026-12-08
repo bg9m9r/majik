@@ -46,7 +46,8 @@ public sealed class SpellTemplateRegistry
         // #3538 — a template binds only when its match accounts for the whole
         // text; one that would drop a rider (Lightning Helix's life gain) does
         // not bind, and a later template may.
-        if (FirstBinding(ctx, accept: allowPartial ? null : t => SpellTemplateCoverage.Unaccounted(t, ctx).Length == 0)
+        if (FirstBinding(ctx, accept: allowPartial ? null : t => SpellTemplateCoverage.Unaccounted(t, ctx).Length == 0,
+                printedTargets: !allowPartial)
             is not var (t, def)) return null;
         // A lower-priority template would bind only part of the text.
         if (DefinesXInText(ctx.Entity) && def.HasVariableX) return null;
@@ -63,7 +64,7 @@ public sealed class SpellTemplateRegistry
     /// template refuses the text (checked first, before any binds, #4005).</summary>
     public (ISpellTemplate Template, SpellDefinition Definition)? FirstBinding(
         SpellBindContext ctx, Func<ISpellTemplate, bool>? skip = null,
-        Func<ISpellTemplate, bool>? accept = null, bool partialFallback = false)
+        Func<ISpellTemplate, bool>? accept = null, bool partialFallback = false, bool printedTargets = false)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         if (Refuser(ctx.Text, skip) is { } refuser)
@@ -77,6 +78,11 @@ public sealed class SpellTemplateRegistry
         {
             if (skip?.Invoke(t) == true) continue;
             if (t.TryBind(ctx) is not { } def) continue;
+            // #4908 — CR 115.1: a card's full binding targets what the card prints.
+            // A template whose target phrase is not the card's does not bind
+            // it; a partial binding is a listed, refused spell already, and a
+            // mode's text is judged with its card.
+            if (printedTargets && PrintedTargets.Unprinted(ctx.Entity, def) is not null) continue;
             if (accept is null || accept(t)) return (t, def);
             if (partialFallback) fallback ??= (t, def);
         }

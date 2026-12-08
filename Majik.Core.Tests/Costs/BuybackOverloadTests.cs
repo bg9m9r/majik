@@ -5,16 +5,18 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 public class BuybackOverloadTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Buyback_PaysMana_OnSuccess()
     {
         _alice.AddManaToPool(ManaCost.Parse("2"));
-        var card = new Instant("Capsize", "1U") { Owner = _alice, Zone = ZoneType.Stack };
+        var card = _game.Place(_alice, new Instant("Capsize", "1U") { Owner = _alice }, ZoneType.Stack);
         var bb = new BuybackAdditionalCost(card, ManaCost.Parse("2"));
 
         bb.Pay(_alice).Should().BeTrue();
@@ -24,7 +26,7 @@ public class BuybackOverloadTests
     [Fact]
     public void Buyback_InsufficientMana_Fails()
     {
-        var card = new Instant("Capsize", "1U") { Owner = _alice, Zone = ZoneType.Stack };
+        var card = _game.Place(_alice, new Instant("Capsize", "1U") { Owner = _alice }, ZoneType.Stack);
         var bb = new BuybackAdditionalCost(card, ManaCost.Parse("2"));
 
         bb.Pay(_alice).Should().BeFalse();
@@ -33,7 +35,7 @@ public class BuybackOverloadTests
     [Fact]
     public void Buyback_ReturnOnResolve_PutsCardFromStackToHand()
     {
-        var card = new Instant("Capsize", "1U") { Owner = _alice, Zone = ZoneType.Stack };
+        var card = _game.Place(_alice, new Instant("Capsize", "1U") { Owner = _alice }, ZoneType.Stack);
         var bb = new BuybackAdditionalCost(card, ManaCost.Parse("2"));
 
         bb.ReturnOnResolve(_alice);
@@ -45,7 +47,7 @@ public class BuybackOverloadTests
     [Fact]
     public void Overload_CanCastFromHand_OwnedBySelf()
     {
-        var card = new Instant("Mizzium Mortars", "1R") { Owner = _alice, Zone = ZoneType.Hand };
+        var card = _game.Place(_alice, new Instant("Mizzium Mortars", "1R") { Owner = _alice }, ZoneType.Hand);
         var ov = new OverloadAlternativeCost(ManaCost.Parse("4RR"));
 
         ov.CanCastFor(card, _alice).Should().BeTrue();
@@ -55,7 +57,7 @@ public class BuybackOverloadTests
     [Fact]
     public void Overload_IsOverloaded_FlippedTrueAfterOnResolved()
     {
-        var card = new Instant("Mizzium Mortars", "1R") { Owner = _alice, Zone = ZoneType.Hand };
+        var card = _game.Place(_alice, new Instant("Mizzium Mortars", "1R") { Owner = _alice }, ZoneType.Hand);
         var ov = new OverloadAlternativeCost(ManaCost.Parse("4RR"));
 
         ov.IsOverloaded.Should().BeFalse();

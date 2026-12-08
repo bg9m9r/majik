@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -27,12 +28,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Mode 2 (draw): controller draws the top card of their library.
 /// </summary>
 [Trait("Color", "U")]
-public class AetherChannelerFactoryTests : IDisposable
+public class AetherChannelerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public void Dispose() => AgentRegistry.Clear();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -41,7 +41,7 @@ public class AetherChannelerFactoryTests : IDisposable
     [Fact]
     public void AetherChanneler_Identity()
     {
-        var c = AetherChannelerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
 
         c.Name.Should().Be("Aether Channeler");
         c.HasType(CardType.Creature).Should().BeTrue();
@@ -57,7 +57,7 @@ public class AetherChannelerFactoryTests : IDisposable
     [Fact]
     public void AetherChanneler_IsBlue()
     {
-        var c = AetherChannelerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
 
         var colors = CardColors.GetColors(c);
         colors.Should().Contain(ManaColor.Blue,
@@ -68,7 +68,7 @@ public class AetherChannelerFactoryTests : IDisposable
     [Fact]
     public void AetherChanneler_ManaValue_IsThree()
     {
-        var c = AetherChannelerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
 
         // {2}{U} = mana value 3 (CR 202.3).
         c.ManaCostValue.TotalValue.Should().Be(3, "CR 202.3 — {2}{U} has mana value 3");
@@ -88,7 +88,7 @@ public class AetherChannelerFactoryTests : IDisposable
     [Fact]
     public void AetherChanneler_HasExactlyOneTriggeredAbility_BattlefieldActive()
     {
-        var c = AetherChannelerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
 
         var triggers = c.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1, "exactly one ETB modal trigger");
@@ -105,13 +105,14 @@ public class AetherChannelerFactoryTests : IDisposable
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AetherChanneler_Mode0_CreatesWhiteFlyingBirdToken()
+    public async Task AetherChanneler_Mode0_CreatesWhiteFlyingBirdToken()
     {
-        var alice = new Player("Alice", 20);
-        var channeler = AetherChannelerFactory.Create(alice, mode: 0);
+        var alice = _game.Alice;
+        var channeler = (Creature)_game.Game.CreateCard(alice, "Aether Channeler");
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(alice).QueueMode(0);
+        await etb.ResolveAsync(_game.Script(alice), _game.Context(alice));
 
         var bird = alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
@@ -134,23 +135,23 @@ public class AetherChannelerFactoryTests : IDisposable
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AetherChanneler_Mode1_BouncesNonlandPermanent_ToOwnersHand()
+    public async Task AetherChanneler_Mode1_BouncesNonlandPermanent_ToOwnersHand()
     {
-        var channeler = AetherChannelerFactory.Create(_alice, mode: 1);
+        var channeler = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
 
         // Bob's creature — a legal "another nonland permanent" target.
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(_bob);
         grizzly.SetController(_bob);
-        grizzly.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(grizzly);
+        _game.Place(_bob, grizzly);
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
         etb.SetChosenTargets(new IReadOnlyList<object>[]
         {
             new object[] { grizzly },
         });
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(_alice).QueueMode(1);
+        await etb.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
 
         grizzly.Zone.Should().Be(ZoneType.Hand,
             "mode 1 returns the target nonland permanent to its owner's hand (CR 701.20)");
@@ -163,13 +164,13 @@ public class AetherChannelerFactoryTests : IDisposable
     public void AetherChanneler_Mode1_LandTarget_IsNotBounced()
     {
         // "nonland permanent" — a land target is illegal (CR 608.2b re-check).
-        var channeler = AetherChannelerFactory.Create(_alice, mode: 1);
+        // Overload: the effect's own guard is the subject; a game also drops the target.
+        var channeler = AetherChannelerFactory.Create(_alice, mode: AetherChannelerFactory.ModeBounce);
 
         var island = new Land("Island", subtypes: new[] { CardSubtype.Island });
         island.SetOwner(_bob);
         island.SetController(_bob);
-        island.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(island);
+        _game.Place(_bob, island);
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
         etb.SetChosenTargets(new IReadOnlyList<object>[]
@@ -187,9 +188,9 @@ public class AetherChannelerFactoryTests : IDisposable
     public void AetherChanneler_Mode1_SelfTarget_IsNotBounced()
     {
         // "another" — Aether Channeler cannot bounce itself.
-        var channeler = AetherChannelerFactory.Create(_alice, mode: 1);
-        channeler.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(channeler);
+        // Overload: the effect's own guard is the subject; a game also drops the target.
+        var channeler = AetherChannelerFactory.Create(_alice, mode: AetherChannelerFactory.ModeBounce);
+        _game.Place(_alice, channeler);
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
         etb.SetChosenTargets(new IReadOnlyList<object>[]
@@ -207,18 +208,19 @@ public class AetherChannelerFactoryTests : IDisposable
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AetherChanneler_Mode2_DrawsTopCard()
+    public async Task AetherChanneler_Mode2_DrawsTopCard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var topCard = new Creature("CardA", "{W}", 1, 1);
         topCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(topCard);
+        _game.Place(alice, topCard, ZoneType.Library);
 
-        var channeler = AetherChannelerFactory.Create(alice, mode: 2);
+        var channeler = (Creature)_game.Game.CreateCard(alice, "Aether Channeler");
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(alice).QueueMode(2);
+        await etb.ResolveAsync(_game.Script(alice), _game.Context(alice));
 
         alice.Zones.Hand.GetCards().Should().Contain(topCard,
             "mode 2 draws the top card of the library (CR 121.1)");
@@ -232,17 +234,17 @@ public class AetherChannelerFactoryTests : IDisposable
     [Fact]
     public void AetherChanneler_WiredCreate_Mode2_EnteringBattlefield_DrawsACard()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggerManager = new TriggerManager(stack, bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggerManager = _game.Services.Triggers;
 
         var topCard = new Creature("CardA", "{W}", 1, 1);
         topCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(topCard);
+        _game.Place(alice, topCard, ZoneType.Library);
 
-        var channeler = AetherChannelerFactory.Create(alice, mode: 2, triggers: triggerManager);
-        channeler.SetZone(ZoneType.Battlefield);
+        var channeler = (Creature)_game.Game.CreateCard(alice, "Aether Channeler");
+        _game.Place(channeler.Owner!, channeler);
 
         var moveEvent = new CardMovedEvent(channeler, ZoneType.Hand, ZoneType.Battlefield);
         bus.Publish(moveEvent);

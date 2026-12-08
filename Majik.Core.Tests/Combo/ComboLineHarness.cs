@@ -115,8 +115,7 @@ public sealed class ComboLineHarness
             eventBus: Facade.EventBus);
         live.SetOwner(Belcher);
         live.SetController(Belcher);
-        live.SetZone(ZoneType.Battlefield);
-        Belcher.Zones.GetZone(ZoneType.Battlefield).AddCard(live);
+        Facade.Place(Belcher, live, ZoneType.Battlefield);
         return live;
     }
 

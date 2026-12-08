@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Stack;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Spells;
 
@@ -32,17 +33,16 @@ namespace Majik.Core.Tests.Spells;
 /// </summary>
 public class CannotBeCounteredTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public CannotBeCounteredTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -84,7 +84,7 @@ public class CannotBeCounteredTests
         // out of sync with the stack (spell still on stack but card
         // marked graveyard).
         var card = new Creature("Big", "{15}", 15, 15) { Owner = _alice };
-        card.SetZone(ZoneType.Stack);
+        _game.Place(_alice, card, ZoneType.Stack);
         var spell = new Majik.Core.Spells.Spell(card, _alice) { CannotBeCountered = true };
         _stack.Push(spell);
 
@@ -99,7 +99,7 @@ public class CannotBeCounteredTests
     {
         // Control case — no CannotBeCountered stamp.
         var card = new Instant("Bolt", "{R}") { Owner = _alice };
-        card.SetZone(ZoneType.Stack);
+        _game.Place(_alice, card, ZoneType.Stack);
         var spell = new Majik.Core.Spells.Spell(card, _alice);
         _stack.Push(spell);
 
@@ -118,7 +118,7 @@ public class CannotBeCounteredTests
         // never uncounterable and is popped normally. This is the "non-
         // stack target" control case mentioned in the spec: the flag is
         // a stack-object-shaped surface, not a generic targeting gate.
-        var token = new DummyStackObject();
+        var token = new DummyStackObject(_bob);
         _stack.Push(token);
 
         var removed = OracleSpellBinder_RemoveFromStackForTest(_stack, token);
@@ -130,7 +130,7 @@ public class CannotBeCounteredTests
     [Fact]
     public async Task SpellCastFlow_StampsCannotBeCountered_WhenCardCarriesUncounterableMarker()
     {
-        var card = new Instant("Pact", "{0}") { Owner = _alice, Zone = ZoneType.Hand };
+        var card = _game.Place(_alice, new Instant("Pact", "{0}") { Owner = _alice }, ZoneType.Hand);
         card.AddAbility(new KeywordAbility("Uncounterable", card, _alice));
 
         var agent = new ScriptedAgent();
@@ -148,7 +148,7 @@ public class CannotBeCounteredTests
     [Fact]
     public async Task SpellCastFlow_LeavesCannotBeCounteredFalse_ForNormalSpells()
     {
-        var card = new Instant("Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
+        var card = _game.Place(_alice, new Instant("Bolt", "{R}") { Owner = _alice }, ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
 
@@ -173,10 +173,10 @@ public class CannotBeCounteredTests
         Majik.Core.Stack.Stack stack, IStackObject obj) =>
         OracleSpellBinder.RemoveFromStack(stack, obj);
 
-    private sealed class DummyStackObject : IStackObject
+    private sealed class DummyStackObject(Player controller) : IStackObject
     {
         public Guid Id { get; } = Guid.NewGuid();
-        public Player Controller { get; } = new("Carol", 20);
+        public Player Controller { get; } = controller;
         public DateTime Timestamp { get; } = DateTime.UtcNow;
         public bool IsResolving => false;
         public ValueTask ResolveAsync(Majik.Core.Players.Agents.IPlayerAgent? agent, Majik.Core.Game.GameContext? game, System.Threading.CancellationToken ct = default) => ValueTask.CompletedTask;

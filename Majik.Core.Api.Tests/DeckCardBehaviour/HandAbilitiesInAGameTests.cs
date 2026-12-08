@@ -129,6 +129,33 @@ public sealed class HandAbilitiesInAGameTests
     }
 
     [Fact]
+    public async Task Otawara_Channel_IsOfferedAnArtifactLand_NotAPlainLand()
+    {
+        // #4908 — "target artifact, creature, enchantment, or planeswalker":
+        // an artifact land is an artifact (CR 205.2a, 115.1).
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Otawara, Soaring City" }, Battlefield: new[] { "Island", "Wastes", "Wastes", "Wastes" }),
+            new Seat(Battlefield: new[] { "Darksteel Citadel", "Forest" }));
+        var otawara = t.In(t.Alice, ZoneType.Hand, "Otawara, Soaring City");
+        var citadel = t.In(t.Bob, ZoneType.Battlefield, "Darksteel Citadel");
+        var forest = t.In(t.Bob, ZoneType.Battlefield, "Forest");
+        t.PreferTargets.Add(citadel.InstanceId);
+        var script = new ActivateFromZone(t, otawara);
+
+        await t.RunAsync(script.Next);
+
+        t.Problems.Should().BeEmpty();
+        script.Offered.Should().BeTrue();
+        List<Guid> offered;
+        lock (t.Prompts)
+            offered = t.Prompts.Last(p => p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand)))
+                .Candidates!.Select(c => c.InstanceId).ToList();
+        offered.Should().Contain(citadel.InstanceId, "Darksteel Citadel is an artifact");
+        offered.Should().NotContain(forest.InstanceId, "a land that is none of the four types is not offered");
+        citadel.Zone.Should().Be(ZoneType.Hand, "the channel ability returned it to its owner's hand");
+    }
+
+    [Fact]
     public async Task Otawara_Channel_CostsOneLessPerLegendaryCreature()
     {
         // #3717 — "This ability costs {1} less to activate for each legendary

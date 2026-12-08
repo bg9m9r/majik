@@ -99,7 +99,7 @@ public static class IzzetCharmFactory
             // Mode 0 — counter noncreature spell unless pay {2}.
             new TargetRequest("target noncreature spell", 0, 1, Array.Empty<object>(), BotIntent.Counter),
             // Mode 1 — 2 damage to any target.
-            new TargetRequest("any target", 0, 1, Array.Empty<object>(), BotIntent.Burn),
+            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Burn),
             // Mode 2 — draw two, discard two (no target).
             new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Draw),
         };

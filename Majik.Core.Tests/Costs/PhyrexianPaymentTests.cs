@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -18,11 +19,13 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class PhyrexianPaymentTests
 {
-    private static void Basic(Player p, string name)
+    private readonly TestGame _game = new();
+
+    private void Basic(Player p, string name)
     {
         var land = (Land)NamedCardFactory.Create(name, p);
         land.ChangeController(p);
-        p.Zones.Battlefield.AddCard(land);
+        _game.Place(p, land);
     }
 
     [Theory]
@@ -30,7 +33,8 @@ public class PhyrexianPaymentTests
     [InlineData(3, true, 1)]
     public void AutoPay_NeverPaysLethalLife(int life, bool pays, int lifeAfter)
     {
-        var payer = new Player("Alice", life);
+        var payer = _game.Alice;
+        payer.SetLifeTotal(life);
         var resolver = new ManaPaymentResolver();
 
         resolver.Pay(payer, ManaCost.Parse("{R/P}"), ManaPayment.Empty).Should().Be(pays);
@@ -41,7 +45,7 @@ public class PhyrexianPaymentTests
     [Fact]
     public void AutoPay_PaysWithMana_BeforeLife()
     {
-        var payer = new Player("Alice", 20);
+        var payer = _game.Alice;
         Basic(payer, "Mountain");
 
         var resolver = new ManaPaymentResolver();
@@ -54,7 +58,7 @@ public class PhyrexianPaymentTests
     [Fact]
     public void TheNamedSplit_IsTheOnlyOne_EvenWhenManaCouldPay()
     {
-        var payer = new Player("Alice", 20);
+        var payer = _game.Alice;
         Basic(payer, "Mountain");
 
         new ManaPaymentResolver().Pay(payer, ManaCost.Parse("{R/P}"), ManaPayment.Empty with { PhyrexianLife = [ManaColor.Red] })

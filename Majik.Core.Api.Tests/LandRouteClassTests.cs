@@ -432,8 +432,8 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     [MemberData(nameof(PainLandsWithColourless))]
     public async Task APainLand_MakesColourless_ForNoDamage(string land)
     {
-        var t = LiveTable.Create(new Seat(Hand: ["Shadowspear"], Battlefield: [land]), new Seat());
-        var card = t.In(t.Alice, ZoneType.Hand, "Shadowspear");
+        var t = LiveTable.Create(new Seat(Hand: ["Bonesplitter"], Battlefield: [land]), new Seat());
+        var card = t.In(t.Alice, ZoneType.Hand, "Bonesplitter");
         var cast = false;
         await t.RunAsync(p =>
         {

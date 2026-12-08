@@ -11,6 +11,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -35,7 +36,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class AbbotOfKeralKeepFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Majik.Core.Spells.Spell NewInstantSpell(Player controller, string name = "Bolt")
     {
@@ -49,12 +51,11 @@ public class AbbotOfKeralKeepFactoryTests
         return new Majik.Core.Spells.Spell(creature, controller);
     }
 
-    private static Card NewCardInLibrary(Player owner, string name)
+    private Card NewCardInLibrary(Player owner, string name)
     {
         ICard c = new Card(name, "R");
         c.SetOwner(owner);
-        owner.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(owner, c, ZoneType.Library);
         return (Card)c;
     }
 
@@ -65,7 +66,7 @@ public class AbbotOfKeralKeepFactoryTests
     [Fact]
     public void Abbot_Identity_HumanMonk_2_1_AtCost1R()
     {
-        var card = AbbotOfKeralKeepFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Abbot of Keral Keep");
 
         card.Name.Should().Be("Abbot of Keral Keep");
         card.ManaCost.Should().Be("{1}{R}");
@@ -85,14 +86,14 @@ public class AbbotOfKeralKeepFactoryTests
         // on the game's service.
         var card = AbbotOfKeralKeepFactory.Create(_alice);
         card.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("only the ETB trigger");
-        var live = AbbotOfKeralKeepFactory.Create(_alice, null, null, new ContinuousEffectsService());
+        var live = AbbotOfKeralKeepFactory.Create(_alice, null, null, _game.Services.Effects);
         live.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2, "prowess and the ETB trigger");
     }
 
     [Fact]
     public void Abbot_EtbTrigger_IsBattlefieldActive()
     {
-        var card = AbbotOfKeralKeepFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Abbot of Keral Keep");
 
         var etb = card.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Effects.Any(e => e.Description.Contains("Abbot of Keral Keep")));
@@ -107,13 +108,13 @@ public class AbbotOfKeralKeepFactoryTests
     [Fact]
     public void CastingNoncreatureSpell_PumpsPlus1Plus1EOT()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var effects = _game.Services.Effects;
 
-        var card = AbbotOfKeralKeepFactory.Create(_alice, bus, triggers, effects);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Abbot of Keral Keep");
+        _game.Place(_alice, card);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Lightning Bolt")));
 
@@ -130,13 +131,13 @@ public class AbbotOfKeralKeepFactoryTests
     [Fact]
     public void CastingCreatureSpell_NoProwessPump()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var effects = _game.Services.Effects;
 
-        var card = AbbotOfKeralKeepFactory.Create(_alice, bus, triggers, effects);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Abbot of Keral Keep");
+        _game.Place(_alice, card);
 
         bus.Publish(new SpellCastEvent(NewCreatureSpell(_alice, "Grizzly Bears")));
 
@@ -152,14 +153,13 @@ public class AbbotOfKeralKeepFactoryTests
     [Fact]
     public void Etb_ExilesTopOfLibrary_AndGrantsPlay()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var effects = _game.Services.Effects;
 
-        var card = AbbotOfKeralKeepFactory.Create(_alice, bus, triggers, effects);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Abbot of Keral Keep");
+        _game.Place(_alice, card);
 
         var top = NewCardInLibrary(_alice, "Shock");
 
@@ -176,14 +176,13 @@ public class AbbotOfKeralKeepFactoryTests
     [Fact]
     public void Etb_EmptyLibrary_IsNoOp()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var effects = _game.Services.Effects;
 
-        var card = AbbotOfKeralKeepFactory.Create(_alice, bus, triggers, effects);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Abbot of Keral Keep");
+        _game.Place(_alice, card);
 
         // No cards in Alice's library.
         var etb = card.Abilities.OfType<TriggeredAbility>()

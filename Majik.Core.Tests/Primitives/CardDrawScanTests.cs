@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Cards;
@@ -5,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Primitives;
 
@@ -25,6 +27,7 @@ namespace Majik.Core.Tests.Primitives;
 /// </summary>
 public class CardDrawScanTests
 {
+    private readonly TestGame _game = new();
     /// <summary>Library-to-hand moves that are not draws, per file.</summary>
     private static readonly Dictionary<string, int> NotADraw = new()
     {
@@ -139,16 +142,15 @@ public class CardDrawScanTests
     [Fact]
     public void DrawCards_PublishesOneEventPerCardDrawn_InOrder()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var first = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         var second = new Instant("Lightning Bolt", "{R}");
         foreach (var c in new ICard[] { first, second })
         {
             c.SetOwner(p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(Majik.Core.Zones.ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
         }
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<CardDrawnEvent>();
         bus.Subscribe<CardDrawnEvent>(seen.Add);
         using var scope = EventBusRegistry.PushScope();
