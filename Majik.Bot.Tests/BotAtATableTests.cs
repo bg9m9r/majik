@@ -28,7 +28,7 @@ public sealed class BotAtATableTests : IDisposable
 
     private static TestGame Table(int alice = 20, int bob = 20, int carol = 20, int dave = 20) => new(
         // A card to draw, for the tests that run a whole turn.
-        alice: new(Life: alice, Deck: ["Mountain"]), bob: new(Life: bob), carol: new(Life: carol), dave: new(Life: dave));
+        alice: new(Life: alice, Deck: ["Mountain"]), bob: new(Life: bob, Deck: ["Mountain"]), carol: new(Life: carol), dave: new(Life: dave));
 
     private void Reseat(int alice = 20, int bob = 20, int carol = 20, int dave = 20)
     {
@@ -240,6 +240,106 @@ public sealed class BotAtATableTests : IDisposable
         var plan = await Bot().DeclareBlockersAsync(_game.Context(Alice), [ogre, scout], [wall]);
 
         plan.Blockers.Should().ContainSingle().Which.Attacker.Should().BeSameAs(ogre);
+    }
+
+    // ----- poison (#5096) --------------------------------------------------
+
+    private Creature AddInfect(Player player, string name, int power, int toughness)
+    {
+        var creature = Add(player, name, power, toughness);
+        creature.AddAbility(new KeywordAbility("Infect", creature, player));
+        return creature;
+    }
+
+    private void AttacksTheBotWith(Player opponent, params Creature[] attackers) =>
+        _game.Script(opponent).QueueAttackers(
+            new CombatPlan(attackers.Select(a => new AttackerDeclaration(a, Alice)).ToList()));
+
+    [Fact]
+    public async Task TheBot_KeepsABlockerHome_AgainstALethalInfectReturn()
+    {
+        // Twenty life, but two more poison counters lose (CR 704.5c).
+        Alice.AddPoisonCounters(8);
+        var stinger = AddInfect(Bob, "Stinger", 2, 2);
+        var wall = Add(Alice, "Wall", 2, 4);
+        Bot();
+
+        await _game.RunTurnAsync(Alice);
+
+        wall.IsTapped.Should().BeFalse();
+
+        AttacksTheBotWith(Bob, stinger);
+        await _game.RunTurnAsync(Bob);
+
+        Alice.HasLost.Should().BeFalse();
+        Alice.PoisonCounters.Should().Be(8);
+    }
+
+    [Fact]
+    public async Task AtATable_TheBotBlocksTheInfectAttackerThatWouldKillIt_NotTheBiggerOne()
+    {
+        // The giant costs life the bot has; the one point of infect is the last counter.
+        Alice.AddPoisonCounters(9);
+        var giant = Add(Bob, "Giant", 6, 6);
+        var stinger = AddInfect(Bob, "Stinger", 1, 1);
+        Add(Alice, "Scout", 1, 1);
+        Bot();
+        AttacksTheBotWith(Bob, giant, stinger);
+
+        await _game.RunTurnAsync(Bob);
+
+        Alice.HasLost.Should().BeFalse();
+        Alice.PoisonCounters.Should().Be(9);
+        Alice.LifeTotal.Should().Be(14);
+    }
+
+    [Theory]
+    [InlineData("Infect", null, false, 8)]
+    [InlineData("toxic", 1, false, 9)]
+    // CR 702.4b, 702.164c — two damage steps, toxic both times.
+    [InlineData("toxic", 1, true, 8)]
+    public async Task TheBot_AttacksForAPoisonKill(string keyword, int? arg, bool doubleStrike, int already)
+    {
+        var giant = Add(Carol, "Giant", 6, 6);
+        giant.Tap();
+        Dave.AddPoisonCounters(already);
+        var stinger = Add(Alice, "Stinger", 2, 2);
+        stinger.AddAbility(new KeywordAbility(keyword, stinger, Alice, arg: arg));
+        if (doubleStrike) stinger.AddAbility(new KeywordAbility("Double strike", stinger, Alice));
+        Bot();
+
+        await _game.RunTurnAsync(Alice);
+
+        Dave.HasLost.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TheBot_CountsOnNoPoisonKill_WhenTheOnePoisonAttackerCanBeBlocked()
+    {
+        // Dave blocks the stinger, not the bigger ace, so the ace goes to the top threat.
+        var giant = Add(Carol, "Giant", 6, 6);
+        giant.Tap();
+        Dave.AddPoisonCounters(9);
+        Add(Dave, "Guard", 0, 3);
+        Add(Alice, "Ace", 5, 5);
+        AddInfect(Alice, "Stinger", 1, 1);
+        Bot();
+
+        await _game.RunTurnAsync(Alice);
+
+        Carol.LifeTotal.Should().Be(15);
+    }
+
+    [Fact]
+    public void TheScore_PutsAnOpponentWhoCanPoisonTheBotOutFirst()
+    {
+        Alice.AddPoisonCounters(8);
+        Add(Carol, "Giant", 6, 6);
+        AddInfect(Dave, "Stinger", 2, 2);
+
+        OpponentThreat.CanWinSoon(Alice, Dave).Should().BeTrue();
+        OpponentThreat.CanWinSoon(Alice, Carol).Should().BeFalse();
+        OpponentThreat.Top(_game.Context(Alice), Alice).Should().BeSameAs(Dave);
     }
 
     // ----- targets and choices --------------------------------------------

@@ -113,7 +113,11 @@ internal static class TableAttacks
             while (SurvivalBlocks.Through(attacker, blocks) > 0
                 && SurvivalBlocks.TryBlock(attacker, blocks, left, memo)) { }
         }
-        return SurvivalBlocks.Kills(defender, attack, blocks);
+        // The defender may do better by stopping what kills rather than what
+        // hits hardest: the one poison attacker, or a lethal commander.
+        return SurvivalBlocks.Kills(defender, attack, blocks)
+            && SurvivalBlocks.Kills(defender, attack,
+                SurvivalBlocks.Complete(defender, attack, [], blockers, memo));
     }
 
     /// <summary>Removes attackers from <paramref name="declared"/> until the
@@ -163,7 +167,7 @@ internal static class TableAttacks
         var home = UntappedCreatures(self)
             .Where(c => CombatAbilities.HasVigilance(c) || !declared.Any(d => ReferenceEquals(d.Attacker, c)))
             .ToList();
-        var taken = 0;
+        var taken = new OpponentThreat.Harm();
         foreach (var opponent in OpponentThreat.Others(ctx, self))
         {
             var mine = declared.Where(d => ReferenceEquals(d.Defender, opponent)).Select(d => d.Attacker).ToList();
@@ -190,7 +194,7 @@ internal static class TableAttacks
             var full = SurvivalBlocks.Complete(self, attackers, blocks, spare, memo, taken);
             if (SurvivalBlocks.Kills(self, attackers, full, taken)) return true;
 
-            taken += attackers.Sum(a => SurvivalBlocks.Through(a, full));
+            taken += SurvivalBlocks.Taken(attackers, full);
             // The creatures given up are gone for the next opponent's turn.
             foreach (var block in full)
             {
