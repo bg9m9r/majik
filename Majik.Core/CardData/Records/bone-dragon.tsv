@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bone Dragon	hash	69255a26543d4ff2	
+Bone Dragon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B}{B} Creature — Dragon Skeleton 5/4
+Bone Dragon	1	family:combat-keyword(flying)	Flying
+Bone Dragon	2	family:zone-ability(graveyard;{3}{B}{B};Exile seven other cards from your graveyard)	{3}{B}{B}, Exile seven other cards from your graveyard: Return this card from your graveyard to the battlefield tapped.

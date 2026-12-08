@@ -14,9 +14,10 @@ namespace Majik.Core.Api.Tests.IndependentReprove;
 /// Oracle text, not from the engine's own tests.
 /// <para>
 /// The line of the item is: cast the commander, it dies and returns, cast it
-/// again with the tax, lose to 21 commander damage. The first game casts the
-/// commander from its owner's hand (no tax, CR 903.8); the casts from the
-/// command zone are the probe at the end.
+/// again with the tax, lose to 21 commander damage. The first game plays that
+/// line from the command zone. The others are the cases beside it: a cast from
+/// the hand (no tax, CR 903.8) and a commander that would go to a hand
+/// (CR 903.9b).
 /// </para>
 /// </summary>
 public class CommanderGameReproveTests
@@ -29,11 +30,104 @@ public class CommanderGameReproveTests
 
     private const string Ragavan = "Ragavan, Nimble Pilferer";
 
+    // Yargle, Glutton of Urborg: {4}{B} 9/3 legendary creature, no text.
+    private const string Yargle = "Yargle, Glutton of Urborg";
+
     private static void NoProblems(WireTable t) =>
         Assert.True(t.Problems.Count == 0, "problems: " + string.Join(" | ", t.Problems));
 
     private static CastSpellCommand Cast(Guid card, string? option = null) =>
         new(card, Array.Empty<Guid>(), null, null, option);
+
+    // The whole line in one game. CR 903.8: a commander is cast from the
+    // command zone, and costs {2} more each time after the first. CR 903.9a: put
+    // into a graveyard, its owner may put it back. CR 903.10a: 21 or more combat
+    // damage from it loses the game. CR 802.2: the attacked opponent need not be
+    // the next one in turn order. Lightning Bolt: "deals 3 damage to any target."
+    [Fact]
+    public async Task ThreeSeats_ACommanderIsCast_Dies_ReturnsToTheCommandZone_IsCastWithTheTax_AndKillsWithCommanderDamage()
+    {
+        const int owner = 0, remover = 1, victim = 2;
+        using var t = WireTable.Commander(
+            new WireSeat(Yargle, Battlefield: [.. Enumerable.Repeat("Swamp", 7)]),
+            new WireSeat(Ragavan, Hand: ["Lightning Bolt"], Battlefield: ["Mountain"]),
+            new WireSeat(Isamaru));
+
+        var yargle = t.State(owner).Players[owner].Commanders!.Single().CardId;
+        var bolt = t.State(remover).Players[remover].Hand.Cards.Single(c => c.Name == "Lightning Bolt").InstanceId;
+        t.PreferTargets.Add(yargle);
+
+        var offers = new List<CastOptionDto>();
+        var taxInTheCommandZone = new List<string>();
+        var asked = new List<(int Seat, PromptDto Prompt)>();
+        var damageSeen = new List<(int Damage, bool Lost)>();
+        var bolted = false;
+
+        t.Act = (seat, prompt) =>
+        {
+            var state = t.State(seat);
+            var legal = prompt.LegalActions!;
+            if (seat == victim)
+            {
+                // What an opponent reads: the tax of the next cast, and the damage so far.
+                var theirs = state.Players[owner];
+                if (theirs.Command!.Cards.Any(c => c.InstanceId == yargle && c.IsCommander))
+                    taxInTheCommandZone.Add(theirs.Commanders!.Single().CommandZoneCastTax);
+                var me = state.Players[victim];
+                damageSeen.Add((me.CommanderDamage!.Single(d => d.CommanderId == yargle).Damage, me.HasLost));
+            }
+            if (seat == owner && state.Stack.Count == 0
+                && legal.CastOptions?.FirstOrDefault(o => o.CardInstanceId == yargle) is { } option)
+            {
+                offers.Add(option);
+                return Cast(yargle, option.Id);
+            }
+            if (seat == remover && !bolted && state.Stack.Count == 0 && legal.CastableCardIds.Contains(bolt)
+                && state.Players[owner].Battlefield.Cards.Any(c => c.InstanceId == yargle))
+            {
+                bolted = true;
+                return Cast(bolt);
+            }
+            return null;
+        };
+        t.YesNo = (seat, prompt) =>
+        {
+            asked.Add((seat, prompt));
+            return true;
+        };
+        t.Attack = (seat, prompt) =>
+            seat == owner && prompt.AttackOptions!.Any(o => o.AttackerId == yargle)
+                ? [new AttackerDeclarationDto(yargle, t.Ids[victim])]
+                : null;
+
+        // The owner's turns are 1, 4, 7, 10 and 13: cast, cast again, three attacks of 9.
+        await t.RunAsync(maxTurns: 13);
+
+        NoProblems(t);
+        offers.Select(o => (o.Zone, o.ManaCost)).Should().Equal(("Command", "{4}{B}"), ("Command", "{6}{B}"));
+        taxInTheCommandZone.Distinct().Should().Equal("{0}", "{2}");
+
+        var question = asked.Should().ContainSingle().Subject;
+        question.Seat.Should().Be(owner, "the commander's owner is asked");
+        question.Prompt.ExpectedKinds.Should().Equal(nameof(ChooseYesNoCommand));
+        question.Prompt.YesNoView.Should().BeEquivalentTo(
+            new { YesLabel = "Yes", NoLabel = "No", SourceCardName = Yargle });
+        question.Prompt.YesNoView!.Question.Should().Contain(Yargle).And.Contain("command zone").And.Contain("graveyard");
+
+        damageSeen.Where(d => !d.Lost).Select(d => d.Damage).Distinct().Should().Equal(0, 9, 18);
+        for (var viewer = 0; viewer < 3; viewer++)
+        {
+            var state = t.State(viewer);
+            var loser = state.Players[victim];
+            loser.CommanderDamage!.Single(d => d.CommanderId == yargle).Damage.Should().Be(27);
+            loser.HasLost.Should().BeTrue("27 is 21 or more (CR 704.6c)");
+            loser.Life.Should().Be(13, "40 life less 27: the loss is the commander damage, not the life total");
+            state.Players[owner].HasLost.Should().BeFalse();
+            state.Players[remover].HasLost.Should().BeFalse();
+            state.Players[owner].Commanders.Should().ContainSingle().Which.Should().BeEquivalentTo(
+                new { CardId = yargle, CastsFromCommandZone = 2, CommandZoneCastTax = "{4}" });
+        }
+    }
 
     // CR 903.9a / 704.6d: a commander put into a graveyard may be put into the
     // command zone by its owner, the next time state-based actions are checked.

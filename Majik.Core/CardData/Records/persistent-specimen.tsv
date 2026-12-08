@@ -1,0 +1,4 @@
+card	line	proved by	text
+Persistent Specimen	hash	0d611a15a58ebe50	
+Persistent Specimen	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Skeleton 1/1
+Persistent Specimen	1	family:zone-ability(graveyard;{2}{B})	{2}{B}: Return this card from your graveyard to the battlefield tapped.

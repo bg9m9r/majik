@@ -198,7 +198,7 @@ public static class KappaCannoneerFactory
         // target of a spell or ability an opponent controls, counter it
         // unless its controller pays {4}." Wired off the shared
         // WardTriggerWiring helper from the bound WardEffect; it fires on the
-        // live TargetsChosenEvent (SpellCastFlow / AbilityActivator) and
+        // live TargetsChosenEvent (SpellCastFlow / ActivationPipeline) and
         // counters via the live ResolutionContext stack (CR 608 / 701.5b).
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Ward", card, owner));

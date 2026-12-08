@@ -331,10 +331,18 @@ public static class Payment
     /// </summary>
     public static bool IsPayable(TotalCost cost, PaymentContext context)
     {
-        ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
+        return IsPayable(cost, context, new ManaAvailability(context), subject: null);
+    }
+
+    /// <summary><see cref="IsPayable(TotalCost, PaymentContext)"/> against mana
+    /// already read: a priority's offer asks about many costs on one board.</summary>
+    internal static bool IsPayable(TotalCost cost, PaymentContext context, ManaAvailability mana, ICard? subject)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
         return UnpayablePart(cost, context.Payer) is null
-            && new ManaAvailability(context).CanPayWithAnySource(cost.Match, cost.Spend, cost.Spell);
+            && mana.CanPayWithAnySource(cost.Match, cost.Spend, cost.Spell ?? subject,
+                context.Exclude is Permanent spent ? new HashSet<Permanent> { spent } : null);
     }
 
     /// <summary>

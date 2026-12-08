@@ -1,13 +1,14 @@
 using Majik.Core.Costs;
 using Majik.Core.Events;
+using Majik.Core.Game.Proposals;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 
-using Majik.Core.Game.Proposals;
-
 namespace Majik.Core.Game.Casting;
 
-/// <summary>What a stage works with: the game, who answers, and the journal.</summary>
+/// <summary>What a cast stage works with: the shared
+/// <see cref="StageContext"/>, the zones a card moves through and the id the
+/// spell is shown under.</summary>
 /// <param name="NextId">The id the spell being cast is shown under and keeps once pushed.</param>
 internal sealed record CastStageContext(
     Majik.Core.Stack.Stack Stack,
@@ -15,28 +16,11 @@ internal sealed record CastStageContext(
     IEventBus Events,
     GameContext Game,
     IPlayerAgent Agent,
-    CastJournal Journal,
-    Func<Guid> NextId);
+    ProposalJournal Journal,
+    Func<Guid> NextId) : StageContext(Stack, Events, Game, Agent, Journal);
 
 /// <summary>One lettered step of CR 601.2.</summary>
-internal interface ICastStage
-{
-    /// <summary>The rule the stage is, "601.2a" to "601.2i".</summary>
-    string Rule { get; }
-
-    /// <summary>
-    /// The step's dry run, which is the offer: whether it has a legal answer
-    /// now, asking nobody and leaving the game as it was. The proposal passed
-    /// on has the least the step can be completed with. A rule that can refuse
-    /// the live step is asked here, by the same code.
-    /// </summary>
-    DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context);
-
-    /// <summary>Does the step. Returns the proposal with the step's choices
-    /// filled in; throws when the step cannot be completed
-    /// (<see cref="CastCancelledException"/> when the player backed out).</summary>
-    Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct);
-}
+internal interface ICastStage : IStage<CastProposal, CastStageContext>, IDryStage<CastProposal, CastDryContext>;
 
 /// <summary>
 /// CR 601.2 — casting a spell is these steps, in this order. A step that cannot
@@ -66,33 +50,21 @@ internal static class CastPipeline
         // has not been asked yet.
         using var unchosen = UnchosenCostOptions.Of(
             proposal.Definition.AdditionalCostsOrEmpty.Concat(proposal.Offered));
-        foreach (var stage in Stages)
-        {
-            var step = stage.DryRun(proposal, context);
-            if (step.Refused is { } refused) return refused;
-            proposal = step.Proposal;
-        }
-        return null;
+        return ProposalPipeline.DryRun(Stages, proposal, context);
     }
 
     public static async Task<Spells.Spell> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct)
     {
-        var rule = Stages[0].Rule;
         var card = proposal.Card;
         try
         {
-            foreach (var stage in Stages)
-            {
-                rule = stage.Rule;
-                proposal = await stage.RunAsync(proposal, context, ct);
-            }
-        }
-        // Once the spell is on the stack it has been cast: nothing is reversed.
-        catch (Exception ex) when (!context.Stack.GetAll().OfType<Spells.Spell>().Any(s => ReferenceEquals(s.Card, card)))
-        {
-            var kept = context.Journal.Reverse();
-            context.Events.Publish(new Domain.DomainEvents.CastReversedEvent(card, proposal.Caster, rule, ex.Message, kept));
-            throw;
+            proposal = await ProposalPipeline.RunAsync(
+                Stages, proposal, context,
+                // Once the spell is on the stack it has been cast.
+                happened: () => context.Stack.GetAll().OfType<Spells.Spell>().Any(s => ReferenceEquals(s.Card, card)),
+                reversed: (refused, rule, ex, kept) => context.Events.Publish(
+                    new Domain.DomainEvents.CastReversedEvent(card, refused.Caster, rule, ex.Message, kept)),
+                ct);
         }
         finally
         {

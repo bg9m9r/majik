@@ -9,3 +9,13 @@ internal readonly record struct DryStep<TProposal>(TProposal Proposal, string? R
 {
     public static implicit operator DryStep<TProposal>(TProposal proposal) => new(proposal, null);
 }
+
+/// <summary>
+/// A lettered step that can be run dry, which is the offer: whether it has a
+/// legal answer now. A rule that can refuse the live step is asked here, by the
+/// same code.
+/// </summary>
+internal interface IDryStage<TProposal, in TDry>
+{
+    DryStep<TProposal> DryRun(TProposal proposal, TDry context);
+}

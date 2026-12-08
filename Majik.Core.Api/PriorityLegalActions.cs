@@ -2,72 +2,44 @@ using Majik.Core.Abilities;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Game.Offering;
 using Majik.Core.Payments;
-using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.Rules;
-using Majik.Core.StateMachine;
-using Majik.Core.ValueObjects;
-using Majik.Core.Zones;
 
 namespace Majik.Core.Api;
 
 /// <summary>
-/// Computes the specific legal priority actions for <see cref="GameContext.Self"/>
+/// The specific legal priority actions of <see cref="GameContext.Self"/>
 /// — shipped on the human seat's priority prompt as
 /// <see cref="PromptDto.LegalActions"/>, and the only card-naming commands that
 /// prompt accepts (<see cref="RemoteAgent"/>, #4940). Where <see cref="PriorityKinds"/> is the
 /// coarse, permissive list of command TYPES, this names the exact lands, cards
-/// and abilities, built on the same gates the live engine applies when the
-/// command is dispatched (<see cref="Majik.Core.Game.TurnDriver"/>):
+/// and abilities.
+/// <para>This lists what there is to try; whether each can be done is the dry
+/// run of the stages that would do it (<see cref="OfferDryRun"/>, CR 601.2,
+/// 602.2; #4604). No rule of casting or activating is judged here: add it to
+/// the stage it belongs to, and the offer has it. What is listed:</para>
 /// <list type="bullet">
-/// <item><b>Lands</b> — CR 305.1 / 305.2: own main phase, empty stack, land drop
-/// available (<see cref="GameContext.LandPlayAvailable"/>, computed from the
-/// engine's <see cref="LandDropTracker"/>). Hand lands plus the lands an effect
-/// permits from the top of the library, a graveyard or exile
+/// <item><b>Lands</b> — hand lands and those an effect permits elsewhere
 /// (<see cref="PlayPermissions.Lands"/>).</item>
-/// <item><b>Casts</b> — non-land cards in hand, graveyard keywords, and the
-/// casts an effect permits from the top of the library, a graveyard or exile,
-/// and a commander from its owner's command zone (CR 903.8)
-/// (<see cref="PlayPermissions.Casts"/>). Timing and registered casting
-/// restrictions via <see cref="ActionValidator"/> (CR 117.1 / 307.1 / 601.3: a
-/// non-instant, non-Flash card needs a sorcery window). A card with no mana cost
-/// can't be cast (CR 118.6). The effective cost
-/// (<see cref="CostReduction.GetEffectiveCost(ICard, Player, IEnumerable{Player}?)"/>,
-/// X = 0) must be payable from the floating pool plus untapped mana sources
-/// (CR 601.2g-h) — the same pool-then-sources path DispatchCast uses.</item>
-/// <item><b>Activated</b> — non-mana <see cref="IActivatedAbility"/>s of
-/// permanents Self controls: Pithing-Needle / activate-only-if / sorcery-speed
-/// gates via <see cref="ActionValidator"/> (CR 602.5c / 307.5), the context-aware
-/// <see cref="ActivatedAbility.CanActivateNow(GameContext?)"/>, and
-/// <see cref="CostPayment.CanPayCosts(Player, IEnumerable{ICost}, ManaSpendContext)"/>
-/// for the costs other than mana, and for the mana cost the same pool-then-sources
-/// check as a cast (CR 601.2g-h, 602.2b), leaving out the ability's own source when
-/// its cost taps or sacrifices it — the dispatchers pay it the same way
-/// (<see cref="Majik.Core.Payments.Payment"/>, #3692). {T} costs honour CR 302.6 summoning
-/// sickness.</item>
-/// <item><b>Activated from the hand or a graveyard</b> — CR 113.6 / 602.1: the
-/// same checks for a non-mana activated ability of a card Self owns in its hand
-/// or graveyard, when the ability's cost names that zone
-/// (<see cref="ActivationZone"/>: "Discard this card" for cycling and channel,
-/// "Exile this card from your graveyard"), or the ability says it works there
-/// (ninjutsu from the hand, CR 702.49a; commander ninjutsu from the command
-/// zone too, CR 702.49d). <see cref="AbilityRefDto.PermanentInstanceId"/>
-/// is then the card's instance id in that zone.</item>
-/// <item><b>Loyalty</b> — CR 606.3: sorcery window, once per turn, loyalty cost
-/// payable (<see cref="LoyaltyAbility.CanActivate"/>).</item>
+/// <item><b>Casts</b> — every way to cast each card
+/// (<see cref="CastOptions.Candidates"/>).</item>
+/// <item><b>Activated and loyalty</b> — the abilities of permanents Self
+/// controls; one that cannot be activated is listed with the reason.</item>
+/// <item><b>Activated from the hand, a graveyard or the command zone</b> —
+/// CR 113.6: abilities that work there (<see cref="ActivationZone"/>).
+/// <see cref="AbilityRefDto.PermanentInstanceId"/> is then the card's instance
+/// id in that zone.</item>
 /// <item><b>Mana</b> — CR 605.3a: one entry per permanent Self controls with at
-/// least one <see cref="IManaAbility"/> whose <c>CanActivate()</c> holds
-/// (untapped, not summoning-sick for {T} creature sources).
+/// least one <see cref="IManaAbility"/> whose <c>CanActivate()</c> holds, the
+/// check its activation makes.
 /// <see cref="AbilityRefDto.AbilityId"/> is <see cref="Guid.Empty"/>; the
 /// client sends <c>ActivateManaAbilityCommand(permanent, colour)</c>.</item>
 /// </list>
-/// Pure and side-effect free: nothing is tapped, paid, moved or published; no
-/// search is run. Known approximations are documented on the helpers below.
+/// Pure and side-effect free: nothing is tapped, paid, moved or published.
 /// <para>Fault-contained: every card / ability check runs card-supplied code
 /// (gates, costs, reductions, mana abilities). One that throws is left out of
 /// the list and reported via <see cref="GameFacade.OnEngineDiagnostic"/>; the
@@ -75,8 +47,6 @@ namespace Majik.Core.Api;
 /// </summary>
 public static class PriorityLegalActions
 {
-    private static readonly ActionValidator Validator = new();
-
     /// <summary>Kind tag for <see cref="AbilityRefDto.Kind"/>: CR 605 mana ability.</summary>
     public const string ManaKind = "Mana";
     /// <summary>Kind tag for <see cref="AbilityRefDto.Kind"/>: CR 602 activated ability.</summary>
@@ -164,7 +134,7 @@ public static class PriorityLegalActions
                 var controller = permanent.Controller ?? permanent.Owner;
                 if (!ReferenceEquals(controller, self)) continue;
                 var list = Guard<IReadOnlyList<IAbility>>(permanent, "abilities", () => permanent.Abilities.ToList(), fallback: Array.Empty<IAbility>());
-                CollectAbilities(permanent, list, self, ctx, sorceryWindow, dry, abilities, unavailable);
+                CollectAbilities(permanent, list, self, dry, abilities, unavailable);
             }
         }
 
@@ -180,7 +150,7 @@ public static class PriorityLegalActions
             {
                 if (activated is IManaAbility) continue;
                 if (Guard(card, "ability", () => ActivationZone.WorksFrom(activated, card.Zone)
-                        && IsActivatable(activated, card, self, ctx, sorceryWindow, dry)))
+                        && dry.WhyNotActivate(activated) is null))
                 {
                     abilities.Add(new AbilityRefDto(card.InstanceId, activated.Id, ActivatedKind));
                 }
@@ -214,7 +184,7 @@ public static class PriorityLegalActions
     };
 
     private static void CollectAbilities(
-        Permanent permanent, IEnumerable<IAbility> abilities, Player self, GameContext ctx, bool sorceryWindow,
+        Permanent permanent, IEnumerable<IAbility> abilities, Player self,
         OfferDryRun dry, List<AbilityRefDto> into, List<UnavailableAbilityDto> unavailable)
     {
         var manaListed = false;
@@ -240,120 +210,28 @@ public static class PriorityLegalActions
                     }
                     break;
                 case LoyaltyAbility loyalty:
-                    // CR 606.3 — sorcery speed, once per turn, payable loyalty.
-                    if (sorceryWindow && loyalty.CanActivate()
-                        && Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx, loyalty.Source))
-                    {
-                        into.Add(new AbilityRefDto(permanent.InstanceId, loyalty.Id, LoyaltyKind));
-                    }
-                    else
-                    {
-                        unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, loyalty.Id, LoyaltyKind,
-                            WhyNotLoyalty(loyalty, ctx, sorceryWindow)));
-                    }
+                    Offer(loyalty.Id, LoyaltyKind, dry.WhyNotActivate(loyalty));
                     break;
                 case IActivatedAbility activated:
                     // CR 113.6 — an ability that works from the hand or a
                     // graveyard is not activated from the battlefield.
-                    if (ActivationZone.IsOffBattlefield(activated)) break;
-                    if (IsActivatable(activated, permanent, self, ctx, sorceryWindow, dry))
-                    {
-                        into.Add(new AbilityRefDto(permanent.InstanceId, activated.Id, ActivatedKind));
-                    }
-                    else
-                    {
-                        unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, activated.Id, ActivatedKind,
-                            WhyNotActivatable(activated, permanent, self, ctx, sorceryWindow, dry)));
-                    }
+                    if (!ActivationZone.IsOffBattlefield(activated))
+                        Offer(activated.Id, ActivatedKind, dry.WhyNotActivate(activated));
                     break;
             }
         }
-    }
 
-    /// <summary>Majik-Gaming-LLC/majik.client#114 — why a loyalty ability is not offered,
-    /// in the order <see cref="CollectAbilities"/> checks it (display only).</summary>
-    private static string WhyNotLoyalty(LoyaltyAbility loyalty, GameContext ctx, bool sorceryWindow)
-    {
-        // CR 606.3 — once per turn, at sorcery speed. On another player's turn the
-        // timing is the reason (the once-per-turn mark is cleared at its controller's turn).
-        if (!sorceryWindow && !ReferenceEquals(ctx.ActivePlayer, ctx.Self)) return "Only as a sorcery";
-        // CR 602.5, 606.3 — a static stops its planeswalker's activated abilities.
-        if (ActivatedAbilityRestrictions.IsLoyaltyAbilityRestricted(loyalty)) return "Its abilities can't be activated";
-        if (loyalty.Source.LoyaltyAbilityActivatedThisTurn) return "Loyalty ability already used this turn";
-        if (!sorceryWindow) return "Only as a sorcery";
-        // CR 606.5 — a negative cost can't be paid with too little loyalty.
-        if (!loyalty.CanActivate()) return "Not enough loyalty";
-        if (!Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx, loyalty.Source)) return "No legal targets";
-        return CantNow;
-    }
-
-    private const string CantNow = "Can't activate now";
-
-    /// <summary>Majik-Gaming-LLC/majik.client#114 — why an activated ability of a permanent
-    /// is not offered, from the same gates <see cref="IsActivatable"/> applies
-    /// (display only; the first gate that fails names the reason).</summary>
-    private static string WhyNotActivatable(
-        IActivatedAbility ability, Permanent source, Player self, GameContext ctx, bool sorceryWindow,
-        OfferDryRun dry)
-    {
-        // CR 602.5c — a named suppressor (Pithing Needle).
-        if (ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(ability)) return "Its abilities can't be activated";
-        // CR 602.5b — "Activate only if ...".
-        if (!ability.CanActivateNow() || (ability is ActivatedAbility concrete && !concrete.CanActivateNow(ctx)))
-            return "Its condition isn't met";
-        // CR 307.5 — "Activate only as a sorcery".
-        if (ability.IsSorcerySpeed && !sorceryWindow) return "Only as a sorcery";
-        if (!Validator.ValidateAction(new ActivateAbilityAction(ability, self, sorceryWindow)).IsValid) return CantNow;
-        // CR 302.6 — a {T} cost: the source is tapped, or a creature with summoning sickness.
-        if (ability.Costs.Any(c => c is AdditionalCost { CostType: AdditionalCostType.Tap } tap && !tap.CanPay(self)))
-            return source.IsTapped ? "Tapped" : "Summoning sick";
-        if (!CanPayActivationCosts(ability, source, self, dry))
+        void Offer(Guid id, string kind, string? why)
         {
-            var total = Payments.TotalCost.Of(ability.Costs, self, ManaSpendContext.ForAbilityCost(source));
-            return total.Parts.All(part => part.CanPay(self)) ? "Not enough mana" : "Can't pay the cost";
+            if (why is null) into.Add(new AbilityRefDto(permanent.InstanceId, id, kind));
+            else unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, id, kind, why));
         }
-        // CR 602.2b — the ability needs targets and none are legal.
-        if (ability is ActivatedAbility withTargets && !Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx, withTargets.Source))
-            return "No legal targets";
-        return CantNow;
     }
 
     private static bool SafeCanActivate(IManaAbility mana)
     {
         try { return mana.CanActivate(); }
         catch (InvalidOperationException) { return false; }
-    }
-
-    private static bool IsActivatable(
-        IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow,
-        OfferDryRun dry)
-    {
-        // CR 113.6 / 602.5 — zone, suppression, activate-only-if, sorcery-speed
-        // rider: the same answer the dispatch of an activation gets.
-        if (!ActivationLegality.Check(ability, self, ctx).IsValid)
-        {
-            return false;
-        }
-        // CR 602.2b / 601.2g-h — the costs are payable: everything but mana as
-        // DispatchActivate pays it ({T} via AdditionalCost → CR 302.6 summoning
-        // sickness), and the mana from the pool plus untapped sources, as for a
-        // cast (#3692). A source the cost taps or sacrifices makes no mana for it.
-        if (!CanPayActivationCosts(ability, source, self, dry)) return false;
-        // CR 602.2b — an ability that requires targets is activated only if
-        // enough legal targets exist (same pools the activation prompts with).
-        return ability is not ActivatedAbility withTargets
-            || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx, withTargets.Source);
-    }
-
-    private static bool CanPayActivationCosts(
-        IActivatedAbility ability, ICard source, Player self, OfferDryRun dry)
-    {
-        var spend = ManaSpendContext.ForAbilityCost(source);
-        var total = Payments.TotalCost.Of(ability.Costs, self, spend);
-        if (!total.Parts.All(part => part.CanPay(self))) return false;
-        var spent = Payments.TotalCost.SourceSpentBy(ability.Costs, source) as Permanent;
-        return dry.Mana.CanPayWithAnySource(total.ManaToPay, spend, source,
-            spent is null ? null : new HashSet<Permanent> { spent });
     }
 
     /// <summary>

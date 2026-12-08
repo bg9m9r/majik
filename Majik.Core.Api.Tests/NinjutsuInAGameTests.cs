@@ -127,18 +127,15 @@ public sealed class NinjutsuInAGameTests
         Lands(game, alice, "Island", 2);
         var script = game.Script(alice);
         script.QueueAttackers(Attack(bob, memnite));
-        var stackAfter = -1;
+        var activated = game.Record<AbilityActivatedEvent>();
+        var reversed = game.Record<ActivationReversedEvent>();
         script.QueuePriorityAt(StepStateType.BeginningOfCombat, _ => Activate(ninja));
         script.QueuePriorityAt(StepStateType.DeclareAttackers, _ => Activate(ninja));
-        script.QueuePriorityAt(StepStateType.DeclareAttackers, ctx =>
-        {
-            stackAfter = ctx.Stack.Count;
-            return PriorityAction.Pass;
-        });
 
         await game.RunTurnAsync(alice);
 
-        stackAfter.Should().Be(0, "a refused activation puts nothing on the stack");
+        reversed.Should().HaveCount(2, "both activations were proposed and refused");
+        activated.Should().BeEmpty("a refused activation puts nothing on the stack");
         ninja.Zone.Should().Be(ZoneType.Hand);
         memnite.Zone.Should().Be(ZoneType.Battlefield);
         bob.LifeTotal.Should().Be(19, "Memnite attacked and dealt its damage");

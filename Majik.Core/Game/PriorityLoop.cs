@@ -35,8 +35,8 @@ public sealed class PriorityLoop
     private readonly Func<TurnState?>? _turnStateAccessor;
     private readonly LandDropTracker _landDropTracker;
     private readonly Func<Player, PriorityAction.CastSpell, GameContext, Task<bool>>? _castDispatcher;
-    private readonly Func<Player, PriorityAction.ActivateAbility, GameContext, Task>? _activateDispatcher;
-    private readonly Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task>? _loyaltyDispatcher;
+    private readonly Func<Player, PriorityAction.ActivateAbility, GameContext, Task<bool>>? _activateDispatcher;
+    private readonly Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task<bool>>? _loyaltyDispatcher;
     private readonly Action<Player, PriorityAction.ActivateManaAbility>? _manaAbilityDispatcher;
     // Slice 5a — server-side auto-pass plumbing. All three are optional;
     // when null the loop falls back to its pre-Slice-5a behaviour
@@ -89,8 +89,8 @@ public sealed class PriorityLoop
         Func<StepStateType?> phaseAccessor,
         LandDropTracker landDropTracker,
         Func<Player, PriorityAction.CastSpell, GameContext, Task<bool>>? castDispatcher = null,
-        Func<Player, PriorityAction.ActivateAbility, GameContext, Task>? activateDispatcher = null,
-        Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task>? loyaltyDispatcher = null,
+        Func<Player, PriorityAction.ActivateAbility, GameContext, Task<bool>>? activateDispatcher = null,
+        Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task<bool>>? loyaltyDispatcher = null,
         Action<Player, PriorityAction.ActivateManaAbility>? manaAbilityDispatcher = null,
         Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
@@ -349,11 +349,12 @@ public sealed class PriorityLoop
                     continue;
                 }
 
-                if (!applied && action is PriorityAction.CastSpell && agent.RepromptsAfterReversal)
+                if (!applied && agent.RepromptsAfterReversal && action is PriorityAction.CastSpell
+                    or PriorityAction.ActivateAbility or PriorityAction.ActivateLoyaltyAbility)
                 {
-                    // CR 732.1 — the engine reversed this player's cast (it
-                    // turned out illegal, e.g. the chosen mana could not pay
-                    // it) and has told them why. A seat with a person behind it
+                    // CR 732.1 — the engine reversed this player's cast or
+                    // activation (it turned out illegal, e.g. the chosen mana
+                    // could not pay it) and has told them why. A seat with a person behind it
                     // is asked again, as after a cancel, instead of losing
                     // priority to a forced pass.
                     if (++withdrawnCount > kWithdrawnLimit) { WithdrawnLimitHit(current); return; }
@@ -527,14 +528,13 @@ public sealed class PriorityLoop
                 if (_activateDispatcher == null)
                     throw new InvalidOperationException(
                         "PriorityLoop received ActivateAbility but no activateDispatcher was supplied.");
-                await _activateDispatcher(actor, activate, ctx).ConfigureAwait(false);
-                break;
+                // False: refused and reversed, as a refused cast is.
+                return await _activateDispatcher(actor, activate, ctx).ConfigureAwait(false);
             case PriorityAction.ActivateLoyaltyAbility loyalty:
                 if (_loyaltyDispatcher == null)
                     throw new InvalidOperationException(
                         "PriorityLoop received ActivateLoyaltyAbility but no loyaltyDispatcher was supplied.");
-                await _loyaltyDispatcher(actor, loyalty, ctx).ConfigureAwait(false);
-                break;
+                return await _loyaltyDispatcher(actor, loyalty, ctx).ConfigureAwait(false);
             case PriorityAction.ActivateManaAbility mana:
                 if (_manaAbilityDispatcher == null)
                     throw new InvalidOperationException(

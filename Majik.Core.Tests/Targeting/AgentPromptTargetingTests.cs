@@ -221,7 +221,7 @@ public class AgentPromptTargetingTests
     /// <summary>
     /// The 10 retrofitted factories ship a CandidateGatherer instead of a
     /// pre-populated LegalCandidates list. This regression verifies the
-    /// engine's prompt sites (covered by SpellCastFlow / AbilityActivationFlow
+    /// engine's prompt sites (covered by SpellCastFlow / ActivationPipeline
     /// / TriggerManager integration tests) still see a non-empty pool when
     /// candidates exist on the live board. Direct unit: a TargetRequest with
     /// a gatherer + empty LegalCandidates returns the gathered pool.

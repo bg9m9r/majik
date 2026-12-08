@@ -21,7 +21,7 @@ namespace Majik.Core.Tests.Game;
 /// Driving the Cauldron's "{T}: Exile target card from a graveyard. When a
 /// creature card is exiled this way, put a +1/+1 counter on target creature
 /// you control" through the REAL TurnDriver dispatch path (RunTurnAsync →
-/// DispatchActivate → AbilityActivator → resolution) must place the +1/+1
+/// DispatchActivate → ActivationPipeline → resolution) must place the +1/+1
 /// counter on the chosen recipient and imprint the exiled creature.
 ///
 /// The bug: TurnDriver.DispatchActivate flattened all per-request target

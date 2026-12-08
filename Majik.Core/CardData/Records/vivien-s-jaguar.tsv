@@ -1,0 +1,5 @@
+card	line	proved by	text
+Vivien's Jaguar	hash	0117c92ffb7cf952	
+Vivien's Jaguar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Cat Spirit 3/2
+Vivien's Jaguar	1	family:combat-keyword(reach)	Reach
+Vivien's Jaguar	2	family:zone-ability(graveyard;{2}{G})	{2}{G}: Return this card from your graveyard to your hand. Activate only if you control a Vivien planeswalker.

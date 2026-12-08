@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers the residual "becomes the target of an opponent's spell or ability"
 /// trigger (CR 603.6c / 115.6) wired via <see cref="TargetsChosenEvent"/> —
 /// previously deferred as "no becomes-the-target event seam". The seam already
-/// exists (the event is published by both SpellCaster and AbilityActivator);
+/// exists (the event is published by both SpellCaster and ActivationPipeline);
 /// this card's distinguishing filters are (a) opponent-controlled source and
 /// (b) a +1/+1 counter on a chosen OTHER creature you control.
 /// </summary>

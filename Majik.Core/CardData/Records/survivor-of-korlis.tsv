@@ -1,0 +1,5 @@
+card	line	proved by	text
+Survivor of Korlis	hash	bdcc3edf3b7477e1	
+Survivor of Korlis	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Human Soldier 1/1
+Survivor of Korlis	1	family:combat-keyword(first strike)	First strike
+Survivor of Korlis	2	family:zone-ability(graveyard;{1}{W};Exile this card from your graveyard)	{1}{W}, Exile this card from your graveyard: Scry 2.

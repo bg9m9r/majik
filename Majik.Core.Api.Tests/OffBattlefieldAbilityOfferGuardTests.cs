@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -6,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -19,15 +21,20 @@ namespace Majik.Core.Api.Tests;
 /// 602.2) is offered to its owner from that zone in a real game, whatever built
 /// it (a printed keyword, ninjutsu, channel, bloodrush, a card's own "return
 /// this card from your graveyard"). The turn is played with mana for any cost,
-/// targets on both sides and an unblocked attacker; the offer is read in the
-/// main phase, once blockers are declared, and in the second main phase. A
-/// new ability that declares a zone and is not offered fails here, with no
-/// list to add it to.
+/// targets on both sides, permanents for the costs and conditions the printed
+/// lines name, and an unblocked attacker; the offer is read in the upkeep, in
+/// the main phase (with the stack empty and with a spell on it), once blockers
+/// are declared, and in the second main phase. A second turn is played with
+/// an empty hand, for the abilities that ask for one. A new ability that
+/// declares a zone and is offered in neither fails here, with no list to add
+/// it to.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper output)
 {
-    private sealed record Declared(ICard Card, ActivatedAbility Ability, bool InItsZone);
+    /// <summary>One ability of one card put in one zone, and when it was offered.</summary>
+    private sealed record Seen(
+        bool InItsZone, bool Playable, bool SorcerySpeed, string What, ZoneType WorksFrom, bool Offered, bool OfferedOutsideMain);
 
     private static IEnumerable<ActivatedAbility> OffBattlefield(ICard card) =>
         card.Abilities.OfType<ActivatedAbility>().Where(a => a is not IManaAbility && ActivationZone.IsOffBattlefield(a));
@@ -54,10 +61,13 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
         return names;
     }
 
-    [Fact]
-    public async Task EveryAbilityThatDeclaresAZone_IsOfferedFromThatZoneInAGame()
+    /// <summary>
+    /// Alice's turn with every card in its graveyard and, when
+    /// <paramref name="handToo"/>, in her hand; each ability by card, zone put
+    /// in and place on the card.
+    /// </summary>
+    private static async Task<Dictionary<(string, ZoneType, int), Seen>> PlayTurnAsync(IReadOnlyList<string> names, bool handToo)
     {
-        var names = CardsThatDeclareAZone();
         using var game = new TestGame(
             alice: new(Deck: ["Island", "Island", "Island"]),
             bob: new(Deck: ["Island", "Island"]));
@@ -68,27 +78,36 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
         game.Place(alice, "Grizzly Bears");
         // Another creature card in the graveyard, to be exiled for a cost.
         game.Place(alice, "Grizzly Bears", ZoneType.Graveyard);
-        // Something of the opponent's to target: an artifact that is also a nonbasic land.
+        // For "sacrifice eight Spirits", "tap three untapped Vampires" and the
+        // like: changelings are every creature type, and these are artifacts.
+        for (var i = 0; i < 8; i++) game.Place(alice, "Three Tree Mascot");
+        for (var i = 0; i < 2; i++) game.Place(alice, "Glorious Anthem");
+        game.Place(alice, "Isamaru, Hound of Konda");
+        game.Place(alice, "Vivien Reid");
+        using (game.Game.EnterScope())
+        {
+            TokenFactory.CreatePredefined(PredefinedToken.Food, alice, 3, zones: game.Services.Zones);
+            TokenFactory.CreatePredefined(PredefinedToken.Treasure, alice, 2, zones: game.Services.Zones);
+            TokenFactory.CreatePredefined(PredefinedToken.Blood, alice, 2, zones: game.Services.Zones);
+        }
+        // Something of the opponent's to target: an artifact that is also a
+        // nonbasic land, and a creature with flying. Three poison counters.
         game.Place(bob, "Darksteel Citadel");
+        game.Place(bob, "Storm Crow");
+        bob.AddPoisonCounters(3);
 
-        var declared = new List<Declared>();
+        var declared = new List<(string Name, ZoneType Zone, int Index, ICard Card, ActivatedAbility Ability)>();
         foreach (var name in names)
         {
-            foreach (var zone in new[] { ZoneType.Hand, ZoneType.Graveyard })
+            foreach (var zone in handToo ? new[] { ZoneType.Hand, ZoneType.Graveyard } : new[] { ZoneType.Graveyard })
             {
                 var card = game.Place(alice, name, zone);
-                declared.AddRange(OffBattlefield(card).Select(a => new Declared(card, a, ActivationZone.WorksFrom(a, zone))));
+                declared.AddRange(OffBattlefield(card).Select((a, i) => (name, zone, i, (ICard)card, a)));
             }
         }
 
-        // The cards are put in the hand and the graveyard: an ability that
-        // works only from somewhere else would pass here without being offered.
-        declared.Where(d => !ActivationZone.WorksFrom(d.Ability, ZoneType.Hand) && !ActivationZone.WorksFrom(d.Ability, ZoneType.Graveyard))
-            .Select(d => $"{d.Card.Name}: {ActivationZone.Of(d.Ability)}")
-            .Should().BeEmpty("a new activation zone needs the offer to look there, and this guard to place cards there");
-
         var main = new HashSet<(Guid, Guid)>();
-        var blocks = new HashSet<(Guid, Guid)>();
+        var outsideMain = new HashSet<(Guid, Guid)>();
         var read = new List<StepStateType>();
         var script = game.Script(alice);
         script.QueueAttackers(new CombatPlan([new AttackerDeclaration(attacker, bob)]));
@@ -98,30 +117,108 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
             into.UnionWith(PriorityLegalActions.Build(ctx).ActivatableAbilities.Select(a => (a.PermanentInstanceId, a.AbilityId)));
             return PriorityAction.Pass;
         };
-        script.QueuePriorityAt(StepStateType.PreCombatMain, Read(StepStateType.PreCombatMain, main));
-        script.QueuePriorityAt(StepStateType.DeclareBlockers, Read(StepStateType.DeclareBlockers, blocks));
+        script.QueuePriorityAt(StepStateType.Upkeep, Read(StepStateType.Upkeep, outsideMain));
+        var expected = new List<StepStateType> { StepStateType.Upkeep, StepStateType.PreCombatMain };
+        if (handToo)
+        {
+            // Read with the stack empty, cast a spell, and read again with it
+            // there, for an ability that targets one.
+            var opt = game.Place(alice, "Opt", ZoneType.Hand);
+            script.QueuePriorityAt(StepStateType.PreCombatMain, ctx =>
+            {
+                Read(StepStateType.PreCombatMain, main)(ctx);
+                game.AddMana(alice, "U");
+                return new PriorityAction.CastSpell(opt, [], HoldPriority: true);
+            });
+            expected.Add(StepStateType.PreCombatMain);
+        }
+        // With Opt on the stack this is no time for a sorcery-speed ability.
+        script.QueuePriorityAt(StepStateType.PreCombatMain, Read(StepStateType.PreCombatMain, handToo ? outsideMain : main));
+        script.QueuePriorityAt(StepStateType.DeclareBlockers, Read(StepStateType.DeclareBlockers, outsideMain));
         script.QueuePriorityAt(StepStateType.PostCombatMain, Read(StepStateType.PostCombatMain, main));
+        expected.AddRange([StepStateType.DeclareBlockers, StepStateType.PostCombatMain]);
 
         await game.RunTurnAsync(alice);
 
-        read.Should().Equal(StepStateType.PreCombatMain, StepStateType.DeclareBlockers, StepStateType.PostCombatMain);
+        read.Should().Equal(expected);
+        return declared.ToDictionary(
+            d => (d.Name, d.Zone, d.Index),
+            d =>
+            {
+                var key = (d.Card.InstanceId, d.Ability.Id);
+                return new Seen(
+                    ActivationZone.WorksFrom(d.Ability, d.Zone),
+                    // An unproved Aura is refused as a card, its abilities in hand too (#4895).
+                    CardImplementation.IsPlayable(d.Card, out _),
+                    d.Ability.IsSorcerySpeed,
+                    $"{d.Name}: {d.Ability.Label ?? d.Ability.KeywordName ?? "its ability"} that works from the {ActivationZone.Of(d.Ability)}",
+                    ActivationZone.Of(d.Ability),
+                    main.Contains(key) || outsideMain.Contains(key),
+                    outsideMain.Contains(key));
+            });
+    }
+
+    [Fact]
+    public async Task EveryAbilityThatDeclaresAZone_IsOfferedFromThatZoneInAGame()
+    {
+        var names = CardsThatDeclareAZone();
+        var full = await PlayTurnAsync(names, handToo: true);
+        var emptyHand = await PlayTurnAsync(names, handToo: false);
+
+        // The cards are put in the hand and the graveyard: an ability that
+        // works only from somewhere else would pass here without being offered.
+        full.Values.Where(s => s.WorksFrom is not (ZoneType.Hand or ZoneType.Graveyard))
+            .Select(s => s.What)
+            .Should().BeEmpty("a new activation zone needs the offer to look there, and this guard to place cards there");
+
         var failures = new List<string>();
-        foreach (var (card, ability, inItsZone) in declared)
+        var offeredCount = 0;
+        foreach (var (key, seen) in full)
         {
-            var key = (card.InstanceId, ability.Id);
-            var offered = main.Contains(key) || blocks.Contains(key);
-            // An unproved Aura is refused as a card, its abilities in hand too (#4895).
-            var shouldBe = inItsZone && CardImplementation.IsPlayable(card, out _);
-            var what = $"{card.Name}: {ability.Label ?? ability.KeywordName ?? "its ability"} that works from the {ActivationZone.Of(ability)}"
-                + (inItsZone ? "" : ", in another zone");
+            var other = emptyHand.GetValueOrDefault(key);
+            var offered = seen.Offered || other?.Offered == true;
+            var shouldBe = seen.InItsZone && seen.Playable;
+            var what = seen.What + (seen.InItsZone ? "" : ", in another zone");
+            if (offered) offeredCount++;
             if (offered != shouldBe) failures.Add($"{what}: offered is {offered}, expected {shouldBe}");
-            if (ability.IsSorcerySpeed && blocks.Contains(key)) failures.Add($"{what}: a sorcery-speed ability is offered in combat (CR 602.5d)");
+            if (seen.SorcerySpeed && (seen.OfferedOutsideMain || other?.OfferedOutsideMain == true))
+                failures.Add($"{what}: a sorcery-speed ability is offered outside sorcery timing (CR 602.5d)");
         }
 
-        var offeredCount = declared.Count(d => main.Contains((d.Card.InstanceId, d.Ability.Id)) || blocks.Contains((d.Card.InstanceId, d.Ability.Id)));
         output.WriteLine($"{names.Count} cards declare a zone; {offeredCount} abilities offered from it");
         foreach (var failure in failures.Take(60)) output.WriteLine(failure);
         failures.Should().BeEmpty("an ability that declares an activation zone is offered from that zone");
         offeredCount.Should().BeGreaterThan(350);
+    }
+
+    /// <summary>
+    /// CR 113.6 — a card that prints an ability for its hand or graveyard has
+    /// no more battlefield abilities than its other lines print: a definition
+    /// that builds the ability without naming its zone would offer it on the
+    /// battlefield, beside the one built from the line.
+    /// </summary>
+    [Fact]
+    public void APrintedZoneAbility_IsNotAlsoBuiltForTheBattlefield()
+    {
+        using var scratch = new TestGame();
+        var failures = new List<string>();
+        var looked = 0;
+        foreach (var row in EmbeddedCardRepository.Shared.Search(q: null, implementedOnly: false, limit: int.MaxValue))
+        {
+            var zoneLines = PrintedZoneAbilities.LinesOf(row.OracleText).Select(l => l.Text).ToList();
+            if (zoneLines.Count == 0 || row.Faces.Count > 0 || row.Power?.StartsWith('-') == true) continue;
+            looked++;
+            // "[cost]: [effect]" lines that are neither a zone ability nor a mana
+            // ability, and crew, whose ability is its keyword line (CR 702.122a).
+            var printed = row.OracleText!.Split('\n')
+                .Select(l => Regex.Replace(l, @"\s*\([^()]*\)", "").Trim())
+                .Count(l => (l.StartsWith("Crew ", StringComparison.Ordinal) || Regex.IsMatch(l, "^[^:\"]+: (?!Add )"))
+                    && !zoneLines.Contains(l));
+            var built = scratch.Game.CreateCard(scratch.Alice, row.Name).Abilities.OfType<ActivatedAbility>()
+                .Count(a => a is not IManaAbility && a.KeywordName is null && !ActivationZone.IsOffBattlefield(a));
+            if (built > printed) failures.Add($"{row.Name}: {built} on the battlefield, {printed} printed");
+        }
+        looked.Should().BeGreaterThan(100);
+        failures.Should().BeEmpty("an ability for the hand or graveyard names its zone");
     }
 }

@@ -182,6 +182,9 @@ public static class KeywordBinder
         // reinforce; unearth, embalm, eternalize, scavenge) are bound for
         // every card that prints them, a spell as well as a permanent.
         ZoneKeywords.Bind(card, controller, printedKeywords);
+        // #5068 — and the abilities a card prints with an effect of its own
+        // for those zones (channel, "exile this card from your graveyard").
+        PrintedZoneAbilities.Bind(card, entity, controller);
     }
 
     /// <summary>

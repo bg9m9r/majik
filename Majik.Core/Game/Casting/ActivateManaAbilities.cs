@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game.Proposals;
 using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -12,22 +13,20 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
-using Majik.Core.Game.Proposals;
-
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
-/// CR 601.2g — "the player then has a chance to activate mana abilities. Mana
-/// abilities must be activated before costs are paid." Everything the player
-/// decides about paying is asked first (what delve, improvise and convoke pay,
-/// the mana abilities, what each other cost takes), so backing out undoes
-/// nothing; then the mana abilities are activated.
+/// CR 601.2g for a spell (<see cref="ManaAbilitiesStage{TProposal,TContext}"/>):
+/// what is asked before the mana abilities are activated is what delve,
+/// improvise and convoke pay, the mana abilities, and what each other cost
+/// takes.
 /// </summary>
-internal sealed class ActivateManaAbilities : ICastStage
+internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, CastStageContext>, ICastStage
 {
-    public string Rule => "601.2g";
+    protected override CastProposal Activated(CastProposal proposal, ProducedMana mana) => proposal with { Mana = mana };
 
-    public async Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct)
+    protected override async Task<PaymentChoice<CastProposal>> ChooseHowToPayAsync(
+        CastProposal proposal, CastStageContext context, CancellationToken ct)
     {
         var (card, caster, alternative, payment) = (proposal.Card, proposal.Caster, proposal.Alternative, proposal.Payment);
         var (agent, ctx) = (context.Agent, context.Game);
@@ -72,20 +71,14 @@ internal sealed class ActivateManaAbilities : ICastStage
 
         await ChooseWhatTheOtherCostsTakeAsync(proposal, additional, usedUp, plan, paymentContext, context, ct);
 
-        var refused = Majik.Core.Payments.Payment.ActivateFor(cost, plan, paymentContext, out var mana);
-        // Recorded also when refused: the journal names what stayed.
-        context.Journal.Record(mana.Reverse);
-        if (refused is not null) throw new InvalidOperationException(refused.Failure);
-
-        return proposal with
+        return new(proposal with
         {
             Additional = additional,
             Total = total,
             Context = paymentContext,
             ToPay = cost.WithComponents(additional),
             Plan = plan,
-            Mana = mana,
-        };
+        }, cost);
     }
 
     /// <summary>

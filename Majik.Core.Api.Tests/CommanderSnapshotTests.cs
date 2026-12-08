@@ -141,8 +141,11 @@ public sealed class CommanderSnapshotTests
         Seen(facade.GetStateFor(owner.Id)!).Should().BeEquivalentTo(new { IsFaceDown = true, IsCommander = true, Name = Names[0] });
         foreach (var other in facade.Seats.Skip(1))
         {
-            Seen(facade.GetStateFor(other.Id)!).Should().BeEquivalentTo(
+            var theirs = facade.GetStateFor(other.Id)!;
+            Seen(theirs).Should().BeEquivalentTo(
                 new { IsFaceDown = true, IsCommander = false, Name = StateSnapshotter.FaceDownName });
+            // #5008 — nor may the public list of commanders identify it by id.
+            theirs.Players[0].Commanders!.Select(c => c.CardId).Should().NotContain(Seen(theirs).InstanceId);
         }
         facade.Game.Commanders.IsCommander(commander).Should().BeTrue("it is the commander whether or not a player may see so");
     }

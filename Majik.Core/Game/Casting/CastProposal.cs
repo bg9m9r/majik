@@ -13,7 +13,7 @@ namespace Majik.Core.Game.Casting;
 /// has filled in. A stage takes the proposal and returns it with its own step's
 /// choices.
 /// </summary>
-internal sealed record CastProposal
+internal sealed record CastProposal : Proposals.IPayingProposal
 {
     // ── What is proposed ────────────────────────────────────────────────
 

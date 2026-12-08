@@ -84,6 +84,7 @@ public class EventPayloadCoverageTests
         "AllPlayersPassedEvent",
         // #4603 — a refused cast (CR 732.1): the player is told through
         // NotifyActionReversed; read by the invariant soak.
+        "ActivationReversedEvent",
         "CastReversedEvent",
         // #4607 — a reversed combat declaration (CR 732.1): nothing happened;
         // the seat is told why through NotifyActionReversed.

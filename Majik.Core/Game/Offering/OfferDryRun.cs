@@ -1,9 +1,12 @@
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
+using Majik.Core.Game.Activating;
 using Majik.Core.Game.Casting;
+using Majik.Core.Game.Proposals;
 using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Rules;
@@ -20,13 +23,15 @@ internal sealed class OfferDryRun
 {
     private readonly GameContext _ctx;
     private readonly Player _self;
+    private readonly PaymentContext _payer;
 
     public OfferDryRun(GameContext ctx, ContinuousEffectsService? layers)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         _ctx = ctx;
         _self = ctx.Self;
-        Mana = new ManaAvailability(new PaymentContext(_self, layers, _self.Bus));
+        _payer = new PaymentContext(_self, layers, _self.Bus);
+        Mana = new ManaAvailability(_payer);
     }
 
     /// <summary>The mana the player could make now.</summary>
@@ -51,6 +56,19 @@ internal sealed class OfferDryRun
     /// it is.
     /// </summary>
     /// <param name="backFace">The back face of a modal double-faced card (CR 712.3).</param>
+    /// <summary>CR 117.1b / 602.2 — why the ability can't be activated now, in
+    /// the words the offer shows, or null: every activation stage run dry.</summary>
+    public string? WhyNotActivate(IActivatedAbility ability) => WhyNot(Activatable.Of(ability));
+
+    /// <inheritdoc cref="WhyNotActivate(IActivatedAbility)"/>
+    public string? WhyNotActivate(LoyaltyAbility ability) => WhyNot(Activatable.Of(ability));
+
+    private string? WhyNot(Activatable what) =>
+        ProposalPipeline.DryRun(
+            ActivationPipeline.Stages,
+            new ActivationProposal { Activator = _self, What = what, Payer = _payer },
+            new ActivationDryContext(_ctx, Mana));
+
     public string? WhyNotCast(
         ICard card, IAlternativeCost? alternative, IReadOnlyList<IAdditionalCost>? additional, bool backFace = false)
     {

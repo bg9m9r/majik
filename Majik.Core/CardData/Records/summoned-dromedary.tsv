@@ -1,0 +1,5 @@
+card	line	proved by	text
+Summoned Dromedary	hash	2abd45e0e79074a4	
+Summoned Dromedary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Spirit Camel 4/3
+Summoned Dromedary	1	family:combat-keyword(vigilance)	Vigilance
+Summoned Dromedary	2	family:zone-ability(graveyard;{1}{W})	{1}{W}: Return this card from your graveyard to your hand. Activate only as a sorcery.

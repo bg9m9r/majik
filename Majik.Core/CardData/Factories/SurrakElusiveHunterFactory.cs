@@ -52,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TargetsChosenEvent"/>, the engine's existing "becomes the
 ///   target" seam (published by both
 ///   <see cref="Majik.Core.Services.SpellCaster"/> and
-///   <see cref="Majik.Core.Services.AbilityActivator"/>, so "a spell or
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "a spell or
 ///   ability" is covered uniformly — same attachment point as
 ///   <see cref="PawpatchRecruitFactory"/> / <see cref="NaduWingedWisdomFactory"/>).
 ///   Surrak's filters layered on the Pawpatch shape:

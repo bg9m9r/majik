@@ -75,7 +75,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Target-creature prompt</b> for the keyword-strip activation — the
 ///   activating player's agent populates
 ///   <see cref="ActivatedAbility.ChosenTargets"/> via
-///   <see cref="Majik.Core.Services.AbilityActivationFlow"/> when one is
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> when one is
 ///   wired; absent that, callers prime targets directly via
 ///   <see cref="ActivatedAbility.SetChosenTargets"/> (same posture as
 ///   Umezawa's Jitte's modal minus-1/-1 mode).

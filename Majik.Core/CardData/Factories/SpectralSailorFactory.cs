@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManaCostCost"/> of {3}{U} and a draw-a-card
 ///   <see cref="Effect"/>. Not a mana ability (CR 605.1 — does not produce
 ///   mana) so it routes through the normal stack via
-///   <see cref="Majik.Core.Services.AbilityActivator"/>.
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>.
 ///   - Empty-library safety: the effect no-ops if the library has zero
 ///     cards; the SBA loop (<see cref="Majik.Core.Rules.StateBasedActions"/>
 ///     CR 704.5b) marks the player for the loss flag elsewhere.

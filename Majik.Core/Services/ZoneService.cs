@@ -121,13 +121,15 @@ public class ZoneService
     /// </summary>
     public async ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null, bool entersTapped = false)
+        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
+        // CR 122.6 — "to the battlefield with a counter on it".
+        if (entersWith is { } counters) intent = intent.WithExtraCounter(counters.Type, counters.Amount);
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);

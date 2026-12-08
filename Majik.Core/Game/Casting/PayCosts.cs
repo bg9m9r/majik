@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game.Proposals;
 using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -12,33 +13,20 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
-using Majik.Core.Game.Proposals;
-
 namespace Majik.Core.Game.Casting;
 
-/// <summary>
-/// CR 601.2h — "The player pays the total cost. ... Partial payments are not
-/// allowed." The one place a cast's costs are paid, after the last step that
-/// asks anything and after every mana ability.
-/// </summary>
-internal sealed class PayCosts : ICastStage
+/// <summary>CR 601.2h for a spell (<see cref="PayCostsStage{TProposal,TContext}"/>),
+/// and what the spell keeps of its payment.</summary>
+internal sealed class PayCosts : PayCostsStage<CastProposal, CastStageContext>, ICastStage
 {
-    public string Rule => "601.2h";
-
     /// <summary>The dry run: 601.2g's has shown the total can be paid.</summary>
     public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
 
-    public Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct)
+    protected override void Paid(CastProposal proposal, PaymentReceipt receipt)
     {
-        var receipt = Majik.Core.Payments.Payment.PayActivated(
-            proposal.ToPay!, proposal.Plan, proposal.Context!, proposal.Mana!);
-        if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
-        if (proposal.Payment is { } payment)
-        {
-            StampWhatWasSpent(proposal, receipt);
-            payment.WhenPaid?.Invoke(receipt);
-        }
-        return Task.FromResult(proposal);
+        if (proposal.Payment is not { } payment) return;
+        StampWhatWasSpent(proposal, receipt);
+        payment.WhenPaid?.Invoke(receipt);
     }
 
     /// <summary>What the spell, and the permanent it becomes, knows about its

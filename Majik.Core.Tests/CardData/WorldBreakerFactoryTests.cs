@@ -47,7 +47,7 @@ public class WorldBreakerFactoryTests
     }
 
     [Fact]
-    public void WorldBreaker_HasReach_ETB_AttackTrigger_GraveyardActivation()
+    public void WorldBreaker_HasReach_ETB_AttackTrigger()
     {
         var wb = WorldBreakerFactory.Create(_alice);
 
@@ -56,19 +56,6 @@ public class WorldBreakerFactoryTests
 
         wb.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
             "ETB + attack trigger");
-
-        wb.Abilities.OfType<ActivatedAbility>().Should().ContainSingle(
-            "graveyard-zone return-to-hand activation");
-    }
-
-    [Fact]
-    public void WorldBreaker_GraveyardActivation_HasGreenManaCost()
-    {
-        var wb = WorldBreakerFactory.Create(_alice);
-
-        var activated = wb.Abilities.OfType<ActivatedAbility>().Single();
-        activated.Costs.OfType<ManaCostCost>().Single().Cost.ToString()
-            .Should().Contain("G");
     }
 
     [Fact]
@@ -172,68 +159,6 @@ public class WorldBreakerFactoryTests
     }
 
     [Fact]
-    public void WorldBreaker_GraveyardActivation_ReturnsCardToOwnersHand()
-    {
-        var wb = WorldBreakerFactory.Create(_alice);
-        // Put World Breaker in Alice's graveyard.
-        _alice.Zones.Graveyard.AddCard(wb);
-        wb.SetZone(ZoneType.Graveyard);
-
-        var activated = wb.Abilities.OfType<ActivatedAbility>().Single();
-
-        // Drive the activated ability's effect directly (mana payment is
-        // gated by the activator pipeline; this test exercises resolution).
-        foreach (var eff in activated.Effects) eff.Execute();
-
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(wb);
-        _alice.Zones.Hand.GetCards().Should().Contain(wb);
-        wb.Zone.Should().Be(ZoneType.Hand);
-    }
-
-    [Fact]
-    public void WorldBreaker_GraveyardActivation_NoOpFromBattlefield()
-    {
-        var wb = WorldBreakerFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(wb);
-        wb.SetZone(ZoneType.Battlefield);
-
-        var activated = wb.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var eff in activated.Effects) eff.Execute();
-
-        // Guard rejects activation from a non-graveyard zone.
-        _alice.Zones.Battlefield.GetCards().Should().Contain(wb);
-        wb.Zone.Should().Be(ZoneType.Battlefield);
-    }
-
-    [Fact]
-    public void WorldBreaker_GraveyardActivation_IsRebindSafe()
-    {
-        var wb = WorldBreakerFactory.Create(_alice);
-
-        var activated = wb.Abilities.OfType<ActivatedAbility>().Single();
-        activated.RebindSafe.Should().BeTrue(
-            "the graveyard return-to-hand effect reads ResolutionContext.Source " +
-            "(not the captured card), so Agatha's Soul Cauldron may re-home it");
-    }
-
-    [Fact]
-    public async Task WorldBreaker_GraveyardActivation_ResolvesViaContextSource()
-    {
-        // Re-source seam: the effect reads its source off ResolutionContext.Source
-        // (threaded by ActivatedAbility.ResolveAsync), not the captured card.
-        var wb = WorldBreakerFactory.Create(_alice);
-        _alice.Zones.Graveyard.AddCard(wb);
-        wb.SetZone(ZoneType.Graveyard);
-
-        var activated = wb.Abilities.OfType<ActivatedAbility>().Single();
-        await activated.ResolveAsync(agent: null, game: null);
-
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(wb);
-        _alice.Zones.Hand.GetCards().Should().Contain(wb);
-        wb.Zone.Should().Be(ZoneType.Hand);
-    }
-
-    [Fact]
     public void NamedCardFactory_Dispatches_WorldBreaker()
     {
         var card = NamedCardFactory.Create("World Breaker", _alice);
@@ -247,6 +172,5 @@ public class WorldBreakerFactoryTests
         card.Owner.Should().Be(_alice);
         card.Abilities.OfType<KeywordAbility>().Should().Contain(k => k.Keyword == "Reach");
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2);
-        card.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
     }
 }

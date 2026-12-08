@@ -136,7 +136,7 @@ public sealed class CardDefActivatedAbility : CardDefAbility
         var (effects, requests) = CardDefAbilityEffects.Materialize(
             EffectSpecs, card, controller, replacements, continuous);
         // PLAN 01 (Slice F) — declare the ability's target requests so
-        // AbilityActivationFlow.ActivateAsync collects them via the shared
+        // ActivationPipeline collects them via the shared
         // TargetCollection pipeline (CR 602.2b) and stamps ChosenTargets that
         // the effects read at resolution.
         return new ActivatedAbility(

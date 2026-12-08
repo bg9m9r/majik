@@ -1,0 +1,5 @@
+card	line	proved by	text
+Venom, Evil Unleashed	hash	bfec97b2ffd872b9	
+Venom, Evil Unleashed	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Legendary Creature — Symbiote Villain 4/5
+Venom, Evil Unleashed	1	family:combat-keyword(deathtouch)	Deathtouch
+Venom, Evil Unleashed	2	family:zone-ability(graveyard;{2}{B};Exile this card from your graveyard)	{2}{B}, Exile this card from your graveyard: Put two +1/+1 counters on target creature. It gains deathtouch until end of turn. Activate only as a sorcery.

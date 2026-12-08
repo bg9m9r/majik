@@ -50,24 +50,20 @@ internal static class TokensSpellFactory
     internal static SpellDefinition CreateTokensSpell(
         Player caster, int count, int power, int toughness, string subtypeRaw,
         IReadOnlyList<string> grantedKeywords,
-        string? colourRaw = null) => new(
+        string? colourRaw = null,
+        Majik.Core.Cards.Types.CardType? extraType = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect($"create {count} {power}/{toughness}", () =>
         {
-            // Subtype enum lookup is best-effort; tokens with unrecognised
-            // subtypes still spawn with no subtype attached.
-            Majik.Core.Cards.Types.CardSubtype? subtype = null;
-            if (Enum.TryParse<Majik.Core.Cards.Types.CardSubtype>(
-                char.ToUpperInvariant(subtypeRaw[0]) + subtypeRaw[1..].ToLowerInvariant(),
-                out var st))
+            // CR 111.4 — each word of the printed subtypes ("Human Monk").
+            // The lookup is best-effort: an unrecognised word adds none.
+            var subtypes = new List<Majik.Core.Cards.Types.CardSubtype>();
+            foreach (var word in subtypeRaw.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                subtype = st;
+                if (Enum.TryParse<Majik.Core.Cards.Types.CardSubtype>(word, ignoreCase: true, out var subtype))
+                    subtypes.Add(subtype);
             }
-
-            var subtypes = subtype.HasValue
-                ? new[] { subtype.Value }
-                : Array.Empty<Majik.Core.Cards.Types.CardSubtype>();
 
             // CR 105 / CR 111.4 — token colour identity is whatever the
             // printed clause says. The template's regex captures the
@@ -83,7 +79,8 @@ internal static class TokensSpellFactory
                 Toughness: toughness,
                 Subtypes: subtypes,
                 Keywords: grantedKeywords,
-                Colors: colours);
+                Colors: colours,
+                ExtraTypes: extraType is { } type ? [type] : null);
 
             for (var i = 0; i < count; i++)
                 TokenFactory.CreateOnBattlefield(spec, caster);

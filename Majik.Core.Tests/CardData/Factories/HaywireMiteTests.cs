@@ -7,7 +7,6 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Events;
 using Majik.Core.Players;
-using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -137,28 +136,22 @@ public class HaywireMiteTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void HaywireMite_ProductionActivation_PaysManaAndSacrificesMite()
+    public async Task HaywireMite_ProductionActivation_PaysManaAndSacrificesMite()
     {
-        // End-to-end through the PRODUCTION activation path
-        // (AbilityActivator.ActivateAbility → CostPayment.PayCosts), which pays
-        // EVERY ICost — not just mana. Proves the sacrifice additional cost
-        // (CR 602.5 / 118.8) is paid by activation, the gap the old hand-rolled
-        // factory worked around by sacrificing inside the resolution closure.
-        var mite = MiteOnBattlefield(_alice);
-        _alice.AddManaToPool(ManaCost.Parse("G"));
+        // End-to-end through the activation a game takes, which pays EVERY cost
+        // — not just mana. Proves the sacrifice cost is paid by activation, the
+        // gap the old hand-rolled factory worked around by sacrificing inside
+        // the resolution closure.
+        using var game = new Majik.TestSupport.TestGame();
+        var mite = game.Place(game.Alice, "Haywire Mite");
+        var artifact = game.Place(game.Bob, new Artifact("Aether Spellbomb", "{1}"));
+        game.AddMana(game.Alice, "G");
+        game.SetTurn(game.Alice);
 
-        var ability = ExileAbility(mite);
-        var costs = ability.Costs;
+        (await game.ActivateAsync(game.Alice, ExileAbility((Creature)mite), artifact)).Should().BeTrue();
 
-        var stack = new Majik.Core.Stack.Stack(new EventBus());
-        var activator = new AbilityActivator(stack, new EventBus());
-        activator.ActivateAbility(ability, _alice, targets: null, costs: costs);
-
-        // {G} consumed and the mite sacrificed as part of activation.
-        _alice.ManaPool.IsEmpty.Should().BeTrue("the {G} mana cost was paid");
-        _alice.Zones.Graveyard.GetCards().Should().Contain(mite,
-            "the sacrifice additional cost was paid at activation");
-        mite.Zone.Should().Be(ZoneType.Graveyard);
+        game.Alice.ManaPool.IsEmpty.Should().BeTrue("the {G} mana cost was paid");
+        mite.Zone.Should().Be(ZoneType.Graveyard, "the sacrifice cost was paid at activation");
     }
 
     [Fact]

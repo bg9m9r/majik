@@ -352,9 +352,8 @@ internal static class CastOptions
             }
             if (printed.SacrificeACreature)
             {
-                var sacrifice = new SacrificeACreatureAdditionalCost(self.Game?.Services.EventBus);
-                if (!sacrifice.CanPay(self)) payable = false;
-                else additional.Add(sacrifice);
+                // Whether there is a creature to give is the dry run's (601.2b).
+                additional.Add(new SacrificeACreatureAdditionalCost(self.Game?.Services.EventBus));
             }
             if (printed.TapUntappedWhiteCreatures > 0)
             {

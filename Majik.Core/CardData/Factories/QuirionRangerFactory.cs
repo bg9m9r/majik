@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ReturnAForestYouControlCost"/> in its <c>Costs</c> list and a
 ///   1..1 "target creature" <see cref="TargetRequest"/>. The engine pays the
 ///   cost through <see cref="CostPayment.PayCosts"/> during
-///   <see cref="AbilityActivator.ActivateAbility"/>.
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>.
 /// - <b>Return-a-Forest cost (CR 118)</b>: the cost is illegal unless the
 ///   activating player controls at least one Forest on the battlefield. On
 ///   payment the first eligible Forest the player controls (or

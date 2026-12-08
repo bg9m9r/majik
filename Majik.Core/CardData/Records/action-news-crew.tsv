@@ -1,0 +1,5 @@
+card	line	proved by	text
+Action News Crew	hash	19958f62c1fdc9a4	
+Action News Crew	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Citizen 2/2
+Action News Crew	1	family:combat-keyword(vigilance)	Vigilance
+Action News Crew	2	family:zone-ability(hand;{6};Discard this card)	Channel — {6}, Discard this card: Put a +1/+1 counter on each creature you control. Draw a card.

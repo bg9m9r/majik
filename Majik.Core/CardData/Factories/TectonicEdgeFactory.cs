@@ -72,7 +72,7 @@ namespace Majik.Core.CardData.Factories;
 /// (<see cref="Game.GameContext.AllPlayers"/>) at activation/enumeration time —
 /// NO captured build-time resolver (#2710 context-aware-predicate family,
 /// v1-deferrals resolver-null-continuous-effect-predicate-on-land-factories).
-/// Consumed by <c>AbilityActivator</c>, <c>ActionValidator</c>, and the bot's
+/// Consumed by <c>ActivationPipeline</c>, <c>ActionValidator</c>, and the bot's
 /// <c>LegalActionEnumerator</c>. This factory's
 /// <see cref="OpponentControlsFourOrMoreLands"/> predicate + captured-resolver
 /// resolve-time guard remain only for the test-only factory path.
