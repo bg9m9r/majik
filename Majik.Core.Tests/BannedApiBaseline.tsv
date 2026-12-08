@@ -2804,8 +2804,6 @@ new Player	CardData/Factories/ObeliskOfEsperFactoryTests.cs	1
 new Player	CardData/Factories/ObeliskOfGrixisFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/OblivionRingFactoryTests.cs	10
 new Player	CardData/Factories/OblivionRingFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/OblivionSowerFactoryTests.cs	5
-new Player	CardData/Factories/OblivionSowerFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ObscuraStorefrontFactoryTests.cs	9
 new Player	CardData/Factories/ObscuraStorefrontFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ObstinateBalothFactoryTests.cs	3

@@ -9,7 +9,8 @@ namespace Majik.Core.Tests.Multiplayer;
 /// (<c>Card|Line</c>), sorted ordinally, so parallel edits merge. The guard
 /// fails on an unproved line that is not listed and on a listed line that is
 /// now proved: the list only shrinks.</para>
-/// <para>For the wordings whose proofs are still to be written (#4813 to
+/// <para><see cref="TargetOpponent"/>: the same for "target opponent" (#4813).</para>
+/// <para>For the wordings whose proofs are still to be written (#4814 to
 /// #4816) no list is kept: the number of unproved rows of the table only falls
 /// against main's (<c>ThreeSeatTableTests.TheUnprovedCount_OnlyFalls</c>,
 /// #4869), so a new card that names opponents arrives with its proof. #4700
@@ -31,4 +32,29 @@ public static class UnprovedThreeSeatLines
         ["Soaring Thought-Thief|4"] = 3953,
         ["Teferi, Time Raveler|1"] = 4422,
     };
+
+    public static readonly IReadOnlyDictionary<string, int> TargetOpponent = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["Alms of the Vein|1"] = 4237,
+        ["Archive Trap|2"] = 4877,
+        ["Collective Brutality|3"] = 4043,
+        ["Collective Brutality|5"] = 4043,
+        ["Collective Defiance|5"] = 4233,
+        ["Dai Li Indoctrination|2"] = 4043,
+        ["Emrakul, the Promised End|2"] = 4569,
+        ["Harsh Scrutiny|1"] = 4043,
+        ["Hired Claw|1"] = 3953,
+        ["Jeskai Charm|3"] = 4233,
+        ["Lonis, Cryptozoologist|2"] = 4958,
+        ["Pelakka Predation // Pelakka Caverns|1"] = 3641,
+        ["Risk Factor|1"] = 4859,
+    };
+
+    /// <summary>The wordings that keep a list, with the list.</summary>
+    public static readonly IReadOnlyDictionary<OpponentWordings, IReadOnlyDictionary<string, int>> Listed =
+        new Dictionary<OpponentWordings, IReadOnlyDictionary<string, int>>
+        {
+            [OpponentWordings.EachOpponent] = EachOpponent,
+            [OpponentWordings.TargetOpponent] = TargetOpponent,
+        };
 }

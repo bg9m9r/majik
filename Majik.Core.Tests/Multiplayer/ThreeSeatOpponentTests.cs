@@ -67,23 +67,6 @@ public class ThreeSeatOpponentTests
 
     // ── "target opponent" ───────────────────────────────────────────────
 
-    [Theory]
-    [InlineData("Vito, Thorn of the Dusk Rose")]
-    [InlineData("Enduring Tenacity")]
-    public async Task LifegainDrain_OnlyTheTargetedOpponentLoses(string card)
-    {
-        _game.Place(Alice, card);
-        _game.Script(Alice).QueueTargets([Carol]);
-
-        // Published by hand: a life change does not announce itself yet (#4752).
-        using (_game.Game.EnterScope())
-            _game.Services.EventBus.Publish(new LifeChangedEvent(Alice, 20, 23));
-        await _game.ResolveAsync();
-
-        Carol.LifeTotal.Should().Be(17);
-        Bob.LifeTotal.Should().Be(20, "one opponent was targeted, not each");
-    }
-
     [Fact]
     [ThreeSeatProof("Abraded Bluffs", 2, OpponentWordings.TargetOpponent)]
     public async Task AbradedBluffs_DamagesTheTargetedOpponent()
