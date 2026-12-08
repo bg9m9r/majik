@@ -1,0 +1,5 @@
+card	line	proved by	text
+Battle Plan	hash	f06e46c3931fa0f7	
+Battle Plan	0	-	{3}{R} Enchantment
+Battle Plan	1	-	At the beginning of combat on your turn, target creature you control gets +2/+0 until end of turn.
+Battle Plan	2	family:typecycling(Basic landcycling;{1}{R})	Basic landcycling {1}{R}

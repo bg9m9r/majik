@@ -1,0 +1,5 @@
+card	line	proved by	text
+Valiant Rescuer	hash	4dcb46d7cb37eb9c	
+Valiant Rescuer	0	-	{1}{W} Creature — Human Soldier 3/1
+Valiant Rescuer	1	-	Whenever you cycle another card for the first time each turn, create a 1/1 white Human Soldier creature token.
+Valiant Rescuer	2	family:cycling({2})	Cycling {2}

@@ -45,7 +45,7 @@ GoldhoundFactory.cs	1	sacrifices, exiles or moves itself
 GraspingDunesFactory.cs	1	sacrifices, exiles or moves itself
 HangarbackWalkerFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 HedronArchiveFactory.cs	1	sacrifices, exiles or moves itself
-HellsparkElementalFactory.cs	4	acts only on itself (counters, transform, tap, sacrifice, exile); sacrifices, exiles or moves itself
+HellsparkElementalFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile); sacrifices, exiles or moves itself
 HorizonSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 IfnirDeadlandsFactory.cs	1	sacrifices, exiles or moves itself
 ImplementOfCombustionFactory.cs	1	sacrifices, exiles or moves itself
@@ -62,7 +62,6 @@ MausoleumWandererFactory.cs	1	sacrifices, exiles or moves itself
 MimeoplasmReveredOneFactory.cs	1	exiles cards to put counters on itself as it enters
 MindStoneFactory.cs	1	sacrifices, exiles or moves itself
 MirrodinsCoreFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-MishrasResearchDeskFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 MistbreathElderFactory.cs	1	returns itself or puts a counter on itself
 NahiriTheHarbingerFactory.cs	1	checks a target or another object, not the source
 NecrogenSpellbombFactory.cs	1	sacrifices, exiles or moves itself
@@ -77,7 +76,6 @@ PatchworkAutomatonFactory.cs	1	acts only on itself (counters, transform, tap, sa
 PhantasmalBearFactory.cs	1	sacrifices itself
 PhantasmalImageFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 PlazaOfHeroesFactory.cs	1	sacrifices, exiles or moves itself
-PriestOfFellRitesFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 PugnaciousHammerskullFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 PyriteSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 PyromancerAscensionFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
@@ -90,7 +88,6 @@ RoilingDragonstormFactory.cs	1	acts only on itself (counters, transform, tap, sa
 RuptureSpireFactory.cs	1	sacrifices itself unless paid
 SakuraTribeElderFactory.cs	1	sacrifices, exiles or moves itself
 SanctumOfUginFactory.cs	1	"you may sacrifice this land. If you do": nothing to sacrifice once it has left
-ScrapworkMuttFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 SealOfCleansingFactory.cs	1	sacrifices, exiles or moves itself
 SearingBloodFactory.cs	1	checks a target or another object, not the source
 SelflessSpiritFactory.cs	1	sacrifices, exiles or moves itself

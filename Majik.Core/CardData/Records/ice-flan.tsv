@@ -1,0 +1,5 @@
+card	line	proved by	text
+Ice Flan	hash	190d3de88dcf9adc	
+Ice Flan	0	-	{4}{U}{U} Creature — Elemental Ooze 5/4
+Ice Flan	1	-	When this creature enters, tap target artifact or creature an opponent controls. Put a stun counter on it.
+Ice Flan	2	family:typecycling(Islandcycling;{2})	Islandcycling {2}

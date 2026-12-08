@@ -759,7 +759,6 @@ ICard.HasType(CardType)	CardData/Factories/DreamrootCascadeFactory.cs	1
 non-static card lambda	CardData/Factories/DreamrootCascadeFactory.cs	1
 class test: Enchantment	CardData/Factories/DredgersInsightFactory.cs	1
 non-static card lambda	CardData/Factories/DressDownFactory.cs	1
-non-static card lambda	CardData/Factories/DriftOfPhantasmsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DrownInTheLochFactory.cs	2
 non-static card lambda	CardData/Factories/DrownInTheLochFactory.cs	5
 non-static card lambda	CardData/Factories/DrownyardTempleFactory.cs	1
@@ -1353,7 +1352,7 @@ ICard.HasSubtype(CardSubtype)	CardData/Factories/HeliodsPilgrimFactory.cs	1
 non-static card lambda	CardData/Factories/HeliodsPilgrimFactory.cs	1
 non-static card lambda	CardData/Factories/HellMongrelFactory.cs	1
 non-static card lambda	CardData/Factories/HellriderFactory.cs	2
-non-static card lambda	CardData/Factories/HellsparkElementalFactory.cs	5
+non-static card lambda	CardData/Factories/HellsparkElementalFactory.cs	2
 non-static card lambda	CardData/Factories/HelpfulHunterFactory.cs	1
 non-static card lambda	CardData/Factories/HelpingHandFactory.cs	2
 non-static card lambda	CardData/Factories/HeraldicBannerFactory.cs	4
@@ -1838,7 +1837,7 @@ Card.Subtypes	CardData/Factories/MishrasFactoryFactory.cs	1
 non-static card lambda	CardData/Factories/MishrasFactoryFactory.cs	2
 Card.Subtypes	CardData/Factories/MishrasFoundryFactory.cs	1
 non-static card lambda	CardData/Factories/MishrasFoundryFactory.cs	2
-non-static card lambda	CardData/Factories/MishrasResearchDeskFactory.cs	5
+non-static card lambda	CardData/Factories/MishrasResearchDeskFactory.cs	2
 Card.CardTypes	CardData/Factories/MishrasSelfReplicatorFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/MishrasSelfReplicatorFactory.cs	1
 Card.Subtypes	CardData/Factories/MishrasSelfReplicatorFactory.cs	1
@@ -2152,7 +2151,7 @@ ICard.HasType(CardType)	CardData/Factories/PrairieStreamFactory.cs	1
 non-static card lambda	CardData/Factories/PrairieStreamFactory.cs	2
 non-static card lambda	CardData/Factories/PreacherOfTheSchismFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/PriestOfFellRitesFactory.cs	2
-non-static card lambda	CardData/Factories/PriestOfFellRitesFactory.cs	5
+non-static card lambda	CardData/Factories/PriestOfFellRitesFactory.cs	2
 non-static card lambda	CardData/Factories/PriestOfForgottenGodsFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/PrimeSpeakerVannifarFactory.cs	1
 non-static card lambda	CardData/Factories/PrimeSpeakerVannifarFactory.cs	1
@@ -2415,7 +2414,7 @@ non-static card lambda	CardData/Factories/ScorchingShotFactory.cs	2
 non-static card lambda	CardData/Factories/ScourgeOfTheSkyclavesFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/ScrapheapScroungerFactory.cs	1
 non-static card lambda	CardData/Factories/ScrapheapScroungerFactory.cs	2
-non-static card lambda	CardData/Factories/ScrapworkMuttFactory.cs	4
+non-static card lambda	CardData/Factories/ScrapworkMuttFactory.cs	1
 class test: Creature	CardData/Factories/ScreamingNemesisFactory.cs	1
 non-static card lambda	CardData/Factories/ScreamingNemesisFactory.cs	2
 non-static card lambda	CardData/Factories/ScryingSheetsFactory.cs	1

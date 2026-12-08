@@ -1,0 +1,6 @@
+card	line	proved by	text
+Agonasaur Rex	hash	78f57a5bad99fa34	
+Agonasaur Rex	0	-	{3}{G}{G} Creature — Dinosaur 8/8
+Agonasaur Rex	1	-	Trample
+Agonasaur Rex	2	family:cycling({2}{G})	Cycling {2}{G}
+Agonasaur Rex	3	-	When you cycle this card, put two +1/+1 counters on up to one target creature or Vehicle. It gains trample and indestructible until end of turn.

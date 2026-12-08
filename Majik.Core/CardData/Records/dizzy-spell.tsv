@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dizzy Spell	hash	6208c403bdf6a6f6	
+Dizzy Spell	0	-	{U} Instant
+Dizzy Spell	1	-	Target creature gets -3/-0 until end of turn.
+Dizzy Spell	2	family:transmute({1}{U}{U})	Transmute {1}{U}{U}

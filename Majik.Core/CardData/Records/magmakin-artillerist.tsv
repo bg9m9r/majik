@@ -1,0 +1,6 @@
+card	line	proved by	text
+Magmakin Artillerist	hash	854069cc5aa2d767	
+Magmakin Artillerist	0	-	{2}{R} Creature — Elemental Pirate 1/4
+Magmakin Artillerist	1	-	Whenever you discard one or more cards, this creature deals that much damage to each opponent.
+Magmakin Artillerist	2	family:cycling({1}{R})	Cycling {1}{R}
+Magmakin Artillerist	3	-	When you cycle this card, it deals 1 damage to each opponent.

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Heavyweight Demolisher	hash	6916f5813cfc3af1	
+Heavyweight Demolisher	0	-	{7} Artifact Creature — Construct 8/6
+Heavyweight Demolisher	1	-	Menace
+Heavyweight Demolisher	2	-	At the beginning of your upkeep, tap this creature unless you pay {3}.
+Heavyweight Demolisher	3	family:unearth({6}{R}{R})	Unearth {6}{R}{R}

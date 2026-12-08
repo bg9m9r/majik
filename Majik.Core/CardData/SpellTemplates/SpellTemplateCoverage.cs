@@ -284,9 +284,19 @@ public static class SpellTemplateCoverage
     private static readonly Regex OfTheirChoice = new(
         @"(?<=\bsacrifices?\s+(?:a|an|\w+)\s+[\w\s-]+?)\bof\s+their\s+choice\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    /// <summary>#4863 — a keyword ability of the card in its owner's hand,
+    /// bound from the keyword line for every card (<c>ZoneKeywords</c>), not
+    /// by the resolution template: "Transmute {1}{U}{U}" (CR 702.53a),
+    /// "Reinforce 1—{1}{W}" (CR 702.77a). Cycling is in
+    /// <see cref="KeywordLine"/>.</summary>
+    private static readonly Regex HandAbilityKeywordLine = new(
+        @"(?<![\w-])(?:Transmute\s+(?:\{[^}]+\})+|Reinforce\s+(?:\d+|X)\s?—\s?(?:\{[^}]+\})+)",
+        RegexOptions.Compiled);
+
     private static IEnumerable<Regex> Exempt(ISpellTemplate template)
     {
         yield return KeywordLine;
+        yield return HandAbilityKeywordLine;
         yield return AbilityWordLabel;
         yield return OfTheirChoice;
         foreach (var r in template.ImpliedText) yield return r;

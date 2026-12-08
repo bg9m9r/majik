@@ -1,0 +1,4 @@
+card	line	proved by	text
+Proven Combatant	hash	cfef0d200f32665c	
+Proven Combatant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Creature — Human Warrior 1/1
+Proven Combatant	1	family:eternalize({4}{U}{U})	Eternalize {4}{U}{U}

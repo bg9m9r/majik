@@ -152,7 +152,8 @@ public static class MishrasResearchDeskFactory
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
 
         AddImpulseAbility(card, owner, eventBus, agent);
-        AddUnearthAbility(card, owner, zoneService, triggers);
+        // Unearth (CR 702.84) is bound from the keyword line for every card
+        // that prints it: Majik.Core.Keywords.Unearth, by KeywordBinder.
 
         return card;
     }
@@ -247,102 +248,5 @@ public static class MishrasResearchDeskFactory
         // none was captured (#3613).
         ExilePlayPermission.ScheduleRevocation(
             controller, ExilePlayExpiry.EndOfYourNextTurn, eventBus, chosen.ClearRuntimeExileCast);
-    }
-
-    /// <summary>
-    /// Unearth {1}{R} — CR 702.85. Graveyard-activated, sorcery-speed
-    /// activated ability. Returns this artifact from graveyard → battlefield
-    /// and registers a delayed end-step EXILE (CR 702.85c). No "gains haste"
-    /// rider (noncreature artifact). Same unearth shape as Scrapwork Mutt,
-    /// minus the haste grant + summoning-sickness clear.
-    /// </summary>
-    private static void AddUnearthAbility(
-        Artifact card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
-    {
-        var unearthEffect = Effect.WithContext(
-            $"{CardName}: unearth — return from graveyard, exile next end step",
-            rc => ResolveUnearth(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers)));
-
-        var unearthAbility = new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(UnearthCost) },
-            effects: new IEffect[] { unearthEffect },
-            // CR 702.85a — "Unearth only as a sorcery." ActionValidator gates
-            // activation on the controller's main phase + empty stack.
-            sorcerySpeed: true);
-
-        card.AddAbility(unearthAbility);
-    }
-
-    /// <summary>
-    /// CR 702.85 — resolve the Unearth activation. Returns the artifact from
-    /// its owner's graveyard to the battlefield under the owner's control and
-    /// (when <paramref name="triggers"/> is supplied) registers a one-shot
-    /// delayed end-step trigger that EXILES the artifact (CR 702.85c). No-ops
-    /// cleanly when the card is not in its owner's graveyard (zone-scoping
-    /// deferred). Mirrors <see cref="ScrapworkMuttFactory"/> without the haste
-    /// grant.
-    /// </summary>
-    private static void ResolveUnearth(
-        Artifact card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
-    {
-        // Zone guard — unearth only returns the card from the graveyard.
-        if (card.Zone != ZoneType.Graveyard) return;
-        if (card.Owner == null || !ReferenceEquals(card.Owner, owner)) return;
-        if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
-
-        // Graveyard → battlefield (CR 702.85a). ZoneService routes the publish
-        // so ETB triggers fire (CR 603.6a).
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
-        }
-        else
-        {
-            owner.Zones.Graveyard.RemoveCard(card);
-            owner.Zones.Battlefield.AddCard(card);
-            card.SetZone(ZoneType.Battlefield);
-            card.SetController(owner);
-        }
-
-        // "Exile it at the beginning of the next end step." CR 702.85c /
-        // CR 603.7 — one-shot delayed triggered ability fenced strictly after
-        // this resolution so the current end step (if any) doesn't trip it.
-        if (triggers == null) return;
-
-        var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = Effect.WithContext(
-            $"{CardName}: unearth — exile at next end step",
-            rc =>
-            {
-                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                if (card.Zone != ZoneType.Battlefield) return;
-                var bfPlayer = card.Controller ?? owner;
-                if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
-                var exileOwner = card.Owner ?? owner;
-
-                if (zoneServiceInPlay != null)
-                {
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
-                }
-                else
-                {
-                    bfPlayer.Zones.Battlefield.RemoveCard(card);
-                    exileOwner.Zones.Exile.AddCard(card);
-                    card.SetZone(ZoneType.Exile);
-                }
-            });
-
-        var delayedExile = new DelayedTriggeredAbility(
-            source: card,
-            controller: owner,
-            about: About.Objects(card),
-            condition: new EventTriggerCondition<StepStartedEvent>(
-                (e, _) => e.StepType == StepStateType.End
-                          && e.Timestamp > resolvedAt),
-            effects: new IEffect[] { exileEffect });
-
-        triggers.RegisterDelayed(delayedExile);
     }
 }

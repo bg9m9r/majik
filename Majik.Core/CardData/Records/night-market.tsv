@@ -1,0 +1,6 @@
+card	line	proved by	text
+Night Market	hash	82783e9b98476a3a	
+Night Market	0	-	(no mana cost) Land
+Night Market	1	-	This land enters tapped. As it enters, choose a color.
+Night Market	2	-	{T}: Add one mana of the chosen color.
+Night Market	3	family:cycling({3})	Cycling {3}

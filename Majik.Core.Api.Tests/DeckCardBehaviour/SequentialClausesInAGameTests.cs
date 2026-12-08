@@ -147,17 +147,24 @@ public sealed class SequentialClausesInAGameTests
         };
     }
 
+    // Refused while its cycling was never offered; cycling is now built from
+    // the keyword line for every card (#4863), so the spell is cast.
     [Fact]
-    public async Task WanderInDeath_IsRefused_UntilItsCyclingIsOffered()
+    public async Task WanderInDeath_ReturnsUpToTwoTargetCreatureCards_NowItsCyclingIsOffered()
     {
         var t = LiveTable.Create(new Seat(Hand: ["Wander in Death"], Battlefield: ["Swamp", "Swamp", "Swamp"],
-            Graveyard: ["Grizzly Bears"]), new Seat());
+            Graveyard: ["Grizzly Bears", "Ornithopter"]), new Seat());
         var wander = t.In(t.Alice, ZoneType.Hand, "Wander in Death");
+        var bears = t.In(t.Alice, ZoneType.Graveyard, "Grizzly Bears");
+        var thopter = t.In(t.Alice, ZoneType.Graveyard, "Ornithopter");
+        t.TargetAnswer = _ => new ChooseTargetsCommand(new[] { bears.InstanceId, thopter.InstanceId });
 
         await t.RunAsync(t.InMain(() => LiveTable.Cast(wander)), maxTurns: 1);
 
-        t.Problems.Should().ContainSingle().Which.Should().Contain("#4863");
-        wander.Zone.Should().Be(ZoneType.Hand);
+        t.Problems.Should().BeEmpty();
+        wander.Zone.Should().Be(ZoneType.Graveyard);
+        bears.Zone.Should().Be(ZoneType.Hand, "up to two targets: both are returned");
+        thopter.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]

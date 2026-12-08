@@ -30,9 +30,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - ETB loot: agent-less default loots (discard last card, draw one).
 /// - ETB loot: empty hand → no discard, no draw.
 /// - ETB loot: agent declines the "may" → no discard, no draw.
-/// - Unearth {1}{R}: sorcery-speed activated ability with a {1}{R} mana cost.
-/// - Unearth resolve: returns card from graveyard → battlefield, grants haste
-///   (clears summoning sickness) (CR 702.84).
+///
+/// Unearth is bound from the keyword line (ZoneKeywords, #4863) and proved in real games (ZoneKeywordsInAGameTests).
 /// </summary>
 [Trait("Color", "C")]
 public class ScrapworkMuttFactoryTests
@@ -128,46 +127,6 @@ public class ScrapworkMuttFactoryTests
 
         inHand.Zone.Should().Be(ZoneType.Hand, "the controller declined the 'may' (CR 117.x)");
         topOfLibrary.Zone.Should().Be(ZoneType.Library, "no discard → no draw");
-    }
-
-    // -----------------------------------------------------------------------
-    // Unearth {1}{R} — CR 702.84
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Unearth_HasSorcerySpeedActivatedAbility_WithOneRedOneGenericCost()
-    {
-        var mutt = ScrapworkMuttFactory.Create(_alice);
-        var unearth = mutt.Abilities.OfType<ActivatedAbility>().Single();
-
-        unearth.IsSorcerySpeed.Should().BeTrue("CR 702.84a — Unearth only as a sorcery");
-        var mana = unearth.Costs.OfType<ManaCostCost>().Single().Cost;
-        mana.Generic.Should().Be(1, "Unearth {1}{R} — one generic");
-        mana.Red.Should().Be(1, "Unearth {1}{R} — one red");
-        unearth.Source.Should().BeSameAs(mutt);
-        unearth.Controller.Should().BeSameAs(_alice);
-    }
-
-    [Fact]
-    public void Unearth_Resolve_ReturnsFromGraveyard_GrantsHaste()
-    {
-        var bus = new EventBus();
-        var zoneService = new ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-
-        var mutt = ScrapworkMuttFactory.Create(_alice, zoneService, triggers, agent: null);
-        _alice.Zones.Graveyard.AddCard(mutt);
-        mutt.SetZone(ZoneType.Graveyard);
-
-        var unearth = mutt.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var effect in unearth.Effects) effect.Execute();
-
-        mutt.Zone.Should().Be(ZoneType.Battlefield,
-            "CR 702.84a — unearth returns the card from graveyard to battlefield");
-        _alice.Zones.Battlefield.GetCards().Should().Contain(mutt);
-        mutt.HasSummoningSickness.Should().BeFalse(
-            "CR 702.84a / CR 702.10b — it gains haste, so it can attack the turn it returns");
     }
 
     // -----------------------------------------------------------------------

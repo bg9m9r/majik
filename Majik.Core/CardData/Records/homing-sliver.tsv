@@ -1,0 +1,5 @@
+card	line	proved by	text
+Homing Sliver	hash	729d29942ceafc99	
+Homing Sliver	0	-	{2}{R} Creature — Sliver 2/2
+Homing Sliver	1	-	Each Sliver card in each player's hand has slivercycling {3}.
+Homing Sliver	2	family:typecycling(Slivercycling;{3})	Slivercycling {3}

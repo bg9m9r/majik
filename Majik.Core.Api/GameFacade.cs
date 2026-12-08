@@ -627,6 +627,16 @@ public sealed partial class GameFacade : IDisposable
                     $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
                 return;
             }
+            // CR 113.6 / 602.5d — the zone the ability works from, its "activate
+            // only if" condition and "activate only as a sorcery": what the
+            // offer leaves out for one of these is refused here too, before
+            // anything is chosen or paid (ActivationLegality, one rule for both).
+            if (Majik.Core.Rules.ActivationLegality.Check(activate.Ability, actor, ctx) is { IsValid: false } illegal)
+            {
+                agents[actor].NotifyActionReversed(
+                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: {illegal.ErrorMessage}.");
+                return;
+            }
             // CR 602.2b / 732.1 — until the mana step, nothing is paid: the
             // targets and X prompts below can be cancelled (CancelCastCommand),
             // which unwinds as CastCancelledException to PriorityLoop.

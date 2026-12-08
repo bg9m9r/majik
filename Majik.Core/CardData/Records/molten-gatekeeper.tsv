@@ -1,0 +1,5 @@
+card	line	proved by	text
+Molten Gatekeeper	hash	e6f3d29f0a73ee7b	
+Molten Gatekeeper	0	-	{2}{R} Artifact Creature — Golem 2/3
+Molten Gatekeeper	1	-	Whenever another creature you control enters, this creature deals 1 damage to each opponent.
+Molten Gatekeeper	2	family:unearth({R})	Unearth {R}

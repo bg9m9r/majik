@@ -1,0 +1,4 @@
+card	line	proved by	text
+Slitherhead	hash	18b77d90dc9a753d	
+Slitherhead	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B/G} Creature — Plant Zombie 1/1
+Slitherhead	1	family:scavenge({0})	Scavenge {0}

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sewer Shambler	hash	85dda5d92baa177c	
+Sewer Shambler	0	-	{2}{B} Creature — Zombie 2/1
+Sewer Shambler	1	-	Swampwalk
+Sewer Shambler	2	family:scavenge({2}{B})	Scavenge {2}{B}

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Hell's Thunder	hash	a05587317e4df0e5	
+Hell's Thunder	0	-	{1}{R}{R} Creature — Elemental 4/4
+Hell's Thunder	1	-	Flying, haste
+Hell's Thunder	2	-	At the beginning of the end step, sacrifice this creature.
+Hell's Thunder	3	family:unearth({4}{R})	Unearth {4}{R}

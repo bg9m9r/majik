@@ -190,7 +190,7 @@ public sealed class ReplacementOrderingTests
         "FestivalOfEmbersGraveToExileReplacement", "ExileNonCastCreatureUntilEndOfTurnReplacement",
         "NecropotenceDiscardExileReplacement", "YawgmothsWillGraveToExileReplacement", "MadnessReplacement",
         "BloodthirstReplacement", "ConditionalEntersTappedReplacement", "EntersTappedReplacement",
-        "EntersWithCountersReplacement", "RevoltEntersWithCountersReplacement",
+        "EntersWithCountersReplacement", "RevoltEntersWithCountersReplacement", "UnearthExileReplacement",
     };
 
     [Fact]

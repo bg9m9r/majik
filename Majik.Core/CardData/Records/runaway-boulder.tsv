@@ -1,0 +1,6 @@
+card	line	proved by	text
+Runaway Boulder	hash	ea47f249e14a3ee1	
+Runaway Boulder	0	-	{6} Artifact
+Runaway Boulder	1	-	Flash
+Runaway Boulder	2	-	When this artifact enters, it deals 6 damage to target creature an opponent controls.
+Runaway Boulder	3	family:cycling({2})	Cycling {2}

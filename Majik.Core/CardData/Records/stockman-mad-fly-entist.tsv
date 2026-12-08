@@ -1,0 +1,6 @@
+card	line	proved by	text
+Stockman, Mad Fly-entist	hash	ac5dbefac756f071	
+Stockman, Mad Fly-entist	0	-	{4}{U} Legendary Creature — Insect Mutant Scientist 3/4
+Stockman, Mad Fly-entist	1	-	Flying
+Stockman, Mad Fly-entist	2	-	When Stockman enters, draw a card, then discard a card.
+Stockman, Mad Fly-entist	3	family:typecycling(Islandcycling;{2})	Islandcycling {2}

@@ -27,6 +27,7 @@ public class ActivatedAbilityConditionGateTests
         var land = new Land("Gated Land");
         land.SetOwner(_alice);
         land.SetController(_alice);
+        _game.Place(_alice, land);
         return new ActivatedAbility(
             source: land,
             controller: _alice,

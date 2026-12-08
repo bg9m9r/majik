@@ -1,0 +1,4 @@
+card	line	proved by	text
+Etherium Abomination	hash	9fc1414048cdec1d	
+Etherium Abomination	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{B} Artifact Creature — Horror 4/3
+Etherium Abomination	1	family:unearth({1}{U}{B})	Unearth {1}{U}{B}

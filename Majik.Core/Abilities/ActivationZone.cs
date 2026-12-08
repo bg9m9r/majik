@@ -37,4 +37,39 @@ public static class ActivationZone
 
     /// <summary>True when <paramref name="ability"/> is activated from the hand or a graveyard.</summary>
     public static bool IsOffBattlefield(IActivatedAbility ability) => Of(ability) != ZoneType.Battlefield;
+
+    /// <summary>
+    /// CR 113.6 / 602.2 — why <paramref name="player"/> cannot activate
+    /// <paramref name="ability"/> where its card is now; null when the zone
+    /// allows it. The one rule the priority offer, the bot's list and the
+    /// dispatch of an activation read (through <c>ActionValidator</c>):
+    /// <list type="bullet">
+    /// <item>an ability that works from the hand, a graveyard or the command
+    /// zone (cycling, unearth, ninjutsu) is activated only while its card is
+    /// in that zone, by the card's owner (a card there has no controller,
+    /// CR 108.4), and only if the engine plays the card at all (#4156: a
+    /// refused card is not played by its own ability either);</item>
+    /// <item>any other ability is not activated while its card is in a hand,
+    /// a graveyard, a library or exile (CR 113.6: it works on the battlefield).</item>
+    /// </list>
+    /// An ability whose source is no card (an emblem's) is not judged here.
+    /// </summary>
+    public static string? WhyNotFromItsZone(IActivatedAbility ability, Majik.Core.Players.Player? player)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        if (ability.Source is not Majik.Core.Cards.ICard card) return null;
+        if (!IsOffBattlefield(ability))
+        {
+            return card.Zone is ZoneType.Hand or ZoneType.Graveyard or ZoneType.Library or ZoneType.Exile
+                ? $"{card.Name}'s ability works only on the battlefield (CR 113.6)"
+                : null;
+        }
+        if (!WorksFrom(ability, card.Zone))
+            return $"{card.Name}'s ability works only from the {Of(ability).ToString().ToLowerInvariant()} (CR 113.6)";
+        if (player is not null && card.Owner is { } owner && !ReferenceEquals(owner, player))
+            return $"Only {card.Name}'s owner can activate its ability there (CR 602.2)";
+        return Majik.Core.CardData.CardImplementation.IsPlayable(card, out var notPlayable)
+            ? null
+            : notPlayable ?? $"{card.Name} is not playable";
+    }
 }

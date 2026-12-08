@@ -42,7 +42,6 @@ public class CardDrawScanTests
         ["CardData/Factories/ChannelLandCycleFactory.cs"] = 1,
         ["CardData/Factories/ConsultTheStarChartsFactory.cs"] = 1,
         ["CardData/Factories/DarkConfidantFactory.cs"] = 1,
-        ["CardData/Factories/DriftOfPhantasmsFactory.cs"] = 1,
         ["CardData/Factories/ExpeditionMapFactory.cs"] = 1,
         ["CardData/Factories/ExpressiveIterationFactory.cs"] = 1,
         ["CardData/Factories/EyeOfUginFactory.cs"] = 1,

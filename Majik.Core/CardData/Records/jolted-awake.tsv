@@ -1,0 +1,5 @@
+card	line	proved by	text
+Jolted Awake	hash	eb6b991d33cb6ad5	
+Jolted Awake	0	-	{W} Sorcery
+Jolted Awake	1	-	Choose up to one target artifact or creature card in your graveyard. You get {E}{E} . Then you may pay an amount of {E} equal to that card's mana value. If you do, return it from your graveyard to the battlefield.
+Jolted Awake	2	family:cycling({2})	Cycling {2}
