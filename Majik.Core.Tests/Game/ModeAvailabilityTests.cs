@@ -49,7 +49,7 @@ public class ModeAvailabilityTests
     [Fact]
     public void AModeWithNoLegalTarget_IsUnavailable_WithAReason()
     {
-        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx, synthesize: false);
+        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx);
 
         reasons.Should().HaveCount(2);
         reasons[0].Should().Be("No legal target: target artifact.");
@@ -62,14 +62,14 @@ public class ModeAvailabilityTests
         var relic = new Artifact("Relic", "{1}");
         _game.Place(_bob, relic);
 
-        SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx, synthesize: false)
+        SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx)
             .Should().AllSatisfy(r => r.Should().BeNull());
     }
 
     [Fact]
     public void SparseModeIndexedRequests_MapToTheirOwnModes()
     {
-        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(sparse: true), Ctx, synthesize: false);
+        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(sparse: true), Ctx);
 
         reasons.Should().HaveCount(3);
         reasons[0].Should().NotBeNull();

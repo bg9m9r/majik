@@ -409,7 +409,7 @@ public class ImproviseAdditionalCostTests
     /// mana-source prompt — used to assert post-improvise effective cost
     /// without depending on ScriptedAgent (which is sealed).
     /// </summary>
-    private sealed class CapturingManaAgent : IPlayerAgent
+    private sealed class CapturingManaAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ManaCost? LastPromptedCost { get; private set; }
 

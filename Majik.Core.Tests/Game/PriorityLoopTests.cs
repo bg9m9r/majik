@@ -115,7 +115,7 @@ public class PriorityLoopTests
     /// Used to verify that a lost player's agent is NEVER prompted for priority
     /// by the <see cref="PriorityLoop"/> after <see cref="Player.MarkLost"/> is set.
     /// </summary>
-    private sealed class ThrowingAgent : IPlayerAgent
+    private sealed class ThrowingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly string _message;
         private readonly DeterministicBotAgent _inner = new();

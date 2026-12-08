@@ -51,7 +51,33 @@ public sealed class InvariantMonitor : IGameObserver
             Commanders = game.Commanders,
         };
         game.Services.EventBus.SubscribeAll(OnEvent);
+        // #4610 — the decisions the game's channel could not take an answer for.
+        game.Services.Decisions.Refused += refused =>
+        {
+            Interlocked.Increment(ref _refused);
+            _unansweredOrRefused.TryAdd(
+                $"IllegalAnswer|{refused.Seat}|{refused.Decision.GetType().Name}|{refused.Decision.Context.Reason}",
+                refused.Describe());
+        };
+        game.Services.Decisions.Decided += entry =>
+        {
+            if (entry.Origin == Majik.Core.Decisions.AnswerOrigin.Decider) return;
+            _unansweredOrRefused.TryAdd(
+                $"Fallback|{entry.Origin}|{entry.Decision.GetType().Name}|{entry.Decision.Context.Reason}",
+                entry.Decision.ToString());
+        };
     }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _unansweredOrRefused = new();
+    private int _refused;
+
+    /// <summary>#4610 — how many answers the game's channel refused.</summary>
+    public int AnswersRefused => Volatile.Read(ref _refused);
+
+    /// <summary>#4610 — each kind of decision that was refused an answer or
+    /// took its fallback, once, with the first instance. A game of bots has
+    /// none.</summary>
+    public IReadOnlyDictionary<string, string> UnansweredOrRefused => _unansweredOrRefused;
 
     private void Note(Player player, Majik.Core.Zones.ZoneType zone)
     {

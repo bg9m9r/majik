@@ -247,7 +247,7 @@ public class SeaGateOracleFactoryTests
     // decisions to DeterministicBotAgent).
     // -----------------------------------------------------------------------
 
-    private sealed class PickSpecificCardAgent : IPlayerAgent
+    private sealed class PickSpecificCardAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard _pick;
         private readonly DeterministicBotAgent _base = new();

@@ -33,7 +33,7 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class ConvokeTests
 {
-    private sealed class CostCapturingAgent : IPlayerAgent
+    private sealed class CostCapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ScriptedAgent _inner = new();
         public List<ManaCost> AskedCosts { get; } = new();

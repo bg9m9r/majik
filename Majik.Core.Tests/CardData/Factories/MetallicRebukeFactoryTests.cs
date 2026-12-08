@@ -276,7 +276,7 @@ public class MetallicRebukeFactoryTests
 
     // ── support: capture the mana cost handed to the mana-source prompt ───────
 
-    private sealed class CapturingManaAgent : IPlayerAgent
+    private sealed class CapturingManaAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly object? _target;
 

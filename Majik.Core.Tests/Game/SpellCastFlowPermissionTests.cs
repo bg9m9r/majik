@@ -263,7 +263,7 @@ public class SpellCastFlowPermissionTests
         promptedCost.Red.Should().Be(1);
     }
 
-    private sealed class InspectingAgent : IPlayerAgent
+    private sealed class InspectingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int X { get; set; }
         public System.Action<Majik.Core.ValueObjects.ManaCost>? ManaCallback { get; set; }

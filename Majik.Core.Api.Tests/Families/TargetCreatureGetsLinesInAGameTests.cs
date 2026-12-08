@@ -23,7 +23,8 @@ namespace Majik.Core.Api.Tests.Families;
 /// at an opponent's 1/1, a line that takes toughness away puts it into the
 /// graveyard with no damage dealt (CR 704.5f), and one that does not leaves
 /// it on the battlefield, changed: any creature is a target, whoever
-/// controls it. A player and a land are no targets (CR 115.1). What a
+/// controls it. The targets the game offers are the creatures and nothing
+/// else, no player and no land (CR 115.1). What a
 /// second line adds under its own condition (landfall, morbid) is that
 /// line's proof; these games do not meet the condition. The citation is
 /// <c>family:target-creature-gets(+3/+3)</c>.
@@ -120,15 +121,18 @@ public sealed class TargetCreatureGetsLinesInAGameTests
             damage.Should().BeEmpty("no damage is dealt");
         }
 
-        // "Target creature": a player and a land are no targets (CR 115.1).
-        foreach (var player in new[] { true, false })
+        // "Target creature": each creature, whoever controls it, and nothing
+        // else; no player and no land (CR 115.1).
+        using (var game = new TestGame())
         {
-            using var game = new TestGame();
             var card = Castable(game, row);
-            game.Place(game.Alice, Big);
-            object target = player ? game.Bob : game.Place(game.Bob, "Forest");
-            SpellLines.WasRefused(game, card, await game.CastAsync(game.Alice, card, target),
-                $"{(player ? "a player" : "a land")} is not a target for {name} (CR 115.1)");
+            var wurm = game.Place(game.Alice, Big);
+            var memnite = game.Place(game.Bob, Small);
+            game.Place(game.Alice, "Forest");
+            game.Place(game.Bob, "Forest");
+            var offered = await KeywordLines.TargetsOffered(game, () => game.CastAsync(game.Alice, card, wurm));
+            offered.Should().HaveCount(2, $"the creatures are the only targets for {name} (CR 115.1)")
+                .And.Contain(wurm).And.Contain(memnite);
         }
     }
 
