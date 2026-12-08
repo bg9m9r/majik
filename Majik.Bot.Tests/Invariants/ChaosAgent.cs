@@ -26,7 +26,7 @@ namespace Majik.Bot.Tests.Invariants;
 /// never cancels a cast (CR 732.1). It asks for the engine's whole target pool,
 /// as a person's seat does.</para>
 /// </summary>
-public sealed class ChaosAgent : IPlayerAgent
+public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
 {
     private readonly GameFacade _facade;
     private readonly Player _self;

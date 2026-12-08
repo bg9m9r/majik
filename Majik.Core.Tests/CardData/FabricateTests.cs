@@ -133,7 +133,7 @@ public class FabricateTests
     /// <see cref="SearchSpellFactory.SearchLibrarySpell"/>; the rest of the
     /// <see cref="IPlayerAgent"/> surface throws to flag accidental calls.
     /// </summary>
-    private sealed class DeclineLibraryPickAgent : IPlayerAgent
+    private sealed class DeclineLibraryPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,

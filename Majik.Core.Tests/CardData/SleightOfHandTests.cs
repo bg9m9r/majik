@@ -164,7 +164,7 @@ public class SleightOfHandTests : IDisposable
     /// pre-agent posture) when no match is found. Other decision hooks
     /// throw to flag accidental calls from future engine changes.
     /// </summary>
-    private sealed class PickByNameAgent : IPlayerAgent
+    private sealed class PickByNameAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly string _name;
         public PickByNameAgent(string name) { _name = name; }

@@ -125,7 +125,7 @@ public class TurnDriverCastXPaymentTests
     /// the mana-source prompt + how many times X was asked, so the test can
     /// assert the dispatcher prompts the X-inclusive cost exactly once.
     /// </summary>
-    private sealed class CostRecordingCastAgent : IPlayerAgent
+    private sealed class CostRecordingCastAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly MainPhaseCastAgent _inner;
 

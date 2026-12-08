@@ -2665,6 +2665,40 @@ public sealed class RemoteAgent : IPlayerAgent
             tcs.TrySetCanceled();
         }
     }
+
+    // #4610: IPlayerAgent has no default implementations. RemoteAgent answers these
+    // prompts as the interface used to answer for it (BaselineAnswers).
+
+    public Task<Player?> ChoosePlayerAsync(GameContext? ctx, IReadOnlyList<Player> candidates, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePlayerAsync(this, ctx, candidates, label, intent, ct);
+
+    public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback = ManaColor.White, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseColorAsync(this, ctx, sourceLabel, fallback, ct);
+
+    public Task<ICard?> ChooseRevealCardFromHandAsync(GameContext? ctx, IReadOnlyList<ICard> matching, string matchLabel, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseRevealCardFromHandAsync(this, ctx, matching, matchLabel, ct);
+
+    public Task<bool> ChooseExploreKeepOnTopAsync(GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseExploreKeepOnTopAsync(this, ctx, exploringCreature, revealedCard, ct);
+
+    public Task<bool> ChooseClashTopOrBottomAsync(GameContext? ctx, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
+
+    public Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> SplitIntoPilesAsync(GameContext? ctx, IReadOnlyList<ICard> objects, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.SplitIntoPilesAsync(this, ctx, objects, intent, ct);
+
+    public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
+
+    /// <summary>A seat that answers over a connection: an answer the decision
+    /// does not allow is a protocol error, refused and asked again (#4610).</summary>
+    public Majik.Core.Decisions.SeatKind Kind => Majik.Core.Decisions.SeatKind.Remote;
 }
 
 /// <summary>

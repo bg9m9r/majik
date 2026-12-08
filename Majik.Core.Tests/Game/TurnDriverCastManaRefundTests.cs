@@ -286,7 +286,7 @@ public class TurnDriverCastManaRefundTests
 
     /// <summary>Minimal agent: records when targets are asked and returns the
     /// canned pick; queues nothing else (no other prompt should fire).</summary>
-    private sealed class TargetRecordingAgent : IPlayerAgent
+    private sealed class TargetRecordingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly List<string> _events;
         private readonly IReadOnlyList<object> _pick;
@@ -335,7 +335,7 @@ public class TurnDriverCastManaRefundTests
     /// float happens here — not in test arrange — because the turn's untap/
     /// upkeep/draw steps empty mana pools before the main phase.
     /// </summary>
-    private sealed class PoolFloatingMainPhaseCastAgent : IPlayerAgent
+    private sealed class PoolFloatingMainPhaseCastAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly MainPhaseCastAgent _innerCastAgent;
         private readonly Player _self;

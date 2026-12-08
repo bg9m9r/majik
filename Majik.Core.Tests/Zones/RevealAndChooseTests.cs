@@ -52,7 +52,7 @@ public class RevealAndChooseTests : IDisposable
         EventBusRegistry.SetDefault(null);
     }
 
-    private sealed class RecordingAgent : IPlayerAgent
+    private sealed class RecordingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int CallCount { get; private set; }
         public IReadOnlyList<ICard>? LastRevealed { get; private set; }

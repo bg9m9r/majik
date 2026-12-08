@@ -243,7 +243,7 @@ public sealed class GameFacadeConcedeTests
     /// test releases it — models "the opponent bot is acting" deterministically.
     /// Every other decision is the minimal legal answer.
     /// </summary>
-    private sealed class GatedBotAgent(Func<GameContext, Task>? decide = null) : IPlayerAgent
+    private sealed class GatedBotAgent(Func<GameContext, Task>? decide = null) : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly TaskCompletionSource _deciding = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -52,6 +52,8 @@ internal sealed class ChannelAgent : IPlayerAgent
     public IPlayerAgent Agent { get; }
 
     // What is not a question goes straight to the agent.
+    public SeatKind Kind => Agent.Kind;
+
     public bool WantsSynthesizedTargetCandidates => Agent.WantsSynthesizedTargetCandidates;
 
     public bool RepromptsAfterReversal => Agent.RepromptsAfterReversal;
@@ -59,7 +61,7 @@ internal sealed class ChannelAgent : IPlayerAgent
     public void NotifyActionReversed(string reason) => Agent.NotifyActionReversed(reason);
 
     private Task<TAnswer> Ask<TAnswer>(Decision<TAnswer> decision, CancellationToken ct) =>
-        Channel.AskOf(_decider, decision, ct);
+        Channel.AskOf(_decider, Agent.Kind, decision, ct);
 
     private static DecisionContext Cx(
         DecisionReason reason,

@@ -30,7 +30,7 @@ public class ChooseAsyncShimTests
     /// <see cref="ChooseAsync"/> (returning a scripted result). The required
     /// (non-default) interface members throw — they're never exercised here.
     /// </summary>
-    private sealed class RecordingChooseAgent : IPlayerAgent
+    private sealed class RecordingChooseAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ChoiceRequest? LastRequest { get; private set; }
         public IReadOnlyList<object> NextResult { get; set; } = System.Array.Empty<object>();
@@ -144,7 +144,7 @@ public class ChooseAsyncShimTests
 
     /// <summary>Agent that overrides nothing — exercises the interface-default
     /// <see cref="IPlayerAgent.ChooseAsync"/> directly.</summary>
-    private sealed class DefaultAgent : IPlayerAgent
+    private sealed class DefaultAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default) => throw new System.NotSupportedException();

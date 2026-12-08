@@ -292,7 +292,7 @@ public class PiecesOfThePuzzleFactoryTests : IDisposable
     /// card found in the candidates, or <c>null</c> (decline) once the sequence
     /// is exhausted. Other decision hooks throw to flag accidental calls.
     /// </summary>
-    private sealed class PickByNameAgent : IPlayerAgent
+    private sealed class PickByNameAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Queue<string> _names;
         public PickByNameAgent(params string[] names) => _names = new Queue<string>(names);

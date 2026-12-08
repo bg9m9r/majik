@@ -496,7 +496,7 @@ public class ConvokeAdditionalCostTests
     /// Minimal IPlayerAgent impl that returns a scripted X value and
     /// captures the cost handed to the mana-source prompt.
     /// </summary>
-    private sealed class XAndManaCapturingAgent : IPlayerAgent
+    private sealed class XAndManaCapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _xValue;
         public ManaCost? LastPromptedCost { get; private set; }

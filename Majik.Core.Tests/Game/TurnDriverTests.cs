@@ -125,7 +125,7 @@ public class TurnDriverTests
     /// <summary>
     /// Bot that always passes priority but supplies pre-set combat plans.
     /// </summary>
-    private sealed class SequencedAgent : IPlayerAgent
+    private sealed class SequencedAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public CombatPlan AttackPlan { get; set; } = CombatPlan.None;
         public BlockPlan BlockPlan { get; set; } = BlockPlan.None;

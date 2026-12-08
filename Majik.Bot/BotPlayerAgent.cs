@@ -295,7 +295,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// </summary>
     public Task<ManaPayment> ChooseManaSourcesForAsync(
         GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => WrapAsync(() => AnswerMana(ctx, cost, subject.Spend), ct);
+        => WrapAsync(() => subject.OrBackOut(AnswerMana(ctx, cost, subject.Spend)), ct);
 
     private ManaPayment AnswerMana(GameContext ctx, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend) =>
         NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost, spend), cost, spend);
@@ -315,7 +315,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// engine's resolver says they pay every pip with mana; otherwise auto-pay
     /// answers if it can (mana first, then life the bot survives), else the
     /// fewest untapped sources that can. The strategy's answer stands when
-    /// none can (the engine then reverses the cast, as for a person).</item>
+    /// none can; an answer the engine says cannot pay is then withdrawn
+    /// (<see cref="ManaPaymentSubject.OrBackOut"/>, #4610).</item>
     /// <item>#4115 — not when auto-pay declines because the sources that pay
     /// would cost the bot its last life: it does not name them (Prowess paid
     /// its last life to Fiery Islet for a spell).</item>
@@ -573,4 +574,75 @@ public sealed class BotPlayerAgent : IPlayerAgent
             var take = Math.Max(req.Min, candidates.Count > 0 ? 1 : 0);
             return candidates.Take(Math.Min(take, candidates.Count)).ToList();
         }, ct);
+
+    // #4610: IPlayerAgent has no default implementations. BotPlayerAgent answers these
+    // prompts as the interface used to answer for it (BaselineAnswers).
+
+    public void NotifyActionReversed(string reason) { }
+
+    public Task<Player?> ChoosePlayerAsync(GameContext? ctx, IReadOnlyList<Player> candidates, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePlayerAsync(this, ctx, candidates, label, intent, ct);
+
+    public Task<IReadOnlyList<int>> ChooseDamageDivisionAsync(GameContext? ctx, ICard source, int totalDamage, IReadOnlyList<object> targets, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseDamageDivisionAsync(this, ctx, source, totalDamage, targets, ct);
+
+    public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(GameContext? ctx, Majik.Core.Combat.CombatDamageChoice choice, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCombatDamageAssignmentAsync(this, ctx, choice, ct);
+
+    public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback = ManaColor.White, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseColorAsync(this, ctx, sourceLabel, fallback, ct);
+
+    public Task<ICard?> ChooseRevealCardFromHandAsync(GameContext? ctx, IReadOnlyList<ICard> matching, string matchLabel, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseRevealCardFromHandAsync(this, ctx, matching, matchLabel, ct);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, CardNameRequest request, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCardNameAsync(this, ctx, request, ct);
+
+    public Task<int> ChooseReplacementOrderAsync(GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseReplacementOrderAsync(this, ctx, orders, ct);
+
+    public Task<bool> ChooseExploreKeepOnTopAsync(GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseExploreKeepOnTopAsync(this, ctx, exploringCreature, revealedCard, ct);
+
+    public Task<bool> ChooseClashTopOrBottomAsync(GameContext? ctx, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
+
+    public Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseYesNoAsync(this, question, intent, ct);
+
+    public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseOptionalAsync(this, question, intent, sourceCardName, ct);
+
+    public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
+
+    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
+
+    public Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> SplitIntoPilesAsync(GameContext? ctx, IReadOnlyList<ICard> objects, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.SplitIntoPilesAsync(this, ctx, objects, intent, ct);
+
+    public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
+
+    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, intent, ct);
+
+    public Task<ICard?> ChooseOptionalFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseOptionalFromPileAsync(this, chooser, candidates, pileLabel, intent, ct);
+
+    public Task<ICard?> ChooseFromRevealedAsync(GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromRevealedAsync(this, ctx, revealed, eligible, optional, label, ct);
+
+    public bool WantsSynthesizedTargetCandidates => false;
+
+    public Majik.Core.Decisions.SeatKind Kind => Majik.Core.Decisions.SeatKind.Bot;
+
+    public bool RepromptsAfterReversal => false;
 }

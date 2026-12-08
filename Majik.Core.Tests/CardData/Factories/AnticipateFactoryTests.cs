@@ -227,7 +227,7 @@ public class AnticipateFactoryTests : IDisposable
     /// deterministic first-candidate default when no match is found. Other
     /// decision hooks throw to flag accidental calls.
     /// </summary>
-    private sealed class PickByNameAgent : IPlayerAgent
+    private sealed class PickByNameAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly string _name;
         public PickByNameAgent(string name) { _name = name; }

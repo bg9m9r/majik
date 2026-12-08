@@ -438,7 +438,7 @@ public class LilianaOfTheVeilTests
 
     /// <summary>Test agent (partitioner) for the pile-split: applies a
     /// caller-supplied partition function to produce pile one.</summary>
-    private sealed class PileSplitPartitionerAgent : IPlayerAgent
+    private sealed class PileSplitPartitionerAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>> _partition;
         public PileSplitPartitionerAgent(Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>> partition)
@@ -472,7 +472,7 @@ public class LilianaOfTheVeilTests
 
     /// <summary>Test agent (chooser) for the pile-split: always returns a
     /// fixed pile index for the PickOne over {0, 1}.</summary>
-    private sealed class PileSplitChooserAgent : IPlayerAgent
+    private sealed class PileSplitChooserAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _pileIndex;
         public PileSplitChooserAgent(int pileIndex) => _pileIndex = pileIndex;
@@ -504,7 +504,7 @@ public class LilianaOfTheVeilTests
 
     /// <summary>Test agent that, for a discard prompt, returns a pre-chosen
     /// card from hand (used to prove each player picks their OWN card).</summary>
-    private sealed class PickSpecificDiscardAgent : IPlayerAgent
+    private sealed class PickSpecificDiscardAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard _pick;
         public PickSpecificDiscardAgent(ICard pick) => _pick = pick;

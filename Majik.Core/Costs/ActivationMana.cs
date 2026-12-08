@@ -130,11 +130,28 @@ public static class ActivationMana
         ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable, string what)
     {
         if (answer.IsCancelled) return null;
-        // #3885 — CR 601.2b: a person announces the Phyrexian pips paid with
-        // life. An answer that names none pays every pip with mana; the engine
-        // never spends life the player did not name.
+        // CR 107.4f / 601.2h — an answer that leaves the Phyrexian pips to the
+        // payment (ManaPayment.PhyrexianLife is null; a seat that is a program
+        // answers so) pays as the payment will: the first of its splits that
+        // pays, fewest life first. A person announces the pips paid with life
+        // (#3885, CR 601.2b): a person's answer always names them, none
+        // included (RemoteAgent), so the engine never spends life a person did
+        // not name. This rule used to read "left to the payment" as "none with
+        // life", which refused a bot's payment of {G/P} with life (#4610).
         if (mana.PhyrexianPips.Count > 0 && answer.PhyrexianLife is null)
-            answer = answer with { PhyrexianLife = Array.Empty<ManaColor>() };
+        {
+            ManaPaymentProblem? first = null;
+            foreach (var split in ManaPaymentResolver.PhyrexianLifeSplits(actor, mana, answer))
+            {
+                var withSplit = RefusalFor(
+                    actor, mana, answer with { PhyrexianLife = split }, exclude, spend, resolver, autoAvailable, what);
+                if (withSplit is null) return null;
+                first ??= withSplit;
+            }
+            // No split at all: not even the one that pays no life (it always is one).
+            return first ?? RefusalFor(
+                actor, mana, answer with { PhyrexianLife = Array.Empty<ManaColor>() }, exclude, spend, resolver, autoAvailable, what);
+        }
         // CR 107.4f / 119.4 — Phyrexian pips the player pays with life must be
         // pips of this cost, and the player must be able to pay that life.
         if (answer.PhyrexianLife is { Count: > 0 } life)

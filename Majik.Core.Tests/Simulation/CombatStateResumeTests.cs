@@ -106,7 +106,7 @@ public sealed class CombatStateResumeTests
     /// Pass-everything agent whose <see cref="DeclareBlockersAsync"/> records
     /// the attackers it was shown and blocks nothing.
     /// </summary>
-    private sealed class RecordingDefenderAgent : IPlayerAgent
+    private sealed class RecordingDefenderAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Action<IReadOnlyList<Permanent>> _onBlockAsk;
 

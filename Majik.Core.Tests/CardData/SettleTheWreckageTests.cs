@@ -221,7 +221,7 @@ public class SettleTheWreckageTests : IDisposable
         return l;
     }
 
-    private sealed class DecliningPickAgent : IPlayerAgent
+    private sealed class DecliningPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
@@ -254,7 +254,7 @@ public class SettleTheWreckageTests : IDisposable
             => throw new NotSupportedException();
     }
 
-    private sealed class ThrowingPickAgent : IPlayerAgent
+    private sealed class ThrowingPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,

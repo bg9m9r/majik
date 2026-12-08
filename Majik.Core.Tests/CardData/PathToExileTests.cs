@@ -220,7 +220,7 @@ public class PathToExileTests : IDisposable
     /// to assert that the engine prompts the agent even on empty
     /// candidates (the silent-no-op regression).
     /// </summary>
-    private sealed class RecordingPickAgent : IPlayerAgent
+    private sealed class RecordingPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int Calls { get; private set; }
         public IReadOnlyList<ICard>? LastCandidates { get; private set; }
@@ -311,7 +311,7 @@ public class PathToExileTests : IDisposable
     /// whose tutor we want to decline; other prompts go to Alice's
     /// <see cref="ScriptedAgent"/>.
     /// </summary>
-    private sealed class DecliningPickAgent : IPlayerAgent
+    private sealed class DecliningPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,

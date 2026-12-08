@@ -327,7 +327,7 @@ public class MarchAdditionalCostTests
 
     /// <summary>Test-only agent: captures the mana cost the cast flow
     /// asks it to pay, and answers a fixed X + target.</summary>
-    private sealed class CapturingManaAndXAgent : IPlayerAgent
+    private sealed class CapturingManaAndXAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _x;
         private readonly object? _target;

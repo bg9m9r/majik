@@ -200,7 +200,7 @@ public class TurnDriverTriggerTargetDrainTests
     /// Passes every priority window but answers ChooseTargetsAsync via the
     /// supplied selector, recording how many times it was asked for targets.
     /// </summary>
-    private sealed class TargetPickingAgent : IPlayerAgent
+    private sealed class TargetPickingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Func<TargetRequest, IReadOnlyList<object>> _pick;
         public int ChooseTargetsCalls { get; private set; }
@@ -240,7 +240,7 @@ public class TurnDriverTriggerTargetDrainTests
     /// whose TaskCompletionSource is never fulfilled — the portal didn't render
     /// the target UI because the candidate pool was empty).
     /// </summary>
-    private sealed class HangingAgent : IPlayerAgent
+    private sealed class HangingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int ChooseTargetsCalls { get; private set; }
 

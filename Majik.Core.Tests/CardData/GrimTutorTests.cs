@@ -148,7 +148,7 @@ public class GrimTutorTests
     /// <see cref="IPlayerAgent"/> surface throws to flag accidental
     /// calls from future engine changes.
     /// </summary>
-    private sealed class DeclineLibraryPickAgent : IPlayerAgent
+    private sealed class DeclineLibraryPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,

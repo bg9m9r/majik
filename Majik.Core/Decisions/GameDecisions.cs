@@ -95,7 +95,9 @@ public sealed record Pay(Player For, DecisionContext Context, ManaCost Cost, Man
     /// otherwise backing out, which is always allowed (CR 601.2, 732.1; a cost
     /// asked for while resolving is then not paid, CR 118.3).</summary>
     public override ManaPayment Fallback =>
-        Subject is { AutoPayAvailable: true } ? ManaPayment.Empty : ManaPayment.Cancelled;
+        Subject is { AutoPayAvailable: true } && Check(ManaPayment.Empty).IsLegal
+            ? ManaPayment.Empty
+            : ManaPayment.Cancelled;
 }
 
 /// <summary>

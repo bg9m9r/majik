@@ -311,7 +311,7 @@ public class GiftsUngivenTests
     // Local test agent — pick a specific card once, then decline.
     // ---------------------------------------------------------------
 
-    private sealed class PickOneThenDeclineAgent : IPlayerAgent
+    private sealed class PickOneThenDeclineAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard _target;
         private bool _picked;

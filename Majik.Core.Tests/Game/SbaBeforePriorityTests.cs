@@ -166,7 +166,7 @@ public class SbaBeforePriorityTests
     }
 
     /// <summary>Drives priority via the supplied selector; passes everything else.</summary>
-    private sealed class ScriptedSpawnAgent : IPlayerAgent
+    private sealed class ScriptedSpawnAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Func<PriorityAction> _onPriority;
         public ScriptedSpawnAgent(Func<PriorityAction> onPriority) => _onPriority = onPriority;
@@ -196,7 +196,7 @@ public class SbaBeforePriorityTests
             => Task.FromResult(new Majik.Core.Keywords.SurveilAction.SurveilDecision(ToGraveyard: peeked.ToList(), TopOrder: Array.Empty<ICard>()));
     }
 
-    private sealed class PassAgent : IPlayerAgent
+    private sealed class PassAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
             => Task.FromResult<PriorityAction>(PriorityAction.Pass);

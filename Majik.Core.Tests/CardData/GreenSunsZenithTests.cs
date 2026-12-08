@@ -289,7 +289,7 @@ public class GreenSunsZenithTests
     // (so a portal-rendered library modal can show the empty result with a
     // single Acknowledge button) and the library still shuffles per
     // CR 701.20a.
-    private sealed class RecordingAgent : IPlayerAgent
+    private sealed class RecordingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int LibraryPickCalls { get; private set; }
         public IReadOnlyList<ICard>? LastCandidates { get; private set; }

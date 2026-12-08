@@ -193,7 +193,7 @@ public class GenesisWaveTests
     /// <summary>
     /// Test agent that always declines (returns null) every library pick.
     /// </summary>
-    private sealed class DecliningAgent : IPlayerAgent
+    private sealed class DecliningAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,

@@ -142,7 +142,7 @@ public class TurnDriverCombatSkipTests
     /// except DeclareAttackersAsync, which it counts. The count drives
     /// each test's assertion.
     /// </summary>
-    private sealed class CountingAgent : IPlayerAgent
+    private sealed class CountingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly DeterministicBotAgent _inner = new();
         public int DeclareAttackersCalls { get; private set; }

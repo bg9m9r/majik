@@ -266,7 +266,7 @@ public class SakuraTribeElderTests
         shuffles.Should().Contain(e => e.Reason == "sakura-tribe-elder");
     }
 
-    private sealed class EmptyPromptRecordingAgent : global::Majik.Core.Players.Agents.IPlayerAgent
+    private sealed class EmptyPromptRecordingAgent : Majik.TestSupport.StubAgent, global::Majik.Core.Players.Agents.IPlayerAgent
     {
         public int Calls { get; private set; }
         public IReadOnlyList<ICard>? LastCandidates { get; private set; }

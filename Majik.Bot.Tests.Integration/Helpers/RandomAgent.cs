@@ -11,7 +11,7 @@ namespace Majik.Bot.Tests.Integration.Helpers;
 /// Picks the simplest legal action at every prompt. Baseline opponent
 /// for BotVsRandomAgentTests.
 /// </summary>
-internal sealed class RandomAgent : IPlayerAgent
+internal sealed class RandomAgent : Majik.TestSupport.StubAgent, IPlayerAgent
 {
     public RandomAgent(int seed) { }
 

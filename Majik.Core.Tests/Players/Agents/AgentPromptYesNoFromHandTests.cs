@@ -45,7 +45,7 @@ public class AgentPromptYesNoFromHandTests
 
     /// <summary>Bare-bones agent that omits everything the default
     /// implementations cover.</summary>
-    private sealed class BareAgent : IPlayerAgent
+    private sealed class BareAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(
             Majik.Core.Game.GameContext ctx, CancellationToken ct = default)
@@ -580,7 +580,7 @@ public class AgentPromptYesNoFromHandTests
     /// delegates ChooseFromHandAsync to the deterministic default.</summary>
     private static IPlayerAgent BotForYesNo(bool answer) => new FixedYesNoAgent(answer);
 
-    private sealed class FixedYesNoAgent : IPlayerAgent
+    private sealed class FixedYesNoAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly bool _answer;
         public FixedYesNoAgent(bool answer) { _answer = answer; }

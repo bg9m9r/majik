@@ -229,7 +229,7 @@ public class CollectedCompanyTests
     /// Used to verify the "up to two" upper bound is honoured by an
     /// agent-driven decline.
     /// </summary>
-    private sealed class DeclineAfterFirstAgent : IPlayerAgent
+    private sealed class DeclineAfterFirstAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private int _calls;
 

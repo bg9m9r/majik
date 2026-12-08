@@ -137,7 +137,7 @@ public class EladamrisCallTests
     /// when candidates exist. Local copy mirrors the same shape used by
     /// <see cref="SylvanScryingTests"/>.
     /// </summary>
-    private sealed class DeclineLibraryPickAgentForEladamri : IPlayerAgent
+    private sealed class DeclineLibraryPickAgentForEladamri : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
