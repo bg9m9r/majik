@@ -335,7 +335,7 @@ public class TriggerManager
             if (CreatureEtbTriggerSuppressionCount > 0
                 && gameEvent is CardMovedEvent moved
                 && moved.ToZone == ZoneType.Battlefield
-                && moved.Card.HasType(CardType.Creature))
+                && CurrentTypes.HasType(moved.Card, CardType.Creature))
             {
                 RestoreEarlier();
                 continue;

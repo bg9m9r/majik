@@ -167,8 +167,8 @@ public sealed class BeholdAdditionalCost : IAdditionalCost
 
     private ICard? Candidate(Player caster, ICard? spell) =>
         (ICard?)Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Permanent>()
-            .FirstOrDefault(p => ReferenceEquals(p.Controller ?? caster, caster) && p.HasSubtype(Subtype))
-        ?? AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => c.HasSubtype(Subtype));
+            .FirstOrDefault(p => ReferenceEquals(p.Controller ?? caster, caster) && CurrentTypes.HasSubtype(p, Subtype))
+        ?? AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => CurrentTypes.HasSubtype(c, Subtype));
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -201,12 +201,12 @@ public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost, IChooseCar
     public ICard? Discarded { get; private set; }
 
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
-        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => c.HasType(_type)).ToList();
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => CurrentTypes.HasType(c, _type)).ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
     public bool CanPayToCast(Player caster, ICard? spell) =>
-        caster != null && AdditionalCostHand.Without(caster, spell).Any(c => c.HasType(_type));
+        caster != null && AdditionalCostHand.Without(caster, spell).Any(c => CurrentTypes.HasType(c, _type));
 
     public bool Pay(Player caster)
     {
@@ -302,10 +302,10 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost, ITapC
 public sealed class MinusCounterOnCreatureAdditionalCost : IAdditionalCost
 {
     public string Description => "put a -1/-1 counter on a creature you control";
-    public Creature? Countered { get; private set; }
+    public Permanent? Countered { get; private set; }
 
-    private static Creature? Candidate(Player caster) =>
-        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Creature>()
+    private static Permanent? Candidate(Player caster) =>
+        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).Creatures()
             .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster)
                 // "That cost can't be paid" on a creature that can't get one.
                 && Majik.Core.Services.CountersService.CanPut(c, CounterType.MinusOneMinusOne));

@@ -264,7 +264,7 @@ public sealed class LordStaticEffect : StaticAbilityEffect
     /// </summary>
     private bool MatchesMembership(Permanent creature)
     {
-        if (_subtype != null && !creature.HasSubtype(_subtype.Value)) return false;
+        if (_subtype != null && !CurrentTypes.HasSubtype(creature, _subtype.Value)) return false;
         if (_matchingKeyword != null && !creature.HasEffectiveKeyword(_matchingKeyword)) return false;
         return true;
     }

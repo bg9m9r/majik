@@ -236,7 +236,7 @@ public static class SacrificeCostPrompt
         var m = SacrificeWording.Match(costText ?? "");
         if (m.Success) return m.Groups[1].Value;
         var kind = new CardType?[] { CardType.Creature, CardType.Artifact, CardType.Land, CardType.Enchantment }
-            .FirstOrDefault(t => eligible.Count > 0 && eligible.All(p => p.HasType(t!.Value)));
+            .FirstOrDefault(t => eligible.Count > 0 && eligible.All(p => CurrentTypes.HasType(p, t!.Value)));
         var noun = kind is { } k ? k.ToString().ToLowerInvariant() : "permanent";
         if (count != 1) return $"{count} {noun}s";
         return (noun[0] is 'a' or 'e' ? "an " : "a ") + noun;

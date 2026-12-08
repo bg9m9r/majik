@@ -179,7 +179,7 @@ public sealed class ExileUntilSourceLeaves
         }
 
         Permanent? host = null;
-        if (card.HasSubtype(CardSubtype.Aura))
+        if (CurrentTypes.HasSubtype(card, CardSubtype.Aura))
         {
             // CR 303.4g — an Aura with nothing to enchant stays in exile.
             if (h.Host is not { Zone: ZoneType.Battlefield } stillThere

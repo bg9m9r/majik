@@ -69,7 +69,7 @@ public sealed class SacrificeACreatureAdditionalCost : SacrificeOneAdditionalCos
 {
     public SacrificeACreatureAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
 
-    public Creature? Sacrificed => SacrificedPermanent as Creature;
+    public Permanent? Sacrificed => SacrificedPermanent;
 
     public override string Description => "sacrifice a creature";
 
@@ -90,7 +90,7 @@ public sealed class SacrificeAnArtifactAdditionalCost : SacrificeOneAdditionalCo
 
     public override string Description => "sacrifice an artifact";
 
-    protected override bool IsKind(Permanent p) => p.HasType(CardType.Artifact);
+    protected override bool IsKind(Permanent p) => CurrentTypes.HasType(p, CardType.Artifact);
 }
 
 /// <summary>
@@ -142,11 +142,11 @@ public sealed class SacrificeAGoblinAdditionalCost : SacrificeOneAdditionalCost
 {
     public SacrificeAGoblinAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
 
-    public Creature? Sacrificed => SacrificedPermanent as Creature;
+    public Permanent? Sacrificed => SacrificedPermanent;
 
     public override string Description => "sacrifice a Goblin";
 
-    protected override bool IsKind(Permanent p) => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin);
+    protected override bool IsKind(Permanent p) => p.IsEffectivelyCreature() && CurrentTypes.HasSubtype(p, CardSubtype.Goblin);
 }
 
 /// <summary>
@@ -174,7 +174,7 @@ public sealed class SacrificeALandAdditionalCost : SacrificeOneAdditionalCost
 
     public override string Description => "sacrifice a land";
 
-    protected override bool IsKind(Permanent p) => p.HasType(CardType.Land);
+    protected override bool IsKind(Permanent p) => CurrentTypes.HasType(p, CardType.Land);
 }
 
 /// <summary>

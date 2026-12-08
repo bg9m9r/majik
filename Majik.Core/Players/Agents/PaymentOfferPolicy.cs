@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Cards;
 using Majik.Core.ValueObjects;
 
@@ -59,7 +60,7 @@ public static class PaymentOfferPolicy
                 if (onlyDiscards && offer.AtStake is ICard kept)
                     return hand >= discards && mana <= ManaValue(kept) + 1;
                 if (hasOther) return false;
-                if (offer.AtStake is Land) return true;
+                if (offer.AtStake is ICard land && CurrentTypes.HasType(land, CardType.Land)) return true;
                 if (offer.AtStake is ICard permanent)
                     return mana <= ManaValue(permanent) + 1;
                 return mana <= 1;

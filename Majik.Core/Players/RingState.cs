@@ -149,7 +149,7 @@ public sealed class RingState
 
         // Move the "can't be blocked by greater power" restriction off the
         // old bearer and onto the new one.
-        if (_ringBearer is Creature oldBearer && _bearerBlockRestriction != null)
+        if (_ringBearer is { } oldBearer && _bearerBlockRestriction != null)
         {
             oldBearer.ActiveEffects?.Unregister(_bearerBlockRestriction);
         }
@@ -194,15 +194,14 @@ public sealed class RingState
             bearer, CardSupertype.Legendary);
         bearer.ActiveEffects.Register(_bearerLegendaryGrant);
 
-        if (bearer is Creature newBearer)
-        {
-            // CR 701.54c — "can't be blocked by creatures with greater power".
-            // A would-be blocker is legal iff its power ≤ the Ring-bearer's.
-            _bearerBlockRestriction = new CantBeBlockedExceptByEffect(
-                newBearer,
-                blocker => blocker is Creature c && c.Power <= newBearer.Power);
-            newBearer.ActiveEffects!.Register(_bearerBlockRestriction);
-        }
+        // CR 701.54c — "can't be blocked by creatures with greater power".
+        // A would-be blocker is legal iff its power ≤ the Ring-bearer's, both
+        // as they are now (CR 613.4): the bearer is whatever creature was
+        // chosen, a land animated into one included.
+        _bearerBlockRestriction = new CantBeBlockedExceptByEffect(
+            bearer,
+            blocker => blocker is Permanent c && c.GetEffectivePower() <= bearer.GetEffectivePower());
+        bearer.ActiveEffects.Register(_bearerBlockRestriction);
     }
 
     // ------------------------------------------------------------------

@@ -82,7 +82,7 @@ public static class Fx
     /// damage when it is not the resolving object's own source. A null source
     /// is the resolving object's source.
     /// </summary>
-    public static void DealDamageAny(object target, int amount, Creature? source)
+    public static void DealDamageAny(object target, int amount, Permanent? source)
     {
         if (amount <= 0) return;
         DamageFunnel.Deal(target, amount, source);

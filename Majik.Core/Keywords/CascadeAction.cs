@@ -253,7 +253,7 @@ public static class CascadeAction
     /// </summary>
     private static bool IsEligible(ICard card, int sourceManaValue)
     {
-        if (card.HasType(CardType.Land)) return false;
+        if (CurrentTypes.HasType(card, CardType.Land)) return false;
         return ManaValueOf(card) < sourceManaValue;
     }
 

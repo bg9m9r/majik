@@ -26,7 +26,7 @@ public static class ChooseColorLandBinder
 {
     /// <summary>Whether the choice of <paramref name="card"/> is this binder's
     /// to register: a land card's.</summary>
-    internal static bool Covers(ICard card) => card is Land;
+    internal static bool Covers(ICard card) => BuiltCard.AsLand(card) is not null;
 
     /// <summary>
     /// Register the ETB choose-color replacement when <paramref name="card"/> is

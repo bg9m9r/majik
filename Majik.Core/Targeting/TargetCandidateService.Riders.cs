@@ -145,7 +145,7 @@ public static partial class TargetCandidateService
 
         bool Matches(ICard c)
         {
-            bool Has(string w) => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) && c.HasType(t);
+            bool Has(string w) => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) && CurrentTypes.HasType(c, t);
             if (excluded.Any(Has)) return false;
             if (wanted.Count > 0 && !wanted.Any(Has)) return false;
             if (permanentCard && (Has("instant") || Has("sorcery"))) return false;

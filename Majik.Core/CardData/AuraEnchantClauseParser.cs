@@ -73,11 +73,11 @@ public static class AuraEnchantClauseParser
 
         return noun switch
         {
-            "creature" => p => p.HasType(CardType.Creature),
-            "land" => p => p.HasType(CardType.Land),
-            "artifact" => p => p.HasType(CardType.Artifact),
-            "enchantment" => p => p.HasType(CardType.Enchantment),
-            "planeswalker" => p => p.HasType(CardType.Planeswalker),
+            "creature" => p => CurrentTypes.HasType(p, CardType.Creature),
+            "land" => p => CurrentTypes.HasType(p, CardType.Land),
+            "artifact" => p => CurrentTypes.HasType(p, CardType.Artifact),
+            "enchantment" => p => CurrentTypes.HasType(p, CardType.Enchantment),
+            "planeswalker" => p => CurrentTypes.HasType(p, CardType.Planeswalker),
             "permanent" => _ => true,
             "player" => throw new NotSupportedException(
                 "Enchant player is not yet supported — Aura target API is " +

@@ -85,7 +85,7 @@ public static class SagaBinder
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (entity == null) throw new ArgumentNullException(nameof(entity));
         if (card is not Permanent perm) return false;
-        if (!card.HasSubtype(CardSubtype.Saga)) return false;
+        if (!CurrentTypes.HasSubtype(card, CardSubtype.Saga)) return false;
 
         var text = entity.OracleText ?? string.Empty;
         var finalChapter = ParseFinalChapter(text);
@@ -175,7 +175,7 @@ public static class SagaBinder
     {
         var pick = controller.Zones.Library.GetCards()
             .FirstOrDefault(c =>
-                c.HasType(CardType.Artifact) &&
+                CurrentTypes.HasType(c, CardType.Artifact) &&
                 ManaCost.Parse(c.ManaCost).TotalValue <= 2);
 
         if (pick != null)
@@ -574,9 +574,9 @@ public static class SagaBinder
     {
         var pick = controller.Zones.Library.GetCards()
             .FirstOrDefault(c =>
-                c.HasType(CardType.Land) &&
+                CurrentTypes.HasType(c, CardType.Land) &&
                 c.HasSupertype(CardSupertype.Basic) &&
-                c.HasSubtype(CardSubtype.Plains));
+                CurrentTypes.HasSubtype(c, CardSubtype.Plains));
 
         if (pick != null)
         {
@@ -765,7 +765,7 @@ public static class SagaBinder
     private static async ValueTask HuntsmanSacrificeThenTutorAsync(Player controller, ZoneService? zones)
     {
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Cast<ICard>()
             .ToList();
 
@@ -809,8 +809,8 @@ public static class SagaBinder
     {
         var pick = controller.Zones.Library.GetCards()
             .FirstOrDefault(c =>
-                c.HasType(CardType.Creature) ||
-                (c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic)));
+                CurrentTypes.HasType(c, CardType.Creature) ||
+                (CurrentTypes.HasType(c, CardType.Land) && c.HasSupertype(CardSupertype.Basic)));
 
         if (pick != null)
         {
@@ -845,8 +845,8 @@ public static class SagaBinder
         if (effects == null) return;
 
         var targets = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .OrderByDescending(c => c.Power)
+            .Creatures()
+            .OrderByDescending(c => c.GetEffectivePower())
             .Take(2)
             .ToList();
 

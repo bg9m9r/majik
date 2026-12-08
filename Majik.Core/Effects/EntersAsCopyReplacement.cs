@@ -199,7 +199,7 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
 
         // CR 706.9b — conditional extra entry counter, keyed on what we copied.
         var extraPlusOne = intent.PlusOneCountersOnEnter;
-        if (_options.PlusOneCounterIfCopiedCreature && source.HasType(CardType.Creature))
+        if (_options.PlusOneCounterIfCopiedCreature && CurrentTypes.HasType(source, CardType.Creature))
         {
             extraPlusOne += 1;
         }
@@ -212,7 +212,7 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
         // (a real one, or a DFC flipped to its planeswalker back, CR 712.4):
         // one more counter it enters with.
         if (_options.LoyaltyCounterIfCopiedPlaneswalker
-            && (source.HasType(CardType.Planeswalker) || source.IsEffectivePlaneswalker()))
+            && (CurrentTypes.HasType(source, CardType.Planeswalker) || source.IsEffectivePlaneswalker()))
         {
             intent = intent.WithExtraCounter(CounterType.Loyalty, 1);
         }
@@ -253,12 +253,12 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
 
     private static bool MatchesFilter(Permanent p, SourceFilter filter) => filter switch
     {
-        SourceFilter.Creature => p.HasType(CardType.Creature),
+        SourceFilter.Creature => CurrentTypes.HasType(p, CardType.Creature),
         SourceFilter.ArtifactOrCreature =>
-            p.HasType(CardType.Artifact) || p.HasType(CardType.Creature),
-        SourceFilter.Land => p.HasType(CardType.Land),
+            CurrentTypes.HasType(p, CardType.Artifact) || CurrentTypes.HasType(p, CardType.Creature),
+        SourceFilter.Land => CurrentTypes.HasType(p, CardType.Land),
         SourceFilter.CreatureOrPlaneswalker =>
-            p.HasType(CardType.Creature) || p.HasType(CardType.Planeswalker),
+            CurrentTypes.HasType(p, CardType.Creature) || CurrentTypes.HasType(p, CardType.Planeswalker),
         _ => false,
     };
 }

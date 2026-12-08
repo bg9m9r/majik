@@ -33,8 +33,6 @@ internal static class LayerIssues
     public const int Dependency = 4479;
     /// <summary>Blood Moon misses Dryad Arbor.</summary>
     public const int DryadArborBloodMoon = 4480;
-    /// <summary>"All creature types" from an effect is not seen by creature-type checks.</summary>
-    public const int AllCreatureTypesFromAnEffect = 4481;
     /// <summary>Tezzeret's later set-base never reaches an animated manland (not offered as an artifact).</summary>
     public const int SetBaseTimestamp = 4482;
     /// <summary>Copy effects keep the copier's creature-ness and drop their exceptions.</summary>

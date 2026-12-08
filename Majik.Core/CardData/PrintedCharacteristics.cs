@@ -46,7 +46,7 @@ public static class PrintedCharacteristics
 
         // Types (CR 205). The runtime class's own type stays.
         var parsed = TypeLineParser.Parse(entity.TypeLine ?? "");
-        var runtimeType = RuntimeType(card);
+        var runtimeType = BuiltCard.ClassType(card);
         foreach (var t in parsed.Types.Where(t => !concrete.PrintedCardTypes.Contains(t)).ToList())
         {
             concrete.AddCardType(t);
@@ -78,7 +78,7 @@ public static class PrintedCharacteristics
         }
 
         // Starting loyalty (CR 306.5b).
-        if (card is Planeswalker walker && entity.Loyalty is int loyalty && walker.StartingLoyalty != loyalty)
+        if (BuiltCard.AsPlaneswalker(card) is { } walker && entity.Loyalty is int loyalty && walker.StartingLoyalty != loyalty)
         {
             changes.Add($"loyalty {walker.StartingLoyalty} -> {loyalty}");
             walker.SetPrintedLoyalty(loyalty);
@@ -110,18 +110,6 @@ public static class PrintedCharacteristics
     /// <summary>The mana cost in mana-symbol form (CR 107.4).</summary>
     public static string Brace(string? cost) =>
         string.IsNullOrEmpty(cost) ? "" : ValueObjects.ManaCost.Parse(cost).ToBraceString();
-
-    private static CardType? RuntimeType(ICard card) => card switch
-    {
-        Creature => CardType.Creature,
-        Land => CardType.Land,
-        Planeswalker => CardType.Planeswalker,
-        Instant => CardType.Instant,
-        Sorcery => CardType.Sorcery,
-        Artifact => CardType.Artifact,
-        Enchantment => CardType.Enchantment,
-        _ => null,
-    };
 
     /// <summary>CR 702.73a — Changeling: a factory that stamps every creature
     /// type as printed subtypes keeps them, as long as it has the data's.</summary>

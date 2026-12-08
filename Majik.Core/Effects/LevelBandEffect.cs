@@ -44,10 +44,10 @@ public sealed class LevelBandEffect : StaticAbilityEffect
     /// </summary>
     public readonly record struct Band(int MinLevel, int MaxLevel, int Power, int Toughness);
 
-    private readonly Creature _source;
+    private readonly Permanent _source;
     private readonly IReadOnlyList<Band> _bands;
 
-    public LevelBandEffect(Creature source, IReadOnlyList<Band> bands)
+    public LevelBandEffect(Permanent source, IReadOnlyList<Band> bands)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _bands = bands ?? throw new ArgumentNullException(nameof(bands));
@@ -103,7 +103,5 @@ public sealed class LevelBandEffect : StaticAbilityEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource,
         System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => clonedSource is Creature clonedCreature
-            ? new LevelBandEffect(clonedCreature, _bands)
-            : null;
+        => new LevelBandEffect(clonedSource, _bands);
 }

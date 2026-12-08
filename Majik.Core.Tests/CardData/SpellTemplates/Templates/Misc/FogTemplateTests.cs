@@ -51,7 +51,7 @@ public class FogTemplateTests
         // A combat damage intent (source is a creature) now cancels.
         var attacker = new Creature("attacker", "", 3, 3);
         var defender = _game.Bob;
-        var intent = new DamageIntent(attacker, 3, TargetPlayer: defender);
+        var intent = new DamageIntent(attacker, 3, TargetPlayer: defender) { IsCombatDamage = true };
         bus.Apply(intent).Should().BeNull("Fog shield cancels combat damage");
     }
 
@@ -78,12 +78,12 @@ public class FogTemplateTests
 
         // Combat damage intent cancelled while shield active.
         var atk = new Creature("a", "", 2, 2);
-        bus.Apply(new DamageIntent(atk, 2, TargetPlayer: _game.Bob))
+        bus.Apply(new DamageIntent(atk, 2, TargetPlayer: _game.Bob) { IsCombatDamage = true })
             .Should().BeNull();
 
         // After end-of-turn cleanup, shield drops; same intent passes.
         bus.ExpireEndOfTurn();
-        bus.Apply(new DamageIntent(atk, 2, TargetPlayer: _game.Bob))
+        bus.Apply(new DamageIntent(atk, 2, TargetPlayer: _game.Bob) { IsCombatDamage = true })
             .Should().NotBeNull();
     }
 }
