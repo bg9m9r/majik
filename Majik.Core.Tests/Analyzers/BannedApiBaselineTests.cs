@@ -100,10 +100,21 @@ public sealed class BannedApiBaselineTests
     [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.GameConstruction.props")]
     [InlineData("BannedApi.Tests.props", "CountedBans.Tests.txt", "BannedApi.GameConstruction.props")]
     [InlineData("BannedApi.GameConstruction.props", "CountedBans.GameConstruction.txt", "BannedApiBaseline.tsv")]
+    [InlineData("BannedApi.Tests.props", "CountedBans.Diagnostics.txt", "BannedApi.GameConstruction.props")]
+    [InlineData("BannedApi.Diagnostics.props", "CountedBans.Diagnostics.txt", "Majik.Core.Analyzers.csproj")]
     public void EachGuardProps_CarriesItsLists(string props, string list, string other)
     {
         File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core.Analyzers", props))
             .Should().Contain(list).And.Contain(other);
+    }
+
+    /// <summary>#5023 — the legacy server's tests have no counted baseline, so
+    /// they are not in <see cref="Guarded"/>; they keep the sink ban.</summary>
+    [Fact]
+    public void TheServerTests_KeepTheFaultSinkGuard()
+    {
+        File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Server.Tests", "Majik.Server.Tests.csproj"))
+            .Should().Contain("Majik.Core.Analyzers\\BannedApi.Diagnostics.props");
     }
 
     /// <summary>BannedApiAnalyzers ignores an id that resolves to nothing, so a

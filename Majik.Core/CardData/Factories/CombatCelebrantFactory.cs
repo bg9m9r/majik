@@ -112,7 +112,7 @@ public static class CombatCelebrantFactory
         // first time the controller exerts) + the TurnStartedEvent reset.
         var exertedThisTurn = new bool[] { false };
 
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -123,7 +123,7 @@ public static class CombatCelebrantFactory
             // the gate, mirroring the chooser guard below.)
             var controller = card.Controller ?? owner;
             if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
-            if (!e.Combat.Attackers.Any(a => ReferenceEquals(a?.Creature, card))) return false;
+            if (!e.Combat.AttackingCreatures().Any(a => ReferenceEquals(a, card))) return false;
             capturedCombat = e.Combat;
             return true;
         });

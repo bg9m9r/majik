@@ -927,41 +927,45 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <summary>The id a <see cref="ChoiceCommand"/> sends for the option at
     /// <paramref name="index"/>: the card's instance id, the player's id, the
     /// stack spell's id, or a synthetic positional id for a value sentinel.</summary>
-    private static Guid ChoiceOptionId(object candidate, int index) => candidate switch
+    private Guid ChoiceOptionId(object candidate, int index) => candidate switch
     {
-        ICard card => card.InstanceId,
+        ICard card => StateSnapshotter.IdFor(card, _player),
         Player player => player.Id,
         Majik.Core.Spells.ISpell spell => spell.Id,
         _ => new Guid(index + 1, 0, 0, SyntheticOptionTail),
     };
 
-    private static ChoiceOptionDto DescribeChoiceOption(object candidate, int index, Func<object, string?>? label, Player viewer)
+    private ChoiceOptionDto DescribeChoiceOption(object candidate, int index, Func<object, string?>? label)
     {
-        var custom = label?.Invoke(candidate);
+        // CR 708.2 / 406.3 — a label made from the card could name one this
+        // player may not look at.
+        var shown = candidate is Majik.Core.Spells.ISpell { Card: var spellCard } ? spellCard : candidate as ICard;
+        var custom = StateSnapshotter.IsFaceDownTo(shown, _player) ? null : label?.Invoke(candidate);
         return candidate switch
         {
-            ICard card => new ChoiceOptionDto(card.InstanceId, "Card", custom ?? StateSnapshotter.DisplayName(card, viewer)),
+            ICard card => new ChoiceOptionDto(ChoiceOptionId(card, index), "Card", custom ?? StateSnapshotter.DisplayName(card, _player)),
             Player player => new ChoiceOptionDto(player.Id, "Player", custom ?? player.Name),
-            Majik.Core.Spells.ISpell spell => new ChoiceOptionDto(spell.Id, "Spell", custom ?? spell.Card.Name),
+            Majik.Core.Spells.ISpell spell => new ChoiceOptionDto(spell.Id, "Spell", custom ?? StateSnapshotter.DisplayName(spell.Card, _player)),
             _ => new ChoiceOptionDto(ChoiceOptionId(candidate, index), "Value", custom ?? candidate.ToString() ?? ""),
         };
     }
 
     // PLAN 01 (Slice C) — match a ChoiceCommand instance id to a candidate
     // object (cards carry InstanceId, players carry Id).
-    private static bool CandidateMatchesId(object candidate, Guid id) => candidate switch
+    private bool CandidateMatchesId(object candidate, Guid id) => candidate switch
     {
-        ICard card => card.InstanceId == id,
+        ICard card => StateSnapshotter.IdFor(card, _player) == id,
         Player player => player.Id == id,
         Majik.Core.Stack.IStackObject stackObject => stackObject.Id == id,
         _ => false,
     };
 
     // CR 601.2d — the wire id for a divide-damage target token: a permanent /
-    // card target rides on its InstanceId; a player target on its Player.Id.
-    private static Guid DamageDivisionTargetId(object target) => target switch
+    // card target rides on the id this player knows it by; a player target on
+    // its Player.Id.
+    private Guid DamageDivisionTargetId(object target) => target switch
     {
-        ICard card => card.InstanceId,
+        ICard card => StateSnapshotter.IdFor(card, _player),
         Player player => player.Id,
         _ => Guid.Empty,
     };
@@ -1402,7 +1406,7 @@ public sealed class RemoteAgent : IPlayerAgent
             .OfType<Player>()
             .Select(p => new Majik.Core.Api.Dtos.PlayerCandidateDto(p.Id, p.Name, p.LifeTotal))
             .ToList();
-        var options = live.Select((c, i) => DescribeChoiceOption(c, i, label, _player)).ToList();
+        var options = live.Select((c, i) => DescribeChoiceOption(c, i, label)).ToList();
         var payload = new PromptPayload(
             Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
             Label: req.Description,
@@ -1681,12 +1685,14 @@ public sealed class RemoteAgent : IPlayerAgent
     // CR 603.3b — wire row for one trigger. Text = the trigger's effect text
     // (joined) when the ability carries any, else "<source> trigger" (the same
     // fallback StateSnapshotter uses for a trigger on the stack).
-    private static TriggerOptionDto DescribeTrigger(ITriggeredAbility trigger, Guid entryId)
+    private TriggerOptionDto DescribeTrigger(ITriggeredAbility trigger, Guid entryId)
     {
         var sourceCard = trigger.Source as ICard;
-        var sourceName = sourceCard?.Name ?? "";
-        var text = EventPayloadBuilder.TriggerText(trigger);
-        return new TriggerOptionDto(entryId, sourceCard?.InstanceId, sourceName, text);
+        var hidden = StateSnapshotter.IsFaceDownTo(sourceCard, _player);
+        var sourceName = hidden ? StateSnapshotter.DisplayName(sourceCard, _player) : sourceCard?.Name ?? "";
+        var text = hidden ? "triggered ability" : EventPayloadBuilder.TriggerText(trigger);
+        return new TriggerOptionDto(entryId,
+            sourceCard is null ? null : StateSnapshotter.IdFor(sourceCard, _player), sourceName, text);
     }
 
     /// <summary>
@@ -1743,11 +1749,11 @@ public sealed class RemoteAgent : IPlayerAgent
                 _ => "G",
             } + "/P}").ToList();
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
-            subject.StackEntryId, subject.Source.InstanceId,
+            subject.StackEntryId, StateSnapshotter.IdFor(subject.Source, _player),
             StateSnapshotter.DisplayName(subject.Source, _player),
             cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool.Counts), subject.AutoPayAvailable && options?.AutoPayUnavailable is null,
             options?.Sources.Select(o => new ManaSourceOptionDto(
-                o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
+                StateSnapshotter.IdFor(o.Source, _player), StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
             options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
             phyrexian, phyrexian is null ? null : _player.LifeTotal,
@@ -1777,8 +1783,8 @@ public sealed class RemoteAgent : IPlayerAgent
         return indexes.Select(i => _pendingPhyrexianPips[i]).ToList();
     }
 
-    private static ManaPaymentProblemDto ToDto(Majik.Core.Costs.ManaPaymentProblem problem) =>
-        new(problem.Kind.ToString(), problem.Sources.Select(s => s.InstanceId).ToList(), problem.Text);
+    private ManaPaymentProblemDto ToDto(Majik.Core.Costs.ManaPaymentProblem problem) =>
+        new(problem.Kind.ToString(), problem.Sources.Select(s => StateSnapshotter.IdFor(s, _player)).ToList(), problem.Text);
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
         // CR 601.2 / CR 727 — CancelCastCommand is offered alongside
@@ -1786,6 +1792,9 @@ public sealed class RemoteAgent : IPlayerAgent
         // (human) player can back out before any mana is spent. The
         // resolver translates Cancelled → no-op cast at the dispatch site.
         => Prompt<ManaPayment>(ct, typeof(ChooseManaCommand), typeof(CancelCastCommand));
+
+    // The id this player knows a permanent by (CR 708.2).
+    private Guid Known(Permanent permanent) => StateSnapshotter.IdFor(permanent, _player);
 
     /// <summary>
     /// CR 508.1a — declare-attackers prompt. Ships the engine-computed
@@ -1806,13 +1815,13 @@ public sealed class RemoteAgent : IPlayerAgent
         var defender = players.FirstOrDefault(p => !ReferenceEquals(p, _player));
         var restrictions = Majik.Core.Combat.AttackRestrictionRegistryProvider.Current;
         var defenderIds = Majik.Core.Combat.CombatDeclarationRules.LegalDefenders(_player, players)
-            .Select(d => d is Player pl ? pl.Id : ((ICard)d).InstanceId)
+            .Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player))
             .ToList();
         var mustAttack = Majik.Core.Combat.CombatDeclarationRules.MustAttack(eligibleAttackers, _player, players, Layers, restrictions);
         _pendingPayload = new PromptPayload(
-            EligibleAttackerIds: eligibleAttackers.Select(p => p.InstanceId).ToList(),
+            EligibleAttackerIds: eligibleAttackers.Select(Known).ToList(),
             AttackOptions: eligibleAttackers.Select(p => new AttackOptionDto(
-                p.InstanceId,
+                Known(p),
                 defenderIds,
                 mustAttack.Contains(p),
                 Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword))).ToList(),
@@ -1847,14 +1856,14 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         var legal = Majik.Core.Combat.CombatDeclarationRules.LegalBlocks(attackers, eligibleBlockers, Layers);
         _pendingPayload = new PromptPayload(
-            AttackerIds: attackers.Select(p => p.InstanceId).ToList(),
-            EligibleBlockerIds: eligibleBlockers.Select(p => p.InstanceId).ToList(),
+            AttackerIds: attackers.Select(Known).ToList(),
+            EligibleBlockerIds: eligibleBlockers.Select(Known).ToList(),
             BlockOptions: eligibleBlockers.Where(legal.ContainsKey).Select(b => new BlockOptionDto(
-                b.InstanceId,
-                legal[b].Select(a => a.InstanceId).ToList(),
+                Known(b),
+                legal[b].Select(Known).ToList(),
                 Majik.Core.Combat.CombatDeclarationRules.HasMarker(b, Majik.Core.Combat.CombatDeclarationRules.CantBlockAloneKeyword))).ToList(),
             AttackerBlockRules: attackers.Select(a => new AttackerBlockRuleDto(
-                a.InstanceId,
+                Known(a),
                 Majik.Core.Combat.CombatDeclarationRules.MinBlockers(a),
                 Majik.Core.Combat.CombatAbilities.MustBeBlockedByAllAble(a))).ToList(),
             RequirementsToObey: Majik.Core.Combat.CombatDeclarationRules.MaxBlockRequirements(attackers, eligibleBlockers, Layers));
@@ -2377,7 +2386,7 @@ public sealed class RemoteAgent : IPlayerAgent
             Candidates: null,
             Label: $"Divide {totalDamage} damage",
             DamageDivisionView: new DamageDivisionViewDto(
-                SourceCardName: source.Name,
+                SourceCardName: StateSnapshotter.DisplayName(source, _player),
                 TotalDamage: totalDamage,
                 Targets: targetRows));
         try

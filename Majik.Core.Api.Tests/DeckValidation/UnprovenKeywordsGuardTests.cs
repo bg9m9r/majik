@@ -31,6 +31,14 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     {
         // Its printed counter-unless-discard line is proved (Reality Smasher line 2); the keyword has no enforcement row yet.
         ["Reality Smasher|Ward"] = "#3870",
+        // The Commander bot decks (majik.project#124): each line is proved by its card's real-game tests;
+        // Enchant, Delve and typecycling have no enforcement row yet.
+        ["All That Glitters|Enchant"] = "#4990",
+        ["Ethereal Armor|Enchant"] = "#4990",
+        ["Generous Ent|Forestcycling"] = "#4990",
+        ["Madcap Skills|Enchant"] = "#4990",
+        ["Tasigur, the Golden Fang|Delve"] = "#4990",
+        ["Treasure Cruise|Delve"] = "#4990",
     };
 
     internal static ICard BuildLive(string name)

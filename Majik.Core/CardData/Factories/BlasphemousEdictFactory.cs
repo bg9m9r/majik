@@ -2,6 +2,7 @@ using System.Linq;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Game;
@@ -125,7 +126,7 @@ public static class BlasphemousEdictFactory
                     $"{CardName}: each player sacrifices {SacrificeCount} creatures of their choice",
                     async ctx =>
                     {
-                        await ResolveAsync(ctx.Game?.AllPlayers, agentSelector).ConfigureAwait(false);
+                        await ResolveAsync(ctx, agentSelector).ConfigureAwait(false);
                     }),
             });
     }
@@ -135,60 +136,47 @@ public static class BlasphemousEdictFactory
     // player sacrifices up to SacrificeCount creatures of their choice.
     // -----------------------------------------------------------------------
     private static async ValueTask ResolveAsync(
-        IReadOnlyList<Player>? players,
+        ResolutionContext rc,
         Func<Player, IPlayerAgent?>? agentSelector)
     {
-        if (players == null) return; // shape path — no live game.
+        if (rc.Game is null) return; // shape path — no live game.
 
-        foreach (var pl in players)
+        // CR 101.4 — each player chooses in APNAP order, then every chosen
+        // creature is sacrificed together. CR 608.2 — a player with thirteen
+        // creatures or fewer has nothing to choose: all of them go.
+        var all = new Dictionary<Player, IReadOnlyList<ICard>>(ReferenceEqualityComparer.Instance);
+        foreach (var player in EachPlayer.Of(rc))
         {
-            if (pl == null) continue;
-            var agent = agentSelector?.Invoke(pl) ?? AgentRegistry.Get(pl);
+            // CR 701.21a — every creature the player controls, whoever owns it.
+            all[player] = SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature).Cast<ICard>().ToList();
+        }
 
-            // CR 701.16 — sacrifice up to thirteen creatures of their choice.
-            // CR 608.2 — fewer than thirteen → sacrifice all of them.
-            for (int i = 0; i < SacrificeCount; i++)
+        var chosen = await EachPlayer.ChooseAsync<IReadOnlyList<ICard>>(
+            rc,
+            all.Keys,
+            (player, _) => all[player].Count > SacrificeCount
+                ? new ChooseSome<ICard>(
+                    player,
+                    new DecisionContext(DecisionReason.Sacrifice, $"Choose {SacrificeCount} creatures to sacrifice")
+                    {
+                        View = rc.Game.AsSeenBy(player),
+                        Intent = BotIntent.Sacrifice,
+                    },
+                    all[player],
+                    SacrificeCount,
+                    SacrificeCount)
+                : null,
+            agentSelector).ConfigureAwait(false);
+
+        foreach (var player in EachPlayer.Of(rc))
+        {
+            var theirs = chosen.Where(c => ReferenceEquals(c.Player, player)).Select(c => c.Answer).FirstOrDefault()
+                ?? all[player];
+            foreach (var creature in theirs)
             {
-                if (!await SacrificeOneCreatureOfTheirChoiceAsync(pl, agent).ConfigureAwait(false)) break;
+                // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
+                if (creature.Zone == ZoneType.Battlefield) Fx.Sacrifice(creature);
             }
         }
-    }
-
-    /// <summary>
-    /// CR 701.16 — <paramref name="player"/> sacrifices one creature of their
-    /// choice from the creatures they control. Returns false (and does nothing)
-    /// when the player controls no creature. Agent-driven pick
-    /// (<see cref="BotIntent.Removal"/>) with a deterministic first-creature
-    /// fallback.
-    /// </summary>
-    private static async ValueTask<bool> SacrificeOneCreatureOfTheirChoiceAsync(Player player, IPlayerAgent? agent)
-    {
-        // CR 701.21a — every creature the player controls, whoever owns it.
-        var eligible = SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature)
-            .Cast<ICard>()
-            .ToList();
-        if (eligible.Count == 0) return false;
-
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = await agent
-                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
-                .ConfigureAwait(false);
-            pick = (chosen != null
-                    && chosen.Zone == ZoneType.Battlefield
-                    && ReferenceEquals(chosen.Controller, player)
-                    && CurrentTypes.IsCreature(chosen))
-                ? chosen
-                : eligible[0];
-        }
-        else
-        {
-            pick = eligible[0];
-        }
-
-        // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
-        Fx.Sacrifice(pick);
-        return true;
     }
 }

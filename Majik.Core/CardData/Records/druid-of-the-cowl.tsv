@@ -1,4 +1,4 @@
 card	line	proved by	text
 Druid of the Cowl	hash	159360b0bf4df9d7	
-Druid of the Cowl	0	-	{1}{G} Creature — Elf Druid 1/3
-Druid of the Cowl	1	-	{T}: Add {G}.
+Druid of the Cowl	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Elf Druid 1/3
+Druid of the Cowl	1	family:tap-for-mana(G)	{T}: Add {G}.

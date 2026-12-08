@@ -2,5 +2,5 @@ card	line	proved by	text
 Shifting Woodland	hash	ed123c5508bd2673	
 Shifting Woodland	0	-	(no mana cost) Land
 Shifting Woodland	1	-	This land enters tapped unless you control a Forest.
-Shifting Woodland	2	-	{T}: Add {G}.
+Shifting Woodland	2	family:tap-for-mana(G)	{T}: Add {G}.
 Shifting Woodland	3	-	Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.

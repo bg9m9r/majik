@@ -1,5 +1,5 @@
 card	line	proved by	text
 Goblin Chieftain	hash	d1cdbff8a9f3b44a	
 Goblin Chieftain	0	-	{1}{R}{R} Creature — Goblin 2/2
-Goblin Chieftain	1	-	Haste
+Goblin Chieftain	1	family:combat-keyword(haste)	Haste
 Goblin Chieftain	2	-	Other Goblin creatures you control get +1/+1 and have haste.

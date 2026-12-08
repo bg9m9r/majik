@@ -163,7 +163,6 @@ public class KariZevSkyshipRaiderFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var kariZev = KariZevSkyshipRaiderFactory.Create(
             alice,
@@ -198,7 +197,6 @@ public class KariZevSkyshipRaiderFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var kariZev = KariZevSkyshipRaiderFactory.Create(
             alice,

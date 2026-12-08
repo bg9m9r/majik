@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -118,7 +119,7 @@ public static class PathOfPerilFactory
                 $"{CardName}: destroy each creature with mv ≤ {ManaValueCeiling}.",
                 () =>
                 {
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         // Snapshot — MoveToGraveyard mutates the source
                         // battlefield in place.

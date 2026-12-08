@@ -1,4 +1,4 @@
 card	line	proved by	text
 Air Elemental	hash	a6347662468631b9	
-Air Elemental	0	-	{3}{U}{U} Creature — Elemental 4/4
-Air Elemental	1	-	Flying
+Air Elemental	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{U} Creature — Elemental 4/4
+Air Elemental	1	family:combat-keyword(flying)	Flying

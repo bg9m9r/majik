@@ -1,5 +1,5 @@
 card	line	proved by	text
 Enigma Drake	hash	086b81245ad03f67	
 Enigma Drake	0	-	{1}{U}{R} Creature — Drake */4
-Enigma Drake	1	-	Flying
+Enigma Drake	1	family:combat-keyword(flying)	Flying
 Enigma Drake	2	-	Enigma Drake's power is equal to the number of instant and sorcery cards in your graveyard.

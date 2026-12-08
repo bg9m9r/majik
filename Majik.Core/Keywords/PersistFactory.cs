@@ -108,10 +108,6 @@ public static class PersistFactory
             // deck build), so counter replacements apply in a real game (#3929).
             CountersService.Add(source, CounterType.MinusOneMinusOne, 1,
                 replacements ?? ZoneServiceRegistry.Get(cardOwner)?.Replacements);
-
-            // Permanent ETB bookkeeping — re-stamp summoning-sickness /
-            // entry timestamp (same as UndyingFactory).
-            source.MarkEnteredBattlefield();
         });
 
         var deathTrigger = new TriggeredAbility(

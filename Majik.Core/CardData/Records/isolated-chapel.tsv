@@ -1,5 +1,5 @@
 card	line	proved by	text
 Isolated Chapel	hash	74131d1a61a60d26	
-Isolated Chapel	0	-	(no mana cost) Land
-Isolated Chapel	1	-	This land enters tapped unless you control a Plains or a Swamp.
-Isolated Chapel	2	-	{T}: Add {W} or {B}.
+Isolated Chapel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Isolated Chapel	1	family:enters-tapped-unless-you-control(Plains or Swamp)	This land enters tapped unless you control a Plains or a Swamp.
+Isolated Chapel	2	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.

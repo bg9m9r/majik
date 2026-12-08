@@ -1,6 +1,6 @@
 card	line	proved by	text
 Goldhound	hash	9d30e9fa0fb5b8bc	
 Goldhound	0	-	{R} Artifact Creature — Treasure Dog 1/1
-Goldhound	1	-	First strike
-Goldhound	2	-	Menace
+Goldhound	1	family:combat-keyword(first strike)	First strike
+Goldhound	2	family:combat-keyword(menace)	Menace
 Goldhound	3	-	{T}, Sacrifice this creature: Add one mana of any color.

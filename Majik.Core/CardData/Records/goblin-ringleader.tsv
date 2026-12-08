@@ -1,5 +1,5 @@
 card	line	proved by	text
 Goblin Ringleader	hash	b10bf09c76e17b77	
 Goblin Ringleader	0	-	{3}{R} Creature — Goblin 2/2
-Goblin Ringleader	1	-	Haste
+Goblin Ringleader	1	family:combat-keyword(haste)	Haste
 Goblin Ringleader	2	-	When this creature enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order.

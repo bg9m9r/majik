@@ -296,6 +296,8 @@ public static class GameBuilder
             else
             {
                 owner.Zones.GetZone(ZoneType.Library).AddCard(card);
+                // CR 613.7d: a card is made as a library card, so no zone change stamps it.
+                ((Card)card).StampAsSetUp(game.Timestamps);
             }
         }
     }

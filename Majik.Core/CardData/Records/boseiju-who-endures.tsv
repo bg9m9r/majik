@@ -1,5 +1,5 @@
 card	line	proved by	text
 Boseiju, Who Endures	hash	4d0c0fd06bd44f9d	
 Boseiju, Who Endures	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Legendary Land
-Boseiju, Who Endures	1	DeckLandLinesInAGameTests.Boseiju_DoesNotTapForBlack, DeckLandLinesInAGameTests.Boseiju_IsALegendaryLand_ThatTapsForGreen	{T}: Add {G}.
+Boseiju, Who Endures	1	DeckLandLinesInAGameTests.Boseiju_DoesNotTapForBlack, DeckLandLinesInAGameTests.Boseiju_IsALegendaryLand_ThatTapsForGreen, family:tap-for-mana(G)	{T}: Add {G}.
 Boseiju, Who Endures	2	DeckLandLinesInAGameTests.Boseiju_Channel_DestroysANonbasicLand_AndItsControllerSearchesForALandWithABasicType, Fix4705BoseijuSearchInAGameTests.Boseiju_Channel_OnAnArtifactOrEnchantment_ItsControllerMaySearch	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.

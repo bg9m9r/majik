@@ -2,5 +2,5 @@ card	line	proved by	text
 Castle Vantress	hash	499fa6e2ab0adfc8	
 Castle Vantress	0	-	(no mana cost) Land
 Castle Vantress	1	-	This land enters tapped unless you control an Island.
-Castle Vantress	2	-	{T}: Add {U}.
+Castle Vantress	2	family:tap-for-mana(U)	{T}: Add {U}.
 Castle Vantress	3	-	{2}{U}{U}, {T}: Scry 2.

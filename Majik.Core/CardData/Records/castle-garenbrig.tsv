@@ -2,5 +2,5 @@ card	line	proved by	text
 Castle Garenbrig	hash	6fd8d0a411671de6	
 Castle Garenbrig	0	-	(no mana cost) Land
 Castle Garenbrig	1	-	This land enters tapped unless you control a Forest.
-Castle Garenbrig	2	-	{T}: Add {G}.
+Castle Garenbrig	2	family:tap-for-mana(G)	{T}: Add {G}.
 Castle Garenbrig	3	-	{2}{G}{G}, {T}: Add six {G}. Spend this mana only to cast creature spells or activate abilities of creatures.

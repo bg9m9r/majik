@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,8 +31,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class CombatCelebrantFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CombatCelebrant_IsRedHumanWarrior_4_1()
@@ -65,19 +67,16 @@ public class CombatCelebrantFactoryTests
 
         var celebrant = CombatCelebrantFactory.Create(
             _alice, triggers: null, eventBus: null, mayExert: () => true);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        celebrant.Owner!.Game!.Place(celebrant.Owner!, celebrant, ZoneType.Battlefield);
 
         // An OTHER tapped creature Alice controls — must be untapped.
         var other = NonCelebrant("Grizzly Bears", _alice, 2, 2);
-        _alice.Zones.Battlefield.AddCard(other);
-        other.SetZone(ZoneType.Battlefield);
+        other.Owner!.Game!.Place(other.Owner!, other, ZoneType.Battlefield);
         other.Tap();
 
         // An opponent's tapped creature — must NOT be touched.
         var enemy = NonCelebrant("Goblin", _bob, 1, 1);
-        _bob.Zones.Battlefield.AddCard(enemy);
-        enemy.SetZone(ZoneType.Battlefield);
+        enemy.Owner!.Game!.Place(enemy.Owner!, enemy, ZoneType.Battlefield);
         enemy.Tap();
 
         Fire(celebrant, AttackWith(celebrant));
@@ -100,8 +99,7 @@ public class CombatCelebrantFactoryTests
 
         var celebrant = CombatCelebrantFactory.Create(
             _alice, triggers: null, eventBus: null, mayExert: () => true);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        celebrant.Owner!.Game!.Place(celebrant.Owner!, celebrant, ZoneType.Battlefield);
         celebrant.Tap(); // exerted/attacking → tapped
 
         Fire(celebrant, AttackWith(celebrant));
@@ -119,12 +117,10 @@ public class CombatCelebrantFactoryTests
 
         var celebrant = CombatCelebrantFactory.Create(
             _alice, triggers: null, eventBus: null, mayExert: () => false);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        celebrant.Owner!.Game!.Place(celebrant.Owner!, celebrant, ZoneType.Battlefield);
 
         var other = NonCelebrant("Grizzly Bears", _alice, 2, 2);
-        _alice.Zones.Battlefield.AddCard(other);
-        other.SetZone(ZoneType.Battlefield);
+        other.Owner!.Game!.Place(other.Owner!, other, ZoneType.Battlefield);
         other.Tap();
 
         Fire(celebrant, AttackWith(celebrant));
@@ -142,8 +138,7 @@ public class CombatCelebrantFactoryTests
 
         var celebrant = CombatCelebrantFactory.Create(
             _alice, triggers: null, eventBus: null, mayExert: () => true);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        celebrant.Owner!.Game!.Place(celebrant.Owner!, celebrant, ZoneType.Battlefield);
 
         // First attack — exerts, enqueues one additional combat.
         Fire(celebrant, AttackWith(celebrant));
@@ -166,12 +161,11 @@ public class CombatCelebrantFactoryTests
 
         var celebrant = CombatCelebrantFactory.Create(
             _alice, triggers: null, eventBus: null, mayExert: () => true);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        celebrant.Owner!.Game!.Place(celebrant.Owner!, celebrant, ZoneType.Battlefield);
 
         // Bob is the attacking player — Alice's "as it attacks" trigger must
         // not fire.
-        var combat = new Majik.Core.Combat.Combat(attackingPlayer: _bob, defendingPlayer: _alice);
+        var combat = LiveAttack.Begin(_bob);
         Fire(celebrant, combat);
 
         AdditionalCombatRegistryProvider.Current.Pending.Should().Be(0,
@@ -186,8 +180,7 @@ public class CombatCelebrantFactoryTests
         var bus = new EventBus();
         var celebrant = CombatCelebrantFactory.Create(
             _alice, triggers: null, eventBus: bus, mayExert: () => true);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        celebrant.Owner!.Game!.Place(celebrant.Owner!, celebrant, ZoneType.Battlefield);
 
         Fire(celebrant, AttackWith(celebrant));
         AdditionalCombatRegistryProvider.Current.Pending.Should().Be(1);
@@ -214,14 +207,14 @@ public class CombatCelebrantFactoryTests
         return c;
     }
 
-    private Majik.Core.Combat.Combat AttackWith(Creature attacker)
+    private Majik.Core.Combat.CombatState AttackWith(Creature attacker)
     {
-        var combat = new Majik.Core.Combat.Combat(attackingPlayer: _alice, defendingPlayer: _bob);
-        combat.AddAttacker(new Attacker(attacker, targetPlayer: _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, attacker);
         return combat;
     }
 
-    private void Fire(Creature celebrant, Majik.Core.Combat.Combat combat)
+    private void Fire(Creature celebrant, Majik.Core.Combat.CombatState combat)
     {
         var trigger = celebrant.Abilities.OfType<TriggeredAbility>().Single();
         var fired = trigger.Condition.Matches(

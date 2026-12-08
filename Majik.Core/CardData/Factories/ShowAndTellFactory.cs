@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -143,14 +144,13 @@ public static class ShowAndTellFactory
                 async rc =>
                 {
                     var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                    foreach (var pl in allPlayers)
+                    // CR 101.4 — the players choose in APNAP order, each
+                    // without seeing what the others chose (CR 101.4a: a card
+                    // of a hand stays hidden until all have chosen), and then
+                    // every chosen card is put onto the battlefield together.
+                    var picks = new List<(Player Player, Permanent Card)>();
+                    foreach (var pl in EachPlayer.Of(rc, allPlayers))
                     {
-                        // CR 117.1a — choose the card to put in at resolution
-                        // time. Snapshot the eligible hand-permanents so the
-                        // selector sees a stable view. CR 110.4 — Permanent
-                        // covers artifact / creature / enchantment / land
-                        // (+ planeswalker / battle); Sorcery / Instant in
-                        // hand are filtered out by the OfType<Permanent>().
                         var candidates = pl.Zones.Hand.GetCards()
                             .OfType<Permanent>()
                             .ToList();
@@ -165,6 +165,12 @@ public static class ShowAndTellFactory
                         // Sanity: a custom selector could return a card that
                         // is no longer in the player's hand. Skip silently
                         // rather than mis-route the move.
+                        if (pick.Zone != ZoneType.Hand) continue;
+                        picks.Add((pl, pick));
+                    }
+
+                    foreach (var (pl, pick) in picks)
+                    {
                         if (pick.Zone != ZoneType.Hand) continue;
 
                         // Move hand → battlefield. Prefer ZoneService so ETB

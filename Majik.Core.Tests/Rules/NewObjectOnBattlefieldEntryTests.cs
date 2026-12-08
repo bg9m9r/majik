@@ -56,7 +56,7 @@ public class NewObjectOnBattlefieldEntryTests
         bear.BlitzWasPaid = true;
         var imprinted = new Instant("Bolt", "{R}");
         bear.AddImprinted(imprinted);
-        var firstTimestamp = bear.EnteredBattlefieldTimestamp;
+        var firstTimestamp = bear.Timestamp;
 
         _zones.MoveCard(bear, ZoneType.Battlefield, via);
         bear.Counters.HasAny.Should().BeFalse("the card it left behind has none (CR 400.7)");
@@ -65,7 +65,8 @@ public class NewObjectOnBattlefieldEntryTests
 
         bear.Counters.HasAny.Should().BeFalse("counters don't stay with an object that changes zones (CR 122.2)");
         bear.HasSummoningSickness.Should().BeTrue("CR 302.6");
-        bear.EnteredBattlefieldTimestamp.Should().NotBe(firstTimestamp, "CR 613.7d — a new timestamp");
+        bear.Timestamp.Should().NotBe(firstTimestamp, "CR 613.7d — a new timestamp");
+        (bear.Timestamp > firstTimestamp).Should().BeTrue("CR 613.7d — and a later one");
         bear.HasRegenerationShield.Should().BeFalse();
         bear.LoyaltyAbilityActivatedThisTurn.Should().BeFalse("CR 606.3 — once per turn per object");
         bear.MarkedForDestructionByDeathtouch.Should().BeFalse();

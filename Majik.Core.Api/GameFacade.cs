@@ -70,14 +70,6 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     public static Action<Exception, string>? OnEngineDiagnostic { get; set; }
 
-    /// <summary>
-    /// Raised for every contained fault, in addition to
-    /// <see cref="OnEngineDiagnostic"/> (which a host replaces). Lets test
-    /// harnesses observe contained faults regardless of the host's sink;
-    /// production code should use <see cref="OnEngineDiagnostic"/>.
-    /// </summary>
-    public static event Action<Exception, string>? ContainedFaultReported;
-
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>> ReportedFaults = new();
 
     /// <summary>
@@ -96,18 +88,22 @@ public sealed partial class GameFacade : IDisposable
         ReportContainedFault(ex, context);
     }
 
-    // The engine's own contained-fault channel (Majik.Core) reaches the same
-    // sink and observers as the facade's. A static constructor, so it is
+    // The engine's contained-fault channel (Majik.Core) is the facade's too,
+    // and its reports reach the host's sink. A static constructor, so it is
     // wired before the first facade exists.
     static GameFacade()
     {
-        Majik.Core.Game.EngineDiagnostics.Reported += ReportContainedFault;
+        Majik.Core.Game.EngineDiagnostics.Reported += ForwardToHostSink;
     }
 
-    internal static void ReportContainedFault(Exception ex, string context)
+    /// <summary>A fault the facade contains. It goes the way of the engine's
+    /// own, so a collector of the flow gets both
+    /// (<see cref="Majik.Core.Game.EngineDiagnostics.Collect"/>).</summary>
+    internal static void ReportContainedFault(Exception ex, string context) =>
+        Majik.Core.Game.EngineDiagnostics.Report(ex, context);
+
+    private static void ForwardToHostSink(Exception ex, string context)
     {
-        try { ContainedFaultReported?.Invoke(ex, context); }
-        catch { /* an observer fault must not take the engine down */ }
         var sink = OnEngineDiagnostic;
         if (sink is null)
         {
@@ -386,7 +382,7 @@ public sealed partial class GameFacade : IDisposable
         for (var i = 0; i < _seats.Length; i++)
         {
             var player = game.Players[i];
-            var remote = new RemoteAgent(player, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
+            var remote = new RemoteAgent(player, id => LookupCard(id, player), LookupPlayer) { Layers = ContinuousEffects };
             remote.PromptRaised = (kinds, payload) => OnPromptRaised(player, kinds, payload);
             _seats[i] = new FacadeSeat(i, remote);
         }
@@ -2294,7 +2290,9 @@ public sealed partial class GameFacade : IDisposable
     private Player? LookupPlayer(Guid playerId) =>
         _seatsById.TryGetValue(playerId, out var seat) ? seat.Player : null;
 
-    private ICard? LookupCard(Guid instanceId)
+    // A command names a card by the id its sender was given (CR 708.2, 406.3):
+    // a face-down object the sender may not look at, by its face-down id only.
+    private ICard? LookupCard(Guid id, Player sender)
     {
         foreach (var player in Seats)
         {
@@ -2302,7 +2300,7 @@ public sealed partial class GameFacade : IDisposable
             {
                 foreach (var card in player.Zones.GetZone(zoneType).GetCards())
                 {
-                    if (card.InstanceId == instanceId)
+                    if (StateSnapshotter.IdFor(card, sender) == id)
                     {
                         return card;
                     }

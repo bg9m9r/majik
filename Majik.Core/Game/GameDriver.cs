@@ -473,9 +473,8 @@ public sealed class GameDriver
     {
         var mulligan = new MulliganController();
         var startingPlayer = _players[startingIndex];
-        for (var i = 0; i < _players.Count; i++)
+        foreach (var p in ApnapOrdering.Players(_players, startingPlayer))
         {
-            var p = _players[(startingIndex + i) % _players.Count];
             var ctx = new GameContext(
                 p, _players, startingPlayer, 0, StepStateType.Untap,
                 new Majik.Core.Stack.Stack());
@@ -500,9 +499,8 @@ public sealed class GameDriver
         var revealAddMana = new OpeningHandRevealAddManaTrigger(_agents, _triggerManager);
         revealAddMana.Attach(_eventBus!);
 
-        for (var i = 0; i < _players.Count; i++)
+        foreach (var seat in ApnapOrdering.Players(_players, _players[startingIndex]))
         {
-            var seat = _players[(startingIndex + i) % _players.Count];
             var snapshot = seat.Zones.Hand.GetCards().ToList();
             await _eventBus!.PublishAsync(
                 new Majik.Core.Events.OpeningHandCheckEvent(seat, snapshot));

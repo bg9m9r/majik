@@ -396,12 +396,15 @@ public class ZoneService
         try
         {
             card.HeldBy?.RemoveCard(card);
+            var madeThere = card.Zone == destination.Type;
             // Controller first, so what it registers as it arrives reads it.
             TakeController(card, destination.Type, destination.Player);
             destination.Place(card, index: null);
+            // CR 613.7d: stamped by the zone change itself (Card.Zone), except a
+            // card placed in the zone it was made in (a library), which changes none.
+            if (madeThere) card.StampAsSetUp(Majik.Core.Game.TimestampAuthority.For(card));
             if (destination.Type == ZoneType.Battlefield && card is Permanent permanent)
             {
-                permanent.MarkEnteredBattlefield();         // CR 613.7d
                 EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b
                 permanent.ClearSummoningSickness();         // CR 302.6
             }
@@ -769,6 +772,7 @@ public class ZoneService
         var (lkiTypes, lkiSubtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
         // CR 406.3 — read before the zone change clears it.
         var leftFaceDownExile = card is Card { IsExiledFaceDown: true };
+        var leftFaceDown = FaceDownBeforeTheMove(card);
         // CR 122.6 — the counters it entered with, announced after the move.
         IReadOnlyList<(CounterType Type, int Amount)> entryCounters = [];
 
@@ -784,7 +788,7 @@ public class ZoneService
 
         if (finalToZone == ZoneType.Battlefield && card is Permanent permanent)
         {
-            permanent.MarkEnteredBattlefield();
+            // CR 613.7d — it was stamped as its zone changed (Card.Zone).
             // CR 614.1c — enters with the tapped status; not a tap (no event).
             if (intent.EntersTapped && !permanent.IsTapped)
             {
@@ -843,6 +847,7 @@ public class ZoneService
             LkiCardTypes = lkiTypes,
             LkiSubtypes = lkiSubtypes,
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
+            LeftFaceDown = leftFaceDown,
         });
 
         // CR 122.6 / 603.2 — the counters it entered with were put on it, so
@@ -853,6 +858,17 @@ public class ZoneService
         {
             _eventBus?.Publish(new CounterAddedEvent((Permanent)card, type, amount));
         }
+    }
+
+    // CR 708.5 / 406.3 — a face-down object about to move, and who may look at
+    // it: the players an exiling effect named, else its controller.
+    private static FaceDownDeparture? FaceDownBeforeTheMove(ICard card)
+    {
+        if (card is not Card { FaceDownId: { } id } faceDown) return null;
+        Player[] lookers = faceDown.IsExiledFaceDown
+            ? faceDown.FaceDownExileLookers.ToArray()
+            : (faceDown.Controller ?? faceDown.Owner) is { } controller ? [controller] : [];
+        return new FaceDownDeparture(id, lookers);
     }
 
     /// <summary>

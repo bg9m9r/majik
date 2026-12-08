@@ -1,5 +1,5 @@
 card	line	proved by	text
 Bloodbraid Elf	hash	d0e68205e35a7386	
 Bloodbraid Elf	0	-	{2}{R}{G} Creature — Elf Berserker 3/2
-Bloodbraid Elf	1	-	Haste
+Bloodbraid Elf	1	family:combat-keyword(haste)	Haste
 Bloodbraid Elf	2	-	Cascade

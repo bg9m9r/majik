@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -139,7 +140,7 @@ public static class AngerOfTheGodsFactory
                     // this specific damage event).
                     // ---------------------------------------------------------
                     var damaged = new HashSet<Permanent>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                         {

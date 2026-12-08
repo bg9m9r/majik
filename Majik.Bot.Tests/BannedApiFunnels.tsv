@@ -1,2 +1,4 @@
 # #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
 new PriorityLoop	Search/SandboxLivelockFixTests.cs	subject is PriorityLoop itself, built with a cast dispatcher that always fails
+GameFacade.OnEventHandlerError	FullGameGate/FullGameGateRunner.cs	the gate's one hook: an exception is attributed to the gate game of its flow, others go to the hook before (#5023)
+GameFacade.OnEventHandlerError	FullGameGate/FullGameGateRunnerTests.cs	its subject is the gate's hook; the class runs alone (#5023)

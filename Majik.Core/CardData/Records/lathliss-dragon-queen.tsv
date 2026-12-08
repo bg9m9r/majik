@@ -1,6 +1,6 @@
 card	line	proved by	text
 Lathliss, Dragon Queen	hash	0f51a4c176b686de	
 Lathliss, Dragon Queen	0	-	{4}{R}{R} Legendary Creature — Dragon 6/6
-Lathliss, Dragon Queen	1	-	Flying
+Lathliss, Dragon Queen	1	family:combat-keyword(flying)	Flying
 Lathliss, Dragon Queen	2	-	Whenever another nontoken Dragon you control enters, create a 5/5 red Dragon creature token with flying.
 Lathliss, Dragon Queen	3	-	{1}{R}: Dragons you control get +1/+0 until end of turn.

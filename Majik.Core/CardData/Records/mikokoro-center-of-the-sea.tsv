@@ -1,5 +1,5 @@
 card	line	proved by	text
 Mikokoro, Center of the Sea	hash	2bb6025ca2640c04	
 Mikokoro, Center of the Sea	0	-	(no mana cost) Legendary Land
-Mikokoro, Center of the Sea	1	-	{T}: Add {C}.
+Mikokoro, Center of the Sea	1	family:tap-for-mana(C)	{T}: Add {C}.
 Mikokoro, Center of the Sea	2	-	{2}, {T}: Each player draws a card.

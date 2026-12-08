@@ -1,4 +1,4 @@
 card	line	proved by	text
 Skyknight Legionnaire	hash	50e1b3b68b8b543b	
-Skyknight Legionnaire	0	-	{1}{R}{W} Creature — Human Knight 2/2
-Skyknight Legionnaire	1	-	Flying, haste
+Skyknight Legionnaire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{W} Creature — Human Knight 2/2
+Skyknight Legionnaire	1	family:combat-keyword(flying;haste)	Flying, haste

@@ -13,7 +13,6 @@ using Xunit;
 using Attacker = Majik.Core.Combat.Attacker;
 using CombatAbilities = Majik.Core.Combat.CombatAbilities;
 using Creature = Majik.Core.Cards.Creature;
-using MtgCombat = Majik.Core.Combat.Combat;
 using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
@@ -129,14 +128,14 @@ public class DiamondPickAxeTests
         var trigger = pick.Abilities.OfType<TriggeredAbility>().Single();
 
         // Equipped Bear is declared as an attacker → matches.
-        var combatEquipped = new MtgCombat(_alice, _bob);
-        combatEquipped.AddAttacker(new Attacker(bear, _bob));
+        var combatEquipped = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combatEquipped.AttackingPlayer, _bob, bear);
         trigger.IsTriggered(new AttackersDeclaredEvent(combatEquipped))
             .Should().BeTrue("the equipped creature attacked (CR 508.1)");
 
         // Only a different (unequipped) creature attacks → does not match.
-        var combatOther = new MtgCombat(_alice, _bob);
-        combatOther.AddAttacker(new Attacker(other, _bob));
+        var combatOther = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combatOther.AttackingPlayer, _bob, other);
         trigger.IsTriggered(new AttackersDeclaredEvent(combatOther))
             .Should().BeFalse("trigger fires only when the equipped creature attacks");
     }

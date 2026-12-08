@@ -139,10 +139,9 @@ public static class IchorclawMyrFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<BlockersDeclaredEvent>((e, _) =>
-                // CR 509.1h — "becomes blocked": this card is a declared
-                // attacker that has at least one declared blocker.
-                e.Combat.Attackers.Any(a =>
-                    ReferenceEquals(a.Creature, card) && a.Blockers.Count > 0)),
+                // CR 509.1h — "becomes blocked": this card is an attacking
+                // creature a blocker was declared for.
+                e.Combat.IsBlocked(card)),
             effects: new IEffect[] { pumpEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

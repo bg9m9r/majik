@@ -312,7 +312,7 @@ public sealed class TurnDriver
         // by dynamic-X "number of attacking creatures" effects (Raffine,
         // Scheming Seer's connive X). Mirrors how CreaturesDiedThisTurn is fed
         // off CardMovedEvent — event-driven, not polled.
-        TurnState.RecordAttackersDeclared(e.Combat.Attackers.Count);
+        TurnState.RecordAttackersDeclared(e.Combat.Attacks.Count);
     }
 
     private void OnSpellCast(Majik.Core.Domain.DomainEvents.SpellCastEvent e)
@@ -661,7 +661,7 @@ public sealed class TurnDriver
         SetPhase(StepStateType.EndOfCombat);
         if (_triggerManager.PendingCount > 0 && !GameIsOver()) await PriorityRound(activePlayer, ct);
         // CR 511.3 — as the step ends, every creature is removed from combat.
-        activePlayer.Game?.EndCombat();
+        if (activePlayer.Game is { } game) Majik.Core.Combat.CombatFlow.EndCombat(game, _eventBus);
     }
 
     /// <summary>

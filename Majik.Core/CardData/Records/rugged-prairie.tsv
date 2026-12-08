@@ -1,5 +1,5 @@
 card	line	proved by	text
 Rugged Prairie	hash	9165ad56b6d35975	
-Rugged Prairie	0	-	(no mana cost) Land
-Rugged Prairie	1	-	{T}: Add {C}.
-Rugged Prairie	2	-	{R/W}, {T}: Add {R}{R}, {R}{W}, or {W}{W}.
+Rugged Prairie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Rugged Prairie	1	family:tap-for-mana(C)	{T}: Add {C}.
+Rugged Prairie	2	family:filter-mana(R/W)	{R/W}, {T}: Add {R}{R}, {R}{W}, or {W}{W}.

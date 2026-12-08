@@ -26,11 +26,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="RazorgrassAmbushFactory"/> / <see cref="SettleTheWreckageFactory"/>
 ///   inject combat state:
 ///     <list type="bullet">
-///       <item>Production callers wire a delegate reading
-///         <see cref="CombatManager.CurrentCombat"/>'s
-///         <see cref="Combat.Attackers"/> (CR 506.2 — attacking creatures
-///         are those declared as attackers this combat that haven't been
-///         removed from combat).</item>
+///       <item>Production callers wire a delegate reading the game's
+///         combat (<see cref="CombatStatus.AttackingCreatures"/>; CR 506.2 —
+///         attacking creatures are those declared as attackers this combat
+///         that haven't been removed from combat).</item>
 ///       <item>Test callers inject the list directly — no global registry
 ///         to mock.</item>
 ///       <item>A null lookup (or one returning null / empty) means no legal
@@ -82,9 +81,8 @@ public static class CondemnFactory
     /// to the live engine object. Pass <c>o =&gt; o</c> for tests that hand
     /// creatures directly.</param>
     /// <param name="attackerLookup">Returns the attacking creatures currently
-    /// in combat. Production callers wire this from
-    /// <see cref="CombatManager.CurrentCombat"/>'s <see cref="Combat.Attackers"/>;
-    /// test callers inject a list directly. Null (or a delegate returning
+    /// in combat. Production callers wire this from the game's combat
+    /// (<see cref="CombatStatus"/>); test callers inject a list directly. Null (or a delegate returning
     /// null / empty) is legal — the shape-only path with no live combat
     /// reports no candidates.</param>
     public static SpellDefinition BuildDefinition(

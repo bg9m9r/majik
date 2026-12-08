@@ -1,6 +1,6 @@
 card	line	proved by	text
 Foot Headquarters	hash	a4c3ef89c839fce9	
-Foot Headquarters	0	-	(no mana cost) Land
-Foot Headquarters	1	-	This land enters tapped.
-Foot Headquarters	2	-	When this land enters, you gain 1 life.
-Foot Headquarters	3	-	{T}: Add {W} or {B}.
+Foot Headquarters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Foot Headquarters	1	family:enters-tapped(this)	This land enters tapped.
+Foot Headquarters	2	family:land-enters-gain-life(1)	When this land enters, you gain 1 life.
+Foot Headquarters	3	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.

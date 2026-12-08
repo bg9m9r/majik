@@ -1,4 +1,4 @@
 card	line	proved by	text
 Sacred Foundry	hash	e3e13781ae06d8f9	
 Sacred Foundry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
-Sacred Foundry	1	DeckLandLinesInAGameTests.AShockLand_PaidTwoLife_EntersUntapped_AndTapsForEitherType, DeckLandLinesInAGameTests.SacredFoundry_NotPaid_EntersTapped_AndAliceKeepsHerLife, ReplacementsInAGameTests.SacredFoundry_NotPaying_EntersTapped, ReplacementsInAGameTests.SacredFoundry_PayingTwoLife_EntersUntapped	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Sacred Foundry	1	DeckLandLinesInAGameTests.AShockLand_PaidTwoLife_EntersUntapped_AndTapsForEitherType, DeckLandLinesInAGameTests.SacredFoundry_NotPaid_EntersTapped_AndAliceKeepsHerLife, ReplacementsInAGameTests.SacredFoundry_NotPaying_EntersTapped, ReplacementsInAGameTests.SacredFoundry_PayingTwoLife_EntersUntapped, family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.

@@ -97,8 +97,7 @@ public class LogicalClockDeterminismTests
         second.Timestamp.Should().BeAfter(first.Timestamp);
         third.Timestamp.Should().BeAfter(second.Timestamp);
 
-        var ordered = ApnapOrdering.Order(
-            new ITriggeredAbility[] { third, first, second }, alice);
+        var ordered = InStackOrder(new ITriggeredAbility[] { third, first, second }, game.Players, alice);
         ordered.Should().Equal(first, second, third);
     }
 
@@ -118,8 +117,7 @@ public class LogicalClockDeterminismTests
             var b1 = MakeTrigger(bob);
             var a2 = MakeTrigger(alice);
             var b2 = MakeTrigger(bob);
-            var ordered = ApnapOrdering.Order(
-                new ITriggeredAbility[] { b2, a2, b1, a1 }, alice);
+            var ordered = InStackOrder(new ITriggeredAbility[] { b2, a2, b1, a1 }, game.Players, alice);
             return ordered.Select(t => ReferenceEquals(t.Controller, alice) ? "A" : "B")
                           .ToList();
         }
@@ -278,8 +276,7 @@ public class LogicalClockDeterminismTests
         var t2 = MakeTrigger(alice);
         var t3 = MakeTrigger(bob);
         var t4 = MakeTrigger(alice);
-        var apnap = ApnapOrdering.Order(
-            new ITriggeredAbility[] { t1, t2, t3, t4 }, activePlayer: alice);
+        var apnap = InStackOrder(new ITriggeredAbility[] { t1, t2, t3, t4 }, game.Players, alice);
         var triggerControllerOrder = apnap
             .Select(t => ReferenceEquals(t.Controller, alice) ? "A" : "B")
             .ToList();
@@ -320,6 +317,11 @@ public class LogicalClockDeterminismTests
         string LegendSurvivor);
 
     // ── helpers ────────────────────────────────────────────────────────
+
+    /// <summary>CR 603.3b — the order the abilities go on the stack, flat.</summary>
+    private static List<ITriggeredAbility> InStackOrder(
+        IEnumerable<ITriggeredAbility> pending, IReadOnlyList<Player> players, Player active) =>
+        ApnapOrdering.Triggers(pending, players, active).SelectMany(static g => g.InTimestampOrder()).ToList();
 
     private static TriggeredAbility MakeTrigger(Player controller)
     {

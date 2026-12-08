@@ -98,6 +98,20 @@ public sealed partial class Game
     public ILogicalClock Clock { get; private set; }
 
     /// <summary>
+    /// CR 613.7 — the game's one timestamp authority: every stamp an object,
+    /// a counter or a continuous effect of this game has is made by it, on
+    /// <see cref="Clock"/>.
+    /// </summary>
+    public TimestampAuthority Timestamps => _timestamps ??= new TimestampAuthority(() => Clock, PlayersInApnapOrder);
+
+    /// <summary>CR 101.4 — the players from the active player on, in turn
+    /// order; in seat order before the first turn.</summary>
+    private IReadOnlyList<Player> PlayersInApnapOrder() =>
+        Services.Effects.ActivePlayer is { } active ? ApnapOrdering.Players(Players, active) : Players;
+
+    private TimestampAuthority? _timestamps;
+
+    /// <summary>
     /// Make this game the current async flow's game until disposed: the static
     /// registries resolve this game's stores
     /// (<see cref="GameServices.Registries"/>), its <see cref="Clock"/> is the
@@ -213,6 +227,8 @@ public sealed partial class Game
         }
         GamePlayersRegistry.Set(turnOrder);
         TriggerManagerRegistry.Set(triggers);
+        // CR 603.3b — triggers go on the stack player by player in turn order.
+        triggers.TurnOrder = turnOrder;
         if (eventBus is not null) EventBusRegistry.SetDefault(eventBus);
         if (effects is not null) ContinuousEffectsServiceProvider.SetDefault(effects);
         // No ZoneServiceRegistry default: a player of no seat finds no zone service.
@@ -235,7 +251,20 @@ public sealed partial class Game
             throw new InvalidOperationException(
                 "This game has a starting position stamped by its own clock (CR 613.7d): "
                 + "give the clock when the game is built (GameSetup.Clock), not when it is started.");
-        return Clock = supplied;
+        Clock = supplied;
+        // CR 613.7d: the cards were stamped by the clock the game was built
+        // with. The run's clock stamps them again in the same order, so no
+        // stamp of the old clock is left to compare with one of the new.
+        foreach (var player in Players)
+        {
+            foreach (var zone in ZoneTypes)
+            {
+                foreach (var card in player.Zones.GetZone(zone).CardsView)
+                    if (card is Card set) set.StampAsSetUp(Timestamps);
+            }
+        }
+
+        return Clock;
     }
 
     /// <summary>The id source the game is started with. Before that (the deck

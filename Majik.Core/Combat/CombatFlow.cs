@@ -194,6 +194,10 @@ public sealed class CombatFlow
                 decl.Attacker, decl.DefendingPlayerOrPlaneswalker));
         }
 
+        // CR 508.1m, 508.3 — the declaration as a whole, once: "whenever you
+        // attack" and "whenever you attack with ..." trigger on it.
+        _bus.Publish(new Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent(combat));
+
         // CR 508.4 — the declare-attackers step grants priority AFTER attackers
         // are declared and their "whenever ~ attacks" triggers (CR 508.1f) have
         // fired. Run a full priority round here so those pending triggers are put
@@ -215,7 +219,7 @@ public sealed class CombatFlow
         // attacker is gone.
         if (combat.AttackingCreatures().Count == 0)
         {
-            game.EndCombat();
+            EndCombat(game, _bus);
             return;
         }
 
@@ -290,6 +294,10 @@ public sealed class CombatFlow
                 b.Blocker, b.Attacker));
         }
 
+        // CR 509.1h, 509.3c — the declaration as a whole, once, also when no
+        // creature blocks: "whenever ~ becomes blocked" triggers on it.
+        _bus.Publish(new Majik.Core.Domain.DomainEvents.BlockersDeclaredEvent(combat));
+
         // CR 509.4 — the declare-blockers step grants priority AFTER blockers
         // are declared and their "whenever ~ blocks / becomes blocked" triggers
         // (CR 509.1h) have fired. Same priority round as above: pending triggers
@@ -332,7 +340,19 @@ public sealed class CombatFlow
         // one that was attacking or blocking is no longer reported as such in
         // the post-combat main phase (or a later combat). A turn with its own
         // end of combat step does it as that step ends.
-        if (!TurnEndsCombat) game.EndCombat();
+        if (!TurnEndsCombat) EndCombat(game, _bus);
+    }
+
+    /// <summary>
+    /// CR 511.3 — the game's combat ends: <see cref="Majik.Core.Domain.DomainEvents.CombatEndedEvent"/>
+    /// while it is still as it was, then every creature is removed from
+    /// combat. Nothing happens in a game that is in no combat.
+    /// </summary>
+    internal static void EndCombat(Majik.Core.Game.Game game, IEventBus? events)
+    {
+        if (game.Combat is not { } combat) return;
+        events?.Publish(new Majik.Core.Domain.DomainEvents.CombatEndedEvent(combat));
+        game.EndCombat();
     }
 
     /// <summary>

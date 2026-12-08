@@ -1,5 +1,5 @@
 card	line	proved by	text
 Curious Cadaver	hash	21e0a0841553aea7	
 Curious Cadaver	0	-	{2}{U}{B} Creature — Zombie Detective 3/1
-Curious Cadaver	1	-	Flying
+Curious Cadaver	1	family:combat-keyword(flying)	Flying
 Curious Cadaver	2	-	When you sacrifice a Clue, return this card from your graveyard to your hand.
