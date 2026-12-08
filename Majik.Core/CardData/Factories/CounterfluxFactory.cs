@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -200,19 +201,10 @@ public static class CounterfluxFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt: walk the stack, yield spells the spell's
-                    // controller does NOT control (CR 109.5).
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<ISpell>()
-                        .Where(s => !IsControlledBy(s, controller))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target spell you don't control"),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

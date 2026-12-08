@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -141,12 +142,7 @@ public static class BantCharmFactory
                     .ToList()),
 
             // Mode 2 — counter target instant spell.
-            new TargetRequest(
-                Description: "target instant spell",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Counter),
+            TargetRequest.For(TargetSpec.Target("target instant spell", min: 0, max: 1), BotIntent.Counter),
         };
 
         return new SpellDefinition(

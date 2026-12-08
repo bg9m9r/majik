@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -71,22 +72,10 @@ public static class VanishingVerseFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target monocolored permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every monocolored
-                    // permanent on any battlefield. Monocolored = exactly
-                    // 1 colour (CR 105). Colorless (0 colours) and
-                    // multicolor (≥2 colours) are NOT legal targets.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(c => CardColors.GetColors(c).Count == 1)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target monocolored permanent"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

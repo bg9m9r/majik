@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -120,11 +121,7 @@ public static class GhirapurAetherGridFactory
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         grid.AddAbility(damageAbility);

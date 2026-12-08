@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -241,17 +242,10 @@ public static class YawgmothFactory
                 // enumerates every creature on the battlefield (either player's)
                 // so the prompt ships the legal pool the portal renders, and
                 // declining (zero picks) is honoured.
-                new TargetRequest(
-                    Description: "up to one target creature",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures() // CR 205.1b / 613.1d (#4348)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target creature", min: 0, max: 1),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(ability);

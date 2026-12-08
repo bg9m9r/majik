@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -169,7 +170,7 @@ public class EmrakulTheWorldAnewFactoryTests : IDisposable
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: new Majik.Core.Stack.Stack());
 
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         // CR 109.5 — "target player": any player (no opponent restriction).
         candidates.Should().Contain(_bob);

@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -197,17 +198,8 @@ public static class PowerConduitFactory
             effects: new IEffect[] { activatedEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "permanent you control (source — remove a counter)",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
-                new TargetRequest(
-                    Description: "another permanent you control (destination)",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("permanent you control (source — remove a counter)")),
+                TargetRequest.For(TargetSpec.Target("another permanent you control (destination)"), BotIntent.Buff),
             });
 
         card.AddAbility(activated);

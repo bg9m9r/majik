@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -87,7 +88,7 @@ public static class SpectralInterferenceFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target artifact or creature spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target artifact or creature spell")),
             },
             EffectFactory: p =>
             {

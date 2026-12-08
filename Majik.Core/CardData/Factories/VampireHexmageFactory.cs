@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -172,17 +173,7 @@ public static class VampireHexmageFactory
             effects: new IEffect[] { removeEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Permanent(), BotIntent.Removal, bringsItsPool: true),
             });
 
         card.AddAbility(removeAbility);

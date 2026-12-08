@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -169,11 +170,8 @@ public static class DaringWaveriderFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery card with mana value 4 or less in your graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: System.Array.Empty<object>()),
+                TargetRequest.For(
+                    TargetSpec.Target("target instant or sorcery card with mana value 4 or less in your graveyard", min: 0, max: 1)),
             });
 
         card.AddAbility(etb);

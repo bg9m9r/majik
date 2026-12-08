@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -106,19 +107,10 @@ public static class FlashfreezeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target red or green spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt: walk the stack, yield spells whose colours
-                    // include Red or Green (CR 105.1).
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<ISpell>()
-                        .Where(IsRedOrGreen)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target red or green spell"),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

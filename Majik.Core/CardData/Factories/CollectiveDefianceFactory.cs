@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -112,11 +113,20 @@ public static class CollectiveDefianceFactory
         var targetRequests = new[]
         {
             // Mode 0 — target player (wheel).
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Draw, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target player", min: 0, max: 1),
+                BotIntent.Draw,
+                printedMinTargets: 1),
             // Mode 1 — target creature (4 damage).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Burn, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target creature", min: 0, max: 1),
+                BotIntent.Burn,
+                printedMinTargets: 1),
             // Mode 2 — target opponent or planeswalker (3 damage).
-            new TargetRequest("target opponent or planeswalker", 0, 1, Array.Empty<object>(), BotIntent.Burn, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent or planeswalker", min: 0, max: 1),
+                BotIntent.Burn,
+                printedMinTargets: 1),
         };
 
         return new SpellDefinition(

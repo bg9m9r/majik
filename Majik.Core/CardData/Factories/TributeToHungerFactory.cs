@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -73,11 +74,7 @@ public static class TributeToHungerFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target opponent",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {

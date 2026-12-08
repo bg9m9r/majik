@@ -7,6 +7,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -149,18 +150,10 @@ public static class FlickerwispFactory
             {
                 // "another target permanent" — all permanents on the
                 // battlefield except Flickerwisp itself (CR 115.5b).
-                new TargetRequest(
-                    Description: "another target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(p => !ReferenceEquals(p, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("another target permanent"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

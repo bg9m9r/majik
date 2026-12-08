@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -143,18 +144,10 @@ public static class UnburialRitesFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card from your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    // "your graveyard" — only the caster's graveyard is a
-                    // legal source (CR 608.2b enforced again at resolution).
-                    CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card from your graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen => new IEffect[]
             {

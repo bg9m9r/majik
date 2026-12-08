@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -102,13 +103,10 @@ public static class WailOfWarFactory
         {
             // Mode 0 — target opponent (CR 109.5). PrintedMinTargets=1 so a
             // chosen mode-0 cast with no legal opponent rewinds (CR 601.2c).
-            new TargetRequest(
-                Description: "target opponent",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Wrath,
-                PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent", min: 0, max: 1),
+                BotIntent.Wrath,
+                printedMinTargets: 1),
 
             // Mode 1 — up to two creature cards in your graveyard (CR 601.2c).
             new TargetRequest(

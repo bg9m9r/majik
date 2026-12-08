@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -70,7 +71,7 @@ public static class InspirationFactory
             TargetRequests: new[]
             {
                 // CR 601.2c — one player target, required.
-                new TargetRequest("target player", 1, 1, Array.Empty<object>(), BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Draw),
             },
             EffectFactory: p =>
             {

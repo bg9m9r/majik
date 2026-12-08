@@ -144,12 +144,7 @@ public static class LightningRiftFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.AnyTarget(), BotIntent.Burn),
             });
 
         card.AddAbility(trigger);

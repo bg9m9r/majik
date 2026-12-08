@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -156,11 +157,7 @@ public static class VexingShusherFactory
             effects: new IEffect[] { grantEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Spell()),
             },
             rebindSafe: true);
 

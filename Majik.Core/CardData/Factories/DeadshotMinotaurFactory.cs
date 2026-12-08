@@ -9,6 +9,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Players;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -136,21 +137,10 @@ public static class DeadshotMinotaurFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with flying",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gather every creature with Flying on any
-                    // battlefield (CR 702.9). Removal intent pushes the
-                    // opponent's biggest flier up the bot's ranker.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => CombatAbilities.HasFlying(c))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature with flying"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

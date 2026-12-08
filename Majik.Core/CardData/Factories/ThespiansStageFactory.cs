@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -154,13 +155,7 @@ public static class ThespiansStageFactory
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // #4908 — "target land" is any land, an opponent's too (CR 115.1).
-                    Intent: BotIntent.None),
+                TargetRequest.For(TargetSpec.Land()),
             });
 
         land.AddAbility(copyAbility);

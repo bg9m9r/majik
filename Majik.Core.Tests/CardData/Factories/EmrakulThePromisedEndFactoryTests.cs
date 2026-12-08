@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -232,7 +233,7 @@ public class EmrakulThePromisedEndFactoryTests
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: new Majik.Core.Stack.Stack());
 
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         // CR 720.1 — "target opponent": Bob is a legal target; Alice (the
         // controller) is not.

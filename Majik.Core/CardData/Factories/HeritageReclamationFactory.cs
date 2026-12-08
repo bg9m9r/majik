@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -124,11 +125,11 @@ public static class HeritageReclamationFactory
         var targetRequests = new[]
         {
             // Mode 0 — destroy target artifact.
-            new TargetRequest("target artifact", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target artifact", min: 0, max: 1), BotIntent.Removal),
             // Mode 1 — destroy target enchantment.
-            new TargetRequest("target enchantment", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target enchantment", min: 0, max: 1), BotIntent.Removal),
             // Mode 2 — exile up to one target card from a graveyard (then draw).
-            new TargetRequest("target card in a graveyard", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target card in a graveyard", min: 0, max: 1), BotIntent.Removal),
         };
 
         return new SpellDefinition(

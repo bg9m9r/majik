@@ -64,6 +64,26 @@ public class ReflexiveTradePolicyTests
 
     private static Planeswalker Grist(BotTestScenario s) => (Planeswalker)Put(s.Self, GristFactory.Create(s.Self));
 
+    /// <summary>CR 702.11b / 603.3d — the policy counts only what the trigger
+    /// could target (#4602): a hexproof creature of the opponent's is not it.</summary>
+    [Theory]
+    [MemberData(nameof(Agents))]
+    public async Task OnlyAHexproofCreatureOfTheOpponents_TheBotDeclines(string which)
+    {
+        var s = new BotTestScenario();
+        var grist = Grist(s);
+        var wolf = AddCreature(s.Self, "Young Wolf", "{G}", 1, 1);
+        var hexproof = new Creature("Hexproof Giant", "{4}{G}{G}", 6, 6);
+        hexproof.AddAbility(new KeywordAbility("Hexproof", hexproof, s.Opponent));
+        Put(s.Opponent, hexproof);
+
+        await ResolveMinusTwo(s, grist, AgentFor(which, s.Self));
+
+        s.Self.Zones.Battlefield.GetCards().Should().Contain(wolf,
+            "the sacrifice would buy nothing: the trigger cannot target the opponent's creature");
+        s.Opponent.Zones.Battlefield.GetCards().Should().Contain(hexproof);
+    }
+
     [Theory]
     [MemberData(nameof(Agents))]
     public async Task NothingOfTheOpponentsToDestroy_TheBotDeclines_AndKeepsItsCreatures(string which)

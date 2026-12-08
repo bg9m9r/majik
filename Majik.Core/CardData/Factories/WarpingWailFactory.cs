@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -110,11 +111,13 @@ public static class WarpingWailFactory
         var targetRequests = new[]
         {
             // Mode 0 — exile target creature with power or toughness 1 or less.
-            new TargetRequest("target creature with power or toughness 1 or less", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(
+                TargetSpec.Target("target creature with power or toughness 1 or less", min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 1 — counter target sorcery spell.
-            new TargetRequest("target sorcery spell", 0, 1, Array.Empty<object>(), BotIntent.Counter),
+            TargetRequest.For(TargetSpec.Target("target sorcery spell", min: 0, max: 1), BotIntent.Counter),
             // Mode 2 — create a Scion token (no target).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Token),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Token),
         };
 
         return new SpellDefinition(

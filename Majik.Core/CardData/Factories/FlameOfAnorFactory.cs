@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -147,7 +148,7 @@ public static class FlameOfAnorFactory
         var targetRequests = new[]
         {
             // Mode 0 — target player draws two cards.
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Draw),
             // Mode 1 — destroy target artifact.
             new TargetRequest(
                 "target artifact", 0, 1, Array.Empty<object>(), BotIntent.Removal,

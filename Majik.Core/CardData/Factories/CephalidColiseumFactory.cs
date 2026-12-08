@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -127,13 +128,7 @@ public static class CephalidColiseumFactory
             effects: new IEffect[] { lootEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Draw,
-                    CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList()),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Draw, bringsItsPool: true),
             },
             // CR 702.84 — Threshold: seven or more cards in YOUR graveyard.
             canActivateCheck: () =>

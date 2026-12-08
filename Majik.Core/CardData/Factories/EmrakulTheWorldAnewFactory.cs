@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -187,17 +188,7 @@ public static class EmrakulTheWorldAnewFactory
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR 109.5 — "target player": any player in the game
-                    // (including Emrakul's controller — there is no "opponent"
-                    // restriction in the printed text).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Player(), bringsItsPool: true),
             },
             // On-cast trigger — active while the spell is on the stack
             // (mirrors Emrakul, the Promised End / Bloodbraid Elf's cascade).

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -69,20 +70,7 @@ public static class TakeVengeanceFactory
             HasVariableX:  false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description:      "target tapped creature",
-                    MinTargets:       1,
-                    MaxTargets:       1,
-                    LegalCandidates:  Array.Empty<object>(),
-                    Intent:           BotIntent.Removal,
-                    // CR 115.5 — a target must be legal when chosen.
-                    // Gather every tapped creature on any battlefield.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => c.IsTapped)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target tapped creature"), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {

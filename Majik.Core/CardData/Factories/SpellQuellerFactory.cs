@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -187,22 +188,10 @@ public static class SpellQuellerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell with mana value 4 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt MVP: enumerate stack spells whose mana
-                    // value is ≤ 4 (CR 601.2c — choose-time legality).
-                    // Counter intent in the bot's ranker picks the most-
-                    // expensive eligible spell (ISpell.Card mana value).
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<Majik.Core.Spells.ISpell>()
-                        .Where(s => Majik.Core.ValueObjects.ManaCost
-                            .Parse(s.Card?.ManaCost ?? "").TotalValue <= 4)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target spell with mana value 4 or less"),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);

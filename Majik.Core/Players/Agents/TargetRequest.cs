@@ -151,7 +151,7 @@ public sealed record TargetRequest(
     /// offered, the dry run and the CR 608.2b recheck.
     /// <para>A request built from the legacy fields gets the filter that
     /// reproduces the pool it has always offered: its own pool united with its
-    /// gatherer's (<see cref="Majik.Core.Targeting.Selector.Custom(Func{GameContext, IReadOnlyList{object}})"/>,
+    /// gatherer's (<see cref="Majik.Core.Targeting.Selector.LegacyGatherer"/>,
     /// counted), its own pool alone, or with neither, the engine's reading of
     /// its phrase (<see cref="Majik.Core.Targeting.Selector.Described"/>).</para>
     /// </summary>
@@ -168,28 +168,52 @@ public sealed record TargetRequest(
 
     private Majik.Core.Targeting.Selector LegacyFilter() =>
         CandidateGatherer is { } gather
-            ? Majik.Core.Targeting.Selector.Custom(gather, LegalCandidates)
+            ? Majik.Core.Targeting.Selector.LegacyGatherer(gather, LegalCandidates)
             : LegalCandidates.Count > 0
                 ? Majik.Core.Targeting.Selector.Objects(LegalCandidates)
                 : Majik.Core.Targeting.Selector.Described(Description);
 
     /// <summary>True when this request's candidates come from its phrase alone:
     /// a phrase filter (<see cref="Majik.Core.Targeting.Selector.Described"/>),
-    /// or no filter, pool or gatherer of its own.</summary>
+    /// or no filter, pool or gatherer of its own. Never for a request that
+    /// <see cref="BringsItsPool"/>.</summary>
     internal bool ReadsItsPhrase =>
-        Filter is Majik.Core.Targeting.DescribedSelector
-        || (Filter is null && CandidateGatherer is null && RebindableGatherer is null && LegalCandidates.Count == 0);
+        !BringsItsPool
+        && (Filter is Majik.Core.Targeting.DescribedSelector
+            || (Filter is null && CandidateGatherer is null && RebindableGatherer is null && LegalCandidates.Count == 0));
+
+    /// <summary>
+    /// #4602 (structural step 7.5) — transitional. Set on a request whose card
+    /// wrote its own candidate pool before its targets became a
+    /// <see cref="Majik.Core.Targeting.TargetSpec"/> read from its phrase. Its
+    /// candidates are the phrase's (CR 115.1, 601.2c); what it keeps is the
+    /// standing a request with its own pool has in the pipeline, which a
+    /// request that reads its phrase does not:
+    /// <list type="bullet">
+    ///   <item>a bot ranks the offered candidates rather than applying its
+    ///   label defaults (<see cref="CandidatesSynthesized"/> stays false, #3667);</item>
+    ///   <item>the dry run of a mode counts its candidates for an agent that
+    ///   does not ask for synthesized pools (CR 700.2);</item>
+    ///   <item>a spell template's printed-target check does not read its phrase.</item>
+    /// </list>
+    /// The two standings become one when every request reads a spec and the
+    /// agents are given every pool; until then the uses are counted and only
+    /// fall (<c>TargetSpecInFactoriesGuardTests</c>). Not for new cards.
+    /// </summary>
+    public bool BringsItsPool { get; init; }
 
     /// <summary>
     /// #4601 — the request for <paramref name="spec"/>: its phrase labels the
     /// prompt, its count and rules are the request's, and its filter is the one
-    /// every target question reads.
+    /// every target question reads. <paramref name="bringsItsPool"/> is
+    /// <see cref="BringsItsPool"/> (a converted request only).
     /// </summary>
     public static TargetRequest For(
         Majik.Core.Targeting.TargetSpec spec,
         BotIntent intent = BotIntent.None,
         int? printedMinTargets = null,
-        int? modeIndex = null)
+        int? modeIndex = null,
+        bool bringsItsPool = false)
     {
         ArgumentNullException.ThrowIfNull(spec);
         return new TargetRequest(
@@ -204,6 +228,7 @@ public sealed record TargetRequest(
             ControlledByRequest: spec.Rules.ControlledByRequest)
         {
             Filter = spec.Filter,
+            BringsItsPool = bringsItsPool,
         };
     }
 

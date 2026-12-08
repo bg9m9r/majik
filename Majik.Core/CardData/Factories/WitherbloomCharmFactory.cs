@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -142,21 +143,12 @@ public static class WitherbloomCharmFactory
         // no effect. The slots follow ModalTargetLayout: Targets[ModeDestroy].
         var targetRequests = new[]
         {
-            new TargetRequest(
-                "target nonland permanent with mana value 2 or less",
-                0, 1,
-                Array.Empty<object>(),
+            TargetRequest.For(
+                TargetSpec.Target("target nonland permanent with mana value 2 or less", min: 0, max: 1),
                 BotIntent.Removal,
-                // CR 115.1 — any nonland permanent on any battlefield with
-                // mana value 2 or less (CR 202.3).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(pl => pl.Zones.Battlefield.GetCards())
-                    .OfType<Permanent>()
-                    .Where(IsDestroyable)
-                    .Cast<object>()
-                    .ToList(),
-                PrintedMinTargets: 1,
-                ModeIndex: ModeDestroy),
+                printedMinTargets: 1,
+                modeIndex: ModeDestroy,
+                bringsItsPool: true),
         };
 
         return new SpellDefinition(

@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -209,12 +210,7 @@ public static class ChannelLandCycleFactory
     {
         var requests = new[]
         {
-            new TargetRequest(
-                Description: "target nonland permanent",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce),
+            TargetRequest.For(TargetSpec.NonlandPermanent(), BotIntent.Bounce),
         };
 
         var effect = new Effect(
@@ -243,16 +239,10 @@ public static class ChannelLandCycleFactory
     {
         var requests = new[]
         {
-            new TargetRequest(
-                Description: "target attacking or blocking creature",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                // CR 508 / 509 — offer only creatures the game's combat
-                // reports as attacking or blocking right now.
-                CandidateGatherer: static ctx => Majik.Core.Combat.CombatStatus
-                    .AttackingOrBlocking(ctx.Self).Cast<object>().ToList()),
+            TargetRequest.For(
+                TargetSpec.Target("target attacking or blocking creature"),
+                BotIntent.Removal,
+                bringsItsPool: true),
         };
 
         var effect = new Effect(

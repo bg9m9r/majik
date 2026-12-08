@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -108,7 +109,7 @@ public class SplashLasherFactoryTests
             turnNumber: 1,
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
-        var candidates = request.CandidateGatherer!(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(theirs, "any creature is a legal target.");
         candidates.Should().Contain(mine,

@@ -3305,7 +3305,7 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/RestorationAn
 new Player	CardData/Factories/RestorationAngelFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ReveillarkFactoryTests.cs	4
 new Player	CardData/Factories/ReveillarkFactoryTests.cs	4
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/RevolutionistFactoryTests.cs	6
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/RevolutionistFactoryTests.cs	3
 new Player	CardData/Factories/RevolutionistFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/RiftwingCloudskateFactoryTests.cs	5
 new Player	CardData/Factories/RiftwingCloudskateFactoryTests.cs	2

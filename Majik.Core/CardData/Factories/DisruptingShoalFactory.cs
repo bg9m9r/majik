@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -128,11 +129,7 @@ public static class DisruptingShoalFactory
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: true,
-            TargetRequests: new[] { new TargetRequest(
-                // #4369 review — printed "Counter target spell if its mana
-                // value is X": any spell is a legal target (CR 115.1); the
-                // mana value is a condition checked as it resolves.
-                "target spell", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Spell()) },
             EffectFactory: chosen =>
             {
                 var x = chosen.X ?? 0;

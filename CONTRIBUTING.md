@@ -69,6 +69,7 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
 | `*/BannedApiBaseline.tsv` | `python scripts/banned-api-baseline.py --update` |
 | `Majik.Core.Tests/Zones/zone-funnel-sites.tsv` | `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1`, filter `ZoneFunnelScanTests` |
 | `Majik.Core.Tests/Effects/damage-funnel-sites.tsv` | `MAJIK_UPDATE_DAMAGE_FUNNEL_SITES=1`, filter `DamageFunnelScanTests` |
+| `Majik.Core.Tests/Targeting/target-pool-sites.tsv` | `MAJIK_UPDATE_TARGET_POOL_SITES=1`, filter `TargetSpecInFactoriesGuardTests` |
 | `Majik.Core.Tests/CardData/CostModifierInventory.tsv` | `MAJIK_UPDATE_COST_INVENTORY=1`, filter `CostModifierInventoryTests` |
 | `Majik.Core/CardData/uncalled-overload-losses.tsv`, `Majik.Core.Tests/CardData/uncalled-overload-factories.txt` | `MAJIK_UPDATE_UNCALLED_OVERLOADS=1`, filter `UncalledOverloadGuardTests`; then rebuild (`Majik.Core` embeds `uncalled-overload-losses.tsv`: its cards are refused) |
 | `Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv` | `MAJIK_UPDATE_SWEEP_REFUSALS=1`, filter `TemplateRefusalGuardTests` |

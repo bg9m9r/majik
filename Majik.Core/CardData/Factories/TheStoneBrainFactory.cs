@@ -7,6 +7,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -120,7 +121,7 @@ public static class TheStoneBrainFactory
                 AdditionalCost.Tap(brain),
             },
             effects: new IEffect[] { effect },
-            targetRequests: new[] { new TargetRequest("target opponent", 1, 1, Array.Empty<object>(), BotIntent.HandHate) },
+            targetRequests: new[] { TargetRequest.For(TargetSpec.Opponent(), BotIntent.HandHate) },
             sorcerySpeed: true);
         brain.AddAbility(ability);
 

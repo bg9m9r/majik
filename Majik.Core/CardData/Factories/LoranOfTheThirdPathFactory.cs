@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -175,16 +176,7 @@ public static class LoranOfTheThirdPathFactory
             effects: new IEffect[] { drawEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Draw,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, ctx.Self))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Draw, bringsItsPool: true),
             });
 
         card.AddAbility(draw);
