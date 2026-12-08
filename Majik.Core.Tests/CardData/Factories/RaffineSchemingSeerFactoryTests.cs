@@ -11,6 +11,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -31,15 +32,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "WUB")]
 public class RaffineSchemingSeerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature MakeAttacker(Player owner, string name)
     {
         var c = new Creature(name, "{1}{W}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         return c;
     }
 
@@ -74,12 +76,12 @@ public class RaffineSchemingSeerFactoryTests
     public void AttackTrigger_FiresWhenYouAttack()
     {
         var card = (Creature)NamedCardFactory.Create("Raffine, Scheming Seer", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
         var trigger = GetAttackTrigger(card);
 
         var atk = MakeAttacker(_alice, "Soldier");
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(atk, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, atk);
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeTrue();
     }
@@ -88,12 +90,12 @@ public class RaffineSchemingSeerFactoryTests
     public void AttackTrigger_DoesNotFireOnOpponentAttack()
     {
         var card = (Creature)NamedCardFactory.Create("Raffine, Scheming Seer", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
         var trigger = GetAttackTrigger(card);
 
         var bobAtk = MakeAttacker(_bob, "Goblin");
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(bobAtk, _alice));
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, bobAtk);
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse();
     }
@@ -102,15 +104,15 @@ public class RaffineSchemingSeerFactoryTests
     public void ConnivesX_EqualToAttackersDeclaredThisTurn_ReadFromLiveTurnState()
     {
         var card = (Creature)NamedCardFactory.Create("Raffine, Scheming Seer", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
         var trigger = GetAttackTrigger(card);
 
         // Two attackers declared this turn.
         var a1 = MakeAttacker(_alice, "Soldier A");
         var a2 = MakeAttacker(_alice, "Soldier B");
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(a1, _bob));
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(a2, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, a1);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, a2);
 
         // Fire the trigger condition so it captures the combat (the default
         // target picks the first controller-controlled attacker).
@@ -155,13 +157,13 @@ public class RaffineSchemingSeerFactoryTests
         // second trigger must connive X = the second combat's attacker count,
         // NOT the cumulative sum of both combats (which would over-count).
         var card = (Creature)NamedCardFactory.Create("Raffine, Scheming Seer", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
         var trigger = GetAttackTrigger(card);
 
         // Second combat declares a single attacker.
         var a1 = MakeAttacker(_alice, "Soldier A");
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(a1, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, a1);
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeTrue();
 
         // Library: 3 nonlands — enough to over-draw if X mistakenly read the

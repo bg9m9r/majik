@@ -9,6 +9,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -34,8 +35,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class GlorybringerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -------------------------------------------------------------------------
     // Identity
@@ -166,7 +168,7 @@ public class GlorybringerFactoryTests
 
         // Bob (the opponent) is the attacking player — Glorybringer's
         // "as it attacks" trigger belongs to Alice and must not fire.
-        var combat = new Majik.Core.Combat.Combat(attackingPlayer: _bob, defendingPlayer: _alice);
+        var combat = LiveAttack.Begin(_bob);
         Fire(dragon, combat);
 
         bear.Damage.Should().Be(0, "trigger fires only when Glorybringer's controller attacks");
@@ -185,14 +187,15 @@ public class GlorybringerFactoryTests
         return c;
     }
 
-    private Majik.Core.Combat.Combat AttackWith(Creature attacker)
+    private Majik.Core.Combat.CombatState AttackWith(Creature attacker)
     {
-        var combat = new Majik.Core.Combat.Combat(attackingPlayer: _alice, defendingPlayer: _bob);
-        combat.AddAttacker(new Attacker(attacker, targetPlayer: _bob));
+        _game.Place(_alice, attacker);
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, attacker);
         return combat;
     }
 
-    private void Fire(Creature dragon, Majik.Core.Combat.Combat combat)
+    private void Fire(Creature dragon, Majik.Core.Combat.CombatState combat)
     {
         var trigger = dragon.Abilities.OfType<TriggeredAbility>().Single();
 

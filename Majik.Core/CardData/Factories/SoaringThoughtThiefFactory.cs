@@ -141,8 +141,8 @@ public static class SoaringThoughtThiefFactory
         // CR 603.1 / CR 508.1f — "Whenever one or more Rogues you control
         // attack, each opponent mills two cards."
         //
-        // Fires on AttackersDeclaredEvent (published once by CombatManager
-        // when attackers are locked in) where the attacking player is this
+        // Fires on AttackersDeclaredEvent (published once by CombatFlow
+        // when attackers are declared, CR 508.1m) where the attacking player is this
         // card's controller AND at least one declared attacker is a Rogue
         // creature controlled by the controller. Mirrors the per-combat
         // semantics of Edric, Spymaster of Trest / Coastal Piracy.
@@ -179,10 +179,10 @@ public static class SoaringThoughtThiefFactory
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
         // CR 700.2 — "one or more Rogues" satisfies on count ≥ 1.
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (atk?.Creature == null) continue;
-            if (atk.Creature.HasSubtype(CardSubtype.Rogue)) return true;
+            if (atk == null) continue;
+            if (atk.HasSubtype(CardSubtype.Rogue)) return true;
         }
         return false;
     }

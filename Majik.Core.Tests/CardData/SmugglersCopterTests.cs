@@ -11,6 +11,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,7 +28,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class SmugglersCopterTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void SmugglersCopter_Identity()
@@ -79,8 +81,7 @@ public class SmugglersCopterTests
         SeedHand(_alice, "Hand1");
 
         var copter = SmugglersCopterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(copter);
-        copter.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, copter);
 
         var trigger = copter.Abilities.OfType<TriggeredAbility>().Single();
         trigger.IsTriggered(new CreatureAttacksEvent(copter, _alice)).Should().BeTrue(
@@ -102,28 +103,20 @@ public class SmugglersCopterTests
     [Fact]
     public void SmugglersCopter_BlockTrigger_FiresOnDeclaredBlock()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var copter = SmugglersCopterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(copter);
-        copter.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, copter);
 
-        // Build a minimal Combat with one attacker + one blocker (the copter).
+        // A combat with one attacker and one blocker (the copter).
         var attackerCreature = new Creature("Bear", "1G", 2, 2)
         {
             Owner = bob,
             Controller = bob,
             HasSummoningSickness = false,
         };
-        var attacker = new Attacker(attackerCreature, _alice);
-        var combat = new Majik.Core.Combat.Combat(bob, _alice);
-        combat.AddAttacker(attacker);
-        combat.TransitionToDeclaringBlockers();
-        attacker.AddBlocker(new Blocker(
-            creature: copter,
-            blockedAttacker: attacker,
-            hasFirstStrike: false,
-            hasDoubleStrike: false,
-            hasDeathtouch: false));
+        _game.Place(bob, attackerCreature);
+        var combat = LiveAttack.Declare(bob, _alice, attackerCreature);
+        LiveAttack.Block(copter, attackerCreature);
 
         var trigger = copter.Abilities.OfType<TriggeredAbility>().Single();
         trigger.IsTriggered(new BlockersDeclaredEvent(combat)).Should().BeTrue(

@@ -118,7 +118,7 @@ Phases are pluggable (`Majik.Core/Game/Phases/`). The sequence supports MTG's ex
 
 ### Engine entry point
 
-The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
+The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatFlow`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
 
 A facade seats 2 to 5 players: `GameFacade.Seats` is the list in seat order and every per-player member takes a player id (`ReplaceAgent`, `PopulateSideboard`, `GetStateFor`, `ConcedeAsync`, `SubmitAsync`). Do not add a field or member for "the opponent" or for one of two players. `Alice`, `Bob`, `ReplaceAliceAgent`, `ReplaceBobAgent` and the two-name `Create` are two-seat conveniences for the client and the tests, in `GameFacade.TwoSeats.cs` until `Majik-Gaming/majik.client#188`; engine, server and bot code does not use them.
 

@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -35,8 +36,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class MostValuableSlayerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static TriggeredAbility AttackTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
@@ -47,7 +49,7 @@ public class MostValuableSlayerFactoryTests
         var c = new Creature("Goblin", "{R}", 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         if (svc != null) c.ActiveEffects = svc;
         return c;
     }
@@ -95,11 +97,11 @@ public class MostValuableSlayerFactoryTests
     {
         var c = MostValuableSlayerFactory.Create(_alice);
         c.SetController(_alice);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         var trigger = AttackTrigger(c);
 
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Attacker(MakeAttacker(_alice), _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, MakeAttacker(_alice));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeTrue(
             "CR 508.1 / 109.5 — 'whenever you attack' fires when the controller is the attacking player.");
@@ -110,11 +112,11 @@ public class MostValuableSlayerFactoryTests
     {
         var c = MostValuableSlayerFactory.Create(_alice);
         c.SetController(_alice);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         var trigger = AttackTrigger(c);
 
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        combat.AddAttacker(new Attacker(MakeAttacker(_bob), _alice));
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, MakeAttacker(_bob));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "CR 109.5 — 'you attack' = the trigger source's controller is the attacking player.");
@@ -130,11 +132,11 @@ public class MostValuableSlayerFactoryTests
         var service = new ContinuousEffectsService();
         var c = MostValuableSlayerFactory.Create(_alice, service);
         c.SetController(_alice);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
 
         var attacker = MakeAttacker(_alice, service);
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Attacker(attacker, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, attacker);
 
         var trigger = AttackTrigger(c);
 
@@ -155,11 +157,11 @@ public class MostValuableSlayerFactoryTests
         var service = new ContinuousEffectsService();
         var c = MostValuableSlayerFactory.Create(_alice, service);
         c.SetController(_alice);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
 
         var attacker = MakeAttacker(_alice, service);
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Attacker(attacker, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, attacker);
 
         var trigger = AttackTrigger(c);
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeTrue();
