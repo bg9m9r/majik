@@ -606,17 +606,6 @@ public sealed class CombatFlow
         {
             target.AddPoisonCounters(toxic);
         }
-
-        // CR 903.10a — combat damage a commander deals to a player is counted
-        // by the game, per commander card and player. Being a commander is the
-        // card's (CR 903.3), whatever kind of permanent it is now. The loss is
-        // a state-based action (CR 704.6c, CommanderDamageCheck), not flipped
-        // here.
-        if (target.Game?.Commanders is { } commanders && commanders.IsCommander(source))
-        {
-            commanders.NoteCombatDamage(source, target, dealt);
-        }
-
     }
 
     private async Task CleanupAfterDamageAsync(Player attacker, Player defender)

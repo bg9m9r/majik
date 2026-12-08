@@ -377,6 +377,7 @@ public static class EmperorOfBonesFactory
             var delayed = new DelayedTriggeredAbility(
                 source: emperor,
                 controller: controller,
+                about: About.Objects(pick),
                 condition: new EventTriggerCondition<StepStartedEvent>(
                     (e, _) => e.StepType == StepStateType.End
                               && e.Timestamp > resolvedAt),

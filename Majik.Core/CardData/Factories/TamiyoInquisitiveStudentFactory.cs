@@ -135,7 +135,7 @@ public static class TamiyoInquisitiveStudentFactory
                 return true;
             });
 
-            var watch = new RepeatingDelayedTriggeredAbility(card, you, attacked, effects: new IEffect[]
+            var watch = new RepeatingDelayedTriggeredAbility(card, you, attacked, About.NoObject, effects: new IEffect[]
             {
                 Fx.Inline($"{BackName}: the attacking creature gets -1/-0 until end of turn", r =>
                 {

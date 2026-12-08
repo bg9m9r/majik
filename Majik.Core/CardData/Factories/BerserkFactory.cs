@@ -199,6 +199,9 @@ public static class BerserkFactory
         // creature attacked this turn, destroy it (CR 701.7 — honours
         // indestructible/regeneration via OracleSpellBinder.MoveToGraveyard).
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "that creature" is this object. The ability
+        // resolves either way (it stops listening for the attack).
+        var berserked = About.Watching(target);
         var destroyEffect = Effect.WithContext(
             $"{CardName}: destroy {target.Name} at next end step if attacked",
             rc =>
@@ -207,7 +210,7 @@ public static class BerserkFactory
                 ResolvingGame.EventBus(rc, bus).Unsubscribe(onAttack);
 
                 if (!attacked[0]) return;
-                if (target.Zone != ZoneType.Battlefield) return;
+                if (!berserked.Names(target) || target.Zone != ZoneType.Battlefield) return;
                 // CR 701.7 — destroy. Indestructible (CR 702.12) +
                 // regeneration (CR 701.15) honoured by the
                 // Destroy-reason gate in MoveToGraveyard.
@@ -217,6 +220,7 @@ public static class BerserkFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: target.Controller!,
+            about: berserked,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

@@ -273,6 +273,7 @@ public static class SplinterTwinFactory
                     var delayed = new DelayedTriggeredAbility(
                         source: aura,
                         controller: controller,
+                        about: About.Objects(token),
                         condition: new EventTriggerCondition<StepStartedEvent>(
                             (e, _) => e.StepType == StepStateType.End
                                       && e.Timestamp > resolvedAt),
