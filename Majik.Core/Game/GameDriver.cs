@@ -112,9 +112,21 @@ public sealed class GameDriver
             // is rotated back into hand instead of cast.
             Majik.Core.CardData.SpellDefinitionResolverFactory.Create(game.Services.Cards, game.Services),
             game.Services.Effects, game.Services.LandDrops,
-            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, game.UseClock(logicalClock), idSource, game.Start)
+            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, game.UseClock(logicalClock), idSource, game.Start,
+            DecisionsOf(game))
     {
         _game = game;
+    }
+
+    /// <summary>The agent the driver asks <paramref name="player"/>'s questions
+    /// of: the controller's while another player controls them (CR 720.1),
+    /// through the game's decisions channel when the driver has a game.</summary>
+    internal IPlayerAgent AgentFor(Player player) => _agents[player];
+
+    private static Majik.Core.Decisions.DecisionChannel DecisionsOf(Game game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        return game.Services.Decisions;
     }
 
     /// <summary>A driver over services assembled by hand (unit harnesses); a
@@ -171,7 +183,8 @@ public sealed class GameDriver
         Func<DateTime>? clock,
         ILogicalClock? logicalClock,
         IDeterministicIdSource? idSource,
-        StartRules startRules)
+        StartRules startRules,
+        Majik.Core.Decisions.DecisionChannel? decisions = null)
     {
         _start = startRules;
         _controlPlayers = controlPlayers;
@@ -188,9 +201,16 @@ public sealed class GameDriver
         // wrapper returns the queried player's own agent). Every downstream
         // consumer (TurnDriver, PriorityLoop, CombatFlow, mulligan / opening-
         // hand subscribers) reads from this single wrapped map.
-        _agents = new Majik.Core.Players.Agents.ControlAwareAgentMap(
+        IReadOnlyDictionary<Player, IPlayerAgent> controlAware = new Majik.Core.Players.Agents.ControlAwareAgentMap(
             agents ?? throw new ArgumentNullException(nameof(agents)),
             _controlPlayers);
+        // #4609 — then each seat's agent is asked through the game's decisions
+        // channel (DecisionChannel.Through): every question the driver, its
+        // turns and what resolves in them put to an agent is a decision of the
+        // channel. Control is applied first, so a controlled player's question
+        // is a decision for that player, answered by the controller's agent
+        // (CR 720.1); the other order would record it as the controller's own.
+        _agents = decisions is null ? controlAware : decisions.Through(controlAware);
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _rng = rng ?? new Majik.Core.Random.GameRandom();
         // PLAN 08 — default the deterministic id source to one seeded from this
@@ -367,9 +387,12 @@ public sealed class GameDriver
         // process-global static the GameFacade ctor used to write to. (The
         // GameFacade also registers its seats for the single-round StartAsync
         // path, which installs its own scope.)
+        // The registry holds the seat's own agent, not the one that asks it
+        // through the channel: it is where the channel finds who answers.
         foreach (var kvp in _agents)
         {
-            Majik.Core.Players.Agents.AgentRegistry.Set(kvp.Key, kvp.Value);
+            Majik.Core.Players.Agents.AgentRegistry.Set(
+                kvp.Key, kvp.Value is Majik.Core.Decisions.ChannelAgent through ? through.Agent : kvp.Value);
         }
     }
 

@@ -338,6 +338,7 @@ public static class NahiriTheHarbingerFactory
         var delayed = new DelayedTriggeredAbility(
             source: permanent,
             controller: controller,
+            about: About.Objects(permanent),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End && e.Timestamp > resolvedAt),
             effects: new[] { returnEffect });

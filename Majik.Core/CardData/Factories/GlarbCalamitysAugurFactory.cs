@@ -33,12 +33,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>tap_self</c> cost and a <c>surveil_self</c> effect (amount 2) — same
 ///   shape as Sinister Starfish's <c>{T}: Surveil 1</c>.
 /// - <b>You may play lands and cast spells with mana value 4 or greater from the
-///   top of your library</b> (CR 601.3e / CR 305.6 / CR 715.4): the bus-aware
-///   <see cref="Create(Player, ContinuousEffectsService)"/> overload (the
-///   production routing overload) attaches a <see cref="LibraryTopPlayStaticEffect"/>
-///   registering a single <see cref="TopPlayFilter.Any"/> grant into
-///   <see cref="LibraryTopPlayPermissions"/> while Glarb is on the battlefield
-///   (revoked on leave, CR 603.6e). The grant carries an
+///   top of your library</b> (CR 401.5 / 601.3 / 305.1): one
+///   <see cref="TopPlayFilter.Any"/> permission
+///   registered with <see cref="ZonePlayPermissions.WhileOnBattlefield"/>, so it is
+///   held while Glarb is on the battlefield. The grant carries an
 ///   <c>extraPredicate</c> restricting it to cards with mana value 4 or greater
 ///   (<see cref="HasManaValue4OrGreater"/>) — one clause covers both halves:
 ///   the play-as-a-land side (<see cref="LibraryTopPlayPermissions.MayPlayTopCard"/>)
@@ -53,16 +51,8 @@ namespace Majik.Core.CardData.Factories;
 ///   controller-side <see cref="LookAtTopOfLibrary"/> peek (CR 401.4 — "look at
 ///   the top card of your library any time").
 ///
-/// ## Production wiring
-/// The live play-and-cast-from-top grant requires the per-game
-/// <see cref="ContinuousEffectsService"/>'s event bus so the grant follows Glarb
-/// in / out of the battlefield. The effects-aware overload
-/// <see cref="Create(Player, ContinuousEffectsService)"/> — the overload the
-/// production source-generated dispatch invokes — reads
-/// <see cref="ContinuousEffectsService.EventBus"/> and attaches the lifecycle.
-/// The single-arg <see cref="Create(Player)"/> path attaches the description
-/// markers + JSON shape for dispatch / shape tests without the live grant.
-/// Mirrors <see cref="AugurOfAutumnFactory"/> / <see cref="OracleOfMulDayaFactory"/>.
+/// ## Wiring
+/// The permission follows the card itself, so every way of building it has it.
 /// </summary>
 [CardName("Glarb, Calamity's Augur")]
 public static class GlarbCalamitysAugurFactory
@@ -81,22 +71,12 @@ public static class GlarbCalamitysAugurFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("glarb-calamitys-augur");
 
-    /// <summary>
-    /// Shape-only build (no live play-and-cast-from-top grant). Identity,
-    /// Deathtouch, and {T}: Surveil 2 come from the embedded JSON; the two text
-    /// riders are attached as description-only <see cref="StaticAbility"/> entries
-    /// (CR 604.1). Use <see cref="Create(Player, ContinuousEffectsService)"/> (the
-    /// production-routing overload) for the live top-of-library permission.
-    /// </summary>
+    /// <summary>Build Glarb, Calamity's Augur. Identity, Deathtouch and {T}:
+    /// Surveil 2 come from the embedded JSON.</summary>
     public static Creature Create(Player owner) => Create(owner, continuousEffects: null);
 
-    /// <summary>
-    /// Effects-aware build — the overload the production
-    /// <c>NamedCardFactory.CreateGeneratedWithEffects</c> dispatch invokes. When
-    /// <paramref name="continuousEffects"/> carries an event bus, the
-    /// "may play lands and cast spells with mana value 4+ from the top" grant is
-    /// registered (and revoked) as Glarb enters / leaves the battlefield.
-    /// </summary>
+    /// <summary>The overload the production dispatch invokes; the permission
+    /// needs no service from <paramref name="continuousEffects"/>.</summary>
     public static Creature Create(Player owner, ContinuousEffectsService? continuousEffects)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -117,23 +97,12 @@ public static class GlarbCalamitysAugurFactory
             controller: owner,
             description: PlayAndCastFromTopDescription));
 
-        // CR 601.3e / CR 305.6 / CR 715.4 — live "may play lands AND cast spells
-        // with mana value 4 or greater from the top" grant, battlefield-gated.
-        // A single TopPlayFilter.Any grant covers both halves (play-as-land +
-        // cast); the MV>=4 extraPredicate (ANDed by both MayPlayTopCard and
-        // MayCastTopCard) enforces the printed mana-value floor. revealsTop:true
-        // models "you may look at the top card any time" (the top is public).
-        var bus = continuousEffects?.EventBus;
-        if (bus != null)
-        {
-            new LibraryTopPlayStaticEffect(
-                source: card,
-                controller: owner,
-                filter: TopPlayFilter.Any,
-                eventBus: bus,
-                revealsTop: true,
-                extraPredicate: HasManaValue4OrGreater).Attach();
-        }
+        // CR 601.3e / 305.1 / 401.5 — lands and spells of mana value 4 or greater from the
+        // top, which the controller may look at, while Glarb is on the
+        // battlefield.
+        ZonePlayPermissions.WhileOnBattlefield(
+            card, LibraryTopPlayPermissions.Permission(
+                TopPlayFilter.Any, extraPredicate: HasManaValue4OrGreater));
 
         return card;
     }

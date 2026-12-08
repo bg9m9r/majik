@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.Costs;
 /// Cavern of Souls' chosen-type rider) must be REJECTED when it would pay a
 /// pip on a spell that doesn't satisfy the restriction, and ACCEPTED on a
 /// matching spell. This exercises the <see cref="ManaPaymentResolver"/> gate
-/// that consumes the per-slot <see cref="ManaProvenanceSlot"/> restriction
+/// that consumes the per-slot <see cref="ManaUnit"/> restriction
 /// ledger at spend time, not just the factory-stamp metadata.
 /// </summary>
 public class ManaSpendRestrictionGateTests

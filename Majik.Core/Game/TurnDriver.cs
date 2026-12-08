@@ -156,7 +156,11 @@ public sealed class TurnDriver
         _replacements = replacements ?? zoneService?.Replacements;
         // CR 616.1 — a simulated copy has its own bus, so its choices reach
         // only its own agents.
-        if (_replacements is not null) _replacements.OrderChooser = ChooseReplacementOrder;
+        if (_replacements is not null)
+        {
+            _replacements.OrderChooser = ChooseReplacementOrder;
+            _replacements.AskNow = WaitFor;
+        }
         // CR 305.2 — PriorityLoop requires a non-null LandDropTracker. Callers
         // that don't supply one get a fresh per-driver instance; the rule is
         // enforced uniformly regardless.
@@ -184,15 +188,21 @@ public sealed class TurnDriver
     }
 
     // CR 616.1 — counters are put from synchronous code (effects, costs,
-    // damage), so the engine's thread waits here for the answer.
+    // damage), so the engine's thread waits for the answer.
     private int ChooseReplacementOrder(Player affected, IReadOnlyList<string> orders) =>
         _agents.TryGetValue(affected, out var agent)
-            ? agent.ChooseReplacementOrderAsync(
-                    new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
-                        _currentTurnNumber, _currentPhase, _stack),
-                    orders, _turnCancellation)
-                .GetAwaiter().GetResult()
+            ? WaitFor(ct => agent.ChooseReplacementOrderAsync(
+                new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
+                    _currentTurnNumber, _currentPhase, _stack),
+                orders, ct))
             : 0;
+
+    // The one place the engine's thread waits for a player: a replacement
+    // effect applied by synchronous code (a move, counters, damage) that has a
+    // question the game may not answer itself (CR 616.1, 903.9b). It goes when
+    // those callers are asynchronous.
+    private T WaitFor<T>(Func<CancellationToken, Task<T>> question) =>
+        question(_turnCancellation).GetAwaiter().GetResult();
 
     // -----------------------------------------------------------------
     // TurnState event handlers

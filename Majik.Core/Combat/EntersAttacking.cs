@@ -116,9 +116,12 @@ public static class EntersAttacking
     {
         ArgumentNullException.ThrowIfNull(tokens);
         if (tokens.Count == 0 || ResolvingGame.Triggers(ctx, built) is not { } triggers) return;
+        // CR 603.7c / 400.7 — "those tokens" are these objects.
+        var created = About.Objects(tokens);
         triggers.RegisterDelayed(new DelayedTriggeredAbility(
             source: source,
             controller: controller,
+            about: created,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.EndOfCombat),
             effects: new IEffect[]
@@ -126,7 +129,7 @@ public static class EntersAttacking
                 new Effect($"{source.Name}: exile the token at end of combat", () =>
                 {
                     foreach (var token in tokens)
-                        if (token.Zone == ZoneType.Battlefield) Fx.MoveToExile(token);
+                        if (created.Names(token) && token.Zone == ZoneType.Battlefield) Fx.MoveToExile(token);
                 }),
             }));
     }

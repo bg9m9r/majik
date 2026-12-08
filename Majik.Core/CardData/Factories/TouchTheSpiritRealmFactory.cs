@@ -216,6 +216,7 @@ public static class TouchTheSpiritRealmFactory
                 triggersInPlay.RegisterDelayed(new DelayedTriggeredAbility(
                     source: card,
                     controller: controller,
+                    about: About.Objects(target),
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.End && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { returnEffect }));

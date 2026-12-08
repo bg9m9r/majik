@@ -302,8 +302,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
 
     /// <summary>The floating mana <paramref name="spend"/> may use (all of it
     /// when no spend is stated).</summary>
-    private static ManaPool PoolFor(Player self, Majik.Core.Mana.ManaSpendContext? spend) =>
-        spend is { } s ? self.SpendablePool(s) : self.ManaPool;
+    private static ManaCounts PoolFor(Player self, Majik.Core.Mana.ManaSpendContext? spend) =>
+        spend is { } s ? self.SpendablePool(s) : self.ManaPool.Counts;
 
     /// <summary>
     /// #3673 — auto-pay (an empty answer) declines what the player must

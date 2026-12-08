@@ -87,8 +87,9 @@ public sealed class GateBotIsTheClientBotTests
             // CR 118.9 — a printed alternative cost (sacrifice two of the three Mountains).
             "Fireblast",
         };
+        var permissions = new[] { "Lurrus of the Dream-Den", "Bolas's Citadel", "Savannah Lions", "Elvish Mystic" };
         var lands = new[] { "Mountain", "Mountain", "Mountain", "Island", "Island", "Plains", "Swamp" };
-        var deck = names.Concat(lands)
+        var deck = names.Concat(lands).Concat(permissions)
             .Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n) ?? throw new InvalidOperationException(n)))
             .Concat(Enumerable.Range(0, 40).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Wastes")!)))
             .ToList();
@@ -112,6 +113,14 @@ public sealed class GateBotIsTheClientBotTests
         var opt = (Card)Take("Opt");
         facade.Place(self, opt, ZoneType.Exile);
         opt.GrantRuntimeExileCast(self, ManaCost.Parse("U"));
+        // CR 601.3 — permissions from outside the hand: Lurrus for the
+        // creature in the graveyard, Bolas's Citadel for the top card.
+        foreach (var n in new[] { "Lurrus of the Dream-Den", "Bolas's Citadel" })
+            facade.Place(self, Take(n), ZoneType.Battlefield);
+        facade.Place(self, Take("Savannah Lions"), ZoneType.Graveyard);
+        var top = Take("Elvish Mystic");
+        self.Zones.Library.RemoveCard(top);
+        self.Zones.Library.InsertCardAt(0, top);
 
         // The cast dispatcher's spell definitions, as in a game: the engine
         // offers a spell only when it has rules for it and its targets exist.
@@ -125,6 +134,8 @@ public sealed class GateBotIsTheClientBotTests
             };
         facade.Bob.LoseLife(1); // CR 702.137a — spectacle: an opponent lost life this turn.
         var kinds = new HashSet<string>();
+        // The game's own registries hold the standing permissions.
+        using var scope = self.Game.EnterScope();
         // Its own main phase, and the opponent's (a pitch cost like Force of
         // Vigor's is offered only when it is not the caster's turn).
         var actions = LegalActionEnumerator.ForPriority(Context(self), self)
@@ -136,6 +147,8 @@ public sealed class GateBotIsTheClientBotTests
                 { MdfcBackFace: true } => "BackFace",
                 { AlternativeCost: EvokeAlternativeCost } => "Evoke",
                 { AlternativeCost: ExileCastAlternativeCost } => "FromExile",
+                { AlternativeCost: GraveyardCastAlternativeCost } => "FromGraveyard",
+                { AlternativeCost: PayLifeEqualToManaValueAlternativeCost } => "FromLibraryTop",
                 { AlternativeCost: FlashbackAlternativeCost } => "Flashback",
                 { AlternativeCost: EscapeAlternativeCost } => "Escape",
                 { AlternativeCost: Majik.Core.Costs.PrintedAlternativeCost } => "Alternative",

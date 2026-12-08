@@ -229,6 +229,7 @@ public static class FootstepsOfTheGoryoFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: About.Objects(creature),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

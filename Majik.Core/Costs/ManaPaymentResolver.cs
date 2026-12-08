@@ -96,7 +96,7 @@ public sealed partial class ManaPaymentResolver
     /// when only it can pay, the player is asked and names it. Probes only.
     /// </summary>
     public bool CanPayWithAnySource(Player payer, ManaCost cost, ManaSpendContext? spend = null) =>
-        (spend is { } s ? payer.SpendablePool(s) : payer.ManaPool).CanPay(cost)
+        (spend is { } s ? payer.SpendablePool(s) : payer.ManaPool.Counts).CanPay(cost)
         || TrySelectSourcesAllowing(payer, cost, _ => true, out _, exclude: null, spend);
 
     /// <summary>
@@ -285,13 +285,13 @@ public sealed partial class ManaPaymentResolver
         if (AnyCostsMana(optionsPerSource))
             // #4094 — their cost is paid only from mana with no restriction
             // (CR 106.4, 106.6).
-            return PickWithCostedAbilities(optionsPerSource, spend is { } costedSpend ? payer.SpendablePool(costedSpend) : payer.ManaPool,
+            return PickWithCostedAbilities(optionsPerSource, spend is { } costedSpend ? payer.SpendablePool(costedSpend) : payer.ManaPool.Counts,
                 payer.SpendablePool(ManaSpendContext.None), matchCost);
 
         // The first-fit pick above can make a dual land produce the wrong
         // colour when it is listed before a basic (issue 3597); use an
         // assignment that pays when one exists.
-        if (AssignAbilities(optionsPerSource, payer.ManaPool, matchCost) is { } searched)
+        if (AssignAbilities(optionsPerSource, payer.ManaPool.Counts, matchCost) is { } searched)
         {
             abilities = searched.ToList();
         }
@@ -299,7 +299,7 @@ public sealed partial class ManaPaymentResolver
         // Simulate adding mana into a copy of the pool to verify the cost
         // is payable BEFORE we tap anything. Under a spend context only the
         // floating mana it may spend counts (CR 106.4).
-        var simulated = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var simulated = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
         var produced = new List<ManaCost>(abilities.Count);
         foreach (var ab in abilities)
         {
@@ -485,7 +485,7 @@ public sealed partial class ManaPaymentResolver
             return false;
         }
 
-        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool;
+        var pool = spend is { } sc ? payer.SpendablePool(sc) : payer.ManaPool.Counts;
 
         // Candidate untapped mana sources the player controls.
         var candidates = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
@@ -800,7 +800,7 @@ public sealed partial class ManaPaymentResolver
     /// search exceeds <see cref="SearchStateBudget"/>.
     /// </summary>
     internal static IManaAbility[]? AssignAbilities(
-        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaCost cost)
+        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCounts pool, ManaCost cost)
     {
         int[]? picks = null;
         var outputs = Outputs(options);
@@ -824,7 +824,7 @@ public sealed partial class ManaPaymentResolver
     /// keep particular lands untapped.
     /// </summary>
     internal static IReadOnlyList<int>? FewestSourcesThatPay(
-        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaCost cost)
+        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCounts pool, ManaCost cost)
     {
         if (pool.CanPay(cost)) return Array.Empty<int>();
         // CR 107.4e — the fewest sources over every way to pay the hybrid pips.
@@ -861,7 +861,7 @@ public sealed partial class ManaPaymentResolver
     /// listed as the outputs it can choose between)? The same bounded search
     /// auto-pay uses; the legal-action hints call it for every card in hand.
     /// </summary>
-    internal static bool CanPayFrom(ManaPool pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost) =>
+    internal static bool CanPayFrom(ManaCounts pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost) =>
         CheckPayFrom(pool, outputs, cost) == PaymentCheck.Pays;
 
     /// <summary>
@@ -870,7 +870,7 @@ public sealed partial class ManaPaymentResolver
     /// unpayable, and a caller deciding whether to offer a card must not read
     /// it as "cannot pay" (issue 3611).
     /// </summary>
-    internal static PaymentCheck CheckPayFrom(ManaPool pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost)
+    internal static PaymentCheck CheckPayFrom(ManaCounts pool, IReadOnlyList<IReadOnlyList<ManaCost>> outputs, ManaCost cost)
     {
         if (pool.CanPay(cost)) return PaymentCheck.Pays;
         // CR 107.4e — payable when one way to pay the hybrid pips is.
@@ -887,7 +887,7 @@ public sealed partial class ManaPaymentResolver
         options.Select(o => (IReadOnlyList<ManaCost>)o.Select(a => a.ManaGenerated).ToList()).ToList();
 
     private static int[]? SearchPayment(
-        IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaPool pool, ManaCost cost, bool everySource,
+        IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaCounts pool, ManaCost cost, bool everySource,
         out bool overBudget)
     {
         overBudget = false;
@@ -981,15 +981,15 @@ public sealed partial class ManaPaymentResolver
             _generic = cost.Generic - cost.Colorless;
         }
 
-        private static int[] Counters(ManaPool p) =>
-            new[] { p.White, p.Blue, p.Black, p.Red, p.Green, p.Colorless, p.Generic - p.Colorless };
+        // Mana by type (CR 106.1b). The last counter is mana of no listed
+        // type, which there is none of: a number a source writes as generic
+        // is colorless mana (ManaCounts.Of).
+        private static int[] Counters(ManaCounts p) =>
+            new[] { p.White, p.Blue, p.Black, p.Red, p.Green, p.Colorless, 0 };
 
-        private static int[] Counters(ManaCost m) =>
-            new[] { m.White, m.Blue, m.Black, m.Red, m.Green, m.Colorless, m.Generic - m.Colorless };
+        public long Start(ManaCounts pool) => Add(0, Counters(pool));
 
-        public long Start(ManaPool pool) => Add(0, Counters(pool));
-
-        public long Add(long state, ManaCost mana) => Add(state, Counters(mana));
+        public long Add(long state, ManaCost mana) => Add(state, Counters(ManaCounts.Of(mana)));
 
         private long Add(long state, int[] mana)
         {
@@ -1066,14 +1066,14 @@ public sealed partial class ManaPaymentResolver
         /// <summary>Could the sources reach the cost at all, each at its
         /// largest output of every colour and in total? A necessary
         /// condition only; false means no payment exists.</summary>
-        public bool Reachable(ManaPool pool, IReadOnlyList<IReadOnlyList<ManaCost>> options)
+        public bool Reachable(ManaCounts pool, IReadOnlyList<IReadOnlyList<ManaCost>> options)
         {
             var best = Counters(pool).Select(v => (long)v).ToArray();
             long total = pool.Total;
             foreach (var source in options)
             {
                 if (source.Count == 0) continue;
-                var counters = source.Select(Counters).ToList();
+                var counters = source.Select(m => Counters(ManaCounts.Of(m))).ToList();
                 for (var k = 0; k < Pips; k++) best[k] += counters.Max(c => c[k]);
                 total += source.Max(a => a.TotalValue);
             }
@@ -1124,16 +1124,12 @@ public sealed partial class ManaPaymentResolver
         Pay(payer, cost, payment, spentOn: null, spendAsAnyColor: false, out colorsSpent, out colorCounts);
 
     /// <summary>
-    /// Slot-level mana-provenance overload (CR 106.4 — deferral #1). Identical
-    /// to the count-reporting overload, but names <paramref name="spentOn"/>, the
-    /// card being cast (null: not a spell), so each tracked unit spent fires its
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot.OnSpent"/> reaction with it
-    /// (<see cref="Player.PayManaUnderSpendContext"/>).
-    /// This is the "if THAT mana (from this specific source) is spent on THIS
-    /// spell" mechanism: a card stamps its produced mana with a reaction
-    /// (Arena of Glory's exert → grant haste to a creature spell), and the
-    /// reaction fires precisely when one of its tagged units pays a cost —
-    /// strictly per-pip, not "the first spell after the source resolved".
+    /// The count-reporting overload, naming <paramref name="spentOn"/>, the
+    /// card being cast (null: not a spell), so each unit spent fires its
+    /// <see cref="Majik.Core.Mana.ManaUnit.Rider"/> with it (CR 106.6,
+    /// <see cref="Player.PayManaUnderSpendContext"/>): "if that mana is spent
+    /// on a creature spell, it gains haste" happens exactly when one of those
+    /// units pays, for the spell it paid for.
     /// </summary>
     public bool Pay(
         Player payer,
@@ -1145,7 +1141,7 @@ public sealed partial class ManaPaymentResolver
         Pay(payer, cost, payment, spentOn, spendAsAnyColor: false, out colorsSpent, out colorCounts);
 
     /// <summary>
-    /// Full overload — slot-level provenance (CR 106.4, deferral #1) PLUS the
+    /// Full overload — the riders of the units spent (CR 106.6) PLUS the
     /// CR 609.4b "spend mana as though it were mana of any color" permission
     /// (deferral: spend-mana-as-any-color-permission). When
     /// <paramref name="spendAsAnyColor"/> is set, the cost's colored pips are
@@ -1205,50 +1201,27 @@ public sealed partial class ManaPaymentResolver
         if (abilities is null) return false;
         var produced = abilities.Select(ab => ab.ManaGenerated).ToList();
         // #3949 — an ability that costs mana pays it from the pool as it is activated.
-        if (PoolAfter(payer.ManaPool, payer.SpendablePool(ManaSpendContext.None), abilities) is not { } simulated) return false;
+        if (PoolAfter(payer.ManaPool.Counts, payer.SpendablePool(ManaSpendContext.None), abilities) is not { } simulated) return false;
 
-        // CR 106.4 — spend-restriction gate. Some mana carries a "spend this
-        // mana only to cast a creature spell" (Ancient Ziggurat), "…of the
-        // chosen type" (Cavern of Souls), or "…on Eldrazi spells" (Eldrazi
-        // Temple) rider. Such a unit is UNAVAILABLE to pay this cost unless
-        // the object being paid for (spentOn) satisfies the restriction. The
-        // pool buckets colour counts, so the per-slot restriction lives in the
-        // provenance ledger (existing floating slots) plus the produced mana of
-        // any restricted ability in THIS payment. Recompute payability with the
-        // blocked colored units removed; if it no longer covers the cost,
-        // reject atomically (nothing has been tapped yet).
-        var blockedW = CountBlocked(payer, abilities, ValueObjects.ManaColor.White, spellContext);
-        var blockedU = CountBlocked(payer, abilities, ValueObjects.ManaColor.Blue, spellContext);
-        var blockedB = CountBlocked(payer, abilities, ValueObjects.ManaColor.Black, spellContext);
-        var blockedR = CountBlocked(payer, abilities, ValueObjects.ManaColor.Red, spellContext);
-        var blockedG = CountBlocked(payer, abilities, ValueObjects.ManaColor.Green, spellContext);
-        // CR 106.1b — colorless ({C}) restricted units (Karn, Legacy Reforged's
-        // "can't be spent to cast nonartifact spells") live in the Generic
-        // pool bucket. Count + withhold them from Generic the same way.
-        var blockedC = CountBlocked(payer, abilities, ValueObjects.ManaColor.Colorless, spellContext);
-        var hasBlocked = blockedW + blockedU + blockedB + blockedR + blockedG + blockedC > 0;
-        if (hasBlocked)
+        // CR 106.6 — mana with a "spend this mana only …" restriction does not
+        // pay for a spell the restriction does not name (Ancient Ziggurat,
+        // Cavern of Souls, Eldrazi Temple). Check payability again without
+        // such mana, floating or about to be made by this payment; if what is
+        // left no longer covers the cost, reject (nothing has been tapped yet).
+        var blocked = Blocked(payer, abilities, spend);
+        if (!blocked.IsEmpty && !simulated.Remove(blocked).CanPay(matchCost))
         {
-            var spendable = simulated.RemoveColored(
-                white: blockedW, blue: blockedU, black: blockedB,
-                red: blockedR, green: blockedG, colorless: blockedC);
-            var (_, canPaySpendable) = spendable.Pay(matchCost);
-            if (!canPaySpendable)
-            {
-                return false;
-            }
+            return false;
         }
 
-        // Snapshot the player's pool BEFORE we tap producers + pay, so
-        // we can diff the colored buckets post-spend to compute Sunburst-
-        // style "colors of mana spent" (CR 702.44b). Pool-before-spend +
-        // produced mana = pool-with-sources; subtract pool-after-pay to
-        // get the actually-consumed delta per color.
-        var poolBefore = payer.ManaPool;
+        // The pool's counts BEFORE we tap producers + pay, so the counts after
+        // give the "colors of mana spent" (CR 702.44b): before + produced
+        // mana, less what is left, is what was spent of each colour.
+        var poolBefore = payer.ManaPool.Counts;
 
         // Commit: tap each source through the same funnel a manual activation
         // uses (CR 605): it adds the mana the ability actually produced, stamped
-        // with its spend restriction / provenance (CR 106.4), and publishes
+        // as units carrying its source, restriction and rider (CR 106.6), and publishes
         // ManaAbilityActivatedEvent so "tapped for mana" triggers fire for
         // auto-paid mana too. Then pay.
         for (var i = 0; i < abilities.Count; i++)
@@ -1273,7 +1246,7 @@ public sealed partial class ManaPaymentResolver
         // legal outcome. Pinned by ManaPaymentFailureAfterProductionTests.
         if (!ok) return false;
 
-        var poolAfter = payer.ManaPool;
+        var poolAfter = payer.ManaPool.Counts;
         var availableW = poolBefore.White;
         var availableU = poolBefore.Blue;
         var availableB = poolBefore.Black;
@@ -1316,60 +1289,21 @@ public sealed partial class ManaPaymentResolver
         Majik.Core.Primitives.Fx.PayLife(payer, life, _eventBus);
 
     /// <summary>
-    /// CR 106.4 — count the units of <paramref name="color"/> that are
-    /// UNAVAILABLE for the current payment because they carry a spend-
-    /// restriction the spell being cast (<paramref name="spell"/>, null for a
-    /// non-spell context) does not satisfy. Two sources contribute:
-    /// <list type="number">
-    /// <item>floating mana already in the payer's provenance ledger
-    /// (e.g. mana floated via a Cavern of Souls ability earlier this step);</item>
-    /// <item>mana about to be produced by the <paramref name="abilities"/>
-    /// tapped for THIS payment (e.g. Ancient Ziggurat's any-color ability) —
-    /// not yet in the ledger at gate time, so counted from the ability's
-    /// <see cref="Abilities.ManaAbility.SpendRestriction"/> + its generated
-    /// colored amount.</item>
-    /// </list>
-    /// Generic mana is never restricted, so only WUBRG colors are counted.
+    /// CR 106.6 — the mana that may NOT be spent on <paramref name="spend"/>,
+    /// by type: the units floating in the payer's pool whose restriction does
+    /// not permit it, and the mana the <paramref name="abilities"/> tapped for
+    /// this payment are about to make under a restriction that does not.
     /// </summary>
-    private static int CountBlocked(
-        Player payer,
-        IReadOnlyList<IManaAbility> abilities,
-        ValueObjects.ManaColor color,
-        Spells.ISpell? spell)
+    private static ManaCounts Blocked(Player payer, IReadOnlyList<IManaAbility> abilities, ManaSpendContext spend)
     {
-        var blocked = 0;
-
-        // (1) Already-floating restricted slots that don't satisfy the spell.
-        foreach (var slot in payer.ManaProvenance)
-        {
-            if (slot.Color == color && slot.Restriction != null && !slot.CanSpendOn(spell))
-            {
-                blocked++;
-            }
-        }
-
-        // (2) About-to-be-produced restricted units from this payment.
+        var blocked = payer.ManaPool.Counts.Remove(payer.SpendablePool(spend));
         foreach (var ab in abilities)
         {
-            var restriction = (ab as Abilities.ManaAbility)?.SpendRestriction;
-            if (restriction == null || restriction.SatisfiedBy(spell))
+            if ((ab as Abilities.ManaAbility)?.SpendRestriction is { } restriction && !spend.Permits(restriction))
             {
-                continue;
+                blocked = blocked.Add(ab.ManaGenerated);
             }
-            var produced = ab.ManaGenerated;
-            blocked += color switch
-            {
-                ValueObjects.ManaColor.White => produced.White,
-                ValueObjects.ManaColor.Blue => produced.Blue,
-                ValueObjects.ManaColor.Black => produced.Black,
-                ValueObjects.ManaColor.Red => produced.Red,
-                ValueObjects.ManaColor.Green => produced.Green,
-                // CR 107.4c — colorless {C} mana now lives in its own bucket.
-                ValueObjects.ManaColor.Colorless => produced.Colorless,
-                _ => 0,
-            };
         }
-
         return blocked;
     }
 }

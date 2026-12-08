@@ -180,7 +180,7 @@ public class CryptOfAgadeemFactoryTests
         var mana = ability.Activate();
 
         mana.Black.Should().Be(3, "3 black creature cards → 3{B}");
-        _alice.ManaPool.Generic.Should().Be(0, "the {2} cost was paid");
+        _alice.ManaPool.Colorless.Should().Be(0, "the {2} cost was paid");
         crypt.IsTapped.Should().BeTrue("{T} is part of the activation cost");
     }
 
@@ -198,7 +198,7 @@ public class CryptOfAgadeemFactoryTests
 
         mana.Black.Should().Be(0);
         mana.Generic.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0, "the {2} cost was paid even with 0 mana produced");
+        _alice.ManaPool.Colorless.Should().Be(0, "the {2} cost was paid even with 0 mana produced");
         crypt.IsTapped.Should().BeTrue();
     }
 

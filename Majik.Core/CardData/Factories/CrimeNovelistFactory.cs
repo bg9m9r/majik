@@ -117,7 +117,7 @@ public static class CrimeNovelistFactory
                 // (if supplied) can rewrite the placed count.
                 CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
                 // CR 606.3 — the triggered ability produces {R} on resolution.
-                controller.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
+                controller.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         return new TriggeredAbility(

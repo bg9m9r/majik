@@ -182,7 +182,6 @@ CreepingTarPitFactory
 CrimeNovelistFactory
 CripplingBlightFactory
 CrossroadsVillageFactory
-CrucibleOfWorldsFactory
 CruelCelebrantFactory
 CrumblingNecropolisFactory
 CrumblingVestigeFactory
@@ -559,7 +558,6 @@ LumberingWorldwagonFactory
 LumraBellowOfTheWoodsFactory
 LunarConvocationFactory
 LurkingRoperFactory
-LurrusOfTheDreamDenFactory
 MabelHeirToCragflameFactory
 MagebaneLizardFactory
 MagesAttendantFactory
@@ -731,7 +729,6 @@ RagavanNimblePilfererFactory
 RagingRavineFactory
 RakdosGuildgateFactory
 RampagingBalothsFactory
-RamunapExcavatorFactory
 RancorFactory
 RangerCaptainOfEosFactory
 RangerOfEosFactory

@@ -66,7 +66,7 @@ public class DarkRitualTests
         _alice.ManaPool.Blue.Should().Be(0);
         _alice.ManaPool.Red.Should().Be(0);
         _alice.ManaPool.Green.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         _alice.ManaPool.Total.Should().Be(3);
     }
 

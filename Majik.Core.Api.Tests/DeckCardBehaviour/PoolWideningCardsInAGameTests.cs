@@ -132,7 +132,7 @@ public sealed class PoolWideningCardsInAGameTests
         var ring = g.Place(g.Alice, "Sol Ring");
         var walker = g.Place(g.Alice, "Phyrexian Walker", ZoneType.Hand);
         (await Tap(g, g.Alice, ring)).Should().BeTrue();
-        g.Alice.ManaPool.Generic.Should().Be(2);
+        g.Alice.ManaPool.Colorless.Should().Be(2);
         ((Permanent)ring).IsTapped.Should().BeTrue();
 
         (await g.CastAsync(g.Alice, walker)).Should().BeTrue();
@@ -140,7 +140,7 @@ public sealed class PoolWideningCardsInAGameTests
         var body = (Creature)walker;
         body.Zone.Should().Be(ZoneType.Battlefield);
         (body.Power, body.Toughness).Should().Be((0, 3));
-        g.Alice.ManaPool.Generic.Should().Be(2, "it took none of the mana");
+        g.Alice.ManaPool.Colorless.Should().Be(2, "it took none of the mana");
     }
 
     [Fact]
@@ -691,7 +691,7 @@ public sealed class PoolWideningCardsInAGameTests
         var mines = Fill(g, g.Alice, ZoneType.Battlefield, "Strip Mine", "Wasteland");
 
         foreach (var mine in mines) (await Tap(g, g.Alice, mine)).Should().BeTrue();
-        g.Alice.ManaPool.Generic.Should().Be(2);
+        g.Alice.ManaPool.Colorless.Should().Be(2);
     }
 
     [Theory]
@@ -768,7 +768,7 @@ public sealed class PoolWideningCardsInAGameTests
 
         ((Permanent)field).Untap();
         (await Tap(g, g.Alice, field)).Should().BeTrue();
-        g.Alice.ManaPool.Generic.Should().Be(1);
+        g.Alice.ManaPool.Colorless.Should().Be(1);
 
         int Zombies() => g.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Zombie");
     }
