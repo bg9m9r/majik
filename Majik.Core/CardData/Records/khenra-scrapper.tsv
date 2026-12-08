@@ -1,0 +1,5 @@
+card	line	proved by	text
+Khenra Scrapper	hash	c15a11eac8bdd550	
+Khenra Scrapper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Jackal Warrior 2/3
+Khenra Scrapper	1	LinesBesideArmyTokenAndExertInAGameTests.ACreatureWithMenace_IsBlockedByTwo_AndNotByOne	Menace
+Khenra Scrapper	2	LinesBesideArmyTokenAndExertInAGameTests.ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn	You may exert this creature as it attacks. When you do, it gets +2/+0 until end of turn.

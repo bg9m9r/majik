@@ -149,7 +149,7 @@ public class Creature : Permanent
 
     // CR 613.4c — counters that change power and toughness apply with no
     // layer system wired too (a token created by an effect, such as an
-    // amassed Army, CR 701.49). Mirrors ContinuousEffectsService's counter
+    // amassed Army, CR 701.47). Mirrors ContinuousEffectsService's counter
     // postlude.
     private int CounterPowerShift() =>
         Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne)

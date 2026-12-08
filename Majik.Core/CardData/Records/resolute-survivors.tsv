@@ -1,0 +1,5 @@
+card	line	proved by	text
+Resolute Survivors	hash	660a4da71a05744b	
+Resolute Survivors	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{W} Creature — Human Warrior 3/3
+Resolute Survivors	1	family:exert(you;1;as it attacks)	You may exert this creature as it attacks.
+Resolute Survivors	2	LinesBesideArmyTokenAndExertInAGameTests.ResoluteSurvivors_WheneverYouExertACreature_DealOneToEachOpponent_AndYouGainOne	Whenever you exert a creature, this creature deals 1 damage to each opponent and you gain 1 life.

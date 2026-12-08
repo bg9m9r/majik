@@ -619,4 +619,146 @@ public sealed class LinesBesideArmyTokenAndExertInAGameTests
         (army.Name, army.IsToken, army.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne)).Should().Be(("Zombie Army", true, 1));
         game.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }
+
+    // ── Arena of Glory ──────────────────────────────────────────────────
+
+    /// <summary>CR 614.1c — "This land enters tapped unless you control a
+    /// Mountain": hers, not another player's.</summary>
+    [Theory]
+    [Validates("Arena of Glory", 1)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    public async Task ArenaOfGlory_EntersTappedUnlessYouControlAMountain(bool herMountain, bool theirMountain, bool tapped)
+    {
+        using var game = Game();
+        if (herMountain) game.Place(game.Alice, "Mountain");
+        if (theirMountain) game.Place(game.Bob, "Mountain");
+        var arena = (Permanent)game.Place(game.Alice, "Arena of Glory", ZoneType.Hand);
+
+        (await game.ActAsync(game.Alice, new PriorityAction.PlayLand(arena))).Should().BeTrue();
+
+        arena.Zone.Should().Be(ZoneType.Battlefield);
+        arena.IsTapped.Should().Be(tapped);
+    }
+
+    /// <summary>CR 605.1a — "{T}: Add {R}."</summary>
+    [Fact]
+    [Validates("Arena of Glory", 2)]
+    public async Task ArenaOfGlory_TapsForRed()
+    {
+        using var game = Game();
+        var arena = (Permanent)game.Place(game.Alice, "Arena of Glory");
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        var actions = game.Record<KeywordActionEvent>();
+
+        (await game.CastAsync(game.Alice, bolt, game.Bob)).Should().BeTrue("{T}: Add {R} pays for it");
+        await game.ResolveAsync();
+
+        game.Bob.LifeTotal.Should().Be(17);
+        arena.IsTapped.Should().BeTrue();
+        actions.Should().BeEmpty("the plain ability does not exert it");
+        await game.RunTurnAsync(game.Bob, turn: 3);
+        await game.RunTurnAsync(game.Alice, turn: 4);
+        arena.IsTapped.Should().BeFalse("it was not exerted");
+    }
+
+    /// <summary>CR 701.43a, 106.6 — "{R}, {T}, Exert this land: Add {R}{R}. If
+    /// any of that mana is spent on a creature spell, it gains haste until end
+    /// of turn." The land stays tapped through her next untap step.</summary>
+    [Fact]
+    [Validates("Arena of Glory", 3)]
+    public async Task ArenaOfGlory_ExertedForTwoRed_GivesTheCreatureItPaysForHaste()
+    {
+        using var game = Game();
+        var arena = (Permanent)game.Place(game.Alice, "Arena of Glory");
+        var forest = (Permanent)game.Place(game.Alice, "Forest");
+        var bears = (Creature)game.Place(game.Alice, "Grizzly Bears", ZoneType.Hand);
+        var actions = game.Record<KeywordActionEvent>();
+        var exert = arena.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Single(a => a.ManaGenerated.TotalValue == 2);
+
+        // The {R} of its cost must be paid (CR 602.2b): with no red mana in
+        // her pool it is not activated.
+        await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(arena, exert));
+        (arena.IsTapped, game.Alice.ManaPool.Total).Should().Be((false, 0));
+        actions.Should().BeEmpty();
+
+        game.AddMana(game.Alice, "R");
+        (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(arena, exert))).Should().BeTrue();
+        (game.Alice.ManaPool.Red, game.Alice.ManaPool.Total).Should().Be((2, 2), "{R} paid, {R}{R} added");
+        arena.IsTapped.Should().BeTrue();
+        actions.Select(e => (e.Action, e.Player, e.Objects.Single())).Should().Equal((F.Exert, game.Alice, (ICard)arena));
+
+        // One {R} of it pays the {1} of a creature spell (the Forest its {G}): that creature has haste.
+        (await game.CastAsync(game.Alice, bears)).Should().BeTrue();
+        await game.ResolveAsync();
+        forest.IsTapped.Should().BeTrue();
+        game.Alice.ManaPool.Red.Should().Be(1);
+        Majik.Core.Combat.CombatAbilities.HasKeyword(bears, "Haste").Should().BeTrue();
+
+        // Until end of turn; and the exerted land stays tapped through her next untap step.
+        await game.RunTurnAsync(game.Bob, turn: 3);
+        Majik.Core.Combat.CombatAbilities.HasKeyword(bears, "Haste").Should().BeFalse("until end of turn");
+        await game.RunTurnAsync(game.Alice, turn: 4);
+        arena.IsTapped.Should().BeTrue("an exerted permanent won't untap during your next untap step");
+        forest.IsTapped.Should().BeFalse();
+        await game.RunTurnAsync(game.Bob, turn: 5);
+        await game.RunTurnAsync(game.Alice, turn: 6);
+        arena.IsTapped.Should().BeFalse();
+    }
+
+    /// <summary>A creature spell paid for with other mana gets no haste, and a
+    /// noncreature spell paid for with the exert mana gets nothing.</summary>
+    [Fact]
+    [Validates("Arena of Glory", 3)]
+    public async Task ArenaOfGlory_OnlyTheCreatureItsManaPaysFor_GainsHaste()
+    {
+        using var game = Game();
+        var arena = (Permanent)game.Place(game.Alice, "Arena of Glory");
+        var bears = (Creature)game.Place(game.Alice, "Grizzly Bears", ZoneType.Hand);
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        var exert = arena.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Single(a => a.ManaGenerated.TotalValue == 2);
+
+        // The creature is paid for with other mana before the land is exerted.
+        game.AddMana(game.Alice, "1G");
+        (await game.CastAsync(game.Alice, bears)).Should().BeTrue();
+        await game.ResolveAsync();
+        arena.IsTapped.Should().BeFalse();
+        Majik.Core.Combat.CombatAbilities.HasKeyword(bears, "Haste").Should().BeFalse("no exert mana was spent on it");
+
+        game.AddMana(game.Alice, "R");
+        (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(arena, exert))).Should().BeTrue();
+        (await game.CastAsync(game.Alice, bolt, game.Bob)).Should().BeTrue();
+        await game.ResolveAsync();
+        game.Bob.LifeTotal.Should().Be(17);
+        Majik.Core.Combat.CombatAbilities.HasKeyword(bears, "Haste").Should().BeFalse("the mana was spent on a noncreature spell");
+    }
+
+    // ── Populate on a trigger ───────────────────────────────────────────
+
+    /// <summary>Growing Ranks: "At the beginning of your upkeep, populate."</summary>
+    [Fact]
+    [Validates("Growing Ranks", 1)]
+    public async Task GrowingRanks_PopulatesAtTheBeginningOfItsControllersUpkeep()
+    {
+        using var game = Game();
+        game.Place(game.Alice, "Growing Ranks");
+        var alarm = game.Place(game.Alice, "Raise the Alarm", ZoneType.Hand);
+        game.AddMana(game.Alice, "1W");
+        (await game.CastAsync(game.Alice, alarm)).Should().BeTrue();
+        await game.ResolveAsync();
+        var actions = game.Record<KeywordActionEvent>();
+        int Soldiers() => game.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.IsToken && p.Name == "Soldier");
+
+        // Not in another player's upkeep.
+        await game.RunTurnAsync(game.Bob, turn: 2);
+        actions.Should().BeEmpty();
+        Soldiers().Should().Be(2);
+
+        game.Script(game.Alice).QueueFromBattlefield(tokens => tokens[0]);
+        await game.RunTurnAsync(game.Alice, turn: 3);
+
+        actions.Select(e => (e.Action, e.Player)).Should().Equal((F.Populate, game.Alice));
+        Soldiers().Should().Be(3, "a copy of one of her creature tokens");
+    }
 }

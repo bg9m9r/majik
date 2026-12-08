@@ -52,6 +52,7 @@ public sealed class CharacteristicsInAGameTests
     {
         ["Ceremonious Rejection"] = "#4374 the proof casts with an empty stack; a counterspell has no target",
         ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Crush Dissent"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Daze"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Flare of Denial"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
@@ -64,6 +65,7 @@ public sealed class CharacteristicsInAGameTests
         ["Miscalculation"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Phyrexian Walker"] = "#4910 the proof has no \"one mana short\" case for a card that costs {0}",
         ["Red Elemental Blast"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Saruman's Trickery"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Snuff Out"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
         ["Urza's Power Plant"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",

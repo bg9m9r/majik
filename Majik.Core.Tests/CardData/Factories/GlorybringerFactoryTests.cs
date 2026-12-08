@@ -56,6 +56,7 @@ public class GlorybringerFactoryTests
         dragon.Owner.Should().BeSameAs(_alice);
         dragon.Controller.Should().BeSameAs(_alice);
     }
+
     [Fact]
     public void Create_AttachesFlying_Haste()
     {
