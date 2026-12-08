@@ -128,53 +128,27 @@ public static class LilianasTriumphFactory
             {
                 new Effect(
                     $"{CardName}: each opponent sacrifices a creature; if you control a Liliana planeswalker, each also discards a card",
-                    async _ =>
+                    async rc =>
                     {
                         // Prefer the resolution-time player list when the runtime
                         // supplies it; otherwise use the cast-time list.
                         var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
                         if (players == null) return;
 
-                        var opponents = players.Where(pl => !ReferenceEquals(pl, caster)).ToList();
+                        // CR 102.1, 800.4a — the caster's opponents still in the game.
+                        var opponents = players.Where(pl => pl is { HasLost: false } && !ReferenceEquals(pl, caster)).ToList();
+                        Func<Player, IPlayerAgent?>? asked = agent is null ? null : _ => agent;
 
                         // --- Sacrifice half: each opponent sacrifices a creature
-                        // of their choice (CR 701.16). ---
-                        foreach (var pl in opponents)
-                        {
-                            // CR 701.21a — every creature they control, whoever owns it.
-                            var creatures = SacrificeChoice.Eligible(pl, SacrificeChoice.IsCreature)
-                                .Cast<ICard>()
-                                .ToList();
-
-                            if (creatures.Count == 0) continue; // no creature → no-op
-
-                            ICard pick;
-                            if (agent != null)
-                            {
-                                var chosen = await agent
-                                    .ChooseFromBattlefieldAsync(pl, creatures, BotIntent.Sacrifice)
-                                    .ConfigureAwait(false);
-
-                                // Validate the agent pick — still on this player's
-                                // battlefield, still a creature, still theirs.
-                                pick = (chosen != null
-                                        && chosen.Zone == ZoneType.Battlefield
-                                        && CurrentTypes.IsCreature(chosen)
-                                        && ReferenceEquals(chosen.Controller, pl))
-                                    ? chosen
-                                    : creatures[0];
-                            }
-                            else
-                            {
-                                pick = creatures[0];
-                            }
-
-                            // CR 701.16 — sacrifice (bypasses Indestructible / regen).
-                            // With a bus, publish a PermanentSacrificedEvent crediting
-                            // the affected opponent (CR 701.16a) for aristocrat payoffs.
-                            if (eventBus != null) Fx.Sacrifice(pick, pl, eventBus);
-                            else Fx.Sacrifice(pick);
-                        }
+                        // of their choice (CR 701.16). CR 101.4 — they choose in
+                        // APNAP order, then the creatures are sacrificed together.
+                        // CR 701.21a — every creature they control, whoever owns
+                        // it; with none, that opponent sacrifices nothing. With a
+                        // bus, each sacrifice publishes a PermanentSacrificedEvent
+                        // crediting the affected opponent (CR 701.16a). ---
+                        await EachPlayer.SacrificeAsync(
+                            rc, opponents, SacrificeChoice.IsCreature, "Choose a creature to sacrifice", eventBus, asked)
+                            .ConfigureAwait(false);
 
                         // --- Discard rider: "If you control a Liliana
                         // planeswalker, each opponent also discards a card."
@@ -184,29 +158,14 @@ public static class LilianasTriumphFactory
                                       && c.HasSubtype(CardSubtype.Liliana));
                         if (!controlsLiliana) return;
 
-                        foreach (var pl in opponents)
+                        // CR 701.8a — the discarding player chooses; CR 101.4 —
+                        // in APNAP order, then the cards are discarded together.
+                        // CR 701.8b — an empty hand discards nothing.
+                        var discards = await EachPlayer.ChooseAsync<ICard?>(
+                            rc, opponents, (pl, _) => EachPlayer.DiscardDecision(rc, pl), asked).ConfigureAwait(false);
+                        foreach (var (pl, discardPick) in discards)
                         {
-                            var hand = pl.Zones.Hand.GetCards().ToList();
-                            if (hand.Count == 0) continue; // CR 701.8b — nothing to discard
-
-                            // CR 701.8a — the discarding player chooses.
-                            ICard discardPick;
-                            if (agent != null)
-                            {
-                                var chosen = await agent
-                                    .ChooseFromHandAsync(pl, hand, BotIntent.Discard)
-                                    .ConfigureAwait(false);
-                                discardPick = (chosen != null
-                                               && chosen.Zone == ZoneType.Hand
-                                               && ReferenceEquals(chosen.Owner, pl))
-                                    ? chosen
-                                    : hand[0];
-                            }
-                            else
-                            {
-                                discardPick = hand[0];
-                            }
-
+                            if (discardPick is null || discardPick.Zone != ZoneType.Hand) continue;
                             pl.Zones.Hand.RemoveCard(discardPick);
                             pl.Zones.Graveyard.AddCard(discardPick);
                             discardPick.SetZone(ZoneType.Graveyard);

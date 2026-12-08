@@ -122,49 +122,18 @@ public static class LilianaOfTheVeilFactory
             {
                 Fx.Inline("Each player discards a card", async rc =>
                 {
-                    var players = rc.Game?.AllPlayers;
-                    if (players == null) return;
-                    foreach (var p in players)
-                    {
-                        if (p == null) continue;
-                        var hand = p.Zones.Hand.GetCards().ToList();
-                        if (hand.Count == 0) continue;
+                    if (rc.Game is null) return;
 
-                        // CR 701.16a / CR 118.x — EACH player chooses THEIR OWN
-                        // card. Resolve the per-player agent in priority order:
-                        //   1. explicit agentSelector (test/back-compat seam),
-                        //   2. rc.Agent when p is the activating controller
-                        //      (the resolver-supplied agent already on context),
-                        //   3. the per-game AgentRegistry.Get(p) seam (the
-                        //      #2543 / #2551b each-player-agent-choice pattern —
-                        //      this is what the live routed build uses for the
-                        //      non-controller seat(s)).
-                        // No agent for a seat → first-card-in-hand (CR-legal
-                        // deterministic fallback for headless/shape-only paths).
-                        var agent = agentSelector?.Invoke(p)
-                            ?? (ReferenceEquals(p, rc.Controller) ? rc.Agent : null)
-                            ?? AgentRegistry.Get(p);
-                        ICard pick;
-                        if (agent != null)
-                        {
-                            var chosen = await agent
-                                .ChooseFromHandAsync(p, hand, BotIntent.Discard)
-                                .ConfigureAwait(false);
-                            pick = (chosen != null && chosen.Zone == ZoneType.Hand)
-                                ? chosen
-                                : hand[0];
-                        }
-                        else
-                        {
-                            pick = hand[0];
-                        }
-
-                        // CR 701.8 — route through the central discard chokepoint
-                        // so DiscardedEvent fires (madness / "whenever you
-                        // discard …" triggers observe it). wasCost: false — this
-                        // is an effect discard, not a cost.
-                        Fx.DiscardCard(p, pick, wasCost: false);
-                    }
+                    // CR 701.8a — EACH player chooses THEIR OWN card; CR 101.4
+                    // — in APNAP order, each on their own seat (the explicit
+                    // agentSelector first: the test seam), and then the cards
+                    // are discarded together. An empty hand discards nothing.
+                    // CR 701.8 — the discards go through the central discard
+                    // chokepoint so DiscardedEvent fires (madness / "whenever
+                    // you discard …" triggers observe it); an effect discard,
+                    // not a cost.
+                    await EachPlayer.DiscardAsync(rc, EachPlayer.Of(rc), agentFor: agentSelector)
+                        .ConfigureAwait(false);
                 }),
             }));
 

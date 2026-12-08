@@ -66,10 +66,16 @@ public static class OracleLandActivatedAbilityBinder
     // Passage conditional-untap rider is detected separately via
     // FabledPassageUntapRider below — its presence flips the effect to the
     // four-or-more-lands variant.
+    //
+    // #4999 — the line may print a mana cost before {T} (Promising Vein, Shire
+    // Terrace and Unexplored Territory with {1}, Warped Landscape with {2}).
+    // The pattern starts at the start of the line and reads that cost: read
+    // from {T} on, it built those lands' abilities with no mana to pay.
     private static readonly Regex BasicLandFetchTapped = new(
+        @"^(?:(?<mana>(?:\{[0-9WUBRGC]+\})+)\s*,\s*)?" +
         @"\{T\}\s*,\s*Sacrifice\s+[^:]+:\s*Search\s+your\s+library\s+for\s+a\s+" +
         @"basic\s+land\s+card\s*,\s*put\s+it\s+onto\s+the\s+battlefield\s+tapped",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
 
     // Fabled Passage's printed rider, appended after the tapped-fetch line:
     //   "Then if you control four or more lands, untap that land."
@@ -155,10 +161,11 @@ public static class OracleLandActivatedAbilityBinder
         // Expanse) + Fabled Passage's conditional-untap rider. NO "Pay 1 life"
         // in the cost and the basic enters TAPPED — both distinguish this from
         // the Prismatic Vista form below, so ordering is for clarity.
-        if (BasicLandFetchTapped.IsMatch(text))
+        if (BasicLandFetchTapped.Match(text) is { Success: true } tapped)
         {
             var untapsWhenFourLands = FabledPassageUntapRider.IsMatch(text);
-            BindBasicLandFetchTapped(land, controller, untapsWhenFourLands, eventBus);
+            var mana = tapped.Groups["mana"].Success ? tapped.Groups["mana"].Value : null;
+            BindBasicLandFetchTapped(land, controller, untapsWhenFourLands, eventBus, mana);
             return true;
         }
 
@@ -289,7 +296,10 @@ public static class OracleLandActivatedAbilityBinder
     /// not). Mirrors <c>TerramorphicExpanseFactory</c> / <c>FabledPassageFactory</c>
     /// so the live binder path matches the (test-only) factory path exactly.
     /// </summary>
-    private static void BindBasicLandFetchTapped(Land land, Player controller, bool untapsWhenFourLands, IEventBus? eventBus = null)
+    /// <param name="mana">The mana cost printed before {T}, in braces
+    /// ("{1}"); null when the line prints none.</param>
+    private static void BindBasicLandFetchTapped(
+        Land land, Player controller, bool untapsWhenFourLands, IEventBus? eventBus = null, string? mana = null)
     {
         var fetchLand = land;
         var ctrl = controller;
@@ -314,14 +324,16 @@ public static class OracleLandActivatedAbilityBinder
                     .ConfigureAwait(false);
             });
 
+        // CR 602.2b — the whole printed cost: the mana, {T} and the sacrifice.
+        var costs = new List<ICost>();
+        if (mana is not null) costs.Add(new ManaCostCost(mana));
+        costs.Add(AdditionalCost.Tap(fetchLand));
+        costs.Add(AdditionalCost.Sacrifice(fetchLand, eventBus));
+
         fetchAbility = new ActivatedAbility(
             source: fetchLand,
             controller: ctrl,
-            costs: new ICost[]
-            {
-                AdditionalCost.Tap(fetchLand),
-                AdditionalCost.Sacrifice(fetchLand, eventBus),
-            },
+            costs: costs,
             effects: new IEffect[] { fetchEffect });
 
         fetchLand.AddAbility(fetchAbility);

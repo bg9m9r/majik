@@ -273,7 +273,7 @@ public sealed class CombatStateInvariant : IInvariant
         var findings = new List<Finding>();
         var inCombatPhase = game.Step is StepStateType.BeginningOfCombat or StepStateType.DeclareAttackers
             or StepStateType.DeclareBlockers or StepStateType.CombatDamage or StepStateType.EndOfCombat;
-        foreach (var p in CombatMembershipRegistryProvider.Current.AttackingOrBlocking())
+        foreach (var p in CombatStatus.AttackingOrBlocking(game.Players.FirstOrDefault()))
         {
             if (!inCombatPhase)
                 findings.Add(new("outside-combat", $"{p.InstanceId}:{game.Turn}", $"{p.Name} is still attacking or blocking in {game.Step}"));

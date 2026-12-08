@@ -41,7 +41,7 @@ public class ObjectStateClassificationTests
         "Card._castTimingRestriction", "Card._restrictedCastZones", "Card.IsVanillaShell",
         "Card.SelfManagesEntersWithCounters", "Card.PrintedEvoke", "Card.PrintedFlashback",
         "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedDiscardedThisTurnCost", "Card.PrintedAlternativeCost", "Card.UnreadAlternativeCost", "Card.PrintedSuspend", "Card.PrintedEscape", "Card.MiracleCost",
-        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.ZoneChanged", "Card.HeldBy",
+        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.Timestamp", "Card.ZoneChanged", "Card.HeldBy",
         "Card._commitDepth", "Card._keepsIdentity",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
@@ -147,6 +147,7 @@ public class ObjectStateClassificationTests
             object value = type == typeof(bool) ? property.Name != "HasSummoningSickness"
                 : type == typeof(int) ? 3
                 : type == typeof(DateTime) ? DateTime.UnixEpoch
+                : type == typeof(Guid) ? Guid.NewGuid()
                 : throw new InvalidOperationException($"teach this test to set {property.Name} ({type.Name})");
             property.SetValue(state, value);
         }
@@ -239,8 +240,8 @@ public class ObjectStateClassificationTests
             .Where(kv => !Equals(kv.Value, fresh[kv.Key]))
             .Select(kv => kv.Key);
         string[] expected = from == ZoneType.Stack
-            ? ["IsTapped", "IsFaceDown", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"]
-            : ["IsTapped", "IsFaceDown", "LoyaltyBody"];
+            ? ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"]
+            : ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody"];
         carried.Should().BeEquivalentTo(expected);
         // (A card put straight onto a board with a loyalty body gets that loyalty.)
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
@@ -296,8 +297,9 @@ public class ObjectStateClassificationTests
 
         faceDown.TryTurnFaceUp().Should().BeSameAs(card);
 
-        // Turning face up is what clears the one property that said "face down".
+        // Turning face up is what clears what said "face down".
         had["IsFaceDown"] = false;
+        had["FaceDownId"] = null;
         Values(StateOf(card)).Should().BeEquivalentTo(had);
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
         card.AttachedTo.Should().BeSameAs(host);
@@ -391,9 +393,9 @@ public class ObjectStateClassificationTests
 
         string[] kept = to switch
         {
-            ZoneType.Stack => ["IsFaceDown"],
-            ZoneType.Battlefield when from == ZoneType.Stack => ["IsTapped", "IsFaceDown", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"],
-            ZoneType.Battlefield => ["IsTapped", "IsFaceDown", "LoyaltyBody"],
+            ZoneType.Stack => ["IsFaceDown", "FaceDownId"],
+            ZoneType.Battlefield when from == ZoneType.Stack => ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"],
+            ZoneType.Battlefield => ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody"],
             _ => [],
         };
         var fresh = Values(StateOf(Bear()));

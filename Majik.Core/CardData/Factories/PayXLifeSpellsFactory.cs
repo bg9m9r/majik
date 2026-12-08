@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -63,7 +64,7 @@ public static class PayXLifeSpellsFactory
                 // "Destroy all artifacts and creatures with mana value X or less." (CR 701.7)
                 new Effect($"{ViciousRivalry}: destroy all artifacts and creatures with mana value {x} or less", () =>
                 {
-                    var doomed = players.SelectMany(pl => pl.Zones.Battlefield.GetCards()).OfType<Permanent>()
+                    var doomed = ApnapOrdering.PlayersThisTurn(players).SelectMany(pl => pl.Zones.Battlefield.GetCards()).OfType<Permanent>()
                         .Where(p => (p.HasType(CardType.Artifact) || p.IsEffectivelyCreature())
                                     && p.ManaCostValue.TotalValue <= x)
                         .ToList();
@@ -76,7 +77,7 @@ public static class PayXLifeSpellsFactory
                 new Effect($"{BondOfAgony}: each other player loses {x} life", () =>
                 {
                     if (x <= 0) return;
-                    foreach (var pl in players.Where(pl => !ReferenceEquals(pl, ctx.Caster))) Fx.LoseLife(pl, x);
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(players).Where(pl => !ReferenceEquals(pl, ctx.Caster))) Fx.LoseLife(pl, x);
                 }),
             },
             FixWhatsBroken => new IEffect[]

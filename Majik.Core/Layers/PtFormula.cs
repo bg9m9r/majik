@@ -16,6 +16,10 @@ public sealed record PtFormula(Quantity? Power, Quantity? Toughness)
     /// <summary>"Power and toughness are each equal to …".</summary>
     public static PtFormula Each(Quantity value) => new(value, value);
 
+    /// <summary>What the two quantities read from the rows of the view.</summary>
+    internal CharacteristicSet Reads =>
+        (Power?.Reads ?? CharacteristicSet.None) | (Toughness?.Reads ?? CharacteristicSet.None);
+
     internal ObjectCharacteristics Set(ObjectCharacteristics row, in PartContext context) => row with
     {
         Power = Power is null ? row.Power : Power.Evaluate(context.Scope, context.Affected.Ref),
@@ -42,6 +46,11 @@ public abstract record Quantity
     /// <param name="affected">The object the value is for.</param>
     public abstract int Evaluate(EffectScope scope, ObjectRef affected);
 
+    /// <summary>The characteristics the value reads from the rows of the view: with every one
+    /// of them the same on every row, the value is the same. An effect of the same sublayer
+    /// that changes none of them cannot change it (CR 613.8a).</summary>
+    internal abstract CharacteristicSet Reads { get; }
+
     public static implicit operator Quantity(int value) => Of(value);
 
     public static Quantity Of(int value) => new Constant(value);
@@ -66,6 +75,9 @@ public abstract record Quantity
     public static Quantity Custom(Func<EffectScope, ObjectRef, int> value) =>
         new CustomQuantity(StaticFunction.Require(value, nameof(value)));
 
+    private static CharacteristicSet ReadsOf(Selector selector) =>
+        selector is ViewSelector inView ? inView.Reads : CharacteristicSet.All;
+
     private static Selector RequireViewSelector(Selector selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
@@ -79,11 +91,13 @@ public abstract record Quantity
     private sealed record Constant(int Value) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => Value;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
     private sealed record CountOf(Selector Selector) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => Selector.Select(scope).Count;
+        internal override CharacteristicSet Reads => ReadsOf(Selector);
     }
 
     private sealed record CardTypesOf(Selector Selector) : Quantity
@@ -95,27 +109,38 @@ public abstract record Quantity
                 foreach (var type in scope.View[obj].Types) seen |= 1 << (int)type;
             return System.Numerics.BitOperations.PopCount((uint)seen);
         }
+
+        internal override CharacteristicSet Reads => ReadsOf(Selector) | CharacteristicSet.Types;
     }
 
     private sealed record LifeOfYou : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>
             scope.View.Board.Find(scope.You)?.Life ?? 0;
+
+        /// <summary>A life total is the board's, which no layer changes.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
     private sealed record Sum(Quantity A, Quantity B) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>
             A.Evaluate(scope, affected) + B.Evaluate(scope, affected);
+
+        internal override CharacteristicSet Reads => A.Reads | B.Reads;
     }
 
     private sealed record Negated(Quantity A) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => -A.Evaluate(scope, affected);
+        internal override CharacteristicSet Reads => A.Reads;
     }
 
     private sealed record CustomQuantity(Func<EffectScope, ObjectRef, int> Value) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => Value(scope, affected);
+
+        /// <summary>A function may read anything.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.All;
     }
 }

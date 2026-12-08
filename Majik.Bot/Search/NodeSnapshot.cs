@@ -31,7 +31,7 @@ internal sealed record ResumeCtx(
     Guid ActivePlayerId,
     IReadOnlyList<SimMove> SuffixFromParent,
     IReadOnlyDictionary<Guid, int> LandDropsUsed,
-    Majik.Core.Combat.CombatResumeState? PreDeclaredAttack = null)
+    bool AttackersDeclared = false)
 {
     private static readonly IReadOnlyDictionary<Guid, int> NoDrops =
         new Dictionary<Guid, int>();
@@ -41,7 +41,7 @@ internal sealed record ResumeCtx(
     /// active seat, an empty suffix, and no consumed land drops (a root capture
     /// happens at a live decision point whose turn-tally the live engine still
     /// owns — sims have always resumed roots with a fresh tracker).
-    /// Preserves the root's <see cref="SimState.PreDeclaredAttack"/> so the
+    /// Preserves the root's <see cref="SimState.AttackersDeclared"/> so the
     /// reuse path's root-cache resume (AdvanceFrom/RolloutFrom via
     /// <c>StateFromCache</c>) replays a block-search root into the SAME
     /// past-declaration combat the direct Advance path enters. Child-node
@@ -56,7 +56,7 @@ internal sealed record ResumeCtx(
             root.TurnNumber, root.Phase, root.ActivePlayer.Id,
             SuffixFromParent: Array.Empty<SimMove>(),
             LandDropsUsed: NoDrops,
-            PreDeclaredAttack: root.PreDeclaredAttack);
+            AttackersDeclared: root.AttackersDeclared);
     }
 }
 

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Mystic Gate	hash	63663aef124ad9ca	
-Mystic Gate	0	-	(no mana cost) Land
+Mystic Gate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Mystic Gate	1	family:tap-for-mana(C)	{T}: Add {C}.
-Mystic Gate	2	-	{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.
+Mystic Gate	2	family:filter-mana(W/U)	{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.

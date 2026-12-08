@@ -30,6 +30,16 @@ public static class FamilyProofs
         DestroyTargetLinesInAGameTests.Family,
         CounterTargetSpellLinesInAGameTests.Family,
         DrawCardsLinesInAGameTests.Family, FetchLandLinesInAGameTests.Family,
+        // #4999 — the land lines.
+        LandEntersGainLifeLinesInAGameTests.Family,
+        LandEntersReturnALandLinesInAGameTests.Family,
+        FilterManaLinesInAGameTests.Family,
+        LandCountEntersTappedLinesInAGameTests.OrMoreOtherLands,
+        LandCountEntersTappedLinesInAGameTests.OrFewerOtherLands,
+        LandCountEntersTappedLinesInAGameTests.OrMoreBasicLands,
+        BasicLandSearchLinesInAGameTests.Family,
+        PayAndTapToSurveilLinesInAGameTests.Family,
+        // #5000 — the keyword and one-sentence lines.
         .. KeywordLineFamilies.All,
     ];
 

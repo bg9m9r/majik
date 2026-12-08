@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -144,7 +145,7 @@ public static class SlagstormFactory
             // SBAs (CR 704.5f) move lethal-damaged creatures to graveyards
             // on the next priority pass.
             var seen = new HashSet<Permanent>();
-            foreach (var pl in allPlayers)
+            foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                 {
@@ -164,7 +165,7 @@ public static class SlagstormFactory
             // including the caster. CR 119.3 — damage to a player causes
             // that much life loss; Fx.DealDamage routes a Player through
             // Player.LoseLife.
-            foreach (var pl in allPlayers)
+            foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 Fx.DealDamage(pl, Damage);
             }

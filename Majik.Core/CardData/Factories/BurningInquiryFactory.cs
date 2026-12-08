@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -114,7 +115,7 @@ public static class BurningInquiryFactory
                 // mid-draw flags the SBA loss (CR 704.5b) and short-circuits
                 // that player's remaining draws — others keep drawing.
                 // ----------------------------------------------------------
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     for (var i = 0; i < DrawCount; i++)
                     {
@@ -136,7 +137,7 @@ public static class BurningInquiryFactory
                 // in a hand discards what is there (CR 701.16a). All discards
                 // happen only after every player has finished drawing.
                 // ----------------------------------------------------------
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var rng = GameRandomRegistry.Get(pl);
                     for (var i = 0; i < DiscardCount; i++)

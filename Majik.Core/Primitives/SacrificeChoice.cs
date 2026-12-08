@@ -106,6 +106,35 @@ public static class SacrificeChoice
     }
 
     /// <summary>
+    /// The question <see cref="ChooseAsync"/> asks, as a decision: which
+    /// permanent of the kind <paramref name="player"/> sacrifices (CR
+    /// 701.21a), candidates least valuable first. For several players who
+    /// choose before any of them sacrifices (CR 101.4,
+    /// <see cref="EachPlayer.ChooseAsync"/>). Null when the player controls
+    /// none of the kind. <paramref name="optional"/>: "may sacrifice".
+    /// </summary>
+    public static Majik.Core.Decisions.ChooseOne<ICard>? Decision(
+        ResolutionContext rc,
+        Player player,
+        Func<Permanent, bool> kind,
+        string description,
+        bool optional = false)
+    {
+        ArgumentNullException.ThrowIfNull(rc);
+        var eligible = Eligible(player, kind);
+        if (eligible.Count == 0) return null;
+        return new Majik.Core.Decisions.ChooseOne<ICard>(
+            player,
+            new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Sacrifice, description)
+            {
+                View = rc.Game?.AsSeenBy(player),
+                Intent = BotIntent.Sacrifice,
+            },
+            eligible.Cast<ICard>().ToList(),
+            optional);
+    }
+
+    /// <summary>
     /// Ask <paramref name="player"/> which permanent of the kind to sacrifice.
     /// Returns null when none is eligible or the resolver declines. The
     /// prompt carries <see cref="BotIntent.Sacrifice"/> and lists the

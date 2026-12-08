@@ -152,9 +152,9 @@ public static class PhoenixChickFactory
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
 
         var total = 0;
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (atk?.Creature != null) total++;
+            if (atk != null) total++;
         }
 
         return total >= MinAttackers;

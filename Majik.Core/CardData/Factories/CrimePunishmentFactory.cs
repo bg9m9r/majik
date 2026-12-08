@@ -251,7 +251,7 @@ public static class CrimePunishmentFactory
                     // card matching multiple type clauses (e.g. artifact
                     // creature) is destroyed exactly once.
                     var victims = new HashSet<Card>(ReferenceEqualityComparer.Instance);
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         if (pl == null) continue;
                         foreach (var c in pl.Zones.Battlefield.GetCards()

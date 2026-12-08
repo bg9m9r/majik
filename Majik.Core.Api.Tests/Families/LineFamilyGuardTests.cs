@@ -56,6 +56,7 @@ public sealed class LineFamilyGuardTests(ITestOutputHelper output)
     [Theory]
     [InlineData("{1}, {T}: Add {U}{B}.", "1;UB")]
     [InlineData("{1}, {T}: Add {R}{W}.", "1;RW")]
+    [InlineData("{1}, {T}: Add one mana of any color.", "1;any color")]
     public void ThePaidManaReader_TakesAWholeLine(string line, string parameters) =>
         PaidManaLinesInAGameTests.Read(line).Should().Be(parameters);
 
@@ -63,7 +64,12 @@ public sealed class LineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("{T}: Add {U}{B}.")]
     [InlineData("{2}, {T}: Add {U}{B}.")]
     [InlineData("{1}, {T}: Add {U}{B}")]
-    [InlineData("{1}, {T}: Add one mana of any color.")]
+    [InlineData("{T}: Add one mana of any color.")]
+    [InlineData("{2}, {T}: Add one mana of any color.")]
+    [InlineData("{1}, {T}: Add one mana of any type.")]
+    [InlineData("{1}, {T}: Add two mana of any one color.")]
+    [InlineData("{1}, {T}, Sacrifice this artifact: Add one mana of any color.")]
+    [InlineData("{1}, {T}: Add one mana of any color. Spend this mana only to cast creature spells.")]
     [InlineData("{1}, {T}, Sacrifice this artifact: Add {U}{B}.")]
     [InlineData("{1}, {T}: Add {U}{B}. Spend this mana only to cast creature spells.")]
     public void ThePaidManaReader_LeavesAnythingElse(string line) =>
@@ -116,6 +122,137 @@ public sealed class LineFamilyGuardTests(ITestOutputHelper output)
     [InlineData("Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.")]
     public void TheFetchLandReader_LeavesAnythingElse(string line) =>
         FetchLandLinesInAGameTests.Read(line).Should().BeNull();
+
+    [Theory]
+    [InlineData("When this land enters, you gain 1 life.", "1")]
+    [InlineData("When this land enters, you gain 2 life.", "2")]
+    public void TheLifeGainLandReader_TakesAWholeLine(string line, string parameters) =>
+        LandEntersGainLifeLinesInAGameTests.Read(line).Should().Be(parameters);
+
+    [Theory]
+    [InlineData("When this land enters, you gain X life.")]
+    [InlineData("When this land enters, you gain 0 life.")]
+    [InlineData("When this land enters, you may gain 1 life.")]
+    [InlineData("When this land enters, you gain 1 life and draw a card.")]
+    [InlineData("When this land enters, each player gains 1 life.")]
+    [InlineData("When this land enters, target player gains 1 life.")]
+    [InlineData("When this land enters or leaves the battlefield, you gain 1 life.")]
+    [InlineData("When this creature enters, you gain 1 life.")]
+    [InlineData("Whenever a land you control enters, you gain 1 life.")]
+    [InlineData("You gain 1 life.")]
+    public void TheLifeGainLandReader_LeavesAnythingElse(string line) =>
+        LandEntersGainLifeLinesInAGameTests.Read(line).Should().BeNull();
+
+    [Fact]
+    public void TheBounceLandReader_TakesItsOneLine()
+    {
+        var read = LandEntersReturnALandLinesInAGameTests.Family;
+        read.All.Should().OnlyContain(l => l.Text == LandEntersReturnALandLinesInAGameTests.Line && l.Parameters == "you control");
+        read.All.Select(l => l.Card).Should().Contain(["Azorius Chancery", "Boros Garrison", "Simic Growth Chamber"]);
+    }
+
+    [Theory]
+    [InlineData("When this land enters, return a land you control to its owner's hand")]
+    [InlineData("When this land enters, you may return a land you control to its owner's hand.")]
+    [InlineData("When this land enters, return target land you control to its owner's hand.")]
+    [InlineData("When this land enters, return a nonbasic land you control to its owner's hand.")]
+    [InlineData("When this land enters, return a land to its owner's hand.")]
+    [InlineData("When this land enters, sacrifice it unless you return a land you control to its owner's hand.")]
+    [InlineData("When this creature enters, return a land you control to its owner's hand.")]
+    [InlineData("Return a land you control to its owner's hand.")]
+    public void TheBounceLandReader_LeavesAnythingElse(string line) =>
+        LandEntersReturnALandLinesInAGameTests.Read(line).Should().BeNull();
+
+    [Theory]
+    [InlineData("{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.", "W/U")]
+    [InlineData("{B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}.", "B/G")]
+    public void TheFilterLandReader_TakesAWholeLine(string line, string parameters) =>
+        FilterManaLinesInAGameTests.Read(line).Should().Be(parameters);
+
+    [Theory]
+    [InlineData("{1}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.")]              // not a hybrid cost
+    [InlineData("{W/U}: Add {W}{W}, {W}{U}, or {U}{U}.")]                 // no {T}
+    [InlineData("{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}")]
+    [InlineData("{W/U}, {T}: Add {W}{W}, {W}{B}, or {B}{B}.")]            // not the cost's colours
+    [InlineData("{W/U}, {T}: Add {W}{W}, {U}{U}, or {W}{U}.")]            // not as printed
+    [InlineData("{W/W}, {T}: Add {W}{W}, {W}{W}, or {W}{W}.")]
+    [InlineData("{W/U}, {T}: Add {W}{U}.")]
+    [InlineData("{2/W}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.")]
+    [InlineData("{W/U}, {T}, Pay 1 life: Add {W}{W}, {W}{U}, or {U}{U}.")]
+    [InlineData("{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}. Spend this mana only to cast creature spells.")]
+    public void TheFilterLandReader_LeavesAnythingElse(string line) =>
+        FilterManaLinesInAGameTests.Read(line).Should().BeNull();
+
+    [Theory]
+    [InlineData("This land enters tapped unless you control two or more other lands.", "or more other lands", "2")]
+    [InlineData("This land enters tapped unless you control two or fewer other lands.", "or fewer other lands", "2")]
+    [InlineData("This land enters tapped unless you control two or more basic lands.", "or more basic lands", "2")]
+    [InlineData("This land enters tapped unless you control three or more other lands.", "or more other lands", "3")]
+    public void TheLandCountReaders_TakeAWholeLine(string line, string what, string parameters) =>
+        LandCountEntersTappedLinesInAGameTests.Read(line, what).Should().Be(parameters);
+
+    [Theory]
+    [InlineData("This land enters tapped unless you control two or fewer other lands.", "or more other lands")]   // another family's
+    [InlineData("This land enters tapped unless you control two or more basic lands.", "or more other lands")]
+    [InlineData("This land enters tapped unless you control two or more other lands.", "or fewer other lands")]
+    [InlineData("This land enters tapped unless you control two or more other lands.", "or more basic lands")]
+    [InlineData("This land enters tapped unless you control two or more lands.", "or more other lands")]
+    [InlineData("This land enters tapped unless you control 2 or more other lands.", "or more other lands")]     // not as printed
+    [InlineData("This land enters tapped unless you control one or more other lands.", "or more other lands")]
+    [InlineData("This land enters tapped unless you control two or more other Deserts.", "or more other lands")]
+    [InlineData("If you control two or more other lands, this land enters tapped.", "or more other lands")]     // the other threshold's wording
+    [InlineData("This land enters tapped unless an opponent controls two or more other lands.", "or more other lands")]
+    [InlineData("This land enters tapped unless you control two or more other lands. When it enters, scry 1.", "or more other lands")]
+    [InlineData("This land enters tapped unless you control two or fewer other lands", "or fewer other lands")]
+    [InlineData("This land enters tapped unless you control two or fewer lands.", "or fewer other lands")]
+    [InlineData("This land enters tapped unless you control two or more basic land types.", "or more basic lands")]
+    [InlineData("This land enters tapped unless you control two or more other basic lands.", "or more basic lands")]
+    [InlineData("This land enters tapped.", "or more basic lands")]
+    public void TheLandCountReaders_LeaveAnythingElse(string line, string what) =>
+        LandCountEntersTappedLinesInAGameTests.Read(line, what).Should().BeNull();
+
+    [Theory]
+    [InlineData("{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.", "0;tapped")]
+    [InlineData("{1}, {T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.", "1;tapped")]
+    public void TheBasicLandSearchReader_TakesAWholeLine(string line, string parameters) =>
+        BasicLandSearchLinesInAGameTests.Read(line).Should().Be(parameters);
+
+    [Theory]
+    [InlineData("{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield, then shuffle.")]
+    [InlineData("{T}, Sacrifice this land: Search your library for a basic land card, put it into your hand, then shuffle.")]
+    [InlineData("{T}, Sacrifice this land: Search your library for a land card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. Then if you control four or more lands, untap that land.")]
+    [InlineData("{T}, Pay 1 life, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("{T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("{G}, {T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("When this creature enters, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("{T}, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield tapped, then shuffle.")]
+    public void TheBasicLandSearchReader_LeavesAnythingElse(string line) =>
+        BasicLandSearchLinesInAGameTests.Read(line).Should().BeNull();
+
+    [Theory]
+    [InlineData("Fields of Strife", "{2}{R}{W}, {T}: Surveil 1.", "2RW;1")]
+    [InlineData("Ominous Asylum", "{4}, {T}: Surveil 1.", "4;1")]
+    [InlineData("Ominous Asylum", "{1}{U}, {T}: Surveil 2.", "1U;2")]
+    public void ThePaidSurveilReader_TakesAWholeLineOfALand(string card, string line, string parameters) =>
+        PayAndTapToSurveilLinesInAGameTests.Read(Card(card), line).Should().Be(parameters).And.NotContain(",");
+
+    [Theory]
+    [InlineData("Ominous Asylum", "{T}: Surveil 1.")]                         // no mana cost
+    [InlineData("Ominous Asylum", "{4}: Surveil 1.")]                         // no {T}
+    [InlineData("Ominous Asylum", "{4}, {T}: Surveil 1")]
+    [InlineData("Ominous Asylum", "{4}, {T}: Surveil 21.")]                   // more than the surveil proof covers
+    [InlineData("Ominous Asylum", "{4}, {T}: Surveil X.")]
+    [InlineData("Ominous Asylum", "{X}, {T}: Surveil 1.")]
+    [InlineData("Ominous Asylum", "{2}{U/B}, {T}: Surveil 1.")]
+    [InlineData("Ominous Asylum", "{4}, {T}: Surveil 1, then draw a card.")]
+    [InlineData("Ominous Asylum", "{4}, {T}, Sacrifice this land: Surveil 1.")]
+    [InlineData("Ominous Asylum", "{4}, {T}: Scry 1.")]
+    [InlineData("Ominous Asylum", "{4}, {T}: Surveil 1. Activate only as a sorcery.")]
+    [InlineData("Wretched Doll", "{B}, {T}: Surveil 1.")]                     // not a land: summoning sickness is its own proof
+    public void ThePaidSurveilReader_LeavesAnythingElse(string card, string line) =>
+        PayAndTapToSurveilLinesInAGameTests.Read(Card(card), line).Should().BeNull();
 
     [Theory]
     [InlineData("Shock", "Shock deals 2 damage to any target.", "2")]
@@ -228,6 +365,9 @@ public sealed class LineFamilyGuardTests(ITestOutputHelper output)
         }
         output.WriteLine($"made of families in full: {whole.Count} cards");
         whole.Should().Contain(["Serra Angel", "Boros Signet", "Battlefield Forge", "Talisman of Conviction", "Watery Grave",
-            "Clifftop Retreat", "Polluted Delta", "Shock", "Disenchant", "Counterspell", "Negate", "Harmonize"]);
+            "Clifftop Retreat", "Polluted Delta", "Shock", "Disenchant", "Counterspell", "Negate", "Harmonize",
+            // #4999 — the land lines.
+            "Akoum Refuge", "Radiant Fountain", "Azorius Chancery", "Mystic Gate", "Deathcap Glade", "Blackcleave Cliffs",
+            "Canopy Vista", "Evolving Wilds", "Fields of Strife", "Ominous Asylum", "Shimmering Grotto", "Mana Cylix"]);
     }
 }

@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -131,7 +132,7 @@ public static class ExsanguinateFactory
                     // CR 109.5 / CR 119.3 — each opponent (every non-caster
                     // player who hasn't left the game, CR 800.4a) loses X life.
                     var lifeLost = 0;
-                    foreach (var p in allPlayers)
+                    foreach (var p in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         if (ReferenceEquals(p, caster)) continue;
                         if (p.HasLost) continue;

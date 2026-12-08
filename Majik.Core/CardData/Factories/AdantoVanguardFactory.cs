@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="WhileAttackingPumpEffect"/>, made as the Vanguard enters the
 ///   battlefield and gone as it leaves (CR 611.3a). It applies +2/+0 (Layer 7c)
 ///   only while the Vanguard is an attacking creature, read from the combat the
-///   game is running (<see cref="CombatMembershipRegistry"/>) on every layer
+///   game is running (<see cref="CombatState"/>) on every layer
 ///   pass, so the bonus appears on attacker declaration (CR 508.1) and lifts
 ///   when it leaves combat. Attacking it is 3/1.
 /// - <b>"Pay 4 life: This creature gains indestructible until end of turn"
@@ -73,7 +73,7 @@ public static class AdantoVanguardFactory
             source: card,
             power: AttackingPowerBonus,
             toughness: AttackingToughnessBonus,
-            isAttacking: c => CombatMembershipRegistryProvider.Current.IsAttacking(c)));
+            isAttacking: static c => c.IsAttacking()));
         return card;
     }
 

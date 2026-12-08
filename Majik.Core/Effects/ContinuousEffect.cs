@@ -140,12 +140,35 @@ public abstract class ContinuousEffect : IHoldsObjects
         if (chars is CreatureCharacteristics cc) Apply(cc);
     }
 
-    // Determinism (PLAN 08 prerequisite): CR 613.7 layer-ordering timestamp
-    // comes from the per-game logical clock, not wall-clock. Consumed by
-    // ContinuousEffectsService layer ordering. Assigned in construction order
-    // (the order UtcNow approximated) so layer ordering is unchanged but
-    // reproducible on replay.
-    public DateTime Timestamp { get; } = LogicalClockScope.Current.NextTimestamp();
+    /// <summary>
+    /// CR 613.7b — when this effect was created: stamped by the game's
+    /// timestamp authority as the effect object is made, which for the effect
+    /// of a resolving spell or ability is as it resolves.
+    /// </summary>
+    internal Majik.Core.Layers.Timestamp CreatedAt { get; } = TimestampAuthority.Current.ForAnEffect();
+
+    /// <summary>
+    /// CR 611.3 — the permanent whose own static ability generates this effect,
+    /// while it is on the battlefield; null for an effect a resolving spell or
+    /// ability created (CR 611.2). The one answer for the layer order here and
+    /// for the layer engine's view of the game.
+    /// </summary>
+    internal Permanent? StaticAbilityOf =>
+        this is StaticAbilityEffect { StaticSource: { Zone: Majik.Core.Zones.ZoneType.Battlefield } bearer }
+        && !ExpiresAtEndOfTurn && !ExpiresAtControllersNextTurn
+            ? bearer
+            : null;
+
+    /// <summary>
+    /// CR 613.7 — the timestamp the effect is ordered by within its layer. The
+    /// effect of a permanent's static ability has the timestamp of that
+    /// permanent (CR 613.7a), which is renewed as it becomes attached, is turned
+    /// face up or down, or transforms (CR 613.7e-g); any other effect has the
+    /// time it was created (CR 613.7b). Every value comes from the game's
+    /// <see cref="TimestampAuthority"/>.
+    /// </summary>
+    public Majik.Core.Layers.Timestamp Timestamp =>
+        StaticAbilityOf is { } bearer ? TimestampAuthority.OfAStaticAbility(bearer.Timestamp) : CreatedAt;
 
     /// <summary>
     /// CR 613.1g — the permanent generating this continuous effect, when one

@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -199,7 +200,7 @@ public static class FaerieMastermindFactory
                 // correct on the routed prod build; no game → draws for nobody.
                 var players = ctx.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask;
-                foreach (var player in players)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (player == null) continue;
                     DrawCard(player);
