@@ -18,8 +18,8 @@ namespace Majik.Core.Tests.Decisions;
 /// What each decision record (#4609) allows as an answer
 /// (<see cref="Decision{TAnswer}.Check"/>, a pure function of the record) and
 /// what it answers when nobody does (<see cref="Decision{TAnswer}.Fallback"/>,
-/// always an answer the check allows). The channel does not enforce the check
-/// yet (step 8.2); these hold the judgement it will enforce.
+/// always an answer the check allows). The channel enforces the check on every
+/// answer (#4610, <see cref="AnswerValidationTests"/>).
 /// </summary>
 public sealed class DecisionRecordsTests : IDisposable
 {
@@ -254,6 +254,20 @@ public sealed class DecisionRecordsTests : IDisposable
         new ChooseName(Alice, Because(DecisionReason.CardName), []) { Default = "Plains" }.Fallback.Should().Be("Plains");
     }
 
+    [Fact]
+    public void ChooseName_IsJudgedByTheCardData()
+    {
+        // CR 201.4
+        var nonland = new ChooseName(Alice, Because(DecisionReason.CardName), [], NonlandOnly: true);
+
+        Allows(nonland, "Lightning Bolt");
+        Refuses(nonland, "Island", "not the name of a nonland card");
+        Refuses(nonland, "No Such Card", "not the name of a nonland card");
+        // Nothing seen and nothing given: naming nothing is what is left.
+        Allows(nonland, "");
+        FallsBackTo(nonland, "");
+    }
+
     // ── The game's own procedure ────────────────────────────────────────
 
     [Fact]
@@ -289,6 +303,20 @@ public sealed class DecisionRecordsTests : IDisposable
         Refuses(decision, [_bears, _elves, _theirs], "at most 2");
         Refuses(decision, [_bolt], "not a candidate");
         FallsBackTo(decision, [_bears]);
+    }
+
+    [Fact]
+    public void ChooseTargets_OfAnAnnouncement_MayBackOut_AndFallsBackToThat()
+    {
+        // CR 601.2c / 732.1
+        var request = new TargetRequest("two target creatures", 2, 2, new object[] { _bears, _elves, _theirs });
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request) { MayBackOut = true };
+
+        Allows(decision, [_bears, _elves]);
+        Allows(decision, []);
+        Refuses(decision, [_bolt], "not a candidate");
+        Refuses(decision, [_bears, _elves, _theirs], "at most 2");
+        FallsBackTo(decision, []);
     }
 
     [Fact]
@@ -369,6 +397,43 @@ public sealed class DecisionRecordsTests : IDisposable
     }
 
     // ── The record as a whole ───────────────────────────────────────────
+
+    [Fact]
+    public void EveryRecord_FallsBackToAnAnswerItsOwnCheckAllows()
+    {
+        var bears = (Permanent)_bears;
+        var cards = new ICard[] { _bears, _elves };
+        Decision[] samples =
+        [
+            new YesNo(Alice, Because(DecisionReason.May)),
+            new ChooseOne<ICard>(Alice, Because(DecisionReason.LibrarySearch), cards),
+            new ChooseSome<ICard>(Alice, Because(DecisionReason.Sacrifice), cards, 1, 2),
+            new ChooseOrder<ICard>(Alice, Because(DecisionReason.OrderFromHand), cards),
+            new ChooseOption(Alice, Because(DecisionReason.Modes), ["a", "b"]),
+            new Distribute(Alice, Because(DecisionReason.DivideDamage), 3, [_bears, _elves]),
+            new ChooseNumber(Alice, Because(DecisionReason.X), Min: 1),
+            new ChooseName(Alice, Because(DecisionReason.CardName), ["Shock"]),
+            new Separate(Alice, Because(DecisionReason.Scry), cards),
+            new DeclarativeChoice(Alice, Because(DecisionReason.Declarative),
+                new ChoiceRequest(ChoiceKind.PickOne, "one", 1, 1, new object[] { _bears })),
+            new ChoosePriorityAction(Alice, Because(DecisionReason.Priority)),
+            new ChooseMulligan(Alice, Because(DecisionReason.Mulligan), cards, 0),
+            new ChooseTargets(Alice, Because(DecisionReason.Targets),
+                new TargetRequest("target creature", 1, 1, new object[] { _bears })),
+            new Pay(Alice, Because(DecisionReason.Mana), TestPayments.Request(Alice, "{G}")),
+            new DeclareAttackers(Alice, Because(DecisionReason.Attackers), [bears]),
+            new DeclareBlockers(Alice, Because(DecisionReason.Blockers), [(Permanent)_theirs], [bears]),
+        ];
+
+        static Type Shape(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+        var records = typeof(Decision).Assembly.GetTypes()
+            .Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(Decision)));
+
+        samples.Select(s => Shape(s.GetType())).Should().BeEquivalentTo(records,
+            "a new decision record needs a sample here and tests of its check above");
+        foreach (var sample in samples)
+            sample.CheckAnswer(sample.FallbackAnswer).Should().Be(DecisionCheck.Legal, sample.GetType().Name);
+    }
 
     [Fact]
     public void EveryDecision_NamesItsPlayer_AndPrintsWithoutAskingTheGameAnything()

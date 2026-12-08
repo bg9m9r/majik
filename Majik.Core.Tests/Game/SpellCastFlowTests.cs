@@ -278,7 +278,7 @@ public class SpellCastFlowTests
     /// invoked. All other prompts return defaults; PaymentPlan.Empty is
     /// returned for mana so SpellCastFlow's payment metadata is well-formed.
     /// </summary>
-    private sealed class CountingManaAgent : IPlayerAgent
+    private sealed class CountingManaAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int ManaPromptCount { get; private set; }
 

@@ -376,7 +376,7 @@ public class LoyaltyAbilityDispatchTests
     }
 
     /// <summary>Agent that passes every priority window and declines all choices.</summary>
-    private class PassAgent : IPlayerAgent
+    private class PassAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public virtual Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
             => Task.FromResult(PriorityAction.Pass);

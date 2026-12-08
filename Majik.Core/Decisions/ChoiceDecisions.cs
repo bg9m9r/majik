@@ -268,10 +268,12 @@ public sealed record ChooseNumber(Player For, DecisionContext Context, int Min =
 }
 
 /// <summary>
-/// A card name. Any card's name may be named, so the names are no closed list:
-/// <paramref name="Suggested"/> is what the player has seen, most likely first.
-/// The record cannot tell a card's name from another string; that judgement
-/// needs the card data and comes with step 8.2.
+/// A card name (CR 201.4). Any card's name may be named, so the names are no
+/// closed list: <paramref name="Suggested"/> is what the player has seen, most
+/// likely first, and another name is judged against the card data
+/// (<c>CardNameChoice</c>). With nothing suggested and no
+/// <see cref="Default"/>, no name is an answer too: a bot names only a card it
+/// has seen, and the asking code takes a blank as nothing named.
 /// </summary>
 /// <param name="NonlandOnly">"A nonland card name".</param>
 public sealed record ChooseName(Player For, DecisionContext Context, IReadOnlyList<string> Suggested, bool NonlandOnly = false)
@@ -280,8 +282,22 @@ public sealed record ChooseName(Player For, DecisionContext Context, IReadOnlyLi
     /// <summary>The name the asking code takes when nothing is suggested.</summary>
     public string Default { get; init; } = string.Empty;
 
-    public override DecisionCheck Check(string answer) =>
-        string.IsNullOrWhiteSpace(answer) ? DecisionCheck.Illegal("no card is named") : DecisionCheck.Legal;
+    public override DecisionCheck Check(string answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer))
+        {
+            var nothingToName = string.IsNullOrWhiteSpace(Default)
+                && Suggested?.Any(name => !string.IsNullOrWhiteSpace(name)) != true;
+            return answer is not null && nothingToName
+                ? DecisionCheck.Legal
+                : DecisionCheck.Illegal("no card is named");
+        }
+        return Suggested?.Contains(answer) == true || CardData.CardNameChoice.IsNameable(answer, NonlandOnly)
+            ? DecisionCheck.Legal
+            : DecisionCheck.Illegal(NonlandOnly
+                ? $"'{answer}' is not the name of a nonland card"
+                : $"'{answer}' is not the name of a card");
+    }
 
     /// <summary>The first suggested name; with none suggested, <see cref="Default"/>.</summary>
     public override string Fallback =>

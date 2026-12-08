@@ -46,11 +46,17 @@ public sealed record ChooseMulligan(Player For, DecisionContext Context, IReadOn
 /// judges against it without evaluating again. A request that offers no
 /// candidate is one a bot answers from its own reading of the board (it does
 /// not ask for a pool, <c>IPlayerAgent.WantsSynthesizedTargetCandidates</c>),
-/// so membership is judged only where a pool is offered.
+/// so membership is judged only where a pool is offered. While the spell or
+/// ability is only being announced (<see cref="MayBackOut"/>), naming fewer
+/// targets than it needs is an answer: it backs the proposal out.
 /// </summary>
 public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRequest Request)
     : Decision<IReadOnlyList<object>>(For, Context)
 {
+    /// <summary>CR 601.2c / 732.1 — the targets are part of a cast or
+    /// activation that can still be reversed.</summary>
+    public bool MayBackOut { get; init; }
+
     /// <summary>What may be targeted: the pool the request offers.</summary>
     public IReadOnlyList<object> Candidates() => Request.LegalCandidates ?? Array.Empty<object>();
 
@@ -61,7 +67,7 @@ public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRe
             return DecisionCheck.Illegal($"{answer.Count} targets, at most {Request.MaxTargets}");
         var pool = Candidates();
         if (pool.Count == 0) return DecisionCheck.Legal;
-        if (answer.Count < Math.Min(Request.MinTargets, pool.Count))
+        if (!MayBackOut && answer.Count < Math.Min(Request.MinTargets, pool.Count))
             return DecisionCheck.Illegal($"{answer.Count} targets, at least {Request.MinTargets}");
         foreach (var target in answer)
         {
@@ -71,8 +77,11 @@ public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRe
         return DecisionCheck.Legal;
     }
 
-    /// <summary>The fewest targets the request allows, the first candidates.</summary>
-    public override IReadOnlyList<object> Fallback => Candidates().Take(Math.Max(0, Request.MinTargets)).ToList();
+    /// <summary>Backing out where that is possible: no target is picked for a
+    /// player who may still take the spell or ability back. Otherwise the
+    /// fewest targets the request allows, the first candidates.</summary>
+    public override IReadOnlyList<object> Fallback =>
+        MayBackOut ? Array.Empty<object>() : Candidates().Take(Math.Max(0, Request.MinTargets)).ToList();
 }
 
 /// <summary>
@@ -121,6 +130,13 @@ public sealed record DeclareAttackers(Player For, DecisionContext Context, IRead
         return DecisionCheck.Legal;
     }
 
+    /// <summary>Which of the declared creatures may attack is combat's to
+    /// judge until step 7.10 (#4607): <c>CombatFlow</c> refuses the ones that
+    /// may not, says so and keeps the rest. The channel holds the answer only
+    /// to being one.</summary>
+    internal override DecisionCheck AtTheChannel(CombatPlan answer) =>
+        answer?.Attackers is null ? Check(answer!) : DecisionCheck.Legal;
+
     /// <summary>No attack.</summary>
     public override CombatPlan Fallback => CombatPlan.None;
 }
@@ -148,6 +164,11 @@ public sealed record DeclareBlockers(
         }
         return DecisionCheck.Legal;
     }
+
+    /// <summary>As for the attack: <c>CombatFlow</c> judges the blocks until
+    /// step 7.10 (#4607).</summary>
+    internal override DecisionCheck AtTheChannel(BlockPlan answer) =>
+        answer?.Blockers is null ? Check(answer!) : DecisionCheck.Legal;
 
     /// <summary>No block.</summary>
     public override BlockPlan Fallback => BlockPlan.None;

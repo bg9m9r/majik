@@ -221,7 +221,7 @@ public class ShockLandReplacementTests
     /// modelling a human's think-time. Used to prove the replacement genuinely
     /// awaits the agent (no sync-over-async bridge).
     /// </summary>
-    private sealed class DeferredYesNoAgent : IPlayerAgent
+    private sealed class DeferredYesNoAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly TaskCompletionSource<bool> _yesNo =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
