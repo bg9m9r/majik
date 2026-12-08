@@ -48,14 +48,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ZoneService"/> when one exists so LTB / CardMovedEvent fire;
 ///   falls back to raw zone manipulation otherwise (mirrors
 ///   <see cref="AdditionalCost"/>'s Sacrifice payment).
-/// - <b>"Activate only once each turn" (CR 602.5e)</b>: a
-///   <c>int[1] { 0 }</c> per-turn-lock closure shared between the cost's
-///   <see cref="ReturnAForestYouControlCost.CanPay"/> gate and the
-///   <see cref="TurnStartedEvent"/> reset handler installed by the
-///   <c>(owner, eventBus)</c> overload (same pattern as
-///   <see cref="WallOfRootsFactory"/>). The single-arg dispatcher path
-///   attaches the ability with the lock active but never resets it —
-///   suitable for shape / single-activation tests.
+/// - <b>"Activate only once each turn" (CR 602.5b)</b>:
+///   <see cref="ActivatedAbility.OnceEachTurn"/>.
 /// - <b>Untap-target-creature effect (CR 701.27)</b>: on resolution the
 ///   chosen target is re-validated against CR 608.2b (still on the
 ///   battlefield, still a Creature) and then <see cref="Permanent.Untap"/>'d.
@@ -88,22 +82,7 @@ public static class QuirionRangerFactory
     public const string CardName = "Quirion Ranger";
     public const string Slug = "quirion-ranger";
 
-    /// <summary>
-    /// Construct Quirion Ranger with no event-bus wiring. The once-per-turn
-    /// lock is attached but never reset — the first activation's cost
-    /// succeeds, subsequent activations within the same Creature lifetime are
-    /// blocked. Suitable for card-shape / dispatcher tests and single-turn
-    /// scenarios.
-    /// </summary>
-    public static Creature Create(Player owner) => Create(owner, eventBus: null);
-
-    /// <summary>
-    /// Construct Quirion Ranger with optional <see cref="TurnStartedEvent"/>
-    /// reset wiring. When <paramref name="eventBus"/> is supplied, the
-    /// per-turn activation lock is reset at the start of every turn
-    /// (CR 500.1) — mirrors <see cref="WallOfRootsFactory"/>.
-    /// </summary>
-    public static Creature Create(Player owner, IEventBus? eventBus)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -113,15 +92,9 @@ public static class QuirionRangerFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // CR 602.5e — "Activate only once each turn." Closure shared between
-        // the cost's CanPay gate and the TurnStartedEvent reset handler.
-        var usedThisTurn = new int[] { 0 };
-
-        // CR 118 — "Return a Forest you control to its owner's hand" is the
-        // entire activation cost. The cost also enforces the once-per-turn
-        // lock so the engine's generic cost-legality check (CostPayment /
-        // CanPayCosts) refuses a second activation the same turn.
-        var returnForestCost = new ReturnAForestYouControlCost(owner, usedThisTurn);
+        // CR 118 — "Return a Forest you control to its owner's hand" is the entire
+        // activation cost.
+        var returnForestCost = new ReturnAForestYouControlCost(owner);
 
         // CR 701.27 — "Untap target creature." Re-validate the chosen target
         // at resolution (CR 608.2b) and untap if still a creature on the
@@ -155,17 +128,13 @@ public static class QuirionRangerFactory
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Creature()),
-            });
+            })
+        {
+            // CR 602.5b — "Activate only once each turn."
+            OnceEachTurn = true,
+        };
 
         card.AddAbility(untapAbility);
-
-        // CR 500.1 — reset the per-turn activation lock at the start of each
-        // turn. When no event bus is supplied the lock remains set after the
-        // first activation — acceptable for shape / single-turn tests.
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<TurnStartedEvent>(_ => usedThisTurn[0] = 0);
-        }
 
         return card;
     }
@@ -173,15 +142,11 @@ public static class QuirionRangerFactory
 
 /// <summary>
 /// Quirion Ranger's activation cost — "Return a Forest you control to its
-/// owner's hand" (CR 118). Also gates the printed "Activate only once each
-/// turn" restriction (CR 602.5e) via a shared per-turn-lock closure so the
-/// engine's generic <see cref="CostPayment"/> legality check refuses a second
-/// activation in the same turn.
+/// owner's hand" (CR 118).
 /// </summary>
 public sealed class ReturnAForestYouControlCost : ICost
 {
     private readonly Player _controller;
-    private readonly int[] _usedThisTurn;
 
     /// <summary>
     /// Optional explicit Forest to return. When null, the cost returns the
@@ -191,26 +156,24 @@ public sealed class ReturnAForestYouControlCost : ICost
 
     public string Description => "Return a Forest you control to its owner's hand";
 
-    internal ReturnAForestYouControlCost(Player controller, int[] usedThisTurn)
+    internal ReturnAForestYouControlCost(Player controller)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
-        _usedThisTurn = usedThisTurn ?? throw new ArgumentNullException(nameof(usedThisTurn));
     }
 
     /// <summary>
-    /// CR 118 / 602.5e — legal only while the once-per-turn lock is open AND
-    /// the player controls at least one eligible Forest on the battlefield.
+    /// CR 118 — legal only while the player controls an eligible Forest on the
+    /// battlefield.
     /// </summary>
     public bool CanPay(Player player)
     {
         if (player == null) return false;
-        if (_usedThisTurn[0] != 0) return false;
         return PickForest(player) != null;
     }
 
     /// <summary>
     /// CR 701.10 — move the chosen Forest from the battlefield to its owner's
-    /// hand, then flip the per-turn lock (CR 602.5e). Routes through the
+    /// hand. Routes through the
     /// registered <see cref="ZoneService"/> when one exists so LTB /
     /// CardMovedEvent fire; falls back to raw zone manipulation otherwise
     /// (mirrors <see cref="AdditionalCost"/>'s Sacrifice payment).
@@ -236,9 +199,6 @@ public sealed class ReturnAForestYouControlCost : ICost
             owner.Zones.Hand.AddCard(forest);
             forest.SetZone(ZoneType.Hand);
         }
-
-        // CR 602.5e — record this turn's single permitted activation.
-        _usedThisTurn[0] = 1;
     }
 
     /// <summary>

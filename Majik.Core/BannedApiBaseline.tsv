@@ -253,7 +253,7 @@ Card.HasType(CardType)	CardData/Factories/BlastZoneFactory.cs	1
 non-static card lambda	CardData/Factories/BlastZoneFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/BlazemireVergeFactory.cs	2
 non-static card lambda	CardData/Factories/BlazemireVergeFactory.cs	1
-non-static card lambda	CardData/Factories/BlazingRootwallaFactory.cs	3
+non-static card lambda	CardData/Factories/BlazingRootwallaFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/BleachboneVergeFactory.cs	2
 non-static card lambda	CardData/Factories/BleachboneVergeFactory.cs	1
 non-static card lambda	CardData/Factories/BlightMambaFactory.cs	1
@@ -1364,7 +1364,7 @@ non-static card lambda	CardData/Factories/HidetsugusSecondRiteFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/HighwayRobberyFactory.cs	1
 non-static card lambda	CardData/Factories/HighwayRobberyFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/HiredClawFactory.cs	1
-non-static card lambda	CardData/Factories/HiredClawFactory.cs	5
+non-static card lambda	CardData/Factories/HiredClawFactory.cs	3
 non-static card lambda	CardData/Factories/HissingQuagmireFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/HiveOfTheEyeTyrantFactory.cs	1
 non-static card lambda	CardData/Factories/HiveOfTheEyeTyrantFactory.cs	3
@@ -2202,7 +2202,7 @@ non-static card lambda	CardData/Factories/QuietusSpikeFactory.cs	2
 non-static card lambda	CardData/Factories/QuirionBeastcallerFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/QuirionRangerFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/QuirionRangerFactory.cs	2
-non-static card lambda	CardData/Factories/QuirionRangerFactory.cs	2
+non-static card lambda	CardData/Factories/QuirionRangerFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/RabbitResponseFactory.cs	1
 non-static card lambda	CardData/Factories/RabbitResponseFactory.cs	1
 class test: Creature	CardData/Factories/RaffineSchemingSeerFactory.cs	2
@@ -2710,7 +2710,7 @@ ICard.HasType(CardType)	CardData/Factories/SteamcoreScholarFactory.cs	3
 non-static card lambda	CardData/Factories/SteamcoreScholarFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SteelHellkiteFactory.cs	1
 class test: Creature	CardData/Factories/SteelHellkiteFactory.cs	1
-non-static card lambda	CardData/Factories/SteelHellkiteFactory.cs	6
+non-static card lambda	CardData/Factories/SteelHellkiteFactory.cs	4
 class test: Creature	CardData/Factories/SteelLeafChampionFactory.cs	1
 non-static card lambda	CardData/Factories/SteelLeafChampionFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SteelOfTheGodheadFactory.cs	1
@@ -2977,7 +2977,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/ThreeTreeCityFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/ThreeTreeCityFactory.cs	1
 non-static card lambda	CardData/Factories/ThreeTreeCityFactory.cs	6
 Card.HasSubtype(CardSubtype)	CardData/Factories/ThreeTreeMascotFactory.cs	1
-non-static card lambda	CardData/Factories/ThreeTreeMascotFactory.cs	3
 non-static card lambda	CardData/Factories/ThrillOfPossibilityFactory.cs	1
 class test: Creature	CardData/Factories/ThroughTheBreachFactory.cs	2
 non-static card lambda	CardData/Factories/ThroughTheBreachFactory.cs	4
@@ -3203,7 +3202,7 @@ non-static card lambda	CardData/Factories/WallOfBlossomsFactory.cs	1
 class test: Creature	CardData/Factories/WallOfFireFactory.cs	1
 non-static card lambda	CardData/Factories/WallOfFireFactory.cs	1
 non-static card lambda	CardData/Factories/WallOfFrostFactory.cs	3
-non-static card lambda	CardData/Factories/WallOfRootsFactory.cs	3
+non-static card lambda	CardData/Factories/WallOfRootsFactory.cs	1
 class test: Creature	CardData/Factories/WanderingFumaroleFactory.cs	1
 non-static card lambda	CardData/Factories/WanderingFumaroleFactory.cs	4
 class test: Creature	CardData/Factories/WarScreecherFactory.cs	2
@@ -3273,7 +3272,7 @@ Card.HasType(CardType)	CardData/Factories/WinterOrbFactory.cs	1
 non-static card lambda	CardData/Factories/WinterOrbFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/WirewoodSymbioteFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/WirewoodSymbioteFactory.cs	2
-non-static card lambda	CardData/Factories/WirewoodSymbioteFactory.cs	2
+non-static card lambda	CardData/Factories/WirewoodSymbioteFactory.cs	1
 non-static card lambda	CardData/Factories/WishFactory.cs	1
 non-static card lambda	CardData/Factories/WishclawTalismanFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/WispmareFactory.cs	1

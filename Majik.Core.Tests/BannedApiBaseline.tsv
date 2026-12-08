@@ -1824,7 +1824,6 @@ new Player	CardData/Factories/HighlandLakeFactoryTests.cs	1
 new ReplacementBus	CardData/Factories/HighlandLakeFactoryTests.cs	1
 new Player	CardData/Factories/HighlandWealdFactoryTests.cs	1
 new Player	CardData/Factories/HillGiantFactoryTests.cs	1
-new EventBus	CardData/Factories/HiredClawFactoryTests.cs	1
 new Stack	CardData/Factories/HiredClawFactoryTests.cs	1
 new Player	CardData/Factories/HitchclawRecluseFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/HivespineWolverineFactoryTests.cs	8
@@ -3100,7 +3099,7 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/QuietusSpikeF
 new Player	CardData/Factories/QuietusSpikeFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/QuirionBeastcallerFactoryTests.cs	5
 new Player	CardData/Factories/QuirionBeastcallerFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/QuirionRangerFactoryTests.cs	8
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/QuirionRangerFactoryTests.cs	7
 new Player	CardData/Factories/QuirionRangerFactoryTests.cs	2
 new Player	CardData/Factories/RabanastreRoyalCityFactoryTests.cs	1
 Card.Zone.set	CardData/Factories/RabbitResponseFactoryTests.cs	1
@@ -4381,8 +4380,7 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ThragtuskFact
 new Player	CardData/Factories/ThragtuskFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ThreeTreeCityFactoryTests.cs	2
 new Player	CardData/Factories/ThreeTreeCityFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ThreeTreeMascotFactoryTests.cs	4
-new EventBus	CardData/Factories/ThreeTreeMascotFactoryTests.cs	1
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ThreeTreeMascotFactoryTests.cs	3
 new Player	CardData/Factories/ThreeTreeMascotFactoryTests.cs	1
 new Player	CardData/Factories/ThundermawHellkiteFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ThundertrapTrainerFactoryTests.cs	2
@@ -4582,7 +4580,6 @@ new Player	CardData/Factories/UrzaLordHighArtificerFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/UrzasSagaFactoryTests.cs	1
 new ContinuousEffectsService	CardData/Factories/UrzasSagaFactoryTests.cs	7
 new Player	CardData/Factories/UrzasSagaFactoryTests.cs	1
-new EventBus	CardData/Factories/UsherOfTheFallenFactoryTests.cs	4
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/UtterEndTests.cs	4
 new Player	CardData/Factories/UtterEndTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ValakutAwakeningFactoryTests.cs	6
@@ -4849,7 +4846,7 @@ new ZoneService	CardData/Factories/WildwoodMentorFactoryTests.cs	1
 new Player	CardData/Factories/WindDrakeFactoryTests.cs	1
 new Player	CardData/Factories/WindScarredCragTests.cs	2
 new Player	CardData/Factories/WindurstFederationCenterFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/WirewoodSymbioteFactoryTests.cs	9
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/WirewoodSymbioteFactoryTests.cs	8
 new Player	CardData/Factories/WirewoodSymbioteFactoryTests.cs	1
 new Player	CardData/Factories/WishFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/WispmareFactoryTests.cs	4
@@ -6983,7 +6980,6 @@ new Player	CardData/WalkingBallistaTests.cs	1
 new ReplacementBus	CardData/WalkingBallistaTests.cs	4
 new ZoneService	CardData/WalkingBallistaTests.cs	4
 new ContinuousEffectsService	CardData/WallOfRootsTests.cs	3
-new EventBus	CardData/WallOfRootsTests.cs	2
 new Player	CardData/WallOfRootsTests.cs	1
 new Player	CardData/WallOfSwordsTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WardenOfTheInnerSkyFactoryTests.cs	1

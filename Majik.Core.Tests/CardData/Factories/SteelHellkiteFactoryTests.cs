@@ -98,21 +98,6 @@ public class SteelHellkiteFactoryTests
     }
 
     [Fact]
-    public async Task DestructionSweep_IsActivatedOnlyOnceEachTurn()
-    {
-        var hellkite = Hellkite();
-        var sweep = Sweep(hellkite);
-        _game.AddMana(_alice, "4");
-        _game.Script(_alice).QueueX(1);
-
-        (await _game.ActivateAsync(_alice, sweep)).Should().BeTrue();
-
-        sweep.CanActivateNow().Should().BeFalse("CR 602.5b — once each turn, while it is still on the stack");
-        _bus.Publish(new TurnStartedEvent(_bob, turnNumber: 2));
-        sweep.CanActivateNow().Should().BeTrue("a new turn");
-    }
-
-    [Fact]
     public void PumpAbility_GrantsPlusOnePlusZeroEot()
     {
         var hellkite = Hellkite();

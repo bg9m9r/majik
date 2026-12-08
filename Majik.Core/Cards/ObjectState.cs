@@ -34,10 +34,15 @@ internal sealed class ObjectState
     /// <summary>CR 614.12 — what was chosen as it entered the battlefield.</summary>
     public ChoiceSlots? Choices;
 
-    /// <summary>CR 602.5b — the turn each "activate only once each turn"
-    /// ability of the object was last activated, by the ability's printed
-    /// line. A new object has activated nothing (CR 400.7).</summary>
-    public Dictionary<string, int>? Activations;
+    /// <summary>CR 602.5b — for each "activate only once each turn" ability
+    /// of the object, by the ability's printed line, the turn it was last
+    /// activated and how often in that turn. A new object has activated
+    /// nothing (CR 400.7).</summary>
+    public Dictionary<string, (int Turn, int Times)>? Activations;
+
+    /// <summary>CR 508.1k — the last turn the object was declared as an
+    /// attacker.</summary>
+    public int? AttackedOnTurn;
 
     /// <summary>
     /// CR 400.7 — the object a zone change from <paramref name="from"/> to
@@ -122,6 +127,7 @@ internal sealed class ObjectState
         Exile = Exile?.Copy(),
         Choices = Choices?.Copy(),
         Activations = Activations is null ? null : new(Activations),
+        AttackedOnTurn = AttackedOnTurn,
     };
 }
 

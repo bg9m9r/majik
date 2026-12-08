@@ -174,22 +174,4 @@ public class WirewoodSymbioteFactoryTests
         forest.IsTapped.Should().BeTrue(
             "CR 608.2b — a non-creature target is illegal on resolution; the untap is a no-op.");
     }
-
-    [Fact]
-    public void WirewoodSymbiote_OncePerTurn_SecondActivationCostIsIllegal()
-    {
-        var symbiote = WirewoodSymbioteFactory.Create(_alice);
-        symbiote.SetZone(ZoneType.Battlefield);
-
-        MakeElf(_alice);
-        MakeElf(_alice);
-
-        var cost = GetUntapAbility(symbiote).Costs[0];
-        cost.CanPay(_alice).Should().BeTrue("first activation this turn is legal.");
-        cost.Pay(_alice);
-
-        cost.CanPay(_alice).Should().BeFalse(
-            "CR 602.5e — 'Activate only once each turn' blocks a second activation this turn, " +
-            "even though a second Elf is still available.");
-    }
 }

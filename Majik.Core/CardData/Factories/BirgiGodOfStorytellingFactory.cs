@@ -59,11 +59,9 @@ namespace Majik.Core.CardData.Factories;
 /// - Birgi's "Creatures you control can boast twice during each of your turns
 ///   rather than once" is modelled by stamping the
 ///   <see cref="Majik.Core.Keywords.BoastAbility.BoastTwiceMarker"/> keyword on
-///   the front face. Every Boast ability built through
-///   <see cref="Majik.Core.Keywords.BoastAbility.Build"/> with
-///   <see cref="Majik.Core.Keywords.BoastAbility.ControllerCapResolver"/> reads
-///   the controller's battlefield for this marker and raises its per-turn cap
-///   from 1 to 2 while a Birgi is controlled.
+///   the front face. <see cref="Majik.Core.Keywords.BoastAbility"/> reads the
+///   controller's battlefield for this marker and lets each of their boast
+///   abilities be activated twice a turn while a Birgi is controlled.
 ///
 /// ## Play-as-a-LAND corner (CR 305.2 / 601.1) — implemented
 /// - "You may play those cards this turn" covers BOTH the spell-cast half and
@@ -135,7 +133,7 @@ public static class BirgiGodOfStorytellingFactory
 
         // CR 702.135c — "Creatures you control can boast twice during each of
         // your turns rather than once." Stamp the Boast-twice marker keyword;
-        // BoastAbility.ControllerCapResolver scans the controller's battlefield
+        // BoastAbility scans the controller's battlefield
         // for this marker and raises the per-turn Boast cap from 1 to 2 while a
         // Birgi is in play.
         birgi.AddAbility(new KeywordAbility(

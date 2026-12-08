@@ -151,6 +151,8 @@ public static class GameBuilder
         // the copy's own, made by the rebinder like everything else (#4757).
         var commanders = source is null ? new CommanderState() : (CommanderState)state.Rebinder.Rebind(source.Commanders)!;
         var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source?.Combat);
+        // What an object did this turn is read against the turn (CR 602.5b).
+        if (source is not null) game.TurnNumber = source.TurnNumber;
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
             game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap);

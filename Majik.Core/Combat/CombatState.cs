@@ -388,6 +388,7 @@ public sealed class CombatState
                     $"{attack.Attacker.Name} is declared attacking something that is neither a player nor a permanent (CR 506.3).",
                     nameof(declared));
             AddAttack(attack.Attacker, target, declared: true);
+            attack.Attacker.NoteAttackedOnTurn(Game.TurnNumber);
         }
     }
 

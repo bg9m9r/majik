@@ -91,6 +91,20 @@ public class ManaAbility : IManaAbility
     public bool CostSacrificesOrDiscards { get; init; }
 
     /// <summary>
+    /// CR 602.5b, 605.1a — set when the ability reads "Activate only once each
+    /// turn": the name of its printed line, shared by the abilities one line is
+    /// built as ("Add one mana of any color" is five). Counted on the object,
+    /// as <see cref="ActivatedAbility.OnceEachTurn"/> is (CR 400.7).
+    /// </summary>
+    public string? OnceEachTurnLine { get; init; }
+
+    /// <inheritdoc/>
+    public bool IsUsedUpThisTurn =>
+        OnceEachTurnLine is { } line && Source is Cards.Card card && card.TimesActivatedOnTurn(line, TurnNow) > 0;
+
+    private int TurnNow => Controller.Game?.TurnNumber ?? 0;
+
+    /// <summary>
     /// CR 605.3a / 701.21a — the cost that sacrifices a permanent the player
     /// chooses ("Sacrifice a creature: Add {B}"), when there is one. The
     /// priority loop asks which permanent before the ability is activated
@@ -367,6 +381,11 @@ public class ManaAbility : IManaAbility
             return false;
         }
 
+        if (IsUsedUpThisTurn)
+        {
+            return false;
+        }
+
         if (_canActivateCheck != null)
         {
             return _canActivateCheck();
@@ -396,6 +415,7 @@ public class ManaAbility : IManaAbility
         // activation (CR 732.1): nothing tapped, sacrificed or added.
         PayDeclaredCost();
         ManaGenerated = mana;
+        if (OnceEachTurnLine is { } line && Source is Cards.Card card) card.NoteActivatedOnTurn(line, TurnNow);
 
         // Tap the source if it's a permanent AND the printed cost
         // includes {T} (default). Wall of Roots' "Put a -0/-1 counter on

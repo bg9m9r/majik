@@ -111,11 +111,7 @@ internal abstract class Activatable
         public override void Divided(IReadOnlyList<DamageAllocation> division) =>
             _concrete?.SetChosenDamageDivision(division);
 
-        public override void CountUse(GameContext game)
-        {
-            if (_concrete is { OnceEachTurn: true, Source: Card card })
-                card.NoteActivatedOnTurn(_concrete.Label ?? _concrete.Id.ToString(), game.TurnNumber);
-        }
+        public override void CountUse(GameContext game) => _concrete?.CountUseOnTurn(game.TurnNumber);
 
         public override ActivatedAbility ToStackObject(ActivationProposal proposal)
         {

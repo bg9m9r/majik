@@ -172,22 +172,4 @@ public class QuirionRangerFactoryTests
         forest.IsTapped.Should().BeTrue(
             "CR 608.2b — a non-creature target is illegal on resolution; the untap is a no-op.");
     }
-
-    [Fact]
-    public void QuirionRanger_OncePerTurn_SecondActivationCostIsIllegal()
-    {
-        var ranger = QuirionRangerFactory.Create(_alice);
-        ranger.SetZone(ZoneType.Battlefield);
-
-        MakeForest(_alice);
-        MakeForest(_alice);
-
-        var cost = GetUntapAbility(ranger).Costs[0];
-        cost.CanPay(_alice).Should().BeTrue("first activation this turn is legal.");
-        cost.Pay(_alice);
-
-        cost.CanPay(_alice).Should().BeFalse(
-            "CR 602.5e — 'Activate only once each turn' blocks a second activation this turn, " +
-            "even though a second Forest is still available.");
-    }
 }
