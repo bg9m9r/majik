@@ -113,16 +113,11 @@ public sealed class RemoteAgent : IPlayerAgent
     // GameFacade.BuildPrompt to copy into the wire PromptDto. Null on
     // prompt kinds that need no additional context.
     private PromptPayload? _pendingPayload;
-    /// <summary>What a declare-attackers / declare-blockers prompt offered,
-    /// kept to check the answer (CR 508.1 / 509.1).</summary>
-    private CombatPromptState? _pendingCombat;
-
-    private sealed record CombatPromptState(
-        IReadOnlyList<Permanent> Eligible,
-        IReadOnlyList<Permanent> Attackers,
-        IReadOnlyList<Player> Players,
-        Player? Defender,
-        Majik.Core.Combat.AttackRestrictionRegistry? Restrictions);
+    /// <summary>The declaration an open declare-attackers or declare-blockers
+    /// prompt asks for. It judges the answer (CR 508.1 / 509.1), so an illegal
+    /// one is refused and the prompt stays open.</summary>
+    private Majik.Core.Combat.AttackRequest? _pendingAttack;
+    private Majik.Core.Combat.BlockRequest? _pendingBlock;
 
     // The open payment prompt's request: it checks a ChooseMana answer (one
     // that cannot pay is refused and the prompt stays open, #3708) and makes
@@ -1886,23 +1881,25 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
-        var players = ctx?.AllPlayers is { Count: > 0 } all ? all : new[] { _player };
-        var defender = players.FirstOrDefault(p => !ReferenceEquals(p, _player));
-        var restrictions = Majik.Core.Combat.AttackRestrictionRegistryProvider.Current;
-        var defenderIds = Majik.Core.Combat.CombatDeclarationRules.LegalDefenders(_player, players)
-            .Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player))
-            .ToList();
-        var mustAttack = Majik.Core.Combat.CombatDeclarationRules.MustAttack(eligibleAttackers, _player, players, Layers, restrictions);
+        // The engine's request; a caller that only has the eligible creatures
+        // gets one built from them.
+        var request = ctx?.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
+            _player, eligibleAttackers, ctx?.AllPlayers is { Count: > 0 } all ? all : new[] { _player },
+            Layers, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
+        var mustAttack = request.MustAttack;
         _pendingPayload = new PromptPayload(
             EligibleAttackerIds: eligibleAttackers.Select(Known).ToList(),
             AttackOptions: eligibleAttackers.Select(p => new AttackOptionDto(
                 Known(p),
-                defenderIds,
+                request.DefendersFor(p)
+                    .Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player))
+                    .ToList(),
                 mustAttack.Contains(p),
                 Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword))).ToList(),
-            RequirementsToObey: Majik.Core.Combat.CombatDeclarationRules.MaxAttackRequirements(
-                eligibleAttackers, _player, players, Layers, restrictions));
-        _pendingCombat = new CombatPromptState(eligibleAttackers, Array.Empty<Permanent>(), players, defender, restrictions);
+            RequirementsToObey: request.RequirementsToObey);
+        // A context with no opponent (a caller outside a game) has nothing to
+        // judge a defender against.
+        _pendingAttack = request.Players.Any(p => !ReferenceEquals(p, _player)) ? request : null;
         try
         {
             return Prompt<CombatPlan>(ct, typeof(DeclareAttackersCommand));
@@ -1910,7 +1907,7 @@ public sealed class RemoteAgent : IPlayerAgent
         catch
         {
             _pendingPayload = null;
-            _pendingCombat = null;
+            _pendingAttack = null;
             throw;
         }
     }
@@ -1929,6 +1926,8 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
+        var request = ctx?.BlockDeclaration
+            ?? new Majik.Core.Combat.BlockRequest(_player, attackers, eligibleBlockers, Layers);
         var legal = Majik.Core.Combat.CombatDeclarationRules.LegalBlocks(attackers, eligibleBlockers, Layers);
         _pendingPayload = new PromptPayload(
             AttackerIds: attackers.Select(Known).ToList(),
@@ -1941,9 +1940,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 Known(a),
                 Majik.Core.Combat.CombatDeclarationRules.MinBlockers(a),
                 Majik.Core.Combat.CombatAbilities.MustBeBlockedByAllAble(a))).ToList(),
-            RequirementsToObey: Majik.Core.Combat.CombatDeclarationRules.MaxBlockRequirements(attackers, eligibleBlockers, Layers));
-        _pendingCombat = new CombatPromptState(
-            eligibleBlockers, attackers, ctx?.AllPlayers ?? Array.Empty<Player>(), _player, null);
+            RequirementsToObey: request.RequirementsToObey);
+        _pendingBlock = request;
         try
         {
             return Prompt<BlockPlan>(ct, typeof(DeclareBlockersCommand));
@@ -1951,7 +1949,7 @@ public sealed class RemoteAgent : IPlayerAgent
         catch
         {
             _pendingPayload = null;
-            _pendingCombat = null;
+            _pendingBlock = null;
             throw;
         }
     }
@@ -1993,32 +1991,20 @@ public sealed class RemoteAgent : IPlayerAgent
         return Checked(new CombatPlan(decls));
     }
 
-    /// <summary>CR 508.1 — an illegal attack (a restriction broken or a
-    /// must-attack creature left home) is rejected with the reason; the
-    /// prompt stays open.</summary>
-    private CombatPlan Checked(CombatPlan plan)
-    {
-        if (_pendingCombat is { Defender: { } defender } s
-            && Majik.Core.Combat.CombatDeclarationRules.ValidateAttacks(
-                plan, s.Eligible, _player, defender, s.Players, Layers, s.Restrictions) is { } reason)
-        {
-            throw new InvalidOperationException($"Illegal attack: {reason}");
-        }
-        return plan;
-    }
+    /// <summary>CR 508.1 — an illegal attack (a restriction broken, a
+    /// must-attack creature left home, a cost that can't be paid) is rejected
+    /// with the reason; the prompt stays open.</summary>
+    private CombatPlan Checked(CombatPlan plan) =>
+        _pendingAttack?.Check(plan) is { } reason
+            ? throw new InvalidOperationException($"Illegal attack: {reason}")
+            : plan;
 
-    /// <summary>CR 509.1 — an illegal block (a restriction broken or a
-    /// requirement unmet) is rejected with the reason; the prompt stays
-    /// open.</summary>
-    private BlockPlan Checked(BlockPlan plan)
-    {
-        if (_pendingCombat is { } s
-            && Majik.Core.Combat.CombatDeclarationRules.ValidateBlocks(plan, s.Attackers, s.Eligible, Layers) is { } reason)
-        {
-            throw new InvalidOperationException($"Illegal block: {reason}");
-        }
-        return plan;
-    }
+    /// <summary>CR 509.1 — an illegal block is rejected with the reason; the
+    /// prompt stays open.</summary>
+    private BlockPlan Checked(BlockPlan plan) =>
+        _pendingBlock?.Check(plan) is { } reason
+            ? throw new InvalidOperationException($"Illegal block: {reason}")
+            : plan;
 
     private static bool IsEffectivelyCreature(ICard card) => card is Permanent p && p.IsEffectivelyCreature();
 
@@ -2729,7 +2715,8 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingModeCount = null;
         _pendingModeUnavailable = null;
         _pendingPayload = null;
-        _pendingCombat = null;
+        _pendingAttack = null;
+        _pendingBlock = null;
         _pendingCastOptions = null;
         _pendingPriorityContext = null;
     }

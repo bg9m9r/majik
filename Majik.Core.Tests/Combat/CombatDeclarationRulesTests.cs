@@ -76,10 +76,10 @@ public class CombatDeclarationRulesTests
         var juggernaut = On(_alice, new Creature("Juggernaut", "{4}", 5, 3), "AttacksEachCombat");
 
         var reason = CombatDeclarationRules.ValidateAttacks(CombatPlan.None, new Permanent[] { juggernaut },
-            _alice, _bob, new[] { _alice, _bob }, null, null);
+            _alice, new[] { _alice, _bob }, null, null);
         reason.Should().NotBeNull().And.Contain("Juggernaut");
         CombatDeclarationRules.ValidateAttacks(Attacks(juggernaut), new Permanent[] { juggernaut },
-            _alice, _bob, new[] { _alice, _bob }, null, null).Should().BeNull();
+            _alice, new[] { _alice, _bob }, null, null).Should().BeNull();
     }
 
     [Fact]
@@ -90,9 +90,9 @@ public class CombatDeclarationRulesTests
         var bears = On(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
         var eligible = new Permanent[] { flunkies, bears };
 
-        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies), eligible, _alice, _bob, new[] { _alice, _bob }, null, null)
+        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies), eligible, _alice, new[] { _alice, _bob }, null, null)
             .Should().Contain("alone");
-        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies, bears), eligible, _alice, _bob, new[] { _alice, _bob }, null, null)
+        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies, bears), eligible, _alice, new[] { _alice, _bob }, null, null)
             .Should().BeNull();
     }
 

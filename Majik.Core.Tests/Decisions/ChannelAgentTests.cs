@@ -101,7 +101,7 @@ public sealed class ChannelAgentTests : IDisposable
 
         var call = asked.Agent.Calls.Should().ContainSingle().Subject;
         call.Method.Should().BeSameAs(method);
-        call.Arguments.Should().Equal(asked.Arguments, (actual, expected) => Equals(actual, expected));
+        call.Arguments.Should().Equal(asked.Arguments, (actual, expected) => SameArgument(actual, expected));
         asked.Returned.Should().Be(asked.Answer, "the agent's answer comes back as it gave it");
     }
 
@@ -138,7 +138,7 @@ public sealed class ChannelAgentTests : IDisposable
         await DecideAsync(new AgentDecider((IPlayerAgent)(object)agent), native);
         var call = agent.Calls.Should().ContainSingle().Subject;
         call.Method.Should().BeSameAs(Prompt(signature));
-        call.Arguments.Should().Equal(asked.Arguments, (actual, expected) => Equals(actual, expected));
+        call.Arguments.Should().Equal(asked.Arguments, (actual, expected) => SameArgument(actual, expected));
     }
 
     [Theory]
@@ -248,6 +248,14 @@ public sealed class ChannelAgentTests : IDisposable
         agent.AnswerFor = method => SampleAnswer(method.ReturnType.GetGenericArguments()[0]);
         return agent;
     }
+
+    /// <summary>CR 508.1, 509.1 — the view a declaration question is asked
+    /// with carries the declaration; it is otherwise the asker's view.</summary>
+    private static bool SameArgument(object? actual, object? expected) =>
+        actual is GameContext { AttackDeclaration: not null } or GameContext { BlockDeclaration: not null }
+            && actual is GameContext a && expected is GameContext e
+            ? ReferenceEquals(a.Self, e.Self) && a.CurrentPhase == e.CurrentPhase && a.AllPlayers.SequenceEqual(e.AllPlayers)
+            : Equals(actual, expected);
 
     /// <summary>An argument for <paramref name="parameter"/>: a value that is
     /// not the parameter's default, so that passing it on is seen.</summary>

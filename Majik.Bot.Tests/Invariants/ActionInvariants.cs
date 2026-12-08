@@ -87,5 +87,6 @@ public static class InvariantCatalog
         new StackEmptyAtStepEndInvariant(),
         new LandPlayInvariant(),
         new OfferedIsExecutableInvariant(),
+        new ReversedDeclarationInvariant(),
     };
 }

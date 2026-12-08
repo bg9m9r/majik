@@ -1,5 +1,6 @@
 using Majik.Core.Payments;
 using Majik.Core.Cards;
+using Majik.Core.Combat;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
@@ -108,68 +109,54 @@ public sealed record Pay(Player For, DecisionContext Context, PaymentRequest Req
 }
 
 /// <summary>
-/// CR 508.1 — the attackers and what each attacks. What a creature may
-/// attack, and what must attack, is combat's to enforce until the staged
-/// declaration of step 7.10 puts it on this record.
+/// CR 508.1 — the attackers and what each attacks, judged by the declaration's
+/// <see cref="AttackRequest.Check"/>: restrictions, requirements and costs.
 /// </summary>
-/// <param name="Eligible">The permanents that may be declared.</param>
-public sealed record DeclareAttackers(Player For, DecisionContext Context, IReadOnlyList<Permanent> Eligible)
+/// <param name="Request">The declaration being asked for.</param>
+public sealed record DeclareAttackers(Player For, DecisionContext Context, AttackRequest Request)
     : Decision<CombatPlan>(For, Context)
 {
+    /// <summary>The permanents that may be declared.</summary>
+    public IReadOnlyList<Permanent> Eligible => Request.Eligible;
+
     public override DecisionCheck Check(CombatPlan answer)
     {
         if (answer?.Attackers is null) return DecisionCheck.Illegal("no answer");
-        var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
-        foreach (var declared in answer.Attackers)
-        {
-            if (!Eligible.Any(e => ReferenceEquals(e, declared.Attacker)))
-                return DecisionCheck.Illegal($"{declared.Attacker?.Name} may not attack");
-            if (!seen.Add(declared.Attacker))
-                return DecisionCheck.Illegal($"{declared.Attacker.Name} is declared twice");
-        }
-        return DecisionCheck.Legal;
+        return Request.Check(answer) is { } problem ? DecisionCheck.Illegal(problem) : DecisionCheck.Legal;
     }
 
-    /// <summary>Which of the declared creatures may attack is combat's to
-    /// judge until step 7.10 (#4607): <c>CombatFlow</c> refuses the ones that
-    /// may not, says so and keeps the rest. The channel holds the answer only
-    /// to being one.</summary>
-    internal override DecisionCheck AtTheChannel(CombatPlan answer) =>
-        answer?.Attackers is null ? Check(answer!) : DecisionCheck.Legal;
+    /// <summary>The nearest legal declaration to the refused one.</summary>
+    internal override CombatPlan Corrected(CombatPlan refused) =>
+        refused?.Attackers is null ? Fallback : Request.Repair(refused);
 
-    /// <summary>No attack.</summary>
-    public override CombatPlan Fallback => CombatPlan.None;
+    /// <summary>Only what must attack; usually no attack (CR 508.1d).</summary>
+    public override CombatPlan Fallback => Request.Repair(CombatPlan.None);
 }
 
 /// <summary>
-/// CR 509.1 — the blockers and what each blocks. One declaration per
-/// defending player (CR 802.4); what may block what is combat's to enforce
-/// until step 7.10.
+/// CR 509.1 — one defending player's blockers and what each blocks (CR 802.4),
+/// judged by the declaration's <see cref="BlockRequest.Check"/>.
 /// </summary>
-/// <param name="Attackers">The attacking permanents.</param>
-/// <param name="Eligible">The permanents that may be declared as blockers.</param>
-public sealed record DeclareBlockers(
-    Player For, DecisionContext Context, IReadOnlyList<Permanent> Attackers, IReadOnlyList<Permanent> Eligible)
+/// <param name="Request">The declaration being asked for.</param>
+public sealed record DeclareBlockers(Player For, DecisionContext Context, BlockRequest Request)
     : Decision<BlockPlan>(For, Context)
 {
+    /// <summary>The attacking permanents this player may block.</summary>
+    public IReadOnlyList<Permanent> Attackers => Request.Attackers;
+
+    /// <summary>The permanents that may be declared as blockers.</summary>
+    public IReadOnlyList<Permanent> Eligible => Request.Eligible;
+
     public override DecisionCheck Check(BlockPlan answer)
     {
         if (answer?.Blockers is null) return DecisionCheck.Illegal("no answer");
-        foreach (var declared in answer.Blockers)
-        {
-            if (!Eligible.Any(e => ReferenceEquals(e, declared.Blocker)))
-                return DecisionCheck.Illegal($"{declared.Blocker?.Name} may not block");
-            if (!Attackers.Any(a => ReferenceEquals(a, declared.Attacker)))
-                return DecisionCheck.Illegal($"{declared.Attacker?.Name} is not attacking");
-        }
-        return DecisionCheck.Legal;
+        return Request.Check(answer) is { } problem ? DecisionCheck.Illegal(problem) : DecisionCheck.Legal;
     }
 
-    /// <summary>As for the attack: <c>CombatFlow</c> judges the blocks until
-    /// step 7.10 (#4607).</summary>
-    internal override DecisionCheck AtTheChannel(BlockPlan answer) =>
-        answer?.Blockers is null ? Check(answer!) : DecisionCheck.Legal;
+    /// <summary>The nearest legal declaration to the refused one.</summary>
+    internal override BlockPlan Corrected(BlockPlan refused) =>
+        refused?.Blockers is null ? Fallback : Request.Repair(refused);
 
-    /// <summary>No block.</summary>
-    public override BlockPlan Fallback => BlockPlan.None;
+    /// <summary>Only what must block; usually no block (CR 509.1c).</summary>
+    public override BlockPlan Fallback => Request.Repair(BlockPlan.None);
 }

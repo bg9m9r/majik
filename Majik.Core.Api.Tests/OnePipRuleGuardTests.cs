@@ -75,7 +75,7 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/Rules/ProtectionQuality.cs"] = (1, "a source's mana value for 'protection from mana value N or greater' (CR 202.3)"),
         ["Majik.Core/Rules/SpellManaValue.cs"] = (1, "a spell's mana value on the stack, X counted as announced (CR 202.3e, #4118)"),
         ["Majik.Core.Api/StateSnapshotter.cs"] = (1, "a card's mana value shown to the client (CR 202.3, #4118)"),
-        ["Majik.Core/Combat/CombatFlow.cs"] = (1, "an attack tax total, generic mana only"),
+        ["Majik.Core/Combat/AttackRestriction.cs"] = (1, "an attack tax, generic mana only"),
         ["Majik.Core/Effects/DampingSphereCappedManaAbility.cs"] = (1, "a mana ability's output, not a cost"),
         ["Majik.Bot/BotPlayerAgent.cs"] = (2, "a card's mana value, and the generous upper size of the source search"),
         ["Majik.Bot/Evaluation/BoardEval.cs"] = (1, "mana value for evaluation"),

@@ -11,10 +11,10 @@ using BlockPlan = Majik.Core.Players.Agents.BlockPlan;
 using CombatPlan = Majik.Core.Players.Agents.CombatPlan;
 
 /// <summary>
-/// CR 508.1 / 509.1 — the legality of a whole attack or block declaration,
-/// shared by every seat kind: the remote seat rejects an illegal declaration
-/// before the engine sees it (the prompt stays open), and
-/// <see cref="CombatFlow"/> checks every declaration it receives.
+/// CR 508.1 / 509.1 — the legality of a whole attack or block declaration:
+/// the restrictions and requirements behind <see cref="AttackRequest.Check"/>
+/// and <see cref="BlockRequest.Check"/>, the one judge of a declaration
+/// whatever kind of seat made it.
 /// <para>
 /// A declaration is legal when it disobeys no restriction (CR 508.1c,
 /// 509.1b) and obeys the maximum number of requirements that any declaration
@@ -92,7 +92,7 @@ public static class CombatDeclarationRules
     private static object? FreeDefender(
         Permanent creature, IReadOnlyList<object> defenders, AttackRestrictionRegistry? restrictions, object? preferred)
     {
-        bool Free(object d) => restrictions?.MayAttack(creature, d) ?? true;
+        bool Free(object d) => restrictions is null || restrictions.CostToAttack(creature, d) == 0;
         if (preferred != null && defenders.Contains(preferred) && Free(preferred)) return preferred;
         return defenders.FirstOrDefault(Free);
     }
@@ -153,11 +153,11 @@ public static class CombatDeclarationRules
     /// legal (CR 508.1): it breaks no restriction (see the class summary), and
     /// as many creatures that must attack do as
     /// <see cref="MaxAttackRequirements"/> allows (CR 508.1d).
-    /// <paramref name="defender"/> is unused by the check and kept for callers
-    /// that also repair.
+    /// A declaration is judged through <see cref="AttackRequest.Check"/>, which
+    /// also holds it to its costs.
     /// </summary>
     public static string? ValidateAttacks(
-        CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active, Player defender,
+        CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active,
         IEnumerable<Player> players, ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
     {
         var playerList = players as IReadOnlyCollection<Player> ?? players.ToList();
@@ -206,7 +206,7 @@ public static class CombatDeclarationRules
     /// passes <see cref="ValidateAttacks"/>.
     /// </summary>
     public static CombatPlan RepairAttacks(
-        CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active, Player defender,
+        CombatPlan plan, IReadOnlyList<Permanent> eligible, Player active,
         IEnumerable<Player> players, ContinuousEffectsService? effects, AttackRestrictionRegistry? restrictions)
     {
         var playerList = players as IReadOnlyCollection<Player> ?? players.ToList();
@@ -223,7 +223,7 @@ public static class CombatDeclarationRules
         }
         foreach (var c in must)
         {
-            if (seen.Add(c) && FreeDefender(c, defenders, restrictions, defender) is { } to)
+            if (seen.Add(c) && FreeDefender(c, defenders, restrictions, null) is { } to)
                 kept.Add(new AgentAttack(c, to));
         }
         if (kept.Count == 1 && HasMarker(kept[0].Attacker, CantAttackAloneKeyword))
@@ -236,9 +236,7 @@ public static class CombatDeclarationRules
         return new CombatPlan(kept);
 
         object? Fallback(Permanent c) =>
-            must.Contains(c)
-                ? FreeDefender(c, defenders, restrictions, defender)
-                : defenders.Contains(defender) ? defender : defenders.FirstOrDefault();
+            must.Contains(c) ? FreeDefender(c, defenders, restrictions, null) : defenders.FirstOrDefault();
     }
 
     // ------------------------------------------------------------------
@@ -292,8 +290,9 @@ public static class CombatDeclarationRules
     /// that can't block alone needs another creature to block beside it.
     /// </summary>
     public static int MaxBlockRequirements(
-        IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, ContinuousEffectsService? effects) =>
-        BestLureChoice(new BlockBoard(attackers, eligibleBlockers, effects), null).Count;
+        IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, ContinuousEffectsService? effects,
+        Func<Permanent, Permanent, bool>? taxed = null) =>
+        BestLureChoice(new BlockBoard(attackers, eligibleBlockers, effects, taxed), null).Count;
 
     /// <summary>
     /// Why the block <paramref name="plan"/> is illegal, or null when it is
@@ -302,10 +301,10 @@ public static class CombatDeclarationRules
     /// </summary>
     public static string? ValidateBlocks(
         BlockPlan plan, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
-        ContinuousEffectsService? effects)
+        ContinuousEffectsService? effects, Func<Permanent, Permanent, bool>? taxed = null)
     {
         if (BlockRestrictionBroken(plan, attackers, eligibleBlockers, effects) is { } broken) return broken;
-        var board = new BlockBoard(attackers, eligibleBlockers, effects);
+        var board = new BlockBoard(attackers, eligibleBlockers, effects, taxed);
         var obeyed = board.Obeyed(plan);
         var max = BestLureChoice(board, null).Count;
         if (obeyed >= max) return null;
@@ -357,9 +356,9 @@ public static class CombatDeclarationRules
     /// </summary>
     public static BlockPlan RepairBlocks(
         BlockPlan plan, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
-        ContinuousEffectsService? effects)
+        ContinuousEffectsService? effects, Func<Permanent, Permanent, bool>? taxed = null)
     {
-        var board = new BlockBoard(attackers, eligibleBlockers, effects);
+        var board = new BlockBoard(attackers, eligibleBlockers, effects, taxed);
         var seen = new HashSet<Permanent>(ReferenceEqualityComparer.Instance);
         var kept = new List<AgentBlock>();
         foreach (var d in plan.Blockers)
@@ -368,10 +367,10 @@ public static class CombatDeclarationRules
             kept.Add(d);
         }
         var trimmed = Settle(kept, board, mustKeepObeyed: false);
-        if (ValidateBlocks(trimmed, attackers, eligibleBlockers, effects) is null) return trimmed;
+        if (ValidateBlocks(trimmed, attackers, eligibleBlockers, effects, taxed) is null) return trimmed;
 
         var built = Build(board, kept);
-        if (ValidateBlocks(built, attackers, eligibleBlockers, effects) is null) return built;
+        if (ValidateBlocks(built, attackers, eligibleBlockers, effects, taxed) is null) return built;
         // Not expected: the seat's choices could not be kept. Build from nothing.
         return Build(board, new List<AgentBlock>());
     }
@@ -512,17 +511,20 @@ public static class CombatDeclarationRules
     {
         private readonly IReadOnlyDictionary<Permanent, IReadOnlyList<Permanent>> _legal;
         private readonly IReadOnlyList<Permanent> _attackers;
+        private readonly Func<Permanent, Permanent, bool>? _taxed;
 
-        public BlockBoard(IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, ContinuousEffectsService? effects)
+        public BlockBoard(IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
+            ContinuousEffectsService? effects, Func<Permanent, Permanent, bool>? taxed)
         {
             _attackers = attackers;
+            _taxed = taxed;
             _legal = LegalBlocks(attackers, eligibleBlockers, effects);
             Lures = attackers.Where(CombatAbilities.MustBeBlockedByAllAble)
                 .Distinct(ReferenceEqualityComparer.Instance).Cast<Permanent>().ToList();
             var lureAble = new Dictionary<Permanent, IReadOnlyList<Permanent>>(ReferenceEqualityComparer.Instance);
             foreach (var (b, legal) in _legal)
             {
-                var mine = legal.Where(IsLure).ToList();
+                var mine = legal.Where(a => IsLure(a) && !Taxed(b, a)).ToList();
                 if (mine.Count > 0) lureAble[b] = mine;
             }
             LureAble = lureAble;
@@ -539,10 +541,13 @@ public static class CombatDeclarationRules
         public bool CanBlock(Permanent blocker, Permanent attacker) =>
             _legal.TryGetValue(blocker, out var legal) && legal.Contains(attacker);
 
+        private bool Taxed(Permanent blocker, Permanent attacker) => _taxed?.Invoke(blocker, attacker) == true;
+
         /// <summary>The requirements <paramref name="plan"/> obeys: blockers
-        /// blocking a Lure-style attacker they are able to block.</summary>
+        /// blocking a Lure-style attacker they are required to block.</summary>
         public int Obeyed(BlockPlan plan) =>
-            plan.Blockers.Count(d => IsLure(d.Attacker) && CanBlock(d.Blocker, d.Attacker));
+            plan.Blockers.Count(d =>
+                IsLure(d.Attacker) && CanBlock(d.Blocker, d.Attacker) && !Taxed(d.Blocker, d.Attacker));
 
         /// <summary>How many creatures are able to block <paramref name="attacker"/>.</summary>
         public int AbleCount(Permanent attacker) => AbleFor(attacker).Count;
@@ -645,7 +650,7 @@ public static class CombatDeclarationRules
             foreach (var a in _attackers)
             {
                 if (IsLure(a)) continue;
-                var able = _legal.Where(kv => !ReferenceEquals(kv.Key, lone) && kv.Value.Contains(a))
+                var able = _legal.Where(kv => !ReferenceEquals(kv.Key, lone) && kv.Value.Contains(a) && !Taxed(kv.Key, a))
                     .Select(kv => kv.Key).ToList();
                 var need = MinBlockers(a);
                 if (able.Count >= need)
@@ -670,7 +675,3 @@ public static class CombatDeclarationRules
         _ => o.ToString() ?? "that",
     };
 }
-
-/// <summary>CR 508.1 / 509.1 — an attack or block declaration that breaks a
-/// restriction or leaves a requirement unmet. Reported, never thrown.</summary>
-public sealed class IllegalCombatDeclarationException(string message) : InvalidOperationException(message);

@@ -15,7 +15,7 @@ public class AttackRestrictionTests
     private Player _bob => _game.Bob;
 
     [Fact]
-    public void GhostlyPrison_BlocksAttackUntilPaid()
+    public void GhostlyPrison_CostsTwoForEachCreatureAttackingItsController()
     {
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2)
         { Owner = _alice, Controller = _alice });
@@ -24,10 +24,7 @@ public class AttackRestrictionTests
         var reg = new AttackRestrictionRegistry();
         reg.Register(restriction);
 
-        reg.MayAttack(bear, _bob).Should().BeFalse();
-
-        restriction.MarkPaid(bear);
-        reg.MayAttack(bear, _bob).Should().BeTrue();
+        reg.CostToAttack(bear, _bob).Should().Be(2);
     }
 
     [Fact]
@@ -41,23 +38,20 @@ public class AttackRestrictionTests
         var reg = new AttackRestrictionRegistry();
         reg.Register(restriction);
 
-        reg.MayAttack(bear, carl).Should().BeTrue();
+        reg.CostToAttack(bear, carl).Should().Be(0);
     }
 
+    // CR 508.1h — every cost in force on one attacker adds up.
     [Fact]
-    public void ClearForTurn_ResetsPaidMarks()
+    public void TheCostsOfSeveralRestrictions_AddUp()
     {
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2)
         { Owner = _alice, Controller = _alice });
-
-        var restriction = PayPerAttackerRestriction.FlatMana(_bob, ManaCost.Parse("2"));
         var reg = new AttackRestrictionRegistry();
-        reg.Register(restriction);
-        restriction.MarkPaid(bear);
-        reg.MayAttack(bear, _bob).Should().BeTrue();
+        reg.Register(PayPerAttackerRestriction.FlatMana(_bob, ManaCost.Parse("2")));
+        reg.Register(PayPerAttackerRestriction.FlatMana(_bob, ManaCost.Parse("1")));
 
-        restriction.ClearForTurn();
-        reg.MayAttack(bear, _bob).Should().BeFalse();
+        reg.CostToAttack(bear, _bob).Should().Be(3);
     }
 
     // ------------------------------------------------------------------
@@ -85,9 +79,7 @@ public class AttackRestrictionTests
         var reg = new AttackRestrictionRegistry();
         reg.Register(restriction);
 
-        reg.MayAttack(bear, jace).Should().BeFalse();
-        restriction.MarkPaid(bear);
-        reg.MayAttack(bear, jace).Should().BeTrue();
+        reg.CostToAttack(bear, jace).Should().Be(2);
     }
 
     [Fact]
@@ -109,10 +101,8 @@ public class AttackRestrictionTests
         var reg = new AttackRestrictionRegistry();
         reg.Register(restriction);
 
-        reg.MayAttack(bear, flippedDfc).Should().BeFalse(
+        reg.CostToAttack(bear, flippedDfc).Should().Be(2,
             "a 'protects planeswalkers you control' paywall must guard an effective planeswalker too");
-        restriction.MarkPaid(bear);
-        reg.MayAttack(bear, flippedDfc).Should().BeTrue();
     }
 
     [Fact]
@@ -132,6 +122,6 @@ public class AttackRestrictionTests
         var reg = new AttackRestrictionRegistry();
         reg.Register(restriction);
 
-        reg.MayAttack(bear, myWalker).Should().BeTrue();
+        reg.CostToAttack(bear, myWalker).Should().Be(0);
     }
 }

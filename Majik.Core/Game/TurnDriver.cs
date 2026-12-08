@@ -419,7 +419,6 @@ public sealed class TurnDriver
         // even though the previous turn ended in TurnEnding.
         _currentTurnState = null;
 
-        var defender = DefenderFor(activePlayer);
 
         // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most one
         // player remains. Each phase block can end the game (lethal burn in
@@ -432,7 +431,7 @@ public sealed class TurnDriver
         if (GameIsOver()) return;
         await RunPreCombatMainAsync(activePlayer, ct);
         if (GameIsOver()) return;
-        await RunCombatPhaseAsync(activePlayer, defender, ct);
+        await RunCombatPhaseAsync(activePlayer, ct);
         if (GameIsOver()) return;
         await RunPostCombatMainAsync(activePlayer, ct);
         if (GameIsOver()) return;
@@ -452,7 +451,6 @@ public sealed class TurnDriver
         _activePlayerForStepEvents = activePlayer;
         if (activePlayer.Game is { } game) game.TurnNumber = turnNumber;
         Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
-        var defender = DefenderFor(activePlayer);
 
         var resume = NormalizeResumePhase(resumePhase);
         // A copy has its source game's combat (Game.Combat). It goes on with
@@ -468,9 +466,9 @@ public sealed class TurnDriver
         if (resume <= ResumePoint.Combat)
         {
             if (attackersDeclared && resume == ResumePoint.Combat)
-                await RunCombatPhaseFromBlocksAsync(activePlayer, defender, ct);
+                await RunCombatPhaseFromBlocksAsync(activePlayer, ct);
             else
-                await RunCombatPhaseAsync(activePlayer, defender, ct);
+                await RunCombatPhaseAsync(activePlayer, ct);
         }
         if (GameIsOver()) return;
         if (resume <= ResumePoint.PostCombatMain) await RunPostCombatMainAsync(activePlayer, ct);
@@ -485,13 +483,6 @@ public sealed class TurnDriver
     /// the turn stops advancing the moment the game has a winner.
     /// </summary>
     private bool GameIsOver() => _players.Count(p => !p.HasLost) <= 1;
-
-    /// <summary>The player combat asks for blocks: the first other player
-    /// still in the game (CR 800.4a), or the first other player when the game
-    /// is over anyway.</summary>
-    private Player DefenderFor(Player activePlayer) =>
-        _players.FirstOrDefault(p => !ReferenceEquals(p, activePlayer) && !p.HasLost)
-        ?? _players.First(p => !ReferenceEquals(p, activePlayer));
 
     /// <summary>
     /// CR 800.4k — the turn of <paramref name="player"/>, who has left the
@@ -587,9 +578,9 @@ public sealed class TurnDriver
     /// The turn's combat phase (CR 506-511) and every additional combat phase
     /// granted during it.
     /// </summary>
-    private async Task RunCombatPhaseAsync(Player activePlayer, Player defender, CancellationToken ct)
+    private async Task RunCombatPhaseAsync(Player activePlayer, CancellationToken ct)
     {
-        await RunOneCombatPhaseAsync(activePlayer, defender, ct);
+        await RunOneCombatPhaseAsync(activePlayer, ct);
         // CR 104.1 / 104.2a — combat is the most common game-ender;
         // GameDriver finalizes the result from the survivor count.
         if (GameIsOver()) return;
@@ -602,7 +593,7 @@ public sealed class TurnDriver
         // Combat-only grants (Combat Celebrant, Fear of Missing Out) do not.
         while (_additionalCombats.TryConsume(out var followedByMainPhase))
         {
-            await RunOneCombatPhaseAsync(activePlayer, defender, ct);
+            await RunOneCombatPhaseAsync(activePlayer, ct);
             if (GameIsOver()) return;
 
             if (followedByMainPhase)
@@ -626,10 +617,8 @@ public sealed class TurnDriver
     /// (declare blockers, combat damage,) end of combat. Stops where the game
     /// ends (CR 104.1).
     /// </summary>
-    private async Task RunOneCombatPhaseAsync(Player activePlayer, Player defender, CancellationToken ct)
+    private async Task RunOneCombatPhaseAsync(Player activePlayer, CancellationToken ct)
     {
-        // CR 800.4a — the defender named as the turn began may have left the game.
-        if (defender.HasLost) defender = DefenderFor(activePlayer);
         SetTurnState(PhaseStateType.Combat);
         // CR 508.1 — reset the per-combat attacker tally so current-combat X
         // effects (Raffine, Scheming Seer) count THIS combat's attackers, not
@@ -642,7 +631,7 @@ public sealed class TurnDriver
         if (GameIsOver()) return;
 
         SetPhase(StepStateType.DeclareAttackers);
-        await RunCombat(activePlayer, defender, ct);
+        await RunCombat(activePlayer, ct);
         if (GameIsOver()) return;
 
         // CR 511 — every combat phase has its own end of combat step, so "at"
@@ -679,7 +668,7 @@ public sealed class TurnDriver
     /// game's queue, not the resumed clone.
     /// </summary>
     private async Task RunCombatPhaseFromBlocksAsync(
-        Player activePlayer, Player defender, CancellationToken ct)
+        Player activePlayer, CancellationToken ct)
     {
         // SetTurnState/SetPhase field writes WITHOUT their event publications:
         // the live game already emitted PhaseStateChangedEvent(Combat) and the
@@ -695,10 +684,9 @@ public sealed class TurnDriver
             activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatFromBlocksAsync(
-            activePlayer, defender, _agents[defender], ctx, ct,
+            activePlayer, _agents, ctx, ct,
             // CR 509.4 — same in-step priority machinery RunCombat supplies.
             grantStepPriority: (_, roundCt) => PriorityRound(activePlayer, roundCt),
-            attackerAgent: _agents[activePlayer],
             enterStep: EnterStep);
 
         if (GameIsOver()) return;
@@ -1965,7 +1953,7 @@ public sealed class TurnDriver
         return def;
     }
 
-    private async Task RunCombat(Player attacker, Player defender, CancellationToken ct)
+    private async Task RunCombat(Player attacker, CancellationToken ct)
     {
         var eligibleAttackers = attacker.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
@@ -2016,8 +2004,7 @@ public sealed class TurnDriver
             attacker, _players, attacker, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatAsync(
-            attacker, defender,
-            _agents[attacker], _agents[defender],
+            attacker, _agents,
             eligibleAttackers, ctx, ct,
             // CR 508.4 / 509.4 — grant priority WITHIN the declare-attackers and
             // declare-blockers steps. CombatFlow invokes this after attackers

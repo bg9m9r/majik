@@ -355,7 +355,7 @@ public partial class CombatDeclarationInAGameTests
         {
             var fault = faults.Faults.Should()
                 .ContainSingle("the engine reports the illegal declaration once, and its correction is legal").Which;
-            fault.Exception.Should().BeOfType<Majik.Core.Combat.IllegalCombatDeclarationException>();
+            fault.Exception.Should().BeOfType<Majik.Core.Decisions.IllegalAnswerException>();
             fault.Context.Should().StartWith("Bob");
             fault.Exception.Message.Should().Contain("alone");
         }

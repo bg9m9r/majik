@@ -1203,13 +1203,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 508.1 — settle the rules on the whole declaration ("can't attack
         // alone", "attacks each combat if able") the engine's way.
         var plan = new CombatPlan(attacks);
-        var restrictions = Majik.Core.Combat.AttackRestrictionRegistryProvider.Current;
-        return Task.FromResult(
-            Majik.Core.Combat.CombatDeclarationRules.ValidateAttacks(
-                plan, eligibleAttackersAll, ctx.Self, defender, ctx.AllPlayers, null, restrictions) is null
-                ? plan
-                : Majik.Core.Combat.CombatDeclarationRules.RepairAttacks(
-                    plan, eligibleAttackersAll, ctx.Self, defender, ctx.AllPlayers, null, restrictions));
+        var request = ctx.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
+            ctx.Self, eligibleAttackersAll, ctx.AllPlayers, null, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
+        return Task.FromResult(request.Check(plan) is null ? plan : request.Repair(plan));
     }
 
     private static int EffectivePower(Permanent c)
@@ -1391,10 +1387,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // rules on the whole declaration ("must be blocked by all able",
         // "can't block alone"); settle them the engine's way.
         var plan = new BlockPlan(assignments);
-        return Task.FromResult(
-            Majik.Core.Combat.CombatDeclarationRules.ValidateBlocks(plan, attackersAll, eligibleBlockersAll, null) is null
-                ? plan
-                : Majik.Core.Combat.CombatDeclarationRules.RepairBlocks(plan, attackersAll, eligibleBlockersAll, null));
+        var request = ctx.BlockDeclaration
+            ?? new Majik.Core.Combat.BlockRequest(ctx.Self, attackersAll, eligibleBlockersAll);
+        return Task.FromResult(request.Check(plan) is null ? plan : request.Repair(plan));
     }
 
     // ----- combat-block helpers -----
