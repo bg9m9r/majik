@@ -85,7 +85,9 @@ public class XCostClassTests(ITestOutputHelper output)
     [
         // #3538: Disrupting Shoal, Genesis Wave, Kozilek's Command and March of
         // Otherworldly Light bind by their factory definitions, which read X.
-        "Chord of Calling", "Prismatic Ending", "Secure the Wastes",
+        // #4887: Chord of Calling binds by its factory's builder, which reads X,
+        // now that the convoke wrapper no longer binds it with its X dropped.
+        "Prismatic Ending", "Secure the Wastes",
     ];
 
     /// <summary>Implemented spells whose definition reads X as mana while

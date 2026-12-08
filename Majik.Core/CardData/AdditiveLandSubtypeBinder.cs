@@ -77,7 +77,7 @@ public static class AdditiveLandSubtypeBinder
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(effects);
 
-        if (card is not Land land) return false;
+        if (BuiltCard.AsLand(card) is not { } land) return false;
 
         var text = entity.OracleText;
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -91,14 +91,16 @@ public static class AdditiveLandSubtypeBinder
         }
 
         // CR 305.7 — "Each land is a [basic] in addition to its other land
-        // types." Scope every Land (including the source itself); additively
-        // grant the basic land subtype. The intrinsic mana ability of the
+        // types." Scope every land (including the source itself, and a land
+        // creature such as Dryad Arbor); additively grant the basic land
+        // subtype. The scope is asked inside the layer 4 pass it is part of, so
+        // it reads the printed types (CR 613.8): the pass has no earlier answer. The intrinsic mana ability of the
         // granted subtype (CR 305.6) is derived by EffectiveManaAbilities.
         var lifecycle = new GrantLandSubtypeStaticEffect(
             land,
             effects,
             eventBus,
-            scope: p => p is Land,
+            scope: p => p.PrintedCardTypes.Contains(CardType.Land),
             subtypeToGrant: subtype);
         lifecycle.Attach();
 

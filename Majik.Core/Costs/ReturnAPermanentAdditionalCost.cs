@@ -56,7 +56,7 @@ public sealed class ReturnAPermanentAdditionalCost : IChooseAdditionalCostPaymen
         caster.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? caster, caster))
-            .OrderBy(p => p.HasType(CardType.Land))
+            .OrderBy(p => CurrentTypes.HasType(p, CardType.Land))
             .ThenBy(p => ValueObjects.ManaCost.Parse(p.ManaCost ?? "").TotalValue)
             .ToList();
 }

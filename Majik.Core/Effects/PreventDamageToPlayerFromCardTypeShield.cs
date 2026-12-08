@@ -46,7 +46,7 @@ public sealed class PreventDamageToPlayerFromCardTypeShield : IDamagePrevention
         if (intent.Amount <= 0) return false;
         var controller = _source.Controller;
         if (controller == null || !ReferenceEquals(intent.TargetPlayer, controller)) return false;
-        return intent.Source is ICard sourceCard && sourceCard.HasType(_type);
+        return intent.Source is ICard sourceCard && CurrentTypes.HasType(sourceCard, _type);
     }
 
     // CR 615.1 / 702.16e — prevention cancels the damage entirely.

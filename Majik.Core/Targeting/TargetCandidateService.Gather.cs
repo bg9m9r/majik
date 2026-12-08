@@ -82,9 +82,9 @@ public static partial class TargetCandidateService
             TargetCategory.ArtifactOrEnchantment => AllPermanents()
                 .Where(p => HasCardType(p, CardType.Artifact) || HasCardType(p, CardType.Enchantment)),
             TargetCategory.Spell => SpellTypes(description) is { } types
-                ? Spells().Where(s => types.Any(t => s.Card is Card sc && sc.HasType(t)))
+                ? Spells().Where(s => types.Any(t => s.Card is Card sc && CurrentTypes.HasType(sc, t)))
                 : NonSpellType(description) is { } not
-                    ? Spells().Where(s => !(s.Card is Card nc && nc.HasType(not)))
+                    ? Spells().Where(s => !(s.Card is Card nc && CurrentTypes.HasType(nc, not)))
                     : Spells(),
             TargetCategory.SpellOrPermanent => Spells().Cast<object>()
                 .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster, announcedX)),
@@ -234,7 +234,7 @@ public static partial class TargetCandidateService
     }
 
     private static bool SpellIsCreature(Majik.Core.Spells.ISpell s) =>
-        s.Card?.HasType(CardType.Creature) == true;
+        s.Card is { } card && CurrentTypes.HasType(card, CardType.Creature);
 
     // CR 115.5 / 702 — reuse the engine's keyword-gated legality check. A
     // permissive spec accepting every type/player lets TargetLegality.IsLegal

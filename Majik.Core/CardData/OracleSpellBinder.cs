@@ -126,7 +126,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Counters.CreaturesGetPlusCounterTemplate(),
             new SpellTemplates.Templates.Counters.PumpCreatureTemplate(),
             new SpellTemplates.Templates.Counters.DebuffCreatureTemplate(),
-            new SpellTemplates.Templates.Counters.GrantProtectionFromColorTemplate(),
             new SpellTemplates.Templates.Counters.VarPumpPerCreatureTemplate(),
             new SpellTemplates.Templates.Counters.SameNamePumpTemplate(),
             new SpellTemplates.Templates.Counters.MultiKeywordGrantTilEotTemplate(),
@@ -450,8 +449,9 @@ public static class OracleSpellBinder
         // back to the printed KeywordAbility marker plus the
         // IndestructibleGrantRegistry (Darksteel Forge's "Other artifacts
         // you control have indestructible" grant).
-        if (permanent is Creature creature)
+        if (permanent.IsEffectivelyCreature())
         {
+            var creature = permanent;
             if (Majik.Core.Combat.CombatAbilities.HasIndestructible(creature))
                 return true;
             // CR 702.12 — creatures granted indestructible by an external

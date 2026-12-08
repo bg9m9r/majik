@@ -114,10 +114,10 @@ public static class NeoformFactory
                 // CR 601.2f cost payment). Tests that exercise the effect
                 // directly thread a ChosenSpellParams with the
                 // SacrificeACreatureAdditionalCost already paid.
-                Creature? sacrificed = null;
+                Permanent? sacrificed = null;
                 foreach (var paid in p.AdditionalCostPaymentsOrEmpty)
                 {
-                    if (paid is SacrificeACreatureAdditionalCost sac && sac.Sacrificed is Creature c)
+                    if (paid is SacrificeACreatureAdditionalCost sac && sac.Sacrificed is { } c)
                     {
                         sacrificed = c;
                         break;

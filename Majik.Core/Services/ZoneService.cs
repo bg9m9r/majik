@@ -232,7 +232,7 @@ public class ZoneService
             var chars = fx.Compute(perm);
             return (chars.Types.ToList(), chars.Subtypes.ToList());
         }
-        return (card.CardTypes.ToList(), card.Subtypes.ToList());
+        return (CurrentTypes.Types(card).ToList(), CurrentTypes.Subtypes(card).ToList());
     }
 
     /// <summary>

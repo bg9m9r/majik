@@ -196,7 +196,7 @@ public sealed class MoxDiamondEntersReplacementEffect
     /// <summary>CR 614.6 — the alternative cost ("discard a land") is only
     /// payable when the chooser has a land card in hand.</summary>
     private static List<ICard> LandsInHand(Player chooser) =>
-        chooser.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Land)).ToList();
+        chooser.Zones.Hand.GetCards().Where(c => CurrentTypes.HasType(c, CardType.Land)).ToList();
 
     /// <summary>Move the chosen land Hand → Graveyard (CR 701.16).</summary>
     private static void DiscardPick(Player chooser, ICard pick)

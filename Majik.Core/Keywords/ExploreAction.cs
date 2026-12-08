@@ -96,7 +96,7 @@ public static class ExploreAction
             return;
         }
 
-        if (revealed.HasType(CardType.Land))
+        if (CurrentTypes.HasType(revealed, CardType.Land))
         {
             // CR 701.40b — land card goes to the controller's hand. No counter.
             MoveFromLibrary(revealed, controller, ZoneType.Hand, zoneSvc);

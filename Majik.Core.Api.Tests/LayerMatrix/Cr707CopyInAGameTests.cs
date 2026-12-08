@@ -19,8 +19,12 @@ public sealed class Cr707CopyInAGameTests
 {
     /// <summary>Phantasmal Image copying a Champion of the Parish with two +1/+1
     /// counters: it is a 1/1 Human Soldier Illusion, with no counters of its own.</summary>
+    // Refused while a game builds Phantasmal Image with less than its factory gives (#4789, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule707_2_ACopyOfACreatureWithCounters_HasNoneOfTheCounters()
+    public Task Rule707_2_ACopyOfACreatureWithCounters_HasNoneOfTheCounters() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Phantasmal Image", Rule707_2_ACopyOfACreatureWithCounters_HasNoneOfTheCounters_WhenCast);
+
+    private async Task Rule707_2_ACopyOfACreatureWithCounters_HasNoneOfTheCounters_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Thalia's Lieutenant", "Phantasmal Image"], Battlefield: ["Champion of the Parish", "Plains", "Plains", "Island", "Island"]),

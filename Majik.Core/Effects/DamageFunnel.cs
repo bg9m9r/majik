@@ -181,7 +181,7 @@ public static class DamageFunnel
     // A spell's damage: an instant or sorcery card (its source while it
     // resolves, CR 608.2h); any other card's damage is from it or its ability.
     private static bool IsSpell(ICard? card) =>
-        card is not null && (card.HasType(Cards.Types.CardType.Instant) || card.HasType(Cards.Types.CardType.Sorcery));
+        card is not null && (CurrentTypes.HasType(card, Cards.Types.CardType.Instant) || CurrentTypes.HasType(card, Cards.Types.CardType.Sorcery));
 
     /// <summary>The intent for a target, or null for a shape the bus does not
     /// key on (a permanent that is neither a creature nor a planeswalker).</summary>
@@ -190,12 +190,15 @@ public static class DamageFunnel
         info ??= DamageSourceInfo.Of(source);
         DamageIntent? intent = target switch
         {
-            // CR 712 — a Creature instance with its planeswalker back face up.
-            Creature c when !c.IsEffectivePlaneswalker() || c.IsEffectivelyCreature()
-                => new DamageIntent(source, amount, TargetCreature: c),
+            // CR 120.3c — a planeswalker, a planeswalker card that is also a
+            // creature included (Apply marks the damage on it as well).
             Planeswalker pw => new DamageIntent(source, amount, TargetPlaneswalker: pw),
-            Permanent p when p.IsEffectivePlaneswalker() => new DamageIntent(source, amount, TargetPlaneswalker: p),
-            // #4352 — a land animated into a creature (CR 120.3e).
+            // CR 712.8e — a card with its planeswalker back face up, which is
+            // not a creature while that face is up.
+            Permanent p when p.IsEffectivePlaneswalker() && !p.IsEffectivelyCreature()
+                => new DamageIntent(source, amount, TargetPlaneswalker: p),
+            // CR 120.3e — whatever is a creature now (CR 613.1d): a creature
+            // card, or a land animated into one (#4352).
             Permanent p when p.IsEffectivelyCreature() => new DamageIntent(source, amount, TargetCreature: p),
             Player pl => new DamageIntent(source, amount, TargetPlayer: pl),
             _ => null,

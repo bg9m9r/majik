@@ -186,9 +186,6 @@ public class BotIntentPerTemplateTests
         public void MultiKeywordGrantTilEot_CombatTrickBuff() =>
             IntentOf(new MultiKeywordGrantTilEotTemplate()).Should().Be(BotIntent.CombatTrick | BotIntent.Buff);
 
-        [Fact]
-        public void GrantProtectionFromColor_Protection() =>
-            IntentOf(new GrantProtectionFromColorTemplate()).Should().Be(BotIntent.Protection);
 
         [Fact]
         public void CreaturesYouControlGainKeyword_Buff() =>

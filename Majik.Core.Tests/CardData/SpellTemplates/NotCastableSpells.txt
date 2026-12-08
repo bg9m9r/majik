@@ -4,6 +4,8 @@
 # #4005 (board wipes): template-only spells whose sweep text a template now refuses (it read only part of it, e.g. "each creature target player controls" as every creature) are not castable until a template reads them; none is implemented.
 # #4700: rows the Legacy and Vintage pool added with a factory but no cast definition; refused (#4795).
 # #4908: spells a template bound with a target phrase the card does not print (wider or other targets than its text allows); refused until the template passes the printed phrase (#4916).
+# #4887 (owner decision #4885): convoke and strive spells the wrapper template bound "in full" whatever the template under the keyword line dropped ("up to two", a second sentence, a mode), or with no effect at all; none is implemented.
+# #4887 (owner decisions #4884, #4885; seen in #4839): spells bound through the stub template for "gains protection from the color of your choice", which asked for no color and granted a protection that protected from nothing (CR 702.16); the template is removed and none is implemented.
 Abuelo's Awakening
 Abzan Advantage
 Academic Dispute
@@ -41,6 +43,7 @@ Another Round
 Anzrag's Rampage
 Apex of Power
 Appeal // Authority
+Appeal to Eirdu
 Arcane Omens
 Arcbond
 Archaic's Agony
@@ -52,6 +55,7 @@ Armed and Armored
 Army of the Damned
 Arrow Volley Trap
 Artillery Blast
+Artistic Refusal
 Ashling's Command
 Ashnod's Intervention
 Asinine Antics
@@ -105,6 +109,7 @@ Bitter Ordeal
 Black Sun's Zenith
 Blackmail
 Blacksmith's Skill
+Blessed Breath
 Blessings of Nature
 Blind with Anger
 Blinding Flare
@@ -112,6 +117,7 @@ Blinding Fog
 Blinkmoth Infusion
 Blitz of the Thunder-Raptor
 Blood Tribute
+Bloodline Bidding
 Bloodscent
 Bloodsoaked Insight // Sanguine Morass
 Blot Out
@@ -136,6 +142,7 @@ Built to Smash
 Bulk Up
 Burn at the Stake
 Burning Curiosity
+Burning Sun's Fury
 Bury in Books
 By Invitation Only
 Cabal Ritual
@@ -156,10 +163,12 @@ Cauldron Haze
 Cauldron's Gift
 Cease // Desist
 Celestial Flare
+Center Soul
 Cerebral Eruption
 Chain Reaction
 Chameleon Blur
 Channel Harm
+Chant of Vitu-Ghazi
 Chaotic Backlash
 Chaotic Transformation
 Charge of the Forever-Beast
@@ -186,6 +195,7 @@ Comet Storm
 Command the Dreadhorde
 Commit // Memory
 Commune with Lava
+Complete the Circuit
 Confiscation Coup
 Conflagrate
 Conflux
@@ -222,6 +232,7 @@ Curse of the Cabal
 Curse of the Swine
 Curse of the Werefox
 Cut // Ribbons
+Cut Short
 Cut Your Losses
 Cut of the Profits
 Cut the Tethers
@@ -331,6 +342,7 @@ Elemental Teachings
 Elemental Uprising
 Eliminate the Competition
 Ember Gale
+Emerge Unscathed
 Emergent Ultimatum
 Emeria's Call // Emeria, Shattered Skyclave
 Empty the Catacombs
@@ -339,6 +351,7 @@ End Hostilities
 End of the Hunt
 End the Festivities
 Endless Detour
+Endless Obedience
 Enduring Ideal
 Engulf the Shore
 Enshrined Memories
@@ -473,6 +486,7 @@ Glistening Dawn
 Glorious End
 Go Nuts!
 Goblin Gathering
+Gods Willing
 Graceful Reprieve
 Graceful Takedown
 Granulate
@@ -503,6 +517,7 @@ Hard-Hitting Question
 Harm's Way
 Harmless Assault
 Harmless Offering
+Harmonized Crescendo
 Harness Infinity
 Harness by Force
 Harrow
@@ -735,6 +750,7 @@ Nightmare Void
 Nightmare's Thirst
 Nightmarish End
 Nissa's Encouragement
+Nissa's Expedition
 Nissa's Pilgrimage
 Nissa's Triumph
 Noggin Whack
@@ -856,6 +872,7 @@ Reconstruct History
 Recurring Insight
 Red Sun's Twilight
 Redeem
+Redeem the Lost
 Redirect
 Redirect Lightning
 Reduce // Rubble
@@ -890,6 +907,7 @@ Retether
 Retract
 Return the Favor
 Return to Action
+Return to the Ranks
 Return to the Sewers
 Revealing Wind
 Revenge of the Hunted
@@ -987,6 +1005,7 @@ Shard Convergence
 Shatter the Source
 Shattered Perception
 Shatterskull Smashing // Shatterskull, the Hammer Pass
+Shelter
 Shielded Passage
 Shields of Velis Vel
 Shifting Borders
@@ -1056,6 +1075,7 @@ Spring // Mind
 Spry and Mighty
 Square Up
 Squirming Emergence
+Stain the Mind
 Start // Finish
 Startled Awake // Persistent Nightmare
 Startling Development
@@ -1121,6 +1141,7 @@ Tears of Rage
 Tectonic Hazard
 Telemin Performance
 Telling Time
+Temporal Cleansing
 Temporal Eddy
 Temporal Intervention
 Tempted by the Oriq
@@ -1169,6 +1190,7 @@ Trade the Helm
 Tragic Arrogance
 Trait Doctoring
 Traitor's Clutch
+Transcendent Message
 Transgress the Mind
 Trapfinder's Trick
 Traumatize
@@ -1201,12 +1223,14 @@ Uncovered Clues
 Under the Skin
 Undying Evil
 Undying Flames
+Unexpected Assistance
 Unexpected Fangs
 Unexpected Results
 Unforge
 United Battlefront
 Unleash Fury
 Unlucky Drop
+Unmake the Graves
 Unmarked Grave
 Unmoored Ego
 Unnerving Grasp
@@ -1245,6 +1269,7 @@ Volcanic Rush
 Volcanic Salvo
 Wail of the Forgotten
 Wake to Slaughter
+Wanderwine Farewell
 War Report
 Wargate
 Warp World
@@ -1265,6 +1290,7 @@ Whiplash Trap
 Whirlwind Denial
 Whispering Madness
 White Sun's Twilight
+Wicked Slumber
 Widespread Brutality
 Widow's Bite
 Wild Onslaught
@@ -1278,6 +1304,7 @@ Winds of Qal Sisma
 Wing Puncture
 Wing Shards
 Wings of Velis Vel
+Winnowing
 Wisdom of Ages
 Wisecrack
 Witch's Vengeance

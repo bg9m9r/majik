@@ -242,14 +242,14 @@ public abstract record ProtectionQuality
         public static IReadOnlyCollection<CardType> Types(object source) => Card(source) switch
         {
             Permanent { ActiveEffects: { } fx } p => fx.Compute(p).Types,
-            { } c => c.CardTypes.ToList(),
+            { } c => CurrentTypes.Types(c),
             null => Array.Empty<CardType>(),
         };
 
         public static IReadOnlySet<CardSubtype> Subtypes(object source) => Card(source) switch
         {
             Permanent p => p.GetEffectiveSubtypes(),
-            { } c => c.Subtypes.ToHashSet(),
+            { } c => CurrentTypes.Subtypes(c).ToHashSet(),
             null => new HashSet<CardSubtype>(),
         };
 

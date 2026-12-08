@@ -24,6 +24,8 @@ namespace Majik.Core.CardData;
 /// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
+/// <item><see cref="UncalledOverloadLosses"/>: a card a game builds with less than its factory
+/// gives (owner decision, 2026-12-07, #4885 and #4887);</item>
 /// <item>an Aura that is not among the <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
 /// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
@@ -81,7 +83,7 @@ public static class CardImplementation
         // real game (owner decision, 2026-12-07); the others are refused, in
         // every game and with or without a definition. The proof is the
         // Aura's done record (#4886).
-        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)
+        if (CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Enchantment) && CurrentTypes.HasSubtype(card, Majik.Core.Cards.Types.CardSubtype.Aura)
             && !UnimplementedCards.ProvedAuras.Contains(card.Name))
         {
             return new(
@@ -157,7 +159,7 @@ public static class CardImplementation
     public static bool IsLandPlayable(ICard card, out string? reason)
     {
         ArgumentNullException.ThrowIfNull(card);
-        var backLand = card is Card { MdfcState: not null } && !card.HasType(Majik.Core.Cards.Types.CardType.Land);
+        var backLand = card is Card { MdfcState: not null } && !CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Land);
         return IsFacePlayable(card, backLand, out reason);
     }
 
@@ -241,6 +243,12 @@ public static class CardImplementation
                     : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).",
                 $"{way.Text} is not supported yet.");
         }
+        // #4887 — a card a game builds with less than its factory gives
+        // (owner decision, 2026-12-07, #4885): the rows of the guard's file.
+        if (UncalledOverloadLosses.Reason(name) is { } lost)
+        {
+            return new(lost, UncalledOverloadLosses.Summary(name)!);
+        }
         if (NewCards.AwaitsDefinition(name))
         {
             return new(
@@ -299,6 +307,7 @@ public static class CardImplementation
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
         Add(AlternativeCostNotRead, "alternative cost not read");
+        foreach (var (name, loss) in UncalledOverloadLosses.Cards) Add(loss.Issue, $"UncalledOverloadLosses: {name}");
         return cited;
     }
 }

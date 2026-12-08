@@ -254,7 +254,7 @@ public class ActionValidator
         // (Ranger-Captain of Eos).
         if (card != null
             && player != null
-            && !card.HasType(Cards.Types.CardType.Creature)
+            && !CurrentTypes.HasType(card, Cards.Types.CardType.Creature)
             && CastingRestrictions.CannotCastNoncreatureSpell(player))
         {
             return ValidationResult.Invalid(
@@ -269,7 +269,7 @@ public class ActionValidator
         // Mana value is computed as printed MV + chosen X (CR 202.3b), the
         // same convention Chalice of the Void uses for its MV comparison.
         if (card is Card mvCard
-            && !mvCard.HasType(Cards.Types.CardType.Creature))
+            && !CurrentTypes.HasType(mvCard, Cards.Types.CardType.Creature))
         {
             var manaValue = SpellManaValue.With(mvCard, announcedX);
             if (CastingRestrictions.IsNoncreatureManaValueBlocked(manaValue))
@@ -338,7 +338,7 @@ public class ActionValidator
         // this turn" counter.
         if (card != null
             && player != null
-            && !card.HasType(Cards.Types.CardType.Artifact)
+            && !CurrentTypes.HasType(card, Cards.Types.CardType.Artifact)
             && CastingRestrictions.IsRestrictedByCanonistNonartifact(player))
         {
             return ValidationResult.Invalid(

@@ -139,7 +139,7 @@ public static class ExilePlayPermission
         // a land — it is never a legal cast source), keeping the call shape
         // uniform; the land-play grant is the one the land-play path consults.
         exiledCard.GrantRuntimeExileCast(caster, cost, spendAsAnyColor);
-        var isLand = exiledCard.HasType(Cards.Types.CardType.Land);
+        var isLand = CurrentTypes.HasType(exiledCard, Cards.Types.CardType.Land);
         if (isLand) exiledCard.GrantRuntimeExileLandPlay(caster);
 
         void Revoke()
@@ -248,7 +248,7 @@ public static class ExilePlayPermission
         {
             if (c is Card concrete
                 && ReferenceEquals(concrete.RuntimeExileLandPlayAllowedPlayer, player)
-                && concrete.HasType(Cards.Types.CardType.Land))
+                && CurrentTypes.HasType(concrete, Cards.Types.CardType.Land))
             {
                 yield return concrete;
             }

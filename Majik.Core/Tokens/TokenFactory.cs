@@ -412,7 +412,7 @@ public static class TokenFactory
     /// </summary>
     public static readonly SpendRestriction PowerstoneSpendRestriction =
         new("artifact spell",
-            spell => spell?.Card != null && spell.Card.HasType(CardType.Artifact));
+            spell => spell?.Card != null && CurrentTypes.HasType(spell.Card, CardType.Artifact));
 
     /// <summary>Eldrazi Spawn (CR 111.10): colorless creature token, 0/1, with
     /// "Sacrifice this creature: Add {C}." mana ability. CR 605.1 — the

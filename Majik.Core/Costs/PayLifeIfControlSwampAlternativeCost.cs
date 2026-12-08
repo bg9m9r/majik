@@ -66,7 +66,7 @@ public sealed class PayLifeIfControlSwampAlternativeCost : IAlternativeCost
         if (caster == null) return false;
         if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
         return caster.Zones.Battlefield.GetCards()
-            .Any(c => c.HasType(CardType.Land) && c.HasSubtype(RequiredSubtype));
+            .Any(c => CurrentTypes.HasType(c, CardType.Land) && CurrentTypes.HasSubtype(c, RequiredSubtype));
     }
 
     /// <summary>

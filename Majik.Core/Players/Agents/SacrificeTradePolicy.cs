@@ -63,7 +63,7 @@ public static class SacrificeTradePolicy
             // nothing to give up, so it goes first.
             .ThenBy(p => !CreatureSacrificeActivationPolicy.ReturnsWhenItDies(p))
             .ThenBy(IsManaSourceOrEngine)
-            .ThenBy(p => p.HasType(CardType.Creature))
+            .ThenBy(p => CurrentTypes.HasType(p, CardType.Creature))
             .ThenBy(p => !p.IsToken)
             .ThenBy(GiveUpValue)
             .ToList();
@@ -71,9 +71,9 @@ public static class SacrificeTradePolicy
     /// <summary>A land, a permanent with a mana ability (CR 605.1a) or a Saga
     /// (CR 714): it keeps paying, so it is given up last.</summary>
     private static bool IsManaSourceOrEngine(Permanent p) =>
-        p.HasType(CardType.Land)
+        CurrentTypes.HasType(p, CardType.Land)
         || p.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Any()
-        || p.HasSubtype(CardSubtype.Saga);
+        || CurrentTypes.HasSubtype(p, CardSubtype.Saga);
 
     /// <summary>What a mana source adds to a permanent's worth when it is
     /// given up: a land or a permanent with a mana ability pays for every
@@ -96,9 +96,9 @@ public static class SacrificeTradePolicy
     {
         ArgumentNullException.ThrowIfNull(permanent);
         var value = Value(permanent);
-        if (permanent.HasType(CardType.Land) || permanent.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Any())
+        if (CurrentTypes.HasType(permanent, CardType.Land) || permanent.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Any())
             value += ManaSourceValue;
-        if (permanent.HasSubtype(CardSubtype.Saga)) value += EngineValue;
+        if (CurrentTypes.HasSubtype(permanent, CardSubtype.Saga)) value += EngineValue;
         return value;
     }
 
@@ -175,7 +175,7 @@ public static class SacrificeTradePolicy
         Player => PlayerTargetValue,
         Permanent p => ManaCost.Parse(p.ManaCost ?? "").TotalValue * 2
             + (p.IsToken ? 0 : 2)
-            + (p is Creature c ? Math.Max(0, c.Power) + Math.Max(0, c.Toughness) : 0)
+            + (p.IsEffectivelyCreature() ? Math.Max(0, p.GetEffectivePower()) + Math.Max(0, p.GetEffectiveToughness()) : 0)
             + (p.HasSupertype(CardSupertype.Legendary) ? 2 : 0)
             + (p.GetEffectiveLoyalty() is { } loyalty ? 4 + Math.Max(0, loyalty) : 0),
         ICard card => CardValue(card),

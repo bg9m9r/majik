@@ -71,7 +71,7 @@ public class DamagePreventionTemplateTests
         // Resolve: a 5-damage intent gets 4 absorbed, 1 passes through.
         var attacker = new Creature("a", "", 5, 5);
         var defender = _game.Bob;
-        var result = bus.Apply(new DamageIntent(attacker, 5, TargetPlayer: defender));
+        var result = bus.Apply(new DamageIntent(attacker, 5, TargetPlayer: defender) { IsCombatDamage = true });
         result.Should().NotBeNull();
         result!.Amount.Should().Be(1);
     }
@@ -188,8 +188,8 @@ public class DamagePreventionTemplateTests
         var blocker = new Creature("b", "", 2, 2);
         var defender = _game.Bob;
 
-        bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender)).Should().BeNull();
-        bus.Apply(new DamageIntent(attacker, 4, TargetCreature: blocker))
+        bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender) { IsCombatDamage = true }).Should().BeNull();
+        bus.Apply(new DamageIntent(attacker, 4, TargetCreature: blocker) { IsCombatDamage = true })
             .Should().NotBeNull("creature-bound combat damage still resolves");
     }
 

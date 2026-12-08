@@ -145,7 +145,7 @@ public sealed class SacrificeTwoArtifactsCost : ICost, IRebindableCost, ISacrifi
     private IEnumerable<Permanent> EligibleArtifacts(Player player) =>
         SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
-            .Where(p => p.HasType(CardType.Artifact)
+            .Where(p => CurrentTypes.HasType(p, CardType.Artifact)
                      && (_excludeSource == null || !ReferenceEquals(p, _excludeSource)));
 
     /// <summary>CR 601.2h / 602.2b — the player chooses which permanents the
@@ -154,7 +154,7 @@ public sealed class SacrificeTwoArtifactsCost : ICost, IRebindableCost, ISacrifi
 
     /// <summary>CR 701.21a — the permanents of the kind the player controls, least valuable first.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p.HasType(CardType.Artifact) && (_excludeSource == null || !ReferenceEquals(p, _excludeSource)));
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => CurrentTypes.HasType(p, CardType.Artifact) && (_excludeSource == null || !ReferenceEquals(p, _excludeSource)));
 
     /// <summary>Stamp the player's choice (CR 601.2h).</summary>
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>

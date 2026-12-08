@@ -49,7 +49,7 @@ public class SpellCaster
         }
 
         // Check card type restrictions
-        if (card.HasType(CardType.Sorcery))
+        if (CurrentTypes.HasType(card, CardType.Sorcery))
         {
             // Sorceries can only be cast during main phase with empty stack (Rule 307.1)
             if (!isMainPhase || !isStackEmpty)

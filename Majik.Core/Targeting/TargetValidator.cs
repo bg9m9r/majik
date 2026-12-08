@@ -111,7 +111,7 @@ public class TargetValidator
                     var permanent = targetImpl.GetPermanent();
                     if (permanent != null && specification.RequiredCardTypes != null)
                     {
-                        var hasRequiredType = specification.RequiredCardTypes.Any(type => permanent.HasType(type));
+                        var hasRequiredType = specification.RequiredCardTypes.Any(type => CurrentTypes.HasType(permanent, type));
                         if (!hasRequiredType)
                         {
                             return false;
@@ -191,7 +191,7 @@ public class TargetValidator
                 // Check card type requirements
                 if (specification.RequiredCardTypes != null)
                 {
-                    var hasRequiredType = specification.RequiredCardTypes.Any(type => permanent.HasType(type));
+                    var hasRequiredType = specification.RequiredCardTypes.Any(type => CurrentTypes.HasType(permanent, type));
                     if (!hasRequiredType)
                     {
                         continue;

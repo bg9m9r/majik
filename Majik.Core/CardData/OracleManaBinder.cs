@@ -292,7 +292,7 @@ public static class OracleManaBinder
 
         foreach (var (subtype, color) in BasicLandColors)
         {
-            if (card.HasSubtype(subtype))
+            if (CurrentTypes.HasSubtype(card, subtype))
             {
                 card.AddAbility(new ManaAbility(card, controller, ManaCost.Parse(color)));
                 return true;
@@ -362,7 +362,7 @@ public static class OracleManaBinder
         // the source-agnostic {T}-cost mana clauses). Each colour binds as its
         // own pay-life ManaAbility (CR 119.4 life-floor gate). Only Land cards
         // carry this shape, so it's a no-op on non-lands.
-        if (card is Land payLifeLand)
+        if (BuiltCard.AsLand(card) is { } payLifeLand)
         {
             // Grove of the Burnwillows — "{T}: Add {R} or {G}. Each opponent
             // gains 1 life." The two coloured modes carry an "each opponent
@@ -425,8 +425,8 @@ public static class OracleManaBinder
                     },
                     additionalCostPayer: ManaAbilityCosts.PayLife(2));
                 boseiju.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
-                boseiju.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Instant)
-                    || spell.HasType(Majik.Core.Cards.Types.CardType.Sorcery);
+                boseiju.ProvenanceAppliesTo = spell => CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Instant)
+                    || CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Sorcery);
                 payLifeLand.AddAbility(boseiju);
                 return;
             }
@@ -530,7 +530,7 @@ public static class OracleManaBinder
                 .Select(g => Enum.TryParse<CardSubtype>(g.Value, ignoreCase: true, out var t) ? t : (CardSubtype?)null)
                 .ToList();
             if (types.Any(t => t is null)) continue; // a type the engine does not know: leave the line as printed-only
-            return p => p.Zones.Battlefield.GetCards().Any(c => types.Any(t => c.HasSubtype(t!.Value)));
+            return p => p.Zones.Battlefield.GetCards().Any(c => types.Any(t => CurrentTypes.HasSubtype(c, t!.Value)));
         }
         return null;
     }
@@ -749,8 +749,8 @@ public static class OracleManaBinder
         foreach (var card in c.Zones.Battlefield.GetCards())
         {
             if (ReferenceEquals(card, pool)
-                || card is not Land otherLand
-                || !otherLand.HasType(CardType.Land)
+                || card is not Permanent otherLand
+                || !CurrentTypes.HasType(otherLand, CardType.Land)
                 || otherLand.Name == ReflectingPoolName)
             {
                 continue;
@@ -858,7 +858,7 @@ public static class OracleManaBinder
     private static void MarkUncounterableIfInstantOrSorcery(ICard? spentOn)
     {
         if (spentOn is not Card card) return;
-        if (!card.HasType(CardType.Instant) && !card.HasType(CardType.Sorcery)) return;
+        if (!CurrentTypes.HasType(card, CardType.Instant) && !CurrentTypes.HasType(card, CardType.Sorcery)) return;
         card.MarkPendingCastUncounterable();
     }
 }

@@ -101,9 +101,9 @@ public sealed class EvokeAlternativeCost : IAlternativeCost
     /// </summary>
     public void OnResolved(ICard card, Player caster)
     {
-        if (card is Creature creature)
+        if (card is Permanent permanent)
         {
-            creature.EvokeWasPaid = true;
+            permanent.EvokeWasPaid = true;
         }
     }
 

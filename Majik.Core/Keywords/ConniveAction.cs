@@ -72,7 +72,7 @@ public static class ConniveAction
             controller.Zones.Graveyard.AddCard(pick);
             pick.SetZone(ZoneType.Graveyard);
 
-            if (!pick.HasType(CardType.Land)) nonlandDiscarded++;
+            if (!CurrentTypes.HasType(pick, CardType.Land)) nonlandDiscarded++;
         }
 
         // ---- +1/+1 counter per nonland card discarded (CR 701.50a/b). ----

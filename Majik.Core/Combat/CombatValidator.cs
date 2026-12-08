@@ -70,7 +70,7 @@ public class CombatValidator
         // (CR 508.1a relaxation — Nivix Cyclops). The grant is a per-turn
         // permission flag, not a keyword removal.
         if (CombatAbilities.HasDefender(creature)
-            && !(creature is Creature c && c.CanAttackAsThoughItDidntHaveDefenderThisTurn))
+            && !creature.CanAttackAsThoughItDidntHaveDefenderThisTurn)
         {
             return false;
         }

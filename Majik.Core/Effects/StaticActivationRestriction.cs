@@ -136,13 +136,13 @@ public class StaticActivationRestriction
 
     /// <summary>"…of creatures" (Cursed Totem): by current type (CR 613.1d), so an animated artifact counts.</summary>
     public static bool IsCreature(ICard card, Permanent? _) =>
-        card is Permanent p ? p.IsEffectivelyCreature() : card.HasType(CardType.Creature);
+        card is Permanent p ? p.IsEffectivelyCreature() : CurrentTypes.HasType(card, CardType.Creature);
 
     /// <summary>"…of artifacts" (Stony Silence, Null Rod): by current type.</summary>
     public static bool IsArtifact(ICard card, Permanent? _) =>
         card is Permanent p && p.ActiveEffects != null
             ? p.ActiveEffects.EffectiveTypes(p).Contains(CardType.Artifact)
-            : card.HasType(CardType.Artifact);
+            : CurrentTypes.HasType(card, CardType.Artifact);
 
     /// <summary>"…of artifacts your opponents control" (Karn): the restricting permanent's current opponents.</summary>
     public static bool IsOpponentsArtifact(ICard card, Permanent? restrictor)
