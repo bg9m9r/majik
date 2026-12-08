@@ -257,6 +257,9 @@ public class Player
     /// <summary>CR 704.5c — poison counters; 10+ → lose.</summary>
     public int PoisonCounters { get; internal set; }
 
+    /// <summary>CR 704.5c — a player with this many poison counters loses.</summary>
+    public const int LethalPoisonCounters = 10;
+
     /// <summary>CR 107.16 — Energy is a player-scoped resource. Gained
     /// via "you get {E}" effects, spent via "Pay {E}{E}: …" costs.</summary>
     public int EnergyCounters { get; private set; }

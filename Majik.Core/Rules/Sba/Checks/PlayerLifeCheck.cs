@@ -26,7 +26,7 @@ public sealed class PlayerLifeCheck : IStateBasedActionCheck
                 reason = $"{player.Name} lost: 0 or less life (CR 704.5a)";
             else if (player.TriedToDrawFromEmptyLibrary)
                 reason = $"{player.Name} lost: tried to draw from empty library (CR 704.5b)";
-            else if (player.PoisonCounters >= 10)
+            else if (player.PoisonCounters >= Majik.Core.Players.Player.LethalPoisonCounters)
                 reason = $"{player.Name} lost: 10+ poison counters (CR 704.5c)";
 
             if (reason != null)

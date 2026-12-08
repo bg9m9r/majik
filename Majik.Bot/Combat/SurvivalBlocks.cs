@@ -35,22 +35,24 @@ internal static class SurvivalBlocks
         return CombatAbilities.HasTrample(attacker) ? Math.Max(0, damage - soaked) : 0;
     }
 
+    /// <summary>The life and poison counters <paramref name="attackers"/>
+    /// cost the player they get through <paramref name="blocks"/> to.</summary>
+    public static OpponentThreat.Harm Taken(
+        IReadOnlyList<Permanent> attackers, IReadOnlyList<BlockerDeclaration> blocks)
+    {
+        var total = new OpponentThreat.Harm();
+        foreach (var attacker in attackers) total += OpponentThreat.HarmOf(attacker, Through(attacker, blocks));
+        return total;
+    }
+
     /// <summary>Whether this combat damage on top of
     /// <paramref name="alreadyTaken"/> kills <paramref name="player"/>
-    /// (CR 704.5a, 704.6c).</summary>
+    /// (CR 704.5a, 704.5c, 704.6c).</summary>
     public static bool Kills(
         Player player, IReadOnlyList<Permanent> attackers, IReadOnlyList<BlockerDeclaration> blocks,
-        int alreadyTaken = 0)
-    {
-        var total = alreadyTaken;
-        foreach (var attacker in attackers)
-        {
-            var through = Through(attacker, blocks);
-            total += through;
-            if (CommanderKills(player, attacker, through)) return true;
-        }
-        return total > alreadyTaken && total >= player.LifeTotal;
-    }
+        OpponentThreat.Harm alreadyTaken = default) =>
+        (alreadyTaken + Taken(attackers, blocks)).Kills(player)
+        || attackers.Any(a => CommanderKills(player, a, Through(a, blocks)));
 
     private static bool CommanderKills(Player player, Permanent attacker, int through) =>
         through > 0
@@ -68,7 +70,7 @@ internal static class SurvivalBlocks
     /// </summary>
     public static IReadOnlyList<BlockerDeclaration> Complete(
         Player player, IReadOnlyList<Permanent> attackers, IReadOnlyList<BlockerDeclaration> blocks,
-        IReadOnlyList<Permanent> spare, BlockLegalityMemo memo, int alreadyTaken = 0)
+        IReadOnlyList<Permanent> spare, BlockLegalityMemo memo, OpponentThreat.Harm alreadyTaken = default)
     {
         if (!Kills(player, attackers, blocks, alreadyTaken)) return blocks;
 
@@ -82,19 +84,24 @@ internal static class SurvivalBlocks
     /// or null when that cannot be done.</summary>
     private static IReadOnlyList<BlockerDeclaration>? Saving(
         Player player, IReadOnlyList<Permanent> attackers, IReadOnlyList<BlockerDeclaration> blocks,
-        IEnumerable<Permanent> spare, BlockLegalityMemo memo, int alreadyTaken)
+        IEnumerable<Permanent> spare, BlockLegalityMemo memo, OpponentThreat.Harm alreadyTaken)
     {
         var completed = blocks.ToList();
         var left = spare
             .OrderBy(c => c.GetEffectivePower() + c.GetEffectiveToughness())
             .ToList();
-        // The attacker to stop first: a lethal commander, then the most damage.
-        var order = attackers
-            .OrderByDescending(a => CommanderKills(player, a, Through(a, completed)))
-            .ThenByDescending(a => Through(a, completed))
-            .ToList();
-        foreach (var attacker in order)
+        var open = attackers.ToList();
+        while (open.Count > 0)
         {
+            // The attacker to stop first: a lethal commander, then, while the
+            // poison coming is lethal, the most counters, then the most damage.
+            var poisoned = (alreadyTaken + Taken(attackers, completed)).PoisonsOut(player);
+            var attacker = open
+                .OrderByDescending(a => CommanderKills(player, a, Through(a, completed)))
+                .ThenByDescending(a => poisoned ? OpponentThreat.HarmOf(a, Through(a, completed)).Poison : 0)
+                .ThenByDescending(a => Through(a, completed))
+                .First();
+            open.Remove(attacker);
             if (Through(attacker, completed) == 0) continue;
             if (!TryBlock(attacker, completed, left, memo)) continue;
             if (!Kills(player, attackers, completed, alreadyTaken)) return completed;
