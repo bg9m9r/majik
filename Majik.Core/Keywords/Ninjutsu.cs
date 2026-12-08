@@ -77,7 +77,7 @@ public static class Ninjutsu
             // Legal after combat damage too (the creature is still an
             // unblocked attacker until combat ends), but the card would
             // arrive after the damage it came to deal: a bot does not.
-            WouldChangeSomething = _ => !CombatMembershipRegistryProvider.Current.CombatDamageDealt,
+            WouldChangeSomething = static ctx => ctx.Combat?.CombatDamageDealt != true,
         };
     }
 

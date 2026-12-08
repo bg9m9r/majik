@@ -54,9 +54,7 @@ namespace Majik.Core.CardData.Factories;
 /// <c>CombatAbilities.HasHaste</c> still reads "true" and
 /// <see cref="Majik.Core.Combat.CombatValidator.CanAttack"/> allows it to
 /// attack the same turn it returns (the Haste keyword bypasses the
-/// summoning-sickness check at CR 302.1). <see cref="UndyingFactory"/>
-/// calls <see cref="Permanent.MarkEnteredBattlefield"/> on return but does
-/// not reset summoning sickness — Haste makes that moot.
+/// summoning-sickness check at CR 302.1).
 /// </summary>
 [CardName("Strangleroot Geist")]
 public static class StrangleRootGeistFactory

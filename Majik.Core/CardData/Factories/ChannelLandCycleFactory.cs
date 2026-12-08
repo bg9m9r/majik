@@ -67,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 ///   TargetRequest; resolves to <see cref="Primitives.Fx.MoveToGraveyard"/>
 ///   with <see cref="ZoneMoveReason.Destroy"/>. The "attacking or blocking"
 ///   gate is now LIVE — the candidate gatherer reads the per-game
-///   <see cref="Majik.Core.Combat.CombatMembershipRegistry"/> (the set
+///   <see cref="Majik.Core.Combat.CombatState"/> (the set
 ///   CombatFlow populates at declare-attackers/blockers) and resolution
 ///   re-checks that membership (CR 608.2b).
 /// - Takenuma — no targets; on resolve, looks at top 4 of controller's
@@ -249,10 +249,10 @@ public static class ChannelLandCycleFactory
                 MaxTargets: 1,
                 LegalCandidates: Array.Empty<object>(),
                 Intent: BotIntent.Removal,
-                // CR 508 / 509 — offer only creatures the live combat-membership
-                // registry reports as attacking or blocking right now.
-                CandidateGatherer: _ => Majik.Core.Combat.CombatMembershipRegistryProvider.Current
-                    .AttackingOrBlocking().Cast<object>().ToList()),
+                // CR 508 / 509 — offer only creatures the game's combat
+                // reports as attacking or blocking right now.
+                CandidateGatherer: static ctx => Majik.Core.Combat.CombatStatus
+                    .AttackingOrBlocking(ctx.Self).Cast<object>().ToList()),
         };
 
         var effect = new Effect(
@@ -264,8 +264,7 @@ public static class ChannelLandCycleFactory
                 if (ability.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 // CR 608.2b — re-check that the target is still attacking or
                 // blocking at resolution; otherwise the target is illegal.
-                if (!Majik.Core.Combat.CombatMembershipRegistryProvider.Current
-                        .IsAttackingOrBlocking(creature)) return;
+                if (!Majik.Core.Combat.CombatStatus.IsAttackingOrBlocking(creature)) return;
                 Primitives.Fx.MoveToGraveyard(creature, ZoneMoveReason.Destroy);
             });
 

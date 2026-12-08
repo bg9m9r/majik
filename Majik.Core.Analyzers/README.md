@@ -22,7 +22,7 @@ in card behaviour (structural step 9, umbrella
 
 | Diagnostic | Reports | Listed in |
 | --- | --- | --- |
-| `RS0030` (`Microsoft.CodeAnalysis.BannedApiAnalyzers`) | raw mutators and printed reads | `BannedSymbols.txt` |
+| `RS0030` (`Microsoft.CodeAnalysis.BannedApiAnalyzers`) | raw mutators and printed reads; making a CR 613.7 timestamp outside the game's `TimestampAuthority` (#4585) | `BannedSymbols.txt` |
 | `MJKB01` (`ClassTypeTestAnalyzer`) | `is Creature`, `as Land`, `OfType<Planeswalker>()` and type patterns | the analyzer |
 | `MJKB02` (`RawSetterAnalyzer`) | engine: writes to `Player.LifeTotal` / `PoisonCounters`; tests: writes to `Card.Zone` | the analyzer |
 | `MJKB03` (`CardKeyedTableAnalyzer`) | a `ConditionalWeakTable` keyed by `Card`, `ICard` or a card class: per-object state that survives zone changes (CR 400.7, #4574) | the analyzer |

@@ -256,7 +256,6 @@ public static class MuxusGoblinGrandeeFactory
                 controller.Zones.Battlefield.AddCard(goblin);
                 goblin.SetController(controller);
                 goblin.SetZone(ZoneType.Battlefield);
-                if (goblin is Permanent perm) perm.MarkEnteredBattlefield();
             }
         }
 

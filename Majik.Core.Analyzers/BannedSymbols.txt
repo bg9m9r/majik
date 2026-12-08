@@ -47,3 +47,7 @@ P:Majik.Core.Cards.Card.PrintedSubtypes;Use CurrentTypes.HasSubtype(card, subtyp
 
 // --- Object identity (CR 400.7) ----------------------------------------------
 P:Majik.Core.Cards.Card.ZoneChangeCount;Hold an ObjectRef (Card.Ref) and resolve it with Game.TryGet, which gives null once the card has changed zones (CR 400.7)
+
+// --- Timestamps (CR 613.7) ---------------------------------------------------
+M:Majik.Core.Layers.Timestamp.#ctor(System.Int64);Only the game's timestamp authority makes a timestamp: read the one the object, counter or effect was given, or ask Game.Timestamps (CR 613.7, #4585)
+M:Majik.Core.Cards.Card.TakeStamp(Majik.Core.Layers.Timestamp);Only the game's timestamp authority orders the stamps of objects that entered at once (CR 613.7m, #4585)

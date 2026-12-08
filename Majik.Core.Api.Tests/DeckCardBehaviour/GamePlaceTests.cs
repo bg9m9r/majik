@@ -48,7 +48,7 @@ public sealed class GamePlaceTests
         bears.Controller.Should().BeSameAs(facade.Alice);
         bears.HasSummoningSickness.Should().BeFalse("CR 302.6 — controlled since an earlier turn");
         bears.ActiveEffects.Should().BeSameAs(facade.ContinuousEffects, "CR 613 — it is in the game's layers");
-        bears.EnteredBattlefieldTimestamp.Should().NotBeNull("CR 613.7d");
+        bears.Timestamp.Should().NotBe(default(Majik.Core.Layers.Timestamp), "CR 613.7d");
     }
 
     [Fact]
@@ -152,8 +152,8 @@ public sealed class GamePlaceTests
         facade.Place(facade.Alice, giant, ZoneType.Battlefield);
 
         facade.Game.Clock.Should().BeSameAs(clock, "the clock given at build is the game's");
-        bears.EnteredBattlefieldTimestamp.Should().BeBefore(giant.EnteredBattlefieldTimestamp!.Value);
-        giant.EnteredBattlefieldTimestamp.Should().BeBefore(clock.NextTimestamp(), "stamped by that clock");
+        bears.Timestamp.Order.Should().BeLessThan(giant.Timestamp.Order);
+        giant.Timestamp.Order.Should().BeLessThan(clock.NextOrder(), "stamped by that clock");
 
         facade.ReplaceAliceAgent(new Majik.Bot.BotPlayerAgent(facade.Alice, new Majik.Bot.BotConfig("Burn", RandomSeed: 1)));
         facade.ReplaceBobAgent(new Majik.Bot.BotPlayerAgent(facade.Bob, new Majik.Bot.BotConfig("Burn", RandomSeed: 2)));

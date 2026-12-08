@@ -58,6 +58,28 @@ public sealed class Game
     /// Empty in a game without commanders.</summary>
     public CommanderState Commanders { get; internal init; } = new();
 
+    /// <summary>
+    /// CR 506 to 511 — the combat being fought: what each attacking creature
+    /// attacks, who blocks whom, which attackers are blocked. Null when no
+    /// creature is attacking: before attackers are declared (CR 508.1k) and
+    /// once every creature has been removed from combat (CR 511.3). A
+    /// simulated copy made during a combat is in that combat.
+    /// </summary>
+    public Majik.Core.Combat.CombatState? Combat { get; private set; }
+
+    /// <summary>CR 506.2, 508.1k — a combat begins with
+    /// <paramref name="attackingPlayer"/> attacking; anything left of an
+    /// earlier one is gone.</summary>
+    internal Majik.Core.Combat.CombatState BeginCombat(Player attackingPlayer)
+    {
+        RequireSeated(attackingPlayer);
+        return Combat = new Majik.Core.Combat.CombatState(this, attackingPlayer);
+    }
+
+    /// <summary>CR 511.3 — every creature, planeswalker and battle is removed
+    /// from combat.</summary>
+    internal void EndCombat() => Combat = null;
+
     /// <summary>CR 603.10a / 608.2h — the last known information of this game.</summary>
     internal LastKnownStore Memory { get; } = new();
 
@@ -74,6 +96,20 @@ public sealed class Game
     /// that enters in the game.
     /// </summary>
     public ILogicalClock Clock { get; private set; }
+
+    /// <summary>
+    /// CR 613.7 — the game's one timestamp authority: every stamp an object,
+    /// a counter or a continuous effect of this game has is made by it, on
+    /// <see cref="Clock"/>.
+    /// </summary>
+    public TimestampAuthority Timestamps => _timestamps ??= new TimestampAuthority(() => Clock, PlayersInApnapOrder);
+
+    /// <summary>CR 101.4 — the players from the active player on, in turn
+    /// order; in seat order before the first turn.</summary>
+    private IReadOnlyList<Player> PlayersInApnapOrder() =>
+        Services.Effects.ActivePlayer is { } active ? ApnapOrdering.Players(Players, active) : Players;
+
+    private TimestampAuthority? _timestamps;
 
     /// <summary>
     /// Make this game the current async flow's game until disposed: the static
@@ -213,7 +249,20 @@ public sealed class Game
             throw new InvalidOperationException(
                 "This game has a starting position stamped by its own clock (CR 613.7d): "
                 + "give the clock when the game is built (GameSetup.Clock), not when it is started.");
-        return Clock = supplied;
+        Clock = supplied;
+        // CR 613.7d: the cards were stamped by the clock the game was built
+        // with. The run's clock stamps them again in the same order, so no
+        // stamp of the old clock is left to compare with one of the new.
+        foreach (var player in Players)
+        {
+            foreach (var zone in ZoneTypes)
+            {
+                foreach (var card in player.Zones.GetZone(zone).CardsView)
+                    if (card is Card set) set.StampAsSetUp(Timestamps);
+            }
+        }
+
+        return Clock;
     }
 
     /// <summary>The id source the game is started with. Before that (the deck
@@ -240,8 +289,14 @@ public sealed class Game
     /// <paramref name="ids"/> from the start.</summary>
     internal static Game ForACopy(
         IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock clock,
-        IDeterministicIdSource ids, CommanderState commanders) =>
-        new(players, services, options, clock) { CopyIdSource = ids, _idSource = ids, Commanders = commanders };
+        IDeterministicIdSource ids, CommanderState commanders, Majik.Core.Combat.CombatState? combat = null)
+    {
+        var game = new Game(players, services, options, clock) { CopyIdSource = ids, _idSource = ids, Commanders = commanders };
+        // CR 506 — a copy made during a combat is in that combat: the record
+        // names cards and players by id, which are the same in the copy.
+        if (combat is not null) game.Combat = new Majik.Core.Combat.CombatState(game, combat);
+        return game;
+    }
 
     /// <summary>A player of no seat: the viewer for the spectator view, who may
     /// look at no hidden card (CR 706, 708.2). Never in the game. Null in a

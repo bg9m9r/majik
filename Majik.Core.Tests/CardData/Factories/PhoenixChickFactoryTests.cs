@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Tests.Helpers;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using CombatAbilities = Majik.Core.Combat.CombatAbilities;
@@ -35,6 +36,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class PhoenixChickFactoryTests
 {
+    private readonly TestGame _game = new();
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
 
@@ -182,8 +184,8 @@ public class PhoenixChickFactoryTests
     [Fact]
     public void Resolve_ReturnsChick_TappedAndAttacking_WithCounter()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var combat = new CombatManager(eventBus);
