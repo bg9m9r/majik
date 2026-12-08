@@ -379,7 +379,7 @@ public class MdfcCastEitherFaceTests
 /// play), and passes on every other window. All other prompts delegate to an
 /// inner <see cref="ScriptedAgent"/>.
 /// </summary>
-internal sealed class MainPhaseCastAgent : IPlayerAgent
+internal sealed class MainPhaseCastAgent : Majik.TestSupport.StubAgent, IPlayerAgent
 {
     private readonly ScriptedAgent _inner;
     private readonly ICard _card;

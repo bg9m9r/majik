@@ -307,7 +307,7 @@ public class FactOrFictionTests
     /// Minimal <see cref="IPlayerAgent"/> base — every decision throws unless a
     /// subclass overrides it. The interface's default methods cover the rest.
     /// </summary>
-    private abstract class StubAgentBase : IPlayerAgent
+    private abstract class StubAgentBase : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public virtual Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult(true);

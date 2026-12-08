@@ -31,7 +31,7 @@ public class TargetCollectionTests
     /// <summary>Agent that returns a fixed pick for the next ChooseTargetsAsync,
     /// and records the candidate pool it was offered. Only the targeting sink
     /// is exercised by these tests; the other members throw.</summary>
-    private sealed class FixedTargetAgent : IPlayerAgent
+    private sealed class FixedTargetAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public IReadOnlyList<object> OfferedCandidates { get; private set; } = System.Array.Empty<object>();
         private readonly IReadOnlyList<object> _pick;

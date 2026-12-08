@@ -1056,16 +1056,17 @@ public sealed class SpellCastFlow
     {
         if (definition.Modes.Count == 0) return Array.Empty<int>();
 
-        var unavailable = ModeUnavailableReasons(
-            definition, ctx, agent.WantsSynthesizedTargetCandidates, card);
+        var unavailable = ModeUnavailableReasons(definition, ctx, card);
 
         // CR 601.2c / 700.2 — too few choosable modes makes the cast illegal
-        // whatever is picked. An agent that can only pick from the offered
-        // pools would face a prompt with no legal answer, so the cast is
-        // reversed here instead (the caller rewinds it, CR 732.1). Bots keep
-        // their own target heuristics and are prompted as before.
+        // whatever is picked: the question would have no legal answer, so it
+        // is not asked of any seat and the cast is reversed here (the caller
+        // rewinds it, CR 732.1). A bot used to be asked all the same, and to
+        // answer with a mode that cannot be chosen so that the cast was
+        // reversed afterwards; the decisions channel refuses such an answer
+        // (#4610).
         var choosable = unavailable.Count(r => r == null);
-        if (agent.WantsSynthesizedTargetCandidates && choosable < Math.Max(1, definition.MinModes))
+        if (choosable < Math.Max(1, definition.MinModes))
         {
             throw new InvalidOperationException(
                 $"Cannot cast {card.Name}: no mode can be chosen (CR 601.2c / 700.2) — " +
@@ -1089,13 +1090,12 @@ public sealed class SpellCastFlow
     /// targets, so a mode whose live pool is smaller makes the cast illegal.
     /// Uses exactly the pool and minimum <see cref="CollectTargetsAsync"/>
     /// prompts with (the same mode-to-request mapping, <c>AsChosenMode()</c>,
-    /// <see cref="Targeting.TargetCollection.ResolveLivePool"/> with the agent's
-    /// synthesis flag), so an agent that can only pick from the pool (the
-    /// remote agent) is rejected by that collection for exactly these modes.
+    /// <see cref="Targeting.TargetEvaluator.Candidates"/>). Which modes can be
+    /// chosen is the rules' question, the same whoever is asked.
     /// </summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
-        SpellDefinition definition, GameContext ctx, bool synthesize, object? source = null)
-        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx, synthesize, source, sourceIsSpell: true);
+        SpellDefinition definition, GameContext ctx, object? source = null)
+        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx, source, sourceIsSpell: true);
 
     /// <summary>The same per-mode reasons for any modal object (a modal
     /// triggered ability too, CR 603.3c): requests map to modes by
@@ -1103,7 +1103,7 @@ public sealed class SpellCastFlow
     /// position when there is one request per mode; otherwise no mode is
     /// marked.</summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
-        int modeCount, IReadOnlyList<TargetRequest> requests, GameContext ctx, bool synthesize,
+        int modeCount, IReadOnlyList<TargetRequest> requests, GameContext ctx,
         object? source = null, bool sourceIsSpell = false)
     {
         var reasons = new string?[modeCount];
@@ -1120,12 +1120,9 @@ public sealed class SpellCastFlow
             if (mode < 0 || mode >= modeCount || reasons[mode] != null) continue;
             var chosen = request.AsChosenMode();
             // #4601 — the dry run reads the evaluation the collection prompts
-            // with (TargetEvaluator); without synthesis a request that reads
-            // only its phrase has no pool of its own.
-            var pool = !synthesize && chosen.ReadsItsPhrase
-                ? Array.Empty<object>()
-                : Targeting.TargetEvaluator.Candidates(chosen.Spec, ctx,
-                    new Targeting.TargetChooser(ctx.Self, source, sourceIsSpell));
+            // with (TargetEvaluator).
+            var pool = Targeting.TargetEvaluator.Candidates(chosen.Spec, ctx,
+                new Targeting.TargetChooser(ctx.Self, source, sourceIsSpell));
             if (pool.Count < chosen.MinTargets)
             {
                 reasons[mode] = chosen.MinTargets == 1

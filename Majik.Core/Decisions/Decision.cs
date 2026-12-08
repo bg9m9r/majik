@@ -52,6 +52,10 @@ public abstract record Decision<TAnswer>(Player For, DecisionContext Context) : 
     /// </summary>
     public abstract DecisionCheck Check(TAnswer answer);
 
+    /// <summary>What the channel holds a seat's answer to: <see cref="Check"/>,
+    /// except for the combat declarations, which combat still judges.</summary>
+    internal virtual DecisionCheck AtTheChannel(TAnswer answer) => Check(answer);
+
     /// <summary>
     /// An answer this decision allows, computed from what there is to choose
     /// from: what the channel takes when the seat gives none (and records that

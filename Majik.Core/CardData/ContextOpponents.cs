@@ -140,15 +140,14 @@ public static class ContextOpponents
         // More than one candidate: the decision is asked, and carries them. In
         // a game it goes through the game's decisions channel, which finds who
         // answers for the controller; an agent given for a choice made with no
-        // game is asked as it stands.
+        // game is asked directly. Either way the answer is judged.
         IDecisions? decisions = controller.Game?.Services.Decisions is { } channel && channel.IsSeated(controller)
             ? channel
             : agent is null ? null : AgentDecisions.Of(agent);
         if (decisions is null) return null;
-        var chosen = await decisions
+        return await decisions
             .ChooseOpponent(controller, opponents, label, game?.AsSeenBy(controller), intent, ct: ct)
             .ConfigureAwait(false);
-        return chosen is not null && opponents.Contains(chosen) ? chosen : null;
     }
 
     /// <summary>

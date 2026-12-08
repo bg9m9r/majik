@@ -212,7 +212,7 @@ public class LootExuberantExplorerTests
     }
 
     /// <summary>Agent that always declines the optional pick (returns null).</summary>
-    private sealed class DeclineAgent : IPlayerAgent
+    private sealed class DeclineAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,

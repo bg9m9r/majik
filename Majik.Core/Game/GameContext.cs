@@ -101,6 +101,17 @@ public sealed class GameContext
         public void Dispose() => owner.ActivatingPlayer = null;
     }
 
+    /// <summary>
+    /// CR 601.2 / 602.2b / 732.1 — <paramref name="player"/> is announcing a
+    /// spell (it is on the stack as being cast) or an activated ability, so the
+    /// proposal can still be reversed: its modes, targets and X come before any
+    /// cost is paid, and backing out rewinds nothing. Resolution-time and
+    /// triggered-ability choices are outside this window.
+    /// </summary>
+    internal bool IsAnnouncing(Player player) =>
+        Stack.BeingCast.Any(c => ReferenceEquals(c.Caster, player))
+        || ReferenceEquals(ActivatingPlayer, player);
+
     // Memoized opponent set. The accessor sits on the MCTS legality hot path
     // (LegalActionEnumerator enumerates it per candidate action), so the prior
     // .Where(...).ToList() allocated a fresh list on every call. AllPlayers is

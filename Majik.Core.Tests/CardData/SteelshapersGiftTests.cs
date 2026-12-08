@@ -211,7 +211,7 @@ public class SteelshapersGiftTests
     /// exercising the CR 701.19a "no card found" branch even when
     /// candidates exist.
     /// </summary>
-    private sealed class DeclineLibraryPickAgent : IPlayerAgent
+    private sealed class DeclineLibraryPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,

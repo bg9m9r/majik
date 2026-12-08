@@ -40,7 +40,7 @@ public class PriorityLoopAutoPassTests
     /// delegate to a DeterministicBotAgent — none should fire in these
     /// tests since the loop is driven against an empty board.
     /// </summary>
-    private sealed class CountingAgent : IPlayerAgent
+    private sealed class CountingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly DeterministicBotAgent _inner = new();
         public int PromptCount { get; private set; }

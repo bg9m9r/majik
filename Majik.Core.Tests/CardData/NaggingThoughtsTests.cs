@@ -187,7 +187,7 @@ public class NaggingThoughtsTests : IDisposable
     /// by matching a revealed card's <see cref="ICard.Name"/> (falling back to
     /// the first eligible). Other decision hooks throw to flag accidental calls.
     /// </summary>
-    private sealed class PickRevealedByNameAgent : IPlayerAgent
+    private sealed class PickRevealedByNameAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly string _name;
         public PickRevealedByNameAgent(string name) => _name = name;

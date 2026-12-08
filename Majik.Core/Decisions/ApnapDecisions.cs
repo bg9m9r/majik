@@ -187,19 +187,15 @@ internal sealed class AgentDecisions(Func<Player, IPlayerAgent?> agentFor, IDeci
         public IPlayerAgent? For(Player player) => agent;
     }
 
-    public async Task<TAnswer> Ask<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
+    public Task<TAnswer> Ask<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(decision);
         if (agentFor(decision.For) is not { } agent)
-            return otherwise is null ? decision.Fallback : await otherwise.Ask(decision, ct).ConfigureAwait(false);
-        try
-        {
-            return await new AgentDecider(agent).Decide(decision, ct).ConfigureAwait(false);
-        }
-        catch (UnansweredDecisionException)
-        {
-            return decision.Fallback;
-        }
+            return otherwise is null ? Task.FromResult(decision.Fallback) : otherwise.Ask(decision, ct);
+        // Judged as every answer is (#4610): by the channel of the player's
+        // game, or by one of no game.
+        var channel = decision.For.Game?.Services.Decisions ?? DecisionChannel.OfNoGame();
+        return channel.AskOf(channel.DeciderOf(agent), agent.Kind, decision, ct);
     }
 
     public bool IsSeated(Player player) => agentFor(player) is not null || (otherwise?.IsSeated(player) ?? false);
