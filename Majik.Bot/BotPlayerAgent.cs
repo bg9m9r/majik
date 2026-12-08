@@ -316,8 +316,11 @@ public sealed class BotPlayerAgent : IPlayerAgent
         {
             var cost = request.Cost.Match;
             Majik.Core.Mana.ManaSpendContext? spend = request.Cost.Spend;
+            // CR 601.2g-h — a source the cost itself taps or sacrifices makes
+            // no mana for it: naming it is no payment.
+            var spent = request.Context.Exclude;
             var sources = NameSourcesWhenAutoPayCannot(
-                SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, request.Mana), cost, spend), cost, spend);
+                SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, request.Mana), cost, spend, spent), cost, spend, spent);
             return request.OrBackOut(
                 sources.Count == 0 ? Majik.Core.Payments.PaymentAnswer.Proposed : request.AnswerFrom(sources));
         }, ct);
@@ -344,7 +347,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// its last life to Fiery Islet for a spell).</item>
     /// </list>
     /// </summary>
-    private IReadOnlyList<ICard> NameSourcesWhenAutoPayCannot(IReadOnlyList<ICard> picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend)
+    private IReadOnlyList<ICard> NameSourcesWhenAutoPayCannot(
+        IReadOnlyList<ICard> picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend, ICard? spent)
     {
         if (cost.PhyrexianPips.Count == 0) return picked;
         var resolver = Resolver(_self);
@@ -352,19 +356,20 @@ public sealed class BotPlayerAgent : IPlayerAgent
         // to life while auto-pay could pay it with mana (a Forest named for
         // {R/P} beside a Mountain) would spend life for nothing (#3885 review).
         if (picked.Count > 0 && resolver.SourcesPay(_self, cost, picked, spend, phyrexianLife: Array.Empty<ManaColor>())) return picked;
-        if (resolver.CanAutoPay(_self, cost, exclude: null, spend)) return Array.Empty<ICard>();
-        return SourcesThatPay(_self, cost, spend) is { } named ? named : picked;
+        if (resolver.CanAutoPay(_self, cost, spent, spend)) return Array.Empty<ICard>();
+        return SourcesThatPay(_self, cost, spend, spent) is { } named ? named : picked;
     }
 
     /// <summary>The fewest untapped sources whose mana, with the floating
     /// pool, pays <paramref name="cost"/> by the engine's resolver; null when
     /// none do. Tokens are tried last. Bounded: at most 12 sources are considered.</summary>
-    private static IReadOnlyList<ICard>? SourcesThatPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null)
+    private static IReadOnlyList<ICard>? SourcesThatPay(
+        Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null, ICard? spent = null)
     {
         var resolver = Resolver(self);
         var layers = Layers(self);
         var sources = self.Zones.Battlefield.GetCards().OfType<Permanent>()
-            .Where(p => ReferenceEquals(p.Controller ?? p.Owner, self) && !p.IsTapped)
+            .Where(p => ReferenceEquals(p.Controller ?? p.Owner, self) && !p.IsTapped && !ReferenceEquals(p, spent))
             .Select(p => (Card: (ICard)p, Abilities: Majik.Core.Effects.EffectiveManaAbilities.For(p, layers)))
             // Never a source whose mana sacrifices or discards something other
             // than a source made to be spent (Phyrexian Tower, Wild Cantor).
@@ -429,12 +434,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// card that sacrifices itself (Wild Cantor) or a cost that sacrifices
     /// another permanent (Phyrexian Tower) is never chosen here.
     /// </summary>
-    private IReadOnlyList<ICard> SpendManaTokensIfNeeded(IReadOnlyList<ICard> picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend)
+    private IReadOnlyList<ICard> SpendManaTokensIfNeeded(
+        IReadOnlyList<ICard> picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend, ICard? spent)
     {
         if (picked.Count > 0 || PoolFor(_self, spend).CanPay(cost)) return picked;
         var resolver = Resolver(_self);
-        if (resolver.CanAutoPay(_self, cost, exclude: null, spend)) return picked;
-        return resolver.SelectSourcesAllowing(_self, cost, MadeToBeSpent, exclude: null, spend) ?? picked;
+        if (resolver.CanAutoPay(_self, cost, spent, spend)) return picked;
+        return resolver.SelectSourcesAllowing(_self, cost, MadeToBeSpent, spent, spend) ?? picked;
     }
 
     private static bool MadeToBeSpent(Majik.Core.Abilities.IManaAbility ability) =>

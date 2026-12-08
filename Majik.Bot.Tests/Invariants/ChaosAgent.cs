@@ -105,6 +105,10 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
         var pool = ctx is null ? req.Candidates : req.ResolveCandidates(ctx);
         IReadOnlyList<object> answer = req.Kind switch
         {
+            // Delve, improvise, convoke: as with mana sources, an offered cast
+            // is paid. The first Needed leave a rest the mana can pay; a random
+            // fewer would back out of the cast, not test it.
+            _ when req.PaysPartOfTotal is { } part => pool.Take(part.Needed).ToList(),
             ChoiceKind.YesNo => Coin() ? new[] { pool.Count > 0 ? pool[0] : true } : Array.Empty<object>(),
             _ when pool.Count == 0 => Array.Empty<object>(),
             _ when req.Optional && _rng.Next(4) == 0 => Array.Empty<object>(),
@@ -195,6 +199,13 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
         }
         if (listed.Count > 0 && request.CheckSources(listed) is null)
             return Task.FromResult(request.AnswerFrom(listed));
+        // CR 107.4f — a Phyrexian symbol is 2 life: the way to pay that
+        // auto-pay leaves to the player when it is their last life.
+        foreach (var split in request.Cost.Match.PhyrexianSplits())
+        {
+            if (request.CheckSources(listed, split) is null)
+                return Task.FromResult(request.AnswerFrom(listed, split));
+        }
         return Task.FromResult(PaymentAnswer.Proposed);
     }
 

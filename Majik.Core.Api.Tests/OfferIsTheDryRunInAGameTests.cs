@@ -139,6 +139,24 @@ public sealed class OfferIsTheDryRunInAGameTests
         looting.Zone.Should().Be(ZoneType.Graveyard);
     }
 
+    [Theory]
+    [InlineData("Grizzly Bears", "1G")]
+    [InlineData("Sol Ring", "1")]
+    public async Task APermanentSpell_IsNotCastOutsideSorceryTiming_ByACommandNoOfferListed(string name, string mana)
+    {
+        var card = _game.Place(Alice, name, ZoneType.Hand);
+        _game.AddMana(Alice, mana);
+        _game.SetTurn(Bob);
+
+        Offer().CastableCardIds.Should().NotContain(card.InstanceId);
+        (await _game.CastAsync(Alice, card)).Should().BeFalse("only in her own main phase, stack empty (CR 117.1a, 302.1)");
+        card.Zone.Should().Be(ZoneType.Hand);
+
+        _game.SetTurn(Alice);
+        _game.AddMana(Alice, mana);
+        (await _game.CastAsync(Alice, card)).Should().BeTrue("the control: her own turn");
+    }
+
     [Fact]
     public async Task ACardWithNoManaCost_IsNotCastFromHand()
     {

@@ -30,13 +30,33 @@ public sealed class OfferJudgesNothingGuardTests
     public void TheCodeThatBuildsTheOffer_JudgesNoRuleOfItsOwn()
     {
         var root = RepoRoot();
-        var found = OfferCode.SelectMany(file => File.ReadLines(Path.Combine(root, file))
-            .Select((line, i) => (File: file, Line: i + 1, Code: line.Trim()))
-            .Where(l => !l.Code.StartsWith("//") && Judgement.IsMatch(l.Code))
-            .Select(l => $"{l.File}:{l.Line}: {l.Code}"));
+        var found = OfferCode.SelectMany(file => Code(Path.Combine(root, file))
+            .Where(l => Judgement.IsMatch(l.Text))
+            .Select(l => $"{file}:{l.Line}: {l.Text}"));
 
         found.Should().BeEmpty("legality belongs to the stage that would do the action, whose dry run is the offer");
     }
+
+    /// <summary>#4102 — an effect that casts a card without its mana cost asks
+    /// whether that cast would be refused before offering it to the player.</summary>
+    [Fact]
+    public void EveryEffectThatCastsWithoutPaying_AsksTheDryRunFirst()
+    {
+        var root = RepoRoot();
+        var casts = new Regex(@"\.CastWithoutPayingManaCost\b");
+        var asks = new Regex(@"\.WhyNotCastWithoutPayingManaCost\b");
+        var unasked = Directory.EnumerateFiles(Path.Combine(root, "Majik.Core"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(path => Code(path).Any(l => casts.IsMatch(l.Text)) && !Code(path).Any(l => asks.IsMatch(l.Text)))
+            .Select(path => Path.GetRelativePath(root, path));
+
+        unasked.Should().BeEmpty("a player is never asked about a cast the game would reverse (CR 601.2, 732.1)");
+    }
+
+    private static IEnumerable<(int Line, string Text)> Code(string path) =>
+        File.ReadLines(path)
+            .Select((text, i) => (Line: i + 1, Text: text.Trim()))
+            .Where(l => !l.Text.StartsWith("//"));
 
     private static string RepoRoot()
     {

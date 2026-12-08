@@ -208,12 +208,24 @@ public sealed class CombatKeywordLinesInAGameTests
         using var g = NewGame();
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;
         var card = (Permanent)g.Place(g.Alice, name, ZoneType.Hand);
-        var bears = (Permanent)g.Place(g.Alice, "Grizzly Bears", ZoneType.Hand);
+        // Held outside the hand until it is cast, out of the way of a subject
+        // that has its controller discard as it enters.
+        var bears = (Permanent)g.Place(g.Alice, "Grizzly Bears", ZoneType.Exile);
         foreach (var land in LandsFor(row.ManaCost).Concat(["Forest", "Wastes"])) g.Place(g.Alice, land);
         OtherLines.Answer(g, row);
         var arrived = g.Record<Majik.Core.Events.CardMovedEvent>();
         g.Script(g.Alice).QueuePriorityAt(StepStateType.PreCombatMain, _ => new PriorityAction.CastSpell(card, []));
-        g.Script(g.Alice).QueuePriorityAt(StepStateType.PreCombatMain, _ => new PriorityAction.CastSpell(bears, []));
+        // CR 307.1 — a creature is cast with the stack empty: pass until the
+        // first spell, and what it triggers, has resolved.
+        for (var i = 0; i < 6; i++)
+        {
+            g.Script(g.Alice).QueuePriorityAt(StepStateType.PreCombatMain, ctx =>
+            {
+                if (ctx.Stack.Count > 0 || bears.Zone != ZoneType.Exile) return PriorityAction.Pass;
+                g.Place(g.Alice, bears, ZoneType.Hand);
+                return new PriorityAction.CastSpell(bears, []);
+            });
+        }
         var fought = await Fight(g, g.Alice, [card, bears]);
         arrived.Should().Contain(m => ReferenceEquals(m.Card, card) && m.ToZone == ZoneType.Battlefield, $"{name} was cast this turn");
         bears.Zone.Should().Be(ZoneType.Battlefield, "Grizzly Bears was cast this turn");

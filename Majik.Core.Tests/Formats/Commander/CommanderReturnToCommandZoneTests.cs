@@ -239,6 +239,8 @@ public class CommanderReturnToCommandZoneTests
 
         // Oblivion Ring: exile another target nonland permanent until this leaves.
         var ring = game.Place(game.Bob, "Oblivion Ring", ZoneType.Hand);
+        // CR 303.1 — an enchantment is cast on its controller's own turn.
+        game.SetTurn(game.Bob);
         game.AddMana(game.Bob, "2W");
         game.Script(game.Bob).QueueTargets([isamaru]);
         (await game.CastAsync(game.Bob, ring)).Should().BeTrue();
