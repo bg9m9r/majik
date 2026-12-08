@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -69,10 +70,9 @@ namespace Majik.Core.CardData.Factories;
 ///   receives the full hand / eligible list; surfacing the choice to the
 ///   portal decision panel is deferred — same queue as
 ///   <see cref="PlaguecrafterFactory"/> / <see cref="DeadlyDisputeFactory"/>.
-/// - <b>APNAP ordering of choices</b>: the resolver is expected to yield
-///   players in APNAP order (CR 101.4) when supplied by the runtime; the
-///   sub-effects are independent across players (no shared objects) so the
-///   per-player order is not observable here.
+/// - none for the order of choices: for each of the three choices the
+///   players choose in APNAP order (CR 101.4, <see cref="EachPlayer"/>), then
+///   act together.
 /// </summary>
 [CardName("Smallpox")]
 public static class SmallpoxFactory
@@ -137,92 +137,71 @@ public static class SmallpoxFactory
             {
                 Fx.Inline(
                     $"{CardName}: each player loses 1 life, discards a card, sacrifices a creature, then sacrifices a land",
-                    ctx => ResolveAsync(ctx, ctx.Game?.AllPlayers, agentSelector)),
+                    ctx => ResolveAsync(ctx, agentSelector)),
             });
     }
 
     // -----------------------------------------------------------------------
-    // Resolution body — CR 608.2. For each player, in order:
-    //   loseLife → discard → sacrifice a creature → then sacrifice a land.
+    // Resolution body — CR 608.2, one instruction at a time, each for every
+    // player: lose 1 life, discard a card, sacrifice a creature, then
+    // sacrifice a land. CR 101.4 — where the players choose, they choose in
+    // APNAP order and then what they chose happens together.
     // -----------------------------------------------------------------------
     private static async ValueTask ResolveAsync(
         ResolutionContext rc,
-        IReadOnlyList<Player>? players,
         Func<Player, IPlayerAgent?>? agentSelector)
     {
-        if (players == null) return; // shape path — no live game.
+        if (rc.Game is null) return; // shape path — no live game.
+        var players = EachPlayer.Of(rc);
 
-        foreach (var pl in players)
+        // 1. CR 119 — each player loses 1 life (life loss, not damage).
+        foreach (var pl in players) Fx.LoseLife(pl, LifeLoss);
+
+        // 2. CR 701.8 — each player discards a card of their choice.
+        var discards = await EachPlayer.ChooseAsync<ICard?>(
+            rc, players, (player, _) => EachPlayer.DiscardDecision(rc, player), agentSelector).ConfigureAwait(false);
+        foreach (var (player, pick) in discards)
         {
-            if (pl == null) continue;
-            // The affected player's own agent drives "of their choice": the
-            // explicit test override first, otherwise the live per-seat agent
-            // registered in AgentRegistry (mirrors Priest of Forgotten Gods).
-            var agent = agentSelector?.Invoke(pl) ?? AgentRegistry.Get(pl);
-
-            // 1. CR 119 — loses 1 life (life loss, not damage).
-            Fx.LoseLife(pl, LifeLoss);
-
-            // 2. CR 701.8 — discards a card of their choice.
-            await DiscardOfTheirChoiceAsync(pl, agent).ConfigureAwait(false);
-
-            // 3. CR 701.16 — sacrifices a creature of their choice.
-            await SacrificeOfTheirChoiceAsync(rc, pl, CardType.Creature, agentSelector?.Invoke(pl)).ConfigureAwait(false);
-
-            // 4. CR 608.2 "then" — sacrifices a land of their choice, AFTER
-            //    the creature sacrifice.
-            await SacrificeOfTheirChoiceAsync(rc, pl, CardType.Land, agentSelector?.Invoke(pl)).ConfigureAwait(false);
+            if (pick is null || pick.Zone != ZoneType.Hand) continue;
+            player.Zones.Hand.RemoveCard(pick);
+            player.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
         }
+
+        // 3. CR 701.16 — each player sacrifices a creature of their choice.
+        await SacrificeOfTheirChoiceAsync(rc, players, SacrificeChoice.IsCreature, "creature", agentSelector)
+            .ConfigureAwait(false);
+
+        // 4. CR 608.2 "then" — each player sacrifices a land of their choice,
+        //    AFTER the creature sacrifices.
+        await SacrificeOfTheirChoiceAsync(rc, players, static c => c.HasType(CardType.Land), "land", agentSelector)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
-    /// CR 701.8 — <paramref name="player"/> discards a card of their choice.
-    /// Empty hand → no discard. Agent-driven pick
-    /// (<see cref="BotIntent.Discard"/>) with a deterministic first-card
-    /// fallback.
-    /// </summary>
-    private static async ValueTask DiscardOfTheirChoiceAsync(Player player, IPlayerAgent? agent)
-    {
-        var hand = player.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return;
-
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = await agent
-                .ChooseFromHandAsync(player, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .ConfigureAwait(false);
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
-
-        player.Zones.Hand.RemoveCard(pick);
-        player.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-    }
-
-    /// <summary>
-    /// CR 701.16 — <paramref name="player"/> sacrifices a permanent of
-    /// <paramref name="type"/> (creature or land) of their choice from the
-    /// permanents they control. No eligible permanent → nothing sacrificed
-    /// (CR 608.2 — do as much as possible). Agent-driven pick
-    /// (<see cref="BotIntent.Sacrifice"/>) with a deterministic first-eligible
-    /// fallback.
+    /// CR 701.16, 101.4 — each of <paramref name="players"/> sacrifices a
+    /// permanent of <paramref name="kind"/> (a creature, a land) of their choice
+    /// from the permanents they control (CR 701.21a — whoever owns it). No
+    /// eligible permanent → that player sacrifices nothing (CR 608.2c).
     /// </summary>
     private static async ValueTask SacrificeOfTheirChoiceAsync(
-        ResolutionContext rc, Player player, CardType type, IPlayerAgent? agent)
+        ResolutionContext rc,
+        IReadOnlyList<Player> players,
+        Func<Permanent, bool> kind,
+        string noun,
+        Func<Player, IPlayerAgent?>? agentSelector)
     {
-        // CR 701.21a — the shared choice: every permanent of the type the
-        // player controls, whoever owns it, asked of that player.
-        var pick = await SacrificeChoice.ChooseAsync(rc, player, c => c.HasType(type),
-                $"Choose a {type.ToString().ToLowerInvariant()} to sacrifice ({CardName})", agent: agent)
-            .ConfigureAwait(false);
-        if (pick is null) return; // none of the type: nothing (CR 608.2c).
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            rc,
+            players,
+            (player, _) => SacrificeChoice.Decision(
+                rc, player, kind, $"Choose a {noun} to sacrifice ({CardName})"),
+            agentSelector).ConfigureAwait(false);
 
-        // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
-        Fx.Sacrifice(pick);
+        foreach (var (_, pick) in chosen)
+        {
+            // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
+            if (pick is not null && pick.Zone == ZoneType.Battlefield) Fx.Sacrifice(pick);
+        }
     }
 }

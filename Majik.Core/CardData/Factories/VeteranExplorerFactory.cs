@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -41,12 +42,8 @@ namespace Majik.Core.CardData.Factories;
 ///   greedily so shape tests have a stable observation.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>APNAP ordering</b> — v1 iterates the
-///   <see cref="Create(Player, TriggerManager?, Func{IReadOnlyList{Player}}?)"/>
-///   <c>allPlayersResolver</c>'s yield order. Full CR 101.4 APNAP
-///   turn-order resolution needs a
-///   <see cref="Majik.Core.Game.GameContext"/> handle, which factories
-///   don't carry; the v1 fixed order matches every other "each player"
+/// - none for the order: the players search in APNAP order (CR 101.4,
+///   <see cref="EachPlayer.Of(ResolutionContext, IReadOnlyList{Player}?)"/>), like every other
 ///   tutor factory (PathToExile-shape).
 /// - <b>Reveal events</b> — the picked basic lands move Library →
 ///   Battlefield without publishing a reveal event (same gap as
@@ -124,14 +121,14 @@ public static class VeteranExplorerFactory
             $"{CardName}: each player may tutor up to two basic lands to battlefield, then shuffle",
             async ctx =>
             {
-                // "Each player" — read every player from the LIVE game at
-                // resolution (ctx.Game.AllPlayers, CR 101.4 APNAP). No captured
-                // resolver, so correct on the routed prod build. With no live
-                // game reduce to the dying card's owner only (shape-test path).
-                var players = ctx.Game?.AllPlayers ?? new[] { owner };
-                foreach (var player in players)
+                // "Each player" — every player of the LIVE game at
+                // resolution, in APNAP order (CR 101.4): each searches, puts
+                // their lands onto the battlefield and shuffles in turn. No
+                // captured resolver, so correct on the routed prod build. With
+                // no live game reduce to the dying card's owner only
+                // (shape-test path).
+                foreach (var player in EachPlayer.Of(ctx, new[] { owner }))
                 {
-                    if (player == null) continue;
                     await TutorUpToTwoBasicsToBattlefieldAsync(player).ConfigureAwait(false);
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "veteran-explorer");
                 }

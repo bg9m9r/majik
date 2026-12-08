@@ -115,7 +115,8 @@ public sealed class GameContext
 
     /// <summary>
     /// CR 102.1 / 102.4 — every other player still in the game (not
-    /// <see cref="Self"/> and not <see cref="Players.Player.HasLost"/>). A player
+    /// <see cref="Self"/> and not <see cref="Players.Player.HasLost"/>), in
+    /// APNAP order (CR 101.4). A player
     /// is never their own opponent, and a player who has left the game is no
     /// longer an opponent. Used by context-aware activation predicates and
     /// effects that need the opponent set at the choice point without a captured
@@ -140,15 +141,10 @@ public sealed class GameContext
                 return _opponentsCache;
             }
 
-            var opponents = new List<Player>(AllPlayers.Count);
-            for (int i = 0; i < AllPlayers.Count; i++)
-            {
-                var p = AllPlayers[i];
-                if (!ReferenceEquals(p, Self) && !p.HasLost)
-                {
-                    opponents.Add(p);
-                }
-            }
+            // CR 101.4 — in APNAP order, the one order the engine puts
+            // players in (ApnapOrdering): an "each opponent" read from here
+            // asks and acts active player first, then in turn order.
+            var opponents = Majik.Core.Services.ApnapOrdering.Opponents(this, Self);
 
             _opponentsCache = opponents;
             _opponentsCacheLostCount = lostCount;

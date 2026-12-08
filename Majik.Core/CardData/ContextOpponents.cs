@@ -5,6 +5,8 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Decisions;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData;
 
@@ -75,7 +77,9 @@ public static class ContextOpponents
             return game.Opponents;
         }
 
-        return Of(game.AllPlayers, controller);
+        // CR 101.4 — in APNAP order: an "each opponent" that asks or acts on
+        // them one after another does so active player first, then in turn order.
+        return ApnapOrdering.Opponents(game, controller);
     }
 
     /// <summary>
@@ -99,8 +103,10 @@ public static class ContextOpponents
 
     /// <summary>
     /// "An opponent", not targeted: <paramref name="controller"/> chooses one as
-    /// the effect resolves. With one opponent there is nothing to ask. Null when
-    /// no opponent is left, or when there are several and no one to ask.
+    /// the effect resolves (<see cref="ApnapDecisions.ChooseOpponent"/>: the
+    /// decision carries its candidates). With one opponent there is nothing to
+    /// ask. Null when no opponent is left, or when there are several and no one
+    /// to ask.
     /// </summary>
     public static Task<Player?> ChooseAsync(
         ResolutionContext ctx, Player controller, string label, BotIntent intent = BotIntent.None)
@@ -125,10 +131,24 @@ public static class ContextOpponents
         ArgumentNullException.ThrowIfNull(controller);
         if (players is null) return null;
 
-        var opponents = Of(players, controller).ToList();
+        var opponents = game is null
+            ? Of(players, controller).ToList()
+            : ApnapOrdering.Opponents(game, controller);
         if (opponents.Count == 1) return opponents[0];
-        if (opponents.Count == 0 || agent is null) return null;
-        return await agent.ChoosePlayerAsync(game, opponents, label, intent, ct).ConfigureAwait(false);
+        if (opponents.Count == 0) return null;
+
+        // More than one candidate: the decision is asked, and carries them. In
+        // a game it goes through the game's decisions channel, which finds who
+        // answers for the controller; an agent given for a choice made with no
+        // game is asked as it stands.
+        IDecisions? decisions = controller.Game?.Services.Decisions is { } channel && channel.IsSeated(controller)
+            ? channel
+            : agent is null ? null : AgentDecisions.Of(agent);
+        if (decisions is null) return null;
+        var chosen = await decisions
+            .ChooseOpponent(controller, opponents, label, game?.AsSeenBy(controller), intent, ct: ct)
+            .ConfigureAwait(false);
+        return chosen is not null && opponents.Contains(chosen) ? chosen : null;
     }
 
     /// <summary>

@@ -169,7 +169,8 @@ public static class CyclonicRiftFactory
                 TargetRequests: Array.Empty<TargetRequest>(),
                 EffectFactory: p =>
                 {
-                    var sweepPlayers = p.AllPlayers ?? players;
+                    // CR 101.4, 616.1 — in APNAP order: each owner chooses about their own.
+                    var sweepPlayers = Majik.Core.Services.ApnapOrdering.PlayersThisTurn(p.AllPlayers ?? players);
                     return new IEffect[]
                     {
                         new Effect(

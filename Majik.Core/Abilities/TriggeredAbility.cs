@@ -471,8 +471,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         Id = DeterministicIdScope.NewId();
         // Determinism (PLAN 08 prerequisite): order-determining timestamp comes
         // from the per-game logical clock, not wall-clock. Consumed by
-        // ApnapOrdering (.ThenBy(t => t.Timestamp)) + TriggerManager
-        // (OrderBy(t => t.Timestamp)). The clock assigns in construction order
+        // ApnapOrdering.Triggers (a player's abilities, in the order they
+        // triggered). The clock assigns in construction order
         // (the same order UtcNow approximated) so trigger ordering is unchanged
         // but now reproducible on replay.
         Timestamp = LogicalClockScope.Current.NextTimestamp();

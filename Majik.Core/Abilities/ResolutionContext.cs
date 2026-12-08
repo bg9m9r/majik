@@ -97,6 +97,17 @@ public sealed record ResolutionContext(
             : AgentRegistry.Get(chooser);
 
     /// <summary>
+    /// CR 101.4 — how this resolution asks a player a question: the decisions
+    /// channel of the game it resolves in, which finds who answers for each
+    /// player. An effect run by hand, with no game, asks each player's agent
+    /// as <see cref="AgentFor"/> gives it; a player with none takes the
+    /// decision's fallback.
+    /// </summary>
+    public Majik.Core.Decisions.IDecisions Decisions =>
+        Controller?.Game?.Services.Decisions
+        ?? (Majik.Core.Decisions.IDecisions)new Majik.Core.Decisions.AgentDecisions(AgentFor);
+
+    /// <summary>
     /// CR 400.7 — the zone-change count the resolving TRIGGERED ability's
     /// source had when it triggered (<see cref="TriggeredAbility.SourceZoneChangesWhenTriggered"/>).
     /// Null on the spell and activated-ability paths and for an ability

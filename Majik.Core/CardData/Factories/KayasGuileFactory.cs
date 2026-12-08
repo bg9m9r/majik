@@ -228,49 +228,24 @@ public static class KayasGuileFactory
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
             if (players == null) return;
 
-            foreach (var pl in players)
-            {
-                // "Each opponent" — exclude the caster (CR 102.1).
-                if (ReferenceEquals(pl, caster)) continue;
+            // "Each opponent" — exclude the caster (CR 102.1); a player who
+            // has left the game is nobody's opponent (CR 800.4a).
+            var opponents = players.Where(pl => pl is { HasLost: false } && !ReferenceEquals(pl, caster)).ToList();
 
-                // CR 701.21a — every creature the opponent controls, whoever owns it.
-                var candidates = SacrificeChoice.Eligible(pl, SacrificeChoice.IsCreature)
-                    .Cast<ICard>()
-                    .ToList();
-
-                // No creature → this opponent sacrifices nothing (CR 701.16).
-                if (candidates.Count == 0) continue;
-
-                // "Of their choice" — the affected player's agent drives the
-                // pick (BotIntent.Sacrifice); deterministic fallback to the
-                // first creature in battlefield order (mirrors Sheoldred's
-                // Edict / Diabolic Edict).
-                ICard pick;
-                if (agent != null)
-                {
-                    var chosen = await agent
-                        .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Sacrifice)
-                        .ConfigureAwait(false);
-
-                    pick = (chosen != null
-                            && chosen.Zone == ZoneType.Battlefield
-                            && ReferenceEquals(chosen.Controller, pl)
-                            && CurrentTypes.IsCreature(chosen))
-                        ? chosen
-                        : candidates[0];
-                }
-                else
-                {
-                    pick = candidates[0];
-                }
-
-                // CR 701.16 — sacrifice: battlefield → owner's graveyard,
-                // bypassing Indestructible / regeneration. With a bus, publish
-                // a PermanentSacrificedEvent crediting the affected opponent
-                // (CR 701.16a) for aristocrat payoffs.
-                if (eventBusInPlay != null) Fx.Sacrifice(pick, pl, eventBusInPlay);
-                else Fx.Sacrifice(pick);
-            }
+            // CR 101.4 — each opponent chooses in APNAP order ("of their
+            // choice"), then the creatures are sacrificed together. CR 701.21a
+            // — every creature the opponent controls, whoever owns it; with
+            // none, that opponent sacrifices nothing. CR 701.16 — battlefield
+            // → owner's graveyard, bypassing Indestructible / regeneration.
+            // With a bus, a PermanentSacrificedEvent credits the affected
+            // opponent (CR 701.16a) for aristocrat payoffs.
+            await EachPlayer.SacrificeAsync(
+                rc,
+                opponents,
+                SacrificeChoice.IsCreature,
+                "Choose a creature to sacrifice",
+                eventBusInPlay,
+                agent is null ? null : _ => agent).ConfigureAwait(false);
         });
 
     /// <summary>
