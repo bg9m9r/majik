@@ -32,6 +32,9 @@ public static class PlayPermissions
     public const string GraveyardWayId = "graveyard";
     public const string GraveyardGrantedWayId = "graveyard-granted";
     public const string ExileWayId = "exile";
+    /// <summary>The way id of a commander cast from the command zone, which
+    /// pays the card's own costs.</summary>
+    public const string CommandWayId = "normal";
 
     /// <summary>CR 305.1 — the lands outside their hand <paramref name="player"/>
     /// may play.</summary>
@@ -75,7 +78,27 @@ public static class PlayPermissions
             .Concat(FromOwnGraveyard(player, onTheirTurn, turnNumber))
             .Concat(FromAnyGraveyard(player, players))
             .Concat(FromAnyExile(player, players))
+            .Concat(FromCommandZone(player))
             .ToList();
+    }
+
+    /// <summary>CR 903.8 — whether <paramref name="player"/> may cast
+    /// <paramref name="card"/>, in a command zone: it is their commander. The
+    /// tax is part of the cost (<see cref="Majik.Core.Game.CommanderState.TaxOn"/>).</summary>
+    public static bool MayCastFromCommandZone(ICard card, Player player)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(player);
+        return player.Game?.Commanders.Of(card) is { } commander && commander.Owner == player.Id;
+    }
+
+    private static IEnumerable<PermittedCast> FromCommandZone(Player player)
+    {
+        foreach (var card in player.Zones.Command.GetCards().ToList())
+        {
+            if (IsLand(card) || !MayCastFromCommandZone(card, player)) continue;
+            yield return new PermittedCast(card, ZoneType.Command, CommandWayId, Cost: null);
+        }
     }
 
     private static IEnumerable<PermittedCast> FromLibraryTop(Player player, bool onTheirTurn)

@@ -94,6 +94,15 @@ internal sealed class ProposeTheSpell : ICastStage
                 + $"allow casting during the {ctx.CurrentPhase.Value} step (CR 601.3).");
         }
 
+        // CR 903.8 / 601.3 — from a command zone a player casts only their own
+        // commander; no alternative cost gives that permission.
+        if (card.Zone == ZoneType.Command
+            && !Majik.Core.Rules.PlayPermissions.MayCastFromCommandZone(card, caster))
+        {
+            throw new InvalidOperationException(
+                $"Cannot cast {card.Name}: only your own commander is cast from the command zone (CR 903.8).");
+        }
+
         // CR 601.3e — cast-from-top-of-library authorization. A spell is being
         // cast from the library ONLY because a continuous effect granted that
         // permission (Mystic Forge, Bolas's Citadel, Conspicuous Snoop, the

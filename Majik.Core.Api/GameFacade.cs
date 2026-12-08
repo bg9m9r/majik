@@ -2197,7 +2197,7 @@ public sealed partial class GameFacade : IDisposable
     {
         foreach (var player in Seats)
         {
-            foreach (var zoneType in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Library, ZoneType.Exile, ZoneType.Stack })
+            foreach (var zoneType in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Library, ZoneType.Exile, ZoneType.Stack, ZoneType.Command })
             {
                 foreach (var card in player.Zones.GetZone(zoneType).GetCards())
                 {

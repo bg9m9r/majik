@@ -29,7 +29,8 @@ namespace Majik.Core.Api;
 /// permits from the top of the library, a graveyard or exile
 /// (<see cref="PlayPermissions.Lands"/>).</item>
 /// <item><b>Casts</b> — non-land cards in hand, graveyard keywords, and the
-/// casts an effect permits from the top of the library, a graveyard or exile
+/// casts an effect permits from the top of the library, a graveyard or exile,
+/// and a commander from its owner's command zone (CR 903.8)
 /// (<see cref="PlayPermissions.Casts"/>). Timing and registered casting
 /// restrictions via <see cref="ActionValidator"/> (CR 117.1 / 307.1 / 601.3: a
 /// non-instant, non-Flash card needs a sorcery window). A card with no mana cost

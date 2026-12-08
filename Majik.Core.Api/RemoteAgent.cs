@@ -1058,7 +1058,8 @@ public sealed class RemoteAgent : IPlayerAgent
         card.Zone == Majik.Core.Zones.ZoneType.Battlefield
             ? ReferenceEquals(card.Controller, _player)
             : ReferenceEquals(card.Owner, _player)
-                && card.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard;
+                && card.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard
+                    or Majik.Core.Zones.ZoneType.Command;
 
     // #4940 — CR 601.3 / 305.1 / 602.2: the engine does not trust a command
     // that names a card. What may be done now is the list this prompt was
