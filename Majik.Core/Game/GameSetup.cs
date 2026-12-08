@@ -24,7 +24,9 @@ public sealed record GameSetup(
     /// seed: <see cref="Game.Players"/> is then the drawn seating, which turn
     /// order follows (CR 103.1), and <see cref="Game.PlayersAsSetUp"/> still
     /// answers in the order of <see cref="Seats"/>. Who plays first is chosen
-    /// separately, when the game is started.</summary>
+    /// separately, when the game is started; when no one chooses,
+    /// <c>GameFacade.FirstPlayerSlot</c> draws it (CR 103.1), and the same
+    /// seed may be used for both.</summary>
     public int? SeatingSeed { get; init; }
 }
 
