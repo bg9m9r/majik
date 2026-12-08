@@ -142,18 +142,9 @@ public static class DamageFunnel
             Depth.Value--;
         }
 
-        // CR 903.10a — combat damage a commander deals to a player is counted
-        // by the game, per commander card and player, from the damage as it was
-        // dealt: after prevention and replacement, to the player it was dealt
-        // to. Being a commander is the card's (CR 903.3), whatever kind of
-        // permanent it is now. The loss is a state-based action (CR 704.6c,
-        // CommanderDamageCheck).
-        if (dealt > 0 && combat && target is Player damaged && source is ICard dealer
-            && damaged.Game?.Commanders is { } commanders && commanders.IsCommander(dealer))
-        {
-            commanders.NoteCombatDamage(dealer, damaged, dealt);
-        }
-
+        // CR 903.10a — before the damage is announced, so whatever reads the
+        // event sees the total that includes it.
+        if (combat && dealt > 0 && target is Player hit) CountCommanderDamage(source, hit, dealt);
         // CR 120.3 — one damage event per funnel call, published here, so a
         // "deals damage" / "is dealt damage" trigger does not depend on which
         // code dealt the damage.
@@ -162,6 +153,19 @@ public static class DamageFunnel
         // own event (CR 119.9): what a reader of the log sees caused first.
         foreach (var change in lifeChanges) change.Player.AnnounceLifeChange(change);
         return dealt;
+    }
+
+    /// <summary>
+    /// CR 903.10a — the game counts the combat damage each commander deals to
+    /// each player. Counted here, where the damage is dealt, so it is the
+    /// amount and the player left after prevention, replacement and
+    /// redirection (CR 614, 615). Being a commander is the card's (CR 903.3).
+    /// The loss is a state-based action (CR 704.6c).
+    /// </summary>
+    private static void CountCommanderDamage(object? source, Player player, int dealt)
+    {
+        if (source is ICard card && player.Game?.Commanders is { } commanders && commanders.IsCommander(card))
+            commanders.NoteCombatDamage(card, player, dealt);
     }
 
     /// <summary>The <see cref="DamageDealtEvent"/> for damage the funnel dealt

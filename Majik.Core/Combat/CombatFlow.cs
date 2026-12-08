@@ -549,8 +549,6 @@ public sealed class CombatFlow
         {
             target.AddPoisonCounters(toxic);
         }
-        // CR 903.10a — a commander's combat damage is counted where the damage
-        // is dealt (DamageFunnel), not by this flow.
     }
 
     private async Task CleanupAfterDamageAsync(Player attacker, Player defender)
