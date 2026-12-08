@@ -163,16 +163,15 @@ public static class RealitySmasherFactory
         //   (b) Reality Smasher ITSELF is among the chosen targets ("this
         //       creature becomes the target", CR 702.21e).
         // ----------------------------------------------------------------
-        IStackObject? capturedSource = null;
         var ward = BuildWardEffect(card);
 
-        var condition = new EventTriggerCondition<TargetsChosenEvent>((e, _) =>
+        var condition = new EventTriggerCondition<TargetsChosenEvent>((e, ability) =>
         {
             var controller = card.Controller ?? owner;
 
             // (a) "a spell an opponent controls" (CR 102.1) — the targeting
             //     stack object must be a spell, controlled by an opponent.
-            if (e.StackObject is not Majik.Core.Spells.ISpell) return false;
+            if (e.StackObject is not Majik.Core.Spells.ISpell { Card: Card named }) return false;
             var sourceController = e.StackObject.Controller;
             if (sourceController == null) return false;
             if (ReferenceEquals(sourceController, controller)) return false;
@@ -183,7 +182,8 @@ public static class RealitySmasherFactory
             {
                 if (TargetIsThisCreature(t, card))
                 {
-                    capturedSource = e.StackObject;
+                    // CR 603.2c — each firing names its own "that spell".
+                    (ability as TriggeredAbility)?.SetTriggeringObject(named);
                     return true;
                 }
             }
@@ -204,15 +204,13 @@ public static class RealitySmasherFactory
             $"{CardName} — counter that spell unless its controller discards a card",
             async ctx =>
             {
-                var source = capturedSource;
-                capturedSource = null;
-
                 var liveStack = ctx.Game?.Stack ?? stack;
-                if (source == null || liveStack == null) return;
 
-                // CR 608.2b — recheck the targeting spell is still on the stack
+                // CR 608.2b — the targeting spell must still be on the stack
                 // at resolution. If it already left, nothing to counter.
-                if (!liveStack.GetAll().Contains(source)) return;
+                var source = liveStack?.GetAll().OfType<Majik.Core.Spells.ISpell>()
+                    .SingleOrDefault(s => ReferenceEquals(s.Card, ctx.TriggeringObject?.Card));
+                if (source == null || liveStack == null) return;
                 if (source.Controller == null) return;
 
                 // "Unless its controller discards a card": asked through the

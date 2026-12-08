@@ -474,7 +474,6 @@ public class ThreeSeatAnOpponentTests
     }
 
     [Fact]
-    [ThreeSeatProof("Unsettled Mariner", 2, An)]
     public async Task UnsettledMariner_CountersTheSpellOfEitherOpponent()
     {
         _game.Place(Alice, "Unsettled Mariner");
@@ -694,7 +693,7 @@ public class ThreeSeatAnOpponentTests
     [ThreeSeatCase("Leyline of the Void", 2, An)]
     [ThreeSeatCase("Dauthi Voidwalker", 2, An)]
     [ThreeSeatCase("Valgavoth, Terror Eater", 3, An)]
-    [ThreeSeatCase("Kalitas, Traitor of Ghet", 2, An)]
+    [InlineData("Kalitas, Traitor of Ghet")] // not a proof: see #3930
     public async Task ACardBoundForEitherOpponentsGraveyard_IsExiled(string card)
     {
         _game.Place(Alice, card);
@@ -835,6 +834,54 @@ public class ThreeSeatAnOpponentTests
         Bob.LifeTotal.Should().Be(18);
         Carol.LifeTotal.Should().Be(18);
         Alice.LifeTotal.Should().Be(24);
+    }
+
+    [Fact]
+    public async Task Boromir_WhenOneOpponentRespondsToTheOther_CountersBothFreeSpells()
+    {
+        _game.Place(Alice, "Boromir, Warden of the Tower");
+        _game.SetTurn(Bob, StepStateType.PreCombatMain, 2);
+        var memnite = _game.Place(Bob, "Memnite", ZoneType.Hand);
+        (await _game.CastAsync(Bob, memnite)).Should().BeTrue();
+        var pact = _game.Place(Carol, "Pact of Negation", ZoneType.Hand);
+        var bobsSpell = _game.Services.Stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
+        (await _game.CastAsync(Carol, pact, bobsSpell)).Should().BeTrue();
+
+        await _game.ResolveAsync();
+
+        memnite.Zone.Should().Be(ZoneType.Graveyard);
+        pact.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task RealitySmasher_WhenOneOpponentRespondsToTheOther_CountersBothSpells()
+    {
+        var smasher = _game.Place(Alice, "Reality Smasher");
+        foreach (var opponent in Opponents)
+        {
+            var trophy = _game.Place(opponent, "Assassin's Trophy", ZoneType.Hand);
+            _game.AddMana(opponent, "BG");
+            (await _game.CastAsync(opponent, trophy, smasher)).Should().BeTrue();
+        }
+
+        await _game.ResolveAsync();
+
+        smasher.Zone.Should().Be(ZoneType.Battlefield, "neither opponent had a card to discard");
+    }
+
+    [Fact]
+    public async Task ItThatBetrays_WhenBothOpponentsSacrificeAtOnce_TakesBoth()
+    {
+        _game.Place(Alice, "It That Betrays");
+        var each = GiveEach("Grizzly Bears");
+
+        await DoAsync(() =>
+        {
+            foreach (var opponent in Opponents) Fx.Sacrifice(each[opponent], opponent, _game.Services.EventBus);
+        });
+
+        foreach (var opponent in Opponents)
+            ((Permanent)each[opponent]).Controller.Should().BeSameAs(Alice, $"{opponent.Name} sacrificed it");
     }
 
     // ── An opponent decides ─────────────────────────────────────────────
