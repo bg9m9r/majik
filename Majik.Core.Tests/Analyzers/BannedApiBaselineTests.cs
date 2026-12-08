@@ -100,10 +100,20 @@ public sealed class BannedApiBaselineTests
     [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.GameConstruction.props")]
     [InlineData("BannedApi.Tests.props", "CountedBans.Tests.txt", "BannedApi.GameConstruction.props")]
     [InlineData("BannedApi.GameConstruction.props", "CountedBans.GameConstruction.txt", "BannedApiBaseline.tsv")]
+    [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.Payment.props")]
+    [InlineData("BannedApi.Payment.props", "CountedBans.Payment.txt", "AdditionalFiles")]
     public void EachGuardProps_CarriesItsLists(string props, string list, string other)
     {
         File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core.Analyzers", props))
             .Should().Contain(list).And.Contain(other);
+    }
+
+    /// <summary>#4599 — the bot pays costs too, and imports no engine list.</summary>
+    [Fact]
+    public void TheBot_HasThePaymentGuard()
+    {
+        File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Bot", "Majik.Bot.csproj"))
+            .Should().Contain(@"Majik.Core.Analyzers\BannedApi.Payment.props");
     }
 
     /// <summary>BannedApiAnalyzers ignores an id that resolves to nothing, so a
@@ -112,6 +122,7 @@ public sealed class BannedApiBaselineTests
     [InlineData("BannedSymbols.txt")]
     [InlineData("CountedBans.GameConstruction.txt")]
     [InlineData("CountedBans.Tests.txt")]
+    [InlineData("CountedBans.Payment.txt")]
     public void EveryBannedSymbol_ResolvesToAMember_AndSaysWhatToUse(string list)
     {
         var compilation = CoreMetadata();
@@ -123,7 +134,12 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty();
         entries.Where(e => string.IsNullOrWhiteSpace(e.Message)).Select(e => e.Id)
             .Should().BeEmpty("the message names the funnel or layered read");
-        if (list != "BannedSymbols.txt")
+        if (list == "CountedBans.Payment.txt")
+        {
+            entries.Where(e => !e.Message.Contains("Payment.")).Select(e => e.Id)
+                .Should().BeEmpty("the message names the one payment path");
+        }
+        else if (list != "BannedSymbols.txt")
         {
             entries.Where(e => !e.Message.Contains("GameBuilder") && !e.Message.Contains("TestGame")).Select(e => e.Id)
                 .Should().BeEmpty("the message names the entry point to use instead");

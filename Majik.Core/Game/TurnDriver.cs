@@ -989,7 +989,7 @@ public sealed class TurnDriver
                     alternativeCost: new Majik.Core.Costs.CastFromExileAlternativeCost(
                         $"Cast {card.Name} from suspend", Majik.Core.ValueObjects.ManaCost.Zero, isSuspendCast: true),
                     payment: Majik.Core.Game.CastPayment.InFlow(
-                        new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus).Context(activePlayer)));
+                        new Majik.Core.Payments.PaymentContext(activePlayer, _continuousEffects, _eventBus)));
 
                 // CR 702.62a — "If you cast a creature spell this way, it
                 // gains haste until you lose control of the spell or the

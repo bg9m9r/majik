@@ -2,3 +2,9 @@
 # A row lets the key go from exactly "from" on main up to "to" (a new key has from 0). See Ratchet.cs.
 # Delete a row when the guard says it is spent.
 layer-engine	expected failures	0	3	#4584: the three data-only positions of CR 613.8 dependency, which step 6.4 (#4586) makes pass
+banned-api	production: IBusAwareCost.Pay(Player, IEventBus)	0	3	#4599: newly banned; existing uses outside Payment, which later step 7 items move
+banned-api	production: ICost.Pay(Player)	0	16	#4599: newly banned; existing uses outside Payment, which later step 7 items move
+banned-api	production: ISpendContextCost.Pay(Player, ManaSpendContext)	0	2	#4599: newly banned; existing uses outside Payment, which later step 7 items move
+banned-api	production: Player.PayMana(ManaCost)	0	5	#4599: newly banned; existing uses outside Payment, which later step 7 items move
+banned-api	production: Player.PayManaUnderSpendContext(ManaCost, ManaSpendContext)	0	3	#4599: newly banned; existing uses outside Payment, which later step 7 items move
+banned-api	production: new ManaPaymentResolver	0	10	#4599: newly banned; existing uses outside Payment, which later step 7 items move
