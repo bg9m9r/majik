@@ -214,7 +214,7 @@ head_runs() {
 # (a file GitHub cannot parse; that run is named by its path), and none is still
 # going. Prints nothing when none is. Non-zero when GitHub could not be read.
 broken_workflows() {
-    local checks runs required file path id status conclusion broken pending found=()
+    local checks runs required file path id status conclusion jobs broken pending found=()
     checks=$(gh api "repos/$SLUG/commits/$1/check-runs?per_page=100" -q '.check_runs[].name' </dev/null 2>>"$LOG") || return 1
     runs=$(head_runs "$1" 2>>"$LOG") || return 1
     for required in "${REQUIRED_CHECKS[@]}"; do
@@ -226,9 +226,9 @@ broken_workflows() {
                 pending=1
             elif [[ $conclusion == startup_failure ]]; then
                 broken=1
-            elif [[ $conclusion == failure ]] &&
-                [[ $(gh api "repos/$SLUG/actions/runs/$id/jobs?per_page=1" -q .total_count </dev/null 2>>"$LOG") == 0 ]]; then
-                broken=1
+            elif [[ $conclusion == failure ]]; then
+                jobs=$(gh api "repos/$SLUG/actions/runs/$id/jobs?per_page=1" -q .total_count </dev/null 2>>"$LOG") || return 1
+                [[ $jobs != 0 ]] || broken=1
             fi
         done <<<"$runs"
         [[ $broken == 0 || $pending == 1 ]] || found+=("$file")
@@ -523,13 +523,13 @@ refresh_pr() {
                 flaky) report SKIPPED "(known flaky failure: $CHECKS_WHAT; run with --rerun-flaky)" ;;
                 cancelled) report SKIPPED "(up to date; its CI run was cancelled)" ;;
                 *)
-                    local queue=''
+                    local verdict=''
                     [[ $dropped == 0 || $CHECKS == pending ]] ||
-                        queue=$(queue_failure "$pr" "$(git -C "$ROOT" log -1 --format=%ct "refs/pr-refresh/$$")")
-                    if [[ $queue == real* ]]; then
-                        report NEEDS-AGENT "failed in the merge queue: ${queue#real }"
-                    elif [[ $queue == flaky* ]]; then
-                        report RERAN "(merge queue: ${queue#flaky }; $(enqueue "$pr"))"
+                        verdict=$(queue_failure "$pr" "$(git -C "$ROOT" log -1 --format=%ct "refs/pr-refresh/$$")")
+                    if [[ $verdict == real* ]]; then
+                        report NEEDS-AGENT "failed in the merge queue: ${verdict#real }"
+                    elif [[ $verdict == flaky* ]]; then
+                        report RERAN "(merge queue: ${verdict#flaky }; $(enqueue "$pr"))"
                     else
                         [[ $wanted == 0 ]] || note="; $(enqueue "$pr")"
                         report SKIPPED "(up to date with main$note)"

@@ -90,7 +90,7 @@ case "$1 $2" in
     "api "*"runs?head_sha="*) answer head-runs ;;
     "api "*"runs?event=merge_group"*) answer queue-run ;;
     "api "*"/check-runs?"*) answer check-runs ;;
-    "api "*"/jobs?per_page=1") answer job-count ;;
+    "api "*"/jobs?per_page=1") cat "$FAKE_GH/job-count" ;;  # no file: the read fails
     "api "*"/jobs?"*) answer jobs ;;
     "api "*"/logs") answer log ;;
     "pr merge" | "run rerun") echo "$*" >>"$FAKE_GH/calls" ;;
@@ -327,6 +327,11 @@ broken_dco
 echo 2 >"$FAKE_GH/job-count"
 run --check-only 7
 check "a failed run that had jobs is not a broken file" line "WAITING 7 *"
+
+broken_dco
+rm "$FAKE_GH/job-count"
+run --check-only 7
+check "jobs that cannot be read are not called healthy" line "SKIPPED 7 (could not read its checks*"
 
 broken_dco
 run_row 15 DCO in_progress - $DCO
