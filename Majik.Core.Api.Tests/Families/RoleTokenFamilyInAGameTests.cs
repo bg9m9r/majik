@@ -232,6 +232,66 @@ public sealed class RoleTokenFamilyInAGameTests
         game.Carol.LifeTotal.Should().Be(19, "each opponent loses 1 life");
     }
 
+    // ── under a new controller (CR 109.5, 603.3a) ───────────────────────
+
+    /// <summary>"you" of the ability the Sorcerer grants is whoever controls
+    /// the creature as it attacks: Alice takes Bob's Sorcerer with Zealous
+    /// Conscripts, and she scries, not Bob.</summary>
+    [Fact]
+    public async Task AStolenSorcerer_ScriesForItsNewController()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Zealous Conscripts"], Battlefield: ["Mountain", "Wastes", "Wastes", "Wastes", "Wastes"],
+                Library: ["Forest", "Forest"], Wastes: 0),
+            new Seat(Battlefield: ["Grizzly Bears"], Library: ["Swamp", "Swamp"], Wastes: 0));
+        var bears = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        Create(PredefinedToken.SorcererRole, t.Bob, bears, t.Facade.Zones).Should().ContainSingle();
+        t.TargetOrder.Enqueue(bears.InstanceId);
+        t.Attack.Add(bears.InstanceId);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Zealous Conscripts"))));
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(17, "Alice attacked with it");
+        t.Prompts.Where(p => p.ScryView is { Count: > 0 }).Should().ContainSingle()
+            .Which.ScryView!.Single().Name.Should().Be("Forest", "the top card of Alice's library, not Bob's");
+    }
+
+    /// <summary>The player who controlled the Wicked Role as it left controls
+    /// its trigger (CR 603.3a, 603.10a): Alice takes Bob's Role, and its
+    /// creature is destroyed. Alice's opponent loses the life. Expected to
+    /// fail: every leaves-the-battlefield trigger is its owner's (#4007).</summary>
+    [Fact]
+    public async Task AStolenWickedRole_DrainsTheOpponentsOfWhoControlledIt()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Zealous Conscripts", "Murder"],
+                Battlefield: ["Mountain", "Wastes", "Wastes", "Wastes", "Wastes", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+        var bears = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var role = Create(PredefinedToken.WickedRole, t.Bob, bears, t.Facade.Zones).Single();
+        t.TargetOrder.Enqueue(role.InstanceId);
+        t.TargetOrder.Enqueue(bears.InstanceId);
+        Player? controller = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Zealous Conscripts")),
+            () =>
+            {
+                controller = role.Controller;
+                return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Murder"));
+            }));
+
+        t.Problems.Should().BeEmpty();
+        controller.Should().Be(t.Alice, "Zealous Conscripts gained control of the Role");
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+        ExpectedFailure.Because(4007, () =>
+        {
+            t.Alice.LifeTotal.Should().Be(20);
+            t.Bob.LifeTotal.Should().Be(19, "Bob is the opponent of the player who controlled the Role");
+        });
+    }
+
     // ── one Role a player (CR 303.7a, 704.5y) ───────────────────────────
 
     /// <summary>A player's second Role on a creature puts their first into the

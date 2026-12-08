@@ -3184,12 +3184,16 @@ public static class CardDefRuntime
             $"{card.Name}: scry {amount}",
             async ctx =>
             {
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, amount);
-                if (Majik.Core.Keywords.ScryAction.NothingToSee(controller, amount, peeked)) return;
+                // CR 109.5 — "you" is the controller of the resolving spell or
+                // ability, not whoever the effect was built for: an ability a
+                // creature was granted follows it to a new controller (#4942).
+                var you = ctx.Controller ?? controller;
+                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, amount);
+                if (Majik.Core.Keywords.ScryAction.NothingToSee(you, amount, peeked)) return;
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-bottom.
-                var agent = ctx.AgentFor(controller);
+                var agent = ctx.AgentFor(you);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (agent != null)
                 {
@@ -3202,7 +3206,7 @@ public static class CardDefRuntime
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                Fx.Scry(controller, amount, decision);
+                Fx.Scry(you, amount, decision);
             });
     }
 

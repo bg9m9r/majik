@@ -1,6 +1,5 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Rules.Sba.Checks;
@@ -31,10 +30,8 @@ public sealed class RoleCheck : IStateBasedActionCheck
         foreach (var role in older)
         {
             role.Unattach();
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(role, ZoneType.Graveyard);
-            else role.SetZone(ZoneType.Graveyard);
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"Role {role.Name} put into graveyard — its controller put a newer Role on the same permanent"));
+            AttachmentLegalityCheck.MoveAuraToGraveyard(
+                ctx, role, "its controller has a newer Role on the same permanent");
         }
         return older.Count > 0;
     }

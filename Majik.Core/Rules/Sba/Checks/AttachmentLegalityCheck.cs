@@ -108,7 +108,9 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
         return anyExecuted;
     }
 
-    private static void MoveAuraToGraveyard(SbaContext ctx, Permanent aura, string why)
+    /// <summary>The one way a state-based action puts an Aura into its
+    /// owner's graveyard (CR 704.5m; <see cref="RoleCheck"/>, 704.5y).</summary>
+    internal static void MoveAuraToGraveyard(SbaContext ctx, Permanent aura, string why)
     {
         if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(aura, ZoneType.Graveyard);
         else aura.SetZone(ZoneType.Graveyard);
