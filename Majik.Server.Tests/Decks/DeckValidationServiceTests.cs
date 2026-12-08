@@ -72,7 +72,7 @@ public class DeckValidationServiceTests
     }
 
     /// <summary>#4156 — a card the game refuses as built (Utopia Sprawl, an
-    /// Aura, #4191), though its name is implemented, makes the deck invalid,
+    /// Aura, #4895), though its name is implemented, makes the deck invalid,
     /// with the game's reason.</summary>
     [Fact]
     public void Validate_ACardTheGameRefuses_IsAnError_WithTheReason()
@@ -88,7 +88,7 @@ public class DeckValidationServiceTests
         var result = new DeckValidationService(repo).Validate(deck);
 
         result.IsValid.Should().BeFalse();
-        result.Errors.Should().ContainSingle(e => e.StartsWith("not playable: Utopia Sprawl", StringComparison.Ordinal) && e.Contains("#4191"));
+        result.Errors.Should().ContainSingle(e => e.StartsWith("not playable: Utopia Sprawl", StringComparison.Ordinal) && e.Contains("#4895"));
     }
 
     /// <summary>#4677 — the server checks a deck against a format's legality,
