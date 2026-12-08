@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -21,15 +22,15 @@ namespace Majik.Core.Tests.Events;
 /// </summary>
 public class DiscardedEventTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Card NewCardInHand(Player owner, string name)
+    private Card NewCardInHand(Player owner, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(owner);
-        owner.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 
@@ -40,7 +41,7 @@ public class DiscardedEventTests
     [Fact]
     public void FxDiscard_PublishesDiscardedEvent_OnRegisteredBus_NotACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var captured = new List<DiscardedEvent>();
         bus.Subscribe<DiscardedEvent>(captured.Add);
 
@@ -82,7 +83,7 @@ public class DiscardedEventTests
     [Fact]
     public void DiscardACardCost_PublishesDiscardedEvent_AsACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         DiscardedEvent? captured = null;
         bus.Subscribe<DiscardedEvent>(e => captured = e);
 
@@ -109,7 +110,7 @@ public class DiscardedEventTests
     [Fact]
     public void DiscardSelfCost_PublishesDiscardedEvent_AsACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         DiscardedEvent? captured = null;
         bus.Subscribe<DiscardedEvent>(e => captured = e);
 
@@ -153,13 +154,12 @@ public class DiscardedEventTests
     [Fact]
     public void FlamebladeAdept_PumpsOnYourDiscard_ViaBus_NotOpponents()
     {
-        var bus = new EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
 
         var adept = Majik.Core.CardData.Factories.FlamebladeAdeptFactory.Create(
             _alice, effects, triggers: null);
-        _alice.Zones.Battlefield.AddCard(adept);
-        adept.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, adept);
 
         var discardTrigger = adept.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<DiscardedEvent>);

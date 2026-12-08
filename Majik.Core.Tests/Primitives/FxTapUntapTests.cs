@@ -5,19 +5,22 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Primitives;
 
 /// <summary>#4616 — the tap and untap funnel.</summary>
 public class FxTapUntapTests
 {
-    private static Creature Bear(ZoneType zone = ZoneType.Battlefield)
+    private readonly TestGame _game = new();
+
+    private Creature Bear(ZoneType zone = ZoneType.Battlefield)
     {
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(player);
         bear.SetController(player);
-        player.Zones.GetZone(zone).AddCard(bear);
+        _game.Place(player, bear, zone);
         return bear;
     }
 

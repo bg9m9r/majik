@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -23,9 +24,10 @@ namespace Majik.Core.Tests.Events;
 [Collection(nameof(StaticRegistryCollection))]
 public class PermanentTappedEventTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
 
     public PermanentTappedEventTests()
     {
@@ -44,8 +46,7 @@ public class PermanentTappedEventTests : IDisposable
         var c = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         c.SetOwner(controller);
         c.SetController(controller);
-        c.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(c);
+        _game.Place(controller, c);
         return c;
     }
 
@@ -136,8 +137,7 @@ public class PermanentTappedEventTests : IDisposable
         var land = new Land("Forest");
         land.SetOwner(_bob);
         land.SetController(_bob);
-        land.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(land);
+        _game.Place(_bob, land);
 
         var condition = Triggers.OnYouTapCreatureAnOpponentControls(_alice);
         var evt = new PermanentTappedEvent(land, causedBy: _alice);

@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using ManaCost = Majik.Core.ValueObjects.ManaCost;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -23,12 +24,12 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ManaUnitSelectionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private T OnBattlefield<T>(T card) where T : Permanent
     {
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
         return card;
     }
 
@@ -169,11 +170,11 @@ public class ManaUnitSelectionTests
     [Fact]
     public async System.Threading.Tasks.Task AnAdditionalManaCost_IsPaidForTheSpell_SoItsRestrictedManaPays()
     {
-        var bus = new Majik.Core.Events.EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new Majik.Core.Game.SpellCastFlow(stack, new ZoneService(bus), bus);
-        var creature = new Creature("Test Creature", manaCost: "", power: 1, toughness: 1) { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(creature);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new Majik.Core.Game.SpellCastFlow(stack, _game.Services.Zones, bus);
+        var creature = new Creature("Test Creature", manaCost: "", power: 1, toughness: 1) { Owner = _alice };
+        _game.Place(_alice, creature, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("RR"),
             restriction: new SpendRestriction("creature spells", s => s.Card.HasType(CardType.Creature)));
         var agent = new ScriptedAgent();
@@ -208,11 +209,11 @@ public class ManaUnitSelectionTests
     [Fact]
     public async System.Threading.Tasks.Task EscalateMana_IsPaidForTheSpell_SoAManaEffectAppliesToIt()
     {
-        var bus = new Majik.Core.Events.EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new Majik.Core.Game.SpellCastFlow(stack, new ZoneService(bus), bus);
-        var instant = new Instant("Test Escalator", manaCost: "") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(instant);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new Majik.Core.Game.SpellCastFlow(stack, _game.Services.Zones, bus);
+        var instant = new Instant("Test Escalator", manaCost: "") { Owner = _alice };
+        _game.Place(_alice, instant, ZoneType.Hand);
         var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
         Activate(boseiju, _ => true);
         var agent = new ScriptedAgent();
@@ -245,7 +246,8 @@ public class ManaUnitSelectionTests
         var random = new System.Random(4455);
         for (var round = 0; round < 400; round++)
         {
-            var alice = new Player("Alice", 20);
+            using var game = new TestGame();
+            var alice = game.Alice;
             for (var unit = random.Next(1, 7); unit > 0; unit--)
             {
                 var mana = ManaCost.Parse(colours[random.Next(colours.Length)]);

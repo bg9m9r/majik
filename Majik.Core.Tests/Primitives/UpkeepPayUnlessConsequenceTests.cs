@@ -8,6 +8,7 @@ using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Primitives;
 
@@ -24,15 +25,16 @@ namespace Majik.Core.Tests.Primitives;
 /// </summary>
 public class UpkeepPayUnlessConsequenceTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public UpkeepPayUnlessConsequenceTests() => AgentRegistry.Clear();
     public void Dispose() => AgentRegistry.Clear();
 
     private GameContext Ctx(Majik.Core.Stack.Stack? stack = null)
         => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.Upkeep,
-               stack ?? new Majik.Core.Stack.Stack());
+               stack ?? _game.Services.Stack);
 
     private ResolutionContext LiveCtx()
         => ResolutionContext.For(

@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -26,7 +27,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ManaSpendRestrictionGateTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Creature MakeCreature(string name)
         => new(name, manaCost: "G", power: 2, toughness: 2);
@@ -40,7 +42,7 @@ public class ManaSpendRestrictionGateTests
         // Ancient Ziggurat: "{T}: Add one mana of any color. Spend this mana
         // only to cast a creature spell." Paying {G} on an instant must fail.
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
 
         var bolt = MakeInstant("Lightning Helix"); // instant, costs {G} here
         var resolver = new ManaPaymentResolver();
@@ -61,7 +63,7 @@ public class ManaSpendRestrictionGateTests
     public void Pay_RestrictedMana_OnMatchingCreatureSpell_Succeeds()
     {
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
 
         var bear = MakeCreature("Grizzly Bears"); // creature, costs {G} here
         var resolver = new ManaPaymentResolver();
@@ -84,7 +86,7 @@ public class ManaSpendRestrictionGateTests
         // CR 106.4 — a restriction limited to "creature spell" can't pay a
         // non-spell context (ability activation cost, spentOn == null).
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -106,9 +108,9 @@ public class ManaSpendRestrictionGateTests
         // green is spendable), but paying {G} on the instant must succeed using
         // the Forest's unrestricted green — the restricted unit stays unspent.
         var forest = NamedCardFactory.Create("Forest", _alice);
-        forest.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, forest);
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
 
         var instant = MakeInstant("Vines of Vastwood");
         var resolver = new ManaPaymentResolver();
@@ -144,7 +146,7 @@ public class ManaSpendRestrictionGateTests
         // Cavern naming Merfolk: its any-color mana pays a Merfolk creature
         // spell but NOT a Goblin creature spell (CR 106.4 chosen-type rider).
         var cavern = CavernOfSoulsFactory.Create(_alice, _ => CardSubtype.Merfolk);
-        cavern.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, cavern);
         var resolver = new ManaPaymentResolver();
 
         var merfolk = new Creature("Lord of Atlantis", manaCost: "U", power: 2, toughness: 2,

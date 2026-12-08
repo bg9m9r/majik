@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Primitives;
 
@@ -19,29 +20,15 @@ namespace Majik.Core.Tests.Primitives;
 /// </summary>
 public sealed class ExileUntilSourceLeavesTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public ExileUntilSourceLeavesTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-    }
 
-    private static void Put(ICard card, Player player, ZoneType zone)
-    {
-        foreach (var p in new[] { player, card.Owner, (card as Permanent)?.Controller })
-        {
-            if (p is null) continue;
-            foreach (var z in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Library })
-                p.Zones.GetZone(z).RemoveCard(card);
-        }
-        player.Zones.GetZone(zone).AddCard(card);
-        card.SetZone(zone);
-    }
+    private void Put(ICard card, Player player, ZoneType zone) => _game.Place(player, card, zone);
 
     /// <summary>A source on Alice's battlefield whose enters ability has
     /// triggered (and so is stamped), with the mechanism and a Bob's creature.</summary>
@@ -60,19 +47,14 @@ public sealed class ExileUntilSourceLeavesTests
         bears.SetController(_bob);
         Put(bears, _bob, ZoneType.Battlefield);
 
-        Put(source, _alice, ZoneType.Hand);
-        Put(source, _alice, ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(source, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, source);
         _triggers.PendingCount.Should().Be(1, "the enters ability triggered");
         enters.SourceZoneChangesWhenTriggered.Should().Be(source.ZoneChangeCount);
         return (source, enters, until, bears);
     }
 
-    private void Leave(Enchantment source, ZoneType to)
-    {
-        Put(source, _alice, to);
-        _bus.Publish(new CardMovedEvent(source, ZoneType.Battlefield, to, _alice));
-    }
+    private void Leave(Enchantment source, ZoneType to) =>
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, to);
 
     [Fact]
     public void WhileTheSourceIsTheObjectThatTriggered_TheCardIsExiled()
@@ -121,8 +103,7 @@ public sealed class ExileUntilSourceLeavesTests
         _triggers.PutPendingTriggersOnStack(_alice);
 
         Leave(source, ZoneType.Exile);
-        Put(source, _alice, ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(source, ZoneType.Exile, ZoneType.Battlefield));
+        _game.Services.Zones.MoveCard(source, ZoneType.Exile, ZoneType.Battlefield);
         _triggers.PutPendingTriggersOnStack(_alice);
         _stack.Count.Should().Be(2, "both firings are on the stack");
 
@@ -146,8 +127,7 @@ public sealed class ExileUntilSourceLeavesTests
         var (source, enters, until, _) = Setup();
         _triggers.PutPendingTriggersOnStack(_alice);
         Leave(source, ZoneType.Exile);
-        Put(source, _alice, ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(source, ZoneType.Exile, ZoneType.Battlefield));
+        _game.Services.Zones.MoveCard(source, ZoneType.Exile, ZoneType.Battlefield);
         _triggers.PutPendingTriggersOnStack(_alice);
         var entries = _stack.TargetableEntries();
         var kept = entries[1 - removed];
@@ -181,9 +161,7 @@ public sealed class ExileUntilSourceLeavesTests
     public void AStolenPermanent_ReturnsUnderItsOwnersControl()
     {
         var (source, enters, until, bears) = Setup();
-        _bob.Zones.Battlefield.RemoveCard(bears);
-        bears.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bears);
+        _game.Place(_alice, bears);
 
         until.Exile(enters, bears).Should().BeTrue();
         _alice.Zones.Battlefield.GetCards().Should().NotContain(bears);
@@ -283,11 +261,11 @@ public sealed class ExileUntilSourceLeavesTests
     public void ACardAReplacementSendsElsewhere_IsNotHeldForTheReturn()
     {
         var (source, enters, until, bears) = Setup();
-        var replacements = new ReplacementBus();
+        var replacements = _game.Services.Replacements;
         replacements.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
             (i, _) => ReferenceEquals(i.Card, bears) && i.ToZone == ZoneType.Exile,
             (i, _) => i with { ToZone = ZoneType.Graveyard }));
-        Majik.Core.Services.ZoneServiceRegistry.Set(_bob, new Majik.Core.Services.ZoneService(_bus, replacements));
+        Majik.Core.Services.ZoneServiceRegistry.Set(_bob, _game.Services.Zones);
         try
         {
             until.Exile(enters, bears).Should().BeFalse("the card went to the graveyard instead");

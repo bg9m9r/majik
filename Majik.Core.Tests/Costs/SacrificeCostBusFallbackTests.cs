@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -19,23 +20,24 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SacrificeCostBusFallbackTests
 {
-    private static (Player alice, List<PermanentSacrificedEvent> seen, System.IDisposable scope) Game()
+    private readonly TestGame _game = new();
+
+    private (Player alice, List<PermanentSacrificedEvent> seen, System.IDisposable scope) Game()
     {
         var scope = EventBusRegistry.PushScope();
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
         EventBusRegistry.Set(alice, bus);
         return (alice, seen, scope);
     }
 
-    private static T OnBattlefield<T>(Player owner, T card) where T : ICard
+    private T OnBattlefield<T>(Player owner, T card) where T : ICard
     {
         card.SetOwner(owner);
         if (card is Permanent p) p.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
         return card;
     }
 

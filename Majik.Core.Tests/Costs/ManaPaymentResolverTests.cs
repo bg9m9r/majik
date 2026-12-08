@@ -8,20 +8,22 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
 public class ManaPaymentResolverTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Pay_TapsRequestedSources_AddsManaToPool_DeductsCost()
     {
         var mountain1 = NamedCardFactory.Create("Mountain", _alice);
         var mountain2 = NamedCardFactory.Create("Mountain", _alice);
-        mountain1.SetZone(ZoneType.Battlefield);
-        mountain2.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mountain1);
+        _game.Place(_alice, mountain2);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -39,7 +41,7 @@ public class ManaPaymentResolverTests
     public void Pay_InsufficientMana_ReturnsFalse_SourcesNotTapped()
     {
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mountain);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -73,7 +75,7 @@ public class ManaPaymentResolverTests
     {
         // Pay {R} with one Mountain — Red is spent.
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mountain);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -94,8 +96,8 @@ public class ManaPaymentResolverTests
         // mana counts toward Sunburst.
         var m1 = NamedCardFactory.Create("Mountain", _alice);
         var m2 = NamedCardFactory.Create("Mountain", _alice);
-        m1.SetZone(ZoneType.Battlefield);
-        m2.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, m1);
+        _game.Place(_alice, m2);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -120,7 +122,7 @@ public class ManaPaymentResolverTests
         var mountain = NamedCardFactory.Create("Mountain", _alice);
         foreach (var l in new[] { plains, island, swamp, mountain })
         {
-            l.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, l);
         }
         var resolver = new ManaPaymentResolver();
 
@@ -169,7 +171,7 @@ public class ManaPaymentResolverTests
         // permission this fails (green can't pay a red pip); WITH it, green
         // satisfies the red requirement.
         var forest = NamedCardFactory.Create("Forest", _alice);
-        forest.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, forest);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -188,7 +190,7 @@ public class ManaPaymentResolverTests
     {
         // Control: same setup, NO permission → green can't pay {R}.
         var forest = NamedCardFactory.Create("Forest", _alice);
-        forest.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, forest);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -206,7 +208,7 @@ public class ManaPaymentResolverTests
         // {R}{R} needs two mana — one Forest can't cover it even with the
         // any-color permission (permission relaxes color, not amount; CR 106.6).
         var forest = NamedCardFactory.Create("Forest", _alice);
-        forest.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, forest);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -227,9 +229,9 @@ public class ManaPaymentResolverTests
         var f1 = NamedCardFactory.Create("Forest", _alice);
         var f2 = NamedCardFactory.Create("Forest", _alice);
         var f3 = NamedCardFactory.Create("Forest", _alice);
-        f1.SetZone(ZoneType.Battlefield);
-        f2.SetZone(ZoneType.Battlefield);
-        f3.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, f1);
+        _game.Place(_alice, f2);
+        _game.Place(_alice, f3);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
@@ -525,8 +527,7 @@ public class ManaPaymentResolverTests
     {
         foreach (var c in cards)
         {
-            c.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(c);
+            _game.Place(_alice, c);
         }
     }
 }

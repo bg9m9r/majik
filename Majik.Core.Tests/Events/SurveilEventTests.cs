@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -24,21 +25,21 @@ namespace Majik.Core.Tests.Events;
 /// </summary>
 public class SurveilEventTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Card NewCardInLibrary(Player owner, string name)
+    private Card NewCardInLibrary(Player owner, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(owner);
-        owner.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(owner, c, ZoneType.Library);
         return c;
     }
 
     [Fact]
     public void FxSurveil_PublishesSurveilEvent_OnSuppliedBus_WithCorrectN_AndPeekedCards()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         SurveilEvent? captured = null;
         bus.Subscribe<SurveilEvent>(e => captured = e);
 
@@ -85,7 +86,7 @@ public class SurveilEventTests
     [Fact]
     public void FxSurveil_UsesEventBusRegistry_WhenNoExplicitBusSupplied()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         SurveilEvent? captured = null;
         bus.Subscribe<SurveilEvent>(e => captured = e);
 
@@ -113,8 +114,8 @@ public class SurveilEventTests
     [Fact]
     public void TriggersOnSurveil_FiresForMatchingPlayer_DoesNotFireForOther()
     {
-        var bob = new Player("Bob", 20);
-        var bus = new EventBus();
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
 
         int aliceFires = 0;
         int bobFires = 0;
@@ -139,7 +140,7 @@ public class SurveilEventTests
     [Fact]
     public void MultipleSubscribers_AllReceiveTheSameSurveilEvent()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         int callsA = 0, callsB = 0;
         bus.Subscribe<SurveilEvent>(_ => callsA++);
         bus.Subscribe<SurveilEvent>(_ => callsB++);
@@ -161,7 +162,7 @@ public class SurveilEventTests
         // Integration: register two SurveilEvent subscribers ("Ledger
         // Shredder" plus a sibling payoff). Both should fire once per
         // surveil performed by Fx.Surveil.
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         int shredderFires = 0;
         int siblingFires = 0;
 
@@ -202,7 +203,7 @@ public class SurveilEventTests
     [Fact]
     public void FxSurveil_EmptyLibrary_PublishesEventWithEmptyCardsList()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         SurveilEvent? captured = null;
         bus.Subscribe<SurveilEvent>(e => captured = e);
 

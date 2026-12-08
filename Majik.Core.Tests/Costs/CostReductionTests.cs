@@ -10,10 +10,12 @@ using Majik.Core.Zones;
 using Xunit;
 using Artifact = Majik.Core.Cards.Artifact;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class CostReductionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void AffinityForArtifacts_ReducesGenericByEachArtifact()
@@ -26,8 +28,8 @@ public class CostReductionTests
 
         for (var i = 0; i < 3; i++)
         {
-            var art = new Artifact($"Art{i}", "") { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-            _alice.Zones.Battlefield.AddCard(art);
+            var art = new Artifact($"Art{i}", "") { Owner = _alice, Controller = _alice };
+            _game.Place(_alice, art);
         }
 
         CostReduction.GetEffectiveCost(card, _alice).Generic.Should().Be(3);
@@ -48,8 +50,7 @@ public class CostReductionTests
         card.AddAbility(CostReductionAbility.AffinityFor(CardType.Artifact));
         for (var i = 0; i < 10; i++)
         {
-            _alice.Zones.Battlefield.AddCard(
-                new Artifact($"A{i}", "") { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield });
+            _game.Place(_alice, new Artifact($"A{i}", "") { Owner = _alice, Controller = _alice });
         }
         var cost = CostReduction.GetEffectiveCost(card, _alice);
         cost.Generic.Should().Be(0);
@@ -84,7 +85,7 @@ public class CostReductionTests
     // reducer can count permanents an OPPONENT controls (Hagra Mauling).
     // -----------------------------------------------------------------------
 
-    private static Land Basic(Player owner, CardSubtype subtype, string name)
+    private Land Basic(Player owner, CardSubtype subtype, string name)
     {
         var land = new Land(name,
             supertypes: new[] { CardSupertype.Basic },
@@ -92,16 +93,15 @@ public class CostReductionTests
         {
             Owner = owner,
             Controller = owner,
-            Zone = ZoneType.Battlefield,
         };
-        owner.Zones.Battlefield.AddCard(land);
+        _game.Place(owner, land);
         return land;
     }
 
     [Fact]
     public void OpponentBoardReducer_CountsOpponentPermanents_NotCasterOwn()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
 
         // "Costs {1} less for each basic land an OPPONENT controls."
         // {4} printed. Caster's own basics must NOT count; only opponent's.
@@ -126,7 +126,7 @@ public class CostReductionTests
     [Fact]
     public void OpponentBoardReducer_NoRoster_SeesNoOpponents()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var card = new Creature("Probe", "4", 0, 1) { Owner = _alice };
         card.AddAbility(new OpponentBoardCostReductionAbility(
             ctx => ctx.Opponents.SelectMany(p => p.Zones.Battlefield.GetCards()).Count(),
@@ -141,7 +141,7 @@ public class CostReductionTests
     [Fact]
     public void HagraMauling_CostsOneLess_WhenOpponentControlsNoBasicLands()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var hagra = HagraMaulingFactory.Create(_alice);
 
         // Opponent controls no basic lands → {2}{B}{B} → {1}{B}{B} (generic 2→1).
@@ -154,7 +154,7 @@ public class CostReductionTests
     [Fact]
     public void HagraMauling_FullCost_WhenOpponentControlsABasicLand()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var hagra = HagraMaulingFactory.Create(_alice);
         Basic(bob, CardSubtype.Swamp, "Swamp1");
 

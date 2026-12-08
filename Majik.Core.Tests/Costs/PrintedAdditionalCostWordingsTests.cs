@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -27,6 +28,7 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public sealed class PrintedAdditionalCostWordingsTests
 {
+    private readonly TestGame _game = new();
     private static readonly EmbeddedCardRepository Repo = new();
 
     /// <summary><paramref name="card"/>'s single printed additional cost, as
@@ -43,19 +45,17 @@ public sealed class PrintedAdditionalCostWordingsTests
         return bound.AdditionalCostsOrEmpty[0];
     }
 
-    private static T OnBattlefield<T>(Player p, T card) where T : Card
+    private T OnBattlefield<T>(Player p, T card) where T : Card
     {
         card.SetOwner(p);
-        p.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(p, card);
         return card;
     }
 
-    private static T InHand<T>(Player p, T card) where T : Card
+    private T InHand<T>(Player p, T card) where T : Card
     {
         card.SetOwner(p);
-        p.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(p, card, ZoneType.Hand);
         return card;
     }
 
@@ -64,7 +64,7 @@ public sealed class PrintedAdditionalCostWordingsTests
     public void SacrificeANonlandPermanent_TakesTheCreature_NotTheLand()
     {
         var cost = CostOf("Rite of Oblivion");
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var land = OnBattlefield(alice, new Land("Plains", subtypes: new[] { CardSubtype.Plains }));
 
         cost.CanPay(alice).Should().BeFalse("a land is not a nonland permanent (CR 601.2g)");
@@ -82,7 +82,7 @@ public sealed class PrintedAdditionalCostWordingsTests
     public void ReturnALandYouControl_PutsTheLandInItsOwnersHand()
     {
         var cost = CostOf("Devour in Flames");
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         OnBattlefield(alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         cost.CanPay(alice).Should().BeFalse("a creature is not a land (CR 601.2g)");
@@ -99,7 +99,7 @@ public sealed class PrintedAdditionalCostWordingsTests
     public void RevealAColorlessCreatureCard_NeedsOne_AndTheCardStaysInHand()
     {
         var cost = CostOf("Titan's Presence");
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var spell = InHand(alice, new Instant("Titan's Presence", "{3}"));
         InHand(alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
@@ -118,7 +118,7 @@ public sealed class PrintedAdditionalCostWordingsTests
     public void SacrificeACreatureOrEnchantmentOrPayTwo_AddsTheTwoToTheTotal_OnlyWithNothingToSacrifice()
     {
         var cost = (IAddsManaToTotalCost)CostOf("Betrayer's Bargain");
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var spell = InHand(alice, new Instant("Betrayer's Bargain", "{1}{R}"));
 
         cost.ManaAddedToTotal(alice, spell).Should().Be(ManaCost.Parse("{2}"));
@@ -136,7 +136,7 @@ public sealed class PrintedAdditionalCostWordingsTests
     public void BeholdAKithkinOrPayTwo_AddsTheTwo_WithNoKithkin_AndBeholdsOneInHand()
     {
         var cost = (IAddsManaToTotalCost)CostOf("Kinsbaile Aspirant");
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var aspirant = InHand(alice, new Creature("Kinsbaile Aspirant", "{W}", 2, 1,
             subtypes: new[] { CardSubtype.Kithkin, CardSubtype.Citizen }));
 
@@ -148,8 +148,7 @@ public sealed class PrintedAdditionalCostWordingsTests
         cost.ManaAddedToTotal(alice, aspirant).Should().BeNull("a Kithkin card in hand is beheld");
 
         // CR 601.2a, 601.2h: the spell is on the stack when its costs are paid.
-        alice.Zones.Hand.RemoveCard(aspirant);
-        aspirant.SetZone(ZoneType.Stack);
+        _game.Services.Zones.MoveCard(aspirant, ZoneType.Hand, ZoneType.Stack);
         cost.Pay(alice).Should().BeTrue();
         var paid = ((OneOfAdditionalCost)cost).Paid.Should().BeOfType<BeholdAdditionalCost>().Subject;
         paid.Beheld.Should().BeSameAs(other, "the Lurker is beheld, not the Aspirant being cast");

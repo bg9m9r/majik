@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -25,7 +26,8 @@ namespace Majik.Core.Tests.Zones;
 [Collection(nameof(StaticRegistryCollection))]
 public class LibrarySearchTests : IDisposable
 {
-    private readonly Player _alice;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public LibrarySearchTests()
     {
@@ -34,7 +36,6 @@ public class LibrarySearchTests : IDisposable
         EventBusRegistry.Clear();
         EventBusRegistry.SetDefault(null);
         GameRandomRegistry.SetDefault(new GameRandom(seed: 0));
-        _alice = new Player("Alice");
     }
 
     public void Dispose()
@@ -109,7 +110,7 @@ public class LibrarySearchTests : IDisposable
         AgentRegistry.Set(_alice, agent);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
@@ -131,7 +132,7 @@ public class LibrarySearchTests : IDisposable
         // No agent registered — tests that exercise factories without
         // setting up an IPlayerAgent should still see a sensible result.
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
@@ -152,7 +153,7 @@ public class LibrarySearchTests : IDisposable
         var bop = new Creature("Birds of Paradise", "G", 0, 1);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
@@ -192,7 +193,7 @@ public class LibrarySearchTests : IDisposable
         AgentRegistry.Set(_alice, agent);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
@@ -237,7 +238,7 @@ public class LibrarySearchTests : IDisposable
         AgentRegistry.Set(_alice, agent);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 

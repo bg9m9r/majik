@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -32,17 +33,16 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ConvokeAdditionalCostTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ConvokeAdditionalCostTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -54,8 +54,7 @@ public class ConvokeAdditionalCostTests
         var c = new Creature(name, manaCost, 2, 2);
         c.SetOwner(p);
         c.SetController(p);
-        c.SetZone(ZoneType.Battlefield);
-        p.Zones.Battlefield.AddCard(c);
+        _game.Place(p, c);
         if (tapped) c.Tap();
         return c;
     }
@@ -63,8 +62,7 @@ public class ConvokeAdditionalCostTests
     private Instant SeedChordInHand(Player p)
     {
         var chord = ChordOfCallingFactory.Create(p);
-        chord.SetZone(ZoneType.Hand);
-        p.Zones.Hand.AddCard(chord);
+        _game.Place(p, chord, ZoneType.Hand);
         return chord;
     }
 
@@ -330,8 +328,7 @@ public class ConvokeAdditionalCostTests
         var art = new Artifact("Sol Ring", "{1}");
         art.SetOwner(_alice);
         art.SetController(_alice);
-        art.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(art);
+        _game.Place(_alice, art);
 
         var pool = ConvokeAdditionalCost.AvailableCreatures(_alice);
 
@@ -466,8 +463,7 @@ public class ConvokeAdditionalCostTests
     {
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         SeedCreatureOnBattlefield(_alice, "B1", "{1}{G}");
 
         var probe = new ConvokeAltCostProbe();
