@@ -131,6 +131,27 @@ public class AuraEnchantInAGameTests
         game.Alice.Zones.Graveyard.GetCards().Should().Contain(aura);
     }
 
+    /// <summary>CR 303.4c, 303.4e, 704.5m — "you" in "Enchant creature you
+    /// control" is the Aura's controller: when another player gains control
+    /// of the Aura, the creature is no longer one its controller controls,
+    /// and the Aura is put into its owner's graveyard.</summary>
+    [Fact]
+    public void EnchantCreatureYouControl_GoesToItsOwnersGraveyard_WhenTheAuraChangesController()
+    {
+        var game = new TestGame();
+        var bears = Perm(game.Place(game.Alice, "Grizzly Bears"));
+        var aura = Perm(game.Place(game.Alice, "Cartouche of Solidarity"));
+        aura.AttachTo(bears);
+
+        aura.ChangeController(game.Bob);
+        game.CheckStateBasedActions();
+
+        aura.Zone.Should().Be(ZoneType.Graveyard);
+        game.Alice.Zones.Graveyard.GetCards().Should().Contain(aura, "its owner's graveyard, not its controller's");
+        bears.Attachments.Should().BeEmpty();
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
     /// <summary>CR 303.4e — "Enchant creature" says nothing of who controls
     /// it: the Aura stays when the creature changes controller, and keeps
     /// its own controller.</summary>
@@ -178,7 +199,7 @@ public class AuraEnchantInAGameTests
         aura.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    /// <summary>CR 115.4, 702.11 — hexproof stops the targeting, not the
+    /// <summary>CR 702.11b — hexproof stops the targeting, not the
     /// attachment: an opponent's Aura cannot target the creature, and an
     /// Aura already on it stays.</summary>
     [Fact]

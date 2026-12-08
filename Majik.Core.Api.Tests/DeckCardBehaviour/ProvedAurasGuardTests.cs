@@ -20,6 +20,7 @@ public sealed class ProvedAurasGuardTests
         ["All That Glitters"] =
         [
             ("Enchanted creature gets +1/+1 for each artifact and/or enchantment you control.", nameof(AuraSpellsInAGameTests.AllThatGlitters_PumpsPerArtifactAndEnchantment)),
+            ("Enchanted creature gets +1/+1 for each artifact and/or enchantment you control.", nameof(AuraSpellsInAGameTests.AllThatGlitters_OnAnOpponentsCreature_CountsItsControllersPermanents)),
         ],
         ["Curiosity"] =
         [
@@ -33,10 +34,13 @@ public sealed class ProvedAurasGuardTests
         ["Ethereal Armor"] =
         [
             ("Enchanted creature gets +1/+1 for each enchantment you control and has first strike.", nameof(AuraSpellsInAGameTests.EtherealArmor_PumpsPerEnchantment_AndGrantsFirstStrike)),
+            ("Enchanted creature gets +1/+1 for each enchantment you control and has first strike.", nameof(AuraSpellsInAGameTests.EtherealArmor_FirstStrike_KillsTheBlockerBeforeItDealsDamage)),
         ],
         ["Madcap Skills"] =
         [
             ("Enchanted creature gets +3/+0 and has menace.", nameof(AuraSpellsInAGameTests.MadcapSkills_PumpsAndGrantsMenace)),
+            ("Enchanted creature gets +3/+0 and has menace.", nameof(AuraSpellsInAGameTests.MadcapSkills_Menace_OneCreatureCannotBlockTheEnchantedCreature)),
+            ("Enchanted creature gets +3/+0 and has menace.", nameof(AuraSpellsInAGameTests.MadcapSkills_Menace_TwoCreaturesCanBlockTheEnchantedCreature)),
         ],
     };
 

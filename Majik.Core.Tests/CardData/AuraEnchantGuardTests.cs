@@ -33,6 +33,8 @@ public class AuraEnchantGuardTests
         "creature or Vehicle", "creature, planeswalker, or Clue", "creature or Food", "creature or Spacecraft",
         "creature with another Aura attached to it", "noncommander creature", "modified creature",
         "Forest or Plains", "snow land you control",
+        // Two card types side by side: both are required, the reader takes one (Domineer).
+        "artifact creature",
     };
 
     [Fact]
@@ -84,12 +86,36 @@ public class AuraEnchantGuardTests
     public void EveryOtherAura_IsRefused()
     {
         var game = new Majik.TestSupport.TestGame();
-        foreach (var e in Auras(implementedOnly: true).Where(e => !UnimplementedCards.ProvedAuras.Contains(e.Name)))
+        var refused = 0;
+        // The whole pool, not only the Auras with a factory: an Aura the
+        // binders build from its text is cast with a target too.
+        foreach (var e in Auras(implementedOnly: false).Where(e => !UnimplementedCards.ProvedAuras.Contains(e.Name)))
         {
             var card = game.Game.CreateCard(game.Alice, e.Name);
+            // A double-faced card is built as its front face, which may be a creature.
+            if (!card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) continue;
             CardImplementation.IsPlayable(card, out var reason).Should().BeFalse($"{e.Name} is not proved");
             reason.Should().NotBeNullOrEmpty();
+            refused++;
         }
+        refused.Should().BeGreaterThan(1200);
+    }
+
+    /// <summary>A wording is read whole or not at all: what the reader takes
+    /// only part of gives no spec, so the Aura has no cast definition.</summary>
+    [Theory]
+    [InlineData("Enchant artifact creature")]
+    [InlineData("Enchant creature or Vehicle")]
+    [InlineData("Enchant creature with another Aura attached to it")]
+    [InlineData("Enchant snow land you control")]
+    [InlineData("Enchant player")]
+    [InlineData("Enchant creature card in a graveyard")]
+    [InlineData("Enchant creature with a +1/+1 counter on it")]
+    [InlineData("Enchant enchanted creature")]
+    public void AWordingNotReadWhole_GivesNoSpec_AndNoCastDefinition(string line)
+    {
+        AuraEnchant.Spec(line).Should().BeNull();
+        AuraEnchant.Definition(line).Should().BeNull();
     }
 
     [Theory]

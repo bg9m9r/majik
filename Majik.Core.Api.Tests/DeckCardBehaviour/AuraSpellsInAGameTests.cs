@@ -125,6 +125,120 @@ public sealed class AuraSpellsInAGameTests
         KeywordsOf(bears).Should().Contain("Menace");
     }
 
+    /// <summary>The block prompt of the defending seat, and the refusal of
+    /// <paramref name="illegal"/> sent at it before the table's own answer.</summary>
+    private sealed class BlockWatch
+    {
+        public PromptDto? Prompt { get; private set; }
+        public string? Refusal { get; private set; }
+
+        public static BlockWatch On(LiveTable t, Func<BlockerDeclarationDto[]>? illegal = null)
+        {
+            var w = new BlockWatch();
+            t.Observe = p =>
+            {
+                if (w.Prompt is not null || !p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand))) return;
+                w.Prompt = p;
+                if (illegal is null) return;
+                try
+                {
+                    t.Facade.SubmitAsync(new DeclareBlockersCommand(illegal()) { PlayerId = p.PlayerId }).GetAwaiter().GetResult();
+                }
+                catch (Exception ex) { w.Refusal = ex.GetBaseException().Message; }
+            };
+            return w;
+        }
+    }
+
+    /// <summary>"has menace", in combat (CR 702.111b): Alice's Grizzly Bears
+    /// with Madcap Skills attack; Bob's one Hill Giant cannot block them
+    /// alone (the block is refused and the prompt asks for two blockers), so
+    /// the 5/2 Bears connect.</summary>
+    [Fact]
+    public async Task MadcapSkills_Menace_OneCreatureCannotBlockTheEnchantedCreature()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Madcap Skills" }, Battlefield: new[] { "Grizzly Bears", "Mountain", "Mountain" }),
+            new Seat(Battlefield: new[] { "Hill Giant" }));
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId;
+        var giant = t.In(t.Bob, ZoneType.Battlefield, "Hill Giant").InstanceId;
+        t.PreferTargets.Add(bears);
+        t.Attack.Add(bears);
+        var watch = BlockWatch.On(t, () => new[] { new BlockerDeclarationDto(giant, bears) });
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Madcap Skills"))));
+
+        t.Problems.Should().BeEmpty();
+        watch.Refusal.Should().Contain("Illegal block").And.Contain("2 or more creatures");
+        watch.Prompt!.AttackerBlockRules.Should().ContainSingle(r => r.MinBlockers == 2);
+        t.Bob.LifeTotal.Should().Be(15, "the Bears are unblocked and deal 2 + 3");
+        t.In(t.Bob, ZoneType.Battlefield, "Hill Giant").Should().NotBeNull();
+    }
+
+    /// <summary>"has menace": two creatures can block the enchanted creature
+    /// (CR 702.111b), and the 5/2 Bears die to them.</summary>
+    [Fact]
+    public async Task MadcapSkills_Menace_TwoCreaturesCanBlockTheEnchantedCreature()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Madcap Skills" }, Battlefield: new[] { "Grizzly Bears", "Mountain", "Mountain" }),
+            new Seat(Battlefield: new[] { "Hill Giant", "Runeclaw Bear" }));
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId;
+        t.PreferTargets.Add(bears);
+        t.Attack.Add(bears);
+        t.Blocks.Add((t.In(t.Bob, ZoneType.Battlefield, "Hill Giant").InstanceId, bears));
+        t.Blocks.Add((t.In(t.Bob, ZoneType.Battlefield, "Runeclaw Bear").InstanceId, bears));
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Madcap Skills"))));
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(20);
+        t.Alice.Zones.Graveyard.GetCards().Select(c => c.Name).Should().Contain(new[] { "Grizzly Bears", "Madcap Skills" },
+            "the blocked Bears die, and the Aura follows (CR 704.5m)");
+    }
+
+    /// <summary>"and has first strike", in combat (CR 702.7b, 510.4):
+    /// Alice's Grizzly Bears with Ethereal Armor are 3/3 with first strike.
+    /// Blocked by Bob's 3/3 Hill Giant they kill it in the first combat
+    /// damage step and take no damage; without first strike both would die.</summary>
+    [Fact]
+    public async Task EtherealArmor_FirstStrike_KillsTheBlockerBeforeItDealsDamage()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Ethereal Armor" }, Battlefield: new[] { "Grizzly Bears", "Plains" }),
+            new Seat(Battlefield: new[] { "Hill Giant" }));
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId;
+        t.PreferTargets.Add(bears);
+        t.Attack.Add(bears);
+        t.Blocks.Add((t.In(t.Bob, ZoneType.Battlefield, "Hill Giant").InstanceId, bears));
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Ethereal Armor"))));
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Hill Giant");
+        var survivor = OnBattlefield(t, t.Alice, "Grizzly Bears");
+        survivor.Attachments.Should().ContainSingle(a => a.Name == "Ethereal Armor");
+        t.Bob.LifeTotal.Should().Be(20);
+    }
+
+    /// <summary>"for each artifact and/or enchantment you control": "you" is
+    /// the Aura's controller (CR 109.5). All That Glitters on Bob's Grizzly
+    /// Bears counts Alice's Mind Stone and itself, not Bob's Ghostly Prison
+    /// and Mind Stone: 4/4.</summary>
+    [Fact]
+    public async Task AllThatGlitters_OnAnOpponentsCreature_CountsItsControllersPermanents()
+    {
+        var t = await CastAura(
+            new Seat(Hand: new[] { "All That Glitters" }, Battlefield: new[] { "Mind Stone", "Plains", "Plains" }),
+            new Seat(Battlefield: new[] { "Grizzly Bears", "Ghostly Prison", "Mind Stone" }),
+            "All That Glitters", t => t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+
+        var bears = OnBattlefield(t, t.Bob, "Grizzly Bears");
+        OnBattlefield(t, t.Alice, "All That Glitters").AttachedTo.Should().BeSameAs(bears);
+        bears.GetEffectivePower().Should().Be(4);
+        bears.GetEffectiveToughness().Should().Be(4);
+    }
+
     /// <summary>Curiosity on Alice's Grizzly Bears, which attack Bob
     /// unblocked on her first turn: "Whenever enchanted creature deals damage
     /// to an opponent, you may draw a card." Alice is asked (CR 603.5); on

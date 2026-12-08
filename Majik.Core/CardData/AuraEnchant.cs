@@ -22,12 +22,14 @@ namespace Majik.Core.CardData;
 ///   <see cref="CanEnchant"/>.</item>
 /// </list>
 /// A resolving Aura spell enters the battlefield attached to its target
-/// (CR 608.3): the definition's one effect attaches it before the
+/// (CR 608.3c): the definition's one effect attaches it before the
 /// card moves.
 /// <para>
 /// An Aura whose line the engine does not read in full (a player, a card in
 /// a graveyard, a restriction with unread words) has no spec: it gets no
 /// cast definition here, and <see cref="CanEnchant"/> does not judge it.
+/// A wording must be read whole or not at all: a spec that leaves out a
+/// printed restriction would offer targets the Aura cannot enchant.
 /// </para>
 /// </summary>
 public static class AuraEnchant
@@ -35,6 +37,10 @@ public static class AuraEnchant
     private static readonly Regex EnchantLine = new(
         @"(?m)^Enchant (?<what>[^\n(]+?)\s*(?:\(|$)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex TwoTypesSideBySide = new(
+        @"\b(?:artifact|creature|enchantment|land|planeswalker|battle)\s+(?:artifact|creature|enchantment|land|planeswalker|battle)\b",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     private static readonly ConcurrentDictionary<string, TargetSpec?> ByName = new(StringComparer.Ordinal);
 
@@ -62,6 +68,10 @@ public static class AuraEnchant
         // a Vehicle. A subtype beside "or" is not read as an alternative.
         if (clause.Contains(" or ", StringComparison.Ordinal)
             && TargetCandidateService.SubtypeRider(phrase) is not null) return null;
+        // "artifact creature" (Domineer): the reader would ask for any
+        // creature. Two card types side by side are both required, and it
+        // reads only one of them.
+        if (TwoTypesSideBySide.IsMatch(clause)) return null;
         return TargetSpec.Target(phrase);
     }
 

@@ -35,7 +35,8 @@ public static partial class TargetCandidateService
     /// <paramref name="you"/> as the "you" of its controller words: the
     /// category, the controller qualifier and the characteristic and state
     /// riders that <see cref="GatherCandidates(string?, Majik.Core.Game.GameContext, Player)"/>
-    /// applies, without the question of whether it can be targeted (CR 115.4).
+    /// applies, without the question of whether it can be targeted (hexproof,
+    /// shroud: CR 702.11, 702.18).
     /// What an Aura's enchant ability asks of the object it is attached to.
     /// </summary>
     public static bool MatchesPhrase(object o, string? description, Player you)
