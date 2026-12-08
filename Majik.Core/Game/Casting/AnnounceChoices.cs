@@ -88,12 +88,10 @@ internal sealed class AnnounceChoices : ICastStage
         };
     }
 
-    /// <summary>CR 601.2f / CR 601.2g — merge caller-supplied costs with
+    /// <summary>CR 601.2b — merge caller-supplied costs with
     /// definition-supplied costs and pre-check legality (no partial payment).
-    /// Does NOT pay — the actual non-mana payment is deferred to the CR 601.2h
-    /// point (after target collection, CR 601.2c) via
-    /// <see cref="Payment.Execute"/>, so a targeting failure refunds nothing
-    /// already paid because nothing has been paid yet (CR 731.1 rewind).</summary>
+    /// Does NOT pay: every cost is paid in <see cref="PayCosts"/> (CR 601.2h),
+    /// so a later refusal has nothing to refund (CR 732.1).</summary>
     private static List<IAdditionalCost> BuildAndPrecheckAdditionalCosts(
         SpellDefinition definition,
         IReadOnlyList<IAdditionalCost> additionalCosts,
