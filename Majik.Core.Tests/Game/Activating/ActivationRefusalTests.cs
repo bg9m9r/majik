@@ -7,6 +7,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
 
@@ -184,6 +185,36 @@ public sealed class ActivationRefusalTests : IDisposable
 
         await AssertRefusedAt("601.2g", Activate(ability));
         Told().Should().Contain("the activation was illegal");
+    }
+
+    [Fact]
+    public async Task At601_2h_ACostAManaAbilityMadeUnpayable_RewindsAndNamesWhatStays()
+    {
+        // CR 601.2g-h, 732.1 — a mana ability whose own cost discards the hand
+        // is activated first; the ability's discard can then not be paid. The
+        // activation is reversed; the discard that paid for the mana stays.
+        var diamond = _game.Place(Alice, new Artifact("Test Diamond", "{0}"));
+        diamond.AddAbility(new ManaAbility(diamond, Alice, ManaCost.Parse("{G}"),
+            () => true, DiscardHand) { CostSacrificesOrDiscards = true });
+        var forest = _game.Place(Alice, "Forest", ZoneType.Hand);
+        var ability = Synthetic([new ManaCostCost("G"), new DiscardACardCost()]);
+        _game.Script(Alice).QueueManaFrom(diamond);
+
+        (await Attempt(Activate(ability))).Should().BeFalse();
+
+        var reversed = _reversed.Should().ContainSingle().Which;
+        reversed.Rule.Should().Be("601.2h", reversed.Reason);
+        reversed.Kept.Should().ContainSingle().Which.Should().Contain("Test Diamond");
+        forest.Zone.Should().Be(ZoneType.Graveyard);
+        Alice.ManaPool.Total.Should().Be(1);
+        _game.Services.Stack.IsEmpty.Should().BeTrue();
+        Told().Should().Contain("the activation was illegal");
+    }
+
+    private void DiscardHand(Player player)
+    {
+        foreach (var card in player.Zones.Hand.GetCards().ToList())
+            _game.Services.Zones.MoveCard(card, ZoneType.Hand, ZoneType.Graveyard, controller: player);
     }
 
     [Fact]
