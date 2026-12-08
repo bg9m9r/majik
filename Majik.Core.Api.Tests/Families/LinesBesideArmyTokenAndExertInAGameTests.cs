@@ -314,6 +314,44 @@ public sealed class LinesBesideArmyTokenAndExertInAGameTests
         game.Bob.LifeTotal.Should().Be(16, "haste: it attacked this turn; flying: the Bears can't block it");
     }
 
+    /// <summary>CR 701.43d, 115.1 — Glorybringer: "When you do, it deals 4
+    /// damage to target non-Dragon creature an opponent controls." A Dragon
+    /// and her own creatures are no targets; the Dragon is the source.</summary>
+    [Fact]
+    [Validates("Glorybringer", 2)]
+    public async Task Glorybringer_Exerted_DealsFourDamageToTargetNonDragonCreatureAnOpponentControls()
+    {
+        foreach (var exert in new[] { true, false })
+        {
+            using var game = Game();
+            var dragon = (Creature)game.Place(game.Alice, "Glorybringer");
+            var hers = (Creature)game.Place(game.Alice, "Hill Giant");
+            var theirs = (Creature)game.Place(game.Bob, "Hill Giant");
+            var theirDragon = (Creature)game.Place(game.Bob, "Shivan Dragon");
+            var actions = game.Record<KeywordActionEvent>();
+            var damage = game.Record<DamageDealtEvent>();
+            Attack(game, dragon);
+            game.Script(game.Alice).QueueYesNo(exert);
+            if (exert) game.Script(game.Alice).QueueTargets([theirs]);
+
+            await game.RunTurnAsync(game.Alice, turn: 2);
+
+            actions.Count(e => e.Action == F.Exert).Should().Be(exert ? 1 : 0);
+            theirs.Zone.Should().Be(exert ? ZoneType.Graveyard : ZoneType.Battlefield);
+            damage.Where(e => e is not CombatDamageDealtEvent).Select(e => (e.SourceCard, e.TargetCard, e.Amount))
+                .Should().Equal(exert ? [((ICard?)dragon, (ICard?)theirs, 4)] : []);
+            game.Bob.LifeTotal.Should().Be(16, "it attacked and was not blocked");
+            if (exert)
+            {
+                var asked = game.Script(game.Alice).TargetRequestsSeen.Should().ContainSingle().Subject;
+                using var scope = game.Game.EnterScope();
+                (asked.CandidateGatherer?.Invoke(game.Context(game.Alice)) ?? asked.LegalCandidates).Should().Equal(
+                    [theirs], "\"non-Dragon creature an opponent controls\": not her Giant, not their Dragon");
+            }
+            _ = (hers, theirDragon);
+        }
+    }
+
     /// <summary>CR 701.43d, 506.1 — Combat Celebrant: exerted as it attacks,
     /// her other creatures untap and there is another combat phase, in which
     /// it is not offered again ("if this creature hasn't been exerted this
@@ -353,5 +391,232 @@ public sealed class LinesBesideArmyTokenAndExertInAGameTests
         await declined.RunTurnAsync(declined.Alice, turn: 2);
         declined.Bob.LifeTotal.Should().Be(14);
         others.IsTapped.Should().BeTrue();
+    }
+
+    // ── "Whenever you exert a creature, ..." (CR 603.2) ─────────────────
+
+    /// <summary>Trueheart Twins: its own exert and another creature's, and
+    /// nothing when no creature is exerted.</summary>
+    [Theory]
+    [Validates("Trueheart Twins", 2)]
+    [InlineData(true, false, 20 - 5 - 4)]
+    [InlineData(false, true, 20 - 5 - 6)]
+    [InlineData(false, false, 20 - 4 - 3)]
+    public async Task TruehartTwins_WheneverYouExertACreature_HerCreaturesGetPlusOnePlusZero(bool exertTwins, bool exertBrawler, int bobsLife)
+    {
+        using var game = Game();
+        var twins = (Creature)game.Place(game.Alice, "Trueheart Twins");
+        var brawler = (Creature)game.Place(game.Alice, "Hooded Brawler");
+        Attack(game, twins, brawler);
+        // Asked for each in the order they were declared.
+        game.Script(game.Alice).QueueYesNo(exertTwins);
+        game.Script(game.Alice).QueueYesNo(exertBrawler);
+
+        await game.RunTurnAsync(game.Alice, turn: 2);
+
+        game.Bob.LifeTotal.Should().Be(bobsLife, "4/4 Twins and 3/2 Brawler (+2/+2 exerted), +1/+0 each when a creature was exerted");
+        (twins.Power, twins.Toughness).Should().Be((4, 4), "until end of turn");
+    }
+
+    /// <summary>Resolute Survivors: "this creature deals 1 damage to each
+    /// opponent and you gain 1 life".</summary>
+    [Fact]
+    [Validates("Resolute Survivors", 2)]
+    public async Task ResoluteSurvivors_WheneverYouExertACreature_DealOneToEachOpponent_AndYouGainOne()
+    {
+        foreach (var exert in new[] { true, false })
+        {
+            using var game = Game();
+            var survivors = (Creature)game.Place(game.Alice, "Resolute Survivors");
+            var damage = game.Record<DamageDealtEvent>();
+            Attack(game, survivors);
+            game.Script(game.Alice).QueueYesNo(exert);
+
+            await game.RunTurnAsync(game.Alice, turn: 2);
+
+            game.Bob.LifeTotal.Should().Be(exert ? 16 : 17, "3 combat damage, and 1 from the trigger when it was exerted");
+            game.Alice.LifeTotal.Should().Be(exert ? 21 : 20);
+            damage.Where(e => e is not CombatDamageDealtEvent).Select(e => (e.SourceCard, e.TargetPlayer, e.Amount))
+                .Should().Equal(exert ? [((ICard?)survivors, (Player?)game.Bob, 1)] : [], "the creature is the source of the damage");
+        }
+    }
+
+    /// <summary>Vizier of the True: "tap target creature an opponent
+    /// controls" — hers is no legal target.</summary>
+    [Fact]
+    [Validates("Vizier of the True", 2)]
+    public async Task VizierOfTheTrue_WheneverYouExertACreature_TapsTargetCreatureAnOpponentControls()
+    {
+        foreach (var exert in new[] { true, false })
+        {
+            using var game = Game();
+            var vizier = (Creature)game.Place(game.Alice, "Vizier of the True");
+            var hers = (Creature)game.Place(game.Alice, "Grizzly Bears");
+            var theirs = (Creature)game.Place(game.Bob, "Grizzly Bears");
+            Attack(game, vizier);
+            game.Script(game.Alice).QueueYesNo(exert);
+            if (exert) game.Script(game.Alice).QueueTargets([theirs]);
+
+            await game.RunTurnAsync(game.Alice, turn: 2);
+
+            theirs.IsTapped.Should().Be(exert);
+            hers.IsTapped.Should().BeFalse();
+            if (exert)
+            {
+                var asked = game.Script(game.Alice).TargetRequestsSeen.Should().ContainSingle().Subject;
+                using var scope = game.Game.EnterScope();
+                (asked.CandidateGatherer?.Invoke(game.Context(game.Alice)) ?? asked.LegalCandidates).Should().Equal([theirs], "\"an opponent controls\"");
+            }
+        }
+    }
+
+    /// <summary>Battlefield Scavenger: "you may discard a card. If you do,
+    /// draw a card."</summary>
+    [Theory]
+    [Validates("Battlefield Scavenger", 2)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task BattlefieldScavenger_WheneverYouExertACreature_YouMayDiscardACard_AndThenDraw(bool exert, bool discard)
+    {
+        using var game = Game();
+        var scavenger = (Creature)game.Place(game.Alice, "Battlefield Scavenger");
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        var drawn = game.Record<CardDrawnEvent>();
+        Attack(game, scavenger);
+        game.Script(game.Alice).QueueYesNo(exert);
+        if (exert) game.Script(game.Alice).QueueYesNo(discard);
+        if (discard) game.Script(game.Alice).QueueFromHand(bolt);
+
+        await game.RunTurnAsync(game.Alice, turn: 2);
+
+        bolt.Zone.Should().Be(discard ? ZoneType.Graveyard : ZoneType.Hand);
+        // Her draw step's card, and the one drawn for the discard.
+        drawn.Count(e => ReferenceEquals(e.Player, game.Alice)).Should().Be(discard ? 2 : 1);
+        game.Alice.Zones.Hand.GetCards().Should().HaveCount(2);
+    }
+
+    // ── The other sentence of a two-sentence amass spell ────────────────
+
+    /// <summary>Callous Dismissal: "Return target nonland permanent to its
+    /// owner's hand."</summary>
+    [Fact]
+    [Validates("Callous Dismissal", 1)]
+    public async Task CallousDismissal_ReturnsTargetNonlandPermanentToItsOwnersHand()
+    {
+        using var game = Game();
+        var bears = game.Place(game.Bob, "Grizzly Bears");
+        var land = game.Place(game.Bob, "Wastes");
+        var spell = game.Place(game.Alice, "Callous Dismissal", ZoneType.Hand);
+        game.AddMana(game.Alice, "1U");
+
+        (await game.CastAsync(game.Alice, spell, land)).Should().BeFalse("\"nonland\"");
+        (await game.CastAsync(game.Alice, spell, bears)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        bears.Zone.Should().Be(ZoneType.Hand);
+        game.Bob.Zones.Hand.GetCards().Should().Contain(bears);
+        land.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    /// <summary>Deceive the Messenger: "Target creature gets -3/-0 until end
+    /// of turn."</summary>
+    [Fact]
+    [Validates("Deceive the Messenger", 1)]
+    public async Task DeceiveTheMessenger_TargetCreatureGetsMinusThreeMinusZeroUntilEndOfTurn()
+    {
+        using var game = Game();
+        var giant = (Creature)game.Place(game.Bob, "Hill Giant");
+        var other = (Creature)game.Place(game.Bob, "Grizzly Bears");
+        var spell = game.Place(game.Alice, "Deceive the Messenger", ZoneType.Hand);
+        game.AddMana(game.Alice, "U");
+
+        (await game.CastAsync(game.Alice, spell, giant)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        (giant.Power, giant.Toughness).Should().Be((0, 3));
+        (other.Power, other.Toughness).Should().Be((2, 2));
+        await game.RunTurnAsync(game.Alice, turn: 2);
+        (giant.Power, giant.Toughness).Should().Be((3, 3), "until end of turn");
+    }
+
+    /// <summary>CR 701.6a — "Counter target spell", and "unless its controller
+    /// pays {2}" (CR 118.12): paid, the spell resolves.</summary>
+    [Theory]
+    [Validates("Saruman's Trickery", 1)]
+    [Validates("Crush Dissent", 1)]
+    [InlineData("Saruman's Trickery", "1UU", false)]
+    [InlineData("Crush Dissent", "3U", false)]
+    [InlineData("Crush Dissent", "3U", true)]
+    public async Task TheCounterspell_CountersTargetSpell_UnlessItsControllerPays(string name, string mana, bool pays)
+    {
+        using var game = Game();
+        var bears = game.Place(game.Bob, "Grizzly Bears", ZoneType.Hand);
+        game.AddMana(game.Bob, pays ? "1G2" : "1G");
+        (await game.CastAsync(game.Bob, bears)).Should().BeTrue();
+        var target = game.Services.Stack.GetAll().Single();
+        var spell = game.Place(game.Alice, name, ZoneType.Hand);
+        game.AddMana(game.Alice, mana);
+        if (pays) game.Script(game.Bob).QueueYesNo(true);
+
+        (await game.CastAsync(game.Alice, spell, target)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        bears.Zone.Should().Be(pays ? ZoneType.Battlefield : ZoneType.Graveyard,
+            pays ? "its controller paid {2}" : "a countered spell is put into its owner's graveyard (CR 701.6a)");
+        if (name == "Crush Dissent") game.Bob.ManaPool.Total.Should().Be(0);
+    }
+
+    /// <summary>Swarming of Moria: "Create a Treasure token."</summary>
+    [Fact]
+    [Validates("Swarming of Moria", 1)]
+    public async Task SwarmingOfMoria_CreatesATreasureToken()
+    {
+        using var game = Game();
+        var spell = game.Place(game.Alice, "Swarming of Moria", ZoneType.Hand);
+        game.AddMana(game.Alice, "2R");
+
+        (await game.CastAsync(game.Alice, spell)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        var treasure = game.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Should()
+            .ContainSingle(p => p.IsToken && p.Name == "Treasure").Subject;
+        game.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
+        // The predefined token (CR 111.10a): a Treasure artifact with
+        // "{T}, Sacrifice this token: Add one mana of any color."
+        CurrentTypes.HasType(treasure, Majik.Core.Cards.Types.CardType.Artifact).Should().BeTrue();
+        CurrentTypes.HasSubtype(treasure, Majik.Core.Cards.Types.CardSubtype.Treasure).Should().BeTrue();
+        treasure.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Should().NotBeEmpty()
+            .And.OnlyContain(m => m.CostSacrificesOrDiscards);
+    }
+
+    /// <summary>Honor the God-Pharaoh: "As an additional cost to cast this
+    /// spell, discard a card." (CR 601.2b, 601.2h) and "Draw two cards. Amass
+    /// Zombies 1."</summary>
+    [Fact]
+    [Validates("Honor the God-Pharaoh", 1)]
+    [Validates("Honor the God-Pharaoh", 2)]
+    public async Task HonorTheGodPharaoh_CostsADiscard_ThenDrawsTwoAndAmassesZombiesOne()
+    {
+        using var game = Game();
+        var spell = game.Place(game.Alice, "Honor the God-Pharaoh", ZoneType.Hand);
+        var actions = game.Record<KeywordActionEvent>();
+        game.AddMana(game.Alice, "2R");
+        (await game.CastAsync(game.Alice, spell)).Should().BeFalse("with no other card in hand the additional cost can't be paid");
+        spell.Zone.Should().Be(ZoneType.Hand);
+
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        game.Script(game.Alice).QueueFromHand(bolt);
+        (await game.CastAsync(game.Alice, spell)).Should().BeTrue();
+        bolt.Zone.Should().Be(ZoneType.Graveyard, "discarded as the spell was cast, not as it resolves");
+        game.Alice.Zones.Hand.GetCards().Should().BeEmpty();
+        await game.ResolveAsync();
+
+        game.Alice.Zones.Hand.GetCards().Should().HaveCount(2);
+        var done = actions.Should().ContainSingle(e => e.Action == F.Amass).Subject;
+        (done.Player, done.Amount).Should().Be((game.Alice, 1));
+        var army = (Permanent)done.Objects.Single();
+        (army.Name, army.IsToken, army.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne)).Should().Be(("Zombie Army", true, 1));
+        game.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }
 }

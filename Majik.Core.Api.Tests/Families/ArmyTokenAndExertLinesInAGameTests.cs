@@ -56,6 +56,21 @@ public sealed class ArmyTokenAndExertLinesInAGameTests
     {
         // "Whenever one or more +1/+1 counters are put on this creature, you may create ...": no.
         ["Basking Broodscale"] = game => { game.Script(game.Alice).QueueYesNo(false); return []; },
+        // "Return target nonland permanent to its owner's hand."
+        ["Callous Dismissal"] = game => [game.Place(game.Bob, "Grizzly Bears")],
+        // "Counter target spell unless its controller pays {2}.": the other player's spell, who can't pay.
+        ["Crush Dissent"] = game => [game.PushSpell(game.Bob, game.Game.CreateCard(game.Bob, "Grizzly Bears"))],
+        // "Target creature gets -3/-0 until end of turn."
+        ["Deceive the Messenger"] = game => [game.Place(game.Bob, "Grizzly Bears")],
+        // "Counter target spell."
+        ["Saruman's Trickery"] = game => [game.PushSpell(game.Bob, game.Game.CreateCard(game.Bob, "Grizzly Bears"))],
+    };
+
+    /// <summary>What a card's other lines ask once it has been exerted.</summary>
+    private static readonly Dictionary<string, Action<TestGame>> WhenExerted = new(StringComparer.Ordinal)
+    {
+        // "Whenever you exert a creature, you may discard a card. If you do, draw a card.": no.
+        ["Battlefield Scavenger"] = game => game.Script(game.Alice).QueueYesNo(false),
     };
 
     /// <summary>Whether every other line of a card built from its text has
@@ -251,6 +266,7 @@ public sealed class ArmyTokenAndExertLinesInAGameTests
             [new AttackerDeclaration(card, game.Bob), new AttackerDeclaration(other, game.Bob)]));
         // She is asked once, for this creature and not for the other.
         game.Script(game.Alice).QueueYesNo(exert);
+        if (exert && WhenExerted.TryGetValue(row.Name, out var answer)) answer(game);
         await game.RunTurnAsync(game.Alice, turn: 2);
 
         seen.Where(e => e.Action == F.Exert).Select(e => (e.Player, e.Objects.Single())).Should().Equal(
