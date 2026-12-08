@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -115,14 +116,14 @@ public static class GeierReachSanitariumFactory
                 // CR 121.1 — every player completes their draw before any
                 // discard, so the freshly-drawn card is itself eligible to be
                 // the discard.
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (p == null) continue;
                     Fx.DrawCards(p, DrawCount);
                 }
 
                 // CR 701.16 — then every player discards a card.
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (p == null) continue;
                     Fx.Discard(p, DiscardCount);

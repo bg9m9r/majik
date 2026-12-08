@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -125,7 +126,7 @@ public static class LivingEndFactory
                 // by step 2 (the sacrifices) is excluded by construction.
                 // ---------------------------------------------------------
                 var exiledByPlayer = new Dictionary<Player, List<ICard>>(p.AllPlayers.Count);
-                foreach (var player in p.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                 {
                     var creatureCards = player.Zones.Graveyard.GetCards()
                         .Where(c => c.HasType(CardType.Creature))
@@ -156,7 +157,7 @@ public static class LivingEndFactory
                 // owner's graveyard (CR 701.16b). These are NOT picked up
                 // by step 3 because step 1's snapshot was already taken.
                 // ---------------------------------------------------------
-                foreach (var player in p.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                 {
                     var creatures = player.Zones.Battlefield.GetCards()
                         .Where(c => c.HasType(CardType.Creature)
@@ -189,7 +190,7 @@ public static class LivingEndFactory
                 // in APNAP order whatever order this loop puts them in.
                 // ---------------------------------------------------------
                 using var atOnce = Majik.Core.Game.TimestampAuthority.Of(p.Caster).Together();
-                foreach (var player in p.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                 {
                     if (!exiledByPlayer.TryGetValue(player, out var cards)) continue;
                     foreach (var card in cards)

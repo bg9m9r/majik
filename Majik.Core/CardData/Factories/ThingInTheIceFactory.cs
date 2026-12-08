@@ -223,7 +223,7 @@ public static class ThingInTheIceFactory
 
             // CR 201.2 — snapshot first so a bounce (a zone move) doesn't
             // disturb enumeration (mirrors the Echoing Truth pattern).
-            var toBounce = players
+            var toBounce = ApnapOrdering.PlayersThisTurn(players)
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
                 .OfType<Creature>()
                 .Where(c => !c.HasSubtype(CardSubtype.Horror))

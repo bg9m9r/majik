@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -195,7 +196,7 @@ public static class BrotherhoodsEndFactory
                 () =>
                 {
                     var seen = new HashSet<Permanent>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()
                                      .OfType<Permanent>()
@@ -237,7 +238,7 @@ public static class BrotherhoodsEndFactory
                 () =>
                 {
                     var seen = new HashSet<Permanent>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()
                                      .OfType<Permanent>()

@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -118,7 +119,7 @@ public static class SwelteringSunsFactory
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
                 var seen = new HashSet<Permanent>();
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {

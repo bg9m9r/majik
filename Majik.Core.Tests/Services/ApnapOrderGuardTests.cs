@@ -18,11 +18,15 @@ namespace Majik.Core.Tests.Services;
 /// three seats or when the active player is not the first seat.
 ///
 /// <para>The scan reads the source of <c>Majik.Core</c> and
-/// <c>Majik.Core.Api</c> for three shapes:</para>
+/// <c>Majik.Core.Api</c> for four shapes:</para>
 /// <list type="number">
 /// <item>a loop over players whose body waits for something (a question to a
 /// player, or a move that may ask one) and whose sequence did not come from
 /// the helper;</item>
+/// <item>a loop over players that changes the game as it goes (damage, a
+/// move, a draw: each may offer its player a replacement effect, CR 616.1,
+/// and several players draw in APNAP order, CR 121.2c), or gathers what a
+/// later loop changes, and whose sequence did not come from the helper;</item>
 /// <item>a seat found by arithmetic on the number of players (<c>(i + 1) %
 /// players.Count</c>);</item>
 /// <item>a sort or grouping by the active player, or of triggered abilities
@@ -41,6 +45,7 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
     }
 
     internal const string LoopThatWaits = "loop over players that waits";
+    internal const string LoopThatActs = "loop over players that changes the game";
     internal const string SeatArithmetic = "seat arithmetic";
     internal const string OrderedByHand = "ordered by hand";
 
@@ -50,6 +55,12 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
     /// </summary>
     private static readonly Dictionary<(string File, string Shape), (int Sites, string Reason)> Known = new()
     {
+        [("GameDriver.cs", LoopThatActs)] =
+            (1, "each player shuffles before the game (CR 103.3): nobody chooses, and a replay draws its random numbers seat by seat"),
+        [("GameStateCloner.cs", LoopThatActs)] =
+            (1, "a copy of the game gets each zone as it is, seat by seat: nothing happens to a player (CR 101.4 orders choices and actions)"),
+        [("TokensCeaseToExistCheck.cs", LoopThatActs)] =
+            (1, "a token ceasing to exist is no zone change anything replaces or a player chooses about (CR 704.5d)"),
         [("GameDriver.cs", SeatArithmetic)] =
             (2, "the turn passes to the next player in turn order (CR 500.1, 103.8); not an order of choices"),
         [("PriorityManager.cs", SeatArithmetic)] =
@@ -60,7 +71,10 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
 
     /// <summary>Where a sequence of players may come from to be asked in order.</summary>
     private static readonly Regex FromTheHelper = new(
-        @"^(?:Majik\.Core\.(?:Services|Primitives|CardData)\.)?(?:Services\.)?(?:ApnapOrdering\.\w+|EachPlayer\.(?:Of|OpponentsOf)|ContextOpponents\.Of)$",
+        @"^(?:Majik\.Core\.(?:Services|Primitives|CardData)\.)?(?:Services\.)?"
+        + @"(?:ApnapOrdering\.\w+|EachPlayer\.\w+(?:<.*>)?|ContextOpponents\.Of|EveryBattlefield\.Players"
+        // GameContext.Opponents is ApnapOrdering.Opponents.
+        + @"|(?:\w+\.)*Game\.Opponents)$",
         RegexOptions.CultureInvariant);
 
     private static readonly Regex NamesPlayers = new(
@@ -80,6 +94,12 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
 
     private static readonly string[] PerItem = ["Select", "SelectMany", "ForEach", "Aggregate"];
 
+    /// <summary>Calls that change the game, by name; every <c>Fx</c> call but
+    /// <c>Fx.Inline</c> is one too.</summary>
+    private static readonly Regex Changes = new(
+        @"^(?:Move(?:To\w+|Card)?(?:Async)?|AddCard|RemoveCard|(?:Sacrifice|Destroy|Discard|Draw|Mill|DealDamage|CreateToken|Shuffle|ReturnTo|PutOnto)\w*|BounceToHand|CompleteDraw|LoseLife|GainLife)$",
+        RegexOptions.CultureInvariant);
+
     // ── The scan ────────────────────────────────────────────────────────
 
     internal static IEnumerable<Site> Scan(string source, string file)
@@ -93,11 +113,12 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
             switch (node)
             {
                 // 1. foreach (var player in <players>) { … await … }
-                case CommonForEachStatementSyntax loop when Waits(loop.Statement):
+                // 2. foreach (var player in <players>) { … Fx.DealDamage … }
+                case CommonForEachStatementSyntax loop when OverPlayersOutOfOrder(loop):
                 {
-                    var head = Head(Origin(loop.Expression, loop));
-                    if (NamesPlayers.IsMatch(head) && !FromTheHelper.IsMatch(head))
-                        yield return At(loop, LoopThatWaits, $"foreach (… in {loop.Expression})");
+                    var text = $"foreach (… in {loop.Expression})";
+                    if (Waits(loop.Statement)) yield return At(loop, LoopThatWaits, text);
+                    else if (ChangesTheGame(loop.Statement) || GathersWhatIsChanged(loop)) yield return At(loop, LoopThatActs, text);
                     break;
                 }
 
@@ -119,13 +140,13 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
                     break;
                 }
 
-                // 2. (index + 1) % players.Count
+                // 3. (index + 1) % players.Count
                 case BinaryExpressionSyntax { RawKind: (int)SyntaxKind.ModuloExpression } modulo
                     when CountsPlayers.IsMatch(modulo.Right.ToString()):
                     yield return At(modulo, SeatArithmetic, modulo.ToString());
                     break;
 
-                // 3. .OrderBy(x => x == activePlayer ? 0 : 1), triggers.GroupBy(t => t.Controller)
+                // 4. .OrderBy(x => x == activePlayer ? 0 : 1), triggers.GroupBy(t => t.Controller)
                 case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax sort } invocation
                     when Sorts.Contains(sort.Name.Identifier.Text):
                 {
@@ -139,6 +160,46 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
                 }
             }
         }
+    }
+
+    private static bool OverPlayersOutOfOrder(CommonForEachStatementSyntax loop)
+    {
+        var head = Head(Origin(loop.Expression, loop));
+        return NamesPlayers.IsMatch(head) && !FromTheHelper.IsMatch(head);
+    }
+
+    private static bool ChangesTheGame(SyntaxNode body) =>
+        body.DescendantNodesAndSelf(static n => n is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
+            .OfType<InvocationExpressionSyntax>()
+            .Any(static call => call.Expression switch
+            {
+                MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "Fx" } } m =>
+                    m.Name.Identifier.Text != "Inline",
+                MemberAccessExpressionSyntax m => Changes.IsMatch(m.Name.Identifier.Text),
+                IdentifierNameSyntax name => Changes.IsMatch(name.Identifier.Text),
+                _ => false,
+            });
+
+    /// <summary>Whether the loop fills a list that a later loop of the same
+    /// block changes the game over (a sweep that collects, then destroys):
+    /// the later loop runs in the order this one collected.</summary>
+    private static bool GathersWhatIsChanged(CommonForEachStatementSyntax loop)
+    {
+        var filled = loop.Statement.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>()
+            .Select(static call => call.Expression is MemberAccessExpressionSyntax
+            {
+                Expression: IdentifierNameSyntax list,
+                Name.Identifier.Text: "Add" or "AddRange",
+            } ? list.Identifier.Text : null)
+            .Where(static name => name is not null)
+            .ToHashSet();
+        return filled.Count > 0
+            && loop.Parent is BlockSyntax block
+            && block.DescendantNodes().OfType<CommonForEachStatementSyntax>()
+                .Any(later => later.SpanStart > loop.Span.End
+                    && later.Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+                        .Any(name => filled.Contains(name.Identifier.Text))
+                    && ChangesTheGame(later.Statement));
     }
 
     /// <summary>Whether <paramref name="body"/> waits for something of its
@@ -187,7 +248,7 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
                 case BinaryExpressionSyntax { RawKind: (int)SyntaxKind.CoalesceExpression } b: expression = b.Left; continue;
                 case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax m }
                     when m.Name.Identifier.Text is "Where" or "ToList" or "ToArray" or "Take" or "Skip" or "Distinct"
-                        or "AsEnumerable" or "OfType" or "Cast" or "Except" or "Append" or "Prepend" or "Concat":
+                        or "SelectMany" or "ConfigureAwait" or "AsEnumerable" or "OfType" or "Cast" or "Except" or "Append" or "Prepend" or "Concat":
                     expression = m.Expression; continue;
                 case InvocationExpressionSyntax i: return i.Expression.ToString();
                 default: return expression.ToString();
@@ -233,6 +294,9 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
                 problems.Add($"{key.File}: {key.Shape} fell from {known.Sites} to {now}: lower or remove its Known entry (shrink-only)");
         }
 
+        // Every site, since the assertion below shows only the first.
+        foreach (var problem in problems) output.WriteLine(problem);
+
         problems.Should().BeEmpty(
             "players choose and act in APNAP order (CR 101.4), and triggers go on the stack in it (CR 603.3b): "
             + "take the players from ApnapOrdering / EachPlayer / ContextOpponents.Of, ask them with "
@@ -260,6 +324,11 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
     [InlineData("foreach (var p in players) { Choose(p).GetAwaiter().GetResult(); }", LoopThatWaits)]
     [InlineData("for (var i = 0; i < players.Count; i++) { await Ask(players[i]); }", LoopThatWaits)]
     [InlineData("await Task.WhenAll(ctx.Game.AllPlayers.Select(async p => await Ask(p)));", LoopThatWaits)]
+    // A sweep in seat order: each owner is offered their replacements in it.
+    [InlineData("foreach (var p in allPlayers) { Fx.DealDamage(p, 2); }", LoopThatActs)]
+    [InlineData("foreach (var p in ctx.Game.AllPlayers) { p.LoseLife(1); }", LoopThatActs)]
+    [InlineData("var doomed = players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList(); foreach (var c in doomed) MoveToGraveyard(c);", LoopThatActs)]
+    [InlineData("{ var all = new List<Card>(); foreach (var p in allPlayers) all.AddRange(p.Cards); foreach (var c in all) Fx.Sacrifice(c); }", LoopThatActs)]
     // The mulligan loop's own rotation.
     [InlineData("var next = players[(start + i) % players.Count];", SeatArithmetic)]
     [InlineData("var next = (index + 1) % _seats.Count;", SeatArithmetic)]
@@ -279,10 +348,15 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
     [InlineData("foreach (var p in EachPlayer.Of(ctx)) { await Ask(p); }")]
     [InlineData("foreach (var p in EachPlayer.OpponentsOf(ctx, me).Where(o => o.LifeTotal > 0)) { await Ask(p); }")]
     [InlineData("var opponents = ContextOpponents.Of(ctx, me).ToList(); foreach (var p in opponents) { await Ask(p); }")]
+    [InlineData("var chosen = await EachPlayer.ChooseAsync<ICard?>(rc, players, Build).ConfigureAwait(false); foreach (var c in chosen) { Fx.Sacrifice(c); }")]
     [InlineData("foreach (var p in Majik.Core.Services.ApnapOrdering.PlayersThisTurn(players)) { await Ask(p); }")]
     // A loop over players that asks nobody: nothing depends on its order.
     [InlineData("foreach (var p in players) { AgentRegistry.Set(p, agent); }")]
-    [InlineData("foreach (var p in ctx.Game.AllPlayers) { p.LoseLife(1); }")]
+    [InlineData("foreach (var p in ctx.Game.AllPlayers) { total += p.Zones.Hand.Count; }")]
+    [InlineData("foreach (var p in ApnapOrdering.PlayersThisTurn(allPlayers)) { Fx.DealDamage(p, 2); }")]
+    [InlineData("foreach (var o in rc.Game.Opponents) { Fx.DealDamage(o, 2); }")]
+    // Candidates for a target are gathered and changed by nobody.
+    [InlineData("{ var pool = new List<object>(); foreach (var p in ctx.AllPlayers) pool.Add(p); return; }")]
     [InlineData("foreach (var p in players) { Func<Task> later = async () => await Ask(p); queue.Add(later); }")]
     // Not a loop over players.
     [InlineData("foreach (var e in BuildEffects(card, me, players)) { await e.ResolveAsync(ctx); }")]

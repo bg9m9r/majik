@@ -263,7 +263,7 @@ public static class KayasGuileFactory
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
             if (players == null) return;
 
-            foreach (var pl in players)
+            foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
             {
                 // "Opponents'" — skip the caster (CR 102.1).
                 if (ReferenceEquals(pl, caster)) continue;

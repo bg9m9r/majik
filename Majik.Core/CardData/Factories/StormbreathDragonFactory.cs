@@ -163,7 +163,7 @@ public static class StormbreathDragonFactory
                 var players = ctx.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask;
 
-                foreach (var opp in players)
+                foreach (var opp in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (ReferenceEquals(opp, controller)) continue; // CR 102.1 — opponents only
                     if (opp.HasLost) continue;

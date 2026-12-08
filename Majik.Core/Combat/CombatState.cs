@@ -514,17 +514,10 @@ public sealed class CombatState
         return null;
     }
 
+    /// <summary>The players after the attacking player in turn order (CR 101.4:
+    /// APNAP order without its first, the active player).</summary>
     private IEnumerable<Player> PlayersAfterTheAttackingPlayer()
     {
-        var players = _game.Players;
-        var start = 0;
-        for (var i = 0; i < players.Count; i++)
-        {
-            if (players[i].Id == AttackingPlayerId) { start = i; break; }
-        }
-        for (var offset = 1; offset < players.Count; offset++)
-        {
-            yield return players[(start + offset) % players.Count];
-        }
+        return Services.ApnapOrdering.Players(_game.Players, PlayerOf(AttackingPlayerId)).Skip(1);
     }
 }

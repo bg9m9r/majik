@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
@@ -317,6 +318,57 @@ public class ApnapOrderAtThreeAndFourSeatsTests
         whichOpponent.Context.Reason.Should().Be(DecisionReason.Player);
         whichOpponent.Options.Should().Equal(carol, dave, bob);
         bolt.Zone.Should().Be(ZoneType.Hand, "Dave was chosen, and chose it");
+    }
+
+    // ── CR 121.2c, 704.3: one instruction, every player ─────────────────
+
+    [Theory]
+    [InlineData(3, "Carol,Alice,Bob")]
+    [InlineData(4, "Carol,Dave,Alice,Bob")]
+    public async Task EachPlayerDraws_TheActivePlayerFirst_ThenEachOtherInTurnOrder(int seats, string apnap)
+    {
+        using var game = Table(seats);
+        var (bob, carol) = (game.Players[1], game.Players[2]);
+        foreach (var player in game.Players) game.Place(player, "Island", ZoneType.Library);
+        var mikokoro = game.Place(bob, "Mikokoro, Center of the Sea");
+        game.AddMana(bob, "2");
+        game.SetTurn(carol);
+        var drawn = game.Record<CardDrawnEvent>();
+
+        // "{2}, {T}: Each player draws a card." Bob's, on Carol's turn.
+        var draw = mikokoro.Abilities.OfType<IActivatedAbility>().Single(static a => a is not ManaAbility);
+        (await game.ActivateAsync(bob, draw)).Should().BeTrue(Refusal(game, bob));
+        await game.ResolveAsync();
+
+        // CR 121.2c: the active player performs their draws first, then each
+        // other player in turn order, whoever controls the effect.
+        Names(drawn.Select(static e => e.Player)).Should().Be(apnap);
+    }
+
+    [Fact]
+    public async Task PlayersWhoChooseAtOneCheckOfStateBasedActions_ChooseInApnapOrder()
+    {
+        using var game = Table(4);
+        var carol = game.Players[2];
+        var asked = new List<string>();
+        foreach (var player in game.Players)
+        {
+            game.Place(player, "Isamaru, Hound of Konda");
+            game.Place(player, "Isamaru, Hound of Konda");
+            game.Script(player).QueueChoice(legends =>
+            {
+                asked.Add(player.Name);
+                return legends.Take(1).ToList();
+            });
+        }
+        game.SetTurn(carol);
+
+        // CR 704.5j, 704.3: the legend rule applies to all four players at one
+        // check, and each chooses which to keep.
+        await game.ResolveAsync();
+
+        asked.Should().Equal("Carol", "Dave", "Alice", "Bob");
+        game.Players.Should().OnlyContain(static p => p.Zones.Battlefield.GetCards().Count() == 1);
     }
 
     // ── CR 616.1, 903.9b: one event, several players' replacement effects ─
