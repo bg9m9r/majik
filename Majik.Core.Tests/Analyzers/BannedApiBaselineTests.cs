@@ -103,6 +103,7 @@ public sealed class BannedApiBaselineTests
     [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.Payment.props")]
     [InlineData("BannedApi.Payment.props", "CountedBans.Payment.txt", "AdditionalFiles")]
     [InlineData("BannedApi.Tests.props", "CountedBans.Diagnostics.txt", "BannedApi.GameConstruction.props")]
+    [InlineData("BannedApi.PlayerPick.props", "PlayerPickGuard.txt", "BannedApi.PlayerPick.props")]
     [InlineData("BannedApi.Diagnostics.props", "CountedBans.Diagnostics.txt", "Majik.Core.Analyzers.csproj")]
     public void EachGuardProps_CarriesItsLists(string props, string list, string other)
     {
@@ -116,6 +117,17 @@ public sealed class BannedApiBaselineTests
     {
         File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Bot", "Majik.Bot.csproj"))
             .Should().Contain(@"Majik.Core.Analyzers\BannedApi.Payment.props");
+    }
+
+    /// <summary>#4784 — and the engine's one-player rule, outside Frozen/.</summary>
+    [Fact]
+    public void TheBot_HasThePlayerPickGuard()
+    {
+        File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Bot", "Majik.Bot.csproj"))
+            .Should().Contain(@"Majik.Core.Analyzers\BannedApi.PlayerPick.props");
+        File.ReadLines(Path.Combine(RepoRoot(), "Majik.Bot", "BannedApiFunnels.tsv"))
+            .Where(l => l.StartsWith("one player of several", StringComparison.Ordinal))
+            .Should().OnlyContain(l => l.Contains("	Frozen/", StringComparison.Ordinal));
     }
 
     /// <summary>#5023 — the legacy server's tests have no counted baseline, so

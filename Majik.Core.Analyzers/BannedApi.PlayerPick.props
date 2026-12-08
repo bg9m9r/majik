@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- #4784: one player taken from several (MJKB08), the engine's rule, for
+       Majik.Bot. The engine projects have it through BannedSymbols.txt. The
+       guard's analyzer, baseline and funnels come with
+       BannedApi.GameConstruction.props. See Majik.Core.Analyzers/README.md. -->
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)PlayerPickGuard.txt" />
+  </ItemGroup>
+
+</Project>

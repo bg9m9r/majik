@@ -29,6 +29,8 @@ public sealed class CombatPolicy
     public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Permanent> eligible)
     {
         if (eligible.Count == 0) return CombatPlan.None;
+        if (OpponentThreat.IsTable(ctx))
+            return TableAttacks.Plan(ctx, self, eligible, _weights, _workBudget, _sink);
         var (plan, _) = CombatSearch.FindBestAttackPlan(ctx, self, eligible, _weights, _workBudget, _sink);
         return plan;
     }
@@ -61,7 +63,15 @@ public sealed class CombatPolicy
             avail.Remove(blocker);
         }
 
-        var plan = LegalBlocks.Ensure(new BlockPlan(blockers), attackers, eligible);
+        // At a table the bot gives up a creature rather than die to this combat
+        // (#4784); an attack on its planeswalker costs it no life.
+        IReadOnlyList<BlockerDeclaration> declared = OpponentThreat.IsTable(ctx)
+            ? SurvivalBlocks.Complete(self,
+                attackers.Where(a => ctx.Combat?.DefenderOf(a) is not Permanent).ToList(),
+                blockers, avail, new BlockLegalityMemo())
+            : blockers;
+
+        var plan = LegalBlocks.Ensure(new BlockPlan(declared), attackers, eligible);
         EmitDecision(ctx, self, attackers, eligible, plan);
         return plan;
     }

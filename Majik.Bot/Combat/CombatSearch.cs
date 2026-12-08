@@ -44,6 +44,17 @@ internal static class CombatSearch
     public static (CombatPlan plan, double score) FindBestAttackPlan(
         GameContext ctx, Player self, IReadOnlyList<Permanent> eligible,
         ArchetypeWeights weights, int workBudget,
+        IBotDecisionSink? sink = null) =>
+        // Nobody left to attack: no attack.
+        LegalAttacks.Focus(ctx, self) is { } focus
+            ? FindBestAttackPlan(self, focus, eligible, weights, workBudget, sink)
+            : (CombatPlan.None, 0);
+
+    /// <summary>The best attack on <paramref name="opp"/> alone, and its score
+    /// (zero for not attacking).</summary>
+    public static (CombatPlan plan, double score) FindBestAttackPlan(
+        Player self, Player opp, IReadOnlyList<Permanent> eligible,
+        ArchetypeWeights weights, int workBudget,
         IBotDecisionSink? sink = null)
     {
         sink ??= NullBotDecisionSink.Instance;
@@ -51,8 +62,6 @@ internal static class CombatSearch
         if (usable.Count > TopKAttackers)
             usable = usable.OrderByDescending(c => c.GetEffectivePower()).Take(TopKAttackers).ToList();
 
-        // Nobody left to attack: no attack.
-        if (LegalAttacks.Focus(ctx, self) is not { } opp) return (CombatPlan.None, 0);
         // CR 509.1b — tapped creatures can't block (attacker-independent part
         // of BlockLegality.CanBlock); per-pair restrictions (flying,
         // protection) are checked via the memo below.

@@ -522,6 +522,17 @@ public sealed partial class BannedApiAnalyzerTests
         diagnostics.Should().BeEmpty();
     }
 
+    /// <summary>#4784 — the bot takes the engine's rule without the engine's
+    /// lists.</summary>
+    [Fact]
+    public async Task OnePlayerPick_IsSwitchedOnAlone()
+    {
+        var diagnostics = await Run(
+            PlayerUsings + "class Zz { Player M(IReadOnlyList<Player> o) => o[0]; }", list: GuardLists.PlayerPick);
+
+        diagnostics.Should().ContainSingle(d => d.Id == "MJKB08");
+    }
+
     private const string PayProbe = """
         using System;
         interface IZzCost { void Pay(); }

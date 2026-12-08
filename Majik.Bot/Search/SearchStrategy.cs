@@ -431,7 +431,7 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     private static IReadOnlyList<string> OpponentPublicCardNames(GameContext ctx, Player self)
     {
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self));
+        var opp = OpponentThreat.Top(ctx, self);
         if (opp is null) return Array.Empty<string>();
 
         return opp.Zones.Battlefield.GetCards()
@@ -516,11 +516,11 @@ internal sealed class SearchStrategy : IBotStrategy
             {
                 var liveDefender = ctx.AllPlayers.FirstOrDefault(p => p.Id == sandboxPlayer.Id);
                 // preserves: liveAttacker, decl.DefendingPlayerOrPlaneswalker (identity mapped)
-                defender = liveDefender ?? ctx.AllPlayers.First(p => !ReferenceEquals(p, self));
+                defender = liveDefender ?? OpponentThreat.Top(ctx, self)!;
             }
             else
             {
-                defender = ctx.AllPlayers.First(p => !ReferenceEquals(p, self));
+                defender = OpponentThreat.Top(ctx, self)!;
             }
 
             remapped.Add(new AttackerDeclaration(liveAttacker, defender));

@@ -167,13 +167,13 @@ public sealed class WeightTuner
 
             if (candidateIsAlice)
             {
-                facade.ReplaceAgent(facade.Seats[0].Id, new BotPlayerAgent(facade.Seats[0], candidateConfig));
-                facade.ReplaceAgent(facade.Seats[1].Id, new BotPlayerAgent(facade.Seats[1], baselineConfig));
+                facade.ReplaceAgent(facade.Alice.Id, new BotPlayerAgent(facade.Alice, candidateConfig));
+                facade.ReplaceAgent(facade.Bob.Id, new BotPlayerAgent(facade.Bob, baselineConfig));
             }
             else
             {
-                facade.ReplaceAgent(facade.Seats[0].Id, new BotPlayerAgent(facade.Seats[0], baselineConfig));
-                facade.ReplaceAgent(facade.Seats[1].Id, new BotPlayerAgent(facade.Seats[1], candidateConfig));
+                facade.ReplaceAgent(facade.Alice.Id, new BotPlayerAgent(facade.Alice, baselineConfig));
+                facade.ReplaceAgent(facade.Bob.Id, new BotPlayerAgent(facade.Bob, candidateConfig));
             }
 
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
@@ -194,8 +194,8 @@ public sealed class WeightTuner
                 var result = await facade.FullGameTask!;
 
                 // Capture life totals immediately after game ends.
-                int candidateLife = candidateIsAlice ? facade.Seats[0].LifeTotal : facade.Seats[1].LifeTotal;
-                int baselineLife  = candidateIsAlice ? facade.Seats[1].LifeTotal : facade.Seats[0].LifeTotal;
+                int candidateLife = candidateIsAlice ? facade.Alice.LifeTotal : facade.Bob.LifeTotal;
+                int baselineLife  = candidateIsAlice ? facade.Bob.LifeTotal : facade.Alice.LifeTotal;
 
                 // Clamp to [0, 20] for the margin calculation.
                 int candidateLifeClamp = Math.Clamp(candidateLife, 0, 20);
@@ -215,8 +215,8 @@ public sealed class WeightTuner
                 {
                     // Determine if candidate won.
                     bool candidateWon = candidateIsAlice
-                        ? ReferenceEquals(result.Winner, facade.Seats[0])
-                        : ReferenceEquals(result.Winner, facade.Seats[1]);
+                        ? ReferenceEquals(result.Winner, facade.Alice)
+                        : ReferenceEquals(result.Winner, facade.Bob);
 
                     gameScore  = candidateWon ? 1.0 : 0.0;
                     dbgOutcome = candidateWon ? $"candidate-wins turns={result.TurnsPlayed}" : $"baseline-wins turns={result.TurnsPlayed}";

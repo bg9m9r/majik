@@ -122,15 +122,15 @@ internal sealed class BelcherComboSolver : IDeckStrategy
     {
         // Need an opponent to belch at. (Use the explicit `self`, which may
         // differ from ctx.Self when the directive runs for a sandbox seat.)
-        var opponent = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self));
-        if (opponent is null) return null;
-
         bool charbelcherOnBoard = DeckStrategyHelpers.HasOnBoard(self, GoblinCharbelcher);
         bool charbelcherInHand = DeckStrategyHelpers.HasInHand(self, GoblinCharbelcher);
 
         // ── Detection (C1) ──────────────────────────────────────────────────
-        if (!IsKillAssemblable(self, opponent, charbelcherOnBoard, charbelcherInHand))
-            return null;
+        // The biggest threat the belch kills.
+        var kills = OpponentThreat.Rank(ctx, self)
+            .Where(r => IsKillAssemblable(self, r.Opponent, charbelcherOnBoard, charbelcherInHand))
+            .ToList();
+        if (kills.Count == 0) return null;
 
         int floating = self.ManaPool.Total;
 
@@ -142,7 +142,7 @@ internal sealed class BelcherComboSolver : IDeckStrategy
             if (floating >= ActivationMana)
             {
                 var belch = DeckStrategyHelpers.BuildActivate(
-                    ctx, self, GoblinCharbelcher, target: opponent);
+                    ctx, self, GoblinCharbelcher, target: kills[0].Opponent);
                 if (belch is not null) return belch;
                 // BuildActivate gates on the belch being untapped + affordable
                 // (UntappedManaSources). If it can't build (Charbelcher already

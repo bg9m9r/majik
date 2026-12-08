@@ -3491,6 +3491,5 @@ ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1
 GetAwaiter().GetResult()	Game/TurnDriver.cs	1
 new EventBus	Game/TurnDriver.cs	2
-one player of several	Players/Agents/HeuristicBotAgent.cs	7
 new ContinuousEffectsService	Players/RingState.cs	2
 AmbientRegistryStore<TStore>.Fallback	Rules/CastingRestrictions.cs	1

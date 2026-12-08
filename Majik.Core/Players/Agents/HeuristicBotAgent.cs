@@ -420,10 +420,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .ToList();
         if (instants.Count == 0) return 0;
 
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        if (opp == null) return 0;
-        var oppHasOffense = opp.Zones.Battlefield.GetCards()
-            .Creatures().Any(c => !c.IsTapped);
+        var oppHasOffense = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any(c => !c.IsTapped));
         if (!oppHasOffense) return 0;
 
         return Majik.Core.ValueObjects.ManaCost.Parse(instants[0].ManaCost ?? "").TotalValue;
@@ -470,9 +468,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .Creatures().Count();
         var ourLands = ctx.Self.Zones.Battlefield.GetCards()
             .Count(c => CurrentTypes.HasType(c, CardType.Land));
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        var oppHasFinisher = opp != null && opp.Zones.Battlefield.GetCards()
-            .Creatures().Any(c => c.GetEffectivePower() >= 5);
+        var oppHasFinisher = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any(c => c.GetEffectivePower() >= 5));
 
         if (CurrentTypes.HasType(card, CardType.Creature) && ourCreatures < 2) bonus += 3;
         if (sorceryWindow)
@@ -679,7 +676,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     {
         request = TargetPoolDefaults.WithoutSacrificed(request, _sacrificedByActivation);
         var label = (request.Description ?? "").ToLowerInvariant();
-        var opponent = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
+        var opponent = OpponentThreat.Top(ctx, ctx.Self);
         // Prefer self-side targets when the request's BotIntent flags a
         // self-favoring effect (Buff/Heal/Protection/Draw/Cantrip). Fall back
         // to the legacy label-sniff when no intent was stamped (e.g. older
@@ -727,9 +724,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 _ when label.Contains("player") || label.Contains("any target")
                     => PickPlayerTarget(ctx, opponent, preferSelf),
                 _ when label.Contains("creature")
-                    => PickCreatureTarget(ctx, opponent, preferSelf),
+                    => PickCreatureTarget(ctx, preferSelf),
                 _ when label.Contains("permanent")
-                    => PickPermanentTarget(ctx, opponent, preferSelf),
+                    => PickPermanentTarget(ctx, preferSelf),
                 _ when label.Contains("spell")
                     => ctx.Stack.Top,
                 _ => opponent,
@@ -770,8 +767,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 }
                 // Adversarial effect (Burn/Removal-on-player) — pick the
                 // closest-to-lethal opponent. Lower life = higher score.
+                // At a table the biggest threat that is offered: it first, then
+                // the others still in the game ahead of the bot itself.
                 if (ReferenceEquals(p, opponent)) return 1000 - p.LifeTotal;
-                return 0;
+                if (ReferenceEquals(p, self) || p.HasLost) return 0;
+                return (int)Math.Min(500, OpponentThreat.Score(self, p) / 4);
 
             case Permanent c when c.IsEffectivelyCreature():
                 var bigThreat = c.GetEffectivePower() * 10 + c.GetEffectiveToughness();
@@ -838,24 +838,21 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private static object? PickPlayerTarget(GameContext ctx, Player? opponent, bool preferSelf)
         => preferSelf ? (object?)ctx.Self : opponent;
 
-    private static object? PickCreatureTarget(GameContext ctx, Player? opponent, bool preferSelf)
-    {
-        var pool = (preferSelf ? ctx.Self : opponent)?.Zones.Battlefield
-            .GetCards().Creatures();
-        if (pool == null) return null;
-        return pool
-            .OrderByDescending(c => c.GetEffectivePower() * 10 + c.GetEffectiveToughness())
-            .FirstOrDefault();
-    }
+    // The biggest threat's permanent first; the next opponent's when it has none.
+    private static IEnumerable<Player> TargetSide(GameContext ctx, bool preferSelf) =>
+        preferSelf ? [ctx.Self] : OpponentThreat.Rank(ctx, ctx.Self).Select(r => r.Opponent);
 
-    private static object? PickPermanentTarget(GameContext ctx, Player? opponent, bool preferSelf)
-    {
-        var pool = (preferSelf ? ctx.Self : opponent)?.Zones.Battlefield.GetCards();
-        if (pool == null) return null;
-        return pool
-            .OrderByDescending(c => ValueObjects.ManaCost.Parse(c.ManaCost ?? "").TotalValue)
+    private static object? PickCreatureTarget(GameContext ctx, bool preferSelf) =>
+        TargetSide(ctx, preferSelf)
+            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures()
+                .OrderByDescending(c => c.GetEffectivePower() * 10 + c.GetEffectiveToughness()))
             .FirstOrDefault();
-    }
+
+    private static object? PickPermanentTarget(GameContext ctx, bool preferSelf) =>
+        TargetSide(ctx, preferSelf)
+            .SelectMany(p => p.Zones.Battlefield.GetCards()
+                .OrderByDescending(c => ValueObjects.ManaCost.Parse(c.ManaCost ?? "").TotalValue))
+            .FirstOrDefault();
 
     /// <summary>Pick X = the largest value affordable from untapped mana
     /// after subtracting the printed non-X cost. Caps at 10 to avoid
@@ -900,11 +897,13 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
         // Lethal-face heuristic: if there's an opponent at low life and the
         // card likely deals X damage, aim for exact-lethal.
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        if (opp != null && opp.LifeTotal > 0 && opp.LifeTotal <= available
-            && Majik.Core.Costs.CostReduction.IsXAllowed(source, ctx.Self, opp.LifeTotal, alternative))
+        foreach (var (opp, _) in OpponentThreat.Rank(ctx, ctx.Self))
         {
-            return Task.FromResult(opp.LifeTotal);
+            if (opp.LifeTotal > 0 && opp.LifeTotal <= available
+                && Majik.Core.Costs.CostReduction.IsXAllowed(source, ctx.Self, opp.LifeTotal, alternative))
+            {
+                return Task.FromResult(opp.LifeTotal);
+            }
         }
 
         // Otherwise just spend everything we have on X (within sanity cap).
@@ -991,9 +990,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             return Task.FromResult(LegacyChooseMode(ctx, modes));
         }
 
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        var oppHasCreature = opp != null
-            && opp.Zones.Battlefield.GetCards().Creatures().Any();
+        var oppHasCreature = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any());
         var ourCreatureCount = ctx.Self.Zones.Battlefield.GetCards()
             .Creatures().Count();
         var ourLifeLow = ctx.Self.LifeTotal <= 8;
@@ -1030,9 +1028,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
     private int LegacyChooseMode(GameContext ctx, IReadOnlyList<string> modes)
     {
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        var oppHasCreature = opp != null
-            && opp.Zones.Battlefield.GetCards().Creatures().Any();
+        var oppHasCreature = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any());
         var ourCreatureCount = ctx.Self.Zones.Battlefield.GetCards()
             .Creatures().Count();
         var ourLifeLow = ctx.Self.LifeTotal <= 8;
@@ -1114,12 +1111,18 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .Where(p => CurrentTypes.HasType(p, CardType.Land) && p.IsEffectivelyCreature())
             .ToList();
         // CR 508.1b, 802.3 — each attacker is declared against one of its own
-        // legal defenders. The one the board is weighed against is the first
-        // opponent that can be attacked (a table strategy is #4784).
+        // legal defenders. The one the board is weighed against is the biggest
+        // threat that can be attacked; the product's bot (Majik.Bot) spreads
+        // its attackers over the table.
         var request = ctx.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
             ctx.Self, eligibleAttackersAll, ctx.AllPlayers, null, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
-        if (request.Defenders.OfType<Player>().FirstOrDefault() is not { } defender)
+        var attackable = request.Defenders;
+        var targets = OpponentThreat.Rank(ctx, ctx.Self)
+            .Where(r => attackable.Contains(r.Opponent))
+            .ToList();
+        if (targets.Count == 0)
             return Task.FromResult(CombatPlan.None);
+        var defender = targets[0].Opponent;
         object AimOf(Permanent attacker)
         {
             var legal = request.DefendersFor(attacker);
@@ -1618,6 +1621,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // #3880 — a pick made for another player goes against them.
         if (PickForAnotherPlayer.TryChoose(req, out var againstThem))
             return Task.FromResult(againstThem);
+        // #4784 — a choice of player at a table: the policy shared by both bots.
+        if (OpponentThreat.TryChoosePlayers(ctx, req, out var playerAnswer))
+            return Task.FromResult(playerAnswer);
         if (req.Kind == ChoiceKind.YesNo)
         {
             return YesNoAsync();
