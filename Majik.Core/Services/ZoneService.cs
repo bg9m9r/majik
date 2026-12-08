@@ -61,6 +61,7 @@ public class ZoneService
     {
         card = Revealed(card);
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
+        if (IsTokenThatLeft(card, fromZone)) return;
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -83,6 +84,7 @@ public class ZoneService
         ArgumentNullException.ThrowIfNull(mayLook);
         card = Revealed(card);
         var intent = BuildIntent(card, fromZone, ZoneType.Exile, controller);
+        if (IsTokenThatLeft(card, fromZone)) return;
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -108,6 +110,7 @@ public class ZoneService
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
+        if (IsTokenThatLeft(card, fromZone)) return;
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
@@ -120,6 +123,14 @@ public class ZoneService
         intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
         CommitMove(card, fromZone, intent);
     }
+
+    /// <summary>CR 111.8 — a token that has left the battlefield can't move to
+    /// another zone or come back: it stays where it is until state-based
+    /// actions remove it (CR 704.5d). A new token comes from no zone, and a
+    /// token spell from the stack.</summary>
+    private static bool IsTokenThatLeft(ICard card, ZoneType fromZone) =>
+        card is Permanent { IsToken: true }
+        && fromZone is ZoneType.Graveyard or ZoneType.Exile or ZoneType.Hand or ZoneType.Library;
 
     /// <summary>
     /// CR 614 — validate the transition and build the would-move

@@ -361,7 +361,7 @@ set-after-add	CardData/Factories/NecrogenSpellbombFactory.cs	2
 set-after-add	CardData/Factories/NecropotenceFactory.cs	1
 set-after-add	CardData/Factories/NeoformFactory.cs	1
 set-after-add	CardData/Factories/NihilSpellbombFactory.cs	2
-set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	3
+set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	2
 set-after-add	CardData/Factories/OblivionStoneFactory.cs	2
 set-after-add	CardData/Factories/ObscuraStorefrontFactory.cs	1
 set-after-add	CardData/Factories/OcelotPrideFactory.cs	2

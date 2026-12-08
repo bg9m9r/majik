@@ -261,7 +261,7 @@ public class TirelessTrackerTests
         alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("2"));
 
         foreach (var cost in clueAbility.Costs) cost.Pay(alice);
-        foreach (var effect in clueAbility.Effects) effect.Execute();
+        clueAbility.Resolve();
 
         alice.Zones.Hand.GetCards().Should().Contain(topDeck,
             "Clue's sac-draw moves the top card of Alice's library to her hand");

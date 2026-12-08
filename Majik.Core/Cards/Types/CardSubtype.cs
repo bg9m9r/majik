@@ -968,4 +968,8 @@ public enum CardSubtype
     Sifa,
     Thomil,
     Worzel,
+
+    /// <summary>Shard enchantment subtype — the predefined Shard token
+    /// (CR 111.10e, 205.3h).</summary>
+    Shard,
 }
