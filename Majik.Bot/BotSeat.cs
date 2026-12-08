@@ -1,3 +1,4 @@
+using Majik.Core.Api;
 using Majik.Core.Players;
 
 namespace Majik.Bot;
@@ -21,11 +22,12 @@ public static class BotSeat
         new(deck, RandomSeed: seed, Strategy: strategy);
 
     /// <summary>
-    /// The seat that plays first (0 = Alice, 1 = Bob) when no one chose:
-    /// the seed's coin flip (CR 103.1). The desktop client and the full-game
-    /// gate both start a game with it, so a seed starts the same game in both.
+    /// The seat of a two-player game that plays first (0 = Alice, 1 = Bob)
+    /// when no one chose: the seed's coin flip (CR 103.1), which is
+    /// <see cref="GameFacade.FirstPlayerSlot"/> at two seats. A table of more
+    /// asks the facade.
     /// </summary>
-    public static int FirstPlayerSlot(int seed) => new System.Random(seed).Next(2);
+    public static int FirstPlayerSlot(int seed) => GameFacade.FirstPlayerSlot(seed, GameFacade.MinSeats);
 
     /// <summary>The bot for <paramref name="player"/>'s seat.</summary>
     public static BotPlayerAgent Create(Player player, BotConfig config, Action<bool>? onThinking = null) =>
