@@ -31,6 +31,13 @@ public static class UnchargedAdditionalCosts
             ? $"additional cost not charged: \"{u.Wording}\" ({u.Why}; #{DecisionIssue})"
             : null;
 
+    /// <summary>What a listed card is missing, in plain words for a player
+    /// (<see cref="CardRefusal.Summary"/>); null when it is not listed.</summary>
+    public static string? Summary(string? name) =>
+        name is not null && List.TryGetValue(name, out var u)
+            ? $"Its additional cost is not supported yet: \"{u.Wording}\"."
+            : null;
+
     private static readonly Dictionary<string, Uncharged> List = new(StringComparer.Ordinal)
     {
         [@"Benevolent River Spirit"] = new(@"waterbend {5}", "waterbend (CR 701.67) is not modelled"),

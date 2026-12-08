@@ -107,4 +107,34 @@ public static partial class PartialTemplateBinds
             return $"bound by a template that drops \"{b.DroppedText}\" (#{b.Issue})";
         return UnimplementedNames.Contains(name) ? $"bound by a template that drops part of its text (#{TemplateOnlyBoundInPart})" : null;
     }
+
+    /// <summary>
+    /// What a listed spell is missing, in plain words for a player
+    /// (<see cref="CardRefusal.Summary"/>): the same cases as <see cref="Reason"/>.
+    /// </summary>
+    public static string Summary(string name)
+    {
+        if (UnchargedAdditionalCosts.Summary(name) is { } uncharged) return uncharged;
+        return CardRefusal.TextNotSupported(
+            Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b)
+                ? NamedAsThisSpell(b.DroppedText)
+                : null);
+    }
+
+    /// <summary>The lists write the card's own name as "~"; a player reads
+    /// "this spell", capitalised where it opens the text, a sentence or a
+    /// bulleted mode.</summary>
+    private static string NamedAsThisSpell(string text)
+    {
+        if (!text.Contains('~', StringComparison.Ordinal)) return text;
+        var result = new System.Text.StringBuilder(text.Length + 16);
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '~') { result.Append(text[i]); continue; }
+            var before = i - 1;
+            while (before >= 0 && char.IsWhiteSpace(text[before])) before--;
+            result.Append(before < 0 || text[before] is '.' or '•' ? "This spell" : "this spell");
+        }
+        return result.ToString();
+    }
 }
