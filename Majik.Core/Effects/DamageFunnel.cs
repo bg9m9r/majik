@@ -19,8 +19,8 @@ namespace Majik.Core.Effects;
 ///   through the game's <see cref="ReplacementBus"/> once (CR 614, 615). An
 ///   intent the caller already filtered is marked and not filtered again;</item>
 ///   <item>the result is dealt: marked damage, -1/-1 counters (wither, infect),
-///   loyalty, life loss or poison (infect), with deathtouch and lifelink
-///   (CR 120.3, 702.2b, 702.15b, 702.80a, 702.90b-c).</item>
+///   loyalty, life loss or poison (infect, toxic), with deathtouch and lifelink
+///   (CR 120.3, 702.2b, 702.15b, 702.80a, 702.90b-c, 702.164c).</item>
 /// </list>
 /// Returns the damage dealt (0 when it was prevented).
 /// </summary>
@@ -135,7 +135,7 @@ public static class DamageFunnel
         Depth.Value++;
         try
         {
-            dealt = Apply(target, amount, source, info, lifeChanges);
+            dealt = Apply(target, amount, source, combat, info, lifeChanges);
         }
         finally
         {
@@ -222,7 +222,7 @@ public static class DamageFunnel
         return intent is null ? null : intent with { IsCombatDamage = combat, SourceInfo = info };
     }
 
-    private static int Apply(object target, int amount, object? source, DamageSourceInfo? info, List<LifeChangedEvent> lifeChanges)
+    private static int Apply(object target, int amount, object? source, bool combat, DamageSourceInfo? info, List<LifeChangedEvent> lifeChanges)
     {
         switch (target)
         {
@@ -230,9 +230,14 @@ public static class DamageFunnel
                 if (p.HasLost) return 0;
                 // CR 120.3 — record damage (Bloodthirst etc.) before applying.
                 p.RecordDamageDealt(amount);
-                // CR 702.90c — infect: poison counters instead of life loss.
-                if (info?.PoisonToPlayers == true) p.AddPoisonCounters(amount);
+                // CR 702.90b — infect: poison counters instead of life loss.
+                var poison = 0;
+                if (info?.PoisonToPlayers == true) poison = amount;
                 else if (p.ApplyLifeLoss(amount) is { } lost) lifeChanges.Add(lost);
+                // CR 120.3, 702.164c — toxic: combat damage also gives its
+                // total toxic value, to the player dealt it (CR 614.9).
+                if (combat) poison += info?.Toxic ?? 0;
+                if (poison > 0) p.AddPoisonCounters(poison);
                 break;
             // CR 120.3c / 120.3e — a planeswalker that is also a creature has
             // the damage marked as well (MarkDamage removes the loyalty too).

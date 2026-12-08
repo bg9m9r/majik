@@ -4,9 +4,9 @@ using Majik.Core.Cards;
 namespace Majik.Core.Combat;
 
 /// <summary>
-/// Lookups for combat-relevant evergreen keywords. Currently sourced from
-/// <see cref="KeywordAbility"/> markers attached to the creature. A future
-/// layer system can plug in granted keywords without changing callers.
+/// Lookups for combat-relevant keywords, read through the layers (CR 613) when
+/// they are wired, else from the creature's <see cref="KeywordAbility"/>
+/// markers. No reader looks at the markers alone.
 /// </summary>
 public static class CombatAbilities
 {
@@ -80,31 +80,14 @@ public static class CombatAbilities
         source != null && HasInfect(source);
 
     /// <summary>
-    /// CR 702.180a/b — Toxic N. Returns the total toxic value of
-    /// <paramref name="source"/> (the sum of every <c>"toxic"</c>
-    /// <see cref="KeywordAbility"/> marker's <see cref="KeywordAbility.Arg"/>),
-    /// or 0 if the source has no toxic. CR 702.180c — multiple instances of
-    /// toxic on the same creature are cumulative, so the values are summed.
-    /// Unlike infect, toxic does NOT change the FORM of combat damage: a
-    /// creature with toxic N that deals combat damage to a player causes that
-    /// player to ALSO get N poison counters (CR 702.180b), in addition to the
-    /// normal life loss. Read at the combat-damage-to-player site so the Mite
-    /// (Mirrex), Pile of Rags, and the whole ONE toxic family give poison.
+    /// CR 702.164a-b — Toxic N. The total toxic value of
+    /// <paramref name="source"/>: the sum of N of every toxic ability it has
+    /// now, 0 if it has none. Toxic does not change the form of damage; the
+    /// poison it gives is a further result of combat damage to a player
+    /// (CR 702.164c), given by <see cref="Effects.DamageFunnel"/>.
     /// </summary>
-    public static int GetToxic(Permanent? source)
-    {
-        if (source == null) return 0;
-        var total = 0;
-        foreach (var k in source.Abilities.OfType<KeywordAbility>())
-        {
-            if (string.Equals(k.Keyword, "toxic", StringComparison.OrdinalIgnoreCase)
-                && k.Arg is int n && n > 0)
-            {
-                total += n;
-            }
-        }
-        return total;
-    }
+    public static int GetToxic(Permanent? source) =>
+        Values(source, "Toxic").Where(n => n > 0).Sum();
 
     /// <summary>
     /// CR 509.1b — returns the minimum number of blockers required to
@@ -112,23 +95,12 @@ public static class CombatAbilities
     /// <see cref="KeywordAbility"/> with keyword
     /// <c>"CantBeBlockedExceptByMinBlockers"</c> and
     /// <see cref="KeywordAbility.Arg"/> = N), or null if no such
-    /// restriction exists. Menace is NOT counted here — use
-    /// <see cref="HasMenace"/> for the two-or-more check.
+    /// restriction exists. Every such restriction applies, so the largest N.
+    /// Menace is NOT counted here — use <see cref="HasMenace"/> for the
+    /// two-or-more check.
     /// </summary>
-    public static int? GetMinBlockerRestriction(Permanent? c)
-    {
-        if (c == null) return null;
-        var marker = c.Abilities
-            .OfType<KeywordAbility>()
-            .FirstOrDefault(k => string.Equals(
-                k.Keyword,
-                "CantBeBlockedExceptByMinBlockers",
-                StringComparison.OrdinalIgnoreCase));
-        if (marker?.Arg is not { } n) return null;
-        // CR 613.1f — read through the layers: a creature that lost its
-        // abilities (Humility, Dress Down) has no minimum.
-        return Has(c, "CantBeBlockedExceptByMinBlockers") ? n : null;
-    }
+    public static int? GetMinBlockerRestriction(Permanent? c) =>
+        Values(c, "CantBeBlockedExceptByMinBlockers").Max(n => (int?)n);
 
     public static bool CanBlockFlying(Permanent c) => HasFlying(c) || HasReach(c);
 
@@ -180,6 +152,20 @@ public static class CombatAbilities
     /// </summary>
     public static bool MustAttackEachCombat(Permanent? c) =>
         c != null && (Has(c, "AttacksEachCombat") || Has(c, "AttacksThisCombat"));
+
+    /// <summary>The numbers of a numbered keyword, read through the layers as
+    /// <see cref="Has"/> reads the keyword (CR 613.1f: lost abilities have
+    /// none; a copy has the copied ones).</summary>
+    private static IEnumerable<int> Values(Permanent? creature, string keyword)
+    {
+        if (creature == null) return [];
+        if (creature.ActiveEffects != null)
+            return creature.ActiveEffects.Compute(creature).ValuesOf(keyword);
+        return creature.Abilities
+            .OfType<KeywordAbility>()
+            .Where(k => k.Arg is not null && string.Equals(k.Keyword, keyword, StringComparison.OrdinalIgnoreCase))
+            .Select(k => k.Arg!.Value);
+    }
 
     private static bool Has(Permanent? creature, string keyword)
     {

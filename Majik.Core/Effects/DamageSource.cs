@@ -60,8 +60,9 @@ public static class DamageSourceScope
 /// <summary>
 /// #3991 — what the rules read from a damage source, in one place: lifelink
 /// (CR 702.15b), deathtouch (702.2b), infect (702.90b-c) and wither
-/// (702.80a) apply to any damage the source deals, combat or not, and are
-/// read from the source as it is (or last existed) when the damage is dealt.
+/// (702.80a) apply to any damage the source deals, combat or not, and toxic
+/// (702.164c) to its combat damage. All are read from the source as it is (or
+/// last existed) when the damage is dealt.
 /// </summary>
 public sealed record DamageSourceInfo(
     object Source,
@@ -69,7 +70,8 @@ public sealed record DamageSourceInfo(
     bool Lifelink,
     bool Deathtouch,
     bool MinusCountersToCreatures,
-    bool PoisonToPlayers)
+    bool PoisonToPlayers,
+    int Toxic)
 {
     public static DamageSourceInfo Of(object source)
     {
@@ -81,6 +83,7 @@ public sealed record DamageSourceInfo(
             perm is not null && CombatAbilities.HasLifelink(perm),
             perm is not null && CombatAbilities.HasDeathtouch(perm),
             CombatAbilities.DealsCreatureDamageAsMinusCounters(perm),
-            CombatAbilities.DealsPlayerDamageAsPoison(perm));
+            CombatAbilities.DealsPlayerDamageAsPoison(perm),
+            CombatAbilities.GetToxic(perm));
     }
 }
