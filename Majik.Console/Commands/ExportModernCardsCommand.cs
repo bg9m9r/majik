@@ -69,8 +69,9 @@ public static class ExportModernCardsCommand
     /// <summary>The formats whose cards the pool holds (#4700): a card legal,
     /// restricted or banned in any of them has a row. Legacy and Vintage hold
     /// every card of the other constructed formats, Pauper's among them;
-    /// Modern is named so that its cards never depend on that.</summary>
-    internal static readonly IReadOnlyList<string> PoolFormats = ["modern", "legacy", "vintage"];
+    /// Modern and Commander (#4882) are named so that their cards never depend
+    /// on that.</summary>
+    internal static readonly IReadOnlyList<string> PoolFormats = ["modern", "legacy", "vintage", "commander"];
 
     /// <summary>Where <c>--diff</c> writes, without the <c>.md</c> / <c>.tsv</c> extension.</summary>
     public const string DefaultReportPath = "seed-diff";

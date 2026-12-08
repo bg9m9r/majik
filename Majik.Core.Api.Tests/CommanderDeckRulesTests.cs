@@ -360,6 +360,84 @@ public class CommanderDeckRulesTests
         Cards.GetByName("Griselbrand")!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.Legal);
     }
 
+    /// <summary>#4882 — banned in Commander, whatever Vintage says: Mana
+    /// Crypt is restricted there and Dockside Extortionist is legal.</summary>
+    [Theory]
+    [InlineData(Azusa, "Forest", "Mana Crypt", CardLegality.Restricted)]
+    [InlineData(Ragavan, "Mountain", "Dockside Extortionist", CardLegality.Legal)]
+    public void ACardCommanderBansIsRefused_WhateverVintageSays(
+        string commander, string land, string card, CardLegality inVintage)
+    {
+        Cards.GetByName(card)!.LegalityIn(GameFormat.Vintage).Should().Be(inVintage);
+
+        Check(Deck(commander, [new(card, 1)], land)).Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new DeckProblem(DeckProblemKind.Banned, card, $"{card}: banned in Commander"));
+        DeckCheck.Problems(Deck(commander, [new(card, 1)], land), [], Commander, Cards)
+            .Should().Contain(p => p.Kind == DeckProblemKind.Banned && p.CardName == card);
+    }
+
+    /// <summary>#4882 — Sol Ring is restricted in Vintage and banned in
+    /// Legacy; Commander allows it, and the client's check has nothing to say.</summary>
+    [Fact]
+    public void ACardCommanderAllowsIsAccepted_ThoughVintageRestrictsIt()
+    {
+        var solRing = Cards.GetByName("Sol Ring")!;
+        solRing.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Restricted);
+        solRing.LegalityIn(GameFormat.Legacy).Should().Be(CardLegality.Banned);
+        solRing.LegalityIn(Commander).Should().Be(CardLegality.Legal);
+
+        var deck = Deck(Azusa, [new("Sol Ring", 1)]);
+        Check(deck).Should().BeEmpty();
+        DeckCheck.Problems(deck, [], Commander, Cards).Should().BeEmpty();
+    }
+
+    // ----- #4882: the cards only Commander has -----
+
+    private static List<CardEntity> OnlyCommanderHas() =>
+        Cards.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(c => c.LegalityIn(Commander) != CardLegality.NotLegal
+                && c.LegalityIn(GameFormat.Modern) == CardLegality.NotLegal
+                && c.LegalityIn(GameFormat.Legacy) == CardLegality.NotLegal
+                && c.LegalityIn(GameFormat.Vintage) == CardLegality.NotLegal)
+            .ToList();
+
+    [Fact]
+    public void ACardOnlyCommanderHasIsInThePool_AndIsRefusedWhileItHasNoDefinition()
+    {
+        var onlyCommander = OnlyCommanderHas();
+        onlyCommander.Select(c => c.Name).Should().Contain(["Arzakon", "Balloon Stand"]);
+
+        // The rows came with a refresh (NewCards, #4633): none is playable
+        // before it has a card definition.
+        var awaiting = onlyCommander.Where(c => !c.IsImplemented).ToList();
+        awaiting.Should().NotBeEmpty();
+        awaiting.Should().OnlyContain(c => c.JoinedPool != null);
+        foreach (var card in awaiting)
+        {
+            DeckCheck.Problems([Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)], [], Commander, Cards)
+                .Should().Contain(p => p.Kind == DeckProblemKind.NotImplemented && p.CardName == card.Name);
+        }
+    }
+
+    /// <summary>CR 717.2, 123.2 — an Attraction card belongs to an Attraction
+    /// deck and a sticker sheet is no card: neither is one of the 100.</summary>
+    [Fact]
+    public void AnAttractionOrAStickerSheetIsNoCardOfTheDeck()
+    {
+        var notDeckCards = OnlyCommanderHas()
+            .Where(c => c.TypeLine is "Stickers" || c.TypeLine!.EndsWith("— Attraction")).ToList();
+        notDeckCards.Select(c => c.Name).Should().Contain(["Balloon Stand", "Ancestral Hot Dog Minotaur"]);
+
+        foreach (var card in notDeckCards)
+        {
+            Check([Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)]).Should().ContainSingle(card.Name)
+                .Which.Should().BeEquivalentTo(new { Kind = DeckProblemKind.NotADeckCard, CardName = card.Name });
+        }
+
+        Check([Cmd(Kenrith), new("Balloon Stand", 1), new("Forest", 98)]).Single().Message.Should().Be(
+            "Balloon Stand: an Attraction card is not part of a deck; it belongs to an Attraction deck (CR 717.2)");
+    }
+
     // ----- CR 903.5e, 702.139b, 903.11a: no sideboard, one companion -----
 
     [Fact]
