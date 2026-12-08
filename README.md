@@ -113,7 +113,7 @@ public sealed class LightningBoltFactory : NamedCardFactory
 
 ## Legacy server
 
-`Majik.Server` exposes REST endpoints (`/cards`, `/decks`, `/me`, `/matches`, `/healthz`, `/version`), SignalR hubs at `/hubs/match` and `/hubs/notifications`, and OpenAPI at `/openapi/v1.json`. `Majik.Server.Tests/OpenApiContractDriftTests.cs` compares that document with `Majik.Server.Tests/Snapshots/openapi.v1.json`. Profiles, decks and matches use MongoDB; with no connection string those endpoints return 503. `docker-compose.dev.yml` starts a local MongoDB, and `render.yaml` is the old Render blueprint. Neither is a current deployment target.
+`Majik.Server` exposes REST endpoints (`/cards`, `/decks`, `/me`, `/matches`, `/healthz`, `/version`), SignalR hubs at `/hubs/match` and `/hubs/notifications`, and OpenAPI at `/openapi/v1.json`. `Majik.Server.Tests/OpenApiContractDriftTests.cs` compares that document with the snapshot folder `Majik.Server.Tests/Snapshots/openapi/`. Profiles, decks and matches use MongoDB; with no connection string those endpoints return 503. `docker-compose.dev.yml` starts a local MongoDB, and `render.yaml` is the old Render blueprint. Neither is a current deployment target.
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d
