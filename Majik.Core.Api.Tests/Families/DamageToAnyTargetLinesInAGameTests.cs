@@ -41,7 +41,7 @@ public sealed class DamageToAnyTargetLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
-    [ExpectsRefusedAnswer]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task EveryDamageToAnyTargetLine_DealsItsDamageToThePlayerCreatureOrPlaneswalkerTargeted(string name)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;

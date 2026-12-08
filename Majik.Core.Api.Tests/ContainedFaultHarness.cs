@@ -20,11 +20,18 @@ public sealed class ExpectsContainedFaultAttribute : Attribute
 /// Opt-in for a test (or test class) whose scripted seat deliberately answers
 /// with something its question does not allow, to prove it is refused (#4610).
 /// The channel reports each such answer of a bot seat; those reports are
-/// expected, and every other contained fault still fails the test.
+/// expected only for the kinds of decision named (<paramref name="decision"/>
+/// and <paramref name="more"/>): an illegal answer to any other decision, and
+/// every other contained fault, still fails the test.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
-public sealed class ExpectsRefusedAnswerAttribute : Attribute
+public sealed class ExpectsRefusedAnswerAttribute(Type decision, params Type[] more) : Attribute
 {
+    /// <summary>The decision records whose refused answers the test provokes.</summary>
+    public IReadOnlyList<Type> Decisions { get; } = [decision, .. more];
+
+    internal bool Covers(Majik.Core.Decisions.IllegalAnswerException illegal) =>
+        Decisions.Any(kind => kind.IsInstanceOfType(illegal.Refused.Decision));
 }
 
 /// <summary>
@@ -50,10 +57,11 @@ public sealed class FailOnUnexpectedContainedFaultAttribute : BeforeAfterTestAtt
         if (collector is null) return;
         collector.Dispose();
         var faults = collector.Faults;
-        if (methodUnderTest.GetCustomAttribute<ExpectsRefusedAnswerAttribute>() != null
-            || methodUnderTest.DeclaringType?.GetCustomAttribute<ExpectsRefusedAnswerAttribute>() != null)
+        if ((methodUnderTest.GetCustomAttribute<ExpectsRefusedAnswerAttribute>()
+                ?? methodUnderTest.DeclaringType?.GetCustomAttribute<ExpectsRefusedAnswerAttribute>()) is { } refused)
         {
-            faults = faults.Where(f => f.Exception is not Majik.Core.Decisions.IllegalAnswerException).ToArray();
+            faults = faults.Where(f => f.Exception is not Majik.Core.Decisions.IllegalAnswerException illegal
+                || !refused.Covers(illegal)).ToArray();
         }
         if (faults.Count == 0) return;
         if (methodUnderTest.GetCustomAttribute<ExpectsContainedFaultAttribute>() != null

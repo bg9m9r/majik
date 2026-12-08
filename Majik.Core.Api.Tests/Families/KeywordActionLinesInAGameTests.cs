@@ -66,7 +66,7 @@ public sealed class KeywordActionLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
-    [ExpectsRefusedAnswer]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task EveryFamilyLine_RunsItsActionWithThePrintedParameters(string name)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;

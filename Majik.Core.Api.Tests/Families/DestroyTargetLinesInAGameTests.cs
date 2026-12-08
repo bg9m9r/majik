@@ -61,7 +61,7 @@ public sealed class DestroyTargetLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
-    [ExpectsRefusedAnswer]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task EveryDestroyTargetLine_DestroysAPermanentOfAPrintedKind_AndTargetsNoOther(string name)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;
