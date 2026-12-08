@@ -85,7 +85,7 @@ Gold Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_An
 Gold Myr	1	family:tap-for-mana(W)	{T}: Add {W}.
 Hill Giant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Giant 3/3
 Inspiring Vantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands, ReplacementsInAGameTests.InspiringVantage_WithThreeOtherLands_EntersTapped, ReplacementsInAGameTests.InspiringVantage_WithTwoOtherLands_EntersUntapped	This land enters tapped unless you control two or fewer other lands.
+Inspiring Vantage	1	DeckLandLinesInAGameTests.InspiringVantage_EntersTapped_OnlyWithThreeOrMoreOtherLands, ReplacementsInAGameTests.InspiringVantage_WithThreeOtherLands_EntersTapped, ReplacementsInAGameTests.InspiringVantage_WithTwoOtherLands_EntersUntapped, family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
 Inspiring Vantage	2	DeckLandLinesInAGameTests.InspiringVantage_DoesNotTapForGreen, DeckLandLinesInAGameTests.InspiringVantage_TapsForRedOrWhite, family:tap-for-mana(R or W)	{T}: Add {R} or {W}.
 Iron Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Myr 1/1
 Iron Myr	1	family:tap-for-mana(R)	{T}: Add {R}.

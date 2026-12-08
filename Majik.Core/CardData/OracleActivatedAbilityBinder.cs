@@ -2053,7 +2053,7 @@ public static class OracleActivatedAbilityBinder
                 // control change carries the ability), exactly the way the
                 // declarative lose_life_each_opponent verb enumerates it. Each
                 // drain routes through the shared Fx.LoseLife primitive.
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, you)) continue;
                     Fx.LoseLife(player, amount);
@@ -2561,7 +2561,7 @@ public static class OracleActivatedAbilityBinder
                 if (rc.Game is null) return ValueTask.CompletedTask;
 
                 var targetName = target.GetEffectiveName();
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     foreach (var card in player.Zones.Battlefield.GetCards())
                     {

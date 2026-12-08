@@ -1,5 +1,5 @@
 card	line	proved by	text
 Painted Bluffs	hash	b2f025bed7d83490	
-Painted Bluffs	0	-	(no mana cost) Land — Desert
+Painted Bluffs	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Desert
 Painted Bluffs	1	family:tap-for-mana(C)	{T}: Add {C}.
-Painted Bluffs	2	-	{1}, {T}: Add one mana of any color.
+Painted Bluffs	2	family:pay-and-tap-for-mana(1;any color)	{1}, {T}: Add one mana of any color.

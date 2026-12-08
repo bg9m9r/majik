@@ -1,5 +1,5 @@
 card	line	proved by	text
 Graven Cairns	hash	6c2085abe4de385c	
-Graven Cairns	0	-	(no mana cost) Land
+Graven Cairns	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Graven Cairns	1	family:tap-for-mana(C)	{T}: Add {C}.
-Graven Cairns	2	-	{B/R}, {T}: Add {B}{B}, {B}{R}, or {R}{R}.
+Graven Cairns	2	family:filter-mana(B/R)	{B/R}, {T}: Add {B}{B}, {B}{R}, or {R}{R}.

@@ -5,6 +5,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -198,7 +199,7 @@ public static class EtaliPrimalStormFactory
             ?? (IReadOnlyList<Player>)new[] { controller };
 
         var exiled = new List<ICard>(players.Count);
-        foreach (var p in players)
+        foreach (var p in ApnapOrdering.PlayersThisTurn(players))
         {
             if (p == null) continue;
 

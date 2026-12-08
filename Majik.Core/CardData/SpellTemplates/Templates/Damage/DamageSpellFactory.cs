@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Targeting;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -198,7 +199,7 @@ internal static class DamageSpellFactory
             // thing. Used by Boltwave, Pyrohemia, etc.
             var allPlayers = p.AllPlayers;
             if (allPlayers == null) return;
-            foreach (var pl in allPlayers)
+            foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 if (ReferenceEquals(pl, caster)) continue;
                 // CR 800.4a — a player who has left the game can't lose life.
@@ -401,6 +402,6 @@ internal static class DamageSpellFactory
             // CR 800.4a / 104.3a — skip players who have already left the game;
             // LoseLife throws on a lost player.
             if (all == null) { Majik.Core.Primitives.Fx.DealDamage(caster, n); return; }
-            foreach (var pl in all) Majik.Core.Primitives.Fx.DealDamage(pl, n);
+            foreach (var pl in Majik.Core.Services.ApnapOrdering.PlayersThisTurn(all)) Majik.Core.Primitives.Fx.DealDamage(pl, n);
         }) });
 }
