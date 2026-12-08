@@ -37,11 +37,11 @@ namespace Majik.Core.CardData.Factories;
 /// the equip cost ({2}, not {3}).
 ///
 /// - <b>Static "equipped creature has deathtouch and lifelink"</b> — a single
-///   <see cref="AttachedBoostEffect"/> granting "Deathtouch" (CR 702.2) +
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> granting "Deathtouch" (CR 702.2) +
 ///   "Lifelink" (CR 702.15) at <see cref="Layer.Abilities"/> (CR 613.1c —
 ///   Layer 6 ability addition), with a zero P/T delta. Gates on the Collar
 ///   being on the battlefield AND attached (see
-///   <see cref="AttachedBoostEffect.IsActive"/>).
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>).
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasDeathtouch"/> /
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasLifelink"/> read the
 ///   keyword markers off the equipped creature's working set.
@@ -110,7 +110,7 @@ public static class BasiliskCollarFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,

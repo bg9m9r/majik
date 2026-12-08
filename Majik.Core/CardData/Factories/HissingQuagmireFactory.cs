@@ -17,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///    and green Elemental creature with deathtouch. It's still a land."
 ///
 /// See <see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/> for the shared v1 layer-system
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
 [CardName("Hissing Quagmire")]
@@ -55,7 +55,7 @@ public static class HissingQuagmireFactory
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Deathtouch" }));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 2, 2));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 2, 2));
             });
 
         land.AddAbility(new ActivatedAbility(

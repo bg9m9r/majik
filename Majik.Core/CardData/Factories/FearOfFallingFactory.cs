@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (<see cref="DefendingPlayerTargets"/>, CR 508.5, 802.2a). On
 ///   resolution the chosen creature:
 ///     * gets -2/-0 (CR 613 Layer 7c) via
-///       <see cref="UntilControllerNextTurnPumpEffect"/>, and
+///       <see cref="Majik.Core.Effects.PtEffects.PumpUntilNextTurnOf"/>, and
 ///     * loses flying (CR 613 Layer 6) via
 ///       <see cref="UntilControllerNextTurnLoseKeywordEffect"/>,
 ///   both lasting "until your next turn" (CR 514 does NOT expire these — they
@@ -126,12 +126,13 @@ public static class FearOfFallingFactory
                 if (target.ActiveEffects == null) return;
 
                 // CR 514 does NOT expire these (duration is "until your next
-                // turn", not "until end of turn"). A shared boxed flag controls
-                // both effects' IsActive(); the controller's next turn-start
+                // turn", not "until end of turn"). The -2/-0 has the engine's
+                // "until your next turn" duration; a boxed flag controls the
+                // lose-flying's IsActive(), and the controller's next turn-start
                 // flips it off (CR 702 — "your next turn" = the controller's).
                 var active = new bool[] { true };
 
-                var pump = new UntilControllerNextTurnPumpEffect(target, -2, 0, () => active[0]);
+                var pump = PtEffects.PumpUntilNextTurnOf(target, -2, 0, card.Controller ?? owner);
                 var loseFlying = new UntilControllerNextTurnLoseKeywordEffect(
                     target, "Flying", () => active[0]);
                 target.ActiveEffects.Register(pump);
@@ -150,7 +151,8 @@ public static class FearOfFallingFactory
                     {
                         if (!ReferenceEquals(ev.Player, benController)) return;
                         active[0] = false;
-                        // Drop the now-inactive effects from the registry.
+                        target.ActiveEffects?.Unregister(pump);
+                        // Drop the now-inactive effect from the registry.
                         target.ActiveEffects?.Prune();
                         if (handler != null) eventBusInPlay.Unsubscribe<TurnStartedEvent>(handler);
                     };

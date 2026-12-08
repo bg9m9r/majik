@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SpriteDragonFactory"/> / <see cref="SoulScarMageFactory"/>'s
 ///   Prowess, but scoped to instants/sorceries (not "noncreature") and the
 ///   pump is +2/+0 rather than +1/+1.
-/// - The effect registers a one-turn <see cref="PumpUntilEndOfTurnEffect"/>
+/// - The effect registers a one-turn <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///   on the supplied <see cref="ContinuousEffectsService"/> (CR 613.1f,
 ///   Layer 7c — the pump flows through the layers pipeline so Power /
 ///   Toughness reads recompute). The effect self-expires at end of turn
@@ -123,7 +123,7 @@ public static class FestivalCrasherFactory
 
             var pump = Effect.WithContext(
                 $"{CardName}: +2/+0 until end of turn (cast instant or sorcery)",
-                rc => ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(card, 2, 0)));
+                rc => ResolvingGame.Effects(rc, effects).Register(PtEffects.PumpUntilEndOfTurn(card, 2, 0)));
 
             var trigger = new TriggeredAbility(
                 source: card,

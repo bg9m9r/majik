@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creatures the controller controls, computes X = the greatest power
 ///   among them (CR 608.2 — X is locked in as the ability resolves; a
 ///   negative/zero greatest power yields a no-op pump), and registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> of +X/+X (CR 613.1c Layer 7c,
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of +X/+X (CR 613.1c Layer 7c,
 ///   expiring at cleanup CR 514.2) on each — the same dynamic team-pump shape
 ///   as <see cref="FinaleOfDevastationFactory"/>'s anthem rider.
 ///
@@ -176,7 +176,7 @@ public static class TyvarThePummelerFactory
             // CR 613.1c Layer 7c — +X/+X pump until end of turn. Shape-only
             // safety: a creature with no layer service silently no-ops.
             creature.ActiveEffects?.Register(
-                new PumpUntilEndOfTurnEffect(creature, x, x));
+                PtEffects.PumpUntilEndOfTurn(creature, x, x));
         }
     }
 }

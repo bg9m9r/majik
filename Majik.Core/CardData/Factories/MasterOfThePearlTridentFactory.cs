@@ -16,7 +16,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 2/2 Creature — Merfolk, mana cost {U}{U}, owner/controller wired.
 /// - <b>Static "Other Merfolk you control get +1/+1 and have Islandwalk"</b>
-///   wired via <see cref="LordStaticEffect"/>:
+///   wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Merfolk</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>grantedKeywords: ["Islandwalk"]</c>, <c>includeSelf: false</c>,
 ///   <c>allPlayers: false</c> (controller-scoped).
@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - Islandwalk combat-enforcement (CR 702.14b) — blocking restriction
 ///   gate is not yet wired in the combat validator.
-/// - LTB unregister — the registered <see cref="LordStaticEffect"/>
+/// - LTB unregister — the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Master of the Pearl Trident isn't on the battlefield so the bonus
@@ -64,7 +64,7 @@ public static class MasterOfThePearlTridentFactory
     /// <summary>
     /// Construct a fully-wired Master of the Pearl Trident. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Islandwalk to
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Islandwalk to
     /// other Merfolk the controller controls is registered against the
     /// layers service. Opponent's Merfolk are NOT affected (no allPlayers).
     /// </summary>
@@ -92,7 +92,7 @@ public static class MasterOfThePearlTridentFactory
             // "Other Merfolk you control get +1/+1 and have Islandwalk."
             // allPlayers: false → controller-scoped (only the controller's
             // own Merfolk benefit). includeSelf: false honours "Other".
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Merfolk,
                 power: 1,

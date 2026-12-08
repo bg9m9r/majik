@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -44,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   that EntersWithCountersBinder registers from the oracle text: it enters
 ///   with them, and no player gets priority while it has none.
 /// - <b>Static "+1/+1 for each charge counter on this Equipment"</b> — the
-///   dynamic-N <see cref="AttachedBoostEffect"/> overload (Layer 7c, CR 613
+///   dynamic-N <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> overload (Layer 7c, CR 613
 ///   Layer 7c). Both the power and toughness closures sample the SAME live
 ///   charge-counter count on the Sigil, so the bonus is symmetric +N/+N
 ///   (contrast Cranial Plating's +N/+0). Note this counts the counters on the
@@ -52,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   equip cost (which removes a counter) shrinks the boost. Reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically so re-equipping transfers
 ///   the boost without re-registration;
-///   <see cref="AttachedBoostEffect.IsActive"/> gates on being on the
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> gates on being on the
 ///   battlefield AND attached.
 /// - <b>"Equip—Remove a charge counter from this Equipment"</b> — the equip
 ///   cost here is NOT mana, so the shared <see cref="EquipActivatedAbility"/>
@@ -141,10 +142,10 @@ public static class SigilOfDistinctionFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
-                powerFn: () => CountChargeCounters(card),
-                toughnessFn: () => CountChargeCounters(card)));
+                power: ChargeCounters,
+                toughness: ChargeCounters));
         }
 
         // --------------------------------------------------------------
@@ -205,13 +206,9 @@ public static class SigilOfDistinctionFactory
         return card;
     }
 
-    /// <summary>
-    /// Live count of charge counters on the Sigil itself (CR 613 Layer 7c
-    /// source-of-truth). Defaults to 0 cleanly when the Sigil has no counters
-    /// or has left the battlefield (its Counters bag persists on the object
-    /// but the boost gates off-battlefield via
-    /// <see cref="AttachedBoostEffect.IsActive"/>).
-    /// </summary>
-    public static int CountChargeCounters(Permanent equipment)
-        => equipment.Counters.Count(CounterType.Charge);
+    /// <summary>The count the effect applies, as it stands for <paramref name="equipment"/>.</summary>
+    public static int CountChargeCounters(Permanent equipment) => ChargeCounters.In(equipment);
+
+    /// <summary>"For each charge counter on Sigil of Distinction".</summary>
+    private static Quantity ChargeCounters => Quantity.CountersOnSource(CounterType.Charge);
 }

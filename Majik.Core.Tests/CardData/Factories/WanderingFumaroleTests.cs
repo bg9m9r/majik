@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -22,11 +23,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    toughness until end of turn.\" It's still a land."
 ///
 /// Shares the Worldwake / BFZ / OGW "manland" shape modelled by
-/// <see cref="ManlandCycleAnimateEffect"/> + <see cref="ManlandCycleBecomesPTEffect"/>
+/// <see cref="ManlandCycleAnimateEffect"/> + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (see <see cref="ManlandCycleTests"/>), but unlike the rest of the cycle the
 /// animated body also gains a granted activated ability
 /// (<c>{0}: Switch P/T</c>) via <see cref="GrantAbilityEffect"/> +
-/// <see cref="SwitchPTEffect"/> (CR 613.7d).
+/// <see cref="Majik.Core.Effects.PtEffects.SwitchPt"/> (CR 613.7d).
 /// </summary>
 [Trait("Color", "C")]
 public class WanderingFumaroleTests
@@ -98,7 +99,7 @@ public class WanderingFumaroleTests
         animateEffect.Subtypes.Should().Contain(CardSubtype.Elemental);
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 1 && e.NewToughness == 4);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);

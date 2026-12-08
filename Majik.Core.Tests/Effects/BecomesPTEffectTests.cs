@@ -18,7 +18,7 @@ public class BecomesPTEffectTests
         var svc = _game.Services.Effects;
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 4, 4));
 
-        svc.Register(new BecomesPTEffect(bear, 0, 0));
+        svc.Register(PtEffects.BecomesPt(bear, 0, 0));
 
         bear.Power.Should().Be(0);
         bear.Toughness.Should().Be(0);
@@ -30,7 +30,7 @@ public class BecomesPTEffectTests
         var svc = _game.Services.Effects;
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 1, 1));
 
-        svc.Register(new BecomesPTEffect(bear, 4, 4));
+        svc.Register(PtEffects.BecomesPt(bear, 4, 4));
         // Same kind of pump emitted by Giant Growth, applied at 7c.
         svc.Register(new SimplePumpL7c(bear, 1, 1));
 
@@ -43,7 +43,7 @@ public class BecomesPTEffectTests
     {
         var svc = _game.Services.Effects;
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
-        svc.Register(new BecomesPTEffect(bear, 0, 0));
+        svc.Register(PtEffects.BecomesPt(bear, 0, 0));
         bear.Power.Should().Be(0);
 
         _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);

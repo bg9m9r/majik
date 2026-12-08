@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant card with printed mana cost {R}.
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   1..1 "target creature" <see cref="TargetRequest"/>. On resolve:
-///   register a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) on the
+///   register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on the
 ///   target creature's <see cref="Creature.ActiveEffects"/> (CR 514.2 —
 ///   "until end of turn"). CR 608.2b: if the target is no longer a
 ///   Creature on the battlefield at resolution, the effect no-ops.
@@ -50,7 +50,7 @@ public static class BruteForceFactory
     ///
     /// On resolve: validates the target is still a <see cref="Creature"/>
     /// on the Battlefield (CR 608.2b — illegal target → no-op). When
-    /// valid, registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3)
+    /// valid, registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3)
     /// on the target's <see cref="Creature.ActiveEffects"/> (CR 514.2 —
     /// expires in cleanup). When ActiveEffects is null (shape-only
     /// tests without a live <see cref="ContinuousEffectsService"/>), the
@@ -83,6 +83,6 @@ public static class BruteForceFactory
         if (target.ActiveEffects == null) return;
 
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpAmount, PumpAmount));
+            PtEffects.PumpUntilEndOfTurn(target, PumpAmount, PumpAmount));
     }
 }

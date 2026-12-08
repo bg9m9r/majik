@@ -68,7 +68,7 @@ public sealed class NegativePowerToughnessInAGameTests
         var t = LiveTable.Create(new Seat(Battlefield: new[] { "Wildwood Mentor", "Grizzly Bears" }), new Seat());
         var mentor = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Wildwood Mentor");
         var bears = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
-        mentor.ActiveEffects!.Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(mentor, -3, 0));
+        mentor.ActiveEffects!.Register(Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(mentor, -3, 0));
         t.Attack.Add(bears.InstanceId);
         t.PreferTargets.Add(bears.InstanceId);
 

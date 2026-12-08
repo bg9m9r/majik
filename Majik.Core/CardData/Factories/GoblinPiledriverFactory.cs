@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   attacking-creatures set via the supplied
 ///   <c>attackingCreaturesSource</c> closure, counts every other attacking
 ///   Goblin (excluding Piledriver itself), and registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> for +2X/+0 EOT on the
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> for +2X/+0 EOT on the
 ///   ContinuousEffectsService attached to Piledriver via
 ///   <see cref="Creature.ActiveEffects"/>. The +2X pump is observable
 ///   through <see cref="Creature.GetPower"/>.
@@ -137,7 +137,7 @@ public static class GoblinPiledriverFactory
 
                 if (otherAttackingGoblins == 0) return;
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, otherAttackingGoblins * 2, 0));
+                    PtEffects.PumpUntilEndOfTurn(card, otherAttackingGoblins * 2, 0));
             });
 
         var attackTrigger = new TriggeredAbility(

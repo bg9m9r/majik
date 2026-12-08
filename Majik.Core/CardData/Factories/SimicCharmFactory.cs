@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// (MinTargets=0 so unchosen modes don't gate the cast per CR 601.2c).
 ///
 /// Mode 0 — "Target creature gets +3/+3 until end of turn":
-///   Registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) on the
+///   Registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on the
 ///   target creature's <see cref="Creature.ActiveEffects"/> (CR 613.1g
 ///   Layer 7c, expiring at cleanup CR 514.2). Same shape as the pump
 ///   family (e.g. Vines of Vastwood's kicked +4/+4). Non-creature /
@@ -198,7 +198,7 @@ public static class SimicCharmFactory
 
             // CR 613.1g Layer 7c — +3/+3 with EOT expiry (CR 514.2).
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, PumpAmount, PumpAmount));
+                PtEffects.PumpUntilEndOfTurn(target, PumpAmount, PumpAmount));
         });
 
     // -----------------------------------------------------------------------

@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   and a single 1..1 "target Blinkmoth creature" request (same
 ///   target-creature activated-ability shape as
 ///   <see cref="ShadowspearFactory"/>). On resolution it registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1/+1) on the chosen creature
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1/+1) on the chosen creature
 ///   (CR 613.7c, expires CR 514.2) — the same +P/+T primitive
 ///   <see cref="BerserkFactory"/> uses. Without a continuous-effects service
 ///   on the target (or no chosen target) the resolution is a documented
@@ -123,7 +123,7 @@ public static class BlinkmothNexusFactory
                 if (effectsInPlay == null) return; // no service wired — shape-only path
                 effectsInPlay.Register(new BlinkmothAnimateLandEffect(land));
                 // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
-                effectsInPlay.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 1, 1, untilEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -153,7 +153,7 @@ public static class BlinkmothNexusFactory
                 if (target.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
                 if (!IsBlinkmothCreature(target)) return;
                 ResolvingGame.Effects(rc, target.ActiveEffects ?? effects)?
-                    .Register(new ManlandCyclePumpEffect(target, 1, 1));
+                    .Register(PtEffects.AnimatedPump(target, 1, 1));
             });
 
         pumpAbility = new ActivatedAbility(

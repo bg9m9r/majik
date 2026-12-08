@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 /// (Bloodthirsty Conqueror's Flying/Deathtouch).
 ///
 /// ### "Other Elf creatures you control get +1/+1." (CR 613.7c — Layer 7c P/T)
-/// Wired via <see cref="LordStaticEffect"/> with
+/// Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 /// <c>matchingSubtype: Elf, power: 1, toughness: 1, includeSelf: false,
 /// opponentsOnly: false, allPlayers: false</c> — controller-scoped (opponents'
 /// Elves are unaffected per CR 109.5) and <c>includeSelf: false</c> honours the
@@ -72,7 +72,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AtarkaWorldRenderFactory"/> and every other count-the-attackers
 ///   factory in this repo. When the closure is null the lifegain effect is a
 ///   no-op (the trigger still fires, but gains 0 life).
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/> stays
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays
 ///   on the <see cref="ContinuousEffectsService"/> across zone changes; its
 ///   <see cref="ContinuousEffect.IsActive"/> short-circuits when Dwynen isn't on
 ///   the battlefield so the anthem lifts correctly (same posture as
@@ -100,7 +100,7 @@ public static class DwynenGiltLeafDaenFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// "Other Elf creatures you control get +1/+1" <see cref="LordStaticEffect"/>
+    /// "Other Elf creatures you control get +1/+1" <see cref="Majik.Core.Effects.PtEffects.Lord"/>
     /// against. May be null — no live anthem.</param>
     /// <param name="triggers">TriggerManager to register the attack-trigger
     /// against. May be null — the trigger is attached for inspection but does not
@@ -134,7 +134,7 @@ public static class DwynenGiltLeafDaenFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Elf,
                 power: 1,

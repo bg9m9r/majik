@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   tap when declared as an attacker.
 /// - <b>Tribal anthem (CR 613.7c — Layer 7c for P/T; CR 613.1f — Layer 6
 ///   for the granted keyword, applied here in 7c via direct chars
-///   mutation, same posture as <see cref="LordStaticEffect"/>)</b>: "Each
+///   mutation, same posture as <see cref="Majik.Core.Effects.PtEffects.Lord"/>)</b>: "Each
 ///   other creature you control that's a Cat, Elemental, Nightmare,
 ///   Dinosaur, or Beast gets +1/+1 and has vigilance." Wired via
 ///   <see cref="KaheeraAnthemEffect"/> (private below).
@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///       controlled by Kaheera's controller are buffed.</item>
 ///     <item>"Each OTHER creature" — Kaheera itself is excluded (it would
 ///       otherwise match the Cat / Beast filter).</item>
-///     <item>The generic <see cref="LordStaticEffect"/> filters on a
+///     <item>The generic <see cref="Majik.Core.Effects.PtEffects.Lord"/> filters on a
 ///       SINGLE subtype; Kaheera matches ANY of five subtypes, so a
 ///       tailored multi-subtype variant is shipped here (same posture as
 ///       <see cref="SliverLegionFactory"/>, whose pump the generic lord
@@ -182,9 +182,9 @@ public static class KaheeraTheOrphanguardFactory
 /// Kaheera's "Each other creature you control that's a Cat, Elemental,
 /// Nightmare, Dinosaur, or Beast gets +1/+1 and has vigilance" static
 /// (CR 613.7c — Layer 7c for P/T; the granted keyword is applied in the
-/// same pass, same posture as <see cref="LordStaticEffect"/>).
+/// same pass, same posture as <see cref="Majik.Core.Effects.PtEffects.Lord"/>).
 ///
-/// The generic <see cref="LordStaticEffect"/> filters on a SINGLE subtype;
+/// The generic <see cref="Majik.Core.Effects.PtEffects.Lord"/> filters on a SINGLE subtype;
 /// Kaheera matches ANY of five subtypes, so a tailored variant is shipped
 /// here (same posture as <see cref="SliverLegionAnthemEffect"/>).
 ///

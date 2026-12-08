@@ -117,7 +117,7 @@ public static class InkmothNexusFactory
                 if (effectsInPlay == null) return; // no service wired — shape-only path
                 effectsInPlay.Register(new InkmothAnimateLandEffect(land));
                 // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
-                effectsInPlay.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 1, 1, untilEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(

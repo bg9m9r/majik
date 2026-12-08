@@ -68,7 +68,7 @@ internal static class CountersSpellFactory
                 {
                     // "becomes a Dinosaur in addition to its other types": layer 4.
                     if (becomes is { } type) c.ActiveEffects.Register(new AddSubtypeEffect(c, type) { UntilEndOfTurn = true });
-                    c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     GrantUntilEndOfTurn(c, keywords);
                 }
             }) };
@@ -117,7 +117,7 @@ internal static class CountersSpellFactory
                 {
                     if (c.ActiveEffects != null)
                     {
-                        c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                        c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     }
                 }
             }) })
@@ -136,7 +136,7 @@ internal static class CountersSpellFactory
         {
             foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
             {
-                effects.Register(new GlobalPumpEffect(c, p, t));
+                effects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
             }
         }) });
 
@@ -173,7 +173,7 @@ internal static class CountersSpellFactory
             {
                 if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
-                    c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     GrantUntilEndOfTurn(c, keywords);
                 }
             }) };
@@ -197,22 +197,6 @@ internal static class CountersSpellFactory
             "double strike" => "Double strike",
             _ => char.ToUpperInvariant(raw[0]) + raw[1..].ToLowerInvariant(),
         };
-
-    /// <summary>Layer 7c pump-this-creature effect, EOT.</summary>
-    private sealed class GlobalPumpEffect : ContinuousEffect
-    {
-        private readonly Permanent _target;
-        private readonly int _p, _t;
-        public GlobalPumpEffect(Permanent target, int p, int t)
-        { _target = target; _p = p; _t = t; Tracks(_target); }
-        public override Layer Layer => Layer.PT_Modify;
-        public override bool ExpiresAtEndOfTurn => true;
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
-    // #4352 — the target may be a land animated into a creature (CR 613.1d).
-    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
-        public override void Apply(CreatureCharacteristics chars)
-        { chars.Power += _p; chars.Toughness += _t; }
-    }
 
     // PumpUntilEndOfTurnEffect + GrantKeywordUntilEndOfTurnEffect moved to
     // Majik.Core.Effects/UntilEndOfTurnEffects.cs so the composer's

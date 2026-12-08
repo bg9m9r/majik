@@ -3,10 +3,12 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
+using Majik.Core.Layers;
 using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
@@ -317,7 +319,7 @@ public static class TokenFactory
     {
         if (role == PredefinedToken.CursedRole)
         {
-            yield return () => new AuraSetBasePTEffect(aura, 1, 1);
+            yield return () => PtEffects.AuraSetBasePt(aura, 1, 1);
             yield break;
         }
         if (role == PredefinedToken.YoungHeroRole)
@@ -327,11 +329,11 @@ public static class TokenFactory
         }
         if (role == PredefinedToken.VirtuousRole)
         {
-            yield return () => new AttachedBoostEffect(aura, () => EnchantmentsOfItsController(aura), () => EnchantmentsOfItsController(aura));
+            yield return () => PtEffects.AttachedBoost(aura, EnchantmentsYouControl, EnchantmentsYouControl);
             yield break;
         }
 
-        yield return () => new AttachedBoostEffect(aura, power: 1, toughness: 1);
+        yield return () => PtEffects.AttachedBoost(aura, power: 1, toughness: 1);
         if (role == PredefinedToken.MonsterRole)
             yield return () => Grants(aura, static bearer => new KeywordAbility("Trample", bearer, bearer.Controller ?? bearer.Owner!));
         else if (role == PredefinedToken.RoyalRole)
@@ -347,10 +349,9 @@ public static class TokenFactory
     private static GrantAbilityEffect Grants(Permanent aura, Func<Permanent, IAbility> ability) =>
         new(source: aura, targetSelector: () => aura.AttachedTo, abilityFactory: ability);
 
-    /// <summary>"for each enchantment you control": the Role's controller's.</summary>
-    private static int EnchantmentsOfItsController(Permanent aura) =>
-        aura.Controller?.Zones.Battlefield.GetCards().OfType<Permanent>()
-            .Count(p => CurrentTypes.HasType(p, CardType.Enchantment)) ?? 0;
+    /// <summary>"For each enchantment you control": the Role's controller's.</summary>
+    private static Quantity EnchantmentsYouControl =>
+        Quantity.Count(Selector.Permanents((ObjectFilter.Is(CardType.Enchantment)) & ObjectFilter.YouControl));
 
     /// <summary>"ward {1}" (CR 702.21a).</summary>
     private static IAbility RoyalWard(Permanent bearer) =>

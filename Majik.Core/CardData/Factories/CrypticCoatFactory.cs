@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   then <see cref="Permanent.AttachTo"/> the Coat to the resulting
 ///   face-down creature (CR 301.5). Empty library → the cloak is a clean
 ///   no-op and nothing to attach to (CR 702.168).
-/// - <b>Static "equipped creature gets +1/+0"</b> — <see cref="AttachedBoostEffect"/>
+/// - <b>Static "equipped creature gets +1/+0"</b> — <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///   at Layer 7c, reading <see cref="Permanent.AttachedTo"/> dynamically
 ///   (re-equipping transfers the boost). Same as <see cref="LavaspurBootsFactory"/>.
 /// - <b>Static "equipped creature can't be blocked"</b> (CR 509.1b) — a
@@ -126,7 +126,7 @@ public static class CrypticCoatFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: BoostPower, toughness: BoostToughness));
+                PtEffects.AttachedBoost(card, power: BoostPower, toughness: BoostToughness));
 
             // CR 509.1b — "can't be blocked". Predicate-mode restriction
             // matching the live equipped creature; gated on the Coat being

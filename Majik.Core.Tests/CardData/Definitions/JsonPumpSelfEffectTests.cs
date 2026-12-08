@@ -16,7 +16,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// (<see cref="PumpSelfEffectDef"/>, CR 611 / CR 514.2) — "this creature gets
 /// +X/+X until end of turn". The Subject=self mirror of the targeted
 /// <see cref="PumpTargetEffectDef"/>: it registers the SAME
-/// <see cref="PumpUntilEndOfTurnEffect"/> Layer-7c modifier, but on the SOURCE
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> Layer-7c modifier, but on the SOURCE
 /// card's own <see cref="ContinuousEffectsService"/> with no target slot — the
 /// posture the fluent <c>PumpUntilEndOfTurn</c> family already uses. Canonical
 /// case: Atog — "Sacrifice an artifact: This creature gets +2/+2 until end of

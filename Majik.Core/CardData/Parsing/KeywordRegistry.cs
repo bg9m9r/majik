@@ -252,7 +252,7 @@ public static class KeywordRegistry
                         new Abilities.Effect("prowess +1/+1 EOT", () =>
                         {
                             creature.ActiveEffects?.Register(
-                                new Effects.ProwessPumpEffect(creature));
+                                Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(creature, 1, 1));
                         }),
                     });
             }));

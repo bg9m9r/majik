@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -21,7 +22,7 @@ namespace Majik.Core.Tests.CardData;
 /// The plain card surface (name, Legendary supertype, Land type, {T}: Add {G})
 /// is materialised from the embedded JSON definition; the targeted pump is
 /// layered on in the factory (Blinkmoth Nexus target-creature pattern + the
-/// shared <see cref="PumpUntilEndOfTurnEffect"/> primitive).
+/// shared <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive).
 /// </summary>
 public class PendelhavenTests
 {
@@ -125,7 +126,7 @@ public class PendelhavenTests
 
         // A +1/+2 EOT pump is registered against the target's effects.
         var registered = GetRegisteredEffects(effects)
-            .OfType<PumpUntilEndOfTurnEffect>()
+            .PumpsUntilEndOfTurn()
             .SingleOrDefault();
         registered.Should().NotBeNull("the pump registers a +1/+2 EOT effect on the target");
 

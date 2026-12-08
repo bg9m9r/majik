@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Battle cry (CR 702.92 / 702.92a)</b> — a <see cref="KeywordAbility"/>
 ///   "Battle cry" marker (the printed keyword line) plus an
 ///   <see cref="Triggers.OnAttackSelf"/> <see cref="TriggeredAbility"/> that,
-///   on resolution, registers a <see cref="PumpUntilEndOfTurnEffect"/> of
+///   on resolution, registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of
 ///   +1/+0 (CR 514.2 cleanup expiry) on every OTHER attacking creature. The
 ///   "each other attacking creature" set is read from the supplied
 ///   <paramref name="attackingCreaturesSource"/> closure (same source-closure
@@ -165,7 +165,7 @@ public static class SanguineEvangelistFactory
                     // HonoredCropCaptainFactory's pump).
                     if (atk.ActiveEffects == null) continue;
                     atk.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(atk, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(atk, PumpPower, PumpToughness));
                 }
             });
 

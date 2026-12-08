@@ -17,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///    and white Elemental creature with reach. It's still a land."
 ///
 /// See <see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/> for the shared v1 layer-system
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
 [CardName("Stirring Wildwood")]
@@ -55,7 +55,7 @@ public static class StirringWildwoodFactory
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Reach" }));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 4));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 4));
             });
 
         land.AddAbility(new ActivatedAbility(

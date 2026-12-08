@@ -74,7 +74,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (<c>expiresAtEndOfTurn: false</c> — the copy lasts while Mimeoplasm stays
 ///   on the battlefield) seeding the full copiable characteristics (name,
 ///   types, subtypes, supertypes, colour, P/T, keyword markers) of the chosen
-///   exiled creature card, then layers a <see cref="BecomesPTEffect"/>(0, 0)
+///   exiled creature card, then layers a <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>(0, 0)
 ///   (Layer 7b set-base, CR 613.7b) so the copy is 0/0 regardless of the copied
 ///   creature's printed P/T. The +1/+1 counters already on Mimeoplasm then add
 ///   on top at Layer 7d (CR 613.7d), giving the correct final P/T
@@ -125,7 +125,7 @@ public static class MimeoplasmReveredOneFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the copy ability's
-    /// <see cref="CopyCharacteristicsEffect"/> + <see cref="BecomesPTEffect"/>
+    /// <see cref="CopyCharacteristicsEffect"/> + <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>
     /// register on. May be null — the copy ability still resolves but records
     /// no effect.</param>
     /// <param name="triggers">When supplied, the ETB trigger registers so
@@ -212,7 +212,7 @@ public static class MimeoplasmReveredOneFactory
                 // copied P/T to 0/0. The +1/+1 counters already on Mimeoplasm
                 // then add on top at Layer 7d, so the final P/T is
                 // 0/0 + 3·count counters.
-                effectsInPlay.Register(new BecomesPTEffect(card, 0, 0));
+                effectsInPlay.Register(PtEffects.BecomesPt(card, 0, 0));
             });
 
         copyAbility = new ActivatedAbility(

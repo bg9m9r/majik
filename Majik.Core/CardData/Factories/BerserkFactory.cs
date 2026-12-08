@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2. Registers a Layer 6 Trample grant via
 ///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>.
 ///   3. Registers a Layer 7c "+X/+0" pump via
-///      <see cref="PumpUntilEndOfTurnEffect"/>.
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>.
 ///   4. (Optional) Subscribes a one-shot
 ///      <see cref="CreatureAttacksEvent"/> listener that flips an
 ///      <c>attacked</c> flag closed over by step 5. Without an event bus
@@ -177,7 +177,7 @@ public static class BerserkFactory
         if (x > 0)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, x, 0));
+                PtEffects.PumpUntilEndOfTurn(target, x, 0));
         }
 
         // "Destroy that creature if it attacked this turn" — handled

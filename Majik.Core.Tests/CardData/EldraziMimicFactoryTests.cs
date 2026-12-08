@@ -20,7 +20,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (Creature — Eldrazi, {2}, 2/1, owner / controller).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Trigger predicate: colourless creature, mv >= 4, controller match, not self.
-/// - Trigger resolution registers a <see cref="BecomesPTUntilEndOfTurnEffect"/>
+/// - Trigger resolution registers a <see cref="Majik.Core.Effects.PtEffects.BecomesPtUntilEndOfTurn"/>
 ///   with the source creature's current P/T at resolve time.
 /// - Negative cases: coloured creature, mv-3 creature, opponent-controlled
 ///   creature, Mimic itself entering all reject the trigger.

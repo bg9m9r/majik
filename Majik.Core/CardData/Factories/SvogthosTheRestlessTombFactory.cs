@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{3}{B}{G}: animate until EOT</b> — a black and green Plant Zombie whose
 ///   P/T is the ability above. Registers a <see cref="ManlandCycleAnimateEffect"/>
 ///   (Layer 4 — Creature + Plant + Zombie subtypes; Land stays), a
-///   <see cref="ManlandGraveyardCreaturesPTEffect"/> (Layer 7b — */* from
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedPtFromGraveyardCreatures"/> (Layer 7b — */* from
 ///   graveyard creature count), and a <see cref="SetColorsEffect"/> (Layer 5 — black and
 ///   green), all flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   (CR 514.2).
@@ -85,7 +85,7 @@ public static class SvogthosTheRestlessTombFactory
                     expiresAtEndOfTurn: true));
 
                 // CR 613.4b Layer 7b — P/T = creature cards in graveyard.
-                effectsInPlay.Register(new ManlandGraveyardCreaturesPTEffect(land));
+                effectsInPlay.Register(PtEffects.AnimatedPtFromGraveyardCreatures(land));
 
                 // CR 613.1e Layer 5 — black and green body.
                 effectsInPlay.Register(new SetColorsEffect(

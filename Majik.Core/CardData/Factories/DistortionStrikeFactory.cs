@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 /// - The <b>+1/+0 pump</b> mirrors <see cref="DefiantStrikeFactory"/> /
 ///   <see cref="MonstrousGrowthFactory"/> — a single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> that registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) on the target's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 613.1g layer 7c; CR 514.2 —
 ///   expires in cleanup).
 /// - The <b>can't-be-blocked-this-turn rider</b> mirrors
@@ -143,7 +143,7 @@ public static class DistortionStrikeFactory
 
         // CR 613.1g layer 7c — +1/+0; CR 514.2 — until end of turn.
         creature.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
 
         // CR 509.1c / CR 702.x — single-target "can't be blocked" restriction.
         // expiresAtEndOfTurn defaults to true → "this turn" (CR 514.2).

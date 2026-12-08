@@ -17,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///    and blue Elemental creature with hexproof. It's still a land."
 ///
 /// See <see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/> for the shared v1 layer-system
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle. Hexproof
 /// is granted as a keyword string ("Hexproof"); the engine's
 /// <see cref="Majik.Core.Targeting.TargetLegality"/> v1 reads bare
@@ -59,7 +59,7 @@ public static class LumberingFallsFactory
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Hexproof" }));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 3));
             });
 
         land.AddAbility(new ActivatedAbility(

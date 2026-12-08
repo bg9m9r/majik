@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   for (a) the target being a live <see cref="Creature"/> on the battlefield
 ///   (CR 608.2b), and (b) the target NOT being Oliphaunt itself ("another").
 ///   On a legal target:
-///   - Registers <see cref="PumpUntilEndOfTurnEffect"/>(+2, 0) on the
+///   - Registers <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0) on the
 ///     target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c).
 ///   - Registers <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample") on
 ///     the same service (CR 613.1c Layer 6 / CR 514.2).
@@ -174,7 +174,7 @@ public static class OliphantFactory
 
                 // CR 613.1g Layer 7c — +2/+0 until end of turn.
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, AttackPumpPower, AttackPumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(target, AttackPumpPower, AttackPumpToughness));
 
                 // CR 613.1c Layer 6 / CR 702.19 — grant Trample until end of turn.
                 target.ActiveEffects.Register(

@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CogworkWrestlerFactory"/>); the keyword lets the Aura be cast at
 ///   instant speed by the timing rules.
 /// - <b>Static "+2/+2 and has trample"</b> — a single
-///   <see cref="AttachedBoostEffect"/> carrying both the Layer 7c +2/+2 pump
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying both the Layer 7c +2/+2 pump
 ///   and the Layer 6 Trample grant (CR 613). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically and gates on the Aura being
 ///   on the battlefield AND attached (its <c>IsActive</c> check). The granted
@@ -100,7 +100,7 @@ public static class FranticStrengthFactory
         {
             // CR 613 — single AttachedBoostEffect carries both the Layer 7c
             // +2/+2 pump and the Layer 6 Trample grant.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,

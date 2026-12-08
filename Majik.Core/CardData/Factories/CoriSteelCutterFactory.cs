@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "+1/+1 and has trample and haste"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR 613
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR 613
 ///   Layer 7c) AND a parallel Layer 6 keyword-grant copy (CR 613.1c — ability
 ///   addition layer) carrying the two granted keyword strings. The boost
 ///   reads the source's <see cref="Permanent.AttachedTo"/> dynamically so
@@ -101,7 +101,7 @@ public static class CoriSteelCutterFactory
     /// Constructs Cori-Steel Cutter with optional runtime services. When
     /// <paramref name="continuousEffects"/> is supplied the +1/+1 boost
     /// (Layer 7c) and the granted "trample" + "haste" keywords (Layer 6)
-    /// are registered as two parallel <see cref="AttachedBoostEffect"/>s;
+    /// are registered as two parallel <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>s;
     /// each gates on the Equipment being on the battlefield AND attached
     /// to a battlefield permanent. When <paramref name="eventBus"/> is
     /// supplied a <see cref="TurnStartedEvent"/> handler resets the per-
@@ -141,13 +141,13 @@ public static class CoriSteelCutterFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 1));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 1));
 
             // CR 613.1c — Layer 6 ability addition. Granted keywords ride
             // on a P/T-neutral effect so the layers compute reads the
             // keyword names off the equipped creature's working set.
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     card,
                     power: 0,
                     toughness: 0,

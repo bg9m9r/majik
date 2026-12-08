@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -24,7 +25,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - JSON-backed {T}: Add {C} mana ability.
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Pump ability cost shape ({X}{R}{G} + {T}) + single 1..1 target request.
-/// - Resolution registers a +X/+0 <see cref="PumpUntilEndOfTurnEffect"/> and a
+/// - Resolution registers a +X/+0 <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> and a
 ///   Trample <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the chosen
 ///   creature, X sampled from the wired provider, both expiring at end of turn.
 /// - Shape-only / illegal-target paths are no-ops.
@@ -121,7 +122,7 @@ public class KessigWolfRunFactoryTests
         pump.Resolve();
 
         // +X/+0 (power-only) and a Trample grant, both registered on the target.
-        GetRegisteredEffects(effects).OfType<PumpUntilEndOfTurnEffect>()
+        GetRegisteredEffects(effects).PumpsUntilEndOfTurn()
             .Should().ContainSingle("a +X/+0 EOT pump is registered on the target");
         GetRegisteredEffects(effects).OfType<GrantKeywordUntilEndOfTurnEffect>()
             .Should().ContainSingle("a Trample keyword grant is registered on the target");
@@ -178,7 +179,7 @@ public class KessigWolfRunFactoryTests
         var resolve = () => pump.Resolve();
         resolve.Should().NotThrow();
 
-        GetRegisteredEffects(effects).OfType<PumpUntilEndOfTurnEffect>()
+        GetRegisteredEffects(effects).PumpsUntilEndOfTurn()
             .Should().BeEmpty();
     }
 

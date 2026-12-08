@@ -25,8 +25,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AuraSpellDefinitionBuilder"/> — same as
 ///   <see cref="SentinelsEyesFactory"/> / <see cref="CripplingBlightFactory"/>.
 /// - <b>Colour-conditional static +1/+1 (+ lifelink) boost</b> via
-///   <see cref="AttachedColorConditionalBoostEffect"/> — the colour-gated
-///   sibling of <see cref="AttachedBoostEffect"/>. The gate reads the
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedColorBoost"/> — the colour-gated
+///   sibling of <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>. The gate reads the
 ///   enchanted creature's effective colour (CR 105.3 / 613.1e) so a creature
 ///   that is BOTH white and blue gets +2/+2 (both clauses apply
 ///   independently, CR 613) plus lifelink and can't-be-blocked.
@@ -93,12 +93,12 @@ public static class SteelOfTheGodheadFactory
             // while the enchanted creature is white. The keyword grant is a
             // SEPARATE Layer-6 effect so it surfaces through EffectiveKeywords
             // (which stops at Layer 6); the P/T bump rides Layer 7c.
-            continuousEffects.Register(new AttachedColorConditionalBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedColorBoost(
                 source: card,
                 requiredColor: ManaColor.White,
                 power: PowerBoost,
                 toughness: ToughnessBoost));
-            continuousEffects.Register(new AttachedColorConditionalBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedColorBoost(
                 source: card,
                 requiredColor: ManaColor.White,
                 grantedKeywords: WhiteGrantedKeywords,
@@ -106,7 +106,7 @@ public static class SteelOfTheGodheadFactory
 
             // CR 613 — blue clause: +1/+1 while the enchanted creature is blue.
             // (Both clauses apply independently — a W+U creature gets +2/+2.)
-            continuousEffects.Register(new AttachedColorConditionalBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedColorBoost(
                 source: card,
                 requiredColor: ManaColor.Blue,
                 power: PowerBoost,

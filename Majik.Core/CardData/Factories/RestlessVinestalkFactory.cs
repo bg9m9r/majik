@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <see cref="CardType.Creature"/>, the <see cref="CardSubtype.Plant"/>
 ///       subtype, and the "Trample" keyword. The printed Land type is left
 ///       intact ("It's still a land", CR 613.1c).
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 5/5 (CR 613.7b).
 ///   Both effects carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   = true so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 508.1f). A 0..1 <see cref="TargetRequest"/> models "up to one OTHER
 ///   target creature" (CR 601.2c — optional, the target spec excludes
 ///   the land itself). On resolution, when a target is chosen, a
-///   <see cref="BecomesPTUntilEndOfTurnEffect"/> (Layer 7b, ExpiresAtEndOfTurn)
+///   <see cref="Majik.Core.Effects.PtEffects.BecomesPtUntilEndOfTurn"/> (Layer 7b, ExpiresAtEndOfTurn)
 ///   is registered against the chosen creature setting its base P/T to 3/3
 ///   until end of turn (CR 613.7b). Zero targets → no-op.
 ///
@@ -167,7 +167,7 @@ public static class RestlessVinestalkFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 5/5.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -211,7 +211,7 @@ public static class RestlessVinestalkFactory
                 // the Creature row (unlike ManlandCycleBecomesPTEffect, which
                 // pairs with a Layer-4 type-add on the manland itself and
                 // no-ops on the PermanentCharacteristics path).
-                effectsInPlay.Register(new BecomesPTUntilEndOfTurnEffect(
+                effectsInPlay.Register(PtEffects.BecomesPtUntilEndOfTurn(
                     target, TargetBasePower, TargetBaseToughness));
             });
 

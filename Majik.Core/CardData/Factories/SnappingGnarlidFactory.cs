@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   affects the Gnarlid itself, so there is nothing to target (CR 603.6a —
 ///   the effect names "this creature").
 /// - <b>Resolve — +1/+1 until end of turn</b>: registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1) on the Gnarlid's own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1) on the Gnarlid's own
 ///   <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g; expiry
 ///   CR 514.2 — the cleanup step). When <see cref="Creature.ActiveEffects"/>
 ///   is null (shape-only tests with no live
@@ -105,7 +105,7 @@ public static class SnappingGnarlidFactory
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Akoum Hellhound.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
             });
 
         var landfallTrigger = new TriggeredAbility(

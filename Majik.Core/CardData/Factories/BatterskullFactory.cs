@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the boost, it would immediately die to the SBA loop (CR 704.5f);
 ///   the Layer-7c boost below is what keeps it alive once attached.
 /// - <b>Static "equipped creature gets +4/+4"</b>: registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c).
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c).
 ///   Mirrors <see cref="SwordOfFireAndIceFactory"/> /
 ///   <see cref="HammerOfNazahnFactory"/>. The boost reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
@@ -92,7 +92,7 @@ public static class BatterskullFactory
         // "Equipped creature gets +4/+4 and has vigilance and lifelink."
         // (CR 611.3a, 613.1f, 613.4c). The effects read card.AttachedTo when
         // they apply, so re-equipping moves them.
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new AttachedBoostEffect(card, power: 4, toughness: 4));
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.AttachedBoost(card, power: 4, toughness: 4));
         foreach (var keyword in new[] { "Vigilance", "Lifelink" })
         {
             ctx.ContinuousEffectWhileOnBattlefield(card, () => new GrantAbilityEffect(

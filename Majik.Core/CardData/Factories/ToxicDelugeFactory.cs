@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// with less than X life can't cast it with that X). X is not paid as mana
 /// (<see cref="Majik.Core.Game.SpellDefinition.XInManaCost"/> is false). On
 /// resolution <see cref="BuildResolveEffect"/> registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(c, -X, -X) on every creature on
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -X, -X) on every creature on
 /// the battlefield (layer 7c, CR 613.4; it ends in the cleanup step,
 /// CR 514.2). A creature left with 0 toughness dies to the state-based
 /// action (CR 704.5f), indestructible or not. The other cards of the class
@@ -86,7 +86,7 @@ public static class ToxicDelugeFactory
     ///     capped to the caster's remaining life total — at zero life
     ///     the loop short-circuits, matching the engine's
     ///     <see cref="Player.LifeTotal"/> floor.</item>
-    ///   <item>Register a <see cref="PumpUntilEndOfTurnEffect"/>(c,
+    ///   <item>Register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c,
     ///     -X, -X) per creature on every supplied player's battlefield
     ///     (CR 109.5 — symmetric sweep). EOT cleanup is handled by the
     ///     shared layer-system expiry (CR 514.2).</item>
@@ -127,7 +127,7 @@ public static class ToxicDelugeFactory
                             if (c.ActiveEffects != null)
                             {
                                 c.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(c, -x, -x));
+                                    PtEffects.PumpUntilEndOfTurn(c, -x, -x));
                             }
                         }
                     }

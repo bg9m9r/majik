@@ -12,7 +12,7 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// <summary>
 /// Boros Charm / Glorious Charge family — "Untap up to two target creatures.
 /// They each get +P/+T until end of turn." Two creature target slots (0..2)
-/// and applies <see cref="PumpUntilEndOfTurnEffect"/> per chosen target on
+/// and applies <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> per chosen target on
 /// top of an untap.
 ///
 /// Cards: Battlewise Valor, Sun-Blessed Healer, etc. (any
@@ -76,7 +76,7 @@ public sealed class UntapUpToTwoAndPumpTemplate : ISpellTemplate
                         Majik.Core.Primitives.Fx.Untap(c);
                         if ((p != 0 || t != 0) && c.ActiveEffects is not null)
                         {
-                            c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                            c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                         }
                     }
                 }) };

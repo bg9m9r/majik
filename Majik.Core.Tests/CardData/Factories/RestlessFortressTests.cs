@@ -31,7 +31,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Two mana abilities ({T}: Add {W} / {T}: Add {B}) + animate ability +
 ///   a printed attack-trigger shape.
 /// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> +
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature type + Nightmare subtype on Layer 4.
 ///     * Records 1/4 base P/T on Layer 7b.
 ///     * Both expire at end of turn.

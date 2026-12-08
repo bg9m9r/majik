@@ -53,7 +53,7 @@ public sealed record CounterType(string Name)
     /// the creature's active level band (CR 107.8 — the {LEVEL N1-N2} /
     /// {LEVEL N3+} static abilities each set the creature's base P/T and
     /// abilities while its count is inside that band's range). Modeled by
-    /// <see cref="Majik.Core.Effects.LevelBandEffect"/> (the P/T half) plus
+    /// <see cref="Majik.Core.Effects.PtEffects.LevelBands"/> (the P/T half) plus
     /// per-band ability grants wired by the leveler's factory.
     /// </summary>
     public static readonly CounterType Level = new("Level");
@@ -207,7 +207,7 @@ public sealed record CounterType(string Name)
     /// built-in P/T or ability semantics; the chosen-type anthem that scales off
     /// the count is wired by
     /// <see cref="Majik.Core.CardData.Factories.BannerOfKinshipFactory"/> via a
-    /// dynamic-count <see cref="Majik.Core.Effects.LordStaticEffect"/>.
+    /// dynamic-count <see cref="Majik.Core.Effects.PtEffects.Lord"/>.
     /// </summary>
     public static readonly CounterType Fellowship = new("Fellowship");
 }

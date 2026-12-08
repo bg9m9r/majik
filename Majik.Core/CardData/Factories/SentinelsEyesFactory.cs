@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Static +N/+N + keyword-grant Aura body</b> — same shape as
 ///   <see cref="CripplingBlightFactory"/> (generic "Enchant creature"
 ///   targeting) and <see cref="DaybreakCoronetFactory"/> (the
-///   <see cref="AttachedBoostEffect"/> grantedKeywords path).
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> grantedKeywords path).
 /// - <b>Escape (CR 702.138)</b> — same <see cref="EscapeAlternativeCost"/>
 ///   wiring as <see cref="ClingToDustFactory"/>.
 ///
@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Enchant creature" → any creature on the battlefield is a legal target
 ///   (CR 702.5b). BotIntent.Buff signals the buff intent.
 /// - <b>Static "+1/+1 and has vigilance"</b> via a single
-///   <see cref="AttachedBoostEffect"/> carrying both the Layer 7c P/T bump
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying both the Layer 7c P/T bump
 ///   (CR 613.3c) and the Layer 6 Vigilance keyword grant (CR 702.21). The
 ///   effect reads <see cref="Permanent.AttachedTo"/> dynamically so the boost
 ///   transfers cleanly if the aura is ever re-attached. Registered against
@@ -116,7 +116,7 @@ public static class SentinelsEyesFactory
         {
             // CR 613 — single AttachedBoostEffect carries both the Layer 7c
             // +1/+1 P/T bump and the Layer 6 Vigilance keyword grant.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,

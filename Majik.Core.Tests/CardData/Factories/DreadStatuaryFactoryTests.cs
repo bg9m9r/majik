@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -24,7 +25,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="MishrasFactoryFactory"/>: a {T}: Add {C} mana ability (from
 /// the embedded JSON definition) and a {4}: animate-until-EOT activated
 /// ability registering <see cref="ManlandCycleAnimateEffect"/> (Layer 4 —
-/// Creature + Artifact + Golem) + <see cref="ManlandCycleBecomesPTEffect"/>
+/// Creature + Artifact + Golem) + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — 4/2). Distinct from Mishra's Factory: animates to a 4/2
 /// Golem (not a 2/2 Assembly-Worker), costs {4} (not {1}), and has no
 /// printed pump ability.
@@ -137,7 +138,7 @@ public class DreadStatuaryFactoryTests
             "Dread Statuary's animated body has no keyword abilities");
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 4 && e.NewToughness == 2);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);

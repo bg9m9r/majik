@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Mirrors <see cref="GhituEncampmentFactoryTests"/>: printed body from the
 /// embedded JSON definition, with the level-up activated abilities layered on
 /// in the factory. Each level registers a Layer-4 <see cref="AddSubtypeEffect"/>
-/// + a Layer-7b <see cref="BecomesPTEffect"/> (and Flying + First strike
+/// + a Layer-7b <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> (and Flying + First strike
 /// keyword markers at the top level), gated by the source's computed subtypes.
 /// </summary>
 [Trait("Color", "RW")]

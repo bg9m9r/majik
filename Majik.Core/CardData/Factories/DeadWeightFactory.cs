@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///   target (CR 702.5b). BotIntent.Removal signals the debuff intent.
 /// - Static "enchanted creature gets -2/-2" while Dead Weight is on the
 ///   battlefield and attached, via a single
-///   <see cref="AttachedBoostEffect"/>(-2, -2) registered at Layer 7c
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>(-2, -2) registered at Layer 7c
 ///   (CR 613.3c). The effect's <c>IsActive</c> check gates on both the
 ///   aura being on the battlefield AND having a non-null
 ///   <see cref="Permanent.AttachedTo"/>, so the debuff evaporates the
@@ -69,7 +69,7 @@ public static class DeadWeightFactory
             // AttachedBoostEffect(-2, -2) reduces the enchanted creature's
             // power and toughness by 2 each while Dead Weight is on the
             // battlefield and attached (IsActive check inside the effect).
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerModifier,
                 toughness: ToughnessModifier));

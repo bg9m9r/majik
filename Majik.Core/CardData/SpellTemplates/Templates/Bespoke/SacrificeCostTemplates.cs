@@ -304,7 +304,7 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
                             if (c.ActiveEffects is not null)
                             {
                                 c.ActiveEffects.Register(
-                                    new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, -x, -x));
+                                    Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(c, -x, -x));
                             }
                         }
                     }
@@ -501,7 +501,7 @@ public sealed class HatredTemplate : ISpellTemplate
                         if (x == 0) return;
                         if (c.ActiveEffects is null) return;
                         c.ActiveEffects.Register(
-                            new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, x, 0));
+                            Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(c, x, 0));
                     })
                 };
             });

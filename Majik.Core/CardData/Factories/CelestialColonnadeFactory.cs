@@ -18,7 +18,7 @@ namespace Majik.Core.CardData.Factories;
 ///    still a land."
 ///
 /// See <see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/> for the shared v1 layer-system
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
 [CardName("Celestial Colonnade")]
@@ -67,7 +67,7 @@ public static class CelestialColonnadeFactory
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Flying", "Vigilance" }));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 4, 4));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 4, 4));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   The tap is unconditional — Skateboard's ETB text has no "may" rider.
 ///
 /// - <b>Static "+1/+0" (Layer 7c, CR 613 Layer 7c)</b> — registered via
-///   <see cref="AttachedBoostEffect"/> mirroring
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> mirroring
 ///   <see cref="ColossusHammerFactory"/> / <see cref="HammerOfNazahnFactory"/>.
 ///   The effect reads <see cref="Permanent.AttachedTo"/> dynamically, so
 ///   re-equipping transfers the boost without re-registration.
@@ -117,7 +117,7 @@ public static class SkateboardFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 0));
         }
 
         // --------------------------------------------------------------

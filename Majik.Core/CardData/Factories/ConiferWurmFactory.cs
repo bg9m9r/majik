@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   clause reads "OTHER snow permanents"). The count reuses
 ///   <see cref="SkredFactory.CountSnowPermanents"/> — same snow-supertype scan
 ///   Skred uses for its N-damage read.
-///   The pump is applied as a <see cref="PumpUntilEndOfTurnEffect"/>(X, X)
+///   The pump is applied as a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(X, X)
 ///   registered on the bound <see cref="ContinuousEffectsService"/>
 ///   (CR 613.1c Layer 7c, end-of-turn cleanup per CR 514.2).
 ///
@@ -127,7 +127,7 @@ public static class ConiferWurmFactory
                 if (x <= 0) return; // X = 0 → +0/+0 = clean no-op
 
                 // CR 613.1c Layer 7c — +X/+X until end of turn.
-                card.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(card, x, x));
+                card.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(card, x, x));
             });
 
         card.AddAbility(new ActivatedAbility(

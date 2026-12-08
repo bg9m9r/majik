@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 608.2b), and registers two end-of-turn-scoped continuous
 ///   effects against the target's <see cref="Creature.ActiveEffects"/>:
 ///   a <see cref="GrantKeywordUntilEndOfTurnEffect"/> for Flying
-///   (CR 613.1c Layer 6) and a <see cref="PumpUntilEndOfTurnEffect"/>
+///   (CR 613.1c Layer 6) and a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///   for +1/+1 (Layer 7c). Same EOT-scoped shape used by
 ///   <see cref="TemurBattleRageFactory"/>'s double-strike +
 ///   trample grants and <see cref="EarthshakerKhenraFactory"/>'s
@@ -214,7 +214,7 @@ public static class GuideOfSoulsFactory
 
                 // CR 613.7c Layer 7c — +P/+T modification (+1/+1).
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, 1, 1));
+                    PtEffects.PumpUntilEndOfTurn(target, 1, 1));
                 return ValueTask.CompletedTask;
             });
 

@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManaCostCost"/> of {1}. Resolution registers a
 ///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
 ///   Artifact types, <see cref="CardSubtype.AssemblyWorker"/> subtype,
-///   no keyword grants) and a <see cref="ManlandCycleBecomesPTEffect"/>
+///   no keyword grants) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 ///   (Layer 7b — base 2/2). Both flagged
 ///   <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so cleanup
 ///   (CR 514.2) lifts the animation.
@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TargetRequest"/>. The resolution effect validates the
 ///   chosen creature is on the battlefield (CR 608.2b) and carries the
 ///   Assembly-Worker subtype (the printed type predicate) and registers
-///   a <see cref="PumpUntilEndOfTurnEffect"/> against its
+///   a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> against its
 ///   <see cref="Creature.ActiveEffects"/>. The +1/+1 buff is a Layer 7c
 ///   pump (CR 613.7c) with EOT expiry.
 ///
@@ -111,7 +111,7 @@ public static class MishrasFactoryFactory
                     subtypes: new[] { CardSubtype.AssemblyWorker },
                     extraTypes: new[] { CardType.Artifact }));
 
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -156,7 +156,7 @@ public static class MishrasFactoryFactory
                 if (target.ActiveEffects == null) return; // shape-only no-op
 
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
             });
 
         pumpAbility = new ActivatedAbility(

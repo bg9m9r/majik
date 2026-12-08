@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   via <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
 ///   <see cref="CardDefinitionFactory.Build"/>, matching the JSON-driven aura
 ///   posture of <see cref="EtherealArmorFactory"/>.
-/// - <b>Static "+1/+1"</b> — a single <see cref="AttachedBoostEffect"/> at
+/// - <b>Static "+1/+1"</b> — a single <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at
 ///   Layer 7c (CR 613). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically so re-attaching transfers
 ///   the boost without re-registration, and gates on the Mantle being on the
@@ -123,7 +123,7 @@ public static class SpiritMantleFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost));

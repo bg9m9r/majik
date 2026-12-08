@@ -62,7 +62,7 @@ public sealed class SameNamePumpTemplate : ISpellTemplate
                 {
                     if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects is not null)
                     {
-                        c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                        c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     }
                 }) };
             });

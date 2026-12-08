@@ -83,7 +83,7 @@ public sealed class PumpThenReturnTemplate : ISpellTemplate
                     if (target is not Permanent c || !c.IsEffectivelyCreature()) return;
                     if ((p != 0 || t != 0) && c.ActiveEffects is not null)
                     {
-                        c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                        c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     }
                     var controller = c.Controller ?? ctx.Caster;
                     var doomed = About.Watching(c);

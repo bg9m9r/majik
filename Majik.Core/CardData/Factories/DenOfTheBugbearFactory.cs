@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <see cref="CardSubtype.Goblin"/> subtype. The printed Land type
 ///       is left intact ("It's still a land", CR 613.1c). No printed
 ///       keywords on the animated body.
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 3/2 (CR 613.7b).
 ///   Both effects carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   = true so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
@@ -175,7 +175,7 @@ public static class DenOfTheBugbearFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 3/2.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

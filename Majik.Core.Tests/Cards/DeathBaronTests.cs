@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.Cards;
 /// Modelled on <see cref="LordOfAtlantisFactory"/> / Elvish Archdruid: a
 /// tribal lord that grants +1/+1 and a keyword. Unlike a single-tribe
 /// lord, Death Baron buffs TWO subtypes (Skeleton AND Zombie), wired as
-/// two controller-scoped <see cref="LordStaticEffect"/>s. The "other"
+/// two controller-scoped <see cref="Majik.Core.Effects.PtEffects.Lord"/>s. The "other"
 /// qualifier applies only to the Zombie clause; since Death Baron is a
 /// Zombie (not a Skeleton), it never buffs itself under either clause.
 ///

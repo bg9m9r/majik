@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///       (<see cref="IPlayerAgent.ChooseYesNoAsync"/>) whether to animate. On
 ///       "yes", register a <see cref="ManlandCycleAnimateEffect"/> (Layer 4 —
 ///       adds Creature type + Elemental subtype; printed Land stays) and a
-///       <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — base 0/0). The
+///       <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — base 0/0). The
 ///       animated body's effective P/T is 0/0 base plus the accumulated +1/+1
 ///       counters (CR 613.7b + CR 122). Both flagged
 ///       <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so cleanup
@@ -120,7 +120,7 @@ public static class CrawlingBarrensFactory
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Elemental },
                     extraTypes: null));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

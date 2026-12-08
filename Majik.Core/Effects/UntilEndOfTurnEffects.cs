@@ -3,40 +3,6 @@ using Majik.Core.Cards;
 namespace Majik.Core.Effects;
 
 /// <summary>
-/// Layer 7c +P/+T effect with end-of-turn expiry. Shared by the pump
-/// template family and the composer's anaphoric-rider layer.
-/// </summary>
-public sealed class PumpUntilEndOfTurnEffect : ContinuousEffect
-{
-    private readonly Permanent _target;
-    private readonly int _p, _t;
-    public PumpUntilEndOfTurnEffect(Permanent target, int p, int t)
-    { _target = target; _p = p; _t = t; Tracks(_target); }
-    public override Layer Layer => Layer.PT_Modify;
-    public override bool ExpiresAtEndOfTurn => true;
-    // Sim-only: the cloner routes this effect to the cloned _target permanent.
-    // Source is intentionally NOT overridden — see BecomesPTEffect for rationale.
-    internal override Permanent? SimAnchorPermanent => _target;
-    public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
-    // #4352 — the target may be a land animated into a creature (CR 613.1d).
-    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
-    public override void Apply(CreatureCharacteristics chars)
-    { chars.Power += _p; chars.Toughness += _t; }
-
-    /// <summary>
-    /// Sim-only: reconstruct an identical <see cref="PumpUntilEndOfTurnEffect"/>
-    /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
-    /// preserves: _p, _t; target → clonedSource (as Creature).
-    /// </summary>
-    internal override ContinuousEffect? CloneForSim(
-        Permanent clonedSource,
-        System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => clonedSource is Permanent clonedCreature
-            ? new PumpUntilEndOfTurnEffect(clonedCreature, _p, _t)
-            : null;
-}
-
-/// <summary>
 /// Layer 6 keyword grant with end-of-turn expiry. Shared by the pump
 /// template family and the composer's anaphoric-rider layer.
 /// </summary>

@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +1/+0"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR
 ///   613 Layer 7c). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
 ///   transfers the boost without re-registration. Identical lifecycle
@@ -99,7 +99,7 @@ public static class BoneSawFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 0));
         }
 
         // --------------------------------------------------------------

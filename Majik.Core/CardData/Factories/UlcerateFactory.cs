@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant {B}, black.
 /// - <see cref="DisfigureFactory"/>-shape -X/-X: a single 1..1 "target
 ///   creature" request; on resolve register a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-3, -3) on the target's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-3, -3) on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires EOT). When
 ///   ActiveEffects is null (shape tests) the registration is skipped.
 /// - <b>You lose 3 life</b> (CR 119.3) — applied to the caster as part of
@@ -75,7 +75,7 @@ public static class UlcerateFactory
                             if (target.ActiveEffects != null)
                             {
                                 target.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(target, -LifeLoss, -LifeLoss));
+                                    PtEffects.PumpUntilEndOfTurn(target, -LifeLoss, -LifeLoss));
                             }
 
                             // CR 119.3 — "You lose 3 life."

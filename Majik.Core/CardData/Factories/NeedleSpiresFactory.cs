@@ -17,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///    white Elemental creature with double strike. It's still a land."
 ///
 /// See <see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/> for the shared v1 layer-system
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
 [CardName("Needle Spires")]
@@ -55,7 +55,7 @@ public static class NeedleSpiresFactory
                 if (effectsInPlay == null) return;
                 effectsInPlay.Register(new ManlandCycleAnimateEffect(
                     land, new[] { "Double Strike" }));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 2, 1));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 2, 1));
             });
 
         land.AddAbility(new ActivatedAbility(

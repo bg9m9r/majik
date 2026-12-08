@@ -3,8 +3,10 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -20,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Static "+N/+N" where N = count of other creatures you control
 ///   sharing at least one creature subtype with the equipped creature</b>
-///   — registered via the dynamic-N <see cref="AttachedBoostEffect"/>
+///   — registered via the dynamic-N <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///   overload (Layer 7c, CR 613 Layer 7c). The closure samples the
 ///   live equipped creature (`card.AttachedTo`) AND the controller's
 ///   battlefield on every layer pass:
@@ -108,10 +110,10 @@ public static class StoneforgeMasterworkFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
-                powerFn: () => CountSharedSubtypeCreatures(card),
-                toughnessFn: () => CountSharedSubtypeCreatures(card)));
+                power: CreaturesSharingATypeWithTheEquipped,
+                toughness: CreaturesSharingATypeWithTheEquipped));
         }
 
         // --------------------------------------------------------------
@@ -129,45 +131,14 @@ public static class StoneforgeMasterworkFactory
         return card;
     }
 
-    /// <summary>
-    /// Live count of OTHER creatures the Masterwork's current controller
-    /// controls that share at least one creature subtype with the
-    /// currently-equipped creature. Reads the controller and the
-    /// equipped creature dynamically (not at factory-construction time)
-    /// so control-change effects and re-equipping retarget the count
-    /// correctly. Returns 0 when no creature is equipped or when the
-    /// Masterwork has no live controller (off-battlefield / orphaned) so
-    /// the boost gates cleanly via <see cref="AttachedBoostEffect.IsActive"/>.
-    /// </summary>
-    public static int CountSharedSubtypeCreatures(Permanent masterwork)
-    {
-        var ctrl = masterwork.Controller ?? masterwork.Owner;
-        if (ctrl == null) return 0;
+    /// <summary>The count the effect applies, as it stands for <paramref name="masterwork"/>.</summary>
+    public static int CountSharedSubtypeCreatures(Permanent masterwork) => CreaturesSharingATypeWithTheEquipped.In(masterwork);
 
-        var equipped = masterwork.AttachedTo;
-        if (equipped == null) return 0;
+    /// <summary>"For each other creature you control that shares a creature type with it".</summary>
+    private static Quantity CreaturesSharingATypeWithTheEquipped =>
+        Quantity.Count(Selector.Permanents(
+            ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl & !ObjectFilter.AttachedHost
+            & ObjectFilter.SharesCreatureTypeWithAttachedHost));
 
-        var equippedCreatureSubtypes = equipped.Subtypes
-            .Where(IsCreatureSubtype)
-            .ToHashSet();
-        if (equippedCreatureSubtypes.Count == 0) return 0;
 
-        return ctrl.Zones.Battlefield.GetCards()
-            .Creatures()
-            .Count(c =>
-                !ReferenceEquals(c, equipped)
-                && c.Subtypes.Any(equippedCreatureSubtypes.Contains));
-    }
-
-    /// <summary>
-    /// Predicate identifying creature-subtype enum members. The
-    /// <see cref="CardSubtype"/> enum carries no category metadata, so
-    /// the well-known non-creature subtype ranges (Land / Artifact /
-    /// Enchantment / Planeswalker) are explicitly excluded — same
-    /// carve-out shape as <see cref="OkoThiefOfCrownsFactory"/>.
-    /// Conservative: any unknown / future value is treated as a creature
-    /// subtype (matches printed "shares a creature type with it" which
-    /// only references creature subtypes).
-    /// </summary>
-    private static bool IsCreatureSubtype(CardSubtype st) => CreatureTypes.IsCreatureType(st);
 }

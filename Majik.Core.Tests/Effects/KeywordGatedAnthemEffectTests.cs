@@ -13,7 +13,7 @@ namespace Majik.Core.Tests.Effects;
 /// you control with [keyword] get +N/+N." The affected set is the source's
 /// controller's OTHER creatures whose EFFECTIVE keyword set (post-Layer-6, so
 /// a granted keyword counts — CR 613.8 dependency) contains the gating
-/// keyword. Exercised through <see cref="LordStaticEffect"/>'s
+/// keyword. Exercised through <see cref="Majik.Core.Effects.PtEffects.Lord"/>'s
 /// <c>matchingKeyword</c> variant.
 /// </summary>
 public class KeywordGatedAnthemEffectTests
@@ -25,8 +25,8 @@ public class KeywordGatedAnthemEffectTests
     private Creature Creature(string name, int p, int t, Player ctrl) =>
         _game.Place(ctrl, new Creature(name, "1G", p, t));
 
-    private static LordStaticEffect FlyingAnthem(Creature source) =>
-        new(source: source, matchingKeyword: "Flying", power: 1, toughness: 1,
+    private static DefinedStaticEffect FlyingAnthem(Creature source) =>
+        PtEffects.Lord(source, matchingKeyword: "Flying", power: 1, toughness: 1,
             includeSelf: false, opponentsOnly: false);
 
     [Fact]

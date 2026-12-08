@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManaCostCost"/> of <c>{4}</c>. Resolution registers a
 ///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
 ///   Artifact types and the <see cref="CardSubtype.Golem"/> subtype, no
-///   keyword grants) and a <see cref="ManlandCycleBecomesPTEffect"/>
+///   keyword grants) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 ///   (Layer 7b — base 4/2). Both flagged
 ///   <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so cleanup
 ///   (CR 514.2) lifts the animation. The printed Land type stays through
@@ -117,7 +117,7 @@ public static class DreadStatuaryFactory
                     extraTypes: new[] { CardType.Artifact }));
 
                 // Layer 7b — set base P/T 4/2.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

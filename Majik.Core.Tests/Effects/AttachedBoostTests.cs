@@ -23,7 +23,7 @@ public class AttachedBoostTests
         var aura = _game.Place(_alice, new Enchantment("Holy Strength", "W",
             subtypes: new[] { CardSubtype.Aura }));
         aura.AttachTo(bear);
-        svc.Register(new AttachedBoostEffect(aura, power: 1, toughness: 2));
+        svc.Register(PtEffects.AttachedBoost(aura, power: 1, toughness: 2));
 
         bear.Power.Should().Be(3);
         bear.Toughness.Should().Be(4);
@@ -36,7 +36,7 @@ public class AttachedBoostTests
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var aura = _game.Place(_alice, new Enchantment("Holy Strength", "W",
             subtypes: new[] { CardSubtype.Aura }));
-        svc.Register(new AttachedBoostEffect(aura, power: 1, toughness: 2));
+        svc.Register(PtEffects.AttachedBoost(aura, power: 1, toughness: 2));
 
         bear.Power.Should().Be(2);
         bear.Toughness.Should().Be(2);
@@ -50,7 +50,7 @@ public class AttachedBoostTests
         var sword = _game.Place(_alice, new Artifact("Sword of Strength", "3",
             subtypes: new[] { CardSubtype.Equipment }));
         sword.AttachTo(bear);
-        svc.Register(new AttachedBoostEffect(sword,
+        svc.Register(PtEffects.AttachedBoost(sword,
             power: 2, toughness: 2,
             grantedKeywords: new[] { "First strike" }));
 
@@ -68,7 +68,7 @@ public class AttachedBoostTests
         var sword = _game.Place(_alice, new Artifact("Sword", "3",
             subtypes: new[] { CardSubtype.Equipment }));
         sword.AttachTo(bear1);
-        svc.Register(new AttachedBoostEffect(sword, power: 2, toughness: 2));
+        svc.Register(PtEffects.AttachedBoost(sword, power: 2, toughness: 2));
 
         bear1.Power.Should().Be(4);
         bear2.Power.Should().Be(2);

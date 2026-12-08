@@ -54,10 +54,10 @@ namespace Majik.Core.CardData.Factories;
 ///   ALWAYS stamped on the card (unlike the equipped-creature keyword grants,
 ///   which project onto the bearer). <see cref="Majik.Core.Combat.CombatAbilities.HasIndestructible"/>
 ///   and the SBA / destroy pipeline read the marker off the card.
-/// - <b>Static "+5/+5"</b>: <see cref="AttachedBoostEffect"/> at Layer 7c
+/// - <b>Static "+5/+5"</b>: <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c
 ///   (CR 613 Layer 7c). Reads <see cref="Permanent.AttachedTo"/> dynamically so
 ///   re-equipping transfers the boost without re-registration; gates on being
-///   on the battlefield AND attached (see <see cref="AttachedBoostEffect.IsActive"/>).
+///   on the battlefield AND attached (see <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>).
 /// - <b>Keyword grants — first strike, trample, indestructible, haste</b>
 ///   (CR 702.7 / 702.19 / 702.12 / 702.10, CR 613.1f Layer 6): when a
 ///   <see cref="ContinuousEffectsService"/> is supplied, four
@@ -164,7 +164,7 @@ public static class KaldraCompleatFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: Boost, toughness: Boost));
+                PtEffects.AttachedBoost(card, power: Boost, toughness: Boost));
         }
 
         // --------------------------------------------------------------

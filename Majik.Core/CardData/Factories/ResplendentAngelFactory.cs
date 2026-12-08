@@ -70,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManaCostCost"/>("{3}{W}{W}{W}") and which targets nothing —
 ///   it modifies Resplendent Angel itself (same self-pump shape as
 ///   <see cref="FieryHellhoundFactory"/>'s firebreathing). On resolution it
-///   registers a <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) (Layer 7c)
+///   registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) (Layer 7c)
 ///   and a <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Lifelink")
 ///   (Layer 6) against the Angel's <see cref="Creature.ActiveEffects"/>,
 ///   both expiring in the cleanup step (CR 514.2). No sorcery-speed gate is
@@ -246,7 +246,7 @@ public static class ResplendentAngelFactory
             () =>
             {
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
                 card.ActiveEffects?.Register(
                     new GrantKeywordUntilEndOfTurnEffect(card, "Lifelink"));
             });

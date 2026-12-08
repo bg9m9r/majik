@@ -452,7 +452,7 @@ public abstract record AbilityChange
     /// <summary>"Loses [keyword]".</summary>
     public static AbilityChange RemoveKeyword(string keyword) => new RemoveKeywordAbility(keyword);
 
-    private sealed record AddAbilities(ImmutableArray<AbilityDef> Added) : AbilityChange
+    internal sealed record AddAbilities(ImmutableArray<AbilityDef> Added) : AbilityChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context)
         {

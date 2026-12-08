@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>+1: -2/-1 to a creature (CR 606 + CR 613.1f Layer 7c)</b>: when
 ///   <paramref name="targetCreatureResolver"/> is non-null and a non-null
 ///   <paramref name="effects"/> service is wired, registers a
-///   <see cref="PumpUntilControllersNextTurnEffect"/> with (-2, -1) against
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilNextTurnOf"/> with (-2, -1) against
 ///   the first resolved target. The printed duration "until your next turn"
 ///   is modelled precisely (CR 514.2): the effect persists across the
 ///   intervening opponent turn(s) and ends at Liliana's controller's NEXT
@@ -139,7 +139,7 @@ public static class LilianaTheLastHopeFactory
             // controller-keyed expiry primitive (drops at Liliana's controller's
             // next untap step, NOT this turn's cleanup).
             var controller = liliana.Controller ?? owner;
-            layers.Register(new PumpUntilControllersNextTurnEffect(
+            layers.Register(PtEffects.PumpUntilNextTurnOf(
                 target, Plus1PowerDelta, Plus1ToughnessDelta, controller));
         },
             () => targetCreatureResolver?.Invoke()));

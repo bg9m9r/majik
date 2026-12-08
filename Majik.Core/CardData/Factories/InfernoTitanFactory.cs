@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 613.1f Layer 7c). Wired as an <see cref="ActivatedAbility"/> with a
 ///   single <see cref="ManaCostCost"/> of <c>{R}</c> and no targets — the
 ///   ability pumps Inferno Titan itself. On resolution it registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, 0) against
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0) against
 ///   <see cref="Creature.ActiveEffects"/>. When <c>ActiveEffects</c> is null
 ///   (shape-only test path) the pump silently no-ops — identical shape to
 ///   <see cref="WallOfFireFactory"/>. Repeatable (no once-per-turn clause):
@@ -134,7 +134,7 @@ public static class InfernoTitanFactory
         var pumpEffect = new Effect(
             $"{CardName}: +1/+0 until end of turn ({{R}} firebreathing)",
             () => card.ActiveEffects?.Register(
-                new PumpUntilEndOfTurnEffect(card, 1, 0)));
+                PtEffects.PumpUntilEndOfTurn(card, 1, 0)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,

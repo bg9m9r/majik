@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -22,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    land."
 ///
 /// Shares the manland animate shape (<see cref="ManlandCycleAnimateEffect"/> +
-/// <see cref="ManlandCycleBecomesPTEffect"/>); like
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>); like
 /// <see cref="WanderingFumaroleTests"/> the animated body also gains a
 /// granted activated ability — here "{B}: Regenerate this creature"
 /// (CR 701.18) via <see cref="GrantAbilityEffect"/>.
@@ -84,7 +85,7 @@ public class SpawningPoolTests
             "Spawning Pool animates to a Skeleton, not the cycle-default Elemental");
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 1 && e.NewToughness == 1);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);

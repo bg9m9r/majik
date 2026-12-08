@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// Same landfall + self-pump shape as <see cref="SteppeLynxFactory"/>
 /// (<see cref="Triggers.OnLandEntersUnderControl"/>, CR 603.6a;
-/// <see cref="PumpUntilEndOfTurnEffect"/> +2/+2, Layer 7c CR 613.1g,
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> +2/+2, Layer 7c CR 613.1g,
 /// expiry CR 514.2) plus a First strike <see cref="KeywordAbility"/>
 /// marker (CR 702.7) like <see cref="YouthfulKnightFactory"/>.
 ///

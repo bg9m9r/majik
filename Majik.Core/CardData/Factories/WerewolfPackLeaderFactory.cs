@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> with a <see cref="ManaCostCost"/> of
 ///   <c>{3}{G}</c>. Resolution registers three end-of-turn-expirable continuous
 ///   effects against the supplied <see cref="ContinuousEffectsService"/>:
-///     - Layer 7b (<see cref="BecomesPTUntilEndOfTurnEffect"/>) — set-base P/T
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.BecomesPtUntilEndOfTurn"/>) — set-base P/T
 ///       5/3 (CR 613.7b). Werewolf Pack Leader already has the Creature row, so
 ///       this surfaces directly through
 ///       <see cref="ContinuousEffectsService.Compute(Permanent)"/> (unlike the
@@ -223,7 +223,7 @@ public static class WerewolfPackLeaderFactory
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 7b — set base P/T 5/3 (CR 613.7b).
-                effectsInPlay.Register(new BecomesPTUntilEndOfTurnEffect(
+                effectsInPlay.Register(PtEffects.BecomesPtUntilEndOfTurn(
                     card, AnimatedPower, AnimatedToughness));
 
                 // Layer 6 — gains trample (CR 702.19).

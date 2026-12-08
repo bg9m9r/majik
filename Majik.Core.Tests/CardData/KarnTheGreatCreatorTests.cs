@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Rules;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -266,16 +267,11 @@ public class KarnTheGreatCreatorTests : IDisposable
         chars.Types.Should().Contain(CardType.Creature);
         chars.Types.Should().Contain(CardType.Artifact, "Layer 4 ADDS — printed Artifact stays");
 
-        // Layer 7b shim recorded P/T at mana value (Sol Ring's MV = 1).
+        // Layer 7b records P/T at mana value (Sol Ring's MV = 1).
         var pt = GetRegisteredEffectsByLayer(effects, Layer.PT_SetBase).ToList();
-        pt.Should().HaveCount(1);
-        // KarnAnimatedShimPTEffect is internal; inspect via reflection
-        // since we only need to confirm the recorded values.
-        var shim = pt[0];
-        var newPower = (int)shim.GetType().GetProperty("NewPower")!.GetValue(shim)!;
-        var newToughness = (int)shim.GetType().GetProperty("NewToughness")!.GetValue(shim)!;
-        newPower.Should().Be(1);
-        newToughness.Should().Be(1);
+        var set = pt.Should().ContainSingle().Which.Should().BeOfType<DefinedEffect>().Subject;
+        set.NewPower.Should().Be(1);
+        set.NewToughness.Should().Be(1);
     }
 
     [Fact]

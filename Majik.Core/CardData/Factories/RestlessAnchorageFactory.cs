@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Same posture as the Worldwake / BFZ / OGW manland cycle
 /// (<see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/>) plus a per-card attack
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) plus a per-card attack
 /// trigger (mirrors <see cref="RestlessReefFactory"/>'s
 /// <see cref="Triggers.OnAttackSelf"/> shape). The trigger is printed on the
 /// LAND ("Whenever this land attacks"), not gated behind the animated body,
@@ -52,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <see cref="CardType.Creature"/>, the <see cref="CardSubtype.Bird"/>
 ///       subtype, and a Flying keyword marker (CR 702.9). Printed Land type
 ///       stays ("It's still a land", CR 613.1c).
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 2/3 (CR 613.7b).
 ///   Both carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> = true so
 ///   the cleanup-step expiry (CR 514.2) lifts the animation.
@@ -153,7 +153,7 @@ public static class RestlessAnchorageFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/3.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(

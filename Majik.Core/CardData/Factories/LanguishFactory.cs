@@ -17,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 /// Card shape at the dispatcher; the symmetric -4/-4 sweep is built on
 /// demand via <see cref="BuildResolveEffect"/>.
 ///
-/// Resolve registers a <see cref="PumpUntilEndOfTurnEffect"/>(c, -4, -4)
+/// Resolve registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -4, -4)
 /// per <see cref="Creature"/> on every supplied player's battlefield
 /// against the engine's per-creature continuous-effects service
 /// (<see cref="Card.ActiveEffects"/>). Layer 7c modify with EOT expiry
@@ -64,7 +64,7 @@ public static class LanguishFactory
 
     /// <summary>
     /// Build Languish's resolve effect — register a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(c, -4, -4) per creature on
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -4, -4) per creature on
     /// every supplied player's battlefield (CR 109.5 — symmetric sweep).
     /// EOT cleanup is handled by the shared layer-system expiry (CR
     /// 514.2).
@@ -90,7 +90,7 @@ public static class LanguishFactory
                             if (c.ActiveEffects != null)
                             {
                                 c.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(
+                                    PtEffects.PumpUntilEndOfTurn(
                                         c, PumpAmount, PumpAmount));
                             }
                         }

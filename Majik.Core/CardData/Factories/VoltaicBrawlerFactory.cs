@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///       when affordable — the rider is strictly upside, mirroring Harnessed
 ///       Lightning's "spend energy when it advances the board" fallback.
 ///   When the payment is made the creature gets:
-///     - +1/+1 EOT via <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c
+///     - +1/+1 EOT via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c
 ///       CR 613.1g).
 ///     - Trample EOT via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
 ///       (Layer 6 CR 613.1c).
@@ -191,7 +191,7 @@ public static class VoltaicBrawlerFactory
 
                 // CR 613.1g Layer 7c — +1/+1 until end of turn.
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
 
                 // CR 613.1c Layer 6 — gains Trample until end of turn.
                 card.ActiveEffects.Register(
