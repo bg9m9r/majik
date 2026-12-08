@@ -267,6 +267,37 @@ public class ApnapOrderAtThreeAndFourSeatsTests
     }
 
     [Fact]
+    public async Task EachPlayerDrawsThenDiscards_EachChoosesTheirOwnCard_InApnapOrder()
+    {
+        using var game = Table(4);
+        var (bob, carol) = (game.Players[1], game.Players[2]);
+        var chosen = new List<Card>();
+        foreach (var player in game.Players)
+        {
+            game.Place(player, "Island", ZoneType.Library);
+            game.Place(player, "Island", ZoneType.Hand);
+            var second = game.Place(player, "Mountain", ZoneType.Hand);
+            chosen.Add(second);
+            game.Script(player).QueueFromHand(second);
+        }
+        var sanitarium = game.Place(bob, "Geier Reach Sanitarium");
+        game.AddMana(bob, "2");
+        game.SetTurn(carol);
+        var asked = Decisions(game, DecisionReason.FromHand, () => CardsInHands(game));
+
+        // "{2}, {T}: Each player draws a card, then discards a card."
+        var loot = sanitarium.Abilities.OfType<IActivatedAbility>().Single(static a => a is not ManaAbility);
+        (await game.ActivateAsync(bob, loot)).Should().BeTrue(Refusal(game, bob));
+        await game.ResolveAsync();
+
+        string.Join(",", asked.Select(static a => a.Player)).Should().Be("Carol,Dave,Alice,Bob");
+        // Four cards each have been drawn into two-card hands; none leaves
+        // before the last player has chosen.
+        asked.Select(static a => a.State).Should().OnlyContain(static count => count == 12);
+        chosen.Should().OnlyContain(static c => c.Zone == ZoneType.Graveyard);
+    }
+
+    [Fact]
     public async Task AnyOpponentMay_TheOpponentsAreAskedInApnapOrder_AndNobodyAfterTheOneWhoDoes()
     {
         using var game = Table(4);
