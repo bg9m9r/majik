@@ -1506,9 +1506,9 @@ public static class OracleTriggeredAbilityBinder
                 ctx =>
                 {
                     var you = You();
-                    var pick = ChosenCard(trig)
-                        ?? you.Zones.Graveyard.GetCards()
-                            .FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Creature));
+                    // #4921 — "you may": answered with no target, nothing is
+                    // put back; no graveyard card is auto-picked.
+                    var pick = ChosenCard(trig);
                     if (pick == null) return ValueTask.CompletedTask;
                     if (pick.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
                     you.Zones.Graveyard.RemoveCard(pick);

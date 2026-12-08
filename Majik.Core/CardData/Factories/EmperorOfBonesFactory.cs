@@ -36,11 +36,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility"/> over
 ///   <see cref="Triggers.OnStepBegin"/>(<paramref name="owner"/>,
 ///   <see cref="StepStateType.BeginningOfCombat"/>) — only fires on the
-///   controller's own combat steps (CR 500.4). Resolution honours a
-///   pre-chosen target on the trigger, or v1 auto-picks the first card
-///   in any graveyard (deterministic; mirrors Soul-Guide Lantern). The
-///   exiled card is moved to its owner's exile zone, exiled with this
-///   Emperor (CR 607.2a) so ability 3 can find it.</item>
+///   controller's own combat steps (CR 500.4). Resolution exiles the
+///   chosen target, read off the resolution context (still-legal targets,
+///   CR 608.2b); with no target chosen ("up to one", CR 115.1b, 601.2c)
+///   nothing is exiled (#4921). The exiled card is moved to its owner's
+///   exile zone, exiled with this Emperor (CR 607.2a) so ability 3 can find it.</item>
 ///
 ///   <item><b>Ability 2 — <c>{1}{B}</c>: Adapt 2</b>: delegates to
 ///   <see cref="AdaptFactory.Build"/> with cost <c>{1}{B}</c>, N=2. The
@@ -166,12 +166,11 @@ public static class EmperorOfBonesFactory
         // Ability 1 — "At the beginning of combat on your turn, exile up
         // to one target card from a graveyard." CR 603.6 / CR 500.4.
         // ----------------------------------------------------------------
-        TriggeredAbility? combatTrigger = null;
         var combatEffect = Effect.WithContext(
             $"{CardName}: exile up to one target card from a graveyard",
-            rc => ResolveBeginCombatExile(card, rc.You(card), rc, combatTrigger));
+            rc => ResolveBeginCombatExile(card, rc));
 
-        combatTrigger = new TriggeredAbility(
+        var combatTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: Triggers.OnStepBegin(owner, StepStateType.BeginningOfCombat),
@@ -236,33 +235,19 @@ public static class EmperorOfBonesFactory
     // ------------------------------------------------------------------------
 
     /// <summary>
-    /// Resolve ability 1's begin-of-combat exile. Pick a target card from
-    /// the trigger's chosen-targets list, or v1 auto-pick the first card
-    /// in any graveyard (deterministic; mirrors Soul-Guide Lantern). The
-    /// chosen card is moved to its owner's exile zone, exiled with this
-    /// Emperor (CR 607.2a) so ability 3 can find it.
+    /// Resolve ability 1's begin-of-combat exile: the chosen target, read off
+    /// the resolution context (which holds only targets still legal, CR
+    /// 608.2b), is moved to its owner's exile zone, exiled with this Emperor
+    /// (CR 607.2a) so ability 3 can find it. "Up to one target" answered with
+    /// no target exiles nothing (CR 115.1b, 601.2c; #4921) — there is no
+    /// auto-picked card.
     /// </summary>
-    private static void ResolveBeginCombatExile(
-        Card emperor, Player controller,
-        ResolutionContext rc, TriggeredAbility? trigger)
+    private static void ResolveBeginCombatExile(Card emperor, ResolutionContext rc)
     {
         // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-
-        ICard? target = null;
-        if (trigger != null
-            && trigger.ChosenTargets.Count > 0
-            && trigger.ChosenTargets[0].Count > 0
-            && trigger.ChosenTargets[0][0] is ICard chosen)
-        {
-            target = chosen;
-        }
-        else
-        {
-            // v1 deterministic fallback — first card in the controller's
-            // own graveyard (then any other graveyard). "Up to one" means
-            // an empty graveyard is a clean no-op (no auto-target forced).
-            target = controller.Zones.Graveyard.GetCards().FirstOrDefault();
-        }
+        var target = rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+            ? rc.ChosenTargets[0][0] as ICard
+            : null;
 
         if (target == null) return;
 
