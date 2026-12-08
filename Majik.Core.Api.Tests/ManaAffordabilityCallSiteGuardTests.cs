@@ -30,8 +30,6 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TrySelectSourcesAllowing")] = (1, AnySource),   // #4023: ... and do the last-life sources pay?
         [("Majik.Core/Game/Casting/AnnounceChoices.cs", "CanPayWithAnySource")] = (2, AnySource),  // escalate pre-check; a mana cost option is offered only when the total with it can be paid (#4015)
         [("Majik.Core/Game/Casting/ActivateManaAbilities.cs", "CanPayWithAnySource")] = (1, AnySource), // #4860: whether the rest after a delve, improvise or convoke choice can be paid without the permanents it taps (any source, as the offer counts: a bot names a Lotus Bloom)
-        [("Majik.Core/Primitives/ResolutionPayment.cs", "CanPayWithAnySource")] = (1, AnySource),  // a payment during resolution: ask only when payable (#3952)
-        [("Majik.Core/Primitives/ResolutionPayment.cs", "TryAutoSelectSources")] = (1, AutoPay),   // no card to name the prompt after: auto-pay
         [("Majik.Core/Payments/Payment.cs", "TryAutoSelectSources")] = (1, AutoPay),               // the engine's proposal (Payment.Propose), for every payment prompt
         [("Majik.Core/Payments/Payment.cs", "TrySelectSourcesAllowing")] = (1, AnySource),         // Payment.IsPayable: may any source pay (every offer and refusal of a payment that is not a cast: activation, attack tax, resolution; #4600)
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.

@@ -63,10 +63,11 @@ public static class Payment
     {
         if (ActivateFor(cost, plan, context, out var mana) is { } refused) return refused;
         var receipt = PayActivated(cost, plan, context, mana);
-        if (receipt.Paid || mana.IsEmpty) return receipt;
         // CR 602.2b, 732.1 — a mana ability may have taken what a cost needs
         // (it tapped or sacrificed it): nothing is paid, and the mana
-        // abilities activated for it are reversed.
+        // abilities activated for it are reversed. Mana that turns out not to
+        // pay stays in the pool, as a resolved mana ability does.
+        if (receipt.Paid || receipt.Check.IsValid || mana.IsEmpty) return receipt;
         mana.Reverse();
         return receipt with { Reversed = true };
     }
