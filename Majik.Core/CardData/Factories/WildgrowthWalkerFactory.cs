@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -93,7 +94,7 @@ public static class WildgrowthWalkerFactory
                     eventBus: EventBusRegistry.Get(controller));
 
                 // CR 119.3 — controller gains 3 life.
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
             });
 
         var trigger = new TriggeredAbility(

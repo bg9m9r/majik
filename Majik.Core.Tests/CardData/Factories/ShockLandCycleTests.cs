@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -182,7 +183,7 @@ public class ShockLandCycleTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             $"{cardName} enters untapped when the controller pays 2 life");
@@ -210,7 +211,7 @@ public class ShockLandCycleTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"{cardName} enters tapped when the controller declines to pay 2 life");
@@ -243,7 +244,7 @@ public class ShockLandCycleTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"{cardName} enters tapped when controller can't pay 2 life (life={alice.LifeTotal})");
@@ -277,7 +278,7 @@ public class ShockLandCycleTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 2 life the payment is legal — enters untapped");
@@ -305,7 +306,7 @@ public class ShockLandCycleTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "no registered agent → default decline → enters tapped");

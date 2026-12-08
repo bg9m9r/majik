@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,23 +33,11 @@ namespace Majik.Core.Tests.CardData;
 /// running suites that consult <see cref="ActionValidator.ValidateAction"/>.
 /// </summary>
 [Collection(nameof(ActivatedAbilityRestrictionsCollection))]
-public class DampingMatrixTests : IDisposable
+public class DampingMatrixTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-
-    public DampingMatrixTests()
-    {
-        // Defensive — ensure no other test left predicates behind.
-        ActivatedAbilityRestrictions.Clear();
-    }
-
-    public void Dispose()
-    {
-        // Registry is process-global; clear between tests.
-        ActivatedAbilityRestrictions.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -57,7 +46,7 @@ public class DampingMatrixTests : IDisposable
     [Fact]
     public void DampingMatrix_IsArtifact_WithCorrectCost()
     {
-        var card = DampingMatrixFactory.Create(_alice);
+        var card = (Artifact)_game.Game.CreateCard(_alice, "Damping Matrix");
 
         card.Name.Should().Be("Damping Matrix");
         card.ManaCost.Should().Be("{3}");
@@ -83,15 +72,12 @@ public class DampingMatrixTests : IDisposable
     [Fact]
     public void Static_BlocksNonCreatureArtifactActivatedAbility_OnceOnBattlefield()
     {
-        var matrix = DampingMatrixFactory.Create(_alice, _bus);
-        matrix.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(matrix, ZoneType.Hand, ZoneType.Battlefield));
+        var matrix = (Artifact)_game.Game.CreateCard(_alice, "Damping Matrix");
+        _game.Enter(_alice, matrix);
 
         // A non-creature artifact's activated ability (Pithing Needle shell)
         // must be suppressed — the artifact branch of Damping Matrix.
-        var needle = NamedCardFactory.Create("Pithing Needle", _bob);
-        needle.SetController(_bob);
-        ((Card)needle).SetZone(ZoneType.Battlefield);
+        var needle = _game.Place(_bob, "Pithing Needle");
         needle.HasType(CardType.Artifact).Should().BeTrue();
         needle.HasType(CardType.Creature).Should().BeFalse(
             "precondition — Pithing Needle is a non-creature artifact");
@@ -113,15 +99,12 @@ public class DampingMatrixTests : IDisposable
     [Fact]
     public void Static_BlocksOpponentsCreatureActivatedAbility_WalkingBallista()
     {
-        var matrix = DampingMatrixFactory.Create(_alice, _bus);
-        matrix.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(matrix, ZoneType.Hand, ZoneType.Battlefield));
+        var matrix = (Artifact)_game.Game.CreateCard(_alice, "Damping Matrix");
+        _game.Enter(_alice, matrix);
 
         // Walking Ballista is an artifact creature — its {X} non-mana
         // activated ability falls under either branch of Damping Matrix.
-        var ballista = NamedCardFactory.Create("Walking Ballista", _bob);
-        ballista.SetController(_bob);
-        ((Card)ballista).SetZone(ZoneType.Battlefield);
+        var ballista = _game.Place(_bob, "Walking Ballista");
         ballista.HasType(CardType.Creature).Should().BeTrue(
             "precondition — Walking Ballista is an artifact creature");
 
@@ -140,13 +123,10 @@ public class DampingMatrixTests : IDisposable
     {
         // Damping Matrix is symmetric — Alice's own Walking Ballista is also
         // gated, matching the printed text (no "you control" qualifier).
-        var matrix = DampingMatrixFactory.Create(_alice, _bus);
-        matrix.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(matrix, ZoneType.Hand, ZoneType.Battlefield));
+        var matrix = (Artifact)_game.Game.CreateCard(_alice, "Damping Matrix");
+        _game.Enter(_alice, matrix);
 
-        var ballista = NamedCardFactory.Create("Walking Ballista", _alice);
-        ballista.SetController(_alice);
-        ((Card)ballista).SetZone(ZoneType.Battlefield);
+        var ballista = _game.Place(_alice, "Walking Ballista");
 
         var ping = new ActivatedAbility(ballista, _alice);
         var action = new ActivateAbilityAction(ping, _alice);
@@ -162,9 +142,8 @@ public class DampingMatrixTests : IDisposable
     [Fact]
     public void Static_DoesNotBlockManaAbility_Cr605Exemption_BirdsOfParadise()
     {
-        var matrix = DampingMatrixFactory.Create(_alice, _bus);
-        matrix.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(matrix, ZoneType.Hand, ZoneType.Battlefield));
+        var matrix = (Artifact)_game.Game.CreateCard(_alice, "Damping Matrix");
+        _game.Enter(_alice, matrix);
 
         // Birds of Paradise's {T}: Add one mana of any color is a mana
         // ability — CR 605 says "activated abilities" excludes mana
@@ -172,7 +151,7 @@ public class DampingMatrixTests : IDisposable
         var birds = new Creature("Birds of Paradise", "{G}", 0, 1);
         birds.SetOwner(_bob);
         birds.SetController(_bob);
-        birds.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, birds);
         var mana = new ManaAbility(birds, _bob, ManaCost.Parse("G"));
 
         ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(
@@ -191,14 +170,13 @@ public class DampingMatrixTests : IDisposable
         // An enchantment / planeswalker-style activated ability whose source
         // is neither artifact nor creature must NOT be suppressed — Damping
         // Matrix's predicate matches only artifact and creature sources.
-        var matrix = DampingMatrixFactory.Create(_alice, _bus);
-        matrix.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(matrix, ZoneType.Hand, ZoneType.Battlefield));
+        var matrix = (Artifact)_game.Game.CreateCard(_alice, "Damping Matrix");
+        _game.Enter(_alice, matrix);
 
         var enchantment = new Enchantment("Test Enchantment", "{1}");
         enchantment.SetOwner(_bob);
         enchantment.SetController(_bob);
-        enchantment.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, enchantment);
         enchantment.HasType(CardType.Artifact).Should().BeFalse();
         enchantment.HasType(CardType.Creature).Should().BeFalse();
 
@@ -216,21 +194,17 @@ public class DampingMatrixTests : IDisposable
     [Fact]
     public void Static_LiftsWhenDampingMatrixLeavesBattlefield()
     {
-        var matrix = DampingMatrixFactory.Create(_alice, _bus);
-        matrix.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(matrix, ZoneType.Hand, ZoneType.Battlefield));
+        var matrix = (Artifact)_game.Game.CreateCard(_alice, "Damping Matrix");
+        _game.Enter(_alice, matrix);
 
         // Sanity — static is in effect against Bob's Ballista.
-        var ballista = NamedCardFactory.Create("Walking Ballista", _bob);
-        ballista.SetController(_bob);
-        ((Card)ballista).SetZone(ZoneType.Battlefield);
+        var ballista = _game.Place(_bob, "Walking Ballista");
         var ping = new ActivatedAbility(ballista, _bob);
         new ActionValidator().ValidateAction(new ActivateAbilityAction(ping, _bob))
             .IsValid.Should().BeFalse();
 
         // Damping Matrix leaves the battlefield.
-        matrix.SetZone(ZoneType.Graveyard);
-        _bus.Publish(new CardMovedEvent(matrix, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(matrix, ZoneType.Battlefield, ZoneType.Graveyard);
 
         // Activation legal again.
         new ActionValidator().ValidateAction(new ActivateAbilityAction(ping, _bob))

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Nature's Claim	hash	fb0c31c5ab01e82e	
+Nature's Claim	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Instant
+Nature's Claim	1	FactorySpellsInAGameTests.NaturesClaim_DestroysAnArtifactOrEnchantment_AndItsControllerGainsFour	Destroy target artifact or enchantment. Its controller gains 4 life.

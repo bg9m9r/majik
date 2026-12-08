@@ -331,7 +331,7 @@ public sealed class MatchService
                     extraDecisionSink: extraSinkArg);
                 if (botSideboard.Count > 0)
                 {
-                    f.PopulateSideboard(f.Bob, botSideboard);
+                    f.PopulateSideboard(f.Seats[1].Id, botSideboard);
                 }
                 facade = f;
                 // Wire the engine→SignalR bridge before any engine work
@@ -804,7 +804,7 @@ public sealed class MatchService
         var prefsMatchId = match.Id;
         var creatorSub = match.Creator.Sub;
         var opponentSub = match.Opponent?.Sub;
-        var aliceId = facade.Alice.Id;
+        var aliceId = facade.Seats[0].Id;
         var prefsStore = _autoPassPrefs;
         return player =>
         {
@@ -1403,7 +1403,7 @@ public sealed class MatchService
         // Stamping prevents seat-impersonation: even if a malicious client
         // sets PlayerId to the opponent's Guid, we overwrite it with the
         // seat derived from the authed sub.
-        var seatId = callerSub == match.Creator.Sub ? facade.Alice.Id : facade.Bob.Id;
+        var seatId = callerSub == match.Creator.Sub ? facade.Seats[0].Id : facade.Seats[1].Id;
         command = command with { PlayerId = seatId };
 
         // Capture the prompt this command is about to resolve BEFORE submitting.
@@ -1483,12 +1483,12 @@ public sealed class MatchService
         // Creator → Alice, Opponent → Bob. See MatchFacadeBridge.Attach
         // and ChoosePlayDrawAsync's firstPlayerSlot computation.
         var viewerPlayerId = callerSub == match.Creator.Sub
-            ? facade.Alice.Id
-            : facade.Bob.Id;
+            ? facade.Seats[0].Id
+            : facade.Seats[1].Id;
         var state = facade.GetStateFor(viewerPlayerId);
         return ResolveViewerStateResult(
             state, matchId, gid, callerSub, viewerPlayerId,
-            facade.Alice.Id, facade.Bob.Id, isCreator: callerSub == match.Creator.Sub);
+            facade.Seats[0].Id, facade.Seats[1].Id, isCreator: callerSub == match.Creator.Sub);
     }
 
     /// <summary>
@@ -1518,7 +1518,7 @@ public sealed class MatchService
         if (state != null) return Result.Ok(state);
 
         // GetStateFor returned null — theoretically unreachable (the viewer
-        // id was derived from facade.Alice.Id / facade.Bob.Id, both stable),
+        // id was derived from facade.Seats[0].Id / facade.Seats[1].Id, both stable),
         // but the bot-match flow showed this branch firing in prod. We
         // REFUSE the leaky full-reveal fallback and return an error instead.
         Interlocked.Increment(ref _stateFallbackRefusedCount);

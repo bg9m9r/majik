@@ -28,19 +28,16 @@ namespace Majik.Core.CardData.Factories;
 /// materialised from the embedded JSON definition (<c>fallen-shinobi.json</c>)
 /// via <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
 /// <see cref="CardDefinitionFactory.Build"/> (same posture as
-/// <see cref="KaitoBaneOfNightmaresFactory"/>). The Ninjutsu marker and the
+/// <see cref="KaitoBaneOfNightmaresFactory"/>). The
 /// combat-damage triggered ability are layered on here — the JSON
 /// <c>AbilityDefinition</c> schema does not express Ninjutsu or the
 /// exile-top-two / play-without-paying grant.
 ///
 /// ## Implemented (v1)
 /// - 5/4 Creature — Zombie Ninja at {3}{U}{B}.
-/// - <b>Ninjutsu {2}{U}{B} (CR 702.49).</b> A <see cref="NinjutsuAbility"/>
-///   marker records the printed ninjutsu mana cost ({2}{U}{B}). The reusable
-///   <see cref="NinjutsuAction.Execute"/> primitive performs the special
-///   action (return an unblocked attacker to hand, put this onto the
-///   battlefield tapped and attacking) — same wiring as Kaito / Ninja of the
-///   Deep Hours.
+/// - <b>Ninjutsu {2}{U}{B} (CR 702.49).</b> Bound from the printed keyword
+///   line by <c>KeywordBinder</c> (<see cref="Majik.Core.Keywords.Ninjutsu"/>),
+///   like every card with ninjutsu; nothing here.
 /// - <b>Combat-damage-to-a-player trigger (CR 510, CR 603.1)</b> wired over
 ///   <see cref="CombatDamageDealtEvent"/> filtered to the source card and a
 ///   non-null <see cref="CombatDamageDealtEvent.TargetPlayer"/>. On resolve:
@@ -84,8 +81,6 @@ public static class FallenShinobiFactory
     public const string CardName = "Fallen Shinobi";
     public const string Slug = "fallen-shinobi";
 
-    /// <summary>CR 702.49 — Fallen Shinobi's printed ninjutsu mana cost.</summary>
-    public const string NinjutsuCost = "{2}{U}{B}";
 
     /// <summary>Number of cards the trigger exiles off the damaged player's
     /// library top (CR 603.1 — "the top two cards of their library").</summary>
@@ -93,7 +88,7 @@ public static class FallenShinobiFactory
 
     /// <summary>
     /// Construct Fallen Shinobi with no live ZoneService / event-bus /
-    /// TriggerManager wiring. The Ninjutsu marker + combat-damage trigger are
+    /// TriggerManager wiring. The combat-damage trigger is
     /// attached for shape but the trigger is not registered; the exile move
     /// uses raw zone moves; the runtime exile-cast grants remain until the test
     /// clears them manually (no EOT cleanup subscription). Suitable for shape /
@@ -122,14 +117,10 @@ public static class FallenShinobiFactory
 
         // Base shape from the embedded JSON definition (name, Creature —
         // Zombie Ninja, {3}{U}{B}, 5/4). The JSON carries no abilities —
-        // Ninjutsu + the combat trigger are layered on below.
+        // the combat trigger is layered on below; ninjutsu comes from the
+        // keyword line (KeywordBinder).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
-
-        // -- Ninjutsu {2}{U}{B} (CR 702.49) ---------------------------------
-        // Marker carrying the ninjutsu mana cost; the special action is
-        // performed by NinjutsuAction.Execute (shared primitive).
-        card.AddAbility(new NinjutsuAbility(card, NinjutsuCost, owner));
 
         // ----------------------------------------------------------------
         // Combat-damage-to-a-player trigger — CR 510, CR 603.1.

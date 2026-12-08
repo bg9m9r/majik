@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -554,7 +555,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "Volcanic Fissure enters untapped when the controller pays 3 life");
@@ -578,7 +579,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "Volcanic Fissure enters tapped when the controller declines to pay 3 life");
@@ -606,7 +607,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"Volcanic Fissure enters tapped when controller can't pay 3 life (life={alice.LifeTotal})");
@@ -633,7 +634,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 3 life the payment is legal — enters untapped");
@@ -657,7 +658,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "no agent registered → default decline → enters tapped");

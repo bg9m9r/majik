@@ -67,13 +67,8 @@ public sealed class DiscardACardOrPayLifeAdditionalCost : IAdditionalCost, IChoo
         if (ChosenOption == 0) return false; // the discard was chosen and cannot be paid
 
         if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
-        caster.LoseLife(LifeAmount);
+        Majik.Core.Primitives.Fx.PayLife(caster, LifeAmount);
         PaidLife = true;
-        if (LifeAmount > 0)
-        {
-            Events.EventBusRegistry.Get(caster)?.Publish(
-                new Events.LifePaidEvent(caster, LifeAmount, wasCost: true));
-        }
         return true;
     }
 

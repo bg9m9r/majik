@@ -194,7 +194,7 @@ public sealed class CombatDamageAssignmentInAGameTests
     /// <summary>Deathtouch makes 1 lethal (CR 702.2c, 702.19b): Plague
     /// Engineer (2/2 deathtouch) blocked by Memnite and Grizzly Bears. The
     /// prompt shows lethal 1 for each, and the person's 1 and 1 kills both.
-    /// (Deathtouch with trample in a real game waits on #4191, Rancor not
+    /// (Deathtouch with trample in a real game waits on #4206, Rancor not
     /// staying attached; the unit tests cover it.)</summary>
     [Fact]
     public async Task Deathtouch_OneIsLethal_ToEachBlocker()

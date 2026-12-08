@@ -42,7 +42,10 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    public async Task ConsignToMemory_IsOfferedATriggeredAbility_AndCountersIt()
+    public Task ConsignToMemory_IsOfferedATriggeredAbility_AndCountersIt() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Consign to Memory", ConsignToMemory_IsOfferedATriggeredAbility_AndCountersIt_WhenCast);
+
+    private async Task ConsignToMemory_IsOfferedATriggeredAbility_AndCountersIt_WhenCast()
     {
         var alice = new Seat { Hand = ["Consign to Memory"], Lands = [CardSubtype.Island] };
         var bob = new Seat { Hand = ["Wall of Omens"], Lands = Lands(CardSubtype.Plains, 2) };

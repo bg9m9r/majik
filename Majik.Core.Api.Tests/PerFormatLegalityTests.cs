@@ -23,12 +23,19 @@ public class PerFormatLegalityTests
 
     private static readonly DeckListEntry[] RumbleDeck = [new("Forest", 56), new(Rumble, 4)];
 
+    // What the format says of the deck. Whether its cards are proved in a real
+    // game (#4884) is another problem of the same check, not asked here.
+    private static List<DeckProblem> LegalityProblems(GameFormat format) =>
+        DeckCheck.Problems(RumbleDeck, [], format, Cards)
+            .Where(p => !(p.Kind == DeckProblemKind.NotPlayable && p.Message.Contains("is not proved in a game yet", StringComparison.Ordinal)))
+            .ToList();
+
     [Fact]
     public void AModernGame_RefusesADeckWithACardBannedInModern()
     {
         using var game = new TestGame();
 
-        var problems = DeckCheck.Problems(RumbleDeck, [], game.Game.Options.Format, Cards);
+        var problems = LegalityProblems(game.Game.Options.Format);
 
         problems.Should().Equal(new DeckProblem(DeckProblemKind.Banned, Rumble, "Malevolent Rumble: banned in Modern"));
     }
@@ -38,7 +45,7 @@ public class PerFormatLegalityTests
     {
         using var game = new TestGame(format: GameFormat.Legacy);
 
-        DeckCheck.Problems(RumbleDeck, [], game.Game.Options.Format, Cards).Should().BeEmpty();
+        LegalityProblems(game.Game.Options.Format).Should().BeEmpty();
 
         var rumble = game.Place(game.Alice, Rumble, ZoneType.Hand);
         game.AddMana(game.Alice, "1G");
@@ -137,26 +144,20 @@ public class PerFormatLegalityTests
         problems.Should().ContainSingle().Which.Kind.Should().Be(DeckProblemKind.TooManyCopies);
     }
 
-    /// <summary>The built-in decks a Modern deck check refuses for legality,
-    /// and why. A seed refresh that bans a card of another deck fails here.</summary>
+    /// <summary>Every built-in deck is legal in Modern (#4699). A seed refresh
+    /// that bans a card of one of them fails here, naming the deck and card.</summary>
     [Fact]
-    public void BuiltInDecks_TheOnesIllegalInModernAreKnown()
+    public void BuiltInDecks_AreAllLegalInModern()
     {
         var illegal =
-            from archetype in BotDeckCatalog.Archetypes
+            from archetype in BotDeckCatalog.AllArchetypes
             let main = Entries(BotDeckCatalog.Get(archetype))
             let side = Entries(BotDeckCatalog.GetSideboard(archetype))
             from problem in DeckValidator.Check(main, side, GameFormat.Modern, Cards)
             where problem.Kind is DeckProblemKind.Banned or DeckProblemKind.NotLegal
             select $"{archetype}: {problem.Message}";
 
-        illegal.Should().BeEquivalentTo(
-            "Yawg: Malevolent Rumble: banned in Modern",
-            "EldraziRamp: Malevolent Rumble: banned in Modern",
-            "EldraziBroodscale: Basking Broodscale: banned in Modern",
-            "EldraziBroodscale: Malevolent Rumble: banned in Modern",
-            "GruulBroodscale: Basking Broodscale: banned in Modern",
-            "GruulBroodscale: Malevolent Rumble: banned in Modern");
+        illegal.Should().BeEmpty();
 
         static DeckListEntry[] Entries(IReadOnlyList<string> names) =>
             names.GroupBy(n => n, StringComparer.Ordinal).Select(g => new DeckListEntry(g.Key, g.Count())).ToArray();

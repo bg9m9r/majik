@@ -235,11 +235,13 @@ public sealed class AjaniNacatlPariahInAGameTests
     public async Task PlusTwo_CountsACatYouControlButDoNotOwn()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: [Ajani, Bolt, "Traitorous Blood"], Battlefield: Lands("Mountain", "Mountain", "Mountain")),
+            // Zealous Conscripts takes the Cat (Traitorous Blood is refused since #4839:
+            // its template drops "Untap it.").
+            new Seat(Hand: [Ajani, Bolt, "Zealous Conscripts"], Battlefield: Lands("Mountain", "Mountain", "Mountain", "Mountain")),
             new Seat(Battlefield: ["Wild Nacatl"]));
         var ajani = t.In(t.Alice, ZoneType.Hand, Ajani);
         var bolt = t.In(t.Alice, ZoneType.Hand, Bolt);
-        var treason = t.In(t.Alice, ZoneType.Hand, "Traitorous Blood");
+        var treason = t.In(t.Alice, ZoneType.Hand, "Zealous Conscripts");
         var theirs = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Wild Nacatl");
         Majik.Core.Players.Player? controller = null;
 

@@ -112,12 +112,13 @@ public static class RenegadeRallierFactory
         // intervening-if is the authoritative gate; by the time we reach
         // resolution the ability has already passed CR 603.4 (twice).
         // ----------------------------------------------------------------
-        var reanimateEffect = Effect.WithContext(
+        var reanimateEffect = new Effect(
             $"{CardName}: revolt — return target permanent card (mv ≤ 2) from graveyard",
-            rc => ReanimatePermanentCardWithMaxManaValue(
+            rc => ReanimatePermanentCardWithMaxManaValueAsync(
                 owner,
                 ResolvingGame.Zones(rc, zoneService),
-                maxManaValue: 2));
+                maxManaValue: 2,
+                rc));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -160,10 +161,11 @@ public static class RenegadeRallierFactory
     /// CR 117.x — a "may"/target-required effect with no valid candidate
     /// resolves as a no-op.
     /// </summary>
-    private static void ReanimatePermanentCardWithMaxManaValue(
+    private static async ValueTask ReanimatePermanentCardWithMaxManaValueAsync(
         Player controller,
         ZoneService? zoneService,
-        int maxManaValue)
+        int maxManaValue,
+        ResolutionContext ctx)
     {
         var pick = controller.Zones.Graveyard.GetCards()
             .OfType<Permanent>()
@@ -173,7 +175,11 @@ public static class RenegadeRallierFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(pick, ZoneType.Graveyard, ZoneType.Battlefield, controller);
+            // #4710 — the awaited move: a returned land's "pay life or reveal,
+            // or it enters tapped" (CR 614.1c) and an "as this enters, choose"
+            // (CR 614.12) ask the controller.
+            await zoneService.MoveCardAsync(pick, ZoneType.Graveyard, ZoneType.Battlefield, ctx, controller)
+                .ConfigureAwait(false);
         }
         else
         {

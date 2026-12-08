@@ -12,6 +12,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -38,8 +39,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BloodtitheHarvesterTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -48,7 +50,7 @@ public class BloodtitheHarvesterTests
     [Fact]
     public void Bloodtithe_Identity_Vampire_3_2_AtCostBR()
     {
-        var b = BloodtitheHarvesterFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Bloodtithe Harvester");
 
         b.Name.Should().Be("Bloodtithe Harvester");
         b.ManaCost.Should().Be("{B}{R}");
@@ -73,7 +75,7 @@ public class BloodtitheHarvesterTests
     [Fact]
     public void Bloodtithe_HasOneTriggeredAndOneActivatedAbility()
     {
-        var b = BloodtitheHarvesterFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Bloodtithe Harvester");
 
         b.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "the ETB Blood-token trigger");
@@ -88,17 +90,15 @@ public class BloodtitheHarvesterTests
     [Fact]
     public void Bloodtithe_ETB_CreatesOneBloodTokenUnderController()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var b = BloodtitheHarvesterFactory.Create(_alice, zones, bus, triggers);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Bloodtithe Harvester");
 
         // ETB via zone service — Hand → Battlefield publishes a
         // CardMovedEvent that the OnEnterBattlefieldSelf trigger picks up.
-        _alice.Zones.Hand.AddCard(b);
-        b.SetZone(ZoneType.Hand);
+        _game.Place(_alice, b, ZoneType.Hand);
         zones.MoveCardTo(b, ZoneType.Battlefield, _alice);
 
         triggers.PendingCount.Should().Be(1);
@@ -120,7 +120,7 @@ public class BloodtitheHarvesterTests
     [Fact]
     public void Bloodtithe_DamageAbility_HasOneManaCost_AndOneAnyTarget()
     {
-        var b = BloodtitheHarvesterFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Bloodtithe Harvester");
 
         var dmg = b.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -141,12 +141,10 @@ public class BloodtitheHarvesterTests
     [Fact]
     public void Bloodtithe_Activate_WithBloodAvailable_SacsBlood_AndDealsTwoToPlayer()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var zones = _game.Services.Zones;
 
-        var b = BloodtitheHarvesterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(b);
-        b.SetZone(ZoneType.Battlefield);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Bloodtithe Harvester");
+        _game.Place(_alice, b);
 
         // Seed a Blood token onto Alice's battlefield.
         var blood = Majik.Core.Tokens.TokenFactory.CreateBlood(_alice, zones);
@@ -178,9 +176,8 @@ public class BloodtitheHarvesterTests
         // half still resolves. Documented gap on the factory (no subtype-
         // sac cost primitive yet; activator is expected to gate on Blood
         // availability themselves).
-        var b = BloodtitheHarvesterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(b);
-        b.SetZone(ZoneType.Battlefield);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Bloodtithe Harvester");
+        _game.Place(_alice, b);
 
         var dmg = b.Abilities.OfType<ActivatedAbility>().Single();
         dmg.SetChosenTargets(new IReadOnlyList<object>[]

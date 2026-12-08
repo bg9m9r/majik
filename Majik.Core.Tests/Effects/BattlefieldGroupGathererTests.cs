@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -19,16 +20,15 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class BattlefieldGroupGathererTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Permanent AddArtifact(string name, Player owner, Player controller)
     {
-        var a = new Artifact(name, "{2}");
-        a.ChangeOwner(owner);
+        // It stays in its owner's battlefield list whoever controls it.
+        var a = _game.Place(owner, new Artifact(name, "{2}"));
         a.ChangeController(controller);
-        owner.Zones.Battlefield.AddCard(a);
-        a.SetZone(ZoneType.Battlefield);
         return a;
     }
 
@@ -88,11 +88,9 @@ public class BattlefieldGroupGathererTests
     {
         // Card sits in a battlefield collection but its Zone says Graveyard
         // (a stale residual) — it must be excluded.
-        var a = new Artifact("Ghost", "{1}");
-        a.ChangeOwner(_alice);
-        a.ChangeController(_alice);
-        _alice.Zones.Battlefield.AddCard(a);
-        a.SetZone(ZoneType.Graveyard);
+        var a = _game.Place(_alice, new Artifact("Ghost", "{1}"));
+        // The bare list operation, so the battlefield list keeps it.
+        ((Zone)_alice.Zones.GetZone(ZoneType.Graveyard)).Place(a, null);
 
         BattlefieldGroupGatherer
             .AllBattlefieldPermanents(new[] { _alice, _bob })

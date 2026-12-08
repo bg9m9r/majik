@@ -9,6 +9,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,6 +34,8 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "U")]
 public class FabricateTests
 {
+    private readonly TestGame _game = new();
+
     private static ChosenSpellParams EmptyChoices() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
@@ -56,8 +60,8 @@ public class FabricateTests
     [Fact]
     public void Identity_ManaCost()
     {
-        var owner = new Player("A", 20);
-        var card = FabricateFactory.Create(owner);
+        var owner = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(owner, "Fabricate");
 
         card.ManaCost.Should().Be("{2}{U}");
         card.HasType(CardType.Sorcery).Should().BeTrue();
@@ -68,15 +72,15 @@ public class FabricateTests
     {
         // Library holds a single artifact (first candidate) plus a creature.
         // The deterministic agent picks the artifact and moves it to hand.
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         var sphere = MakeArtifact("Sphere of the Suns", caster);
         var grizzly = new Creature("Grizzly Bears", "1G", 2, 2);
         grizzly.SetOwner(caster);
         grizzly.SetController(caster);
-        caster.Zones.Library.AddCard(sphere);
-        caster.Zones.Library.AddCard(grizzly);
+        _game.Place(caster, sphere, ZoneType.Library);
+        _game.Place(caster, grizzly, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(FabricateFactory.BuildSpellDefinition(caster));
 
@@ -89,13 +93,13 @@ public class FabricateTests
     [Fact]
     public void Resolve_NoArtifactInLibrary_IsNoOp()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         var grizzly = new Creature("Grizzly Bears", "1G", 2, 2);
         grizzly.SetOwner(caster);
         grizzly.SetController(caster);
-        caster.Zones.Library.AddCard(grizzly);
+        _game.Place(caster, grizzly, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(FabricateFactory.BuildSpellDefinition(caster));
 
@@ -109,11 +113,11 @@ public class FabricateTests
     {
         // CR 701.19a — declining to find a card is legal even when
         // candidates exist.
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         var sphere = MakeArtifact("Sphere of the Suns", caster);
-        caster.Zones.Library.AddCard(sphere);
+        _game.Place(caster, sphere, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeclineLibraryPickAgent());
+        _game.SetAgent(caster, new DeclineLibraryPickAgent());
 
         Resolve(FabricateFactory.BuildSpellDefinition(caster));
 

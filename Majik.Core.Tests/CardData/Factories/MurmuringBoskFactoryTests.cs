@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -138,7 +139,7 @@ public class MurmuringBoskFactoryTests : IDisposable
 
         var land = MurmuringBoskFactory.Create(alice, replacements: bus);
 
-        var after = bus.Apply(MoveIntent(land, alice));
+        var after = bus.ApplyAsync(MoveIntent(land, alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
@@ -157,7 +158,7 @@ public class MurmuringBoskFactoryTests : IDisposable
 
         var land = MurmuringBoskFactory.Create(alice, replacements: bus);
 
-        var after = bus.Apply(MoveIntent(land, alice));
+        var after = bus.ApplyAsync(MoveIntent(land, alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
@@ -178,7 +179,7 @@ public class MurmuringBoskFactoryTests : IDisposable
 
         var land = MurmuringBoskFactory.Create(alice, replacements: bus);
 
-        var after = bus.Apply(MoveIntent(land, alice));
+        var after = bus.ApplyAsync(MoveIntent(land, alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
@@ -195,7 +196,7 @@ public class MurmuringBoskFactoryTests : IDisposable
 
         var land = MurmuringBoskFactory.Create(alice, replacements: bus);
 
-        var after = bus.Apply(MoveIntent(land, alice));
+        var after = bus.ApplyAsync(MoveIntent(land, alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(

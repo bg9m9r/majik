@@ -128,11 +128,11 @@ public partial class FactorySpellsInAGameTests
 
 public partial class FactorySpellsInAGameTests
 {
-    // Unearth's return cannot ask the controller. A person's choice is never
-    // made for them: Plague Engineer has no type, nothing shrinks, and the
-    // skipped choice is reported (#3929 diagnostic).
+    // CR 614.12, 614.1c: Unearth's return now asks the controller as Plague
+    // Engineer enters (#4710, step 8.5b). Alice names Elf, so Bob's 1/1 Elf
+    // dies, the Bears is untouched, and no skipped choice is reported.
     [Fact]
-    public async Task PlagueEngineer_ReturnedByUnearth_IsNotChosenForTheController_AndTheSkipIsReported()
+    public async Task PlagueEngineer_ReturnedByUnearth_AsksTheController_AndTheChosenTypeShrinks()
     {
         var alice = new Seat { Hand = ["Unearth"], Graveyard = ["Plague Engineer"], Lands = [CardSubtype.Swamp], Picks = ["Elf"] };
         var bob = new Seat { Battlefield = ["Llanowar Elves", "Grizzly Bears"] };
@@ -144,11 +144,11 @@ public partial class FactorySpellsInAGameTests
 
         var engineer = t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield)!;
         engineer.Should().NotBeNull("Unearth returned it");
-        CreatureTypes.ChosenFor(engineer).Should().BeNull("no type is chosen for Alice without asking her");
-        t.Find(t.Bob, "Llanowar Elves", ZoneType.Battlefield).Should().NotBeNull();
+        CreatureTypes.ChosenFor(engineer).Should().Be("Elf", "Alice was asked as it entered and named Elf");
+        t.Find(t.Bob, "Llanowar Elves", ZoneType.Graveyard).Should().NotBeNull("Bob's 1/1 Elf got -1/-1");
         var bears = (Creature)t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)!;
         (bears.GetPower(), bears.GetToughness()).Should().Be((2, 2));
-        skipped.Should().Contain("Plague Engineer: ChooseCreatureTypeReplacement");
+        skipped.Should().NotContain("Plague Engineer: ChooseCreatureTypeReplacement");
     }
 }
 

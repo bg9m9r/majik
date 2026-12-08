@@ -92,6 +92,9 @@ public class CardDrawScanTests
         ["CardData/OracleTriggeredAbilityBinder.cs"] = 2,
         ["CardData/SagaBinder.cs"] = 2,
         ["CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs"] = 1,
+        // "Put the rest into your hand" of a reveal: not a draw. The move was
+        // there before #4710; it now stands next to its removal.
+        ["CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Bespoke/RevealUntilNonlandToHandTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs"] = 2,

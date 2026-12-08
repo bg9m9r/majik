@@ -52,7 +52,7 @@ public static class ManaAbilityCosts
 
     /// <summary>"Pay N life" (CR 119.4, 119.8).</summary>
     public static Action<Player> PayLife(int life) =>
-        Declare(p => p.LoseLife(life), new ManaAbilityCost(Life: life));
+        Declare(p => Primitives.Fx.PayLife(p, life), new ManaAbilityCost(Life: life));
 
     /// <summary>"[This] deals N damage to you" on activation (a painland,
     /// City of Brass). It is damage, not life paid: the

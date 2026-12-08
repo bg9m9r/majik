@@ -1,9 +1,9 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
@@ -455,7 +455,7 @@ public static class ManlandBinder
         // Subtypes: a fixed parsed subtype, OR every creature subtype the engine
         // models for an "all creature types" body (CR 205.3m).
         var capturedSubtypes = isAllCreatureTypes
-            ? Majik.Core.CardData.Factories.MutavaultAnimateEffect.EveryCreatureType.ToArray()
+            ? CreatureTypes.AllSubtypes.ToArray()
             : subtypes.ToArray();
         var extraTypes = isArtifact ? new[] { CardType.Artifact } : null;
         // CR 613.1e (Layer 5) — the animate line names the body's colour(s)
@@ -1073,9 +1073,9 @@ public static class ManlandBinder
             $"{land.Name}: defending player loses {lose} life; you gain {gain} life (attack trigger)",
             () =>
             {
-                capturedDefender?.LoseLife(lose);
+                if (capturedDefender is not null) Fx.LoseLife(capturedDefender, lose);
                 var ctrl = land.Controller ?? controller;
-                ctrl.GainLife(gain);
+                Fx.GainLife(ctrl, gain);
             });
 
         var trigger = new TriggeredAbility(
@@ -1374,7 +1374,7 @@ public static class ManlandBinder
                     // ability; read it from the per-activation X ledger.
                     var amount = isXPump ? Math.Max(0, ctx.ChosenX ?? 0) : fixedPump;
                     if (amount == 0) return ValueTask.CompletedTask;
-                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.Factories.ManlandCyclePumpEffect(
+                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.ManlandCyclePumpEffect(
                         land, amount, 0));
                     return ValueTask.CompletedTask;
                 });
@@ -1388,7 +1388,7 @@ public static class ManlandBinder
                 resolve: ctx =>
                 {
                     if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
-                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.Factories.ManlandCycleSwitchPTEffect(land));
+                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.ManlandCycleSwitchPTEffect(land));
                     return ValueTask.CompletedTask;
                 });
         }
@@ -1496,7 +1496,7 @@ public static class ManlandBinder
             var pump = Effect.WithContext(
                 $"{land.Name}: +{p}/+{t} until end of turn (cast instant or sorcery, CR 603.1)",
                 ctx => ResolvingGame.Effects(ctx, effects).Register(
-                    new Majik.Core.CardData.Factories.ManlandCyclePumpEffect(land, p, t)));
+                    new Majik.Core.CardData.ManlandCyclePumpEffect(land, p, t)));
 
             // CR 300.1 / 307.1 / 112.1 — match the controller's own cast of a
             // spell whose card has the Instant or Sorcery type. Same predicate

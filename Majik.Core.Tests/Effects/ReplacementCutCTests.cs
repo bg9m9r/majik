@@ -5,20 +5,21 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class ReplacementCutCTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // ---------- ETB-with-counters (Hardened Scales) ----------
 
     [Fact]
     public void HardenedScales_BumpsPlusOnePlusOneAmountByOne()
     {
-        var bus = new ReplacementBus();
-        var bear = new Creature("Walker", "2G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bus = _game.Services.Replacements;
+        var bear = _game.Place(_alice, new Creature("Walker", "2G", 2, 2));
 
         // Replacement: if +1/+1 counters would be placed, increase amount by 1.
         bus.Register(new LambdaReplacement<CounterAddIntent>(
@@ -34,7 +35,7 @@ public class ReplacementCutCTests
     [Fact]
     public void HardenedScales_DoesNotApplyToMinusOneMinusOne()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var bear = new Creature("X", "2G", 2, 2) { Owner = _alice, Controller = _alice };
         bus.Register(new LambdaReplacement<CounterAddIntent>(
             applies: (i, _) => i.Type == CounterType.PlusOnePlusOne,
@@ -49,9 +50,8 @@ public class ReplacementCutCTests
     [Fact]
     public void RegenerationShield_CancelsDestroy_TapsClearsDamage()
     {
-        var bus = new ReplacementBus();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bus = _game.Services.Replacements;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bear.TakeDamage(1);
 
         var shield = new RegenerationShieldEffect(bear);
@@ -66,9 +66,8 @@ public class ReplacementCutCTests
     [Fact]
     public void RegenerationShield_IsOneShot_SecondDestroyGoesThrough()
     {
-        var bus = new ReplacementBus();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bus = _game.Services.Replacements;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bus.Register(new RegenerationShieldEffect(bear));
 
         var first = bus.Apply(new DestroyIntent(bear));
@@ -81,11 +80,9 @@ public class ReplacementCutCTests
     [Fact]
     public void RegenerationShield_OnlyAppliesToItsTarget()
     {
-        var bus = new ReplacementBus();
-        var protectedBear = new Creature("A", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        var otherBear = new Creature("B", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bus = _game.Services.Replacements;
+        var protectedBear = _game.Place(_alice, new Creature("A", "1G", 2, 2));
+        var otherBear = _game.Place(_alice, new Creature("B", "1G", 2, 2));
         bus.Register(new RegenerationShieldEffect(protectedBear));
 
         var result = bus.Apply(new DestroyIntent(otherBear));

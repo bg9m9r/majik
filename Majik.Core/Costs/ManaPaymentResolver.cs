@@ -104,11 +104,14 @@ public sealed partial class ManaPaymentResolver
     /// floating mana and sources count only as far as the spell may spend
     /// them (CR 106.4).
     /// </summary>
-    public bool CanAfford(Player payer, ManaCost cost, ICard spell)
-    {
-        var spend = ManaSpendContext.ForProspectiveCast(spell, payer);
-        return payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
-    }
+    public bool CanAfford(Player payer, ManaCost cost, ICard spell) =>
+        CanAfford(payer, cost, ManaSpendContext.ForProspectiveCast(spell, payer));
+
+    /// <summary><see cref="CanAfford(Player, ManaCost, ICard)"/> under
+    /// <paramref name="spend"/>, which may also withhold sources the same
+    /// cast uses another way (<see cref="ManaSpendContext.Withholds"/>).</summary>
+    public bool CanAfford(Player payer, ManaCost cost, ManaSpendContext spend) =>
+        payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
 
     /// <summary>
     /// The mana ability each source in <paramref name="payment"/> activates to
@@ -367,7 +370,7 @@ public sealed partial class ManaPaymentResolver
     /// spend. No spend context: every ability (the spell path checks its
     /// restrictions at payment).</summary>
     private static bool Permitted(IManaAbility ability, ManaSpendContext? spend) =>
-        spend is not { } s || s.Permits((ability as ManaAbility)?.SpendRestriction);
+        spend is not { } s || (s.Permits((ability as ManaAbility)?.SpendRestriction) && !s.Withholds(ability));
 
     /// <summary>#4075 — a mana ability whose only cost is tapping its source
     /// (no life, damage, mana, sacrifice or other cost).</summary>
@@ -1308,16 +1311,9 @@ public sealed partial class ManaPaymentResolver
         return true;
     }
 
-    /// <summary>CR 107.4f / 119.4 — pay the life for Phyrexian pips: life
-    /// loss through <see cref="Player.LoseLife"/>, published as a cost
-    /// (<see cref="Majik.Core.Events.LifePaidEvent"/>) as
-    /// <see cref="PayLifeCost"/> does.</summary>
-    private void PayPhyrexianLife(Player payer, int life)
-    {
-        if (life <= 0) return;
-        payer.LoseLife(life);
-        _eventBus?.Publish(new Majik.Core.Events.LifePaidEvent(payer, life, wasCost: true));
-    }
+    /// <summary>CR 107.4f / 119.4 — pay the life for Phyrexian pips.</summary>
+    private void PayPhyrexianLife(Player payer, int life) =>
+        Majik.Core.Primitives.Fx.PayLife(payer, life, _eventBus);
 
     /// <summary>
     /// CR 106.4 — count the units of <paramref name="color"/> that are

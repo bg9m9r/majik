@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,15 +29,8 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "C")]
 public class FountainportTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
-
-    public FountainportTests()
-    {
-        _zones = new ZoneService(_bus, _replacements);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity — plain Land, no supertype/subtype, no mana cost.
@@ -45,7 +39,7 @@ public class FountainportTests
     [Fact]
     public void Fountainport_Identity_IsPlainLand()
     {
-        var land = FountainportFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
 
         land.Name.Should().Be("Fountainport");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -62,7 +56,7 @@ public class FountainportTests
     [Fact]
     public void Fountainport_HasExactlyOneManaAbility_ColorlessC()
     {
-        var land = FountainportFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
 
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
         manaAbilities.Should().HaveCount(1, "only one printed mana ability: {T}: Add {C}");
@@ -77,7 +71,7 @@ public class FountainportTests
     [Fact]
     public void Fountainport_HasThreeActivatedAbilities()
     {
-        var land = FountainportFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
 
         land.Abilities.OfType<ActivatedAbility>().Should().HaveCount(3,
             "draw / create-Fish / create-Treasure");
@@ -90,7 +84,7 @@ public class FountainportTests
     [Fact]
     public void Fountainport_DrawAbility_CostStack_Is_2Generic_TapSelf_SacToken()
     {
-        var land = FountainportFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
 
         var draw = DrawAbility(land);
         draw.Costs.Should().HaveCount(3);
@@ -108,12 +102,12 @@ public class FountainportTests
     [Fact]
     public void Fountainport_DrawAbility_Resolve_DrawsOneCard_ForController()
     {
-        var land = FountainportFactory.Create(_alice);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
+        _game.Place(_alice, land);
 
         var top = new Card("Mountain", "", new[] { CardType.Land });
         top.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(top);
+        _game.Place(_alice, top, ZoneType.Library);
 
         _alice.Zones.Hand.Count.Should().Be(0);
 
@@ -129,7 +123,7 @@ public class FountainportTests
     [Fact]
     public void Fountainport_FishAbility_CostStack_Is_3Generic_TapSelf_PayOneLife()
     {
-        var land = FountainportFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
 
         var fish = FishAbility(land);
         fish.Costs.Should().HaveCount(3);
@@ -146,8 +140,8 @@ public class FountainportTests
     [Fact]
     public void Fountainport_FishAbility_Resolve_CreatesOneOneBlueFishToken()
     {
-        var land = FountainportFactory.Create(_alice, _zones);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
+        _game.Place(_alice, land);
 
         FishAbility(land).Resolve();
 
@@ -169,7 +163,7 @@ public class FountainportTests
     [Fact]
     public void Fountainport_TreasureAbility_CostStack_Is_4Generic_TapSelf()
     {
-        var land = FountainportFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
 
         var treasure = TreasureAbility(land);
         treasure.Costs.Should().HaveCount(2);
@@ -182,8 +176,8 @@ public class FountainportTests
     [Fact]
     public void Fountainport_TreasureAbility_Resolve_CreatesTreasureToken()
     {
-        var land = FountainportFactory.Create(_alice, _zones);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Fountainport");
+        _game.Place(_alice, land);
 
         TreasureAbility(land).Resolve();
 

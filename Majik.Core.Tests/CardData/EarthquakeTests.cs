@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,8 +30,9 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "R")]
 public class EarthquakeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -39,7 +41,7 @@ public class EarthquakeTests
     [Fact]
     public void Earthquake_Identity()
     {
-        var c = EarthquakeFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Earthquake");
 
         c.Name.Should().Be("Earthquake");
         c.ManaCost.Should().Be("{X}{R}");
@@ -120,13 +122,11 @@ public class EarthquakeTests
 
         var artifact = new Artifact("Mishra's Bauble", "{0}");
         artifact.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(artifact);
-        artifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, artifact);
 
         var land = new Land("Mountain");
         land.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var effects = EarthquakeFactory.BuildResolveEffect(new[] { _alice, _bob }, x: 2);
         foreach (var e in effects) e.Execute();
@@ -154,7 +154,7 @@ public class EarthquakeTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature NewCreatureOnBattlefield(
+    private Creature NewCreatureOnBattlefield(
         Player owner, string name, string manaCost, int power, int toughness, bool flying = false)
     {
         var c = new Creature(name, manaCost, power, toughness);
@@ -164,8 +164,7 @@ public class EarthquakeTests
         {
             c.AddAbility(new KeywordAbility("Flying", source: c, controller: owner));
         }
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 }

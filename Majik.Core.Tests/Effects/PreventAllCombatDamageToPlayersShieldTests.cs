@@ -3,19 +3,22 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
 public class PreventAllCombatDamageToPlayersShieldTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void BlocksCombatDamageToAnyPlayer()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllCombatDamageToPlayersShield());
 
         var attacker = new Creature("a", "", 4, 4);
-        var defender = new Player("D", 20);
+        var defender = _game.Bob;
         bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender))
             .Should().BeNull();
     }
@@ -23,7 +26,7 @@ public class PreventAllCombatDamageToPlayersShieldTests
     [Fact]
     public void DoesNotBlockCombatDamageToCreatures()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllCombatDamageToPlayersShield());
 
         var attacker = new Creature("a", "", 4, 4);
@@ -36,12 +39,12 @@ public class PreventAllCombatDamageToPlayersShieldTests
     [Fact]
     public void DoesNotBlockNonCombatDamageToPlayers()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllCombatDamageToPlayersShield());
 
         // Source is an Instant (Lightning Bolt-style), not a Creature.
         var bolt = new Instant("Bolt", "{R}");
-        var victim = new Player("V", 20);
+        var victim = _game.Bob;
         var result = bus.Apply(new DamageIntent(bolt, 3, TargetPlayer: victim));
         result.Should().NotBeNull("non-combat damage still resolves");
         result!.Amount.Should().Be(3);
@@ -50,7 +53,7 @@ public class PreventAllCombatDamageToPlayersShieldTests
     [Fact]
     public void DoesNotBlockCombatDamageToPlaneswalkers()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllCombatDamageToPlayersShield());
 
         var attacker = new Creature("a", "", 4, 4);
@@ -63,12 +66,12 @@ public class PreventAllCombatDamageToPlayersShieldTests
     [Fact]
     public void DropsAtEndOfTurn()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllCombatDamageToPlayersShield());
         bus.ExpireEndOfTurn();
 
         var attacker = new Creature("a", "", 4, 4);
-        var defender = new Player("D", 20);
+        var defender = _game.Bob;
         var result = bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender));
         result.Should().NotBeNull();
     }

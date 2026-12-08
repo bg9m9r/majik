@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,20 +30,18 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ExcludeTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ExcludeTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // -------------------------------------------------------------------------
@@ -52,7 +51,7 @@ public class ExcludeTests
     [Fact]
     public void Create_HasInstantShape_Blue_2U()
     {
-        var exclude = ExcludeFactory.Create(_alice);
+        var exclude = (Instant)_game.Game.CreateCard(_alice, "Exclude");
 
         exclude.Name.Should().Be("Exclude");
         exclude.HasType(CardType.Instant).Should().BeTrue();
@@ -95,14 +94,12 @@ public class ExcludeTests
     [Fact]
     public async Task CountersCreatureSpell_AndCasterDrawsCard()
     {
-        var exclude = ExcludeFactory.Create(_alice);
-        exclude.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(exclude);
+        var exclude = (Instant)_game.Game.CreateCard(_alice, "Exclude");
+        _game.Place(_alice, exclude, ZoneType.Hand);
 
         // Seed Alice's library so she can draw.
         var libraryCard = new Creature("Island Fish", "{5}{U}{U}", 6, 8) { Owner = _alice, Controller = _alice };
-        _alice.Zones.Library.AddCard(libraryCard);
-        libraryCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, libraryCard, ZoneType.Library);
 
         // Bob casts a creature spell.
         var bobCreature = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
@@ -139,14 +136,12 @@ public class ExcludeTests
     [Fact]
     public async Task DoesNotCounterNoncreatureSpell_AndDoesNotDraw()
     {
-        var exclude = ExcludeFactory.Create(_alice);
-        exclude.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(exclude);
+        var exclude = (Instant)_game.Game.CreateCard(_alice, "Exclude");
+        _game.Place(_alice, exclude, ZoneType.Hand);
 
         // Seed Alice's library — if a draw erroneously fires we'll detect it.
         var libraryCard = new Creature("Canary", "{0}", 1, 1) { Owner = _alice, Controller = _alice };
-        _alice.Zones.Library.AddCard(libraryCard);
-        libraryCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, libraryCard, ZoneType.Library);
 
         // Bob casts a sorcery spell (non-creature).
         var bobSorcery = new Sorcery("Dark Ritual", "{B}") { Owner = _bob, Controller = _bob };
@@ -183,9 +178,8 @@ public class ExcludeTests
     [Fact]
     public async Task CountersCreatureSpell_EmptyLibrary_FlagsSbaLoss()
     {
-        var exclude = ExcludeFactory.Create(_alice);
-        exclude.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(exclude);
+        var exclude = (Instant)_game.Game.CreateCard(_alice, "Exclude");
+        _game.Place(_alice, exclude, ZoneType.Hand);
 
         // Alice has NO library cards.
 

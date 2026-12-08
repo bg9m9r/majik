@@ -25,9 +25,7 @@ public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
     private static readonly IReadOnlyDictionary<string, string> NotAsked = new Dictionary<string, string>
     {
         ["ExileSelfFromGraveyardCost"] = "exiles the card itself (unearth-style, scavenge): nothing to choose",
-        ["DelveAlternativeCost"] = "the player chooses how many as well as which: pending #4208",
-        ["DelveCost"] = "the player chooses how many as well as which: pending #4208",
-        ["EscapeAlternativeCost"] = "the player chooses which other cards with the cast: pending #4208",
+        ["DelveAlternativeCost"] = "a shim of the test-only cost probes, built by no game; removed with them (#4875)",
     };
 
     private static readonly Regex CostClass = new(@"class\s+(?<name>\w+Cost)\b[^{]*\{", RegexOptions.Compiled);
@@ -62,21 +60,25 @@ public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
     [Fact]
     public void EveryCostThatExilesFromAGraveyard_AsksThePlayer_OrIsListedWithItsReason()
     {
+        // Asked through the one card choice (IChooseCardsCost), or, for a
+        // payment of part of the total (delve, #4860), by TotalCostPayments.
         var asking = typeof(IChooseCardsCost).Assembly.GetTypes()
-            .Where(t => !t.IsAbstract && typeof(IChooseCardsCost).IsAssignableFrom(t))
+            .Where(t => !t.IsAbstract
+                && (typeof(IChooseCardsCost).IsAssignableFrom(t) || typeof(IPaysPartOfTotal).IsAssignableFrom(t)))
             .Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
         var exiling = GraveyardExilingCostClasses();
         foreach (var name in exiling)
             output.WriteLine($"{name}: {(asking.Contains(name) ? "asks" : NotAsked.GetValueOrDefault(name, "NOT LISTED"))}");
 
         exiling.Where(n => !asking.Contains(n) && !NotAsked.ContainsKey(n)).Should().BeEmpty(
-            "a cost that exiles graveyard cards the player chooses implements IChooseCardsCost, so the cast or activation asks (CR 601.2h, 602.2b)");
+            "a cost that exiles graveyard cards the player chooses implements IChooseCardsCost (or IPaysPartOfTotal), so the cast or activation asks (CR 601.2h, 602.2b)");
         NotAsked.Keys.Where(n => !exiling.Contains(n)).Should().BeEmpty("the list names only classes that exist and exile from a graveyard");
         NotAsked.Keys.Where(asking.Contains).Should().BeEmpty("a class that asks is not on the list");
         asking.Where(exiling.Contains).Should().BeEquivalentTo(new[]
         {
             "ExileCardsFromGraveyardAdditionalCost", "ExileCreaturesFromGraveyardAdditionalCost", "ExileLandCardFromGraveyardCost",
             "ExileGraveyardCardsAdditionalCost", "ExileGraveyardCardsCost",
+            "DelveCost", "EscapeAlternativeCost",
         });
     }
 

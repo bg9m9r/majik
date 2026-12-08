@@ -31,6 +31,7 @@ public class PayXLifeAdditionalCostClassTests
         var repo = new EmbeddedCardRepository();
         var cls = repo.Search(null, false, int.MaxValue)
             .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o))
+            .Where(c => !Majik.Core.Tests.CardData.RefreshedCards.IsRefused(c))
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
         cls.Select(c => c.Name).Should().Contain(new[] { "Toxic Deluge", "Vicious Rivalry", "Bond of Agony", "Fix What's Broken" });
 

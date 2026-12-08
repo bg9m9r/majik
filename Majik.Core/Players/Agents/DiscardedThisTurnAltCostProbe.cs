@@ -1,5 +1,4 @@
 using Majik.Core.Cards;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -16,7 +15,7 @@ namespace Majik.Core.Players.Agents;
 ///
 /// <para>This probe is the LIVE-engine seam that was previously missing: the
 /// {B/R} permission existed only as a caller-built cost
-/// (<see cref="AsmoranomardicadaistinaculdacarFactory.BuildAlternativeCost"/>)
+/// (the card's own <c>BuildAlternativeCost</c>)
 /// that nothing in the dispatch path ever discovered. Registering this probe
 /// in <see cref="AlternativeCostProbeRegistry.CreateDefault"/> means the
 /// heuristic bot now auto-offers the cost whenever its gate is open, exactly
@@ -80,18 +79,10 @@ public sealed class DiscardedThisTurnAltCostProbe : IAlternativeCostProbe
     }
 
     /// <summary>
-    /// Built-in lookup that recognizes the ship-list of discard-gated
-    /// alt-cost cards by name, returning each card's alternative mana-cost
-    /// string. Wired by callers that don't have a richer per-card metadata
-    /// source. Asmoranomardicadaistinaculdacar = {B/R}.
+    /// The lookup the registry uses: the card's own printed discard-gated cost
+    /// (<see cref="Card.PrintedDiscardedThisTurnCost"/>), which the card's
+    /// definition sets. No card is named here.
     /// </summary>
-    public static string? DefaultLookup(ICard card)
-    {
-        return card.Name switch
-        {
-            AsmoranomardicadaistinaculdacarFactory.CardName
-                => AsmoranomardicadaistinaculdacarFactory.AlternativeManaCost,
-            _ => null,
-        };
-    }
+    public static string? DefaultLookup(ICard card) =>
+        (card as Card)?.PrintedDiscardedThisTurnCost;
 }

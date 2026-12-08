@@ -58,8 +58,9 @@ public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper out
     {
         var pairings = new[]
         {
-            ("Yawg", "Rhinos"), ("GruulBroodscale", "Prowess"), ("Rhinos", "RubyStorm"),
-            ("EldraziTron", "Yawg"), ("BorosEnergy", "Affinity"), ("AzoriusBlink", "GruulBroodscale"),
+            ("Yawg", "Rhinos"), ("BorosEnergy", "Prowess"), ("Rhinos", "RubyStorm"),
+            ("EldraziTron", "Yawg"), ("BorosEnergy", "Affinity"), ("AzoriusBlink", "Affinity"),
+            ("Affinity", "BorosEnergy"), ("Prowess", "BorosEnergy"),
         };
         var wrong = new List<string>();
         int tokens = 0, cards = 0;

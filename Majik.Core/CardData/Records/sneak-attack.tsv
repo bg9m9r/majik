@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sneak Attack	hash	341158b29eecaf38	
+Sneak Attack	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Enchantment
+Sneak Attack	1	PoolWideningCardsInAGameTests.SneakAttack_PutsAChosenCreatureWithHaste_AndSacrificesItAtEndStep	{R}: You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.

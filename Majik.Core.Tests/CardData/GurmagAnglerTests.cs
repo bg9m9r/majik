@@ -117,7 +117,7 @@ public class GurmagAnglerTests
             _alice, ang,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
             agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         // All 6 delve-paid cards are now in exile.
         _alice.Zones.Exile.GetCards().Should().HaveCount(6);

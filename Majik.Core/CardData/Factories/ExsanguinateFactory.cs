@@ -1,3 +1,4 @@
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -5,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -71,6 +73,13 @@ public static class ExsanguinateFactory
         return (Sorcery)CardDefinitionFactory.Build(def, owner);
     }
 
+    /// <summary>The spell in a game (CR 608.2).</summary>
+    public static SpellDefinition Definition(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return BuildSpellDefinition(ctx.Caster);
+    }
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Exsanguinate — a variable-X
     /// spell with no modes and no targets ("each opponent" is global, not a
@@ -126,13 +135,13 @@ public static class ExsanguinateFactory
                     {
                         if (ReferenceEquals(p, caster)) continue;
                         if (p.HasLost) continue;
-                        p.LoseLife(x);
+                        Fx.LoseLife(p, x);
                         lifeLost += x;
                     }
 
                     // CR 119.3 — "you gain life equal to the life lost this
                     // way" is a SEPARATE life-change event from the losses.
-                    if (lifeLost > 0) caster.GainLife(lifeLost);
+                    if (lifeLost > 0) Fx.GainLife(caster, lifeLost);
                 }),
         };
     }

@@ -695,9 +695,12 @@ public sealed class EngineSimulator : ISearchSimulator
         if (root.MaterializedWorldPlayers is { } cached) return cached;
 
         var worldBase = GameStateCloner.Clone(root.LivePlayers);
-        DeterminizationSampler.Resample(worldBase.Players, root.SearchedSeatId, deck, seed,
-            observedPublic: root.ObservedPublic,
-            buildCard: BuildSampledCard);
+        // The sampled cards are the copy's: built, numbered and placed in its
+        // game, not in the one the bot is asked in (#4757).
+        using (worldBase.Players.Select(p => p.Game).FirstOrDefault(g => g is not null)?.EnterScope())
+            DeterminizationSampler.Resample(worldBase.Players, root.SearchedSeatId, deck, seed,
+                observedPublic: root.ObservedPublic,
+                buildCard: BuildSampledCard);
         root.MaterializedWorldPlayers = worldBase.Players;
         return worldBase.Players;
     }

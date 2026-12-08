@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,12 +33,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ConspicuousSnoopTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void ConspicuousSnoop_Is_GoblinRogueCreature_2_2_AtCostRR()
     {
-        var snoop = ConspicuousSnoopFactory.Create(_alice);
+        var snoop = (Creature)_game.Game.CreateCard(_alice, "Conspicuous Snoop");
 
         snoop.Name.Should().Be("Conspicuous Snoop");
         snoop.ManaCost.Should().Be("{R}{R}");
@@ -68,7 +70,7 @@ public class ConspicuousSnoopTests
     [Fact]
     public void ConspicuousSnoop_HasThree_StaticRiders_WithPrintedDescriptions()
     {
-        var snoop = ConspicuousSnoopFactory.Create(_alice);
+        var snoop = (Creature)_game.Game.CreateCard(_alice, "Conspicuous Snoop");
 
         var statics = snoop.Abilities.OfType<StaticAbility>().ToList();
         statics.Should().HaveCount(3);
@@ -84,14 +86,14 @@ public class ConspicuousSnoopTests
     [Fact]
     public void LookAtTopOfLibrary_EmptyLibrary_ReturnsNull()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         ConspicuousSnoopFactory.LookAtTopOfLibrary(alice).Should().BeNull();
     }
 
     [Fact]
     public void LookAtTopOfLibrary_ReturnsFirstCardInLibrary()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var goblinGuide = new Creature(
             name: "Goblin Guide",
@@ -99,14 +101,10 @@ public class ConspicuousSnoopTests
             power: 2,
             toughness: 2,
             subtypes: new[] { CardSubtype.Goblin });
-        goblinGuide.SetOwner(alice);
-        alice.Zones.Library.AddCard(goblinGuide);
-        goblinGuide.SetZone(ZoneType.Library);
+        _game.Place(alice, goblinGuide, ZoneType.Library);
 
         var bait = new Card("Random Card", "");
-        bait.SetOwner(alice);
-        alice.Zones.Library.AddCard(bait);
-        bait.SetZone(ZoneType.Library);
+        _game.Place(alice, bait, ZoneType.Library);
 
         ConspicuousSnoopFactory.LookAtTopOfLibrary(alice).Should().BeSameAs(goblinGuide,
             "first card added is the top of the library");
@@ -115,7 +113,7 @@ public class ConspicuousSnoopTests
     [Fact]
     public void IsTopOfLibraryGoblin_TrueWhenGoblinOnTop()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var goblinGuide = new Creature(
             name: "Goblin Guide",
@@ -123,9 +121,7 @@ public class ConspicuousSnoopTests
             power: 2,
             toughness: 2,
             subtypes: new[] { CardSubtype.Goblin });
-        goblinGuide.SetOwner(alice);
-        alice.Zones.Library.AddCard(goblinGuide);
-        goblinGuide.SetZone(ZoneType.Library);
+        _game.Place(alice, goblinGuide, ZoneType.Library);
 
         ConspicuousSnoopFactory.IsTopOfLibraryGoblin(alice).Should().BeTrue();
     }
@@ -133,13 +129,11 @@ public class ConspicuousSnoopTests
     [Fact]
     public void IsTopOfLibraryGoblin_FalseWhenNonGoblinOnTop()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2,
             subtypes: new[] { CardSubtype.Bear });
-        bear.SetOwner(alice);
-        alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(alice, bear, ZoneType.Library);
 
         ConspicuousSnoopFactory.IsTopOfLibraryGoblin(alice).Should().BeFalse();
     }
@@ -147,7 +141,7 @@ public class ConspicuousSnoopTests
     [Fact]
     public void IsTopOfLibraryGoblin_FalseWhenLibraryEmpty()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         ConspicuousSnoopFactory.IsTopOfLibraryGoblin(alice).Should().BeFalse(
             "no top card = no Goblin");
     }
@@ -161,22 +155,15 @@ public class ConspicuousSnoopTests
     [Fact]
     public void OnBattlefield_GoblinOnTop_IsCastableFromTop()
     {
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
-        var bus = new Majik.Core.Events.EventBus();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var snoop = ConspicuousSnoopFactory.Create(alice, bus);
-        snoop.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(snoop);
+        var snoop = (Creature)_game.Game.CreateCard(alice, "Conspicuous Snoop");
+        _game.Enter(alice, snoop);
 
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2,
             subtypes: new[] { CardSubtype.Goblin });
-        goblin.SetOwner(alice);
-        alice.Zones.Library.AddCard(goblin);
-        goblin.SetZone(ZoneType.Library);
+        _game.Place(alice, goblin, ZoneType.Library);
 
-        // Nudge the lifecycle to sync (mirrors the source moving in).
-        bus.Publish(new Majik.Core.Events.CardMovedEvent(snoop, ZoneType.Library, ZoneType.Battlefield));
 
         Majik.Core.Rules.LibraryTopPlayPermissions.MayCastTopCard(alice, goblin)
             .Should().BeTrue("a Goblin card on top is castable while Snoop is out");
@@ -185,20 +172,14 @@ public class ConspicuousSnoopTests
     [Fact]
     public void OnBattlefield_NonGoblinOnTop_NotCastableFromTop()
     {
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
-        var bus = new Majik.Core.Events.EventBus();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var snoop = ConspicuousSnoopFactory.Create(alice, bus);
-        snoop.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(snoop);
-        bus.Publish(new Majik.Core.Events.CardMovedEvent(snoop, ZoneType.Library, ZoneType.Battlefield));
+        var snoop = (Creature)_game.Game.CreateCard(alice, "Conspicuous Snoop");
+        _game.Enter(alice, snoop);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2,
             subtypes: new[] { CardSubtype.Bear });
-        bear.SetOwner(alice);
-        alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(alice, bear, ZoneType.Library);
 
         Majik.Core.Rules.LibraryTopPlayPermissions.MayCastTopCard(alice, bear)
             .Should().BeFalse("only a Goblin card on top is castable");
@@ -207,26 +188,18 @@ public class ConspicuousSnoopTests
     [Fact]
     public void LeavingBattlefield_RevokesCastGrant()
     {
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
-        var bus = new Majik.Core.Events.EventBus();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var snoop = ConspicuousSnoopFactory.Create(alice, bus);
-        snoop.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(snoop);
-        bus.Publish(new Majik.Core.Events.CardMovedEvent(snoop, ZoneType.Library, ZoneType.Battlefield));
+        var snoop = (Creature)_game.Game.CreateCard(alice, "Conspicuous Snoop");
+        _game.Enter(alice, snoop);
 
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2,
             subtypes: new[] { CardSubtype.Goblin });
-        goblin.SetOwner(alice);
-        alice.Zones.Library.AddCard(goblin);
-        goblin.SetZone(ZoneType.Library);
+        _game.Place(alice, goblin, ZoneType.Library);
         Majik.Core.Rules.LibraryTopPlayPermissions.MayCastTopCard(alice, goblin).Should().BeTrue();
 
         // Snoop leaves — CR 603.6e revokes the grant.
-        alice.Zones.Battlefield.RemoveCard(snoop);
-        snoop.SetZone(ZoneType.Graveyard);
-        bus.Publish(new Majik.Core.Events.CardMovedEvent(snoop, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(snoop, ZoneType.Battlefield, ZoneType.Graveyard);
 
         Majik.Core.Rules.LibraryTopPlayPermissions.MayCastTopCard(alice, goblin)
             .Should().BeFalse("the grant is revoked once Snoop leaves the battlefield");

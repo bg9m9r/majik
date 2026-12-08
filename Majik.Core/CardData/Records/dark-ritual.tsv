@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dark Ritual	hash	08777824e905b922	
+Dark Ritual	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant
+Dark Ritual	1	PoolWideningCardsInAGameTests.Rituals_AddTheirMana	Add {B}{B}{B}.

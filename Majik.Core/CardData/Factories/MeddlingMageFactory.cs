@@ -104,14 +104,6 @@ public static class MeddlingMageFactory
         return mage;
     }
 
-    internal static Creature Create(Player owner, GameContext? game, IEventBus? eventBus)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-        var chosen = CardNameChoice.ChooseSync(
-            game, owner, CardNameChoice.NonlandCardNameLabel, nonlandOnly: true);
-        return Create(owner, chosenName: chosen, eventBus: eventBus);
-    }
-
     /// <summary>
     /// Construct a Meddling Mage with <paramref name="chosenName"/> as the
     /// ETB-declared name. When <paramref name="eventBus"/> is supplied, the

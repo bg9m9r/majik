@@ -1,0 +1,5 @@
+card	line	proved by	text
+Fatal Push	hash	ef6c28b488003433	
+Fatal Push	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant
+Fatal Push	1	FactorySpellsInAGameTests.FatalPush_WithoutRevolt_DestroysOnlyManaValueTwoOrLess	Destroy target creature if it has mana value 2 or less.
+Fatal Push	2	FactorySpellsInAGameTests.FatalPush_Revolt_CountsOnlyHerPermanents_ThisTurn, FactorySpellsInAGameTests.FatalPush_WithRevolt_DestroysManaValueFourOrLess	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.

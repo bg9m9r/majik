@@ -40,12 +40,12 @@ public class ObjectStateClassificationTests
         "Card.TokenColorsOverride", "Card.AdventureSpec", "Card.SplitSpec", "Card._mdfcState", "Card.BackFaceOf",
         "Card._castTimingRestriction", "Card._restrictedCastZones", "Card.IsVanillaShell",
         "Card.SelfManagesEntersWithCounters", "Card.PrintedEvoke", "Card.PrintedFlashback",
-        "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedSuspend", "Card.MiracleCost",
+        "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedDiscardedThisTurnCost", "Card.PrintedAlternativeCost", "Card.UnreadAlternativeCost", "Card.PrintedSuspend", "Card.PrintedEscape", "Card.MiracleCost",
         "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.ZoneChanged", "Card.HeldBy",
         "Card._commitDepth", "Card._keepsIdentity",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
-        "Creature.IsCommander", "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
+        "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
         "Permanent.IsToken", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
         "Permanent._faceDownIntrinsicAbilities",
     ];
@@ -67,7 +67,6 @@ public class ObjectStateClassificationTests
         // cache: which re-entries have already been reported, so each is reported once
         "ContinuousEffectsService.ReportedReentry",
         // trigger scratch: the life amount a trigger saw, until it resolves
-        "EnduringTenacityFactory._pendingAmounts",
         // wiring: the card's graveyard-cast permission registration
         "FestivalOfEmbersFactory._gates",
         // wiring: which cards already have their graveyard-exile ability bound
@@ -75,7 +74,6 @@ public class ObjectStateClassificationTests
         // wiring: a hand's reveal list, kept per player
         "HandReveals.Lists",
         // trigger scratch: the damage amount a trigger saw, until it resolves
-        "KavuPredatorFactory._pendingAmounts",
         // wiring: the card's graveyard-cast permission registration
         "LurrusOfTheDreamDenFactory._gates",
         // cache: the cost declaration of a mana ability object
@@ -91,7 +89,6 @@ public class ObjectStateClassificationTests
         // cache: the card definition looked up for a card
         "TurnDriver._definitionMemo",
         // trigger scratch: the life amount a trigger saw, until it resolves
-        "VitoThornOfTheDuskRoseFactory._pendingAmounts",
     ];
 
     private static string Name(Type type, FieldInfo field)

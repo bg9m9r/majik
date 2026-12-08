@@ -121,6 +121,15 @@ public sealed class ReplacementBus
             ? new object[] { ProtectionDamagePrevention.Instance }
             : Array.Empty<object>();
 
+    /// <summary>CR 614.17 — whether a "can't" stops <paramref name="intent"/>
+    /// from happening at all. Nothing is applied: for a rule that asks before
+    /// it acts (a cost that can't be paid, CR 119.8).</summary>
+    public bool Prohibits<TIntent>(TIntent intent) where TIntent : class
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        return ApplicableNow(intent, Array.Empty<object>()).Any(e => e.IsProhibition);
+    }
+
     /// <summary>
     /// Push an intent through the bus, in the order the affected player picks
     /// when it matters (CR 616.1, <see cref="OrderChooser"/>). Returns the
@@ -139,8 +148,10 @@ public sealed class ReplacementBus
     /// <summary>
     /// #3929 — <see cref="Apply{TIntent}"/> for a move that cannot ask a
     /// player (a synchronous direct add): replacements that need a choice
-    /// (<see cref="IReplacementEffect{TIntent}.RequiresChoice"/>) are not
-    /// applied and are reported to <paramref name="onSkipped"/>; the rest
+    /// (<see cref="IReplacementEffect{TIntent}.RequiresChoice"/>) take
+    /// <see cref="IReplacementEffect{TIntent}.IfNotAsked"/> (the "if you
+    /// don't" branch, or nothing) and are reported to
+    /// <paramref name="onSkipped"/>; the rest
     /// apply in the order best for the affected player (CR 616.1).
     /// </summary>
     public TIntent? ApplyWithoutChoices<TIntent>(TIntent intent, Action<object>? onSkipped = null)
@@ -219,8 +230,12 @@ public sealed class ReplacementBus
             var eff = Next(order, applicable);
             if (skipChoices && eff.RequiresChoice)
             {
+                // Not asked: the "if you don't" branch where the text has one
+                // (CR 614.1c), otherwise not applied; reported either way.
+                var unasked = eff.IfNotAsked(current, history);
                 history.Add(eff.Tag ?? eff);
                 onSkipped?.Invoke(eff);
+                current = unasked;
                 continue;
             }
 

@@ -835,12 +835,12 @@ public static class CardDefRuntime
             case ResolveEffectKind.GainLife:
                 return new Effect(
                     $"{def.Name}: gain {step.IntArg} life",
-                    () => controller.GainLife(step.IntArg));
+                    () => Fx.GainLife(controller, step.IntArg));
 
             case ResolveEffectKind.LoseLife:
                 return new Effect(
                     $"{def.Name}: lose {step.IntArg} life",
-                    () => controller.LoseLife(step.IntArg));
+                    () => Fx.LoseLife(controller, step.IntArg));
 
             case ResolveEffectKind.Counter:
                 return Effect.WithContext(
@@ -1757,7 +1757,7 @@ public static class CardDefRuntime
 
         if (pick != null)
         {
-            MoveTutoredCard(pick, searcher, destination);
+            await MoveTutoredCardAsync(pick, searcher, destination, ctx).ConfigureAwait(false);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.
@@ -1776,7 +1776,7 @@ public static class CardDefRuntime
     /// <c>battlefield_tapped</c> destination puts it onto the battlefield tapped
     /// (CR 110.5b).
     /// </summary>
-    private static void MoveTutoredCard(ICard pick, Player searcher, string destination)
+    private static async ValueTask MoveTutoredCardAsync(ICard pick, Player searcher, string destination, ResolutionContext ctx)
     {
         var toBattlefield = destination is "battlefield" or "battlefield_tapped";
         var enterTapped = destination == "battlefield_tapped";
@@ -1785,7 +1785,9 @@ public static class CardDefRuntime
         var zones = ZoneServiceRegistry.Get(searcher);
         if (zones != null)
         {
-            zones.MoveCard(pick, ZoneType.Library, toZone, searcher, enterTapped);
+            // #4710 — the awaited move: an entering land's "pay 2 life or it
+            // enters tapped" and an "as it enters, choose" ask the searcher.
+            await zones.MoveCardAsync(pick, ZoneType.Library, toZone, ctx, searcher, enterTapped).ConfigureAwait(false);
         }
         else if (toZone == ZoneType.Battlefield)
         {
@@ -1827,7 +1829,7 @@ public static class CardDefRuntime
         var amount = def.Amount;
         return new Effect(
             $"{card.Name}: gain {amount} life",
-            () => controller.GainLife(amount));
+            () => Fx.GainLife(controller, amount));
     }
 
     private static IEffect BuildGainEnergySelfEffect(GainEnergySelfEffectDef def, ICard card, Player controller)
@@ -2002,7 +2004,15 @@ public static class CardDefRuntime
                     pick = eligible.Count > 0 ? eligible[0] : null;
                 }
 
-                if (pick != null)
+                if (pick == null) return;
+
+                // The zone service announces the move, so "cards leave your
+                // graveyard" triggers (Dredger's Insight's own) see it.
+                if (ZoneServiceRegistry.Get(controller) is { } zones)
+                {
+                    zones.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, controller);
+                }
+                else
                 {
                     controller.Zones.Graveyard.RemoveCard(pick);
                     controller.Zones.Hand.AddCard(pick);
@@ -2040,6 +2050,7 @@ public static class CardDefRuntime
                     label: $"{card.Name}: card to put into your hand",
                     pickedDestination: ZoneType.Hand,
                     restDestination: ZoneType.Graveyard,
+                    reveals: false,
                     sourceTag: $"look-top-{amount}-one-to-hand-rest-to-graveyard")
                     .ConfigureAwait(false);
             });
@@ -2192,7 +2203,7 @@ public static class CardDefRuntime
                 if (live is ICard target && TargetFilters.Matches(filter, target))
                 {
                     Fx.MoveToExile(target);
-                    controller.GainLife(amount);
+                    Fx.GainLife(controller, amount);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2700,9 +2711,9 @@ public static class CardDefRuntime
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
 
-                var returnEffect = Effect.WithContext(
+                var returnEffect = new Effect(
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
-                    rc =>
+                    async rc =>
                     {
                         foreach (var (returnedCard, returnedOwner) in batch)
                         {
@@ -2713,7 +2724,11 @@ public static class CardDefRuntime
                             var zones = ZoneServiceRegistry.Get(returnedOwner);
                             if (zones != null)
                             {
-                                zones.MoveCard(returnedCard, ZoneType.Exile, ZoneType.Battlefield, returnedOwner);
+                                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                                // enters, choose") is asked.
+                                await zones.MoveCardAsync(returnedCard, ZoneType.Exile, ZoneType.Battlefield, rc, returnedOwner)
+                                    .ConfigureAwait(false);
                             }
                             else
                             {

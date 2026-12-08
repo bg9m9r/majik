@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using MajikStack = Majik.Core.Stack.Stack;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,9 +30,10 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CreepingChillTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _carol = new("Carol", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _carol => _game.Carol;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -40,7 +42,7 @@ public class CreepingChillTests
     [Fact]
     public void CreepingChill_Identity()
     {
-        var card = CreepingChillFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Creeping Chill");
 
         card.Name.Should().Be("Creeping Chill");
         card.ManaCost.Should().Be("{3}{B}");
@@ -63,7 +65,7 @@ public class CreepingChillTests
     [Fact]
     public void CreepingChill_HasMillTrigger_AttachedToCard()
     {
-        var card = CreepingChillFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Creeping Chill");
 
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "library→graveyard mill-trigger is attached (CR 603.6c)");
@@ -109,15 +111,11 @@ public class CreepingChillTests
     {
         var (zones, stack, triggers, _) = BuildEngine();
 
-        var card = CreepingChillFactory.Create(
-            _alice,
-            zoneService: zones,
-            triggers: triggers,
-            agent: null); // auto-accept the "you may exile"
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Creeping Chill");
+        _game.Script(_alice).QueueYesNo(true); // the "you may exile"
 
         // Mill from library to graveyard via ZoneService so the event fires.
-        _alice.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        _game.Place(_alice, card, ZoneType.Library);
 
         zones.MoveCard(card, ZoneType.Library, ZoneType.Graveyard, _alice);
 
@@ -143,14 +141,9 @@ public class CreepingChillTests
     {
         var (zones, _, triggers, _) = BuildEngine();
 
-        var card = CreepingChillFactory.Create(
-            _alice,
-            zoneService: zones,
-            triggers: triggers,
-            agent: null);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Creeping Chill");
 
-        _alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         // Discard — Hand → Graveyard, not Library → Graveyard.
         zones.MoveCard(card, ZoneType.Hand, ZoneType.Graveyard, _alice);
@@ -166,13 +159,12 @@ public class CreepingChillTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, MajikStack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
+    private (ZoneService zones, MajikStack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new MajikStack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers, rep);
     }
 }

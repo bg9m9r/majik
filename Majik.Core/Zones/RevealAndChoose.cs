@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -8,8 +9,8 @@ using Majik.Core.Services;
 namespace Majik.Core.Zones;
 
 /// <summary>
-/// CR 701.15 — shared entry point for "reveal the top N cards of your
-/// library, you may put one matching card into [zone], rest into [zone]"
+/// CR 701.15 — shared entry point for "reveal (or look at) the top N cards of
+/// your library, you may put one matching card into [zone], rest into [zone]"
 /// effects (Malevolent Rumble, Impulse, Sleight of Hand, See the
 /// Unwritten and the rest of the reveal-and-choose family).
 ///
@@ -43,6 +44,9 @@ public static class RevealAndChoose
     /// to <see cref="AgentRegistry"/> (then the deterministic first eligible)
     /// only when no agent is available.
     /// </summary>
+    /// <param name="reveals">The card says "reveal": every player is shown the
+    /// cards, before the choice (CR 701.20a). False for "look at" and mill
+    /// wordings. Every caller states which its text says.</param>
     public static async ValueTask<ICard?> RevealTopAndChooseAsync(
         ResolutionContext ctx,
         Player caster,
@@ -53,6 +57,7 @@ public static class RevealAndChoose
         ZoneType pickedDestination,
         ZoneType restDestination,
         string sourceTag,
+        bool reveals,
         IReadOnlyCollection<Player>? pickedFaceDownLookers = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
@@ -71,6 +76,12 @@ public static class RevealAndChoose
             // any unconditional side-effects (e.g. Malevolent Rumble's
             // token creation) that don't gate on library size.
             return null;
+        }
+
+        if (reveals && caster.Game?.Services.EventBus is { } bus)
+        {
+            foreach (var card in revealed)
+                bus.Publish(new CardRevealedEvent(card, caster, ZoneType.Library, sourceTag));
         }
 
         var eligible = revealed.Where(eligiblePredicate).ToList();
@@ -125,7 +136,10 @@ public static class RevealAndChoose
             }
             else if (zones != null)
             {
-                zones.MoveCard(card, ZoneType.Library, dest, caster);
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                await zones.MoveCardAsync(card, ZoneType.Library, dest, ctx, caster).ConfigureAwait(false);
             }
             else
             {

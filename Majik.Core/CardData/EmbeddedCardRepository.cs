@@ -14,7 +14,7 @@ namespace Majik.Core.CardData;
 /// Replaces the previous <c>DbCardRepository</c> / <c>HttpCardRepository</c>
 /// chain — no SQLite, no out-of-process HTTP hop. The <c>IsImplemented</c>
 /// flag is <b>computed at load time</b> from the <c>[CardName]</c> factory
-/// registry (see <see cref="Factories.ImplementedCardNames"/>) and is not in
+/// registry (see <see cref="ImplementedCardNames"/>) and is not in
 /// the seed, so adding a factory flips it without regenerating the binary
 /// seed, and runtime mutation stays intentionally unsupported.
 /// Thread-safe via <see cref="Lazy{T}"/> with
@@ -32,7 +32,7 @@ public sealed class EmbeddedCardRepository : ICardRepository
     // default-constructed repository (the server's singleton, the bot's
     // SharedCardData, the static Lazy holders in card binders, and the ~100
     // test classes that `new` one) reads these two shared, load-once tables
-    // instead of inflating its own ~22k-row copy (~20 MB of CardEntity
+    // instead of inflating its own ~33k-row copy (~35 MB of CardEntity
     // strings each). Before this, a Majik.Core.Tests run kept ~50 copies
     // alive at once (≈1.1 GB live) and re-parsed the seed for every short-
     // lived instance. The rows are read-only by contract (SetImplemented
@@ -113,7 +113,7 @@ public sealed class EmbeddedCardRepository : ICardRepository
         // Double-faced cards (CR 712) are stored as "Front // Back".
         // Walk the ordered list once to find any "lookup // ..." entry.
         // Linear scan is acceptable: the embedded pool is bounded
-        // (~22k rows) and this branch only fires on a primary-name miss.
+        // (~33k rows) and this branch only fires on a primary-name miss.
         var prefix = lookup + " // ";
         foreach (var row in _ordered.Value)
         {
@@ -274,7 +274,10 @@ public sealed class EmbeddedCardRepository : ICardRepository
             // #4156 — a card on a list of text the engine does not run
             // (UnsupportedSpells, PartialTemplateBinds, UnimplementedCards)
             // is not playable, so it is not implemented.
-            && CardImplementation.IsPlayable(entity.Name, out _);
+            // A rule that reads the card data (a keyword for a way to cast
+            // that is never offered, #4847) reads this row: the pool is
+            // still loading.
+            && CardImplementation.IsPlayable(entity, out _);
         return entity;
     }
 
@@ -284,9 +287,9 @@ public sealed class EmbeddedCardRepository : ICardRepository
     /// [CardName], so a card also counts when its front face is registered.</summary>
     internal static bool HasFactory(string name)
     {
-        if (Factories.ImplementedCardNames.Contains(name)) return true;
+        if (ImplementedCardNames.Contains(name)) return true;
         var idx = name.IndexOf(" // ", StringComparison.Ordinal);
-        return idx >= 0 && Factories.ImplementedCardNames.Contains(name[..idx]);
+        return idx >= 0 && ImplementedCardNames.Contains(name[..idx]);
     }
 
     /// <summary>Minimal log seam — avoids a hard dependency on

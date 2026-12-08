@@ -4,6 +4,7 @@ using Majik.Core.CardData.MDFCs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -104,9 +105,7 @@ public static class WitchBlessedMeadowFactory
         {
             replacements.Register(new PayLifeOrEntersTappedReplacement(
                 land,
-                life: 3,
-                syncEntersUntappedIf: (controller, self) =>
-                    TryPayThreeLifeOrEnterTapped(controller, self)));
+                life: 3));
         }
 
         // ----------------------------------------------------------------
@@ -115,52 +114,5 @@ public static class WitchBlessedMeadowFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("W")));
 
         return land;
-    }
-
-    /// <summary>
-    /// Predicate body for the ETB replacement. Honours CR 119.4
-    /// ("you can't pay life you don't have"), consults the controller's
-    /// registered agent for the optional payment, and deducts 3 life on
-    /// the yes path.
-    /// </summary>
-    /// <returns><c>true</c> ⇒ land enters untapped (life was paid).
-    /// <c>false</c> ⇒ enters tapped (declined, no agent, or insufficient
-    /// life).</returns>
-    private static bool TryPayThreeLifeOrEnterTapped(Player controller, ICard self)
-    {
-        _ = self;
-
-        // CR 119.4 — life floor at exactly 3 (a payment that brings the
-        // total to 0 is legal — SBAs handle the loss-of-game afterward).
-        if (!Majik.Core.Rules.LifePayment.CanPay(controller, 3)) return false;
-
-        var agent = AgentRegistry.Get(controller);
-        if (agent == null)
-        {
-            // No agent registered — decline (same default-decline posture
-            // as RazorgrassFieldFactory / SoporificSpringsFactory).
-            return false;
-        }
-
-        bool wantsToPay;
-        try
-        {
-            wantsToPay = agent.ChooseOptionalAsync(
-                question: "Pay 3 life so Witch-Blessed Meadow enters untapped?",
-                intent: BotIntent.LoseLife | BotIntent.CostToDecline, CardName,
-                ct: default)
-                .GetAwaiter().GetResult();
-        }
-        catch
-        {
-            // Defensive: any agent failure → fall back to entering tapped.
-            return false;
-        }
-
-        if (!wantsToPay) return false;
-
-        // CR 118.8 — pay 3 life.
-        controller.LoseLife(3);
-        return true;
     }
 }

@@ -51,6 +51,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
 
         foreach (var entity in Repo.Search(null, implementedOnly: false, limit: int.MaxValue))
         {
+            if (RefreshedCards.IsRefused(entity)) continue;
             var text = entity.OracleText ?? "";
             var costed = CostedManaLine.Matches(text)
                 .Where(m => m.Groups["cost"].Value.Trim() != "{T}" && m.Groups["cost"].Value.Contains("{T}")

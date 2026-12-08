@@ -152,12 +152,13 @@ public class IridescentVinelasherFactoryTests
     public void IridescentVinelasher_LandfallBody_Deals1DamageToTargetOpponent()
     {
         // PROD PATH — dispatch the single-arg overload the routed build uses (no
-        // resolver), then resolve the landfall trigger through a live
-        // GameContext so the damage reads its target off ContextOpponents.Of.
+        // resolver), then resolve the landfall trigger with its chosen target
+        // through a live GameContext.
         var card = (Creature)NamedCardFactory.Create("Iridescent Vinelasher", _alice);
         card.SetZone(ZoneType.Battlefield);
 
         var trigger = GetLandfallTrigger(card);
+        trigger.SetChosenTargets([[_bob]]);
         Helpers.ContextResolve.Resolve(trigger, _alice, _alice, _bob);
 
         _bob.LifeTotal.Should().Be(19, "CR 119.3 — the target opponent takes 1 damage.");

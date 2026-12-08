@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,9 +34,10 @@ namespace Majik.Core.Tests.CardData;
 [Collection(nameof(ActivatedAbilityRestrictionsCollection))]
 public class CursedTotemTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
 
     public CursedTotemTests()
     {
@@ -56,7 +58,7 @@ public class CursedTotemTests : IDisposable
     [Fact]
     public void CursedTotem_IsArtifact_WithCorrectCost()
     {
-        var card = CursedTotemFactory.Create(_alice);
+        var card = (Artifact)_game.Game.CreateCard(_alice, "Cursed Totem");
 
         card.Name.Should().Be("Cursed Totem");
         card.ManaCost.Should().Be("{2}");
@@ -82,17 +84,16 @@ public class CursedTotemTests : IDisposable
     [Fact]
     public void Static_BlocksOpponentsCreatureActivatedAbility_OnceOnBattlefield()
     {
-        var totem = CursedTotemFactory.Create(_alice, _bus);
-        totem.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(totem, ZoneType.Hand, ZoneType.Battlefield));
+        var totem = (Artifact)_game.Game.CreateCard(_alice, "Cursed Totem");
+        _game.Enter(_alice, totem);
 
         // Opponent's Walking Ballista — its {X} non-mana activated ability
         // must be suppressed. Walking Ballista is an Artifact Creature, so
         // it falls under Cursed Totem (creature type present), not just
         // Stony Silence.
-        var ballista = NamedCardFactory.Create("Walking Ballista", _bob);
+        var ballista = _game.Game.CreateCard(_bob, "Walking Ballista");
         ballista.SetController(_bob);
-        ((Card)ballista).SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, ballista);
         ballista.HasType(CardType.Creature).Should().BeTrue(
             "precondition — Walking Ballista is an artifact creature");
 
@@ -113,13 +114,12 @@ public class CursedTotemTests : IDisposable
         // Cursed Totem is symmetric — Alice's own Walking Ballista is also
         // gated. This is the printed-text behaviour, matching Stony
         // Silence's global scope.
-        var totem = CursedTotemFactory.Create(_alice, _bus);
-        totem.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(totem, ZoneType.Hand, ZoneType.Battlefield));
+        var totem = (Artifact)_game.Game.CreateCard(_alice, "Cursed Totem");
+        _game.Enter(_alice, totem);
 
-        var ballista = NamedCardFactory.Create("Walking Ballista", _alice);
+        var ballista = _game.Game.CreateCard(_alice, "Walking Ballista");
         ballista.SetController(_alice);
-        ((Card)ballista).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ballista);
 
         var ping = new ActivatedAbility(ballista, _alice);
         var action = new ActivateAbilityAction(ping, _alice);
@@ -131,9 +131,8 @@ public class CursedTotemTests : IDisposable
     [Fact]
     public void Static_DoesNotBlockCreatureManaAbility_Cr605Exemption_BirdsOfParadise()
     {
-        var totem = CursedTotemFactory.Create(_alice, _bus);
-        totem.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(totem, ZoneType.Hand, ZoneType.Battlefield));
+        var totem = (Artifact)_game.Game.CreateCard(_alice, "Cursed Totem");
+        _game.Enter(_alice, totem);
 
         // Birds of Paradise's {T}: Add one mana of any color is a mana
         // ability — CR 605 says "activated abilities" excludes mana
@@ -141,7 +140,7 @@ public class CursedTotemTests : IDisposable
         var birds = new Creature("Birds of Paradise", "{G}", 0, 1);
         birds.SetOwner(_bob);
         birds.SetController(_bob);
-        birds.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, birds);
         var mana = new ManaAbility(birds, _bob, ManaCost.Parse("G"));
 
         // Mana abilities take a separate activator path (not ActionValidator).
@@ -159,13 +158,12 @@ public class CursedTotemTests : IDisposable
         // A non-creature artifact's activated ability (e.g. a vanilla
         // Pithing Needle shell) must NOT be suppressed by Cursed Totem —
         // its predicate matches only creature sources.
-        var totem = CursedTotemFactory.Create(_alice, _bus);
-        totem.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(totem, ZoneType.Hand, ZoneType.Battlefield));
+        var totem = (Artifact)_game.Game.CreateCard(_alice, "Cursed Totem");
+        _game.Enter(_alice, totem);
 
-        var needle = NamedCardFactory.Create("Pithing Needle", _bob);
+        var needle = _game.Game.CreateCard(_bob, "Pithing Needle");
         needle.SetController(_bob);
-        ((Card)needle).SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, needle);
         needle.HasType(CardType.Artifact).Should().BeTrue();
         needle.HasType(CardType.Creature).Should().BeFalse(
             "precondition — Pithing Needle is a non-creature artifact");
@@ -180,21 +178,19 @@ public class CursedTotemTests : IDisposable
     [Fact]
     public void Static_LiftsWhenCursedTotemLeavesBattlefield()
     {
-        var totem = CursedTotemFactory.Create(_alice, _bus);
-        totem.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(totem, ZoneType.Hand, ZoneType.Battlefield));
+        var totem = (Artifact)_game.Game.CreateCard(_alice, "Cursed Totem");
+        _game.Enter(_alice, totem);
 
         // Sanity — static is in effect against Bob's Ballista.
-        var ballista = NamedCardFactory.Create("Walking Ballista", _bob);
+        var ballista = _game.Game.CreateCard(_bob, "Walking Ballista");
         ballista.SetController(_bob);
-        ((Card)ballista).SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, ballista);
         var ping = new ActivatedAbility(ballista, _bob);
         new ActionValidator().ValidateAction(new ActivateAbilityAction(ping, _bob))
             .IsValid.Should().BeFalse();
 
         // Cursed Totem leaves the battlefield.
-        totem.SetZone(ZoneType.Graveyard);
-        _bus.Publish(new CardMovedEvent(totem, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(totem, ZoneType.Battlefield, ZoneType.Graveyard);
 
         // Activation legal again.
         new ActionValidator().ValidateAction(new ActivateAbilityAction(ping, _bob))

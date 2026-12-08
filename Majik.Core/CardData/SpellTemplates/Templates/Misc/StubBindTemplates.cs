@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates;
+using Majik.Core.CardData.SpellTemplates.Templates.Counters;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -464,7 +465,7 @@ public sealed class MixedSignPumpTemplate : ISpellTemplate
 public sealed class VarXPumpTemplate : ISpellTemplate
 {
     private static readonly Regex Pattern = new(
-        @"target\s+creature(?:\s+(?:you\s+control|an\s+opponent\s+controls|you\s+don'?t\s+control))?\s+gets\s+(?<p>[+-](?:\d+|x))/(?<t>[+-](?:\d+|x))(?:\s+and\s+gains?\s+[\w\s,-]+?)?\s+until\s+end\s+of\s+turn",
+        @"target\s+creature" + CreatureGrantPhrase.Who + @"\s+gets\s+(?<p>[+-](?:\d+|x))/(?<t>[+-](?:\d+|x))" + CreatureGrantPhrase.Gains + @"\s+until\s+end\s+of\s+turn",
         RegexOptions.IgnoreCase);
 
     public int Priority => 70; // beats fixed PumpCreature (50) when X is in either axis
@@ -485,12 +486,17 @@ public sealed class VarXPumpTemplate : ISpellTemplate
         bool hasX = p.Contains('x', StringComparison.OrdinalIgnoreCase) ||
                     t.Contains('x', StringComparison.OrdinalIgnoreCase);
         if (!hasX) return null;
-        return new Dictionary<string, string> { ["p"] = p, ["t"] = t };
+        // #4730 — the controller restriction and the gained keywords are read
+        // and applied, not matched and dropped.
+        var @params = new Dictionary<string, string> { ["p"] = p, ["t"] = t };
+        CreatureGrantPhrase.Add(m, @params);
+        return @params;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         Majik.Core.CardData.SpellTemplates.Templates.Counters.CountersSpellFactory.PumpSpellX(
-            @params["p"], @params["t"], ctx.Resolver);
+            @params["p"], @params["t"], ctx.Resolver,
+            CreatureGrantPhrase.TargetPhrase(@params), CreatureGrantPhrase.GrantedKeywords(@params));
 }
 
 /// <summary>

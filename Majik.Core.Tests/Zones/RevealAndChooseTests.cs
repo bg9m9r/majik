@@ -199,7 +199,7 @@ public class RevealAndChooseTests : IDisposable
         var result = await RevealAndChoose.RevealTopAndChooseAsync(
             ctx, _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
-            sourceTag: "test");
+            sourceTag: "test", reveals: false);
 
         result.Should().BeSameAs(bearB, "the ctx.Agent's non-first choice must be honoured");
         ctxAgent.CallCount.Should().Be(1);

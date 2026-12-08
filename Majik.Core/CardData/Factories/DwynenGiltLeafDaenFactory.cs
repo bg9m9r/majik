@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -169,7 +170,7 @@ public static class DwynenGiltLeafDaenFactory
 
                 if (attackingElves > 0)
                 {
-                    controller.GainLife(attackingElves);
+                    Fx.GainLife(controller, attackingElves);
                 }
             });
 

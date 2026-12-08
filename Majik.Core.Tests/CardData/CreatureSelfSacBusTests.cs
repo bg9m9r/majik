@@ -10,6 +10,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,12 +35,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CreatureSelfSacBusTests
 {
-    private static (EventBus bus, ContinuousEffectsService effects, List<PermanentSacrificedEvent> seen) Wired()
+    private readonly TestGame _game = new();
+    private (IEventBus bus, ContinuousEffectsService effects, List<PermanentSacrificedEvent> seen) Wired()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
-        return (bus, new ContinuousEffectsService(bus), seen);
+        return (bus, _game.Services.Effects, seen);
     }
 
     private static AdditionalCost SacCost(Card card) =>
@@ -50,31 +52,30 @@ public class CreatureSelfSacBusTests
 
     public static IEnumerable<object[]> SelfSacFactories => new[]
     {
-        new object[] { "Caustic Caterpillar",   (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => CausticCaterpillarFactory.Create(o, e)) },
-        new object[] { "Bottle Gnomes",         (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => BottleGnomesFactory.Create(o, e)) },
-        new object[] { "Selfless Spirit",       (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => SelflessSpiritFactory.Create(o, e)) },
-        new object[] { "Mogg Fanatic",          (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => MoggFanaticFactory.Create(o, e)) },
-        new object[] { "Fanatical Firebrand",   (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => FanaticalFirebrandFactory.Create(o, e)) },
-        new object[] { "Insolent Neonate",      (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => InsolentNeonateFactory.Create(o, e)) },
-        new object[] { "Cathar Commando",       (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => CatharCommandoFactory.Create(o, e)) },
-        new object[] { "Glen Elendra Archmage", (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => GlenElendraArchmageFactory.Create(o, e)) },
-        new object[] { "Mausoleum Wanderer",    (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => MausoleumWandererFactory.Create(o, e)) },
-        new object[] { "Seal of Fire",          (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => SealOfFireFactory.Create(o, e)) },
-        new object[] { "Aura of Silence",       (System.Func<Player, ContinuousEffectsService, Permanent>)((o, e) => AuraOfSilenceFactory.Create(o, e)) },
+        new object[] { "Caustic Caterpillar" },
+        new object[] { "Bottle Gnomes" },
+        new object[] { "Selfless Spirit" },
+        new object[] { "Mogg Fanatic" },
+        new object[] { "Fanatical Firebrand" },
+        new object[] { "Insolent Neonate" },
+        new object[] { "Cathar Commando" },
+        new object[] { "Glen Elendra Archmage" },
+        new object[] { "Mausoleum Wanderer" },
+        new object[] { "Seal of Fire" },
+        new object[] { "Aura of Silence" },
     };
 
     [Theory]
     [MemberData(nameof(SelfSacFactories))]
     public void EffectsAwareOverload_ThreadsBus_SacCostPublishes(
-        string name, System.Func<Player, ContinuousEffectsService, Permanent> create)
+        string name)
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var (_, effects, seen) = Wired();
 
-        var card = create(alice, effects);
+        var card = (Permanent)_game.Game.CreateCard(alice, name);
         card.Name.Should().Be(name);
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, card);
 
         // Pay only the sacrifice cost in isolation (the bus-bearing one).
         SacCost(card).Pay(alice);
@@ -89,22 +90,30 @@ public class CreatureSelfSacBusTests
     [Theory]
     [MemberData(nameof(SelfSacFactories))]
     public void ShapeOnlyOverload_StaysBusLess_NoPublish(
-        string name, System.Func<Player, ContinuousEffectsService, Permanent> create)
+        string name)
     {
-        _ = create; // shape-only path uses the single-arg dispatcher below
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
+        var alice = _game.Alice;
+        var bus = UnconnectedBus();
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
 
         // Single-arg overload — no bus threaded (legacy publish-nothing posture).
         var card = (Permanent)Majik.Core.CardData.NamedCardFactory.Create(name, alice);
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, card);
 
         SacCost(card).Pay(alice);
 
         card.Zone.Should().Be(ZoneType.Graveyard, "the move still happens");
         seen.Should().BeEmpty("no bus was threaded into the single-arg overload");
+    }
+
+    /// <summary>A bus this game does not publish to: another game's. The "bus-less
+    /// build" cases watched a bus nothing was connected to, and still do. In a game
+    /// the sacrifice itself is announced on the game's bus (CR 701.16a), which the
+    /// other cases here prove.</summary>
+    private static IEventBus UnconnectedBus()
+    {
+        using var other = new TestGame();
+        return other.Services.EventBus;
     }
 }

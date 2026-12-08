@@ -112,14 +112,8 @@ public static class UpTheBeanstalkFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
             if (!ReferenceEquals(e.Spell.Controller, owner)) return false;
-            // ICard only exposes the printed mana cost string. Use the
-            // parsed value-object on Card when available (Card.ManaCostValue),
-            // falling back to a one-shot parse for any ICard implementer
-            // that isn't a Card. CR 202.3.
-            int manaValue = e.Spell.Card is Card concrete
-                ? concrete.ManaCostValue.TotalValue
-                : Majik.Core.ValueObjects.ManaCost.Parse(e.Spell.Card.ManaCost).TotalValue;
-            return manaValue >= CastTriggerManaValueThreshold;
+            // CR 202.3e — on the stack, X counts as the value announced for it.
+            return Majik.Core.Rules.SpellManaValue.Of(e.Spell.Card) >= CastTriggerManaValueThreshold;
         });
 
         var castDrawEffect = new Effect(

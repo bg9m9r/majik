@@ -236,7 +236,7 @@ public static class WitherbloomCharmFactory
         new Effect($"{CardName} — you gain {LifeGain} life", () =>
         {
             // CR 119.3 — gaining life.
-            caster.GainLife(LifeGain);
+            Fx.GainLife(caster, LifeGain);
         });
 
     private static IEffect BuildDestroyEffect(

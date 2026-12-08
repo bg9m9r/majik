@@ -10,10 +10,10 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 / #4512 / #4614 / #4458 — MJKB01 to MJKB07 and the baseline suppressor on a small
+/// #4467 / #4512 / #4614 / #4458 / #4624 / #4619 — MJKB01 to MJKB10 and the baseline suppressor on a small
 /// compilation with stand-in engine types.
 /// </summary>
-public sealed class BannedApiAnalyzerTests
+public sealed partial class BannedApiAnalyzerTests
 {
     private const string Engine = """
         namespace Majik.Core.Cards
@@ -46,7 +46,25 @@ public sealed class BannedApiAnalyzerTests
             {
                 public int LifeTotal { get; set; }
                 public int PoisonCounters { get; set; }
+                public int Id { get; }
+                public bool HasLost { get; }
+                public System.Collections.Generic.List<Majik.Core.Cards.Card> Hand { get; } = new();
             }
+        }
+        """;
+
+    // The stand-in cards: a file that declares the factories' namespace is card code.
+    private const string Cards = """
+        namespace Majik.Core.CardData.Factories
+        {
+            public static class ZzFactory
+            {
+                public const string CardName = "Zz";
+                public static object Create() => new ZzEffect();
+                public sealed class Nested { }
+            }
+            public sealed class ZzEffect { }
+            public sealed class ZzOf<T> { }
         }
         """;
 
@@ -209,6 +227,52 @@ public sealed class BannedApiAnalyzerTests
             $"using System; using Majik.Core.Events; using Majik.Core.Zones; class Zz {{ {member} }}");
 
         diagnostics.Where(d => d.Id == "MJKB07").Should().HaveCount(expected);
+    }
+
+    /// <summary>#4619 — engine code may not name a type of the card factories'
+    /// namespace: not by a call, a constant, a constructor, a type argument, an
+    /// alias or a <c>using</c>.</summary>
+    [Theory]
+    [InlineData("class Zz { object M() => Majik.Core.CardData.Factories.ZzFactory.Create(); }", 1)]
+    [InlineData("class Zz { string M() => Majik.Core.CardData.Factories.ZzFactory.CardName; }", 1)]
+    [InlineData("class Zz { object M() => new Majik.Core.CardData.Factories.ZzEffect(); }", 1)]
+    [InlineData("class Zz { Majik.Core.CardData.Factories.ZzEffect? F; }", 1)]
+    [InlineData("class Zz { object M() => typeof(Majik.Core.CardData.Factories.ZzFactory.Nested); }", 1)]
+    [InlineData("class Zz { object M() => new Majik.Core.CardData.Factories.ZzOf<int>(); }", 1)]
+    [InlineData("class Zz { string M() => nameof(Majik.Core.CardData.Factories.ZzFactory); }", 1)]
+    [InlineData("using Z = Majik.Core.CardData.Factories.ZzFactory; class Zz { object M() => Z.Create(); }", 1)]
+    [InlineData("using static Majik.Core.CardData.Factories.ZzFactory; class Zz { object M() => Create(); }", 1)]
+    // The using alone, and each use under it.
+    [InlineData("using Majik.Core.CardData.Factories; class Zz { }", 1)]
+    [InlineData("using Majik.Core.CardData.Factories; class Zz { object M() => ZzFactory.Create(); }", 2)]
+    // Documentation is not a dependency, and a name is not the type.
+    [InlineData("/// <summary><see cref=\"Majik.Core.CardData.Factories.ZzFactory\"/></summary>\nclass Zz { }", 0)]
+    [InlineData("class Zz { int ZzFactory = 1; int M() => ZzFactory; }", 0)]
+    [InlineData("class Zz { string M() => \"ZzFactory\"; }", 0)]
+    // Card code names the engine and other cards freely.
+    [InlineData("namespace Majik.Core.CardData.Factories { class Other { object M() => ZzFactory.Create(); } }", 0)]
+    [InlineData("namespace Majik.Core.CardData.Factories; class Other { object M() => new ZzEffect(); }", 0)]
+    // A global using reaches the whole project, so card code may not declare one either.
+    [InlineData("global using ZzA = Majik.Core.CardData.Factories.ZzFactory; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using static Majik.Core.CardData.Factories.ZzFactory; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using Majik.Core.CardData.Factories; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using ZzA = Majik.Core.CardData.Factories.ZzFactory; class Zz { object M() => ZzA.Create(); }", 1)]
+    public async Task CardFactoryReference(string source, int expected)
+    {
+        var diagnostics = await Run(source);
+
+        diagnostics.Where(d => d.Id == "MJKB10").Should().HaveCount(expected);
+    }
+
+    /// <summary>The rule is the engine's: a project without the engine list
+    /// (a test project, the bot) is not checked.</summary>
+    [Fact]
+    public async Task CardFactoryReference_IsTheEnginesRule()
+    {
+        var diagnostics = await Run(
+            "class Zz { object M() => Majik.Core.CardData.Factories.ZzFactory.Create(); }", list: null);
+
+        diagnostics.Where(d => d.Id == "MJKB10").Should().BeEmpty();
     }
 
     [Theory]
@@ -388,6 +452,69 @@ public sealed class BannedApiAnalyzerTests
         diagnostics.Should().BeEmpty();
     }
 
+    private const string PlayerUsings =
+        "using System; using System.Linq; using System.Collections.Generic; using Majik.Core.Players; using Majik.Core.Cards; ";
+
+    /// <summary>#4782 — one player taken from several without saying which.</summary>
+    [Theory]
+    [InlineData("Player M(IReadOnlyList<Player> all, Player me) => all.First(p => p != me);")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) => all.FirstOrDefault(p => !ReferenceEquals(p, me));")]
+    [InlineData("Player? M(IEnumerable<Player> opponents) => opponents.FirstOrDefault();")]
+    [InlineData("Player M(IEnumerable<Player> opponents) => opponents.Single(p => !p.HasLost);")]
+    [InlineData("Player? M(List<Player> all, Player me) => all.Find(p => p != me);")]
+    [InlineData("Player M(IReadOnlyList<Player> opponents) => opponents[0];")]
+    [InlineData("Player M(Player[] players) => players[1];")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) { foreach (var p in all) if (p != me) return p; return null; }")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) { Player? found = null; foreach (var p in all) if (p != me) { found = p; break; } return found; }")]
+    public async Task OnePlayerPick(string member)
+    {
+        var diagnostics = await Run(PlayerUsings + $"class Zz {{ {member} }}");
+
+        diagnostics.Should().ContainSingle(d => d.Id == "MJKB08")
+            .Which.GetMessage(null).Should().Contain($"'{OnePlayerPickAnalyzer.Symbol}'");
+    }
+
+    [Theory]
+    // It says which player it means.
+    [InlineData("Player M(IReadOnlyList<Player> all, int id) => all.First(p => p.Id == id);")]
+    [InlineData("Player M(IReadOnlyList<Player> all, Player me) => all.First(p => ReferenceEquals(p, me));")]
+    [InlineData("Player M(IReadOnlyList<Player> all, Card card) => all.First(p => p.Hand.Contains(card));")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) { foreach (var p in all) if (p == me) return p; return null; }")]
+    [InlineData("Player M(IReadOnlyList<Player> seats, int turn) => seats[turn % seats.Count];")]
+    // There is only the one.
+    [InlineData("Player? M(IReadOnlyList<Player> left) => left.Count == 1 ? left[0] : null;")]
+    [InlineData("Player? M() { var held = new Player?[] { null }; return held[0]; }")]
+    // Every one of them, or a write.
+    [InlineData("int M(IReadOnlyList<Player> all, Player me) => all.Where(p => p != me).Count();")]
+    [InlineData("void M(Player[] seats, Player p) => seats[0] = p;")]
+    [InlineData("Card? M(Player p) => p.Hand.FirstOrDefault();")]
+    public async Task OnePlayerPick_LeavesAPickThatSaysWhich(string member)
+    {
+        var diagnostics = await Run(PlayerUsings + $"class Zz {{ {member} }}");
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("one player of several	Zz/Probe.cs	1", true)]
+    [InlineData("one player of several	Other.cs	1", false)]
+    public async Task OnePlayerPick_IsCountedInTheBaseline(string row, bool suppressed)
+    {
+        var diagnostics = await Run(
+            PlayerUsings + "class Zz { Player M(IReadOnlyList<Player> o) => o[0]; }", baseline: row);
+
+        diagnostics.Should().ContainSingle().Which.IsSuppressed.Should().Be(suppressed);
+    }
+
+    [Fact]
+    public async Task OnePlayerPick_IsTheEnginesRule()
+    {
+        var diagnostics = await Run(
+            PlayerUsings + "class Zz { Player M(IReadOnlyList<Player> o) => o[0]; }", list: GuardLists.Tests);
+
+        diagnostics.Should().BeEmpty();
+    }
+
     /// <param name="list">The ban list the project is given, which decides the
     /// rules that run.</param>
     /// <param name="counted">A CountedBans list, for MJKB05.</param>
@@ -405,6 +532,7 @@ public sealed class BannedApiAnalyzerTests
             new[]
             {
                 CSharpSyntaxTree.ParseText(Engine, path: "C:/zz/Project/Engine.cs"),
+                CSharpSyntaxTree.ParseText(Cards, path: "C:/zz/Project/CardData/Factories/ZzFactory.cs"),
                 CSharpSyntaxTree.ParseText(source, path: File),
             },
             references,
@@ -428,7 +556,9 @@ public sealed class BannedApiAnalyzerTests
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
-                    new DestinationCardAnalyzer(), new BannedApiBaselineSuppressor()),
+                    new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardLambdaAnalyzer(),
+                    new CardFactoryReferenceAnalyzer(),
+                    new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

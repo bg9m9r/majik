@@ -141,6 +141,10 @@ public static class AsmoranomardicadaistinaculdacarFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
+        // CR 118.9 — the discard-gated {B/R}: the card says it has one, and
+        // the cast options read it from the card.
+        card.SetPrintedDiscardedThisTurnCost(AlternativeManaCost);
+
         // ----------------------------------------------------------------
         // ETB trigger (CR 603.6a):
         //   "When Asmoranomardicadaistinaculdacar enters, you may search

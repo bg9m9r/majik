@@ -138,6 +138,9 @@ public class AbilityActivator
         activatedAbility.CostSacrifice = costList.OfType<Majik.Core.Costs.IRecordsSacrifice>()
             .Select(c => c.Record)
             .FirstOrDefault(r => r is not null);
+        activatedAbility.CostReturn = costList.OfType<Majik.Core.Costs.IRecordsReturnedAttacker>()
+            .Select(c => c.Record)
+            .FirstOrDefault(r => r is not null);
         if (sourceAbility != null && sourceAbility.ChosenTargets.Count > 0)
         {
             activatedAbility.SetChosenTargets(sourceAbility.ChosenTargets);

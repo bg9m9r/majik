@@ -279,7 +279,7 @@ public static class BonnyPallClearcutterFactory
             }
         }
 
-        PutLandOntoBattlefield(controller, land, fromZone, zoneService);
+        await PutLandOntoBattlefieldAsync(controller, land, fromZone, zoneService, ctx).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -290,16 +290,19 @@ public static class BonnyPallClearcutterFactory
     /// shape/test path) — so ETB-on-land triggers / replacements fire when a
     /// live service is available (CR 603.6a).
     /// </summary>
-    private static void PutLandOntoBattlefield(
+    private static async ValueTask PutLandOntoBattlefieldAsync(
         Player controller,
         ICard land,
         ZoneType fromZone,
-        ZoneService? zoneService)
+        ZoneService? zoneService,
+        ResolutionContext ctx)
     {
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
         if (effectiveZones != null)
         {
-            effectiveZones.MoveCard(land, fromZone, ZoneType.Battlefield, controller);
+            // #4710 — the awaited move, so the land's entry choice is asked.
+            await effectiveZones.MoveCardAsync(land, fromZone, ZoneType.Battlefield, ctx, controller)
+                .ConfigureAwait(false);
         }
         else
         {

@@ -17,9 +17,19 @@ namespace Majik.Core.CardData;
 /// <item><see cref="PartialTemplateBinds"/>: a spell bound with part of its text dropped;</item>
 /// <item><see cref="UnchargedAdditionalCosts"/>: a printed additional cost not charged (#4147);</item>
 /// <item><see cref="UnimplementedCards.Lines"/>: a printed line not run in a real game;</item>
-/// <item>an Aura (#4191: not attached when cast);</item>
+/// <item><see cref="UnimplementedCards.CastWayKeywords"/> and <see cref="UnimplementedCards.CastWays"/>:
+/// a printed way to cast that is never offered, by its keyword read from the card data, or by
+/// name when it has none (owner decision, 2026-12-07, #4825 and #4847);</item>
+/// <item><see cref="UnimplementedCards.AbilityKeywords"/>: a printed keyword ability of the card
+/// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
+/// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
+/// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
+/// <item>an Aura that is not among the <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
+/// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
-/// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
+/// <item>a vanilla shell with no factory: rules text and no engine object at all;</item>
+/// <item><see cref="CardRecords"/>: a card with a definition whose printed lines are not each
+/// proved in a real game (owner decision, 2026-12-07, #4884).</item>
 /// </list>
 /// An instant or sorcery with no spell definition is refused by the game's
 /// own resolver (<c>SpellSupport</c>), which this predicate does not repeat.
@@ -28,36 +38,100 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class CardImplementation
 {
-    /// <summary>
-    /// Owner reading (#4156): a way to cast the engine never offers (warp,
-    /// dash, a flashback cost it cannot pay) leaves the card playable for its
-    /// mana cost, and the reason is shown as information. True refuses such
-    /// cards outright.
-    /// </summary>
-    public const bool RefusesCardsWithMissingCastWays = false;
-
     /// <summary>Whether <paramref name="card"/> may be cast or played; when not, why.</summary>
     public static bool IsPlayable(ICard card, out string? reason)
     {
-        ArgumentNullException.ThrowIfNull(card);
-        if (!IsPlayable(card.Name, out reason)) return false;
-        // #4191 — the Aura rule is this one line; #4214 (Auras attach when cast) deletes it.
-        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
-        if (card.IsVanillaShell && !Factories.ImplementedCardNames.Contains(card.Name))
-        {
-            reason = $"{card.Name} is not implemented: the engine does not run its rules text.";
-            return false;
-        }
-#pragma warning disable CS0162 // one line switches the owner's reading (#4156)
-        if (RefusesCardsWithMissingCastWays && MissingCastWay(card) is { } way)
-        {
-            reason = way;
-            return false;
-        }
-#pragma warning restore CS0162
-        reason = null;
-        return true;
+        var refusal = RefusalOf(card);
+        reason = refusal?.Reason;
+        return refusal is null;
     }
+
+    /// <summary>
+    /// Why <paramref name="card"/> may not be cast or played; null when it may.
+    /// The one place a refusal is decided: <see cref="IsPlayable(ICard, out string?)"/>
+    /// reads its <see cref="CardRefusal.Reason"/>. The last rule asked is the
+    /// card's done record (#4884): a card with a definition is refused until
+    /// every printed line is proved in a real game.
+    /// </summary>
+    public static CardRefusal? RefusalOf(ICard card) =>
+        RefusalBeforeProof(card) ?? NotProvedInItsGame(card)?.Refusal;
+
+    /// <summary>
+    /// Every rule but the last (#4884): whether the engine runs the built
+    /// card's printed text, proved in a real game or not.
+    /// </summary>
+    public static bool IsImplementedInFull(ICard card, out string? reason)
+    {
+        var refusal = RefusalBeforeProof(card);
+        reason = refusal?.Reason;
+        return refusal is null;
+    }
+
+    /// <summary>
+    /// <see cref="RefusalOf(ICard)"/> without its last rule (#4884). A caller
+    /// with rules of its own to add (<c>CardPlayability</c>) asks this, then
+    /// its rules, then <see cref="NotProvedInItsGame"/>, so that a card
+    /// another rule refuses gives that rule's reason.
+    /// </summary>
+    public static CardRefusal? RefusalBeforeProof(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (RefusalOf(card.Name, row: null) is { } byName) return byName;
+        // #4895 — an Aura is playable once every printed line is proved in a
+        // real game (owner decision, 2026-12-07); the others are refused, in
+        // every game and with or without a definition. The proof is the
+        // Aura's done record (#4886).
+        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)
+            && !UnimplementedCards.ProvedAuras.Contains(card.Name))
+        {
+            return new(
+                $"{card.Name} is not implemented in full: its text as an Aura is not proved in a real game (#{UnimplementedCards.AurasNotProved}).",
+                "This Aura is not supported yet.");
+        }
+        if (card.IsVanillaShell && !ImplementedCardNames.Contains(card.Name))
+        {
+            return new(
+                $"{card.Name} is not implemented: the engine does not run its rules text.",
+                "Its rules text is not supported yet.");
+        }
+        // CR 702.34a — a printed flashback cost with a part the engine cannot
+        // pay: the cast from the graveyard is never offered (#4825).
+        if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
+        {
+            return new(
+                $"{card.Name} is not implemented in full: flashback is never offered, because the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}).",
+                $"Its flashback cost is not supported yet: \"{part}\".");
+        }
+        // CR 118.9 — a printed "You may [cost] rather than pay this spell's
+        // mana cost" the engine does not read whole: it is never offered (#4877).
+        if (card is Card { UnreadAlternativeCost: { } unread })
+        {
+            return new(
+                $"{card.Name} is not implemented in full: its alternative cost is never offered ('{unread}', #{AlternativeCostNotRead}).",
+                $"Its alternative cost is not supported yet: \"{unread}\".");
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// #4884 — <see cref="NotProved"/> for a card of a game: null as well in
+    /// a game built to develop and prove cards
+    /// (<see cref="Majik.Core.Game.GameOptions.UnprovedCardsArePlayable"/>).
+    /// </summary>
+    public static UnprovedCard? NotProvedInItsGame(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        return card.Owner?.Game?.Options.UnprovedCardsArePlayable == true ? null : NotProved(card.Name);
+    }
+
+    /// <summary>
+    /// #4884 — why a card with a definition is refused as not proved in a
+    /// real game: the lines its record leaves open, as data
+    /// (<see cref="UnprovedCard.Lines"/>). Null when it is proved, or when it
+    /// has no definition. The last rule asked: a card another rule refuses
+    /// gives that rule's reason.
+    /// </summary>
+    public static UnprovedCard? NotProved(string? name) => CardRecords.UnprovedOf(name);
 
     /// <summary>
     /// CR 712.3 — a modal double-faced card is cast as the face chosen as the
@@ -67,9 +141,12 @@ public static class CardImplementation
     public static bool IsFacePlayable(ICard card, bool backFace, out string? reason)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return backFace && card is Card { MdfcState: { } mdfc }
-            ? IsPlayable(mdfc.BackFaceName, out reason)
-            : IsPlayable(card, out reason);
+        if (!backFace || card is not Card { MdfcState: { } mdfc }) return IsPlayable(card, out reason);
+        // The back face is no card of its own: the record is the card's (#4884).
+        if (!IsPlayable(mdfc.BackFaceName, row: null, out reason)) return false;
+        if (NotProvedInItsGame(card) is not { } notProved) return true;
+        reason = notProved.Reason;
+        return false;
     }
 
     /// <summary>
@@ -87,39 +164,90 @@ public static class CardImplementation
     /// <summary>
     /// The name-only part of <see cref="IsPlayable(ICard, out string?)"/>:
     /// the rules keyed by card name. Used where no built card exists (the
-    /// card pool's implemented flag).
+    /// card pool's implemented flag). With no game to ask, a card that is not
+    /// proved in a real game is refused (#4884).
     /// </summary>
     public static bool IsPlayable(string? name, out string? reason)
     {
-        reason = null;
-        if (string.IsNullOrEmpty(name)) return true;
+        var refusal = RefusalOf(name);
+        reason = refusal?.Reason;
+        return refusal is null;
+    }
+
+    /// <summary>
+    /// Every rule but the last (#4884): whether the engine runs the card's
+    /// printed text as far as its lists know, proved in a real game or not.
+    /// For a marker on a test of a card another rule refuses
+    /// (<c>RefusedCard</c>): such a test runs in a game that plays unproved cards.
+    /// </summary>
+    public static bool IsImplementedInFull(string? name, out string? reason) => IsPlayable(name, row: null, out reason);
+
+    /// <summary>
+    /// The same rules for a row of the card pool as it loads: what the rules
+    /// read from the card data is read from <paramref name="row"/>, since the
+    /// pool cannot be asked yet. The pool's implemented flag says the engine
+    /// has the card's rules; whether they are proved (#4884) is not asked
+    /// here, so the sweeps over implemented cards still cover unproved ones.
+    /// </summary>
+    internal static bool IsPlayable(CardEntity row, out string? reason) => IsPlayable(row.Name, row, out reason);
+
+    private static bool IsPlayable(string? name, CardEntity? row, out string? reason)
+    {
+        var refusal = RefusalOf(name, row);
+        reason = refusal?.Reason;
+        return refusal is null;
+    }
+
+    /// <summary>The name-only part of <see cref="RefusalOf(ICard)"/>. With no
+    /// game to ask, a card that is not proved in a real game is refused (#4884).</summary>
+    public static CardRefusal? RefusalOf(string? name) => RefusalOf(name, row: null) ?? NotProved(name)?.Refusal;
+
+    private static CardRefusal? RefusalOf(string? name, CardEntity? row)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
         if (UnsupportedSpells.Contains(name))
         {
-            reason = $"{name} is not supported yet: the engine has no rules for this spell, so it can't be cast.";
-            return false;
+            return new(
+                $"{name} is not supported yet: the engine has no rules for this spell, so it can't be cast.",
+                CardRefusal.SpellNotSupported);
         }
         if (PartialTemplateBinds.Reason(name) is { } partial && !OnlyAnOfferedWayToCastIsDropped(name))
         {
-            reason = $"{name} is not implemented in full: {partial}.";
-            return false;
+            return new($"{name} is not implemented in full: {partial}.", PartialTemplateBinds.Summary(name));
         }
         // #4147 — a printed additional cost the engine does not charge.
-        if (UnchargedAdditionalCosts.Cards.ContainsKey(name))
+        if (UnchargedAdditionalCosts.Summary(name) is { } uncharged)
         {
-            reason = $"{name} is not implemented in full: {UnchargedAdditionalCosts.Reason(name)}.";
-            return false;
+            return new($"{name} is not implemented in full: {UnchargedAdditionalCosts.Reason(name)}.", uncharged);
         }
         if (UnimplementedCards.TryGetLine(name, out var gap))
         {
-            reason = $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).";
-            return false;
+            return new(
+                $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).",
+                CardRefusal.TextNotSupported(gap.Text));
+        }
+        // #4825, #4847 — a printed way to cast that is never offered: by the
+        // keyword the card prints, or by name when the way has no keyword.
+        var way = row is null
+            ? UnimplementedCards.TryGetCastWay(name, out var found) ? found : null
+            : PrintedCastWays.Of(row) ?? UnimplementedCards.CastWays.GetValueOrDefault(name);
+        if (way is not null)
+        {
+            // An ability of the card in hand or graveyard (unearth, embalm)
+            // is not a way to cast it: the reason says which is missing.
+            return new(
+                UnimplementedCards.AbilityKeywords.ContainsKey(way.Text)
+                    ? $"{name} is not implemented in full: an ability it prints is never offered ({way.Text}, #{way.Issue})."
+                    : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).",
+                $"{way.Text} is not supported yet.");
         }
         if (NewCards.AwaitsDefinition(name))
         {
-            reason = $"{name} is not implemented yet: it is a new card with no card definition.";
-            return false;
+            return new(
+                $"{name} is not implemented yet: it is a new card with no card definition.",
+                "This card is new and not supported yet.");
         }
-        return true;
+        return null;
     }
 
     /// <summary>
@@ -144,26 +272,15 @@ public static class CardImplementation
         return false;
     }
 
-    /// <summary>
-    /// A way to cast <paramref name="card"/> the engine never offers, as
-    /// information for a player ("Dash is not implemented"); null when there
-    /// is none.
-    /// </summary>
-    public static string? MissingCastWay(ICard card)
-    {
-        ArgumentNullException.ThrowIfNull(card);
-        if (UnimplementedCards.CastWays.TryGetValue(card.Name, out var gap))
-            return $"{gap.Text} is not implemented (#{gap.Issue}); the card can be cast for its mana cost.";
-        if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
-            return $"Flashback is not implemented: the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}); the card can be cast from your hand.";
-        return null;
-    }
+    /// <summary>#4877 — a printed alternative cost (CR 118.9) with a part or
+    /// a condition <see cref="Majik.Core.Costs.PrintedAlternativeCostParser"/> does not read.</summary>
+    public const int AlternativeCostNotRead = 4877;
 
     /// <summary>#4170 — a flashback cost part the engine cannot pay.</summary>
     public const int FlashbackCostNotPayable = 4170;
 
     /// <summary>
-    /// Every item a refusal or play note can cite, with one place that cites
+    /// Every item a refusal can cite, with one place that cites
     /// it. A reason must point at an open item; a guard (in the full-game gate
     /// step, which can read item states) fails when one is closed.
     /// </summary>
@@ -176,9 +293,12 @@ public static class CardImplementation
         Add(PartialTemplateBinds.TemplateOnlyBoundInPart, "PartialTemplateBinds group (a)");
         foreach (var (name, gap) in UnimplementedCards.Lines) Add(gap.Issue, $"UnimplementedCards.Lines: {name}");
         foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
-        Add(UnimplementedCards.AurasAreNotAttached, "the Aura rule");
+        foreach (var (keyword, issue) in UnimplementedCards.CastWayKeywords) Add(issue, $"UnimplementedCards.CastWayKeywords: {keyword}");
+        foreach (var (keyword, issue) in UnimplementedCards.AbilityKeywords) Add(issue, $"UnimplementedCards.AbilityKeywords: {keyword}");
+        Add(UnimplementedCards.AurasNotProved, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
+        Add(AlternativeCostNotRead, "alternative cost not read");
         return cited;
     }
 }

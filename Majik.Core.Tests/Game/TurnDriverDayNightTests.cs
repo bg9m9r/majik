@@ -1,16 +1,12 @@
 using FluentAssertions;
-using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.Combat;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 /// <summary>
@@ -24,43 +20,35 @@ public class TurnDriverDayNightTests
 {
     private sealed class Harness
     {
-        public EventBus Bus { get; }
+        private readonly TestGame _game;
+        public IEventBus Bus => _game.Services.EventBus;
         public TurnDriver Driver { get; }
-        public Player Alice { get; }
-        public Player Bob { get; }
+        public Player Alice => _game.Alice;
+        public Player Bob => _game.Bob;
 
         public Harness()
         {
-            Bus = new EventBus();
-            var stack = new Majik.Core.Stack.Stack(Bus);
-            var zones = new ZoneService(Bus);
-            var triggers = new TriggerManager(stack, Bus);
-            var resolver = new StackResolver(Bus, zones);
-            var sba = new StateBasedActions(Bus, zones, triggers);
-            Alice = new Player("Alice", 20);
-            Bob = new Player("Bob", 20);
-            var players = new List<Player> { Alice, Bob };
-            var priority = new PriorityManager(players, stack, Bus, triggers);
+            _game = new TestGame();
 
-            foreach (var p in players)
+            foreach (var p in _game.Players)
             {
                 for (var i = 0; i < 10; i++)
                 {
-                    var c = NamedCardFactory.Create("Mountain", p);
-                    p.Zones.Library.AddCard(c);
-                    c.SetZone(ZoneType.Library);
+                    _game.Place(p, "Mountain", ZoneType.Library);
                 }
             }
 
             Driver = new TurnDriver(
-                players,
+                _game.Players,
                 new Dictionary<Player, IPlayerAgent>
                 {
                     [Alice] = new DeterministicBotAgent(),
                     [Bob] = new DeterministicBotAgent(),
                 },
-                stack, zones, triggers, resolver, sba, priority,
-                new CombatFlow(Bus, sba),
+                _game.Services.Stack, _game.Services.Zones, _game.Services.Triggers, _game.Services.Resolver,
+                _game.Services.StateBasedActions, _game.Services.Priority, _game.Services.Combat,
+                continuousEffects: _game.Services.Effects,
+                landDropTracker: _game.Services.LandDrops,
                 eventBus: Bus);
         }
 

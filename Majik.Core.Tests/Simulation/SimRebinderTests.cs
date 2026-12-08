@@ -193,7 +193,9 @@ public sealed class SimRebinderTests
     /// no instance field, or it passes the deep-immutability rule (every field
     /// readonly, of a sealed or struct immutable type), or it is one of the
     /// listed value types whose every field, at every level, is readonly. The
-    /// card repository is the one listed exception (read-only after load).
+    /// card repository is one listed exception (read-only after load). A
+    /// <c>[GeneratedRegex]</c> type is the other: it is a <c>Regex</c>, which
+    /// the rebinder already shares, emitted into this assembly.
     /// Marking a mutable type (an effect) immutable fails here.
     /// </summary>
     [Fact]
@@ -206,6 +208,14 @@ public sealed class SimRebinderTests
             if (SimRebinder.Classify(t) != SimRebinder.Kind.Leaf) continue;
             if (SimRebinder.Fields(t).Length == 0) continue;
             if (typeof(ICardRepository).IsAssignableFrom(t)) continue;
+            // A Regex is immutable and thread-safe by contract (the Regex class
+            // documentation): its fields are not readonly only because the
+            // constructor of a derived class assigns them, which is what the
+            // [GeneratedRegex] source generator emits. Matching state lives in
+            // a RegexRunner rented per call, never in the Regex. A generated
+            // Regex is the same object as `new Regex(...)`, which the sweep
+            // never sees because that type is not in this assembly.
+            if (typeof(System.Text.RegularExpressions.Regex).IsAssignableFrom(t)) continue;
             if (SimRebinder.IsDeeplyImmutable(t)) continue;
             if ((t == typeof(Majik.Core.ValueObjects.ManaCost) || t == typeof(Majik.Core.ValueObjects.ManaPool)) && AllReadonly(t)) continue; // values; ManaCost also memoises its hybrid resolutions (derived, the same for every reader)
             wrong.Add(t.FullName!);

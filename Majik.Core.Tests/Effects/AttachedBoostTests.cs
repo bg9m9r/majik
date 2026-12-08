@@ -6,27 +6,22 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 using Enchantment = Majik.Core.Cards.Enchantment;
 
 public class AttachedBoostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void HolyStrength_Aura_Grants_PlusOnePlusTwo()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice,
-            Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
-        var aura = new Enchantment("Holy Strength", "W",
-            subtypes: new[] { CardSubtype.Aura })
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
+        var aura = _game.Place(_alice, new Enchantment("Holy Strength", "W",
+            subtypes: new[] { CardSubtype.Aura }));
         aura.AttachTo(bear);
         svc.Register(new AttachedBoostEffect(aura, power: 1, toughness: 2));
 
@@ -37,17 +32,10 @@ public class AttachedBoostTests
     [Fact]
     public void Aura_Unattached_NoEffect()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice,
-            Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
-        var aura = new Enchantment("Holy Strength", "W",
-            subtypes: new[] { CardSubtype.Aura })
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
+        var aura = _game.Place(_alice, new Enchantment("Holy Strength", "W",
+            subtypes: new[] { CardSubtype.Aura }));
         svc.Register(new AttachedBoostEffect(aura, power: 1, toughness: 2));
 
         bear.Power.Should().Be(2);
@@ -57,17 +45,10 @@ public class AttachedBoostTests
     [Fact]
     public void Equipment_GrantsPowerAndKeyword()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice,
-            Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
-        var sword = new Artifact("Sword of Strength", "3",
-            subtypes: new[] { CardSubtype.Equipment })
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
+        var sword = _game.Place(_alice, new Artifact("Sword of Strength", "3",
+            subtypes: new[] { CardSubtype.Equipment }));
         sword.AttachTo(bear);
         svc.Register(new AttachedBoostEffect(sword,
             power: 2, toughness: 2,
@@ -81,22 +62,11 @@ public class AttachedBoostTests
     [Fact]
     public void Equipment_TransfersBoost_WhenReEquipped()
     {
-        var svc = new ContinuousEffectsService();
-        var bear1 = new Creature("Bear1", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice,
-            Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
-        var bear2 = new Creature("Bear2", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice,
-            Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
-        var sword = new Artifact("Sword", "3",
-            subtypes: new[] { CardSubtype.Equipment })
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var bear1 = _game.Place(_alice, new Creature("Bear1", "1G", 2, 2));
+        var bear2 = _game.Place(_alice, new Creature("Bear2", "1G", 2, 2));
+        var sword = _game.Place(_alice, new Artifact("Sword", "3",
+            subtypes: new[] { CardSubtype.Equipment }));
         sword.AttachTo(bear1);
         svc.Register(new AttachedBoostEffect(sword, power: 2, toughness: 2));
 

@@ -174,14 +174,15 @@ public class DelveCostTests
     }
 
     [Fact]
-    public void Pay_IllegalSelection_Throws()
+    public void Pay_IllegalSelection_PaysNothing()
     {
         var src = TreasureCruise();
         var foreign = CardInGraveyard("Bolt", _bob);
         var cost = new DelveCost(src, new ICard[] { foreign });
 
-        var act = () => cost.Pay(_alice);
-
-        act.Should().Throw<InvalidOperationException>();
+        // An additional cost reports an unpayable selection; the cast flow
+        // rolls the cast back (CR 601.2h, 732.1).
+        cost.Pay(_alice).Should().BeFalse();
+        foreign.Zone.Should().Be(ZoneType.Graveyard);
     }
 }

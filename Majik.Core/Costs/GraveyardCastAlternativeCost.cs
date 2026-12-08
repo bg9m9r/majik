@@ -75,10 +75,7 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         // Default destination — the card moves to the battlefield (for
         // permanents) via the normal post-resolution path.
         // CR 118.8 — pay the optional life rider (Festival of Embers' +1 life).
-        if (LifeCost > 0)
-        {
-            caster.LoseLife(LifeCost);
-        }
+        Majik.Core.Primitives.Fx.PayLife(caster, LifeCost);
         // Notify the optional gate that a cast was performed, so once-per-turn
         // predicates can tick.
         _gate?.NotePerformed(card, caster);

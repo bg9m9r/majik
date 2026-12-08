@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,7 +29,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CranialPlatingTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -37,7 +39,7 @@ public class CranialPlatingTests
     [Fact]
     public void CranialPlating_Identity()
     {
-        var c = CranialPlatingFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Cranial Plating");
 
         c.Name.Should().Be("Cranial Plating");
         c.ManaCost.Should().Be("{2}");
@@ -64,7 +66,7 @@ public class CranialPlatingTests
     [Fact]
     public void CranialPlating_EquipAbility_HasGenericOneCost_AndSorcerySpeed()
     {
-        var c = CranialPlatingFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Cranial Plating");
 
         var equip = c.Abilities.OfType<EquipActivatedAbility>().Single();
 
@@ -80,7 +82,7 @@ public class CranialPlatingTests
     [Fact]
     public void CranialPlating_BlackAttachAbility_HasTwoBlackCost_AndIsInstantSpeed()
     {
-        var c = CranialPlatingFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Cranial Plating");
 
         // The non-Equip activated ability is the {B}{B}: attach activation.
         var attach = c.Abilities.OfType<ActivatedAbility>()
@@ -97,13 +99,11 @@ public class CranialPlatingTests
     [Fact]
     public void CranialPlating_BlackAttach_AttachesToFirstControllerCreature()
     {
-        var plating = CranialPlatingFactory.Create(_alice);
-        plating.Zone = ZoneType.Battlefield;
+        var plating = (Artifact)_game.Game.CreateCard(_alice, "Cranial Plating");
+        _game.Place(_alice, plating);
 
         var bear = new Creature("Bear", "1G", 2, 2);
-        bear.SetOwner(_alice);
-        bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
         var attach = plating.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not EquipActivatedAbility)
@@ -122,19 +122,17 @@ public class CranialPlatingTests
     [Fact]
     public void CranialPlating_Equipped_GrowsBoost_AsArtifactCountRises()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
-        var plating = CranialPlatingFactory.Create(_alice, svc);
-        plating.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(plating);
+        var plating = (Artifact)_game.Game.CreateCard(_alice, "Cranial Plating");
+        _game.Place(_alice, plating);
 
         plating.AttachTo(bear);
 
@@ -149,8 +147,7 @@ public class CranialPlatingTests
         bauble.SetOwner(_alice);
         bauble.SetController(_alice);
         bauble.ActiveEffects = svc;
-        bauble.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(bauble);
+        _game.Place(_alice, bauble);
 
         bear.GetPower().Should().Be(2 + 2, "+2/+0 from two artifacts");
         bear.GetToughness().Should().Be(2);
@@ -159,19 +156,17 @@ public class CranialPlatingTests
     [Fact]
     public void CranialPlating_Unattached_BoostIsZero()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
-        var plating = CranialPlatingFactory.Create(_alice, svc);
-        plating.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(plating);
+        var plating = (Artifact)_game.Game.CreateCard(_alice, "Cranial Plating");
+        _game.Place(_alice, plating);
         // intentionally not attached
 
         bear.GetPower().Should().Be(2, "the boost gates on AttachedTo");
@@ -180,9 +175,8 @@ public class CranialPlatingTests
     [Fact]
     public void CranialPlating_CountArtifacts_ReadsControllerBattlefield()
     {
-        var plating = CranialPlatingFactory.Create(_alice);
-        plating.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(plating);
+        var plating = (Artifact)_game.Game.CreateCard(_alice, "Cranial Plating");
+        _game.Place(_alice, plating);
 
         CranialPlatingFactory.CountArtifacts(plating).Should().Be(1,
             "only the plating itself is on the battlefield");
@@ -190,8 +184,7 @@ public class CranialPlatingTests
         var bauble = new Artifact("Bauble", "0");
         bauble.SetOwner(_alice);
         bauble.SetController(_alice);
-        bauble.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(bauble);
+        _game.Place(_alice, bauble);
 
         CranialPlatingFactory.CountArtifacts(plating).Should().Be(2);
     }
