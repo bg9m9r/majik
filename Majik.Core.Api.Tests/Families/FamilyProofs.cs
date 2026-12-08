@@ -11,7 +11,9 @@ public static class FamilyProofs
     /// <summary>Every family claim.</summary>
     public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
         KeywordActionLinesInAGameTests.Claims()
-            .Concat(PredefinedTokenLinesInAGameTests.Claims().Select(l => ((l.Card, l.Line), l.Citation)));
+            .Concat(PredefinedTokenLinesInAGameTests.Claims().Select(l => ((l.Card, l.Line), l.Citation)))
+            .Concat(TapForManaLinesInAGameTests.Claims())
+            .Concat(EntersTappedLinesInAGameTests.Claims());
 
     /// <summary>Cards all of whose rules text is claimed by families: line 0
     /// is all that is left to prove, and no <c>[Validates]</c> names them.</summary>
