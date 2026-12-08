@@ -60,8 +60,8 @@ public class ZoneService
     public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false)
     {
         card = Revealed(card);
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (IsTokenThatLeft(card, fromZone)) return;
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -83,8 +83,8 @@ public class ZoneService
     {
         ArgumentNullException.ThrowIfNull(mayLook);
         card = Revealed(card);
-        var intent = BuildIntent(card, fromZone, ZoneType.Exile, controller);
         if (IsTokenThatLeft(card, fromZone)) return;
+        var intent = BuildIntent(card, fromZone, ZoneType.Exile, controller);
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -109,8 +109,8 @@ public class ZoneService
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (IsTokenThatLeft(card, fromZone)) return;
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);

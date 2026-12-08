@@ -81,7 +81,7 @@ public sealed class PredefinedToken
     /// <summary>The token of this name.</summary>
     public static PredefinedToken Named(string name) => All.Single(t => t.Name == name);
 
-    /// <summary>The family's name in a done record's citation: <c>treasure-token</c>.</summary>
+    /// <summary>The family's name in a done record's citation: <c>treasure</c>.</summary>
     public string FamilyName => Name.ToLowerInvariant();
 
     public override string ToString() => Name;
