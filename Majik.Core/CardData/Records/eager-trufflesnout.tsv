@@ -1,0 +1,5 @@
+card	line	proved by	text
+Eager Trufflesnout	hash	fdda2f5e327fe0cb	
+Eager Trufflesnout	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Boar 4/2
+Eager Trufflesnout	1	KeywordLinesBesidePredefinedTokensInAGameTests.Trample_ItsExcessDamageIsDealtToThePlayer	Trample
+Eager Trufflesnout	2	family:food(you;1;this deals combat damage to a player)	Whenever this creature deals combat damage to a player, create a Food token.

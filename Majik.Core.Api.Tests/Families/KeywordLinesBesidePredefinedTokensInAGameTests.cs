@@ -89,20 +89,22 @@ public sealed class KeywordLinesBesidePredefinedTokensInAGameTests
     /// creature it is dealt to.</summary>
     [Theory]
     [Validates("Jewel-Eyed Cobra", 1)]
+    [Validates("Scream Puff", 1)]
     [InlineData("Jewel-Eyed Cobra")]
+    [InlineData("Scream Puff")]
     public async Task Deathtouch_ItsDamageDestroysABiggerCreature(string card)
     {
-        var t = LiveTable.Create(new Seat(Battlefield: [card]), new Seat(Battlefield: ["Craw Wurm"]));
+        var t = LiveTable.Create(new Seat(Battlefield: [card]), new Seat(Battlefield: ["Colossal Dreadmaw"]));
         var attacker = (Creature)t.In(t.Alice, ZoneType.Battlefield, card);
-        var wurm = t.In(t.Bob, ZoneType.Battlefield, "Craw Wurm");
-        attacker.GetPower().Should().BeLessThan(4, "less than the Wurm's toughness");
+        var dreadmaw = t.In(t.Bob, ZoneType.Battlefield, "Colossal Dreadmaw");
+        attacker.GetPower().Should().BeLessThan(6, "less than the Dreadmaw's toughness");
         t.Attack.Add(attacker.InstanceId);
-        t.Blocks.Add((wurm.InstanceId, attacker.InstanceId));
+        t.Blocks.Add((dreadmaw.InstanceId, attacker.InstanceId));
 
         await t.RunAsync(_ => null);
 
         t.Problems.Should().BeEmpty();
-        wurm.Zone.Should().Be(ZoneType.Graveyard);
+        dreadmaw.Zone.Should().Be(ZoneType.Graveyard);
         t.Bob.LifeTotal.Should().Be(20);
     }
 
@@ -158,20 +160,28 @@ public sealed class KeywordLinesBesidePredefinedTokensInAGameTests
     }
 
     /// <summary>CR 702.19b — blocked, it assigns lethal damage to the blocker
-    /// and the rest to the player.</summary>
+    /// and the rest to the player. With double strike the blocker is dead
+    /// before the second combat damage step, and all of that damage is the
+    /// player's (CR 702.19e).</summary>
     [Theory]
+    [Validates("Belligerent Guest", 1)]
+    [Validates("Crimson Caravaneer", 1)]
+    [Validates("Eager Trufflesnout", 1)]
     [Validates("Fierce Witchstalker", 1)]
     [Validates("Flamekin Gildweaver", 1)]
     [Validates("Jewel Thief", 1)]
+    [InlineData("Belligerent Guest")]
+    [InlineData("Crimson Caravaneer", 2)]
+    [InlineData("Eager Trufflesnout")]
     [InlineData("Fierce Witchstalker")]
     [InlineData("Flamekin Gildweaver")]
     [InlineData("Jewel Thief")]
-    public async Task Trample_ItsExcessDamageIsDealtToThePlayer(string card)
+    public async Task Trample_ItsExcessDamageIsDealtToThePlayer(string card, int strikes = 1)
     {
         var t = LiveTable.Create(new Seat(Battlefield: [card]), new Seat(Battlefield: ["Memnite"]));
         var attacker = (Creature)t.In(t.Alice, ZoneType.Battlefield, card);
         var memnite = t.In(t.Bob, ZoneType.Battlefield, "Memnite");
-        attacker.GetPower().Should().BeGreaterThan(1);
+        (strikes * attacker.GetPower()).Should().BeGreaterThan(1);
         t.Attack.Add(attacker.InstanceId);
         t.Blocks.Add((memnite.InstanceId, attacker.InstanceId));
 
@@ -179,7 +189,59 @@ public sealed class KeywordLinesBesidePredefinedTokensInAGameTests
 
         t.Problems.Should().BeEmpty();
         memnite.Zone.Should().Be(ZoneType.Graveyard, "1 damage is lethal to the 1/1");
-        t.Bob.LifeTotal.Should().Be(20 - (attacker.GetPower() - 1), "the rest tramples over");
+        t.Bob.LifeTotal.Should().Be(20 - (strikes * attacker.GetPower() - 1), "the rest tramples over");
+    }
+
+    /// <summary>CR 702.4b — it deals combat damage in the first combat
+    /// damage step and again in the second.</summary>
+    [Theory]
+    [Validates("Crimson Caravaneer", 1)]
+    [InlineData("Crimson Caravaneer")]
+    public async Task DoubleStrike_ItDealsCombatDamageTwice(string card)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: [card, "Grizzly Bears"]), new Seat());
+        var attacker = (Creature)t.In(t.Alice, ZoneType.Battlefield, card);
+        t.Attack.Add(attacker.InstanceId);
+        t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+
+        await t.RunAsync(_ => null);
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(20 - 2 * attacker.GetPower() - 2,
+            "its damage twice; the control, Grizzly Bears, deals its 2 once");
+    }
+
+    /// <summary>CR 702.108a — whenever its controller casts a noncreature
+    /// spell it gets +1/+1 until end of turn; a creature spell does not
+    /// count.</summary>
+    [Theory]
+    [Validates("Meticulous Artisan", 1)]
+    [InlineData("Meticulous Artisan")]
+    public async Task Prowess_ANoncreatureSpellGivesItPlusOnePlusOneUntilEndOfTurn(string card)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Shock", "Memnite"], Battlefield: [card, "Mountain"]), new Seat());
+        var creature = (Creature)t.In(t.Alice, ZoneType.Battlefield, card);
+        var printed = (creature.GetPower(), creature.GetToughness());
+        (int, int)? afterMemnite = null, afterShock = null;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Memnite")),
+            () =>
+            {
+                afterMemnite = (creature.GetPower(), creature.GetToughness());
+                return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Shock"));
+            },
+            () =>
+            {
+                afterShock = (creature.GetPower(), creature.GetToughness());
+                return null;
+            }));
+
+        t.Problems.Should().BeEmpty();
+        afterMemnite.Should().Be(printed);
+        afterShock.Should().Be((printed.Item1 + 1, printed.Item2 + 1));
+        (creature.GetPower(), creature.GetToughness()).Should().Be(printed, "the turn has ended");
     }
 
     /// <summary>CR 702.20b — attacking doesn't cause it to tap.</summary>

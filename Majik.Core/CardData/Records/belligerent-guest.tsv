@@ -1,0 +1,5 @@
+card	line	proved by	text
+Belligerent Guest	hash	8e76293720859c5e	
+Belligerent Guest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Vampire 3/2
+Belligerent Guest	1	KeywordLinesBesidePredefinedTokensInAGameTests.Trample_ItsExcessDamageIsDealtToThePlayer	Trample
+Belligerent Guest	2	family:blood(you;1;this deals combat damage to a player)	Whenever this creature deals combat damage to a player, create a Blood token.

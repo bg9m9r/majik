@@ -13,22 +13,26 @@ namespace Majik.Core.Api.Tests.Families;
 /// <summary>
 /// #4889, #4942 — every printed line of a card with a definition that is
 /// wholly "create N predefined tokens" (a spell's instruction, or what a
-/// permanent does when it enters, dies, or either), played in a real game.
+/// permanent does when it enters, dies, either, or deals combat damage to a
+/// player), played in a real game.
 /// What the token is and does is <see cref="PredefinedTokenFamilyInAGameTests"/>;
 /// together they are the <c>family:&lt;token&gt;(you;N)</c> proof of the card's
 /// done record, with <c>;tapped</c> for tokens created tapped and
-/// <c>;this enters</c>, <c>;this dies</c> or <c>;this enters or dies</c> for
-/// a permanent's trigger (the form of the keyword action families, #4888).
+/// <c>;this enters</c>, <c>;this dies</c>, <c>;this enters or dies</c> or
+/// <c>;this deals combat damage to a player</c> for a permanent's trigger
+/// (the form of the keyword action families, #4888).
 /// </summary>
 public sealed class PredefinedTokenLinesInAGameTests
 {
     /// <param name="When">"" for a spell's instruction, else the trigger:
-    /// "this enters", "this dies" or "this enters or dies".</param>
+    /// "this enters", "this dies", "this enters or dies" or "this deals combat
+    /// damage to a player".</param>
     public sealed record TokenLine(string Card, int Line, PredefinedToken Token, int Count, bool Tapped, string When)
     {
         public bool IsSpell => When.Length == 0;
         public bool OnEntering => When.Contains("enters", StringComparison.Ordinal);
         public bool OnDying => When.Contains("dies", StringComparison.Ordinal);
+        public bool OnCombatDamage => When.Contains("combat damage", StringComparison.Ordinal);
 
         public string Citation =>
             $"{CardRecords.FamilyProofPrefix}{Token.FamilyName}(you;{Count}{(Tapped ? ";tapped" : "")}{(IsSpell ? "" : ";" + When)})";
@@ -37,7 +41,7 @@ public sealed class PredefinedTokenLinesInAGameTests
     private static readonly string[] Numbers = ["a", "two", "three", "four"];
 
     private static readonly Regex Creates = new(
-        @"^(?<when>When this (creature|artifact|enchantment) (?<event>enters|dies|enters or dies), c|C)reate (?<n>a|two|three|four) (?<tapped>tapped )?(?<token>"
+        @"^(?<when>(When this (creature|artifact|enchantment)|Whenever this creature) (?<event>enters|dies|enters or dies|deals combat damage to a player), c|C)reate (?<n>a|two|three|four) (?<tapped>tapped )?(?<token>"
         + string.Join("|", PredefinedToken.All.Select(t => t.Name)) + @") tokens?\.$",
         RegexOptions.Compiled);
 
@@ -96,7 +100,7 @@ public sealed class PredefinedTokenLinesInAGameTests
             made.Should().HaveCount(claim.Count).And.OnlyContain(p =>
                 p.Name == claim.Token.TokenName && p.Controller == t.Alice && p.Owner == t.Alice && p.IsTapped == claim.Tapped);
         }
-        else made.Should().BeEmpty("it creates them when it dies, not when it enters");
+        else made.Should().BeEmpty("it does not create them when it enters");
         t.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
         t.Alice.Zones.Hand.GetCards().Should().BeEmpty("the line only creates tokens");
         t.Alice.LifeTotal.Should().Be(20);
@@ -140,10 +144,60 @@ public sealed class PredefinedTokenLinesInAGameTests
             Tokens(game).Should().HaveCount(claim.Count).And.OnlyContain(p =>
                 p.Name == claim.Token.TokenName && p.Controller == game.Alice && p.Owner == game.Alice && p.IsTapped == claim.Tapped);
         }
-        else Tokens(game).Should().BeEmpty("it creates them when it enters, not when it dies");
+        else Tokens(game).Should().BeEmpty("it does not create them when it dies");
         game.Alice.LifeTotal.Should().Be(20);
         game.Bob.LifeTotal.Should().Be(20);
         game.Alice.Zones.Hand.GetCards().Should().BeEmpty();
+    }
+
+    public static TheoryData<string, int> CombatDamageLines()
+    {
+        var data = new TheoryData<string, int>();
+        foreach (var line in Claims().Where(l => l.OnCombatDamage)) data.Add(line.Card, line.Line);
+        return data;
+    }
+
+    /// <summary>The creature attacks and is not blocked: each time it deals
+    /// combat damage to the player (CR 510.2; twice with double strike,
+    /// CR 702.4b) its controller creates the tokens.</summary>
+    [Theory]
+    [MemberData(nameof(CombatDamageLines))]
+    public async Task ACreatureWhoseLineCreatesThem_CreatesThemWhenItDealsCombatDamageToAPlayer(string card, int line)
+    {
+        var claim = Claims().Single(l => l.Card == card && l.Line == line);
+        var t = LiveTable.Create(new Seat(Battlefield: [card]), new Seat());
+        var attacker = (Creature)t.In(t.Alice, ZoneType.Battlefield, card);
+        var strikes = new EmbeddedCardRepository().GetByName(card)!.OracleText!.Contains("Double strike", StringComparison.Ordinal) ? 2 : 1;
+        t.Attack.Add(attacker.InstanceId);
+
+        await t.RunAsync(_ => null);
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(20 - strikes * attacker.GetPower());
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => p.IsToken)
+            .Should().HaveCount(strikes * claim.Count).And.OnlyContain(p =>
+                p.Name == claim.Token.TokenName && p.Controller == t.Alice && p.Owner == t.Alice && p.IsTapped == claim.Tapped);
+        t.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
+    }
+
+    /// <summary>Blocked by a creature it deals no excess damage to, it deals
+    /// combat damage to no player and creates nothing.</summary>
+    [Theory]
+    [MemberData(nameof(CombatDamageLines))]
+    public async Task ACreatureWhoseLineCreatesThem_CreatesNoneWhenItsDamageIsDealtToACreature(string card, int line)
+    {
+        _ = line;
+        var t = LiveTable.Create(new Seat(Battlefield: [card]), new Seat(Battlefield: ["Colossal Dreadmaw"]));
+        var attacker = t.In(t.Alice, ZoneType.Battlefield, card).InstanceId;
+        t.Attack.Add(attacker);
+        t.Blocks.Add((t.In(t.Bob, ZoneType.Battlefield, "Colossal Dreadmaw").InstanceId, attacker));
+
+        await t.RunAsync(_ => null);
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(20);
+        new[] { t.Alice, t.Bob }.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>()
+            .Should().NotContain(p => p.IsToken);
     }
 
     private static List<Permanent> Tokens(TestGame game) =>
