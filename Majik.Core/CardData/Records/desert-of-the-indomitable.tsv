@@ -1,6 +1,6 @@
 card	line	proved by	text
 Desert of the Indomitable	hash	23e4dd003a1fd19e	
 Desert of the Indomitable	0	-	(no mana cost) Land — Desert
-Desert of the Indomitable	1	-	This land enters tapped.
-Desert of the Indomitable	2	-	{T}: Add {G}.
+Desert of the Indomitable	1	family:enters-tapped(this)	This land enters tapped.
+Desert of the Indomitable	2	family:tap-for-mana(G)	{T}: Add {G}.
 Desert of the Indomitable	3	-	Cycling {1}{G}

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Dusk Imp	hash	6c8f540901bb09ea	
-Dusk Imp	0	-	{2}{B} Creature — Imp 2/1
-Dusk Imp	1	-	Flying
+Dusk Imp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Imp 2/1
+Dusk Imp	1	family:combat-keyword(flying)	Flying

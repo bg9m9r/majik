@@ -2,4 +2,4 @@ card	line	proved by	text
 Noble Hierarch	hash	17ceecd2f821ad17	
 Noble Hierarch	0	-	{G} Creature — Human Druid 0/1
 Noble Hierarch	1	-	Exalted
-Noble Hierarch	2	-	{T}: Add {G}, {W}, or {U}.
+Noble Hierarch	2	family:tap-for-mana(G or W or U)	{T}: Add {G}, {W}, or {U}.

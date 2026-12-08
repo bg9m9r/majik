@@ -1,0 +1,250 @@
+card	line	proved by	text
+Tasigur, the Golden Fang	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{B} Legendary Creature — Human Shaman 4/5
+Tasigur, the Golden Fang	1	CostsPaidWithCardsInAGameTests.Tasigur_ChoosingNoCards_PaysTheWholeCostWithMana, CostsPaidWithCardsInAGameTests.Tasigur_Delve_ExilesTheCardsThePlayerChoseAndManaPaysTheRest, CostsPaidWithCardsInAGameTests.Tasigur_EmptyGraveyard_NoDelvePromptAndFullManaOnly	Delve
+Tasigur, the Golden Fang	2	CostsPaidWithCardsInAGameTests.Tasigur_Ability_MillsTwoThenAnOpponentChoosesTheCardReturned	{2}{G/U}{G/U}: Mill two cards, then return a nonland card of an opponent's choice from your graveyard to your hand.
+Arcane Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Arcane Signet	1	CommanderDeckCardsInAGameTests.EachPlayersCopy_ReadsThatPlayersCommander, CommanderDeckCardsInAGameTests.ItAddsOneManaOfAColourOfItsControllersCommandersIdentity_AndOfNoOther, CommanderDeckCardsInAGameTests.ItsMana_PaysForASpellOfTheCommandersColours_Only, CommanderDeckCardsInAGameTests.WithNoCommander_OrAColourlessOne_ItAddsNoMana	{T}: Add one mana of any color in your commander's color identity.
+Badgermole Cub	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Badger Mole 2/2
+Badgermole Cub	1	YawgmothRemainingLinesInAGameTests.BadgermoleCub_Enters_EarthbendOne_TheChosenLandIsAOneOneHasteCreatureLand_TheOthersAreNot	When this creature enters, earthbend 1.
+Badgermole Cub	2	YawgmothRemainingLinesInAGameTests.BadgermoleCub_TappingACreatureForMana_AddsAnAdditionalG_TappingALandDoesNot	Whenever you tap a creature for mana, add an additional {G}.
+Bake into a Pie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Instant
+Bake into a Pie	1	PredefinedTokenCardsInAGameTests.BakeIntoAPie_DestroysTheCreature_AndItsCasterGetsTheFood	Destroy target creature. Create a Food token.
+Beast Within	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Instant
+Beast Within	1	CommanderDeckCardsInAGameTests.BeastWithin_DestroysTheTargetPermanent_AndItsControllerCreatesABeast, CommanderDeckCardsInAGameTests.BeastWithin_OnAnIndestructiblePermanent_StillGivesItsControllerABeast, CommanderDeckCardsInAGameTests.BeastWithin_TheToken_IsAGreenBeastCreature	Destroy target permanent. Its controller creates a 3/3 green Beast creature token.
+Bloodstained Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Bloodstained Mire	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped, family:fetch-land(Swamp or Mountain)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
+Boseiju, Who Endures	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Legendary Land
+Boseiju, Who Endures	1	DeckLandLinesInAGameTests.Boseiju_DoesNotTapForBlack, DeckLandLinesInAGameTests.Boseiju_IsALegendaryLand_ThatTapsForGreen, family:tap-for-mana(G)	{T}: Add {G}.
+Boseiju, Who Endures	2	DeckLandLinesInAGameTests.Boseiju_Channel_DestroysANonbasicLand_AndItsControllerSearchesForALandWithABasicType, Fix4705BoseijuSearchInAGameTests.Boseiju_Channel_OnAnArtifactOrEnchantment_ItsControllerMaySearch	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.
+Brainstorm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Brainstorm	1	PoolWideningCardsInAGameTests.Brainstorm_DrawsThree_AndPutsTheTwoChosenBackInTheChosenOrder	Draw three cards, then put two cards from your hand on top of your library in any order.
+Breeding Pool	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Forest Island
+Breeding Pool	1	family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Cavern of Souls	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Cavern of Souls	1	EldraziTronCavernInAGameTests.Cavern_AsItEnters_ThePersonChoosesACreatureType_AndItIsPublic	As this land enters, choose a creature type.
+Cavern of Souls	2	EldraziTronCavernInAGameTests.Cavern_TapsForOneColorless_ThatPaysAnySpell, family:tap-for-mana(C)	{T}: Add {C}.
+Cavern of Souls	3	EldraziTronCavernInAGameTests.Cavern_NamedAtTheManaPrompt_PaysWithItsRestrictedMana_AndTheSpellCannotBeCountered, EldraziTronCavernInAGameTests.Cavern_NamingEldrazi_ItsColoredManaDoesNotPayACreatureSpellOfAnotherType, EldraziTronCavernInAGameTests.Cavern_NamingEldrazi_ItsManaPaysAnEldraziCreatureSpell_WhichCannotBeCountered, EldraziTronCavernInAGameTests.Cavern_TheSameSpellPaidWithoutItsMana_IsCountered	{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered.
+Cenote Scout	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Merfolk Scout 1/1
+Cenote Scout	1	family:explore(it;1;this enters)	When this creature enters, it explores.
+Command Tower	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Command Tower	1	CommanderDeckCardsInAGameTests.EachPlayersCopy_ReadsThatPlayersCommander, CommanderDeckCardsInAGameTests.ItAddsOneManaOfAColourOfItsControllersCommandersIdentity_AndOfNoOther, CommanderDeckCardsInAGameTests.ItsMana_PaysForASpellOfTheCommandersColours_Only, CommanderDeckCardsInAGameTests.WithNoCommander_OrAColourlessOne_ItAddsNoMana	{T}: Add one mana of any color in your commander's color identity.
+Consider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Consider	1	family:surveil(you;1)	Surveil 1.
+Consider	2	LinesBesideKeywordActionsInAGameTests.ACantrip_DrawsOneCard_AfterItsAction	Draw a card.
+Counterspell	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U}{U} Instant
+Counterspell	1	family:counter-target-spell(any)	Counter target spell.
+Cultivate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Sorcery
+Cultivate	1	CommanderDeckCardsInAGameTests.ItFindsFewerThanTwo_WhenItsControllerChoosesSo_OrTheLibraryHasNoMore, CommanderDeckCardsInAGameTests.ItFindsTwoBasicLandCards_RevealsThem_PutsOneOntoTheBattlefieldTapped_AndTheOtherIntoTheHand	Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.
+Deadly Dispute	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Instant
+Deadly Dispute	1	PredefinedTokenCardsInAGameTests.DeadlyDispute_SacrificesAnArtifactOrCreature_DrawsTwoAndCreatesATreasure	As an additional cost to cast this spell, sacrifice an artifact or creature.
+Deadly Dispute	2	PredefinedTokenCardsInAGameTests.DeadlyDispute_SacrificesAnArtifactOrCreature_DrawsTwoAndCreatesATreasure	Draw two cards and create a Treasure token.
+Deduce	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Instant
+Deduce	1	PredefinedTokenCardsInAGameTests.Deduce_DrawsACard_AndInvestigates	Draw a card. Investigate.
+Delighted Halfling	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Halfling Citizen 1/2
+Delighted Halfling	1	YawgmothRemainingLinesInAGameTests.DelightedHalfling_TapForC_AddsOneColourlessMana_AnySpellMayBePaidWithIt, family:tap-for-mana(C)	{T}: Add {C}.
+Delighted Halfling	2	YawgmothRemainingLinesInAGameTests.DelightedHalfling_ALegendarySpellPaidWithItsMana_CantBeCountered	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
+Dimir Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Dimir Signet	1	family:pay-and-tap-for-mana(1;UB)	{1}, {T}: Add {U}{B}.
+Dismember	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B/P}{B/P} Instant
+Dismember	1	EldraziTronSideboardSpellsInAGameTests.Dismember_OnASixSixCreature_LeavesAOneOne_UntilEndOfTurn_ThenItIsASixSixAgain, EldraziTronSideboardSpellsInAGameTests.Dismember_PaidWithBlackMana_GivesMinusFiveMinusFive_AndKillsAThreeThree_WithNoLifePaid, EldraziTronSideboardSpellsInAGameTests.Dismember_WithOnlyAColorlessMana_PaysFourLife_ForTheTwoPhyrexianSymbols	Target creature gets -5/-5 until end of turn.
+Dredger's Insight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment
+Dredger's Insight	1	Fix4699DredgersInsightInEldraziRampTests.TakingACreatureCardWithItsOwnTrigger_MovesItOutOfTheGraveyard_AndGainsALife, YawgmothRemainingLinesInAGameTests.DredgersInsight_SeveralCardsLeavingAtOnce_GainOneLifeNotOnePerCard	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
+Dredger's Insight	2	YawgmothRemainingLinesInAGameTests.DredgersInsight_Enters_MillsFour_AndMayTakeAnArtifactCreatureOrLand_NotAnInstantOrSorcery	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.
+Dryad Arbor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land Creature — Forest Dryad 1/1
+Eldrazi Temple	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Eldrazi Temple	1	EldraziTronLandsInAGameTests.EldraziTemple_TapsForOneColorless_ThatPaysAnySpell, family:tap-for-mana(C)	{T}: Add {C}.
+Eldrazi Temple	2	EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_DoNotPayANonEldraziSpell_AndANamedTempleIsRefused, EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_PayAColorlessEldraziSpell, EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_PayAnActivatedAbilityOfAColorlessEldrazi	{T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spells or activate abilities of colorless Eldrazi.
+Elvish Mystic	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Druid 1/1
+Elvish Mystic	1	family:tap-for-mana(G)	{T}: Add {G}.
+Endurance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Elemental Incarnation 3/4
+Endurance	1	FactorySpellsInAGameTests.Endurance_Flash_IsCastOnTheOpponentsTurn	Flash
+Endurance	2	FactorySpellsInAGameTests.Endurance_Reach_CanBlockAFlyer_TheBearsCannot, family:combat-keyword(reach)	Reach
+Endurance	3	FactorySpellsInAGameTests.Endurance_Enters_TheTargetPlayersGraveyard_GoesToTheBottomOfTheirLibrary, FactorySpellsInAGameTests.Endurance_Enters_UpToOne_NoTarget_MovesNothing	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
+Endurance	4	YawgmothRemainingLinesInAGameTests.Endurance_EvokedByExilingAGreenCardFromHand_PaysNoMana_AndIsSacrificed, YawgmothRemainingLinesInAGameTests.Endurance_NoGreenCardInHand_EvokeIsNotOffered	Evoke—Exile a green card from your hand.
+Eternal Witness	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Human Shaman 2/1
+Eternal Witness	1	CommanderDeckCardsInAGameTests.EternalWitness_Entering_ReturnsATargetCardFromItsControllersGraveyardToTheirHand, CommanderDeckCardsInAGameTests.EternalWitness_MayReturnNothing_AndNeverACardFromAnotherGraveyard	When this creature enters, you may return target card from your graveyard to your hand.
+Expedition Map	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
+Expedition Map	1	ExpeditionMapInAGameTests.WithOneOtherLand_TheAbilityIsNotOffered, ExpeditionMapInAGameTests.WithTwoOtherLands_TheAbilityIsOffered_AndFindsALand	{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle.
+Fatal Push	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant
+Fatal Push	1	FactorySpellsInAGameTests.FatalPush_WithoutRevolt_DestroysOnlyManaValueTwoOrLess	Destroy target creature if it has mana value 2 or less.
+Fatal Push	2	FactorySpellsInAGameTests.FatalPush_Revolt_CountsOnlyHerPermanents_ThisTurn, FactorySpellsInAGameTests.FatalPush_WithRevolt_DestroysManaValueFourOrLess	Revolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn.
+Field of the Dead	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Field of the Dead	1	PoolWideningCardsInAGameTests.FieldOfTheDead_EntersTapped_AndMakesAZombieAtSevenNames, family:enters-tapped(this)	This land enters tapped.
+Field of the Dead	2	PoolWideningCardsInAGameTests.FieldOfTheDead_EntersTapped_AndMakesAZombieAtSevenNames, family:tap-for-mana(C)	{T}: Add {C}.
+Field of the Dead	3	PoolWideningCardsInAGameTests.FieldOfTheDead_EntersTapped_AndMakesAZombieAtSevenNames	Whenever this land or another land you control enters, if you control seven or more lands with different names, create a 2/2 black Zombie creature token.
+Forest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Forest
+Generous Ent	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G} Creature — Treefolk 5/7
+Generous Ent	1	PredefinedTokenCardsInAGameTests.GenerousEnt_HasReach, family:combat-keyword(reach)	Reach
+Generous Ent	2	family:food(you;1;this enters)	When this creature enters, create a Food token.
+Generous Ent	3	PredefinedTokenCardsInAGameTests.GenerousEnt_Forestcycles_ForAnyForestCard	Forestcycling {1}
+Gilded Goose	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Bird 0/2
+Gilded Goose	1	PredefinedTokenCardsInAGameTests.GildedGoose_HasFlying, family:combat-keyword(flying)	Flying
+Gilded Goose	2	family:food(you;1;this enters)	When this creature enters, create a Food token.
+Gilded Goose	3	PredefinedTokenCardsInAGameTests.GildedGoose_PaysOneAndAGreenAndTaps_ForAFood	{1}{G}, {T}: Create a Food token.
+Gilded Goose	4	PredefinedTokenCardsInAGameTests.GildedGoose_SacrificesAFood_ForOneManaOfAnyColor	{T}, Sacrifice a Food: Add one mana of any color.
+Gingerbread Cabin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Forest
+Gingerbread Cabin	1	PredefinedTokenCardsInAGameTests.GingerbreadCabin_EntersUntappedWithThreeOtherForests_AndThenMakesAFood	This land enters tapped unless you control three or more other Forests.
+Gingerbread Cabin	2	PredefinedTokenCardsInAGameTests.GingerbreadCabin_EntersUntappedWithThreeOtherForests_AndThenMakesAFood	When this land enters untapped, create a Food token.
+Golgari Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Golgari Signet	1	family:pay-and-tap-for-mana(1;BG)	{1}, {T}: Add {B}{G}.
+Green Sun's Zenith	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{G} Sorcery
+Green Sun's Zenith	1	FactorySpellsInAGameTests.GreenSunsZenith_FindsAGreenCreatureWithManaValueXOrLess_ThenShufflesItselfIn	Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle. Shuffle Green Sun's Zenith into its owner's library.
+Grist, the Hunger Tide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{G} Legendary Planeswalker — Grist loyalty 3
+Grist, the Hunger Tide	1	GristOffBattlefieldInAGameTests.AMilledGrist_IsACreatureCard_DredgersInsightMayTakeIt, GristOffBattlefieldInAGameTests.InEveryZoneButTheBattlefield_TheEngineSeesACreatureCard_OnTheBattlefieldItIsOnlyAPlaneswalker, GristOffBattlefieldInAGameTests.InHandAndInTheGraveyard_GristIsA1_1InsectCreature_InTheSnapshot, GristOffBattlefieldInAGameTests.OnTheStack_GristIsACreatureSpell_AndOnTheBattlefieldItIsNot	As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.
+Grist, the Hunger Tide	2	FactorySpellsInAGameTests.Grist_PlusOne_MillsANonInsect_OneInsect_AndStops, FactorySpellsInAGameTests.Grist_PlusOne_MillsAnInsectCard_GetsACounter_AndRepeats, FactorySpellsInAGameTests.Grist_PlusOne_TwoInsectCardsInARow_RepeatsTwice	+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.
+Grist, the Hunger Tide	3	FactorySpellsInAGameTests.Grist_MinusTwo_BobKillsTheTargetInResponse_TheTriggerDoesNothing, FactorySpellsInAGameTests.Grist_MinusTwo_Declined_SacrificesAndDestroysNothing, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetCreature, FactorySpellsInAGameTests.Grist_MinusTwo_SacrificeThenDestroyTargetPlaneswalker, FactorySpellsInAGameTests.Grist_MinusTwo_TheSacrificedCreatureIsNotOffered	−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.
+Grist, the Hunger Tide	4	FactorySpellsInAGameTests.Grist_MinusFive_CountsCreatureCards_AGristInTheGraveyardIsOne	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
+Harmonize	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Sorcery
+Harmonize	1	family:draw-cards(3)	Draw three cards.
+Hedge Maze	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Forest Island
+Hedge Maze	1	LinesBesideKeywordActionsInAGameTests.ASurveilLand_EntersTapped, family:enters-tapped(this)	This land enters tapped.
+Hedge Maze	2	family:surveil(you;1;this enters)	When this land enters, surveil 1.
+Island	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Island
+Kodama's Reach	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Sorcery — Arcane
+Kodama's Reach	1	CommanderDeckCardsInAGameTests.ItFindsFewerThanTwo_WhenItsControllerChoosesSo_OrTheLibraryHasNoMore, CommanderDeckCardsInAGameTests.ItFindsTwoBasicLandCards_RevealsThem_PutsOneOntoTheBattlefieldTapped_AndTheOtherIntoTheHand	Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.
+Llanowar Elves	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Druid 1/1
+Llanowar Elves	1	family:tap-for-mana(G)	{T}: Add {G}.
+Merfolk Branchwalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Merfolk Scout 2/1
+Merfolk Branchwalker	1	family:explore(it;1;this enters)	When this creature enters, it explores.
+Misty Rainforest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Misty Rainforest	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped, family:fetch-land(Forest or Island)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle.
+Mystical Tutor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Mystical Tutor	1	PoolWideningCardsInAGameTests.ATutor_PutsTheCardTheControllerPicksOnTop, PoolWideningCardsInAGameTests.ATutor_ThatFindsNothing_StillShuffles	Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.
+Nature's Claim	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Instant
+Nature's Claim	1	FactorySpellsInAGameTests.NaturesClaim_DestroysAnArtifactOrEnchantment_AndItsControllerGainsFour	Destroy target artifact or enchantment. Its controller gains 4 life.
+Negate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Instant
+Negate	1	family:counter-target-spell(noncreature)	Counter target noncreature spell.
+Opt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Opt	1	family:scry(you;1)	Scry 1.
+Opt	2	LinesBesideKeywordActionsInAGameTests.ACantrip_DrawsOneCard_AfterItsAction	Draw a card.
+Opulent Palace	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Opulent Palace	1	family:enters-tapped(this)	This land enters tapped.
+Opulent Palace	2	family:tap-for-mana(B or G or U)	{T}: Add {B}, {G}, or {U}.
+Orcish Bowmasters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Orc Archer 1/1
+Orcish Bowmasters	1	FactorySpellsInAGameTests.OrcishBowmasters_IsCastOnTheOpponentsTurn	Flash
+Orcish Bowmasters	2	FactorySpellsInAGameTests.OrcishBowmasters_AfterTheEntersTriggerHitACreature_ADrawTriggerHitsItsOwnTarget, FactorySpellsInAGameTests.OrcishBowmasters_AnOpponentsDraws_ExceptTheirFirstInTheirDrawStep, FactorySpellsInAGameTests.OrcishBowmasters_Enters_CanHitAPlaneswalker, FactorySpellsInAGameTests.OrcishBowmasters_Enters_DealsOne_AndAmassesOne, FactorySpellsInAGameTests.OrcishBowmasters_TwoDrawTriggersOnTheStackAtOnce_EachHitsItsOwnTarget	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
+Overgrown Tomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
+Overgrown Tomb	1	LifePaymentBoundaryInAGameTests.OvergrownTomb_AtOneLife_IsNotAsked_AndEntersTapped, LifePaymentBoundaryInAGameTests.OvergrownTomb_AtTwoLife_Paid_EntersUntapped_AndLoses, YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped, family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Plague Engineer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Phyrexian Carrier 2/2
+Plague Engineer	1	FactorySpellsInAGameTests.PlagueEngineer_Control_TheBearsDoesNotKillTheWurm, FactorySpellsInAGameTests.PlagueEngineer_Deathtouch_TheWurmThatBlocksItDies, family:combat-keyword(deathtouch)	Deathtouch
+Plague Engineer	2	FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesBear_TheBearsShrinks_TheElvesLive, FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesElf_OnlyTheOpponentsElvesGetMinusOne, FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesMole_BadgermoleCubShrinks, PlagueEngineerFlickerInAGameTests.PlagueEngineer_Flickered_TheNewObjectHasNotTheOldType	As this creature enters, choose a creature type.
+Plague Engineer	3	FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesBear_TheBearsShrinks_TheElvesLive, FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesElf_OnlyTheOpponentsElvesGetMinusOne, FactorySpellsInAGameTests.PlagueEngineer_AliceChoosesMole_BadgermoleCubShrinks, FactorySpellsInAGameTests.PlagueEngineer_LeavesTheBattlefield_TheMinusOneEnds	Creatures of the chosen type your opponents control get -1/-1.
+Polluted Delta	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Polluted Delta	1	family:fetch-land(Island or Swamp)	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.
+Putrefy	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{G} Instant
+Putrefy	1	CommanderDeckCardsInAGameTests.Putrefy_DestroysACreatureWithARegenerationShield_WhichMurderDoesNot, CommanderDeckCardsInAGameTests.Putrefy_DestroysATargetArtifactOrCreature_AndTargetsNothingElse	Destroy target artifact or creature. It can't be regenerated.
+Rampant Growth	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Sorcery
+Rampant Growth	1	CommanderDeckCardsInAGameTests.RampantGrowth_FindingNothing_StillShuffles, CommanderDeckCardsInAGameTests.RampantGrowth_PutsABasicLandCardOfTheLibraryOntoTheBattlefieldTapped_AndShuffles	Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.
+Relic of Progenitus	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
+Relic of Progenitus	1	EldraziTronArtifactsInAGameTests.Relic_Tap_TargetPlayerExilesACardFromTheirGraveyard	{T}: Target player exiles a card from their graveyard.
+Relic of Progenitus	2	EldraziTronArtifactsInAGameTests.Relic_OneAndExile_ExilesAllGraveyards_AndDrawsACard_OnlyWhenOneCanBePaid	{1}, Exile this artifact: Exile all graveyards. Draw a card.
+Remote Isle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Remote Isle	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:enters-tapped(this)	This land enters tapped.
+Remote Isle	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:tap-for-mana(U)	{T}: Add {U}.
+Remote Isle	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Satyr Wayfinder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Satyr 1/1
+Satyr Wayfinder	1	Fix4699SatyrWayfinderInAGameTests.ThroughTheFacade_AClientIsOfferedTheLandsAmongFour_AndTheOpponentSeesThemAll	When this creature enters, reveal the top four cards of your library. You may put a land card from among them into your hand. Put the rest into your graveyard.
+Scalding Tarn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Scalding Tarn	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped, family:fetch-land(Island or Mountain)	{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Mountain card, put it onto the battlefield, then shuffle.
+Seekers' Squire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Scout 1/2
+Seekers' Squire	1	family:explore(it;1;this enters)	When this creature enters, it explores.
+Sentinel of the Nameless City	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Merfolk Warrior Scout 3/4
+Sentinel of the Nameless City	1	PredefinedTokenCardsInAGameTests.SentinelOfTheNamelessCity_MakesAMapEnteringAndAttacking_AndAttacksWithoutTapping, family:combat-keyword(vigilance)	Vigilance
+Sentinel of the Nameless City	2	PredefinedTokenCardsInAGameTests.SentinelOfTheNamelessCity_MakesAMapEnteringAndAttacking_AndAttacksWithoutTapping	Whenever this creature enters or attacks, create a Map token.
+Sheoldred's Edict	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Instant
+Sheoldred's Edict	1	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard, FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobChoosesAmongHisNontokenCreaturesOnly, FactorySpellsInAGameTests.SheoldredsEdict_PlaneswalkerMode_BobSacrificesThePlaneswalkerHeChooses	Choose one —
+Sheoldred's Edict	2	FactorySpellsInAGameTests.SheoldredsEdict_NontokenCreatureMode_BobChoosesAmongHisNontokenCreaturesOnly	• Each opponent sacrifices a nontoken creature of their choice.
+Sheoldred's Edict	3	FactorySpellsInAGameTests.SheoldredsEdict_CreatureTokenMode_SacrificesATokenAndSparesTheCard	• Each opponent sacrifices a creature token of their choice.
+Sheoldred's Edict	4	FactorySpellsInAGameTests.SheoldredsEdict_PlaneswalkerMode_BobSacrificesThePlaneswalkerHeChooses	• Each opponent sacrifices a planeswalker of their choice.
+Sign in Blood	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{B} Sorcery
+Sign in Blood	1	CommanderDeckCardsInAGameTests.SignInBlood_TargetsOnlyAPlayer, CommanderDeckCardsInAGameTests.SignInBlood_TheTargetPlayerDrawsTwoCards_AndLosesTwoLife	Target player draws two cards and loses 2 life.
+Simic Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Simic Signet	1	family:pay-and-tap-for-mana(1;GU)	{1}, {T}: Add {G}{U}.
+Slippery Karst	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Slippery Karst	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:enters-tapped(this)	This land enters tapped.
+Slippery Karst	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:tap-for-mana(G)	{T}: Add {G}.
+Slippery Karst	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Sol Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
+Sol Ring	1	PoolWideningCardsInAGameTests.SolRing_TapsForTwo_AndPhyrexianWalker_CostsNothing, family:tap-for-mana(CC)	{T}: Add {C}{C}.
+Spellseeker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Human Wizard 1/1
+Spellseeker	1	PoolWideningCardsInAGameTests.Spellseeker_FindsAnInstantOrSorceryOfManaValueTwoOrLess	When this creature enters, you may search your library for an instant or sorcery card with mana value 2 or less, reveal it, put it into your hand, then shuffle.
+Spymaster's Vault	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Spymaster's Vault	1	DeckLandLinesInAGameTests.SpymastersVault_EntersTapped_UnlessAliceControlsASwamp, ReplacementsInAGameTests.SpymastersVault_ControllingASwamp_EntersUntapped, ReplacementsInAGameTests.SpymastersVault_WithoutASwamp_EntersTapped	This land enters tapped unless you control a Swamp.
+Spymaster's Vault	2	DeckLandLinesInAGameTests.SpymastersVault_DoesNotTapForGreen, DeckLandLinesInAGameTests.SpymastersVault_TapsForBlack, family:tap-for-mana(B)	{T}: Add {B}.
+Spymaster's Vault	3	DeckLandLinesInAGameTests.SpymastersVault_ConnivesForEachCreatureThatDiedThisTurn, DeckLandLinesInAGameTests.SpymastersVault_WithNoCreatureDeadThisTurn_ConnivesZero	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.
+Stitcher's Supplier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Zombie 1/1
+Stitcher's Supplier	1	family:mill(you;3;this enters or dies)	When this creature enters or dies, mill three cards.
+Swamp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land — Swamp
+Talisman of Curiosity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Curiosity	1	family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Curiosity	2	family:tap-for-mana-and-damage(G or U;1)	{T}: Add {G} or {U}. This artifact deals 1 damage to you.
+Talisman of Dominance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Dominance	1	family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Dominance	2	family:tap-for-mana-and-damage(U or B;1)	{T}: Add {U} or {B}. This artifact deals 1 damage to you.
+Talisman of Resilience	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Resilience	1	EldraziTronArtifactsInAGameTests.Talisman_TapsForColorless_WithNoDamage, family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Resilience	2	EldraziTronArtifactsInAGameTests.Talisman_TapsForBlackOrGreen_AndDealsOneDamageToItsController, family:tap-for-mana-and-damage(B or G;1)	{T}: Add {B} or {G}. This artifact deals 1 damage to you.
+Temple of Deceit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Temple of Deceit	1	family:enters-tapped(this)	This land enters tapped.
+Temple of Deceit	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Deceit	3	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.
+Temple of Malady	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Temple of Malady	1	family:enters-tapped(this)	This land enters tapped.
+Temple of Malady	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Malady	3	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.
+Temple of Mystery	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Temple of Mystery	1	family:enters-tapped(this)	This land enters tapped.
+Temple of Mystery	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Mystery	3	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.
+Thought Scour	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Thought Scour	1	family:mill(target player;2)	Target player mills two cards.
+Thought Scour	2	LinesBesideKeywordActionsInAGameTests.ACantrip_DrawsOneCard_AfterItsAction	Draw a card.
+Thought-Knot Seer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{C} Creature — Eldrazi 4/4
+Thought-Knot Seer	1	EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_Enters_AHandOfOnlyLands_ExilesNothing, EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_Enters_ALoneNonlandCardIsExiled_TheLandsStay, EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_Enters_TheOpponentRevealsTheirHand_AndThePersonChoosesANonlandCardToExile	When this creature enters, target opponent reveals their hand. You choose a nonland card from it and exile that card.
+Thought-Knot Seer	2	EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_LeavesTheBattlefield_TheTargetOpponentDrawsACard_AndTheExiledCardStaysExiled	When this creature leaves the battlefield, target opponent draws a card.
+Toxic Deluge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Sorcery
+Toxic Deluge	1	FactorySpellsInAGameTests.ToxicDeluge_CannotPayMoreLifeThanItsCasterHas, FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX, FactorySpellsInAGameTests.ToxicDeluge_XEqualToLife_IsPaid_AndTheCasterLoses	As an additional cost to cast this spell, pay X life.
+Toxic Deluge	2	FactorySpellsInAGameTests.ToxicDeluge_PaysXLife_NotMana_AndGivesEveryCreatureMinusX	All creatures get -X/-X until end of turn.
+Treasure Cruise	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{7}{U} Sorcery
+Treasure Cruise	1	PoolWideningCardsInAGameTests.TreasureCruise_Delve_PaysSevenOfItsCostAndDrawsThree	Delve
+Treasure Cruise	2	PoolWideningCardsInAGameTests.TreasureCruise_Delve_PaysSevenOfItsCostAndDrawsThree	Draw three cards.
+Undercity Sewers	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Island Swamp
+Undercity Sewers	1	LinesBesideKeywordActionsInAGameTests.ASurveilLand_EntersTapped, family:enters-tapped(this)	This land enters tapped.
+Undercity Sewers	2	family:surveil(you;1;this enters)	When this land enters, surveil 1.
+Underground Mortuary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
+Underground Mortuary	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.UndergroundMortuary_EntersTapped, family:enters-tapped(this)	This land enters tapped.
+Underground Mortuary	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, family:surveil(you;1;this enters)	When this land enters, surveil 1.
+Up the Beanstalk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment
+Up the Beanstalk	1	PoolWideningCardsInAGameTests.UpTheBeanstalk_CountsTheXOfASpell, PoolWideningCardsInAGameTests.UpTheBeanstalk_DrawsAsItEnters_AndForEachManaValueFiveSpell	When this enchantment enters and whenever you cast a spell with mana value 5 or greater, draw a card.
+Vampiric Tutor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant
+Vampiric Tutor	1	PoolWideningCardsInAGameTests.ATutor_PutsTheCardTheControllerPicksOnTop	Search your library for a card, then shuffle and put that card on top. You lose 2 life.
+Verdant Catacombs	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Verdant Catacombs	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped, family:fetch-land(Swamp or Forest)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle.
+Walking Ballista	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{X} Artifact Creature — Construct 0/0
+Walking Ballista	1	EldraziTronCreaturesInAGameTests.WalkingBallista_CastForX_EntersWithXCounters_AndIsAnXByXCreature, EldraziTronCreaturesInAGameTests.WalkingBallista_CastForZero_EntersWithNoCounters_AndDiesAsAZeroZero	This creature enters with X +1/+1 counters on it.
+Walking Ballista	2	EldraziTronCreaturesInAGameTests.WalkingBallista_FourMana_PutsACounterOnIt_OnlyWhenFourCanBePaid	{4}: Put a +1/+1 counter on this creature.
+Walking Ballista	3	EldraziTronCreaturesInAGameTests.WalkingBallista_RemovingACounter_DealsOneDamageToAnyTarget_AndAtZeroCountersItDies	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.
+Wary Watchdog	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Dog 3/1
+Wary Watchdog	1	family:surveil(you;1;this enters or dies)	When this creature enters or dies, surveil 1.
+Wastes	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Basic Land
+Wastes	1	EldraziTronLandsInAGameTests.Wastes_TapsForOneColorless_AndNoColoredMana, family:tap-for-mana(C)	{T}: Add {C}.
+Wastewood Verge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Wastewood Verge	1	DeckLandLinesInAGameTests.WastewoodVerge_TapsForGreen, family:tap-for-mana(G)	{T}: Add {G}.
+Wastewood Verge	2	DeckLandLinesInAGameTests.WastewoodVerge_TapsForBlack_OnlyWithASwampOrAForest	{T}: Add {B}. Activate only if you control a Swamp or a Forest.
+Watery Grave	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Island Swamp
+Watery Grave	1	family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.
+Windswept Heath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Windswept Heath	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped, family:fetch-land(Forest or Plains)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.
+Wooded Foothills	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Wooded Foothills	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped, family:fetch-land(Mountain or Forest)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Forest card, put it onto the battlefield, then shuffle.
+Worldly Tutor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Instant
+Worldly Tutor	1	PoolWideningCardsInAGameTests.ATutor_PutsTheCardTheControllerPicksOnTop, PoolWideningCardsInAGameTests.ATutor_ThatFindsNothing_StillShuffles	Search your library for a creature card, reveal it, then shuffle and put the card on top.
+Wurmcoil Engine	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact Creature — Phyrexian Wurm 6/6
+Wurmcoil Engine	1	EldraziTronSideboardSpellsInAGameTests.WurmcoilEngine_DeathtouchLifelink_ThenWhenItDies_TwoThreeThreeWurmTokens_OneDeathtouchOneLifelink, family:combat-keyword(deathtouch;lifelink)	Deathtouch, lifelink
+Wurmcoil Engine	2	EldraziTronSideboardSpellsInAGameTests.WurmcoilEngine_DeathtouchLifelink_ThenWhenItDies_TwoThreeThreeWurmTokens_OneDeathtouchOneLifelink	When this creature dies, create a 3/3 colorless Phyrexian Wurm artifact creature token with deathtouch and a 3/3 colorless Phyrexian Wurm artifact creature token with lifelink.
+Yawgmoth, Thran Physician	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Legendary Creature — Human Cleric 2/4
+Yawgmoth, Thran Physician	1	ProtectionInAGameTests.Yawgmoth_ProtectionFromHumans_AHumanAttachmentFallsOff_DEBT	Protection from Humans
+Yawgmoth, Thran Physician	2	LifePaymentBoundaryInAGameTests.Yawgmoth_AtOneLife_IsActivatable_AndPayingLosesTheGame, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_NoTarget_SacrificingYoungWolf_PutsNoMinusCounterAnywhere, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_PaysLife_SacrificesAnother_PutsTheCounter_AndDraws, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoOtherCreatureOfYours_IsNotActivatable, YawgmothAndShockLandLinesInAGameTests.Yawgmoth_WithNoTargetChosen_StillPaysSacrificesAndDraws	Pay 1 life, Sacrifice another creature: Put a -1/-1 counter on up to one target creature and draw a card.
+Yawgmoth, Thran Physician	3	ProliferateInAGameTests.Yawgmoth_BBDiscard_ProliferatesWhatThePlayerChooses, ProliferateInAGameTests.Yawgmoth_Proliferate_IsOfferedOnlyWithBBAndACardInHand	{B}{B}, Discard a card: Proliferate.
+Young Wolf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Wolf 1/1
+Young Wolf	1	GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolfTwice_ItReturnsOnce_ThenStaysDead, GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolf_ItReturnsWithAPlusOneCounter	Undying

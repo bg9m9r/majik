@@ -1,4 +1,4 @@
 card	line	proved by	text
 Copper Myr	hash	ee29ed752a010e9c	
-Copper Myr	0	-	{2} Artifact Creature — Myr 1/1
-Copper Myr	1	-	{T}: Add {G}.
+Copper Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Myr 1/1
+Copper Myr	1	family:tap-for-mana(G)	{T}: Add {G}.

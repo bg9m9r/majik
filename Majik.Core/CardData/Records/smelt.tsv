@@ -1,4 +1,4 @@
 card	line	proved by	text
 Smelt	hash	aa65b324bde102a8	
-Smelt	0	-	{R} Instant
-Smelt	1	-	Destroy target artifact.
+Smelt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
+Smelt	1	family:destroy-target(artifact)	Destroy target artifact.

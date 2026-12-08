@@ -2,4 +2,4 @@ card	line	proved by	text
 Deserted Beach	hash	a5e8b157f00341bf	
 Deserted Beach	0	-	(no mana cost) Land
 Deserted Beach	1	-	This land enters tapped unless you control two or more other lands.
-Deserted Beach	2	-	{T}: Add {W} or {U}.
+Deserted Beach	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

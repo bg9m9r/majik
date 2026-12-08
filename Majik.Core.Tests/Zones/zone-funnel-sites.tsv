@@ -164,7 +164,7 @@ hand-add	CardData/SpellTemplates/Templates/Control/ControlSpellFactory.cs	1
 hand-add	CardData/SpellTemplates/Templates/Control/MultiBounceTargetTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	2
 hand-add	CardData/SpellTemplates/Templates/Misc/StubBindTemplates.cs	1
-hand-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	2
+hand-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 hand-add	Costs/BounceLandPitchAlternativeCost.cs	1
 hand-add	Costs/BuybackAdditionalCost.cs	1
 hand-add	Effects/WishTutorEffect.cs	1

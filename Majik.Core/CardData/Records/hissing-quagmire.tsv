@@ -1,6 +1,6 @@
 card	line	proved by	text
 Hissing Quagmire	hash	7f7e500cf616ce13	
 Hissing Quagmire	0	-	(no mana cost) Land
-Hissing Quagmire	1	-	This land enters tapped.
-Hissing Quagmire	2	-	{T}: Add {B} or {G}.
+Hissing Quagmire	1	family:enters-tapped(this)	This land enters tapped.
+Hissing Quagmire	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.
 Hissing Quagmire	3	-	{1}{B}{G}: Until end of turn, this land becomes a 2/2 black and green Elemental creature with deathtouch. It's still a land.

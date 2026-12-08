@@ -1,6 +1,6 @@
 card	line	proved by	text
 Stirring Wildwood	hash	0993f9bbe6321b61	
 Stirring Wildwood	0	-	(no mana cost) Land
-Stirring Wildwood	1	-	This land enters tapped.
-Stirring Wildwood	2	-	{T}: Add {G} or {W}.
+Stirring Wildwood	1	family:enters-tapped(this)	This land enters tapped.
+Stirring Wildwood	2	family:tap-for-mana(G or W)	{T}: Add {G} or {W}.
 Stirring Wildwood	3	-	{1}{G}{W}: Until end of turn, this land becomes a 3/4 green and white Elemental creature with reach. It's still a land.

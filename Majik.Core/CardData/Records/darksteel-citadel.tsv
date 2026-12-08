@@ -2,4 +2,4 @@ card	line	proved by	text
 Darksteel Citadel	hash	0cf9e52b50df296b	
 Darksteel Citadel	0	-	(no mana cost) Artifact Land
 Darksteel Citadel	1	-	Indestructible
-Darksteel Citadel	2	-	{T}: Add {C}.
+Darksteel Citadel	2	family:tap-for-mana(C)	{T}: Add {C}.

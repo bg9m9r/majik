@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sokenzan, Crucible of Defiance	hash	a9d93ebd5a9e6ca2	
 Sokenzan, Crucible of Defiance	0	-	(no mana cost) Legendary Land
-Sokenzan, Crucible of Defiance	1	-	{T}: Add {R}.
+Sokenzan, Crucible of Defiance	1	family:tap-for-mana(R)	{T}: Add {R}.
 Sokenzan, Crucible of Defiance	2	-	Channel — {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. This ability costs {1} less to activate for each legendary creature you control.
