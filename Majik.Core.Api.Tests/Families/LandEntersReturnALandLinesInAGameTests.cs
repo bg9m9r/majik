@@ -44,6 +44,7 @@ public sealed class LandEntersReturnALandLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseOne<ICard>))]
     public async Task EveryBounceLandLine_ReturnsALandItsControllerChooses_ThisLandAmongThem(string name)
     {
         Family.LinesOf(name).Should().ContainSingle($"{name} prints the line once");
@@ -54,6 +55,7 @@ public sealed class LandEntersReturnALandLinesInAGameTests
             // Alone, it is the only land its controller controls: it returns itself.
             var alone = await Entered(name, played, _ => { }, offered => offered.Single());
             (alone.Offered ?? [name]).Should().Equal([name], $"{name} is the one land its controller controls as the ability resolves");
+            alone.Refused.Should().Be(0);
             alone.Returned.Should().BeSameAs(alone.Land, $"{name} returns itself when it is the only land (CR 608.2d)");
 
             // Beside other lands, its controller chooses: another land, or this one.
@@ -62,11 +64,13 @@ public sealed class LandEntersReturnALandLinesInAGameTests
                 var chosen = await Entered(name, played, Others, offered => offered.Single(c => c.Name == pick));
                 chosen.Offered.Should().BeEquivalentTo([name, "Forest", "Darksteel Citadel"],
                     "every land its controller controls, this one too; no creature, and no land of an opponent");
+                chosen.Refused.Should().Be(0);
                 chosen.Returned.Name.Should().Be(pick, "the land its controller chose is the one returned");
             }
 
-            // "Return a land": not "you may". A player who names none still returns one.
+            // "Return a land": not "you may". Naming none is refused, and one is still returned.
             var unanswered = await Entered(name, played, Others, _ => null);
+            unanswered.Refused.Should().Be(1, $"{name}'s controller may not name none");
             unanswered.Returned.Should().NotBeNull($"{name}'s ability is not optional");
         }
 
@@ -160,10 +164,12 @@ public sealed class LandEntersReturnALandLinesInAGameTests
     /// <summary>The bounce land enters with <paramref name="arrange"/>'s
     /// permanents beside it and its ability resolves: the land, the lands its
     /// controller was offered and the one returned.</summary>
-    private static async Task<(Permanent Land, IReadOnlyList<string>? Offered, ICard Returned)> Entered(
+    private static async Task<(Permanent Land, IReadOnlyList<string>? Offered, ICard Returned, int Refused)> Entered(
         string name, bool played, Action<TestGame> arrange, Func<IReadOnlyList<ICard>, ICard?> choose)
     {
         using var game = new TestGame();
+        var refused = 0;
+        game.Game.Services.Decisions.Refused += _ => refused++;
         arrange(game);
         var before = game.Players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList();
         var moved = game.Record<CardMovedEvent>();
@@ -201,6 +207,6 @@ public sealed class LandEntersReturnALandLinesInAGameTests
         moved.Where(e => e.ToZone == ZoneType.Hand).Should().ContainSingle().Which.FromZone.Should().Be(ZoneType.Battlefield);
         game.Services.Stack.GetAll().Should().BeEmpty();
         (game.Alice.LifeTotal, game.Bob.LifeTotal).Should().Be((20, 20));
-        return (land, offered, returned);
+        return (land, offered, returned, refused);
     }
 }

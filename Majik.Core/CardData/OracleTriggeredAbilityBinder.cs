@@ -72,7 +72,7 @@ public static class OracleTriggeredAbilityBinder
     // land they control to bounce. Lands aren't routed through named factories,
     // so this is the only prod binding path.
     private static readonly Regex ReturnALandYouControlToHand = new(
-        @"return\s+a\s+land\s+you\s+control\s+to\s+its\s+owner'?s\s+hand",
+        @"(?<may>you\s+may\s+)?return\s+a\s+land\s+you\s+control\s+to\s+its\s+owner'?s\s+hand",
         RegexOptions.IgnoreCase);
     private static readonly Regex DealDamageOpponent = new(
         @"deals?\s+(?<n>\d+|one|two|three|four|five|six|seven)\s+damage\s+to\s+(that\s+player|any\s+opponent)",
@@ -125,7 +125,7 @@ public static class OracleTriggeredAbilityBinder
     // from your graveyard on top of your library." (CR 701.20.) Graveyard
     // recursion to top of library.
     private static readonly Regex PutCreatureFromGraveyardOnTop = new(
-        @"(?:you\s+may\s+)?put\s+target\s+creature\s+card\s+from\s+your\s+graveyard\s+on\s+top\s+of\s+your\s+library",
+        @"(?<may>you\s+may\s+)?put\s+target\s+creature\s+card\s+from\s+your\s+graveyard\s+on\s+top\s+of\s+your\s+library",
         RegexOptions.IgnoreCase);
     // Sunscorched Desert (Hour of Devastation): "it deals 1 damage to target
     // player or planeswalker." (Does NOT enter tapped.) Damage (CR 119.1d).
@@ -1147,8 +1147,11 @@ public static class OracleTriggeredAbilityBinder
         // owns it (#5020, CR 109.5), as the ability resolves; it returns to its
         // owner's hand through Fx.BounceToHand, the zone service's move. These
         // are LANDS: this binder is their only production binding path.
-        if (ReturnALandYouControlToHand.IsMatch(effectText))
+        m = ReturnALandYouControlToHand.Match(effectText);
+        if (m.Success)
         {
+            // CR 603.5 — "you may return": taking nothing is an answer.
+            var may = m.Groups["may"].Success;
             yield return new Effect("return a land you control to its owner's hand", async ctx =>
             {
                 var lands = Majik.Core.Effects.BattlefieldGroupGatherer.ControlledBy(controller)
@@ -1159,8 +1162,9 @@ public static class OracleTriggeredAbilityBinder
                 var agent = ctx.AgentFor(controller);
                 ICard? pick = agent != null
                     ? await Majik.Core.Decisions.EffectQuestions.FromBattlefieldAsync(
-                        agent, controller, lands, Majik.Core.Cards.BotIntent.Bounce, ctx.Ct).ConfigureAwait(false)
+                        agent, controller, lands, Majik.Core.Cards.BotIntent.Bounce, ctx.Ct, may).ConfigureAwait(false)
                     : lands[0];
+                if (pick == null) return;
 
                 Majik.Core.Primitives.Fx.BounceToHand(pick);
             });
@@ -1298,13 +1302,14 @@ public static class OracleTriggeredAbilityBinder
             }
         }
 
-        // Mortuary Mire — "you may put target creature card from your graveyard
-        // on top of your library." Graveyard recursion to top (CR 701.20).
-        // Agent picks from the controller's graveyard creatures; first-eligible
-        // fallback. "You may" → done when a candidate exists (strictly card-
-        // advantageous, same posture as Sanctum's may-sac default).
-        if (PutCreatureFromGraveyardOnTop.IsMatch(effectText))
+        // "(You may) put target creature card from your graveyard on top of your
+        // library." Graveyard recursion to top. The controller picks as it
+        // resolves (the target itself is #4932); only a "you may" line may
+        // take nothing (CR 603.5).
+        m = PutCreatureFromGraveyardOnTop.Match(effectText);
+        if (m.Success)
         {
+            var may = m.Groups["may"].Success;
             yield return new Effect(
                 "put target creature card from your graveyard on top of your library",
                 async ctx =>
@@ -1316,10 +1321,11 @@ public static class OracleTriggeredAbilityBinder
 
                     var agent = ctx.AgentFor(controller);
                     ICard? pick = agent != null
-                        ? (await Majik.Core.Decisions.EffectQuestions.FromPileAsync(
+                        ? await Majik.Core.Decisions.EffectQuestions.FromPileAsync(
                             agent, controller, candidates, "creature card in your graveyard",
-                            Majik.Core.Cards.BotIntent.Reanimate, optional: false, ctx.Ct).ConfigureAwait(false))!
+                            Majik.Core.Cards.BotIntent.Reanimate, may, ctx.Ct).ConfigureAwait(false)
                         : candidates[0];
+                    if (pick == null) return;
 
                     controller.Zones.Graveyard.RemoveCard(pick);
                     controller.Zones.Library.InsertCardAt(0, pick);
@@ -1668,7 +1674,7 @@ public static class OracleTriggeredAbilityBinder
         var agent = ctx.AgentFor(controller);
         if (agent == null) return candidates[0];
 
-        return (Permanent)await Majik.Core.Decisions.EffectQuestions.FromBattlefieldAsync(
+        return (Permanent?)await Majik.Core.Decisions.EffectQuestions.FromBattlefieldAsync(
             agent, controller, candidates.Cast<ICard>().ToList(), intent, ctx.Ct).ConfigureAwait(false);
     }
 

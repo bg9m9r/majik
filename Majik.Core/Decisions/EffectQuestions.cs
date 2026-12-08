@@ -97,13 +97,16 @@ internal static class EffectQuestions
                 optional),
             ct);
 
-    /// <summary>A permanent that must be chosen.</summary>
-    public static async Task<ICard> FromBattlefieldAsync(
-        IPlayerAgent agent, Player player, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct) =>
-        (await AgentDecisions.Of(agent).Ask(
+    /// <summary>A permanent; <paramref name="optional"/> only for a "you may".
+    /// Otherwise one must be chosen and the answer is never null.</summary>
+    public static Task<ICard?> FromBattlefieldAsync(
+        IPlayerAgent agent, Player player, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct,
+        bool optional = false) =>
+        AgentDecisions.Of(agent).Ask(
             new ChooseOne<ICard>(
                 player,
                 new DecisionContext(DecisionReason.FromBattlefield) { Intent = intent, Chooser = player },
-                candidates),
-            ct).ConfigureAwait(false))!;
+                candidates,
+                optional),
+            ct);
 }
