@@ -423,8 +423,9 @@ public class PriorityPolicy
     /// </summary>
     protected double ProjectCastDelta(ICard card)
     {
-        // Every cast leaves hand → -1 HandSize.
-        double delta = -_weights.HandSize;
+        // A cast leaves hand → -1 HandSize. A commander cast from the command
+        // zone (CR 903.8) does not.
+        double delta = card.Zone == ZoneType.Command ? 0 : -_weights.HandSize;
 
         // Vanilla-shell graceful degrade (see ICard.IsVanillaShell). The
         // engine doesn't enforce the printed rules text; casting it is a

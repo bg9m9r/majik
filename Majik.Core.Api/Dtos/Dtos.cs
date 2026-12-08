@@ -1076,10 +1076,8 @@ public sealed record UnavailableAbilityDto(
 /// <param name="CardInstanceId">The card to cast.</param>
 /// <param name="Zone">Where the card is cast from, by its zone's name:
 /// <c>"Hand"</c>, <c>"Graveyard"</c>, <c>"Exile"</c> or <c>"Library"</c> (its
-/// top card). A commander cast from the command zone (CR 903.8) will be an
-/// option with <c>"Command"</c> here and the commander tax inside
-/// <paramref name="ManaCost"/>; the engine does not offer that cast yet
-/// (Majik-Gaming/majik#4769).</param>
+/// top card), or <c>"Command"</c> (the player's commander, CR 903.8: the
+/// commander tax is inside <paramref name="ManaCost"/>).</param>
 /// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
 /// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
 /// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),

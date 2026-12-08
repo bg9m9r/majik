@@ -443,6 +443,12 @@ public static class CostReduction
         if (additional != null)
             foreach (var orMana in additional.OfType<IAddsManaToTotalCost>())
                 if (orMana.ManaAddedToTotal(caster, card) is { } mana) start = start.Combine(mana);
+        // CR 903.8 / 118.9d — the commander tax: an additional cost the game
+        // itself adds to a cast from the command zone, whatever way it is cast.
+        // Stated here, in the one total, so that the cast, the offer and every
+        // bound on X read the same amount.
+        if (caster.Game?.Commanders.TaxOn(card, caster) is > 0 and var tax)
+            start = start.Combine(ManaCost.Parse("{" + tax + "}"));
         var paidReduction = 0;
         if (additional != null)
             foreach (var reduces in additional.OfType<IReducesTotalCost>())

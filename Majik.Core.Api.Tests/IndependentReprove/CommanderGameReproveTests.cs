@@ -14,10 +14,9 @@ namespace Majik.Core.Api.Tests.IndependentReprove;
 /// Oracle text, not from the engine's own tests.
 /// <para>
 /// The line of the item is: cast the commander, it dies and returns, cast it
-/// again with the tax, lose to 21 commander damage. Casting from the command
-/// zone (CR 903.8) is Majik-Gaming/majik#4769 and is not built, so the game
-/// played here casts the commander from its owner's hand, and the two casts
-/// from the command zone are the skipped probe at the end.
+/// again with the tax, lose to 21 commander damage. The first game casts the
+/// commander from its owner's hand (no tax, CR 903.8); the casts from the
+/// command zone are the probe at the end.
 /// </para>
 /// </summary>
 public class CommanderGameReproveTests
@@ -209,7 +208,7 @@ public class CommanderGameReproveTests
     // CR 903.8: a player may cast a commander they own from the command zone;
     // it costs {2} more for each previous time they cast it from there this
     // game. The cast option names the zone and carries the total cost.
-    [Fact(Skip = "Majik-Gaming/majik#4769: casting a commander from the command zone with the tax (CR 903.8) is not built; it waits for structural steps 7.2 and 7.6.")]
+    [Fact]
     public async Task ThreeSeats_ACommanderIsCastFromTheCommandZone_AndAgainForTwoMore()
     {
         const int owner = 0, opponent = 1;
