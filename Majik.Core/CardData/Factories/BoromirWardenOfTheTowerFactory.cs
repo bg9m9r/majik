@@ -135,18 +135,16 @@ public static class BoromirWardenOfTheTowerFactory
         //   "Whenever an opponent casts a spell, if no mana was spent to
         //    cast it, counter that spell."
         // Gated on (1) the caster is NOT Boromir's controller (opponent),
-        // and (2) the spell's WasFreeCast sentinel. The captured spell is
-        // countered at resolution via Fx.Counter against the live stack.
+        // and (2) the spell's WasFreeCast sentinel. Each firing names its own
+        // spell's card (CR 603.2c) and counters it on the live stack.
         // ----------------------------------------------------------------
-        Majik.Core.Spells.ISpell? capturedFreeSpell = null;
-
-        var counterCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var counterCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             if (e.Spell is not Majik.Core.Spells.Spell s) return false;
             if (!s.WasFreeCast) return false;
             // "an opponent" — only opponents of Boromir's controller (CR 102.5).
             if (ReferenceEquals(s.Controller, card.Controller ?? owner)) return false;
-            capturedFreeSpell = s;
+            if (s.Card is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -155,8 +153,8 @@ public static class BoromirWardenOfTheTowerFactory
             rc =>
             {
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
-                var spell = capturedFreeSpell;
-                capturedFreeSpell = null;
+                var spell = stackInPlay?.GetAll().OfType<Majik.Core.Spells.ISpell>()
+                    .SingleOrDefault(s => ReferenceEquals(s.Card, rc.TriggeringObject?.Card));
                 if (spell == null || stackInPlay == null) return;
                 Majik.Core.Primitives.Fx.Counter(stackInPlay, spell);
             });

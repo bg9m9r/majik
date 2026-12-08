@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -232,7 +233,7 @@ public class RealitySmasherFactoryTests
 
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
         var trigger = smasher.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.Resolve();
 
         stack.GetAll().Should().Contain(spell, "Bob discarded a card to satisfy the ward");
         bolt.Zone.Should().Be(Majik.Core.Zones.ZoneType.Stack);
@@ -258,7 +259,7 @@ public class RealitySmasherFactoryTests
         // Bob's hand is empty → he cannot discard → spell countered (CR 701.5b).
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
         var trigger = smasher.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.Resolve();
 
         stack.GetAll().Should().NotContain(spell, "Bob can't discard, so his spell is countered");
         bolt.Zone.Should().Be(Majik.Core.Zones.ZoneType.Graveyard,

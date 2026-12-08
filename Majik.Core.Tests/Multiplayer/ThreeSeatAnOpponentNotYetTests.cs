@@ -32,6 +32,9 @@ public class ThreeSeatAnOpponentNotYetTests
     /// <summary>#4818 — the first opponent's permanent is taken, no target is asked.</summary>
     private const int FirstOpponentTaken = 4818;
 
+    /// <summary>#5051 — a second firing overwrites what the first named.</summary>
+    private const int OneMemory = 5051;
+
     private readonly TestGame _game = new(carol: new());
 
     private Player Alice => _game.Alice;
@@ -416,6 +419,43 @@ public class ThreeSeatAnOpponentNotYetTests
         await _game.ResolveAsync();
 
         ExpectedFailure.Because(4798, () => Alice.Zones.Hand.Count.Should().Be(1, "the copy draws for Alice"));
+    }
+
+    // ── One memory for every firing of a trigger ────────────────────────
+
+    [Fact]
+    public async Task UnsettledMariner_WhenOneOpponentRespondsToTheOther_CountersBothSpells()
+    {
+        _game.Place(Alice, "Unsettled Mariner");
+        foreach (var opponent in Opponents) _game.Script(opponent).QueueYesNo(false);
+
+        foreach (var opponent in Opponents)
+        {
+            var bolt = _game.Place(opponent, "Lightning Bolt", ZoneType.Hand);
+            _game.AddMana(opponent, "R");
+            (await _game.CastAsync(opponent, bolt, Alice)).Should().BeTrue();
+        }
+        await _game.ResolveAsync();
+
+        ExpectedFailure.Because(OneMemory, () => Alice.LifeTotal.Should().Be(20, "neither opponent paid {1}"));
+    }
+
+    [Fact]
+    public async Task Kalitas_ExilesTheCreaturesOfBothOpponentsThatWouldDieAtOnce()
+    {
+        _game.Place(Alice, "Kalitas, Traitor of Ghet");
+        var each = GiveEach("Grizzly Bears");
+        var wrath = _game.Place(Carol, "Day of Judgment", ZoneType.Hand);
+        _game.SetTurn(Carol, StepStateType.PreCombatMain, 2);
+        _game.AddMana(Carol, "2WW");
+
+        (await _game.CastAsync(Carol, wrath)).Should().BeTrue();
+        await _game.ResolveAsync();
+
+        ExpectedFailure.Because(3930, () =>
+        {
+            foreach (var opponent in Opponents) each[opponent].Zone.Should().Be(ZoneType.Exile);
+        });
     }
 
     // ── Spells the engine refuses for another reason ────────────────────
