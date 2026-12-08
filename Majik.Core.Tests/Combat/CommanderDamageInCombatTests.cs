@@ -302,6 +302,25 @@ public class CommanderDamageInCombatTests
     }
 
     [Fact]
+    public async Task TwentyOneRedirectedToAPlayerNotUnderAttack_LosesThatPlayerTheGame()
+    {
+        using var game = Table();
+        var commander = OnBattlefield(game, game.Alice);
+        Grow(game, commander, 21);
+        game.Services.Replacements.Register(new Redirect(
+            from: i => i.TargetPlayer == game.Bob,
+            to: i => i with { TargetPlayer = game.Carol }));
+
+        // No state-based action check by hand: the turn's own must reach a
+        // player who was neither attacking nor attacked.
+        await AttackAsync(game, game.Alice, game.Bob, turn: 2, commander);
+
+        game.Carol.LifeTotal.Should().Be(19, "the loss is commander damage, not life");
+        game.Carol.HasLost.Should().BeTrue("CR 704.6c: Carol was dealt the 21");
+        game.Bob.HasLost.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task DamageRedirectedFromAPlayerToACreature_IsNotCounted()
     {
         using var game = Table();
@@ -395,9 +414,17 @@ public class CommanderDamageInCombatTests
             return new PriorityAction.CastSpell(conscripts, []);
         });
         game.Script(game.Bob).QueueTargets([commander]);
+        Player? stolenBy = null;
+        game.Script(game.Bob).QueuePriorityAt(StepStateType.BeginningOfCombat, _ =>
+        {
+            stolenBy = commander.Controller;
+            return PriorityAction.Pass;
+        });
 
         await AttackAsync(game, game.Bob, game.Alice, turn: 2, commander);
 
+        // Outside the marker: only the attack may be what fails.
+        stolenBy.Should().BeSameAs(game.Bob, "Bob had the commander as combat began");
         ExpectedFailure.Because(4955, () =>
         {
             game.Alice.LifeTotal.Should().Be(38);
