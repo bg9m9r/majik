@@ -132,7 +132,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp"];
 
     /// <summary>Links and collections, checked by name below.</summary>
-    private static readonly string[] Links = ["AttachedTo", "Counters", "AttachmentList"];
+    private static readonly string[] Links = ["Host", "Counters", "AttachmentList"];
 
     private static PermanentState StateOf(Permanent permanent) =>
         (PermanentState)typeof(Permanent).GetProperty("State", DeclaredInstance)!.GetValue(permanent)!;

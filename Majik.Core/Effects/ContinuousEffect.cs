@@ -319,11 +319,11 @@ public abstract class ContinuousEffect : IHoldsObjects
         }
     }
 
-    // The object the source was as the effect was registered.
+    // The object the source was as the effect was first registered.
     private ObjectRef? _sourceWhenRegistered;
 
     /// <summary>Called by <see cref="ContinuousEffectsService.Register"/>.</summary>
-    internal void NoteSourceObject() => _sourceWhenRegistered = Source?.Ref;
+    internal void NoteSourceObject() => _sourceWhenRegistered ??= Source?.Ref;
 }
 
 /// <summary>

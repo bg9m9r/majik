@@ -37,7 +37,16 @@ public class DelayedTriggeredAbility : TriggeredAbility
                activeZones: AllZones, targetRequests: targetRequests)
     {
         About = about ?? throw new ArgumentNullException(nameof(about));
+        SourceObjectWhenCreated = (source as Card)?.Ref;
     }
+
+    /// <summary>
+    /// CR 603.7 / 608.2h — the object the source was when this ability was
+    /// created. It triggers and resolves as an ability of that object: if the
+    /// card has moved since, what it asks about its source is that object's last
+    /// known information, on a later turn too, never a later object's.
+    /// </summary>
+    private protected override ObjectRef? SourceObjectWhenCreated { get; }
 
     /// <summary>CR 603.7c — the objects this ability was created for.</summary>
     public About About { get; }
@@ -45,5 +54,8 @@ public class DelayedTriggeredAbility : TriggeredAbility
     private protected override bool HasNothingLeftToActOn => About.HasNothingLeftToActOn;
 
     // CR 608.2h — it may still ask about them once they are gone.
-    private protected override IEnumerable<ObjectRef> AlsoHeld => About.Named.Select(o => o.Ref);
+    private protected override IEnumerable<ObjectRef> AlsoHeld =>
+        SourceObjectWhenCreated is { } source
+            ? About.Named.Select(o => o.Ref).Append(source)
+            : About.Named.Select(o => o.Ref);
 }

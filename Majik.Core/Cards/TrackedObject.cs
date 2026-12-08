@@ -28,12 +28,19 @@ public sealed class TrackedObject
     // CR 400.7a — waiting for the card to arrive on the battlefield; _object is
     // then the object it was when this was taken.
     private bool _awaitsTheBattlefield;
+    // The awaited permanent can no longer be: the card went somewhere else.
+    private bool _missedTheBattlefield;
+    // Made by NextOnTheBattlefield for a card that was not there yet.
+    private readonly bool _wasAwaited;
+    // TakeNow has named the object once; a second registration names no other.
+    private bool _taken;
 
     private TrackedObject(Card card, bool awaitsTheBattlefield)
     {
         _card = card;
         _object = card.Ref;
         _awaitsTheBattlefield = awaitsTheBattlefield;
+        _wasAwaited = awaitsTheBattlefield;
     }
 
     /// <summary>The object <paramref name="card"/> is now. Null for no card.</summary>
@@ -67,7 +74,7 @@ public sealed class TrackedObject
         get
         {
             Observe();
-            return !_awaitsTheBattlefield && _card.Ref == _object ? _card : null;
+            return !_awaitsTheBattlefield && !_missedTheBattlefield && _card.Ref == _object ? _card : null;
         }
     }
 
@@ -79,8 +86,7 @@ public sealed class TrackedObject
         get
         {
             Observe();
-            if (_card.Ref == _object) return false;
-            return !_awaitsTheBattlefield || _card.Zone != ZoneType.Stack;
+            return _missedTheBattlefield || (!_awaitsTheBattlefield && _card.Ref != _object);
         }
     }
 
@@ -99,9 +105,26 @@ public sealed class TrackedObject
     internal TrackedObject Renewed() => new(_card, awaitsTheBattlefield: false);
 
     /// <summary>Name the object the card is at this moment: a holder that is
-    /// built first and registered later refers to the object as it is
-    /// registered (<see cref="Effects.ContinuousEffectsService.Register"/>).</summary>
-    internal void TakeNow() => _object = _card.Ref;
+    /// built first and registered later refers to the object as it is first
+    /// registered (<see cref="Effects.ContinuousEffectsService.Register"/>).
+    /// Registering the holder again (a copy of the game does) names no other
+    /// object: one that has ended stays ended. An awaited permanent that has
+    /// not arrived is awaited from this moment.</summary>
+    internal void TakeNow()
+    {
+        Observe();
+        if (_wasAwaited)
+        {
+            if (!_awaitsTheBattlefield && !_missedTheBattlefield) return; // arrived: that permanent
+            _object = _card.Ref;
+            _awaitsTheBattlefield = true;
+            _missedTheBattlefield = false;
+            return;
+        }
+        if (_taken) return;
+        _object = _card.Ref;
+        _taken = true;
+    }
 
     /// <summary>This reference in a simulated copy of the game, whose card for
     /// this one's is <paramref name="copyOf"/>'s: the copy's card is the same
@@ -109,15 +132,30 @@ public sealed class TrackedObject
     internal TrackedObject CopyFor(Func<Card, Card> copyOf)
     {
         Observe();
-        return new TrackedObject(copyOf(_card), _awaitsTheBattlefield) { _object = _object };
+        return new TrackedObject(copyOf(_card), _wasAwaited)
+        {
+            _object = _object,
+            _awaitsTheBattlefield = _awaitsTheBattlefield,
+            _missedTheBattlefield = _missedTheBattlefield,
+            _taken = _taken,
+        };
     }
 
     // An awaited permanent is locked onto the first time the card is seen on
-    // the battlefield after a zone change.
+    // the battlefield after a zone change; seen anywhere but there or the stack,
+    // it is never going to be that permanent.
     private void Observe()
     {
-        if (!_awaitsTheBattlefield || _card.Ref == _object || _card.Zone != ZoneType.Battlefield) return;
-        _object = _card.Ref;
-        _awaitsTheBattlefield = false;
+        if (!_awaitsTheBattlefield || _card.Ref == _object) return;
+        if (_card.Zone == ZoneType.Battlefield)
+        {
+            _object = _card.Ref;
+            _awaitsTheBattlefield = false;
+        }
+        else if (_card.Zone != ZoneType.Stack)
+        {
+            _missedTheBattlefield = true;
+            _awaitsTheBattlefield = false;
+        }
     }
 }

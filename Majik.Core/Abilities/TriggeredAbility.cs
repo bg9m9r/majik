@@ -328,6 +328,14 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return;
         }
 
+        // CR 603.7 — a delayed ability is about the object that made it,
+        // whatever its card has become since.
+        if (SourceObjectWhenCreated is { } created)
+        {
+            SourceObject = created;
+            return;
+        }
+
         if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } moved && moved.ToZone != ZoneType.Battlefield
             && ReferenceEquals(moved.Card, card))
         {
@@ -372,6 +380,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return held;
         }
     }
+
+    /// <summary>For an ability a resolving spell or ability made (CR 603.7): the
+    /// object its source was then. Null for an ability of the card itself.</summary>
+    private protected virtual ObjectRef? SourceObjectWhenCreated => null;
 
     /// <summary>What a subclass refers to besides its source and the object
     /// that triggered it.</summary>
