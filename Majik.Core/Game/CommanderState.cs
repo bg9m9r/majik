@@ -16,7 +16,10 @@ namespace Majik.Core.Game;
 /// <param name="Owner">The id of the player whose commander it is.</param>
 /// <param name="IdentityAtStart">CR 903.4a — its colour identity, fixed as the
 /// game began.</param>
-public sealed record CommanderInfo(Guid Card, Guid Owner, ColorSet IdentityAtStart);
+/// <param name="Name">The card's name as the game began, when it was put face
+/// up into the command zone (CR 903.6): public from then on, so it names the
+/// commander wherever the card is, a hidden zone included.</param>
+public sealed record CommanderInfo(Guid Card, Guid Owner, ColorSet IdentityAtStart, string Name);
 
 /// <summary>
 /// CR 903 — what a game knows about its commanders: which cards they are
@@ -32,6 +35,10 @@ public sealed class CommanderState
 {
     /// <summary>CR 903.10a.</summary>
     public const int LethalCombatDamage = 21;
+
+    /// <summary>CR 903.8 — the generic mana a cast from the command zone costs
+    /// more for each previous one.</summary>
+    public const int TaxPerCast = 2;
 
     private readonly List<CommanderInfo> _commanders = new();
     private readonly Dictionary<Guid, CommanderInfo> _byCard = new();
@@ -80,6 +87,16 @@ public sealed class CommanderState
     /// the command zone this game.</summary>
     public int CastsFromCommandZone(Guid commander, Guid player) =>
         _castsFromCommandZone.GetValueOrDefault((commander, player));
+
+    /// <summary>
+    /// CR 903.8 — the commander tax: the generic mana the player's next cast of
+    /// this commander from the command zone costs on top of its other costs,
+    /// <see cref="TaxPerCast"/> for each previous such cast. An additional
+    /// cost (CR 601.2f). The one statement of the amount: the cast reads it as
+    /// a component of its total cost and the API shows it.
+    /// </summary>
+    public int CommandZoneCastTax(Guid commander, Guid player) =>
+        TaxPerCast * CastsFromCommandZone(commander, player);
 
     /// <summary>CR 903.10a — the combat damage this commander has dealt to the
     /// player this game.</summary>
@@ -142,7 +159,7 @@ public sealed class CommanderState
     /// <paramref name="owner"/>'s commander from now on.</summary>
     internal void Designate(Card card, Player owner, ICardRepository? cards)
     {
-        var info = new CommanderInfo(card.Ref.CardId, owner.Id, IdentityOf(card, cards));
+        var info = new CommanderInfo(card.Ref.CardId, owner.Id, IdentityOf(card, cards), card.Name);
         _byCard.Add(info.Card, info);
         _commanders.Add(info);
     }

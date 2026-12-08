@@ -30,8 +30,19 @@ public sealed record GameStateDto(
     // A prompt addressed to a seat is authoritative regardless of this field:
     // a client must answer a pending prompt for its seat even when this names
     // the other player or is null.
-    Guid? PriorityPlayerId = null);
+    Guid? PriorityPlayerId = null,
+    // #4771 — the format the game is played in, by its GameFormat name
+    // ("Modern", "Commander", ...). The same in every viewer's snapshot. Null
+    // only from constructions predating this field.
+    string? Format = null,
+    // #4771 — CR 903.10a / 704.6c: the combat damage from one commander that
+    // makes a player lose (21). Null in a game without commanders, where no
+    // such rule applies. Compare it with CommanderDamageDto.Damage.
+    int? LethalCommanderDamage = null);
 
+/// <summary>One player of the game. Every per-player value is here, in the
+/// <see cref="GameStateDto.Players"/> entry with that player's
+/// <see cref="Id"/>, and has the same shape for two players and for five.</summary>
 public sealed record PlayerDto(
     Guid Id,
     string Name,
@@ -42,7 +53,66 @@ public sealed record PlayerDto(
     ZoneDto Battlefield,
     ZoneDto Graveyard,
     ZoneDto Library,
-    ZoneDto Exile);
+    ZoneDto Exile,
+    // #4771 — CR 408.1: the player's command zone. Public (CR 400.2): every
+    // viewer gets the same cards. In a Commander game it holds the player's
+    // commanders while they are there (CR 903.6); a client draws it beside the
+    // player's other zones. Empty in most other games; null only from
+    // constructions predating this field.
+    ZoneDto? Command = null,
+    // #4771 — CR 903.3: the commanders this player began the game with, one,
+    // or two with a partner ability (CR 702.124), in the order the deck named
+    // them. Empty in a game without commanders; null only from constructions
+    // predating this field.
+    IReadOnlyList<CommanderDto>? Commanders = null,
+    // #4771 — CR 903.10a: the combat damage each commander of the game has
+    // dealt to THIS player, one entry per commander (every player's, this
+    // player's own included: a commander can deal it to its owner), in the
+    // order of GameStateDto.Players and of each player's Commanders. An entry
+    // with no damage has Damage 0. A player who has taken
+    // GameStateDto.LethalCommanderDamage or more from one commander loses
+    // (CR 704.6c), whatever their life total. Empty in a game without
+    // commanders; null only from constructions predating this field.
+    IReadOnlyList<CommanderDamageDto>? CommanderDamage = null);
+
+/// <summary>
+/// #4771 — CR 903.3: one commander, on its owner's
+/// <see cref="PlayerDto.Commanders"/>. Being a commander belongs to the card,
+/// so the entry stays the same wherever the card is.
+/// </summary>
+/// <param name="CardId">The commander card's id: the
+/// <see cref="CardSnapshotDto.InstanceId"/> its snapshot has in every zone the
+/// viewer can see it in, and the key of <see cref="CommanderDamageDto.CommanderId"/>.</param>
+/// <param name="Name">The card's name as the game began (public: it started
+/// face up in the command zone, CR 903.6), so a client can name the commander
+/// while the card is in a hidden zone.</param>
+/// <param name="ColorIdentity">CR 903.4 — its colour identity, fixed as the
+/// game began (CR 903.4a): "White", "Blue", "Black", "Red", "Green" in that
+/// order; empty for a colourless identity.</param>
+/// <param name="CastsFromCommandZone">CR 903.8 — how often its owner has cast
+/// it from the command zone this game.</param>
+/// <param name="CommandZoneCastTax">CR 903.8 — the additional cost its owner's
+/// next cast of it from the command zone has, in brace form: <c>"{0}"</c>
+/// before the first such cast, then <c>"{2}"</c>, <c>"{4}"</c>, ... It is
+/// part of that cast's total cost, which the cast option carries
+/// (<see cref="CastOptionDto.ManaCost"/>); shown here so the tax is readable
+/// when no cast is offered.</param>
+public sealed record CommanderDto(
+    Guid CardId,
+    string Name,
+    IReadOnlyList<string> ColorIdentity,
+    int CastsFromCommandZone,
+    string CommandZoneCastTax);
+
+/// <summary>
+/// #4771 — CR 903.10a: the combat damage one commander has dealt to the player
+/// whose <see cref="PlayerDto.CommanderDamage"/> lists it, over the whole game.
+/// The total belongs to the card: it carries across zone changes and control
+/// changes.
+/// </summary>
+/// <param name="CommanderId">The commander: <see cref="CommanderDto.CardId"/>.</param>
+/// <param name="Damage">The total so far; 0 when it has dealt none.</param>
+public sealed record CommanderDamageDto(Guid CommanderId, int Damage);
 
 /// <summary>
 /// CR 115 — a PLAYER offered as a legal target on a targets prompt (Lightning
@@ -178,7 +248,16 @@ public sealed record CardSnapshotDto(
     // ("Dash is not supported yet."). A client shows it beside the card;
     // NotPlayableReason stays the full reason. Set only when IsPlayable is
     // false; null otherwise.
-    string? NotPlayableSummary = null);
+    string? NotPlayableSummary = null,
+    // #4771 — CR 903.3: true when the card is a commander, in every zone the
+    // viewer can see it in (command zone, battlefield, stack, graveyard,
+    // exile, a hand the viewer may see). The designation belongs to the card,
+    // so it follows it through zone changes and control changes; a copy of a
+    // commander is not one. A face-down permanent or a card exiled face down
+    // (and its FaceDownCard) is marked only for a player who may look at it
+    // (CR 708.2, 406.3). False for a card the viewer may not look at, the
+    // "(hidden)" placeholder included, and in a game without commanders.
+    bool IsCommander = false);
 
 /// <summary>One ability of a card.</summary>
 /// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>
@@ -907,8 +986,12 @@ public sealed record UnavailableAbilityDto(
 /// <param name="Id">Opaque id; echo it in <c>CastSpellCommand.CastOptionId</c>
 /// together with <paramref name="CardInstanceId"/>.</param>
 /// <param name="CardInstanceId">The card to cast.</param>
-/// <param name="Zone">Where the card is cast from: <c>"Hand"</c>,
-/// <c>"Graveyard"</c> or <c>"Exile"</c>.</param>
+/// <param name="Zone">Where the card is cast from, by its zone's name:
+/// <c>"Hand"</c>, <c>"Graveyard"</c>, <c>"Exile"</c> or <c>"Library"</c> (its
+/// top card). A commander cast from the command zone (CR 903.8) will be an
+/// option with <c>"Command"</c> here and the commander tax inside
+/// <paramref name="ManaCost"/>; the engine does not offer that cast yet
+/// (Majik-Gaming/majik#4769).</param>
 /// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
 /// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
 /// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),
