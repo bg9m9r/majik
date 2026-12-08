@@ -111,7 +111,7 @@ public sealed class TapForManaFamilyInAGameTests
 
         (await TapFor(game, game.Alice, elves, "G")).Should().BeTrue();
 
-        game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("G")));
+        game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("G")));
         game.Services.Stack.GetAll().Should().ContainSingle("the spell; the mana ability never was on the stack");
         activated.Should().BeEmpty("no ability went onto the stack");
         game.Bob.LifeTotal.Should().Be(20, "the spell has not resolved yet");
@@ -143,7 +143,7 @@ public sealed class TapForManaFamilyInAGameTests
 
         (await TapFor(game, game.Alice, palace, "U")).Should().BeTrue();
 
-        game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("U")));
+        game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("U")));
         palace.IsTapped.Should().BeTrue();
     }
 
@@ -196,7 +196,7 @@ public sealed class TapForManaFamilyInAGameTests
         await game.RunTurnAsync(game.Alice, 3);
 
         untapped.Should().BeTrue("it untapped in her untap step");
-        poolAfter.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("G")), "and paid again, with another printed choice");
+        poolAfter!.Value.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("G")), "and paid again, with another printed choice");
     }
 
     /// <summary>CR 605.1a — "Add" is to its controller's pool: at three seats
@@ -210,7 +210,7 @@ public sealed class TapForManaFamilyInAGameTests
 
         (await TapFor(game, game.Carol, myr, "W")).Should().BeTrue();
 
-        game.Carol.ManaPool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("W")));
+        game.Carol.ManaPool.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("W")));
         game.Alice.ManaPool.IsEmpty.Should().BeTrue();
         game.Bob.ManaPool.IsEmpty.Should().BeTrue();
     }

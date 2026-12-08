@@ -56,7 +56,7 @@ public sealed class PaidManaLinesInAGameTests
 
             await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, ability));
 
-            game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(mana),
+            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(mana),
                 $"{name} takes the {{{paidWith}}} for {{1}} and adds exactly {line.Parameters.Split(';')[1]} (CR 605.1a, 107.4b)");
             card.IsTapped.Should().BeTrue("{T} is part of the cost (CR 107.5)");
             card.Zone.Should().Be(ZoneType.Battlefield);

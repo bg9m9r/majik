@@ -60,7 +60,7 @@ public sealed class CommanderDeckCardsInAGameTests
             await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, Adds(card, colour)));
             if (identity.Contains(colour, StringComparison.Ordinal))
             {
-                game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse(colour)),
+                game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse(colour)),
                     $"{{{colour}}} is in {commander}'s colour identity: {name} adds exactly one (CR 903.4)");
                 card.IsTapped.Should().BeTrue("{T} is the cost (CR 107.5)");
                 game.Services.Stack.GetAll().Should().BeEmpty("a mana ability does not use the stack (CR 605.3b)");
@@ -88,10 +88,10 @@ public sealed class CommanderDeckCardsInAGameTests
         var bobs = (Permanent)game.Place(game.Bob, name);
         await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(alices, Adds(alices, "R")));
         await game.ActAsync(game.Bob, new PriorityAction.ActivateManaAbility(bobs, Adds(bobs, "R")));
-        game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("R")));
+        game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("R")));
         game.Bob.ManaPool.IsEmpty.Should().BeTrue("red is not in Tasigur's colour identity");
         await game.ActAsync(game.Bob, new PriorityAction.ActivateManaAbility(bobs, Adds(bobs, "U")));
-        game.Bob.ManaPool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("U")));
+        game.Bob.ManaPool.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("U")));
     }
 
     /// <summary>CR 106.5, 903.4f — with no commander the colours are

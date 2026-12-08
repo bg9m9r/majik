@@ -143,7 +143,7 @@ public sealed class TapForManaLinesInAGameTests
             (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, ability[0])))
                 .Should().BeTrue($"{name} taps for {option}");
 
-            game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(mana), $"{name} adds exactly {option} (CR 605.1a, 106.4)");
+            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} adds exactly {option} (CR 605.1a, 106.4)");
             card.IsTapped.Should().BeTrue("{T} is the cost (CR 107.5)");
             card.Zone.Should().Be(ZoneType.Battlefield);
             game.Services.Stack.GetAll().Where(o => o is not ITriggeredAbility)
@@ -155,7 +155,7 @@ public sealed class TapForManaLinesInAGameTests
             // drops such an activation without a word: the pool says so.
             foreach (var again in card.Abilities.OfType<IManaAbility>().ToList())
                 await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, again));
-            game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(mana), $"{name} is tapped: no ability of it with {{T}} in its cost adds mana");
+            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} is tapped: no ability of it with {{T}} in its cost adds mana");
         }
 
         // Nothing the card does not print: when every "{T}: Add" line of the
@@ -193,7 +193,7 @@ public sealed class TapForManaLinesInAGameTests
         }
         else
         {
-            game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(ability.ManaGenerated),
+            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(ability.ManaGenerated),
                 $"{row.Name} pays {{T}} the turn it arrives ({(creature ? "haste, CR 702.10c" : "CR 302.6 is about creatures")})");
             card.IsTapped.Should().BeTrue();
         }

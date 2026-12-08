@@ -59,7 +59,7 @@ public sealed class PainManaLinesInAGameTests
 
             await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, ability));
 
-            game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(mana), $"{name} adds exactly {{{colour}}} (CR 605.1a)");
+            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} adds exactly {{{colour}}} (CR 605.1a)");
             card.IsTapped.Should().BeTrue("{T} is the cost (CR 107.5)");
             var dealt = damage.Should().ContainSingle($"{name} deals damage once").Subject;
             dealt.SourceCard.Should().BeSameAs(card, $"{name} itself is the source of the damage (CR 120.3)");
@@ -72,7 +72,7 @@ public sealed class PainManaLinesInAGameTests
             // Tapped, it adds no more mana and deals no more damage (CR 602.5b).
             foreach (var again in card.Abilities.OfType<IManaAbility>().ToList())
                 await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, again));
-            game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(mana));
+            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(mana));
             game.Alice.LifeTotal.Should().Be(19);
         }
 
@@ -85,7 +85,7 @@ public sealed class PainManaLinesInAGameTests
             if (painless is not null)
             {
                 await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, painless));
-                game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(painless.ManaGenerated));
+                game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(painless.ManaGenerated));
                 game.Alice.LifeTotal.Should().Be(20, $"only the coloured mana of {name} costs its controller damage");
             }
         }

@@ -100,7 +100,7 @@ public sealed class EntersTappedFamilyInAGameTests
         await game.RunTurnAsync(game.Alice, 3);
 
         untapped.Should().BeTrue();
-        pool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("B")));
+        pool!.Value.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("B")));
     }
 
     /// <summary>CR 614.1c — "enters tapped" says how it arrives, not that it
@@ -120,7 +120,7 @@ public sealed class EntersTappedFamilyInAGameTests
 
         gate.IsTapped.Should().BeFalse("Amulet of Vigor saw it enter tapped and untapped it");
         (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(gate, Tap(gate, "G")))).Should().BeTrue();
-        game.Alice.ManaPool.Should().Be(ManaPool.Empty.Add(ManaCost.Parse("G")));
+        game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(ManaCost.Parse("G")));
     }
 
     /// <summary>The same for a third player: the line is its controller's.</summary>
