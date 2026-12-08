@@ -190,21 +190,19 @@ jobs:
         # heuristic bot on both seats, turn cap 30, in parallel shards (~7s on
         # 16 cores). Fails on a fault / zone-desync signature not on the
         # allow-list in Majik.Bot.Tests/FullGameGate/FullGameGateTests.cs, or on
-        # a listed one that no longer occurs. Also fails on a card name whose
+        # a stale listed one (below). Also fails on a card name whose
         # cast or activation changed nothing (NoChangeDetector) that is not on
-        # Majik.Bot.Tests/FullGameGate/NoChangeAllowList.cs, or on a listed one
-        # that no longer occurs (the detector adds about 3 s: ~10 s on 16
-        # cores, ~12 s with 4 shards). Its own step so the signature table
+        # Majik.Bot.Tests/FullGameGate/NoChangeAllowList.cs (the detector adds
+        # about 3 s: ~10 s on 16 cores, ~12 s with 4 shards). Its own step so the signature table
         # (detailed logger) is readable in the log.
-        # #4199: in CI (pull requests, the merge queue, main pushes) a listed
-        # entry (either list) that no longer occurs fails only when its item is
-        # closed, and otherwise is a warning (step summary and an annotation
-        # below), since which seeded games reach an open defect moves with bot
-        # play. A main push also lists every such entry on one rolling item
-        # (job gate-allow-list-item). Local and verifier runs stay strict. The
-        # token reads item states.
+        # #4199: a listed entry (either list) that no longer occurs fails only
+        # when its item is closed, and otherwise is a warning (step summary and
+        # an annotation below), since which seeded games reach an open defect
+        # moves with bot play. Local runs follow the same rule (#5060). A main
+        # push also lists every such entry on one rolling item (job
+        # gate-allow-list-item). The token reads item states; if GitHub still
+        # cannot be read after retries, the gate fails as UNREADABLE (re-run).
         env:
-          MAJIK_GATE_MODE: ci
           MAJIK_GATE_WARNINGS: ${{ runner.temp }}/gate-warnings.txt
           MAJIK_GATE_GONE: ${{ runner.temp }}/gate-gone.txt
           GITHUB_TOKEN: ${{ github.token }}

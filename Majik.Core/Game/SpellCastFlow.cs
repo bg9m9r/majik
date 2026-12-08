@@ -143,7 +143,8 @@ public sealed class SpellCastFlow
         IReadOnlyList<IAdditionalCost>? additionalCosts = null,
         IAlternativeCost? alternativeCost = null,
         CastPayment? payment = null,
-        int? preChosenX = null)
+        int? preChosenX = null,
+        bool whileResolving = false)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -189,7 +190,9 @@ public sealed class SpellCastFlow
                     Alternative = alternativeCost,
                     Offered = additionalCosts ?? Array.Empty<IAdditionalCost>(),
                     Payment = payment,
-                    WithPriority = payment is { AsksPlayer: true },
+                    // CR 117.1a / 608.2g — said by the dispatcher, never inferred:
+                    // only an effect resolving casts without priority (#5142).
+                    WithPriority = payment is not null && !whileResolving,
                     FixedX = preChosenX,
                 },
                 new Casting.CastStageContext(_stack, _zoneService, _eventBus, ctx, agent,

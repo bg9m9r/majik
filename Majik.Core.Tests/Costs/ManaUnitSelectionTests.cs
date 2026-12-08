@@ -173,7 +173,8 @@ public class ManaUnitSelectionTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var flow = new Majik.Core.Game.SpellCastFlow(stack, _game.Services.Zones, bus);
-        var creature = new Creature("Test Creature", manaCost: "", power: 1, toughness: 1) { Owner = _alice };
+        // {0}: a card with no mana cost can't be cast at all (CR 118.6).
+        var creature = new Creature("Test Creature", manaCost: "{0}", power: 1, toughness: 1) { Owner = _alice };
         _game.Place(_alice, creature, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("RR"),
             restriction: new SpendRestriction("creature spells", s => s.Card.HasType(CardType.Creature)));

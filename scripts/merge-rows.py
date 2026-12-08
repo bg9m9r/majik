@@ -21,8 +21,8 @@ wins (the counts only fall, and a guard test says so if it is too low).
 As the driver git calls it with: BASE OURS THEIRS PATH (result in OURS).
 
 GitHub does not run merge drivers: a pull request whose rows neighbour rows
-changed on main still shows a conflict there. Merge main locally; with the
-driver installed that merge needs no hand work.
+changed on main still shows a conflict there. .github/workflows/merge-rows.yml
+merges main into such a pull request after each push to main (#4897).
 """
 
 import fnmatch
