@@ -1,0 +1,6 @@
+card	line	proved by	text
+Stratosoarer	hash	ef08dde6e504a1c7	
+Stratosoarer	0	-	{4}{U} Creature — Elemental 3/5
+Stratosoarer	1	-	Flying
+Stratosoarer	2	-	When this creature enters, target creature gains flying until end of turn.
+Stratosoarer	3	family:typecycling(Basic landcycling;{1}{U})	Basic landcycling {1}{U}

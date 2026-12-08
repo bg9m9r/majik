@@ -1,5 +1,5 @@
 card	line	proved by	text
 Igneous Pouncer	hash	d877d40171df3f29	
-Igneous Pouncer	0	-	{4}{B}{R} Creature — Elemental 5/1
+Igneous Pouncer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B}{R} Creature — Elemental 5/1
 Igneous Pouncer	1	family:combat-keyword(haste)	Haste
-Igneous Pouncer	2	-	Swampcycling {2}, mountaincycling {2}
+Igneous Pouncer	2	family:typecycling(Swampcycling;{2})+typecycling(Mountaincycling;{2})	Swampcycling {2}, mountaincycling {2}

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kederekt Leviathan	hash	9f718e3dcd6fdeca	
+Kederekt Leviathan	0	-	{6}{U}{U} Creature — Leviathan 5/5
+Kederekt Leviathan	1	-	When this creature enters, return all other nonland permanents to their owners' hands.
+Kederekt Leviathan	2	family:unearth({6}{U})	Unearth {6}{U}

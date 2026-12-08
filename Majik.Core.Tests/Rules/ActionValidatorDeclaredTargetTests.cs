@@ -160,7 +160,8 @@ public class ActionValidatorDeclaredTargetTests
         // Rogue's Passage "{4}, {T}: Target creature can't be blocked this
         // turn." — the activated-ability target gate rejects a player target
         // at declaration (CR 602.1b / 601.2c).
-        var source = new Land("Rogue's Passage") { Owner = _alice, Controller = _alice };
+        // On the battlefield: an ability works only there unless it says otherwise (CR 113.6).
+        var source = _game.Place(_alice, new Land("Rogue's Passage"));
         var ability = new ActivatedAbility(
             source, _alice, null,
             new System.Collections.Generic.List<ICost>(),
@@ -179,7 +180,8 @@ public class ActionValidatorDeclaredTargetTests
     [Fact]
     public void Activate_TargetCreature_PointedAtBattlefieldCreature_IsValid()
     {
-        var source = new Land("Rogue's Passage") { Owner = _alice, Controller = _alice };
+        // On the battlefield: an ability works only there unless it says otherwise (CR 113.6).
+        var source = _game.Place(_alice, new Land("Rogue's Passage"));
         var ability = new ActivatedAbility(
             source, _alice, null,
             new System.Collections.Generic.List<ICost>(),

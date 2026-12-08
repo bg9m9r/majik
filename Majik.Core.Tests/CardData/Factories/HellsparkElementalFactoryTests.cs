@@ -28,14 +28,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Card identity (name, type, 3/1, mana cost, Elemental, owner/controller).
 ///   - <see cref="NamedCardFactory"/> dispatch by name.
 ///   - Trample + Haste keyword markers present (CombatAbilities.HasHaste true).
-///   - Unearth ability shape: ActivatedAbility, {1}{R} ManaCostCost, sorcery
-///     speed, no tap cost.
 ///   - End-step sacrifice trigger fires (battlefield → graveyard) on any
 ///     end step.
-///   - Unearth resolution: graveyard → battlefield, gains haste, summoning
-///     sickness cleared, CardMovedEvent fires.
-///   - Unearth end-step rider EXILES (not graveyard) the returned creature.
-///   - Unearth no-ops when the card is not in the graveyard.
+///
+/// Unearth is bound from the keyword line (ZoneKeywords, #4863) and proved in real games (ZoneKeywordsInAGameTests).
 /// </summary>
 [Trait("Color", "R")]
 public class HellsparkElementalFactoryTests
@@ -84,26 +80,6 @@ public class HellsparkElementalFactoryTests
     }
 
     // -----------------------------------------------------------------------
-    // Unearth ability shape
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void UnearthAbility_IsSorcerySpeed_WithOneRedOneGenericManaCost()
-    {
-        var card = HellsparkElementalFactory.Create(_alice);
-        var unearth = card.Abilities.OfType<ActivatedAbility>().Single();
-
-        unearth.IsSorcerySpeed.Should().BeTrue(
-            "Unearth only as a sorcery (CR 702.84a)");
-        unearth.Costs.Should().ContainSingle();
-        var mana = unearth.Costs.OfType<ManaCostCost>().Single();
-        mana.Cost.Red.Should().Be(1, "Unearth {1}{R} — one red");
-        mana.Cost.Generic.Should().Be(1, "Unearth {1}{R} — one generic");
-        unearth.Source.Should().BeSameAs(card);
-        unearth.Controller.Should().BeSameAs(_alice);
-    }
-
-    // -----------------------------------------------------------------------
     // End-step sacrifice trigger
     // -----------------------------------------------------------------------
 
@@ -133,91 +109,6 @@ public class HellsparkElementalFactoryTests
             "CR 603.2 / CR 701.16 — at the beginning of the end step, sacrifice this creature");
         _alice.Zones.Graveyard.GetCards().Should().Contain(card);
         _alice.Zones.Battlefield.GetCards().Should().NotContain(card);
-    }
-
-    // -----------------------------------------------------------------------
-    // Unearth resolution
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Unearth_ReturnsFromGraveyard_GainsHaste_FiresMovedEvent()
-    {
-        var card = HellsparkElementalFactory.Create(_alice, _zones, triggers: null);
-        card.ActiveEffects = new ContinuousEffectsService();
-        card.HasSummoningSickness = true;
-        _alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
-
-        var movedEvents = new List<CardMovedEvent>();
-        _bus.Subscribe<CardMovedEvent>(movedEvents.Add);
-
-        var unearth = card.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in unearth.Effects) e.Execute();
-
-        card.Zone.Should().Be(ZoneType.Battlefield,
-            "Unearth returns the card from graveyard to the battlefield (CR 702.84a)");
-        _alice.Zones.Battlefield.GetCards().Should().Contain(card);
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(card);
-        CombatAbilities.HasHaste(card).Should().BeTrue("Unearth grants haste");
-        card.HasSummoningSickness.Should().BeFalse(
-            "haste clears summoning sickness (CR 702.10b)");
-        movedEvents.Should().Contain(
-            e => ReferenceEquals(e.Card, card)
-                 && e.FromZone == ZoneType.Graveyard
-                 && e.ToZone == ZoneType.Battlefield);
-    }
-
-    [Fact]
-    public void Unearth_EndStep_ExilesTheReturnedCreature_NotGraveyard()
-    {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-
-        var card = HellsparkElementalFactory.Create(_alice, _zones, triggers);
-        card.ActiveEffects = new ContinuousEffectsService();
-        _alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
-
-        var unearth = card.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in unearth.Effects) e.Execute();
-
-        card.Zone.Should().Be(ZoneType.Battlefield,
-            "Unearth returned the card to the battlefield");
-
-        // Begin the next end step — both the printed end-step sacrifice and
-        // the unearth delayed exile fire. Unearth's exile rider is the
-        // governing outcome: the card lands in EXILE (CR 702.84c), not the
-        // graveyard.
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
-        triggers.PutPendingTriggersOnStack(_alice);
-
-        var resolver = new StackResolver(_bus, _zones);
-        while (!stack.IsEmpty)
-        {
-            resolver.ResolveTop(stack);
-        }
-
-        card.Zone.Should().Be(ZoneType.Exile,
-            "CR 702.84c — an unearthed creature is exiled at the beginning of the next end step");
-        _alice.Zones.Exile.GetCards().Should().Contain(card);
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(card);
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(card);
-    }
-
-    [Fact]
-    public void Unearth_NoOp_WhenCardNotInGraveyard()
-    {
-        var card = HellsparkElementalFactory.Create(_alice, _zones, triggers: null);
-        // Card sits on the battlefield, not the graveyard.
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        var unearth = card.Abilities.OfType<ActivatedAbility>().Single();
-        var act = () => { foreach (var e in unearth.Effects) e.Execute(); };
-
-        act.Should().NotThrow("Unearth resolves to a clean no-op outside the graveyard");
-        card.Zone.Should().Be(ZoneType.Battlefield,
-            "no graveyard source → nothing returns; the card is untouched");
     }
 
     [Fact]

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Ashnod's Harvester	hash	e81b96e738d971d8	
+Ashnod's Harvester	0	-	{2} Artifact Creature — Construct 3/1
+Ashnod's Harvester	1	-	Whenever this creature attacks, exile target card from a graveyard.
+Ashnod's Harvester	2	family:unearth({1}{B})	Unearth {1}{B}

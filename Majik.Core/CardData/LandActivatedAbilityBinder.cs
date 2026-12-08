@@ -421,15 +421,10 @@ public static class LandActivatedAbilityBinder
             }
         }
 
-        // --- Cycling (CR 702.29a) — "[Cost], Discard this card: Draw a card",
-        //     activated from the hand (CR 113.6). Lands are never built by
-        //     their [CardName] factory, so a land's cycling is bound here. ---
-        foreach (Match cyclingMatch in CyclingLine.Matches(text))
-        {
-            Majik.Core.Keywords.CyclingFactory.Build(
-                land, new ManaCostCost(cyclingMatch.Groups["cost"].Value), eventBus);
-            boundAny = true;
-        }
+        // --- Cycling (CR 702.29a), activated from the hand (CR 113.6), is
+        //     bound from the keyword line for every card (ZoneKeywords,
+        //     #4863); for a land it is text this binder knows is bound. ---
+        if (CyclingLine.IsMatch(text)) boundAny = true;
 
         // --- Crawling Barrens — "{cost}: Put two +1/+1 counters on this land.
         //     Then you may have it become a 0/0 Elemental creature until end of

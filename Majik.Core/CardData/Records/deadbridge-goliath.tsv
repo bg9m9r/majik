@@ -1,0 +1,4 @@
+card	line	proved by	text
+Deadbridge Goliath	hash	fb0fe3b7a7b0d536	
+Deadbridge Goliath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Insect 5/5
+Deadbridge Goliath	1	family:scavenge({4}{G}{G})	Scavenge {4}{G}{G}

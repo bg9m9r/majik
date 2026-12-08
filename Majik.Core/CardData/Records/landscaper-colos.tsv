@@ -1,0 +1,5 @@
+card	line	proved by	text
+Landscaper Colos	hash	bf59b5db1919e808	
+Landscaper Colos	0	-	{5}{W} Creature — Goat Beast 4/6
+Landscaper Colos	1	-	When this creature enters, put target card from an opponent's graveyard on the bottom of their library.
+Landscaper Colos	2	family:typecycling(Basic landcycling;{1}{W})	Basic landcycling {1}{W}

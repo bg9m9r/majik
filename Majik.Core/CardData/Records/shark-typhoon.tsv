@@ -1,0 +1,6 @@
+card	line	proved by	text
+Shark Typhoon	hash	c49caf1f790a5c6f	
+Shark Typhoon	0	-	{5}{U} Enchantment
+Shark Typhoon	1	-	Whenever you cast a noncreature spell, create an X/X blue Shark creature token with flying, where X is that spell's mana value.
+Shark Typhoon	2	family:cycling({X}{1}{U})	Cycling {X}{1}{U}
+Shark Typhoon	3	-	When you cycle this card, create an X/X blue Shark creature token with flying.

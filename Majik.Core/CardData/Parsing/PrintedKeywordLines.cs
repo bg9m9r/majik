@@ -35,9 +35,11 @@ public static class PrintedKeywordLines
     private static readonly Regex Reminder = new(@"\s*\([^()]*\)", RegexOptions.Compiled);
     private static readonly Regex Number = new(@"^ (\d+|X)$", RegexOptions.Compiled);
     private static readonly Regex NumberThenCost = new(@"^ (\d+)\s?—.+$", RegexOptions.Compiled);
+    // CR 702.77a — "Reinforce X—{X}{G}{G}": the number is the X of the cost.
+    private static readonly Regex ReinforceX = new(@"^ X\s?—.+$", RegexOptions.Compiled);
     private static readonly Regex Cost = new(@"^ ?(\{[^}]+\})+( and/or (\{[^}]+\})+)?$", RegexOptions.Compiled);
     private static readonly Regex DashText = new(@"^\s?—\s?.+$", RegexOptions.Compiled);
-    private static readonly Regex Cycling = new(@"^(?<name>[A-Za-z]+cycling|Basic landcycling) (?<cost>(\{[^}]+\})+)$",
+    private static readonly Regex Cycling = new(@"^(?<name>(?:[A-Za-z]+ )?[A-Za-z]+cycling) (?<cost>(\{[^}]+\})+)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex SingleGeneric = new(@"^\{(\d+)\}$", RegexOptions.Compiled);
     private static readonly Regex ConditionalSection = new(@"^(LEVEL \d|STATION \d|\{[^}]*\}(\{[^}]*\})*: Level \d)",
@@ -159,6 +161,11 @@ public static class PrintedKeywordLines
             if (numberThenCost.Success)
             {
                 keyword = new PrintedKeyword(name, tail.Trim(), int.Parse(numberThenCost.Groups[1].Value));
+                return true;
+            }
+            if (name == "Reinforce" && ReinforceX.IsMatch(tail))
+            {
+                keyword = new PrintedKeyword(name, tail.Trim(), null);
                 return true;
             }
             if (Cost.IsMatch(tail))

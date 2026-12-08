@@ -1,6 +1,6 @@
 card	line	proved by	text
 Bountiful Landscape	hash	8b6307e2ea5132da	
-Bountiful Landscape	0	-	(no mana cost) Land
-Bountiful Landscape	1	family:tap-for-mana(C)	{T}: Add {C}.
-Bountiful Landscape	2	-	{T}, Sacrifice this land: Search your library for a basic Forest, Island, or Mountain card, put it onto the battlefield tapped, then shuffle.
+Bountiful Landscape	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Bountiful Landscape	1	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes, family:tap-for-mana(C)	{T}: Add {C}.
+Bountiful Landscape	2	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes	{T}, Sacrifice this land: Search your library for a basic Forest, Island, or Mountain card, put it onto the battlefield tapped, then shuffle.
 Bountiful Landscape	3	family:cycling({G}{U}{R})	Cycling {G}{U}{R}

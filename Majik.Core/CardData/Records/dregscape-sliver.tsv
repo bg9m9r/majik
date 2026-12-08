@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dregscape Sliver	hash	a00709cbc5654183	
+Dregscape Sliver	0	-	{1}{B} Creature — Sliver 2/2
+Dregscape Sliver	1	-	Each Sliver creature card in your graveyard has unearth {2}.
+Dregscape Sliver	2	family:unearth({2})	Unearth {2}

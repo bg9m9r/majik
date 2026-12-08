@@ -1,0 +1,5 @@
+card	line	proved by	text
+Rotting Rats	hash	176df773101785bb	
+Rotting Rats	0	-	{1}{B} Creature — Zombie Rat 1/1
+Rotting Rats	1	-	When this creature enters, each player discards a card.
+Rotting Rats	2	family:unearth({1}{B})	Unearth {1}{B}

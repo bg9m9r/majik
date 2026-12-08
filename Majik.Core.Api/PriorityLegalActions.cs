@@ -106,10 +106,7 @@ public static class PriorityLegalActions
         }
 
         // CR 307.1 / 117.1a — sorcery-speed window: own main phase, empty stack.
-        var sorceryWindow = ctx.CurrentPhase is { } phase
-            && phase.IsMain()
-            && ReferenceEquals(ctx.ActivePlayer, self)
-            && ctx.Stack.Count == 0;
+        var sorceryWindow = ActivationLegality.SorceryWindow(ctx, self);
 
         var lands = new List<Guid>();
         var casts = new List<Guid>();
@@ -350,13 +347,9 @@ public static class PriorityLegalActions
         IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow,
         IReadOnlyList<ManaSource> sources)
     {
-        // CR 602.5c / 307.5 — suppression, activate-only-if, sorcery-speed rider.
-        if (!Validator.ValidateAction(new ActivateAbilityAction(ability, self, sorceryWindow)).IsValid)
-        {
-            return false;
-        }
-        // CR 602.5c — the context-aware condition the live activator consults.
-        if (ability is ActivatedAbility concrete && !concrete.CanActivateNow(ctx))
+        // CR 113.6 / 602.5 — zone, suppression, activate-only-if, sorcery-speed
+        // rider: the same answer the dispatch of an activation gets.
+        if (!ActivationLegality.Check(ability, self, ctx).IsValid)
         {
             return false;
         }

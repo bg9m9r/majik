@@ -1548,6 +1548,16 @@ public sealed class TurnDriver
                     $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: an effect says it can't be activated (CR 602.5c).");
                 return;
             }
+            // CR 113.6 / 602.5d — the zone the ability works from, its "activate
+            // only if" condition and "activate only as a sorcery": what the
+            // offer leaves out for one of these is refused here too, before
+            // anything is chosen or paid (ActivationLegality, one rule for both).
+            if (Majik.Core.Rules.ActivationLegality.Check(activate.Ability, actor, ctx) is { IsValid: false } illegal)
+            {
+                _agents[actor].NotifyActionReversed(
+                    $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: {illegal.ErrorMessage}.");
+                return;
+            }
             // CR 602.2b — re-validate that the cost can be paid AT DISPATCH,
             // before prompting for targets or mutating anything: a proposal
             // whose mana is gone (a stale proposal) is refused rather than

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shambling Remains	hash	540d144adcebcb44	
+Shambling Remains	0	-	{1}{B}{R} Creature — Zombie Horror 4/3
+Shambling Remains	1	-	This creature can't block.
+Shambling Remains	2	family:unearth({B}{R})	Unearth {B}{R}

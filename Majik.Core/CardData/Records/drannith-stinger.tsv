@@ -1,0 +1,5 @@
+card	line	proved by	text
+Drannith Stinger	hash	ee12f3b9f7f42501	
+Drannith Stinger	0	-	{1}{R} Creature — Human Wizard 2/2
+Drannith Stinger	1	-	Whenever you cycle another card, this creature deals 1 damage to each opponent.
+Drannith Stinger	2	family:cycling({1})	Cycling {1}

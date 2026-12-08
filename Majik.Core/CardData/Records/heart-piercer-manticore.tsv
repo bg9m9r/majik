@@ -1,0 +1,5 @@
+card	line	proved by	text
+Heart-Piercer Manticore	hash	79b3b8c2446b3097	
+Heart-Piercer Manticore	0	-	{2}{R}{R} Creature — Manticore 4/3
+Heart-Piercer Manticore	1	-	When this creature enters, you may sacrifice another creature. When you do, this creature deals damage equal to that creature's power to any target.
+Heart-Piercer Manticore	2	family:embalm({5}{R})	Embalm {5}{R}

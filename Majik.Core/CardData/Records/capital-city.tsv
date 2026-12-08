@@ -1,0 +1,6 @@
+card	line	proved by	text
+Capital City	hash	c2be772363c2ab34	
+Capital City	0	-	(no mana cost) Land — Town
+Capital City	1	-	{T}: Add {C}.
+Capital City	2	-	{1}, {T}: Add one mana of any color.
+Capital City	3	family:cycling({2})	Cycling {2}

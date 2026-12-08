@@ -1,0 +1,5 @@
+card	line	proved by	text
+Corpse Connoisseur	hash	a9241db1d3733ed9	
+Corpse Connoisseur	0	-	{4}{B} Creature — Zombie Wizard 3/3
+Corpse Connoisseur	1	-	When this creature enters, you may search your library for a creature card, put that card into your graveyard, then shuffle.
+Corpse Connoisseur	2	family:unearth({3}{B})	Unearth {3}{B}

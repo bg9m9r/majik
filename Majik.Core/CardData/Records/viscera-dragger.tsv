@@ -1,0 +1,5 @@
+card	line	proved by	text
+Viscera Dragger	hash	46ffb8ca9f2c0e23	
+Viscera Dragger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Zombie Ogre Warrior 3/3
+Viscera Dragger	1	family:cycling({2})	Cycling {2}
+Viscera Dragger	2	family:unearth({1}{B})	Unearth {1}{B}

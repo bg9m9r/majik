@@ -1,4 +1,4 @@
 card	line	proved by	text
 Valley Rannet	hash	9857c44fe02c5403	
-Valley Rannet	0	-	{4}{R}{G} Creature — Beast 6/3
-Valley Rannet	1	-	Mountaincycling {2}, forestcycling {2}
+Valley Rannet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{G} Creature — Beast 6/3
+Valley Rannet	1	family:typecycling(Mountaincycling;{2})+typecycling(Forestcycling;{2})	Mountaincycling {2}, forestcycling {2}

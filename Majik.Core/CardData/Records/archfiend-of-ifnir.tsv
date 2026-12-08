@@ -1,0 +1,6 @@
+card	line	proved by	text
+Archfiend of Ifnir	hash	c21471119b2ac8ab	
+Archfiend of Ifnir	0	-	{3}{B}{B} Creature — Demon 5/4
+Archfiend of Ifnir	1	-	Flying
+Archfiend of Ifnir	2	-	Whenever you cycle or discard another card, put a -1/-1 counter on each creature your opponents control.
+Archfiend of Ifnir	3	family:cycling({2})	Cycling {2}

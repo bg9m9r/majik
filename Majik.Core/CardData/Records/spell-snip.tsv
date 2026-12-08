@@ -1,0 +1,5 @@
+card	line	proved by	text
+Spell Snip	hash	f686f233b229c0a4	
+Spell Snip	0	-	{2}{U} Instant
+Spell Snip	1	-	Counter target spell unless its controller pays {1}.
+Spell Snip	2	family:cycling({2})	Cycling {2}

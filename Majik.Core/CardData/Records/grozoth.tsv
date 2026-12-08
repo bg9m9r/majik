@@ -1,0 +1,7 @@
+card	line	proved by	text
+Grozoth	hash	c1124dedb1f6feb1	
+Grozoth	0	-	{6}{U}{U}{U} Creature — Leviathan 9/9
+Grozoth	1	-	Defender
+Grozoth	2	-	When this creature enters, you may search your library for any number of cards that have mana value 9, reveal them, put them into your hand, then shuffle.
+Grozoth	3	-	{4}: This creature loses defender until end of turn.
+Grozoth	4	family:transmute({1}{U}{U})	Transmute {1}{U}{U}

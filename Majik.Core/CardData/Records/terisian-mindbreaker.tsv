@@ -1,0 +1,5 @@
+card	line	proved by	text
+Terisian Mindbreaker	hash	3e6f3e3cfbd02fc9	
+Terisian Mindbreaker	0	-	{7} Artifact Creature — Juggernaut 6/4
+Terisian Mindbreaker	1	-	Whenever this creature attacks, defending player mills half their library, rounded up.
+Terisian Mindbreaker	2	family:unearth({1}{U}{U}{U})	Unearth {1}{U}{U}{U}

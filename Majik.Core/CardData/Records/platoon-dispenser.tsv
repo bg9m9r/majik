@@ -1,0 +1,6 @@
+card	line	proved by	text
+Platoon Dispenser	hash	21813fb010272ac7	
+Platoon Dispenser	0	-	{5} Artifact Creature — Construct 4/6
+Platoon Dispenser	1	-	At the beginning of your end step, if you control two or more other creatures, draw a card.
+Platoon Dispenser	2	-	{3}{W}: Create a 1/1 colorless Soldier artifact creature token.
+Platoon Dispenser	3	family:unearth({2}{W}{W})	Unearth {2}{W}{W}

@@ -75,12 +75,6 @@ public class MissingCastWaysAreRefusedTests
     [InlineData("Everflowing Chalice", "Multikicker", 4859)]
     // #4868 — splice, refused until it is built (#4860).
     [InlineData("Goryo's Vengeance", "Splice", 4868)]
-    // #4863 — abilities of the card in the graveyard or the hand.
-    [InlineData("Hellspark Elemental", "Unearth", 4863)]
-    [InlineData("Sacred Cat", "Embalm", 4863)]
-    [InlineData("Adorned Pouncer", "Eternalize", 4863)]
-    [InlineData("Dreg Mangler", "Scavenge", 4863)]
-    [InlineData("Mosquito Guard", "Reinforce", 4863)]
     public async Task ACardWhoseWayToCastIsNeverOffered_IsRefused_InARealGame(string name, string way, int item, bool targetsOpponent = false)
     {
         var game = new TestGame();
@@ -263,7 +257,9 @@ public class MissingCastWaysAreRefusedTests
                 $"the pool has cards that print {keyword}; a keyword no card prints is not listed");
 
         var refusedByTheRule = Repo.Search(q: null, implementedOnly: false, limit: int.MaxValue)
-            .Where(c => UnimplementedCards.TryGetCastWay(c.Name, out _) && !UnimplementedCards.CastWays.ContainsKey(c.Name))
+            // A hand or graveyard keyword with a cost that is not built is no keyword rule (#4986).
+            .Where(c => UnimplementedCards.TryGetCastWay(c.Name, out var way) && way.Issue != UnimplementedCards.ZoneKeywordCostNotBuilt
+                && !UnimplementedCards.CastWays.ContainsKey(c.Name))
             .Select(c => c.Name).ToList();
         refusedByTheRule.Should().BeEquivalentTo(names,
             "the keyword rule refuses the cards that print the keyword on a line of its own, and only those");
@@ -289,46 +285,29 @@ public class MissingCastWaysAreRefusedTests
             UnimplementedCards.TryGetCastWay(name, out _).Should().BeFalse(name);
         foreach (var keyword in new[] { "Delve", "Improvise", "Escape" })
             UnimplementedCards.TryGetKeywordItem(keyword, out _).Should().BeFalse($"{keyword} is offered, not refused (#4860)");
-        // Transmute is built and offered for some cards (#4863): no keyword rule.
-        UnimplementedCards.TryGetCastWay("Drift of Phantasms", out _).Should().BeFalse();
+        // The keyword abilities of a card in hand or graveyard are built and
+        // offered (#4863; ZoneKeywordLinesInAGameTests is their guard): no keyword rule.
+        foreach (var name in new[] { "Drift of Phantasms", "Hellspark Elemental", "Sacred Cat", "Adorned Pouncer", "Dreg Mangler", "Mosquito Guard" })
+            UnimplementedCards.TryGetCastWay(name, out _).Should().BeFalse(name);
     }
 
     /// <summary>
-    /// Guard (#4863): an ability keyword is listed because no card is built
-    /// with the ability, so a player is never offered it. In a real game, with
-    /// every card of the pool that prints one in the zone its ability works
-    /// from (CR 702.84a, 702.128a, 702.129a, 702.97a: the graveyard;
-    /// CR 702.77a: the hand), mana for all of it and a creature to target,
-    /// no ability of any of them is offered from that zone. The day one is,
-    /// this fails and the keyword leaves the list. Transmute (CR 702.53a) is
-    /// the control: Drift of Phantasms is offered its ability from the hand.
+    /// #4863 — a card that prints one of the hand or graveyard keywords with
+    /// a cost the engine does not build (CR 702.29a with a cost that is not
+    /// mana, life or a discard; CR 702.84a paid in energy) is refused, with
+    /// its item, as a card whose way to cast is never offered is. The guard
+    /// that every other such keyword is offered is
+    /// <c>ZoneKeywordLinesInAGameTests</c>.
     /// </summary>
-    [Fact]
-    public void NoListedAbilityKeyword_IsOfferedForAnyCardThatPrintsIt_InARealGame()
+    [Theory]
+    [InlineData("Edge of Autumn", "Cycling—Sacrifice a land.")]
+    [InlineData("Salvation Colossus", "Unearth—Pay eight {E}.")]
+    public void ACardWhoseHandOrGraveyardKeywordIsNotBuilt_IsRefused(string name, string line)
     {
-        using var game = new TestGame();
-        var alice = game.Alice;
-        game.Place(alice, "Grizzly Bears");
-        var zoneOf = new Dictionary<string, ZoneType>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Unearth"] = ZoneType.Graveyard, ["Embalm"] = ZoneType.Graveyard, ["Eternalize"] = ZoneType.Graveyard,
-            ["Scavenge"] = ZoneType.Graveyard, ["Reinforce"] = ZoneType.Hand,
-        };
-        zoneOf.Keys.Should().BeEquivalentTo(UnimplementedCards.AbilityKeywords.Keys, "each listed ability keyword has its zone here");
-        var placed = new Dictionary<Guid, string>();
-        foreach (var card in PoolCardsWithAKeywordLine())
-            foreach (var keyword in Texts(card).SelectMany(t => KeywordLine.Matches(t)).Select(m => m.Groups["keyword"].Value).Where(zoneOf.ContainsKey).Distinct(StringComparer.OrdinalIgnoreCase))
-                placed[game.Place(alice, BuiltName(card), zoneOf[keyword]).InstanceId] = $"{card.Name} ({keyword})";
-        placed.Count.Should().BeGreaterThan(80);
-        var drift = game.Place(alice, "Drift of Phantasms", ZoneType.Hand);
-        foreach (var colour in new[] { "W", "U", "B", "R", "G" }) game.AddMana(alice, string.Concat(Enumerable.Repeat(colour, 12)));
-        game.SetTurn(alice);
-
-        var offered = PriorityLegalActions.Build(game.Context(alice)).ActivatableAbilities;
-
-        offered.Select(a => a.PermanentInstanceId).Should().Contain(drift.InstanceId, "an ability built for the hand is offered from it (transmute)");
-        offered.Where(a => placed.ContainsKey(a.PermanentInstanceId)).Select(a => placed[a.PermanentInstanceId]).Should().BeEmpty(
-            "no ability of a listed keyword is built, so none is offered from its zone");
+        UnimplementedCards.TryGetCastWay(name, out var way).Should().BeTrue(name);
+        way.Should().Be(new UnimplementedCards.Gap(UnimplementedCards.ZoneKeywordCostNotBuilt, line));
+        CardImplementation.IsImplementedInFull(name, out _).Should().BeFalse(name);
+        CardPlayability.NotPlayableIn([name], Repo).Select(r => r.Name).Should().Contain(name);
     }
 
     /// <summary>
@@ -398,8 +377,9 @@ public class MissingCastWaysAreRefusedTests
 
     /// <summary>
     /// Shrink-only, as <see cref="TheKeywordList_OnlyShrinks"/>: the ability
-    /// keywords of #4863 (unearth, embalm, eternalize, scavenge, reinforce),
-    /// set once in the review of #4866 under the owner's rule of 2026-12-07.
+    /// keywords, set once in the review of #4866 under the owner's rule of
+    /// 2026-12-07. Empty since #4863 built unearth, embalm, eternalize,
+    /// scavenge and reinforce.
     /// </summary>
     [Fact]
     public void TheAbilityKeywordList_OnlyShrinks()
