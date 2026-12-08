@@ -140,6 +140,8 @@ public sealed class ScryfallCardFactory
         }
         // #4927 — adapt, populate and exert printed as the permanent's own ability.
         KeywordActionBinder.Bind(card, entity, owner);
+        // #5140 — a "{cost}: This creature gets ±N/±N until end of turn." line.
+        OracleActivatedAbilityBinder.BindPrinted(card, entity, owner);
         if (_replacements != null)
         {
             // Chain (most specific → least): Shock → Subtype → Count → Unconditional.

@@ -414,41 +414,35 @@ public static class OracleActivatedAbilityBinder
     // A cost token is one of:
     //   * {T} — the tap symbol;
     //   * a RUN of one-or-more concatenated mana pips we can model exactly —
-    //     generic digits and/or W/U/B/R/G/C — written the way oracle text spells
-    //     a multi-symbol cost ("{R}", "{2}", "{1}{U}", "{2}{R}");
+    //     generic digits, W/U/B/R/G/C and hybrid (CR 107.4e) — written the way
+    //     oracle text spells a multi-symbol cost ("{R}", "{1}{U}", "{R/W}");
     //   * a "Remove N +1/+1 counters from this creature" counter-removal token
     //     (CR 118.3) — a re-source-safe additional cost (rides
     //     AdditionalCost.RemoveCounters, which rebinds onto the bearer via
     //     RebindSource, exactly like the bespoke Etched Oracle). N is a/one ⇒ 1,
     //     a small spelled-out word, or a bare digit.
-    // Anything else ({X}, {E}, {S}, Phyrexian {R/P}, "Pay N life", "Discard a
-    // card", a counter type other than +1/+1, …) is intentionally NOT matched so
+    // Anything else ({X}, {E}, {S}, Phyrexian {R/P}, a counter type other than
+    // +1/+1, …; "Pay N life" and "Discard a card" outside the self-pump shape,
+    // see SelfPumpCostToken) is intentionally NOT matched so
     // the clause is skipped as unsound. The cost is a ", "-separated list of
     // these (TryBuildCostList re-validates each token before folding). The
     // counter-removal token contains no comma, so the ", " split is safe.
     private const string RemoveCountersToken =
         @"Remove (?:a|one|two|three|four|five|\d+) \+1/\+1 counters? from this creature";
 
-    // A typed-sacrifice cost token (CR 701.16) — "Sacrifice a/an <subtype>
-    // [or <subtype>]". A re-source-safe additional cost: it sacrifices ONE
-    // permanent of the named subtype(s) the BEARER's CONTROLLER controls, with
-    // NO dependence on the source card's identity, so re-homing onto a new
-    // bearer is sound (it scans the new controller's battlefield). Rides the
-    // typed-non-self SacrificeFilteredCost primitive — the same rail
-    // Phyrexia's Core / Ramunap Ruins / Scavenger Grounds use (#2831). The
-    // canonical case is Knight of the Reliquary's "Sacrifice a Forest or
-    // Plains". The subtype word(s) are validated against CardSubtype in
-    // TryBuildCostList; an unrecognised subtype makes the token unsound and the
-    // clause is skipped. The token contains no comma, so the ", " cost-list
-    // split is safe. Only the single- and two-subtype OR forms are matched (a
-    // type/"another"-qualified sacrifice — "Sacrifice an artifact",
-    // "Sacrifice another creature" — is NOT this token and is handled, or
-    // skipped, elsewhere).
+    // A sacrifice cost token (CR 701.21) — "Sacrifice a/an/another <noun>
+    // [or <noun>]", the noun a card type or subtype (PermanentNoun reads it).
+    // Re-source-safe: it sacrifices ONE matching permanent the BEARER's
+    // CONTROLLER controls (SacrificeFilteredCost, #2831), and "another" excludes
+    // the bearer. An unrecognised noun makes the token unsound and the clause is
+    // skipped. The token contains no comma, so the ", " cost-list split is safe.
     private const string SacrificeTypedToken =
-        @"Sacrifice an? [A-Za-z]+(?: or [A-Za-z]+)?";
+        @"Sacrifice (?:an?|another) [A-Za-z]+(?: or [A-Za-z]+)?";
+
+    private const string ManaRunToken = @"(?:\{(?:\d+|[WUBRGC]|[WUBRG2]/[WUBRG])\})+";
 
     private const string CostToken =
-        @"(?:\{T\}|(?:\{(?:\d+|[WUBRGC])\})+|" + RemoveCountersToken
+        @"(?:\{T\}|" + ManaRunToken + "|" + RemoveCountersToken
         + @"|" + SacrificeTypedToken + @")";
     private const string CostList = CostToken + @"(?:\s*,\s*" + CostToken + @")*";
 
@@ -457,12 +451,9 @@ public static class OracleActivatedAbilityBinder
         @"^Remove (a|one|two|three|four|five|\d+) \+1/\+1 counters? from this creature$",
         RegexOptions.IgnoreCase);
 
-    // Matches a single typed-sacrifice cost token and captures its subtype
-    // word(s). Group 1 = first subtype, group 2 = optional second subtype
-    // (empty when the cost names a single subtype). Both words are validated
-    // against CardSubtype in TryBuildCostList before the cost is folded.
+    // Matches a single sacrifice cost token: the article and the noun.
     private static readonly Regex SacrificeTypedTokenRegex = new(
-        @"^Sacrifice an? ([A-Za-z]+)(?: or ([A-Za-z]+))?$",
+        @"^Sacrifice (?<article>an?|another) (?<noun>[A-Za-z]+(?: or [A-Za-z]+)?)$",
         RegexOptions.IgnoreCase);
 
     // Spelled-out small counts that appear on real "Remove N +1/+1 counters"
@@ -479,16 +470,20 @@ public static class OracleActivatedAbilityBinder
             ["five"] = 5,
         };
 
-    // "{cost}: This creature gets ±X/±Y until end of turn."
-    // Each delta carries its OWN sign so signed-pump shapes — a negative
-    // toughness/power leg as on Aetherling ({1}: +1/-1), Canyon Crab
-    // ({1}{U}: +2/-2), Darklit Gargoyle ({B}: +2/-1) and the Flowstone cycle
-    // ({R}: +1/-1) — are reconstructed too, not just the all-positive
-    // firebreathing form. A negative delta is sound to re-home: the rebuilt
-    // PumpUntilEndOfTurnEffect adds the signed ints to the BEARER's
-    // characteristics (CR 613.1f Layer 7c).
+    // "{cost}: This creature gets ±X/±Y until end of turn.[ Activate only once
+    // each turn.| Activate no more than twice each turn.]" — the one reading of
+    // the self-pump line, for a card's own printed ability (BindPrinted) and for
+    // a granted one (RebuildActivatedAbilities). Each delta carries its own sign
+    // (Aetherling's +1/-1, CR 613.4c). The subject is "this creature" or the
+    // card's own name (CR 201.5), checked in TryBuildSelfPump. Any other rider
+    // ("and gains …", "for each …", "where X is …") is not this shape.
+    private const string SelfPumpCostToken =
+        @"(?:" + CostToken + @"|Discard a card|Pay \d+ life)";
+
     private static readonly Regex SelfPumpRegex = new(
-        @"^(" + CostList + @")\s*:\s*This creature gets ([+-]\d+)/([+-]\d+) until end of turn\.$",
+        @"^(?<cost>" + SelfPumpCostToken + @"(?:\s*,\s*" + SelfPumpCostToken + @")*)\s*:\s*"
+        + @"(?<subject>[^.:""]+?) gets (?<p>[+-]\d+)/(?<t>[+-]\d+) until end of turn\."
+        + @"(?<limit> Activate only once each turn\.| Activate no more than twice each turn\.)?$",
         RegexOptions.IgnoreCase);
 
     // "{cost}: Target creature gets ±X/±Y until end of turn."
@@ -1116,6 +1111,10 @@ public static class OracleActivatedAbilityBinder
         + @" put (?:it|that card|them) onto the battlefield, then shuffle\.$",
         RegexOptions.IgnoreCase);
 
+    private static readonly Regex ManaRunRegex = new("^" + ManaRunToken + "$", RegexOptions.IgnoreCase);
+
+    private static readonly Regex PayLifeTokenRegex = new(@"^Pay (\d+) life$", RegexOptions.IgnoreCase);
+
     // A single tap symbol inside a cost list.
     private static readonly Regex TapTokenRegex = new(@"^\{T\}$", RegexOptions.IgnoreCase);
 
@@ -1149,10 +1148,13 @@ public static class OracleActivatedAbilityBinder
     /// Layer-7c effect); damage abilities re-home onto any permanent.</param>
     /// <param name="controller">The bearer's controller (the ability's
     /// controller + the player who pays its costs).</param>
+    /// <param name="selfName">The name of the card the text is printed on,
+    /// which the text may use for "this creature" (CR 201.5).</param>
     public static IReadOnlyList<ActivatedAbility> RebuildActivatedAbilities(
         string? oracleText,
         Permanent bearer,
-        Player controller)
+        Player controller,
+        string? selfName = null)
     {
         ArgumentNullException.ThrowIfNull(bearer);
         ArgumentNullException.ThrowIfNull(controller);
@@ -1176,11 +1178,9 @@ public static class OracleActivatedAbilityBinder
                 continue;
             }
 
-            var pump = SelfPumpRegex.Match(line);
-            if (pump.Success)
+            if (TryBuildSelfPump(line, selfName, bearer, controller) is { } selfPump)
             {
-                var ability = TryBuildSelfPump(pump, bearer, controller);
-                if (ability != null) result.Add(ability);
+                result.Add(selfPump);
                 continue;
             }
 
@@ -1480,40 +1480,73 @@ public static class OracleActivatedAbilityBinder
     }
 
     /// <summary>
-    /// Build the firebreathing / self-pump ability. Pump is a creature-only
-    /// Layer-7c effect (CR 613.1f) registered against the bearer's
-    /// <see cref="Creature.ActiveEffects"/>, so a non-creature bearer can't
-    /// carry it soundly — returns null in that case (skip, don't emit broken).
+    /// CR 602.1 / 113.3b — the activated abilities a card with no definition
+    /// prints about itself that this binder reads: the self-pump (#5140).
+    /// Both text build paths call it; a card with a factory builds its own.
+    /// </summary>
+    internal static void BindPrinted(ICard card, CardEntity entity, Player controller)
+    {
+        if (card is not Permanent permanent || string.IsNullOrWhiteSpace(entity.OracleText)) return;
+        foreach (var rawLine in entity.OracleText.Split('\n'))
+        {
+            var line = TrailingReminderRegex.Replace(rawLine.Trim(), string.Empty).Trim();
+            // CR 711.2 — what is printed under a level symbol is had only at
+            // those levels, so nothing from the first one on is read here.
+            if (line.StartsWith("LEVEL ", StringComparison.Ordinal)) return;
+            if (TryBuildSelfPump(line, entity.Name, permanent, controller) is { } ability)
+            {
+                permanent.AddAbility(ability);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The self-pump ability of <paramref name="line"/>, or null when the line
+    /// is not that shape. Its effect is the card definitions' "pump_self"
+    /// (a layer 7c <c>DefinedEffect</c> on the resolving ability's source).
+    /// Not marked rebind-safe, so a grant of a text-built card's abilities keeps
+    /// reading every line of its text (<see cref="GrantedActivatedAbilities"/>).
     /// </summary>
     private static ActivatedAbility? TryBuildSelfPump(
-        Match pump, Permanent bearer, Player controller)
+        string line, string? selfName, Permanent bearer, Player controller)
     {
+        var pump = SelfPumpRegex.Match(line);
+        if (!pump.Success || !RefersToItself(pump.Groups["subject"].Value, selfName)) return null;
         if (!CurrentTypes.HasType(bearer, CardType.Creature)) return null;
-        var creatureBearer = bearer;
 
-        var costs = TryBuildCostList(pump.Groups[1].Value, bearer, controller);
+        var costs = TryBuildCostList(pump.Groups["cost"].Value, bearer, controller);
         if (costs == null) return null; // unsound cost token — skip
 
-        var p = int.Parse(pump.Groups[2].Value);
-        var t = int.Parse(pump.Groups[3].Value);
-
-        var pumpEffect = new Effect(
-            $"Granted: this creature gets +{p}/+{t} until end of turn",
-            () =>
+        var effect = Definitions.CardDefRuntime.BuildPumpSelfEffect(
+            new Definitions.PumpSelfEffectDef
             {
-                // CR 613.1f Layer 7c — register against the BEARER's own
-                // effects service. null ActiveEffects (shape-only path) → the
-                // pump silently no-ops, same posture as Fiery Hellhound.
-                creatureBearer.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(creatureBearer, p, t));
-            });
+                Power = int.Parse(pump.Groups["p"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                Toughness = int.Parse(pump.Groups["t"].Value, System.Globalization.CultureInfo.InvariantCulture),
+            },
+            bearer);
 
+        // CR 602.5b — "Activate only once each turn" and "no more than twice".
+        var limit = pump.Groups["limit"];
         return new ActivatedAbility(
             source: bearer,
             controller: controller,
             costs: costs,
-            effects: new IEffect[] { pumpEffect });
+            effects: new[] { effect })
+        {
+            OnceEachTurn = limit.Success,
+            TimesEachTurn = limit.Value.Contains("twice", StringComparison.OrdinalIgnoreCase)
+                ? static _ => 2
+                : null,
+        };
     }
+
+    // CR 201.5 / 201.5c — "this creature", the card's name, or the part before
+    // the comma that a legendary card's text calls itself by.
+    private static bool RefersToItself(string subject, string? selfName) =>
+        subject.Equals("This creature", StringComparison.OrdinalIgnoreCase)
+        || (selfName != null
+            && (subject.Equals(selfName, StringComparison.Ordinal)
+                || selfName.StartsWith(subject + ",", StringComparison.Ordinal)));
 
     /// <summary>
     /// Build a targeted pump: "{cost}: Target creature gets ±X/±Y until end of
@@ -3519,42 +3552,41 @@ public static class OracleActivatedAbilityBinder
             var sacTyped = SacrificeTypedTokenRegex.Match(token);
             if (sacTyped.Success)
             {
-                // CR 701.16 — a typed-sacrifice cost ("Sacrifice a Forest or
-                // Plains"). Validate the subtype word(s) against CardSubtype;
-                // an unrecognised subtype makes the cost unmodellable, so skip
-                // the whole clause as unsound. Re-source-safe: the
-                // SacrificeFilteredCost scans the BEARER's CONTROLLER's
-                // battlefield (CR 109.5 / 400.7 — the cost is paid by the
-                // ability's controller), with no source-card dependence.
-                var first = ParseSubtype(sacTyped.Groups[1].Value);
-                if (first is null) return null;
-
-                CardSubtype? second = null;
-                if (sacTyped.Groups[2].Success && sacTyped.Groups[2].Value.Length > 0)
+                // CR 701.21 — scans the BEARER's CONTROLLER's battlefield
+                // (CR 109.5 — "you" is the ability's controller).
+                var noun = sacTyped.Groups["noun"].Value;
+                if (PermanentNoun.Parse(noun) is not { } wanted) return null;
+                var article = sacTyped.Groups["article"].Value.ToLowerInvariant();
+                costs.Add(new SacrificeFilteredCost(
+                    wanted.Matches,
+                    $"sacrifice {article} {noun}",
+                    excludeSelf: article == "another" ? bearer : null)
                 {
-                    second = ParseSubtype(sacTyped.Groups[2].Value);
-                    if (second is null) return null;
-                }
+                    Source = bearer,
+                });
+                continue;
+            }
 
-                var a = first.Value;
-                var description = second is { } b
-                    ? $"sacrifice a {a} or {b}"
-                    : $"sacrifice a {a}";
-                Func<Permanent, bool> filter = second is { } sub
-                    ? p => CurrentTypes.HasSubtype(p, a) || CurrentTypes.HasSubtype(p, sub)
-                    : p => CurrentTypes.HasSubtype(p, a);
+            if (token.Equals("Discard a card", StringComparison.OrdinalIgnoreCase))
+            {
+                costs.Add(new DiscardACardCost()); // CR 701.9
+                continue;
+            }
 
-                costs.Add(new SacrificeFilteredCost(filter, description));
+            var payLife = PayLifeTokenRegex.Match(token);
+            if (payLife.Success)
+            {
+                costs.Add(new PayLifeCost(int.Parse(payLife.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))); // CR 119.4
                 continue;
             }
 
             // A run of one or more mana pips we can model exactly, written
             // CONCATENATED the way real oracle text spells a multi-symbol cost:
-            // {N} generic and/or W/U/B/R/G/C coloured pips (e.g. "{1}{U}",
-            // "{2}{R}", "{B}"). The whole token must be nothing BUT such pips —
-            // a stray {E}/{S}/{R/P}/{X} makes the run unmodellable and the clause
-            // is skipped below.
-            if (Regex.IsMatch(token, @"^(?:\{(?:\d+|[WUBRGC])\})+$", RegexOptions.IgnoreCase))
+            // generic, coloured and hybrid pips (e.g. "{1}{U}", "{B}", "{R/W}").
+            // The whole token must be nothing BUT such pips — a stray
+            // {E}/{S}/{R/P}/{X} makes the run unmodellable and the clause is
+            // skipped below.
+            if (ManaRunRegex.IsMatch(token))
             {
                 manaSymbols.Append(token);
                 continue;
@@ -3571,7 +3603,10 @@ public static class OracleActivatedAbilityBinder
 
         if (tapped)
         {
-            costs.Add(AdditionalCost.Tap(bearer));
+            // CR 601.2h — first: the bearer may be what another part of the
+            // cost sacrifices ("{T}, Sacrifice a creature"), and a card that
+            // left the battlefield can't be tapped.
+            costs.Insert(0, AdditionalCost.Tap(bearer));
         }
 
         // A pinger / pump must have SOME cost; an empty cost list would mean we
@@ -3581,11 +3616,7 @@ public static class OracleActivatedAbilityBinder
 
     /// <summary>
     /// Map an oracle subtype word ("Forest", "Plains", "Desert", …) to its
-    /// <see cref="CardSubtype"/>, or null when the word is not a known subtype
-    /// (which makes a typed-sacrifice cost unmodellable, so the clause is
-    /// skipped as unsound). Same posture as
-    /// <c>SubtypeEntersTappedBinder.ParseSubtype</c> /
-    /// <c>ConditionalEntersTappedBinder.ParseSubtype</c>.
+    /// <see cref="CardSubtype"/>, or null when the word is not a known subtype.
     /// </summary>
     private static CardSubtype? ParseSubtype(string raw) =>
         Enum.TryParse<CardSubtype>(raw, ignoreCase: true, out var s) ? s : null;

@@ -23,8 +23,10 @@
       "list": []
     },
     "activated": {
-      "count": 0,
-      "list": []
+      "count": 1,
+      "list": [
+        "act:DiscardACardCost=\u003EEffect"
+      ]
     },
     "triggered": {
       "count": 0,

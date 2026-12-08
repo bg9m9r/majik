@@ -3336,7 +3336,7 @@ non-static card lambda	CardData/LandActivatedAbilityBinder.cs	30
 non-static card lambda	CardData/MDFCs/MdfcState.cs	2
 non-static card lambda	CardData/ManlandBinder.cs	27
 non-static card lambda	CardData/NamedSpellDefinitions.cs	1
-non-static card lambda	CardData/OracleActivatedAbilityBinder.cs	58
+non-static card lambda	CardData/OracleActivatedAbilityBinder.cs	56
 non-static card lambda	CardData/OracleLandActivatedAbilityBinder.cs	3
 non-static card lambda	CardData/OracleLoyaltyAbilityBinder.cs	8
 non-static card lambda	CardData/OracleManaBinder.cs	17
