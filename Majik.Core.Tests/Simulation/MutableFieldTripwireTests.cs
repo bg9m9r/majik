@@ -105,6 +105,7 @@ public sealed class MutableFieldTripwireTests
             "BattleState",              // SKIPPED-DEFER: complex attached tracker — Task 6 deferred (comment in copy-ctor)
             "ClassState",               // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
             "IsToken",                  // COPIED (IsToken = src.IsToken)
+            "TokenDefinition",          // SHARED-IMMUT (CR 111.4, 707.2: the record the token was created from; TokenDefinition = src.TokenDefinition)
             "SagaState",                // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
         },
 
