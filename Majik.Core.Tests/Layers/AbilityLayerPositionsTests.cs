@@ -10,12 +10,11 @@ using static Majik.Core.Tests.Layers.LayerBoard;
 
 namespace Majik.Core.Tests.Layers;
 
-/// <summary>Issues the data-only positions wait for.</summary>
+/// <summary>Issues the data-only positions wait for. None is open: a position the engine
+/// does not reproduce yet names its issue here and is marked
+/// <c>ExpectedFailure.Because(LayerEngineIssues.X, …)</c> (<c>LayerEngineContractTests</c>).</summary>
 internal static class LayerEngineIssues
 {
-    /// <summary>Structural step 6.4: dependency by trial application (CR 613.8). Until it lands
-    /// <see cref="LayerEngine"/> orders a sublayer by timestamp only.</summary>
-    public const int Dependency = 4586;
 }
 
 /// <summary>
@@ -45,8 +44,8 @@ public sealed class AbilityLayerPositionsTests
 
     /// <summary>The same with the lord older than Dress Down. The lord's grant depends on
     /// Dress Down's removal (CR 613.8a), so the removal still applies first and the lord's
-    /// effect never starts. Timestamp order alone starts it in layer 6, and CR 613.6 then
-    /// carries it into 7c.</summary>
+    /// effect never starts (#4586). Timestamp order alone would start it in layer 6, and
+    /// CR 613.6 would then carry it into 7c.</summary>
     [Fact]
     public void Rule613_8a_DressDownNewerThanTheLord_TheLordStillMakesNoEffect()
     {
@@ -58,8 +57,7 @@ public sealed class AbilityLayerPositionsTests
         var view = b.Compute();
 
         view[drowner].Keywords.Should().BeEmpty("Dress Down is the later layer 6 effect either way");
-        ExpectedFailure.Because(LayerEngineIssues.Dependency, () =>
-            view[drowner].PowerToughness().Should().Be((2, 1), "the lord's effect never starts (CR 613.8a)"));
+        view[drowner].PowerToughness().Should().Be((2, 1), "the lord's effect never starts (CR 613.8a)");
     }
 
     /// <summary>Tarmogoyf's P/T is a characteristic-defining ability (CR 604.3); losing it in

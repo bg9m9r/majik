@@ -273,6 +273,54 @@ public sealed class LayerEngineContractTests
         b.Compute()[bears].PowerToughness().Should().Be((2, 2));
     }
 
+    /// <summary>The comparison the engine tries parts with (CR 613.8a) reads every characteristic:
+    /// two rows that differ in one are not the same, and two built apart with the same content
+    /// are. A characteristic added to <see cref="ObjectCharacteristics"/> needs its case here.</summary>
+    [Fact]
+    public void SameAs_ComparesEveryCharacteristic_ByContent()
+    {
+        var granted = new LayerPart.Abilities(AbilityChange.AddKeywords("Flying"));
+        var row = GrizzlyBears with { ManaCost = "{1}{G}", Colors = [Majik.Core.ValueObjects.ManaColor.Green], Supertypes = [CardSupertype.Snow] };
+        var differing = new Dictionary<string, ObjectCharacteristics>
+        {
+            [nameof(ObjectCharacteristics.Name)] = row with { Name = "Runeclaw Bear" },
+            [nameof(ObjectCharacteristics.ManaCost)] = row with { ManaCost = "{2}" },
+            [nameof(ObjectCharacteristics.Colors)] = row with { Colors = [] },
+            [nameof(ObjectCharacteristics.Types)] = row with { Types = [CardType.Creature, CardType.Artifact] },
+            [nameof(ObjectCharacteristics.Subtypes)] = row with { Subtypes = [CardSubtype.Elf] },
+            [nameof(ObjectCharacteristics.Supertypes)] = row with { Supertypes = [] },
+            [nameof(ObjectCharacteristics.Abilities)] = row.WithAbilities(Keyword("Reach")),
+            [nameof(ObjectCharacteristics.Power)] = row with { Power = 3 },
+            [nameof(ObjectCharacteristics.Toughness)] = row with { Toughness = null },
+            [nameof(ObjectCharacteristics.Controller)] = row with { Controller = new PlayerRef(Guid.NewGuid()) },
+        };
+
+        typeof(ObjectCharacteristics).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.SetMethod is not null).Select(p => p.Name)
+            .Should().BeEquivalentTo(differing.Keys, "every characteristic has a case");
+        foreach (var (name, other) in differing)
+        {
+            row.SameAs(other).Should().BeFalse($"{name} differs");
+            other.SameAs(row).Should().BeFalse($"{name} differs");
+        }
+
+        var rebuilt = row with
+        {
+            Colors = [Majik.Core.ValueObjects.ManaColor.Green], Types = [CardType.Creature], Subtypes = [CardSubtype.Bear],
+            Supertypes = [CardSupertype.Snow],
+        };
+        rebuilt.Equals(row).Should().BeFalse("the record compares its collections by reference");
+        row.SameAs(rebuilt).Should().BeTrue();
+
+        // An ability is the same when it is the same definition, gained at the same time the same way.
+        var b = new LayerBoard();
+        var context = new PartContext(default, b.State.Find(b.Add(b.Alice, row))!, new Timestamp(7));
+        var once = granted.Apply(row, context);
+        once.SameAs(granted.Apply(row, context)).Should().BeTrue();
+        once.SameAs(granted.Apply(row, context with { EffectTimestamp = new Timestamp(8) })).Should().BeFalse("gained later");
+        once.SameAs(row.WithAbilities(Keyword("Flying"))).Should().BeFalse("printed, not granted");
+    }
+
     /// <summary>A position the engine does not reproduce yet is marked with the open issue that
     /// will (<see cref="LayerEngineIssues"/>), and the marks only fall (#4869: against main's count,
     /// no number is checked in).</summary>

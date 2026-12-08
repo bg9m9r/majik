@@ -71,6 +71,39 @@ public sealed record ObjectCharacteristics
         return false;
     }
 
+    /// <summary>
+    /// Whether these are the same characteristics as <paramref name="other"/>,
+    /// member by member: sets by their elements, abilities by what they are,
+    /// when they were gained and how. (The record's own equality compares the
+    /// collections by reference, so two results of the same change differ.)
+    /// <see cref="LayerEngine"/> asks it when it tries a part (CR 613.8a).
+    /// </summary>
+    internal bool SameAs(ObjectCharacteristics other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        return Power == other.Power && Toughness == other.Toughness && Controller == other.Controller
+            && string.Equals(Name, other.Name, StringComparison.Ordinal)
+            && string.Equals(ManaCost, other.ManaCost, StringComparison.Ordinal)
+            && SameSet(Types, other.Types) && SameSet(Subtypes, other.Subtypes)
+            && SameSet(Supertypes, other.Supertypes) && SameSet(Colors, other.Colors)
+            && SameAbilities(Abilities, other.Abilities);
+
+        static bool SameSet<T>(ImmutableHashSet<T> a, ImmutableHashSet<T> b) =>
+            ReferenceEquals(a, b) || (a.Count == b.Count && a.SetEquals(b));
+
+        static bool SameAbilities(ImmutableArray<AbilityInstance> a, ImmutableArray<AbilityInstance> b)
+        {
+            if (a == b) return true;
+            if (a.Length != b.Length) return false;
+            for (var i = 0; i < a.Length; i++)
+            {
+                if (ReferenceEquals(a[i], b[i])) continue;
+                if (a[i].IsGranted != b[i].IsGranted || a[i].Since != b[i].Since || !a[i].Def.Equals(b[i].Def)) return false;
+            }
+            return true;
+        }
+    }
+
     /// <summary>These characteristics with <paramref name="abilities"/> added as
     /// the object's own (printed) abilities.</summary>
     public ObjectCharacteristics WithAbilities(params AbilityDef[] abilities) =>

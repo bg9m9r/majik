@@ -183,7 +183,7 @@ public sealed class TwoLayerTypeAndCopyPositionsTests
 
     /// <summary>Urborg older than Blood Moon. Urborg's effect depends on Blood Moon's (applying
     /// Blood Moon removes Urborg's ability, CR 613.8a), so Blood Moon still applies first: no
-    /// land is a Swamp. Timestamp order alone makes the basic lands Swamps.</summary>
+    /// land is a Swamp. Timestamp order alone would make the basic lands Swamps.</summary>
     [Fact]
     public void Rule613_8a_BloodMoonCastAfterUrborg_UrborgIsAMountain_AndNoLandIsASwamp()
     {
@@ -195,8 +195,7 @@ public sealed class TwoLayerTypeAndCopyPositionsTests
         var view = b.Compute();
 
         view[urborg].Subtypes.Should().BeEquivalentTo([CardSubtype.Mountain]);
-        ExpectedFailure.Because(LayerEngineIssues.Dependency, () =>
-            view[forest].Subtypes.Should().BeEquivalentTo([CardSubtype.Forest], "Urborg's effect never starts (CR 613.8a)"));
+        view[forest].Subtypes.Should().BeEquivalentTo([CardSubtype.Forest], "Urborg's effect never starts (CR 613.8a)");
     }
 
     /// <summary>Blood Moon replaces Dryad Arbor's land type only: it stays a green 1/1 Dryad
