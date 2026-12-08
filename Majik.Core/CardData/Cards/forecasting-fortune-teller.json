@@ -1,0 +1,22 @@
+{
+  "name": "Forecasting Fortune Teller",
+  "manaCost": "{1}{U}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Advisor", "Ally"],
+  "power": 1,
+  "toughness": 3,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Clue"
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,7 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
 using Majik.Core.Decisions;
+using Majik.Core.Keywords;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
@@ -19,6 +22,10 @@ internal sealed record AttackProposal(AttackRequest Request)
     /// <summary>CR 508.1c-d — the choice passed the check.</summary>
     public bool Checked { get; init; }
 
+    /// <summary>CR 508.1g — the optional costs to attack the player chose to
+    /// pay (exert, CR 701.43d), paid when the declaration stands.</summary>
+    public IReadOnlyList<(Permanent Creature, ExertAsItAttacksAbility Cost)> OptionalCosts { get; init; } = [];
+
     /// <summary>CR 508.1h — the total cost, locked in; null: none.</summary>
     public ManaCost? Cost { get; init; }
 
@@ -35,6 +42,7 @@ internal static class AttackDeclaring
         new Choose(),     // 508.1a-b
         new Check(),      // 508.1c-d
         new Tap(),        // 508.1f
+        new ChooseCosts(),// 508.1g
         new LockCost(),   // 508.1h
         new Pay(),        // 508.1i-j
     ];
@@ -62,6 +70,16 @@ internal static class AttackDeclaring
         var attacking = declared.Attackers
             .Where(a => a.Attacker.Zone == ZoneType.Battlefield && ReferenceEquals(a.Attacker.Controller, context.Player))
             .ToList();
+        // CR 508.1j — the optional costs are paid; their linked "When you do"
+        // abilities trigger with the abilities that trigger on the declaration
+        // (CR 508.1m, 607.2h).
+        var whenYouDo = new List<ITriggeredAbility>();
+        foreach (var (creature, cost) in proposal.OptionalCosts)
+        {
+            if (!ExertAction.Exert(creature, context.Player, context.Events)) continue;
+            if (cost.Paid(creature, context.Player) is { } linked) whenYouDo.Add(linked);
+        }
+
         combat.DeclareAttackers(attacking);
         context.ReleaseHeld();
         foreach (var attack in attacking)
@@ -74,6 +92,13 @@ internal static class AttackDeclaring
         // CR 508.1m, 508.3 — the declaration as a whole, once: "whenever you
         // attack" and "whenever you attack with ..." trigger on it.
         if (attacking.Count > 0) context.Events.Publish(new AttackersDeclaredEvent(combat));
+
+        // CR 508.1m, 603.3 — the linked abilities wait with the "attacks"
+        // triggers for the step's priority.
+        if (whenYouDo.Count > 0 && TriggerManagerRegistry.Get() is { } pending)
+        {
+            foreach (var linked in whenYouDo) pending.EnqueuePending(linked);
+        }
     }
 
     private sealed class Choose : IDeclarationStage<AttackProposal>
@@ -118,6 +143,32 @@ internal static class AttackDeclaring
                 if (!CombatAbilities.HasVigilance(attack.Attacker)) context.HoldTapped(attack.Attacker);
             }
             return Task.FromResult(proposal);
+        }
+    }
+
+    private sealed class ChooseCosts : IDeclarationStage<AttackProposal>
+    {
+        public string Rule => "508.1g";
+
+        public async Task<AttackProposal> RunAsync(AttackProposal proposal, DeclarationContext context, CancellationToken ct)
+        {
+            // "You may exert this creature as it attacks" (CR 701.43d).
+            var chosen = new List<(Permanent, ExertAsItAttacksAbility)>();
+            foreach (var attack in proposal.Declared!.Attackers)
+            {
+                var costs = attack.Attacker.EffectiveAbilities
+                    .OfType<ExertAsItAttacksAbility>()
+                    .Where(a => a.MayBePaid(attack.Attacker))
+                    .ToList();
+                foreach (var cost in costs)
+                {
+                    var pays = await context.Agent.ChooseOptionalAsync(
+                        $"Exert {attack.Attacker.Name} as it attacks? {cost.Description}",
+                        cost.Intent, attack.Attacker.Name, ct).ConfigureAwait(false);
+                    if (pays) chosen.Add((attack.Attacker, cost));
+                }
+            }
+            return proposal with { OptionalCosts = chosen };
         }
     }
 

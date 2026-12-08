@@ -1,0 +1,5 @@
+card	line	proved by	text
+Jace's Scrutiny	hash	6d01cef878870f16	
+Jace's Scrutiny	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Instant
+Jace's Scrutiny	1	family:target-creature-gets(-4/-0)	Target creature gets -4/-0 until end of turn.
+Jace's Scrutiny	2	family:investigate(you;1)	Investigate.

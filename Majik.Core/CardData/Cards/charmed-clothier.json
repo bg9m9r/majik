@@ -1,0 +1,24 @@
+{
+  "name": "Charmed Clothier",
+  "manaCost": "{4}{W}",
+  "types": ["Creature"],
+  "subtypes": ["Faerie", "Advisor"],
+  "power": 3,
+  "toughness": 3,
+  "keywords": ["Flying"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Royal Role",
+          "attachedTo": "another target creature you control"
+        }
+      ]
+    }
+  ]
+}

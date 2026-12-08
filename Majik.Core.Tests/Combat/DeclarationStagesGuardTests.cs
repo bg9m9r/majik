@@ -24,7 +24,7 @@ public sealed class DeclarationStagesGuardTests
     [Fact]
     public void TheStages_AreTheStepsOfTheRules_InOrder()
     {
-        AttackDeclaring.Stages.Select(s => s.Rule).Should().Equal("508.1a", "508.1c", "508.1f", "508.1h", "508.1j");
+        AttackDeclaring.Stages.Select(s => s.Rule).Should().Equal("508.1a", "508.1c", "508.1f", "508.1g", "508.1h", "508.1j");
         BlockDeclaring.Stages.Select(s => s.Rule).Should().Equal("509.1a", "509.1b", "509.1d", "509.1f");
     }
 

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Meticulous Artisan	hash	bf2ee8165975556f	
+Meticulous Artisan	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Djinn Artificer 3/3
+Meticulous Artisan	1	KeywordLinesBesidePredefinedTokensInAGameTests.Prowess_ANoncreatureSpellGivesItPlusOnePlusOneUntilEndOfTurn	Prowess
+Meticulous Artisan	2	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.

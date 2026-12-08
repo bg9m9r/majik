@@ -20,7 +20,8 @@ public static class BotCommanderDeckCatalog
     /// The decks a player can be offered: legal in Commander with every card
     /// one a game plays (#4884). A Commander deck is exactly 100 cards (CR
     /// 903.5a), so one refused card leaves the whole deck out until it is
-    /// proved. Computed once, against the embedded card pool.
+    /// proved. Computed once, against the embedded card pool, for a table of
+    /// two; for a larger one ask <see cref="BotCommanderDeck.Problems(ICardRepository, int)"/>.
     /// </summary>
     public static IReadOnlyList<BotCommanderDeck> Available => Offered.Value;
 

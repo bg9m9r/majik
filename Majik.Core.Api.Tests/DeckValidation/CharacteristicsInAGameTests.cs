@@ -51,6 +51,7 @@ public sealed class CharacteristicsInAGameTests
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Crush Dissent"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Daze"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Dispel"] = "#4374 the proof has no spell that costs {0} for a spell that answers only instants",
         ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
@@ -58,6 +59,7 @@ public sealed class CharacteristicsInAGameTests
         ["Fury"] = "#4910 alone on the battlefield, its enters ability can only target itself",
         ["Mantis Rider"] = "#4973 the snapshot shows its mana cost out of the printed order",
         ["Red Elemental Blast"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Saruman's Trickery"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Snuff Out"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
         ["Urza's Power Plant"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
@@ -180,7 +182,11 @@ public sealed class CharacteristicsInAGameTests
             var counters = card is Permanent perm
                 ? perm.Counters.Count(CounterType.PlusOnePlusOne) - perm.Counters.Count(CounterType.MinusOneMinusOne)
                 : 0;
-            Matches(Snapshot(t, card), printed, stackX: null, where: "on the battlefield", counters: counters);
+            // CR 111.10j, 613.4b: a card whose own enters ability put a Cursed Role on it
+            // (Cursed Courtier) has base power and toughness 1/1 from then on.
+            var cursed = card is Permanent host && host.Attachments.Any(a => a.IsToken && a.Name == Majik.Core.Tokens.PredefinedToken.CursedRole.TokenName);
+            Matches(Snapshot(t, card), printed, stackX: null, where: "on the battlefield", counters: counters,
+                setBase: cursed ? (1, 1) : null);
         }
         else
         {
@@ -481,7 +487,8 @@ public sealed class CharacteristicsInAGameTests
 
     // ── printed vs observed ─────────────────────────────────────────────
 
-    private static void Matches(CardSnapshotDto snap, Printed printed, int? stackX, string where, int counters = 0)
+    private static void Matches(CardSnapshotDto snap, Printed printed, int? stackX, string where, int counters = 0,
+        (int Power, int Toughness)? setBase = null)
     {
         var because = $"{printed.Name} {where} shows its printed characteristics (CR 109.3)";
         snap.Name.Should().Be(printed.Name, because);
@@ -502,8 +509,8 @@ public sealed class CharacteristicsInAGameTests
         }
         else if (where != "on the stack" || !printed.Types.Contains("Creature"))
         {
-            snap.Power.Should().Be(printed.Power + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
-            snap.Toughness.Should().Be(printed.Toughness + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
+            snap.Power.Should().Be((setBase?.Power ?? printed.Power) + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
+            snap.Toughness.Should().Be((setBase?.Toughness ?? printed.Toughness) + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
         }
         snap.Loyalty.Should().Be(printed.Loyalty, because);
     }

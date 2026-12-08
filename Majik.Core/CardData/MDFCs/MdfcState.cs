@@ -143,11 +143,18 @@ public sealed class MdfcState
         new(FrontFaceName, BackFaceName, CastableBackFace, BackFaceCharacteristics)
         {
             IsBackFace = IsBackFace,
+            TransformCount = TransformCount,
         };
+
+    /// <summary>How many times this permanent has transformed (CR 701.27f:
+    /// an ability of the permanent that transforms it does nothing if it has
+    /// transformed since the ability went on the stack).</summary>
+    public int TransformCount { get; private set; }
 
     public void Transform()
     {
         IsBackFace = !IsBackFace;
+        TransformCount++;
         OnFaceChanged?.Invoke();
         OnTransformed?.Invoke();
     }

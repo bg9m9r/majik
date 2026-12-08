@@ -108,6 +108,14 @@ public sealed record ResolutionContext(
         ?? (Majik.Core.Decisions.IDecisions)new Majik.Core.Decisions.AgentDecisions(AgentFor);
 
     /// <summary>
+    /// CR 701.27f — how many times the source of the resolving ACTIVATED
+    /// ability had transformed when the ability went on the stack
+    /// (<see cref="ActivatedAbility.SourceTransformsWhenActivated"/>). Null on
+    /// every other path and for a source with one face.
+    /// </summary>
+    public int? SourceTransformsWhenActivated { get; init; }
+
+    /// <summary>
     /// CR 113.7a / 608.2h — the object of the source card the resolving spell or
     /// ability is about (<see cref="TriggeredAbility.SourceObject"/>,
     /// <see cref="ActivatedAbility.SourceObject"/>,

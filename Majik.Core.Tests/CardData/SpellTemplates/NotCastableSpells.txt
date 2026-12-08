@@ -882,7 +882,6 @@ Refraction Trap
 Refuse // Cooperate
 Regenerate
 Reknit
-Relentless Advance
 Relentless Assault
 Relic's Roar
 Relive the Past

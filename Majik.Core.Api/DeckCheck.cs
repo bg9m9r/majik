@@ -12,13 +12,29 @@ namespace Majik.Core.Api;
 /// </summary>
 public static class DeckCheck
 {
-    /// <summary>Everything that refuses the deck in <paramref name="format"/>;
-    /// empty when it may be played.</summary>
+    /// <summary>Everything that refuses the deck in <paramref name="format"/>
+    /// in a game of two players; empty when it may be played.</summary>
     public static IReadOnlyList<DeckProblem> Problems(
         IReadOnlyList<DeckListEntry> mainboard,
         IReadOnlyList<DeckListEntry> sideboard,
         GameFormat format,
-        ICardRepository cards)
+        ICardRepository cards) =>
+        Problems(mainboard, sideboard, format, cards, seats: 2);
+
+    /// <summary>
+    /// Everything that refuses the deck in <paramref name="format"/> in a game
+    /// of <paramref name="seats"/> seats; empty when it may be played. At
+    /// three or more seats a card with a line that names opponents and has no
+    /// three-seat proof is refused as well (#4817, owner decision #4885): a
+    /// <see cref="DeckProblemKind.NotPlayable"/> problem whose message says
+    /// so. A deck is checked for the game it will be played in.
+    /// </summary>
+    public static IReadOnlyList<DeckProblem> Problems(
+        IReadOnlyList<DeckListEntry> mainboard,
+        IReadOnlyList<DeckListEntry> sideboard,
+        GameFormat format,
+        ICardRepository cards,
+        int seats)
     {
         var problems = DeckValidator.Check(mainboard, sideboard, format, cards).ToList();
 
@@ -37,7 +53,7 @@ public static class DeckCheck
 
         // #4156 — a card a game would refuse as built (an Aura, a vanilla
         // shell, a spell with no definition) though its name is implemented.
-        foreach (var (name, reason) in CardPlayability.NotPlayableIn(implemented, cards))
+        foreach (var (name, reason) in CardPlayability.NotPlayableIn(implemented, cards, seats))
         {
             problems.Add(new DeckProblem(DeckProblemKind.NotPlayable, name, $"not playable: {reason}"));
         }

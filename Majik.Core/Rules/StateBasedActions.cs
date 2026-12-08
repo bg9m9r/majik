@@ -58,6 +58,7 @@ public class StateBasedActions
         yield return new CounterCancellationCheck();
         yield return new TokensCeaseToExistCheck();
         yield return new AttachmentLegalityCheck();
+        yield return new RoleCheck();
         yield return new BattleDestroyedCheck();
         yield return new SagaSacrificedCheck();
         yield return new SpellWithNoCardCheck();

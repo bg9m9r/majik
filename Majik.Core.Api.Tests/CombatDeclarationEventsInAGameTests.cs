@@ -172,8 +172,8 @@ public sealed class CombatDeclarationEventsInAGameTests
     // #3953 — CR 702.139a, 603.12, 702.139c — Glorybringer: "You may exert
     // this creature as it attacks. When you do, it deals 4 damage to target
     // non-Dragon creature an opponent controls." Its controller is asked as
-    // it attacks and the reflexive ability kills the 2/2. That the exerted
-    // creature does not untap in its controller's next untap step is #4836.
+    // it attacks and the reflexive ability kills the 2/2. The exerted creature
+    // does not untap in its controller's next untap step.
     [Fact]
     public async Task ExertAsItAttacks_AsksInAGame_AndDealsItsDamage_Glorybringer()
     {
@@ -201,10 +201,8 @@ public sealed class CombatDeclarationEventsInAGameTests
         });
         await game.RunTurnAsync(alice, turn: 4);
 
-        // The factory lifts "doesn't untap" as that untap step begins, before
-        // the untap (#4836, a class of eight factories): the printed outcome.
-        ExpectedFailure.Because(4836, () => tappedInUpkeep.Should().BeTrue(
-            "an exerted creature does not untap during its controller's next untap step"));
+        tappedInUpkeep.Should().BeTrue(
+            "an exerted creature does not untap during its controller's next untap step");
     }
 
     // The same creature when its controller declines: no damage, and it

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Hot Dog Cart	hash	701f227563b3757f	
+Hot Dog Cart	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Hot Dog Cart	1	family:food(you;1;this enters)	When this artifact enters, create a Food token.
+Hot Dog Cart	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

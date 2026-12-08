@@ -1,0 +1,34 @@
+{
+  "name": "Noggle Robber",
+  "manaCost": "{1}{R/G}{R/G}",
+  "types": ["Creature"],
+  "subtypes": ["Noggle", "Rogue"],
+  "power": 3,
+  "toughness": 3,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    },
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

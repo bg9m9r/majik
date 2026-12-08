@@ -1,0 +1,4 @@
+card	line	proved by	text
+Converter Beast	hash	badc635a18641d5b	
+Converter Beast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Phyrexian Beast 0/1
+Converter Beast	1	family:incubator(you;incubate 5;this enters)	When this creature enters, incubate 5.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Grim Initiate	hash	4a75103b8af1e9b5	
+Grim Initiate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Zombie Warrior 1/1
+Grim Initiate	1	LinesBesideArmyTokenAndExertInAGameTests.GrimInitiate_FirstStrike_KillsItsBlockerBeforeItDealsDamage	First strike
+Grim Initiate	2	family:amass(you;1 Zombies;this dies)	When this creature dies, amass Zombies 1.

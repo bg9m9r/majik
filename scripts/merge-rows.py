@@ -41,7 +41,7 @@ TABLES = [
     ("Majik.Core.Tests/CardData/uncalled-overload-factories.txt", 0, False),
     ("Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt", 0, False),
     ("Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv", 1, False),
-    ("Majik.Core.Tests/Multiplayer/three-seat-proofs.tsv", 3, False),
+    ("Majik.Core/CardData/three-seat-proofs.tsv", 3, False),
     ("Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv", 3, False),
     ("Majik.Core.Api.Tests/DeckCoverage/card-lines.tsv", 2, False),
     ("Majik.Core.Api.Tests/DeckValidation/*-validation.tsv", 2, False),

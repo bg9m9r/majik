@@ -1,0 +1,4 @@
+card	line	proved by	text
+Plundering Pirate	hash	3163a7c615fc71f1	
+Plundering Pirate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Orc Pirate 3/2
+Plundering Pirate	1	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.
