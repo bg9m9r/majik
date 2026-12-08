@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kraul Swarm	hash	095e3af458c9f725	
+Kraul Swarm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Insect Warrior 4/1
+Kraul Swarm	1	family:combat-keyword(flying)	Flying
+Kraul Swarm	2	family:zone-ability(graveyard;{2}{B};Discard a creature card)	{2}{B}, Discard a creature card: Return this card from your graveyard to your hand.

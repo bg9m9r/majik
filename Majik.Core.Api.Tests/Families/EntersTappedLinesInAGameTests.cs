@@ -47,7 +47,7 @@ public sealed class EntersTappedLinesInAGameTests
     /// <summary>Whether the line is wholly "This [permanent] enters tapped."</summary>
     public static bool Reads(string? text) => !string.IsNullOrEmpty(text) && Shape.IsMatch(text);
 
-    private static readonly Lazy<IReadOnlyList<(string Card, int Line)>> Found = new(() => CardRecords.CardsWithADefinition()
+    private static readonly Lazy<IReadOnlyList<(string Card, int Line)>> Found = new(() => FamilyCards.Rows()
         // A card another rule refuses cannot be played: no game proves it.
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0 && Reads(l.Text)).Select(l => (row.Name, l.Line)))

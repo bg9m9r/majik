@@ -1,0 +1,4 @@
+card	line	proved by	text
+Suspicious Shambler	hash	97fecf72ee4d51fc	
+Suspicious Shambler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Zombie 4/2
+Suspicious Shambler	1	family:zone-ability(graveyard;{4}{B}{B};Exile this card from your graveyard)	{4}{B}{B}, Exile this card from your graveyard: Create two 2/2 black Zombie creature tokens. Activate only as a sorcery.

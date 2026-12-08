@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mother Bear	hash	a8a73bc30d9c6c1b	
+Mother Bear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Bear 2/2
+Mother Bear	1	family:zone-ability(graveyard;{3}{G}{G};Exile this card from your graveyard)	{3}{G}{G}, Exile this card from your graveyard: Create two 2/2 green Bear creature tokens. Activate only as a sorcery.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Resurrected Cultist	hash	85ac6b1a9f99958d	
+Resurrected Cultist	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Human Cleric 4/1
+Resurrected Cultist	1	family:zone-ability(graveyard;{2}{B}{B})	Delirium — {2}{B}{B}: Return this card from your graveyard to the battlefield with a finality counter on it. Activate only if there are four or more card types among cards in your graveyard and only as a sorcery.

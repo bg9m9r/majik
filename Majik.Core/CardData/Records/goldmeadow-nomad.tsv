@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goldmeadow Nomad	hash	2fc045518418c2e0	
+Goldmeadow Nomad	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Kithkin Scout 1/2
+Goldmeadow Nomad	1	family:zone-ability(graveyard;{W};Exile this card from your graveyard)	{W}, Exile this card from your graveyard: Create a 1/1 green and white Kithkin creature token. Activate only as a sorcery.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Maestros Initiate	hash	c308083e9794b12c	
+Maestros Initiate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Human Citizen 3/1
+Maestros Initiate	1	family:zone-ability(graveyard;{4}{U/R};Exile this card from your graveyard)	{4}{U/R}, Exile this card from your graveyard: Draw two cards, then discard a card.
