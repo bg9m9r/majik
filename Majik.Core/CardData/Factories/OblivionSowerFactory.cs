@@ -31,7 +31,8 @@ namespace Majik.Core.CardData.Factories;
 /// service.</item>
 /// <item><b>Lands</b>: the controller chooses any number of the land cards
 /// that player owns in exile, none included (CR 608.2d). The printed text
-/// reads the whole exile zone, not only the four cards just exiled. Each
+/// reads the whole exile zone, not only the four cards just exiled; a card
+/// exiled face down is not a land card (CR 406.3). Each
 /// chosen card enters under the controller's control; its owner does not
 /// change (CR 108.3, 110.2).</item>
 /// </list>
@@ -64,7 +65,7 @@ public static class OblivionSowerFactory
         card.AddAbility(new TriggeredAbility(
             source: card,
             controller: owner,
-            // CR 603.6a — "when you cast this spell": this card's own cast.
+            // CR 603.2 — "when you cast this spell": this card's own cast.
             condition: new EventTriggerCondition<SpellCastEvent>(
                 static (e, ability) => ReferenceEquals(e.Spell.Card, ability.Source)),
             effects: new IEffect[]
@@ -104,6 +105,8 @@ public static class OblivionSowerFactory
         // "any number of land cards that player owns from exile": every land
         // card of theirs in exile, whatever exiled it.
         var lands = opponent.Zones.Exile.GetCards()
+            // CR 406.3 — a card exiled face down has no characteristics: not a land card.
+            .Where(c => c is not Card { IsExiledFaceDown: true })
             .Where(c => ReferenceEquals(c.Owner, opponent) && CurrentTypes.HasType(c, CardType.Land))
             .ToList();
         if (lands.Count == 0 || rc.AgentFor(controller) is not { } agent || rc.Game is null) return;

@@ -11,7 +11,7 @@ Anointed Peacekeeper	3	an opponent	-	Spells your opponents cast with the chosen 
 Archers' Parapet	2	each opponent	ThreeSeatEachOpponentTests.AnActivatedAbility_HitsEachOpponent	{1}{B}, {T}: Each opponent loses 1 life.
 Archive Trap	1	an opponent	-	If an opponent searched their library this turn, you may pay {0} rather than pay this spell's mana cost.
 Archive Trap	2	target opponent	-	Target opponent mills thirteen cards.
-Archon of Cruelty	2	target opponent	ThreeSeatTargetOpponentTests.ArchonOfCruelty_TheTargetedOpponentSacrificesDiscardsAndLosesThree	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
+Archon of Cruelty	2	target opponent	ThreeSeatTargetOpponentTests.ArchonOfCruelty_TheTargetedOpponentSacrificesDiscardsAndLosesThree, ThreeSeatTargetOpponentTests.ArchonOfCruelty_WhenItAttacksOneOpponent_TheOtherMayBeTheTarget	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
 Archon of Emeria	2	each player	-	Each player can't cast more than one spell each turn.
 Archon of Emeria	3	an opponent	-	Nonbasic lands your opponents control enter tapped.
 Artist's Talent	5	an opponent	-	If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.
@@ -142,7 +142,7 @@ Harbinger of the Tides	2	an opponent	-	When this creature enters, you may return
 Harsh Scrutiny	1	target opponent	-	Target opponent reveals their hand. You choose a creature card from it. That player discards that card. Scry 1.
 Hazoret the Fervent	3	each opponent	ThreeSeatEachOpponentTests.Hazoret_DiscardACard_DealsTwoToEachOpponent	{2}{R}, Discard a card: Hazoret deals 2 damage to each opponent.
 Heartfire Hero	2	each opponent	ThreeSeatEachOpponentTests.HeartfireHero_WhenItDies_DealsItsPowerToEachOpponent	When this creature dies, it deals damage equal to its power to each opponent.
-Hired Claw	1	target opponent	-	Whenever you attack with one or more Lizards, this creature deals 1 damage to target opponent.
+Hired Claw	1	target opponent	ThreeSeatTargetOpponentTests.HiredClaw_WhenYouAttackWithALizard_DamagesTheTargetedOpponent	Whenever you attack with one or more Lizards, this creature deals 1 damage to target opponent.
 Hired Claw	2	an opponent	-	{1}{R}: Put a +1/+1 counter on this creature. Activate only if an opponent lost life this turn and only once each turn.
 Hive of the Eye Tyrant	3	defending player	-	{3}{B}: Until end of turn, this land becomes a 3/3 black Beholder creature with menace and "Whenever this creature attacks, exile target card from defending player's graveyard." It's still a land.
 Hollow Marauder	3	target opponent	ThreeSeatTargetOpponentTests.HollowMarauder_BothOpponentsMayBeTargets_AndADrawIsCountedForEach, ThreeSeatTargetOpponentTests.HollowMarauder_OneTargetedOpponentDiscards_AndTheOtherDoesNot	When this creature enters, any number of target opponents each discard a card. For each of those opponents who didn't discard a card with mana value 4 or greater, draw a card.

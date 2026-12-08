@@ -41,7 +41,6 @@ public static class UnprovedThreeSeatLines
         ["Dai Li Indoctrination|2"] = 4043,
         ["Emrakul, the Promised End|2"] = 4569,
         ["Harsh Scrutiny|1"] = 4043,
-        ["Hired Claw|1"] = 3953,
         ["Jeskai Charm|3"] = 4233,
         ["Lonis, Cryptozoologist|2"] = 4958,
         ["Pelakka Predation // Pelakka Caverns|1"] = 3641,

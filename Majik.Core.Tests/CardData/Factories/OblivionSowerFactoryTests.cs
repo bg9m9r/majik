@@ -111,6 +111,22 @@ public class OblivionSowerFactoryTests
     }
 
     [Fact]
+    public async Task Cast_ALandExiledFaceDown_IsNotOffered()
+    {
+        // CR 406.3 — face down in exile it has no characteristics.
+        var hidden = _game.Place(Bob, "Swamp", ZoneType.Hand);
+        using (_game.Game.EnterScope())
+            _game.Services.Zones.ExileFaceDown(hidden, ZoneType.Hand, []);
+        var island = _game.Place(Bob, "Island", ZoneType.Library);
+        _game.Script(Alice).QueueChoice(lands => lands);
+
+        await CastAsync();
+
+        island.Zone.Should().Be(ZoneType.Battlefield, "the face-up land was offered and taken");
+        hidden.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    [Fact]
     public async Task Cast_AShortLibrary_ExilesWhatIsThere()
     {
         var island = _game.Place(Bob, "Island", ZoneType.Library);
