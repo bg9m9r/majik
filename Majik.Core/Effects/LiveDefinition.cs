@@ -1,5 +1,8 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
+using Majik.Core.Game;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
@@ -29,9 +32,17 @@ internal static class LiveDefinition
     public static bool Matches(ObjectFilter filter, in LiveScope scope, Card obj) => filter switch
     {
         ObjectFilter.AnyObject => true,
-        ObjectFilter.HasCardType f => LiveRead.HasType(obj, f.Type),
-        ObjectFilter.HasCardSubtype f => CurrentTypes.HasSubtype(obj, f.Subtype),
-        ObjectFilter.HasCardSupertype f => LiveRead.HasSupertype(obj, f.Supertype),
+        ObjectFilter.HasCardType f => scope.BeforeTypeLayer
+            ? ContinuousEffectsService.SeedHasType(obj, f.Type)
+            : LiveRead.HasType(obj, f.Type),
+        ObjectFilter.HasCardSubtype f => scope.BeforeTypeLayer
+            ? ContinuousEffectsService.SeedHasSubtype(obj, f.Subtype)
+            : CurrentTypes.HasSubtype(obj, f.Subtype),
+        ObjectFilter.HasCardSupertype f => scope.BeforeTypeLayer
+            ? obj.Supertypes.Contains(f.Supertype)
+            : LiveRead.HasSupertype(obj, f.Supertype),
+        ObjectFilter.SourceIsAttached => scope.Source?.AttachedTo is not null,
+        ObjectFilter.DevotionBelow f => DevotionOf(scope.You, f.Colors) < f.Threshold,
         ObjectFilter.HasColor f => LiveRead.Colors(obj).Contains(f.Color),
         ObjectFilter.WithKeyword f => obj is Permanent permanent && permanent.HasEffectiveKeyword(f.Keyword),
         ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
@@ -74,6 +85,49 @@ internal static class LiveDefinition
             if (added is AbilityDef.Keyword keyword) chars.Keywords.Add(keyword.Name);
     }
 
+    /// <summary>A change to the type line (CR 613.1d), on the legacy working set.
+    /// The abilities a land loses to a new land type (CR 305.7) are not in the set:
+    /// the service answers them (<see cref="ContinuousEffectsService.LosesRulesTextAbilities"/>).</summary>
+    public static void Apply(TypeChange change, PermanentCharacteristics chars)
+    {
+        switch (change)
+        {
+            case TypeChange.AddTypes add:
+                chars.Types.UnionWith(add.Types);
+                chars.Subtypes.UnionWith(add.Subtypes);
+                chars.Supertypes.UnionWith(add.Supertypes);
+                break;
+            case TypeChange.RemoveTypes remove:
+                chars.Types.ExceptWith(remove.Types);
+                chars.Subtypes.ExceptWith(remove.Subtypes);
+                chars.Supertypes.ExceptWith(remove.Supertypes);
+                break;
+            case TypeChange.SetLandSubtypes land:
+                chars.Subtypes.RemoveWhere(LandSubtypes.All.Contains);
+                chars.Subtypes.UnionWith(land.LandTypes);
+                break;
+            default:
+                throw Refused(change);
+        }
+    }
+
+    /// <summary>A change of colours (CR 613.1e, 105.3), on the legacy working set.</summary>
+    public static void Apply(ColorChange change, PermanentCharacteristics chars)
+    {
+        switch (change)
+        {
+            case ColorChange.SetColors set:
+                chars.Colors.Clear();
+                chars.Colors.UnionWith(set.Colors);
+                break;
+            case ColorChange.AddColors add:
+                chars.Colors.UnionWith(add.Colors);
+                break;
+            default:
+                throw Refused(change);
+        }
+    }
+
     /// <summary>The number of objects of the live game <paramref name="selector"/> picks.</summary>
     private static int Count(ZoneSelector selector, in LiveScope scope)
     {
@@ -85,6 +139,13 @@ internal static class LiveDefinition
                 if (cards[i] is Card card && Matches(selector.Filter, scope, card)) count++;
         }
         return count;
+    }
+
+    private static int DevotionOf(Player? you, ImmutableArray<ManaColor> colors)
+    {
+        var devotion = 0;
+        foreach (var color in colors) devotion += Devotion.To(you, color);
+        return devotion;
     }
 
     private static bool SharesCreatureType(Permanent? host, Card obj)

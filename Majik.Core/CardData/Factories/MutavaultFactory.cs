@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Combat math through Compute</b>: same gap as Karn's animate-
-///   artifact (<see cref="KarnAnimateArtifactEffect"/>). Until
+///   artifact (<see cref="TypeEffects.AddType"/>). Until
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> upgrades
 ///   to <see cref="CreatureCharacteristics"/> when Layer 4 grants
 ///   <see cref="CardType.Creature"/>, the 2/2 doesn't surface for combat

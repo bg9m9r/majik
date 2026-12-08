@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///   produces shape only.
 /// - <b>"a Shapeshifter Rogue in addition to its other types"
 ///   (CR 613.1d Layer 4 type-adding rider)</b> via two
-///   <see cref="AddSubtypeEffect"/> riders (Shapeshifter + Rogue). The printed
+///   <see cref="TypeEffects.AddSubtype"/> riders (Shapeshifter + Rogue). The printed
 ///   subtypes are already on the card; registering the riders keeps them
 ///   correct under a future <see cref="CopyEffect"/> that mirrors subtypes
 ///   too (at v1, CopyEffect mirrors P/T + keywords only, so the printed
@@ -117,7 +117,7 @@ public static class GlasspoolMimicFactory
     ///         a <see cref="CopyEffect"/> against a creature the controller
     ///         controls.</item>
     ///   <item>The "Shapeshifter Rogue in addition" riders are registered on
-    ///         <paramref name="effects"/> as two <see cref="AddSubtypeEffect"/>
+    ///         <paramref name="effects"/> as two <see cref="TypeEffects.AddSubtype"/>
     ///         instances (CR 613.1d Layer 4).</item>
     /// </list>
     /// </summary>
@@ -168,8 +168,8 @@ public static class GlasspoolMimicFactory
             // subtypes are already on the card, but registering the riders
             // keeps them correct under a future CopyEffect that mirrors
             // subtypes (today CopyEffect handles P/T + keywords only).
-            effects.Register(new AddSubtypeEffect(card, CardSubtype.Shapeshifter, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
-            effects.Register(new AddSubtypeEffect(card, CardSubtype.Rogue, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+            effects.Register(TypeEffects.AddSubtype(card, CardSubtype.Shapeshifter, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+            effects.Register(TypeEffects.AddSubtype(card, CardSubtype.Rogue, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
             // Plumb ContinuousEffects into the card so P/T lookups consult the
             // layer system (CR 613). The CopyEffect registered by the

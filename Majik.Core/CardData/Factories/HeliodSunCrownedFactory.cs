@@ -1,3 +1,4 @@
+using Majik.Core.ValueObjects;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -78,7 +79,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Layer 4 devotion-gated type-strip (CR 205.2 / 613.1d)</b>: when
 ///   the <c>(owner, triggers, effects)</c> overload is invoked with a
 ///   <see cref="ContinuousEffectsService"/>, a
-///   <see cref="Layer4TypeStripEffect"/> is registered on Heliod with
+///   <see cref="TypeEffects.NotACreatureWhile"/> is registered on Heliod with
 ///   predicate <c>ComputeDevotionToWhite(controller) &lt; 5</c>. The
 ///   predicate is re-evaluated on every layer-system Compute, so
 ///   devotion bumps / drops flip Heliod's effective Creature type
@@ -151,7 +152,7 @@ public static class HeliodSunCrownedFactory
     ///   <item>The service is stamped onto Heliod's
     ///   <see cref="Creature.ActiveEffects"/> so downstream P/T + type
     ///   lookups route through the layer system.</item>
-    ///   <item>A <see cref="Layer4TypeStripEffect"/> is registered with
+    ///   <item>A <see cref="TypeEffects.NotACreatureWhile"/> is registered with
     ///   predicate <c>ComputeDevotionToWhite(controller) &lt; 5</c>
     ///   (CR 205.2 / 613.1d). While the predicate is true, Heliod's
     ///   layered characteristics drop the Creature type — he can't be
@@ -303,7 +304,7 @@ public static class HeliodSunCrownedFactory
         // Layer 4 devotion-gated type-strip — CR 205.2 / 613.1d.
         //   "As long as your devotion to white is less than five, Heliod
         //    isn't a creature."
-        // Registers a Layer4TypeStripEffect on the supplied service with
+        // Registers a TypeEffects.NotACreatureWhile on the supplied service with
         // a live devotion predicate. Predicate is re-evaluated on every
         // Compute pass, so devotion bumps (cast another white permanent)
         // / drops (white permanent LTB's) flip Heliod's effective
@@ -313,10 +314,8 @@ public static class HeliodSunCrownedFactory
         if (effects != null)
         {
             card.ActiveEffects = effects;
-            effects.Register(new Layer4TypeStripEffect(
-                source: card,
-                predicate: () =>
-                    ComputeDevotionToWhite(card.Controller!) < DevotionToWhiteThreshold));
+            effects.Register(TypeEffects.NotACreatureWhile(
+                card, ObjectFilter.YourDevotionBelow(DevotionToWhiteThreshold, ManaColor.White)));
         }
 
         return card;

@@ -1,3 +1,4 @@
+using Majik.Core.ValueObjects;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -55,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Layer 4 devotion-gated type-strip (CR 205.2 / 613.1d)</b>: when the
 ///   <c>(owner, triggers, effects)</c> overload is invoked with a
 ///   <see cref="ContinuousEffectsService"/>, a
-///   <see cref="Layer4TypeStripEffect"/> is registered on Klothys with
+///   <see cref="TypeEffects.NotACreatureWhile"/> is registered on Klothys with
 ///   predicate <c>ComputeDevotionToRedAndGreen(controller) &lt; 7</c>. While
 ///   the predicate holds, Klothys's layered characteristics drop Creature —
 ///   he can't be targeted by creature-only spells, can't attack, can't be
@@ -165,7 +166,7 @@ public static class KlothysGodOfDestinyFactory
     /// <see cref="TriggeredAbility"/> is registered for bus-driven
     /// firing.</param>
     /// <param name="effects">When supplied, a
-    /// <see cref="Layer4TypeStripEffect"/> is registered with predicate
+    /// <see cref="TypeEffects.NotACreatureWhile"/> is registered with predicate
     /// <c>ComputeDevotionToRedAndGreen(controller) &lt; 7</c> (CR 205.2 /
     /// 613.1d). The service is also stamped onto Klothys's
     /// <see cref="Creature.ActiveEffects"/>.</param>
@@ -266,10 +267,8 @@ public static class KlothysGodOfDestinyFactory
         if (effects != null)
         {
             card.ActiveEffects = effects;
-            effects.Register(new Layer4TypeStripEffect(
-                source: card,
-                predicate: () =>
-                    ComputeDevotionToRedAndGreen(card.Controller!) < DevotionThreshold));
+            effects.Register(TypeEffects.NotACreatureWhile(
+                card, ObjectFilter.YourDevotionBelow(DevotionThreshold, ManaColor.Red, ManaColor.Green)));
         }
 
         return card;

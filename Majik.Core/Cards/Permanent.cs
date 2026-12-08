@@ -71,7 +71,7 @@ public class Permanent : Card
     /// set after the Layer-4 type-changing pass. When
     /// <see cref="ActiveEffects"/> is set this consults the layer system
     /// (so a granted supertype — the Ring-bearer "is legendary" clause via
-    /// <see cref="Majik.Core.Effects.GrantSupertypeEffect"/> — is honoured);
+    /// <see cref="Majik.Core.Effects.TypeEffects.GrantSupertype"/> — is honoured);
     /// when null it falls back to the printed supertypes. Mirrors
     /// <see cref="GetEffectiveColors"/>.
     /// </summary>
@@ -87,7 +87,7 @@ public class Permanent : Card
     /// <summary>
     /// CR 205.4 — true iff this permanent currently has
     /// <paramref name="supertype"/> as an effective supertype (printed OR
-    /// granted by an active <see cref="Majik.Core.Effects.GrantSupertypeEffect"/>).
+    /// granted by an active <see cref="Majik.Core.Effects.TypeEffects.GrantSupertype"/>).
     /// The legend-rule SBA reads through this so a granted Legendary counts.
     /// </summary>
     public bool HasEffectiveSupertype(Types.CardSupertype supertype) =>

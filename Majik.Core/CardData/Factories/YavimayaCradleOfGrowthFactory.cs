@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -16,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// CR 305.7 / 613.1d — Same Layer 4 machinery as Urborg, Tomb of
 /// Yawgmoth: a <see cref="GrantLandSubtypeStaticEffect"/> wraps an
-/// <see cref="AddSubtypeToPermanentsEffect"/> scoped to every Land on
+/// <see cref="TypeEffects.AddSubtypeToPermanents"/> scoped to every Land on
 /// the battlefield, additively granting
 /// <see cref="CardSubtype.Forest"/>. PR #155's
 /// <see cref="EffectiveManaAbilities"/> additive-vs-replacement
@@ -69,7 +70,7 @@ public static class YavimayaCradleOfGrowthFactory
                 card,
                 effects,
                 eventBus,
-                scope: p => p is Land,
+                scope: ObjectFilter.Is(CardType.Land),
                 subtypeToGrant: CardSubtype.Forest);
             lifecycle.Attach();
         }

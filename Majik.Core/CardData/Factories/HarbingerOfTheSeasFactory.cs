@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -78,7 +79,7 @@ public static class HarbingerOfTheSeasFactory
                 card,
                 effects,
                 eventBus,
-                scope: p => p is Land && !p.HasSupertype(CardSupertype.Basic),
+                scope: ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic),
                 newLandSubtypes: IslandOnly);
             lifecycle.Attach();
         }

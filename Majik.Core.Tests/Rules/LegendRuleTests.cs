@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -199,8 +200,8 @@ public class LegendRuleTests
         _game.Enter(player, c2);
 
         // Grant Legendary to BOTH so the legend rule applies to the pair.
-        effects.Register(GrantSupertypeEffect.ForPermanent(c1, CardSupertype.Legendary));
-        effects.Register(GrantSupertypeEffect.ForPermanent(c2, CardSupertype.Legendary));
+        effects.Register(TypeEffects.GrantSupertype(c1, CardSupertype.Legendary));
+        effects.Register(TypeEffects.GrantSupertype(c2, CardSupertype.Legendary));
 
         c1.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue();
         c2.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue();
@@ -235,8 +236,8 @@ public class LegendRuleTests
         var grantSource = new Creature("Crown", "1", 0, 1) { Owner = player, Controller = player };
         grantSource.ActiveEffects = effects;
         _game.Place(player, grantSource, ZoneType.Graveyard); // source off battlefield → grant inactive
-        effects.Register(new GrantSupertypeEffect(
-            grantSource, p => ReferenceEquals(p, c1), CardSupertype.Legendary));
+        effects.Register(TypeEffects.GrantSupertype(
+            grantSource, Selector.Permanents(ObjectFilter.Is(CardType.Creature)), CardSupertype.Legendary));
 
         c1.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeFalse(
             "the grant's source is off the battlefield, so the effect is inactive");

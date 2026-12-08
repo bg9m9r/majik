@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -141,7 +142,7 @@ public static class ConversionFactory
                 card,
                 effects,
                 eventBus,
-                scope: p => p is Land && p.Subtypes.Contains(CardSubtype.Mountain),
+                scope: ObjectFilter.Is(CardType.Land) & ObjectFilter.Is(CardSubtype.Mountain),
                 newLandSubtypes: PlainsOnly);
             lifecycle.Attach();
         }

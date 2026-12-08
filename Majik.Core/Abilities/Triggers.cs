@@ -131,6 +131,18 @@ public static class Triggers
                       && e.ToZone == ZoneType.Graveyard);
     }
 
+    /// <summary>"When this dies, if it was a creature": <see cref="OnDies(ICard)"/>
+    /// reading the type it had as it left (CR 603.4, 603.10a).</summary>
+    public static ITriggerCondition OnDiesAsACreature(ICard source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new EventTriggerCondition<CardMovedEvent>(
+            (e, _) => ReferenceEquals(e.DepartedCard, source)
+                      && e.FromZone == ZoneType.Battlefield
+                      && e.ToZone == ZoneType.Graveyard
+                      && e.LkiHasType(Majik.Core.Cards.Types.CardType.Creature));
+    }
+
     /// <summary>
     /// "Whenever you tap an untapped creature an opponent controls" — fires on
     /// a <see cref="PermanentTappedEvent"/> when (a) the tap was caused by

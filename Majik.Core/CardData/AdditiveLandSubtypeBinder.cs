@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using System.Text.RegularExpressions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -93,14 +94,13 @@ public static class AdditiveLandSubtypeBinder
         // CR 305.7 — "Each land is a [basic] in addition to its other land
         // types." Scope every land (including the source itself, and a land
         // creature such as Dryad Arbor); additively grant the basic land
-        // subtype. The scope is asked inside the layer 4 pass it is part of, so
-        // it reads the printed types (CR 613.8): the pass has no earlier answer. The intrinsic mana ability of the
+        // subtype. The intrinsic mana ability of the
         // granted subtype (CR 305.6) is derived by EffectiveManaAbilities.
         var lifecycle = new GrantLandSubtypeStaticEffect(
             land,
             effects,
             eventBus,
-            scope: p => p.PrintedCardTypes.Contains(CardType.Land),
+            scope: ObjectFilter.Is(CardType.Land),
             subtypeToGrant: subtype);
         lifecycle.Attach();
 

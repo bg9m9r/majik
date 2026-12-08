@@ -25,7 +25,7 @@ public sealed class CurrentTypesReadTests
 
         CurrentTypes.HasType(land, CardType.Creature).Should().BeFalse();
 
-        AnimateLandEffect.Register(effects, land, CardSubtype.Elemental, 2, 2, grantsHaste: false);
+        TypeEffects.RegisterLandAnimation(effects, land, CardSubtype.Elemental, 2, 2, grantsHaste: false);
 
         CurrentTypes.HasType(land, CardType.Creature).Should().BeTrue("CR 613.1d");
         CurrentTypes.HasType(land, CardType.Land).Should().BeTrue();

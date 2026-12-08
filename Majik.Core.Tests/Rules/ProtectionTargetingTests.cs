@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -65,10 +66,8 @@ public class ProtectionTargetingTests
         // effect has turned red — printed colour would be legal, effective
         // colour is not.
         var source = _game.Place(_bob, new Creature("Painted Bolt", "1", 0, 0));
-        svc.Register(new SetColorsEffect(
-            source: source,
-            scope: p => ReferenceEquals(p, source),
-            colors: new[] { ManaColor.Red }));
+        svc.Register(ColorEffects.SetColors(
+            source, Selector.Source, new[] { ManaColor.Red }));
 
         Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(knight, _bob, source).Should().BeFalse(
             "the source's EFFECTIVE colour (Layer-5 red) triggers protection from red");
@@ -86,10 +85,8 @@ public class ProtectionTargetingTests
         // from red no longer applies (the printed-colour read would wrongly
         // reject it).
         var source = _game.Place(_bob, new Creature("Recoloured Bolt", "R", 0, 0));
-        svc.Register(new SetColorsEffect(
-            source: source,
-            scope: p => ReferenceEquals(p, source),
-            colors: new[] { ManaColor.Blue }));
+        svc.Register(ColorEffects.SetColors(
+            source, Selector.Source, new[] { ManaColor.Blue }));
 
         Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(knight, _bob, source).Should().BeTrue(
             "the source's effective colour is blue, so protection from red does not apply");

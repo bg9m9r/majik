@@ -41,7 +41,7 @@ public class GrantSupertypeEffectTests
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeFalse();
 
-        svc.Register(GrantSupertypeEffect.ForPermanent(bear, CardSupertype.Legendary));
+        svc.Register(TypeEffects.GrantSupertype(bear, CardSupertype.Legendary));
 
         // CR 613.1d — the grant adds Legendary to the effective supertype set.
         svc.EffectiveSupertypes(bear).Should().Contain(CardSupertype.Legendary);
@@ -53,7 +53,7 @@ public class GrantSupertypeEffectTests
     {
         var svc = _game.Services.Effects;
         var bear = _game.Place(_game.Alice, new Creature("Grizzly Bears", "1G", 2, 2));
-        svc.Register(GrantSupertypeEffect.ForPermanent(bear, CardSupertype.Legendary));
+        svc.Register(TypeEffects.GrantSupertype(bear, CardSupertype.Legendary));
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue();
 

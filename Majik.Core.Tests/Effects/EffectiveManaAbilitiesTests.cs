@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -69,13 +70,10 @@ public class EffectiveManaAbilitiesTests
 
         // Source stand-in for the Blood-Moon-equivalent enchantment.
         // The Layer 4 effect is registered on the same service the
-        // helper consults — scope picks out only the Forest under test.
+        // helper consults — the filter picks out only the Forest under test.
         var source = _game.Place(_game.Alice, new Land("Source"));
-        svc.Register(new SetSubtypesEffect(
-            source,
-            scope: p => ReferenceEquals(p, forest),
-            category: LandSubtypes.All,
-            newSubtypes: new HashSet<CardSubtype> { CardSubtype.Mountain }));
+        svc.Register(TypeEffects.SetLandTypes(
+            source, Selector.Permanents(ObjectFilter.Is(CardSubtype.Forest)), [CardSubtype.Mountain]));
 
         var abilities = EffectiveManaAbilities.For(forest, svc);
 

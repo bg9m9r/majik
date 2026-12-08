@@ -87,7 +87,7 @@ public class MishrasFoundryTests
 
         var registered = GetRegisteredEffects(effects).ToList();
 
-        var anim = registered.OfType<ManlandCycleAnimateEffect>()
+        var anim = registered.Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         anim.Should().NotBeNull();
         anim!.Subtypes.Should().BeEquivalentTo(new[] { CardSubtype.AssemblyWorker });

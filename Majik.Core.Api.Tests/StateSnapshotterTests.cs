@@ -463,7 +463,7 @@ public class StateSnapshotterTests
 
         // Manland: animate into a 2/2 Elemental that is still a land (Layer-4
         // Creature grant + Layer-7b set-base P/T), exactly as Earthbend does.
-        AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
+        TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,

@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ### "This creature is the chosen type in addition to its other types."
 /// (CR 613.1d — Layer 4 type-adding effect.) Wired via
-/// <see cref="AddSubtypeEffect"/> registered on the supplied
+/// <see cref="TypeEffects.AddSubtype"/> registered on the supplied
 /// <see cref="ContinuousEffectsService"/>. The effect's
 /// <see cref="ContinuousEffect.IsActive"/> already gates on the source being on
 /// the battlefield, so the granted type lifts when Adaptive Automaton leaves.
@@ -98,7 +98,7 @@ public static class AdaptiveAutomatonFactory
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var isType = new AddSubtypeEffect(card, chosen, ObjectTracking.None);
+            var isType = TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None);
             var lord = PtEffects.Lord(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
                 grantedKeywords: null, includeSelf: false, opponentsOnly: false, allPlayers: false);
             s.Effects.Register(isType);
@@ -116,14 +116,14 @@ public static class AdaptiveAutomatonFactory
     /// Construct a fully-wired Adaptive Automaton. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="continuousEffects"/> is
-    /// also supplied, both the chosen-type <see cref="AddSubtypeEffect"/> and
+    /// also supplied, both the chosen-type <see cref="TypeEffects.AddSubtype"/> and
     /// the +1/+1 <see cref="Majik.Core.Effects.PtEffects.Lord"/> are registered against the
     /// layers service. The card shape is always wired regardless of which
     /// services are present.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// chosen-type <see cref="AddSubtypeEffect"/> and the +1/+1
+    /// chosen-type <see cref="TypeEffects.AddSubtype"/> and the +1/+1
     /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> against. May be null — no live
     /// effects.</param>
     /// <param name="typeChooser">Resolves the chosen creature subtype at
@@ -155,7 +155,7 @@ public static class AdaptiveAutomatonFactory
                 // CR 613.1d — "This creature is the chosen type in addition to
                 // its other types." Additive Layer 4 type-add; keeps the
                 // printed Construct subtype (CR 205.3).
-                continuousEffects.Register(new AddSubtypeEffect(card, chosen, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+                continuousEffects.Register(TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
                 // CR 613.7c — "Other creatures you control of the chosen type
                 // get +1/+1." Default controller filter (own creatures only),

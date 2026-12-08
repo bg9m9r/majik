@@ -43,6 +43,9 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.SourceHasCounters(CounterType.Charge, 2, 4),
         ObjectFilter.AttachedHost,
         ObjectFilter.SharesCreatureTypeWithAttachedHost,
+        ObjectFilter.SourceAttached,
+        ObjectFilter.YourDevotionBelow(2, ManaColor.Green),
+        ObjectFilter.YourDevotionBelow(3, ManaColor.White, ManaColor.Green),
         ObjectFilter.Is(CardSubtype.Elf) | ObjectFilter.Tapped,
         ObjectFilter.Is(CardType.Creature) & !ObjectFilter.Tapped,
     ];

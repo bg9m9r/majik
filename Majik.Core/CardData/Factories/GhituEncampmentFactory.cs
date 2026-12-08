@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="RestlessSpireFactory"/>: unconditional ETB-tapped (CR 614.1c),
 /// a single {T}: Add {R} mana ability (CR 605.1), and a {1}{R} animate-until-EOT
 /// <see cref="ActivatedAbility"/> whose resolution registers a
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature type +
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — add Creature type +
 /// Warrior subtype + First Strike keyword) and a
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 2/1),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   allied-colour abilities of the dual-land manlands.
 /// - Animated body is a 2/1 red <see cref="CardSubtype.Warrior"/> (not the
 ///   cycle-default Elemental), so this factory passes an explicit
-///   <c>subtypes</c> grant to <see cref="ManlandCycleAnimateEffect"/>.
+///   <c>subtypes</c> grant to <see cref="TypeEffects.Animation"/>.
 /// - No printed attack trigger (unlike Raging Ravine / Restless Spire).
 ///
 /// ## v1 posture (shared with the manland cycle)
@@ -125,11 +125,10 @@ public static class GhituEncampmentFactory
                 // Layer 4 — add Creature type + Warrior subtype + First
                 // Strike keyword. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "First Strike" },
                     subtypes: new[] { CardSubtype.Warrior },
-                    extraTypes: null));
+                    keywords: new[] { "First Strike" }));
 
                 // Layer 7b — set base P/T 2/1.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
