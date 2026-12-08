@@ -6,6 +6,7 @@ using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Game;
+using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Stack;
@@ -318,6 +319,33 @@ public class ApnapOrderAtThreeAndFourSeatsTests
         whichOpponent.Context.Reason.Should().Be(DecisionReason.Player);
         whichOpponent.Options.Should().Equal(carol, dave, bob);
         bolt.Zone.Should().Be(ZoneType.Hand, "Dave was chosen, and chose it");
+    }
+
+    [Fact]
+    public async Task AClash_IsChosenAboutInApnapOrder_WhoeverStartedIt()
+    {
+        using var game = Table(3);
+        var (alice, carol) = (game.Players[0], game.Players[2]);
+        game.Place(alice, "Island", ZoneType.Library);
+        game.Place(carol, "Island", ZoneType.Library);
+        game.SetTurn(carol);
+        var asked = new List<string>();
+        game.Services.Decisions.Decided += e =>
+        {
+            if (e.Decision.Context.Reason == DecisionReason.Clash) asked.Add(e.Decision.For.Name);
+        };
+
+        // Alice clashes with Carol on Carol's turn (CR 701.32, 101.4).
+        using (game.Game.EnterScope())
+        {
+            await ClashAction.ClashAsync(
+                alice, carol,
+                game.Services.Decisions.Through(alice, game.Script(alice)),
+                game.Services.Decisions.Through(carol, game.Script(carol)),
+                game.Context(alice));
+        }
+
+        asked.Should().Equal("Carol", "Alice");
     }
 
     // ── CR 121.2c, 704.3: one instruction, every player ─────────────────
