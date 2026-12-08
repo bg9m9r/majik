@@ -586,6 +586,24 @@ public sealed class KeywordActionMechanismTests
         seen.Should().HaveCount(3);
     }
 
+    [Fact]
+    [ProvesKeywordAction(F.Explore, ZoneChange)]
+    public async Task Explore_ABlinkedPermanentsEarlierTriggerGivesTheNewObjectNothing()
+    {
+        using var game = new TestGame(Deck("Lightning Bolt"));
+        var seen = game.Record<KeywordActionEvent>();
+        var amalia = (Creature)await game.EnterAsync(game.Alice, "Amalia Benavides Aguirre");
+        using (game.Game.EnterScope()) Majik.Core.Primitives.Fx.GainLife(game.Alice, 1);
+
+        // Blinked with the "whenever you gain life" trigger still to resolve.
+        Leave(game, amalia, ZoneType.Exile);
+        using (game.Game.EnterScope()) game.Services.Zones.MoveCard(amalia, ZoneType.Exile, ZoneType.Battlefield);
+        await game.ResolveAsync();
+
+        seen.Should().ContainSingle(e => e.Action == F.Explore);
+        amalia.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
+    }
+
     // ── Connive (CR 701.50) ─────────────────────────────────────────────
 
     [Fact]

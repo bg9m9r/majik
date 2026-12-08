@@ -2036,7 +2036,6 @@ new ContinuousEffectsService	CardData/Factories/IzzetStaticasterFactoryTests.cs	
 new Player	CardData/Factories/IzzetStaticasterFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/JacesIngenuityFactoryTests.cs	1
 new Player	CardData/Factories/JacesIngenuityFactoryTests.cs	1
-new Player	CardData/Factories/JadelightRangerFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/JeskaiCharmFactoryTests.cs	7
 new ContinuousEffectsService	CardData/Factories/JeskaiCharmFactoryTests.cs	2
 new Player	CardData/Factories/JeskaiCharmFactoryTests.cs	2
@@ -4163,8 +4162,6 @@ new TriggerManager	CardData/Factories/SublimeArchangelFactoryTests.cs	1
 new ZoneService	CardData/Factories/SublimeArchangelFactoryTests.cs	1
 new Player	CardData/Factories/SubmergedBoneyardFactoryTests.cs	1
 new ReplacementBus	CardData/Factories/SubmergedBoneyardFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/SubterraneanSchoonerFactoryTests.cs	3
-new Player	CardData/Factories/SubterraneanSchoonerFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/SubtletyFactoryTests.cs	10
 new EventBus	CardData/Factories/SubtletyFactoryTests.cs	1
 new Player	CardData/Factories/SubtletyFactoryTests.cs	2

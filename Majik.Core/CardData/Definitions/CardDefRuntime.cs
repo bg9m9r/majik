@@ -2243,7 +2243,8 @@ public static class CardDefRuntime
                         replacements: null,
                         eventBus: null,
                         zones: ZoneServiceRegistry.Get(explorerController),
-                        ct: ctx.Ct).ConfigureAwait(false);
+                        ct: ctx.Ct,
+                        permanentHasLeft: explorer is Card self && ctx.SourceHasLeft(self)).ConfigureAwait(false);
                 }
             });
     }
