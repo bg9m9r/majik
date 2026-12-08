@@ -273,6 +273,7 @@ public static class ReflectionOfKikiJikiFactory
             // after a RebindTo) rather than the captured Reflection.
             source: self,
             controller: controller,
+            about: About.Objects(token),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End && e.Timestamp > resolvedAt),
             effects: new IEffect[] { sacEffect });

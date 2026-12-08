@@ -25,7 +25,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// The "that spell can't be countered" rider (per-slot mana provenance +
 /// cast-time flag) is now wired — its mana ability carries a
-/// ProvenanceReaction (asserted here); the end-to-end gate behaviour
+/// Rider (asserted here); the end-to-end gate behaviour
 /// (Boseiju mana spent on an instant/sorcery → that spell uncounterable)
 /// lives in <c>SpendRestrictionProvenanceGateTests</c>.
 ///
@@ -141,9 +141,9 @@ public class BoseijuWhoSheltersAllTests
     }
 
     [Fact]
-    public void Boseiju_ManaAbility_CarriesUncounterableProvenanceReaction()
+    public void Boseiju_ManaAbility_CarriesUncounterableRider()
     {
-        // CR 701.5b / 106.4 — the {C} ability rides a ProvenanceReaction that
+        // CR 701.5b / 106.4 — the {C} ability rides a Rider that
         // marks an instant/sorcery spell uncounterable when Boseiju's mana
         // pays for it. End-to-end gate behaviour is in
         // SpendRestrictionProvenanceGateTests; here we pin that the reaction
@@ -151,7 +151,7 @@ public class BoseijuWhoSheltersAllTests
         var bos = BoseijuWhoSheltersAllFactory.Create(_alice);
         var mana = bos.Abilities.OfType<ManaAbility>().Single();
 
-        mana.ProvenanceReaction.Should().NotBeNull(
+        mana.Rider.Should().NotBeNull(
             "the uncounterable rider fires via the slot-provenance reaction");
     }
 

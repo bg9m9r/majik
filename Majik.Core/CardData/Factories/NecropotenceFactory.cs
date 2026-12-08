@@ -229,6 +229,7 @@ public static class NecropotenceFactory
                         var delayed = new DelayedTriggeredAbility(
                             source: card,
                             controller: owner,
+                            about: About.Objects(exiledCard),
                             condition: new EventTriggerCondition<StepStartedEvent>(
                                 (e, _) => e.StepType == StepStateType.End
                                           && e.Timestamp > activatedAt),

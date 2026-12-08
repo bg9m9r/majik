@@ -68,14 +68,12 @@ public class ObjectStateClassificationTests
         "ContinuousEffectsService.ReportedReentry",
         // trigger scratch: the life amount a trigger saw, until it resolves
         // wiring: the card's graveyard-cast permission registration
-        "FestivalOfEmbersFactory._gates",
         // wiring: which cards already have their graveyard-exile ability bound
         "GraveyardExileBinder.Bound",
         // wiring: a hand's reveal list, kept per player
         "HandReveals.Lists",
         // trigger scratch: the damage amount a trigger saw, until it resolves
         // wiring: the card's graveyard-cast permission registration
-        "LurrusOfTheDreamDenFactory._gates",
         // cache: the cost declaration of a mana ability object
         "ManaAbilityCosts.Declarations",
         // wiring: which services a prowess ability is already subscribed to
@@ -132,7 +130,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp"];
 
     /// <summary>Links and collections, checked by name below.</summary>
-    private static readonly string[] Links = ["AttachedTo", "Counters", "AttachmentList"];
+    private static readonly string[] Links = ["Host", "Counters", "AttachmentList"];
 
     private static PermanentState StateOf(Permanent permanent) =>
         (PermanentState)typeof(Permanent).GetProperty("State", DeclaredInstance)!.GetValue(permanent)!;

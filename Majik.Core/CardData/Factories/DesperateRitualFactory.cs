@@ -126,9 +126,9 @@ public static class DesperateRitualFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Desperate Ritual: add {R}{R}{R}.", () =>
+            Effect.WithContext("Desperate Ritual: add {R}{R}{R}.", rc =>
             {
-                controller.AddManaToPool(ManaCost.Parse(ManaProduced));
+                controller.AddManaToPool(ManaCost.Parse(ManaProduced), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }),
         };
     }

@@ -134,7 +134,7 @@ public static class OutcasterTrailblazerFactory
                         .ConfigureAwait(false);
                 }
 
-                controller.AddManaToPool(ManaCost.Parse(SymbolFor(color)));
+                controller.AddManaToPool(ManaCost.Parse(SymbolFor(color)), ctx.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var manaTrigger = new TriggeredAbility(

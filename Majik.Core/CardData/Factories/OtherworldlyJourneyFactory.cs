@@ -215,6 +215,7 @@ public static class OtherworldlyJourneyFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: caster,
+            about: About.Objects(target),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End && e.Timestamp > resolvedAt),
             effects: new IEffect[] { returnEffect });

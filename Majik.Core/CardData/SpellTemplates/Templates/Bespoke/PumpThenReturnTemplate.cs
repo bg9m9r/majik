@@ -86,6 +86,7 @@ public sealed class PumpThenReturnTemplate : ISpellTemplate
                         c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
                     }
                     var controller = c.Controller ?? ctx.Caster;
+                    var doomed = About.Watching(c);
                     var returnEffect = new Effect("delayed: return to battlefield", () =>
                     {
                         if (c.Zone != ZoneType.Graveyard) return;
@@ -100,7 +101,9 @@ public sealed class PumpThenReturnTemplate : ISpellTemplate
                     var delayed = new DelayedTriggeredAbility(
                         source: c,
                         controller: controller,
-                        condition: Triggers.OnDies(c),
+                        // CR 603.7c / 400.7 — "that creature" is this object.
+                        about: doomed,
+                        condition: Triggers.OnDies(doomed),
                         effects: new IEffect[] { returnEffect });
                     triggers.RegisterDelayed(delayed);
                 }) };

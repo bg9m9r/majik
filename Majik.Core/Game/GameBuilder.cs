@@ -59,6 +59,9 @@ public static class GameBuilder
         foreach (var observer in setup.Options.Observers) observer.Attach(game);
 
         for (var i = 0; i < players.Length; i++) AddDeck(game, players[i], seats[i]);
+        // CR 903.9b — each commander's return to the command zone, on the
+        // game's bus with every other replacement effect.
+        CommanderReturnReplacement.Register(game);
         for (var i = 0; i < players.Length; i++)
         {
             if (seats[i].Sideboard is { } sideboard) AddToSideboard(game, players[i], sideboard);
@@ -150,6 +153,8 @@ public static class GameBuilder
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
         CarryLifeReplacements(players, services.Replacements, state.Rebinder);
+        // CR 903.9b — the copy's own, over its own Commander state.
+        CommanderReturnReplacement.Register(game);
         return (game, state);
     }
 

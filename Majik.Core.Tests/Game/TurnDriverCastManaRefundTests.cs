@@ -148,7 +148,7 @@ public class TurnDriverCastManaRefundTests
         // Assert the snapshot the agent took at its first priority window
         // AFTER the failed cast (same turn).
         aliceAgent.PoolAfterCastAttempt.Should().NotBeNull();
-        aliceAgent.PoolAfterCastAttempt!.Red.Should().Be(1,
+        aliceAgent.PoolAfterCastAttempt!.Value.Red.Should().Be(1,
             "payments already made are canceled (CR 732.1) — the floating " +
             "{R} stays in the pool when the cast fails at targeting");
     }

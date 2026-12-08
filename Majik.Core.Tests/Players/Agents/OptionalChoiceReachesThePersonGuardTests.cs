@@ -33,6 +33,10 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
         var p = relative.Replace('\\', '/');
         return p.StartsWith("Majik.Core/Players/Agents/", StringComparison.Ordinal)
             || p == "Majik.Core.Api/RemoteAgent.cs"
+            // #4609 — the adapter that hands an agent the call made of its
+            // front on the decisions channel (ChannelAgent). It asks nothing
+            // itself: whoever made that call is scanned where they made it.
+            || p == "Majik.Core/Decisions/AgentDecider.cs"
             || p.StartsWith("Majik.Core.Api/BotReplay/", StringComparison.Ordinal);
     }
 

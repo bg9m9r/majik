@@ -149,7 +149,7 @@ public class DimirSignetFactoryTests
         alice.ManaPool.White.Should().Be(0);
         alice.ManaPool.Red.Should().Be(0);
         alice.ManaPool.Green.Should().Be(0);
-        alice.ManaPool.Generic.Should().Be(0,
+        alice.ManaPool.Colorless.Should().Be(0,
             "the seed {1} was spent on the signet's activation cost");
         signet.IsTapped.Should().BeTrue();
     }

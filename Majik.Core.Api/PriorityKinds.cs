@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
+using Majik.Core.Rules;
 using Majik.Core.StateMachine;
 
 namespace Majik.Core.Api;
@@ -53,7 +54,10 @@ public static class PriorityKinds
         // loop), so we no longer over-include PlayLand once the drop is spent.
         // Over-including used to make the auto-pass gate + the fuzz harness
         // propose a land the loop only rejects — flooding logs every round.
-        if (sorceryWindow && ctx.LandPlayAvailable && hand.Any(c => c.HasType(CardType.Land)))
+        // A land an effect permits from elsewhere counts as one in hand.
+        if (sorceryWindow && ctx.LandPlayAvailable
+            && (hand.Any(c => c.HasType(CardType.Land))
+                || PlayPermissions.Lands(ctx.Self, ctx.AllPlayers, ctx.ActivePlayer).Any()))
         {
             kinds.Add(typeof(PlayLandCommand));
         }
@@ -66,6 +70,9 @@ public static class PriorityKinds
         var hasCastable = hand.Any(c =>
             !c.HasType(CardType.Land)
             && (sorceryWindow || IsInstantSpeed(c)));
+        // So does a cast an effect permits from outside the hand (CR 601.3).
+        hasCastable = hasCastable
+            || CastOptions.Permitted(ctx.Self, ctx).Any(o => sorceryWindow || IsInstantSpeed(o.Card));
         if (hasCastable)
         {
             kinds.Add(typeof(CastSpellCommand));

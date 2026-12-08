@@ -241,6 +241,7 @@ public static class SeaGateStormcallerFactory
         var delayed = new DelayedTriggeredAbility(
             source: controller,
             controller: controller,
+            about: About.NoObject,
             condition: condition,
             effects: new IEffect[] { copyEffect });
 

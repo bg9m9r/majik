@@ -214,6 +214,7 @@ public static class LongRoadHomeFactory
                             var delayed = new DelayedTriggeredAbility(
                                 source: source ?? target,
                                 controller: caster,
+                                about: About.Objects(target),
                                 condition: new EventTriggerCondition<StepStartedEvent>(
                                     (e, _) => e.StepType == StepStateType.End
                                               && e.Timestamp > resolvedAt),

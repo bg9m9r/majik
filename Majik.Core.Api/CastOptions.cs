@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -47,6 +48,13 @@ internal static class CastOptions
     public const string AlternativeKind = "Alternative";
     public const string AlternativeId = "alternative";
     public const string FromExileKind = "FromExile";
+    /// <summary>CR 601.3 — cast from a graveyard because an effect allows
+    /// it.</summary>
+    public const string FromGraveyardKind = "FromGraveyard";
+    /// <summary>CR 118.9 — cast from the top of the library by paying what the
+    /// permission asks instead of the mana cost. A library-top cast for the
+    /// card's own costs has the same kinds as from the hand.</summary>
+    public const string FromLibraryTopKind = "FromLibraryTop";
     /// <summary>The back face of a modal double-faced card in hand: a land
     /// face is played, a spell face is cast.</summary>
     public const string BackFaceKind = "BackFace";
@@ -76,7 +84,7 @@ internal static class CastOptions
     public const string NormalId = "normal";
     public const string FlashbackId = "flashback";
     public const string GrantedFlashbackId = "flashback-granted";
-    public const string FromExileId = "exile";
+    public const string FromExileId = PlayPermissions.ExileWayId;
     public const string BackFaceId = "back-face";
     public const string SplitLeftId = "split-left";
     public const string SplitRightId = "split-right";
@@ -113,11 +121,53 @@ internal static class CastOptions
                 if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
             }
         }
-        // CR 601.3 — "you may cast that card" names a player, not a zone: the
-        // card may be another player's, in their exile (#4940).
-        foreach (var card in ctx.AllPlayers.SelectMany(p => p.Zones.Exile.GetCards()))
+        foreach (var option in Permitted(self, ctx))
         {
-            if (FromExile(card, self) is { } option && WithTotalCost(option, self, ctx) is { } priced) yield return priced;
+            if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
+        }
+    }
+
+    /// <summary>
+    /// CR 601.3 — the casts an effect permits from outside the hand
+    /// (<see cref="PlayPermissions.Casts"/>): the top of the library, a
+    /// graveyard, exile.
+    /// </summary>
+    internal static IEnumerable<CastOption> Permitted(Player self, GameContext ctx) =>
+        PlayPermissions.Casts(self, ctx.AllPlayers, ctx.ActivePlayer, ctx.TurnNumber)
+            .SelectMany(permitted => From(permitted, self, ctx));
+
+    private static IEnumerable<CastOption> From(PermittedCast permitted, Player self, GameContext ctx)
+    {
+        var card = permitted.Card;
+        if (permitted.Cost is not { } cost)
+        {
+            // The card's own costs, as from the hand (CR 118.9a). Casting
+            // another face, and suspend (not a cast), stay with the hand.
+            foreach (var option in FromHand(card, self, ctx))
+            {
+                if (option.Kind is BackFaceKind or SuspendKind || option.Alternative is IFaceCastCost) continue;
+                yield return option with { Zone = permitted.Zone, Label = $"{option.Label} from the top of your library" };
+            }
+            yield break;
+        }
+
+        var mana = cost.AlternativeManaCost;
+        var (kind, label) = permitted.Zone switch
+        {
+            ZoneType.Library => (FromLibraryTopKind,
+                $"Cast {card.Name} from the top of your library: {LowerFirst(cost.Description)}"),
+            ZoneType.Graveyard => (FromGraveyardKind,
+                $"Cast {card.Name} from the graveyard for {Braces(mana)}"
+                + (cost is GraveyardCastAlternativeCost { LifeCost: > 0 and var life } ? $" and pay {life} life" : "")),
+            _ => (FromExileKind, $"Cast {card.Name} from exile for {Braces(mana)}"),
+        };
+        yield return new CastOption(permitted.Id, card, permitted.Zone, kind, mana, label, cost, Additional: null);
+
+        // CR 601.2b / 118.9d — kicker is announced with this cast too.
+        if (PrintedCastCosts.Kicker(card) is { } kicker)
+        {
+            yield return new CastOption($"{permitted.Id}-{KickedId}", card, permitted.Zone, KickedKind, mana,
+                $"{label}, kicked (kicker {Braces(kicker.KickerCost)})", cost, Additional: [kicker]);
         }
     }
 
@@ -332,18 +382,5 @@ internal static class CastOptions
             yield return new CastOption(GrantedFlashbackId, card, ZoneType.Graveyard, FlashbackKind, granted,
                 $"Flashback {Braces(granted)}", new FlashbackAlternativeCost(granted), Additional: null);
         }
-    }
-
-    private static CastOption? FromExile(ICard card, Player self)
-    {
-        // A "you may cast that card" permission (impulse draw, Ragavan, a
-        // madness window). Lands are played, not cast (ExilePlayPermission).
-        if (card is not Card concrete) return null;
-        if (card.HasType(CardType.Land)) return null;
-        if (!ReferenceEquals(concrete.RuntimeExileCastAllowedCaster, self)) return null;
-        if (concrete.RuntimeExileCastCost is not { } cost) return null;
-        return new CastOption(FromExileId, card, ZoneType.Exile, FromExileKind, cost,
-            $"Cast {card.Name} from exile for {Braces(cost)}",
-            new ExileCastAlternativeCost($"Cast {card.Name} from exile ({Braces(cost)})", cost), Additional: null);
     }
 }
