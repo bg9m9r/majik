@@ -112,8 +112,8 @@ public sealed record ResolutionContext(
     /// </summary>
     public IPlayerAgent? AgentFor(Player chooser)
         => ReferenceEquals(chooser, Controller)
-            ? Agent ?? AgentRegistry.Get(chooser)
-            : AgentRegistry.Get(chooser);
+            ? Agent ?? Majik.Core.Decisions.PlayerDecisions.AgentOf(chooser)
+            : Majik.Core.Decisions.PlayerDecisions.AgentOf(chooser);
 
     /// <summary>
     /// CR 101.4 — how this resolution asks a player a question: the decisions

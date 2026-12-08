@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -52,10 +53,13 @@ public static class CommandZoneReturn
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(commander);
-        if (AgentRegistry.Get(owner) is not { } seat) return false;
-        // The one yes/no call site (step 8.3 migrates it to IDecisions). A bot
-        // answers a neutral optional choice with yes: the command zone.
-        return await seat.ChooseOptionalAsync(question, BotIntent.None, NameOf(commander), ct).ConfigureAwait(false);
+        var decisions = PlayerDecisions.Of(owner);
+        if (!decisions.IsSeated(owner)) return false;
+        // The one yes/no call site. A bot answers a neutral optional choice
+        // with yes: the command zone.
+        return await decisions.Ask(new YesNo(
+            owner, new DecisionContext(DecisionReason.May, question) { SourceName = NameOf(commander) }), ct)
+            .ConfigureAwait(false);
     }
 
     /// <summary>CR 903.3 — the commander card's own name: a face-down object

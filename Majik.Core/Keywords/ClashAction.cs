@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -61,7 +62,7 @@ public static class ClashAction
     /// follow-up "if you win the clash" clause resolves for.</param>
     /// <param name="other">The opponent participating in the clash.</param>
     /// <param name="initiatorAgent">Agent consulted for the initiator's
-    /// top-or-bottom choice; falls back to <see cref="AgentRegistry"/> then
+    /// top-or-bottom choice; falls back to the initiator's seat then
     /// keep-on-top.</param>
     /// <param name="otherAgent">Agent consulted for the opponent's
     /// top-or-bottom choice; same fallback chain.</param>
@@ -135,7 +136,7 @@ public static class ClashAction
         if (opponent is null) return null;
 
         return await ClashAsync(
-            initiator, opponent, ctx.AgentFor(initiator), AgentRegistry.Get(opponent), ctx.Game, ctx.Ct)
+            initiator, opponent, ctx.AgentFor(initiator), otherAgent: null, ctx.Game, ctx.Ct)
             .ConfigureAwait(false);
     }
 
@@ -149,11 +150,18 @@ public static class ClashAction
         // CR 701.32a — no card revealed (empty library) → no choice to make.
         if (revealed is null) return;
 
-        var chooser = agent ?? AgentRegistry.Get(player);
-        var keepOnTop = chooser is null
-            ? true // No agent — keep on top (library-preserving default).
-            : await chooser.ChooseClashTopOrBottomAsync(game, revealed, ct)
-                .ConfigureAwait(false);
+        var decisions = PlayerDecisions.Of(player, agent);
+        var keepOnTop = !decisions.IsSeated(player)
+            // Nobody to ask — keep on top (library-preserving default).
+            || await decisions.Ask(new YesNo(
+                player,
+                new DecisionContext(DecisionReason.Clash, $"Keep {revealed.Name} on top of your library? (clash)")
+                {
+                    View = game,
+                })
+            {
+                Card = revealed,
+            }, ct).ConfigureAwait(false);
 
         // keepOnTop: the card is already on top of the library — no move.
         if (keepOnTop) return;

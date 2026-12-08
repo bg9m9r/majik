@@ -2086,7 +2086,7 @@ public static class CardDefRuntime
         // to the HAND and the rest to the GRAVEYARD. RevealTopAndChooseAsync
         // routes the moves through the registered ZoneService when present (so
         // CardMovedEvent / graveyard-leave triggers fire), prompts the live
-        // agent off the resolution context (falling back to AgentRegistry, then
+        // agent off the resolution context (falling back to the player's own seat, then
         // the deterministic first-card auto-pick for agentless harnesses), and
         // treats an empty / short library cleanly. CR 120.6 (reveal) + CR
         // 116.1b (player choice) + CR 701.13 graveyard routing.
@@ -2162,7 +2162,7 @@ public static class CardDefRuntime
                         // per-affected-player ResolutionContext.For(...).
                         var searchCtx = ResolutionContext.For(
                             affected,
-                            AgentRegistry.Get(affected),
+                            Majik.Core.Decisions.PlayerDecisions.AgentOf(affected),
                             ctx.Game,
                             chosenTargets: null,
                             ctx.Ct);

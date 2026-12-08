@@ -145,7 +145,8 @@ public static class ResolutionPayment
     {
         ArgumentNullException.ThrowIfNull(payer);
         ArgumentNullException.ThrowIfNull(ctx);
-        return AgentRegistry.Get(payer) ?? (ReferenceEquals(ctx.Controller, payer) ? ctx.Agent : null);
+        return Majik.Core.Decisions.PlayerDecisions.AgentOf(payer)
+            ?? (ReferenceEquals(ctx.Controller, payer) ? ctx.Agent : null);
     }
 
     private static TotalCost CostOf(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts, string? what) =>

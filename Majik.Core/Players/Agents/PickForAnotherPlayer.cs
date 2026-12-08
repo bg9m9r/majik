@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 
@@ -30,8 +31,8 @@ public static class PickForAnotherPlayer
     /// <paramref name="chooser"/> picks exactly <paramref name="count"/> of
     /// <paramref name="candidates"/> for <paramref name="forPlayer"/> (fewer
     /// when there are fewer: all of them, CR 609.3). The pick is mandatory
-    /// (CR 113.3): an answer that is not <paramref name="count"/> distinct
-    /// candidates is completed from the candidates in order.
+    /// (CR 113.3): the decisions channel refuses an answer that is not
+    /// <paramref name="count"/> distinct candidates.
     /// </summary>
     public static async Task<IReadOnlyList<ICard>> PickAsync(
         GameContext? ctx,
@@ -49,27 +50,20 @@ public static class PickForAnotherPlayer
         if (count <= 0 || candidates.Count == 0) return Array.Empty<ICard>();
         if (candidates.Count <= count) return candidates.ToList();
 
-        var agent = AgentRegistry.Get(chooser);
-        var picked = new List<ICard>();
-        if (agent != null)
-        {
-            var request = new ChoiceRequest(
-                count == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
-                label, Min: count, Max: count,
-                Candidates: candidates.Cast<object>().ToList(),
-                Intent: pickedHelpThem ? BotIntent.None : BotIntent.Removal,
-                ForAnother: new PickForAnother(forPlayer, pickedHelpThem));
-            var answer = await agent.ChooseAsync(ctx!, request, ct).ConfigureAwait(false);
-            foreach (var o in answer)
-                if (o is ICard c && candidates.Contains(c) && !picked.Contains(c) && picked.Count < count)
-                    picked.Add(c);
-        }
-        foreach (var c in candidates)
-        {
-            if (picked.Count >= count) break;
-            if (!picked.Contains(c)) picked.Add(c);
-        }
-        return picked;
+        var decisions = PlayerDecisions.Of(chooser);
+        if (!decisions.IsSeated(chooser)) return candidates.Take(count).ToList();
+
+        var request = new ChoiceRequest(
+            count == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
+            label, Min: count, Max: count,
+            Candidates: candidates.Cast<object>().ToList(),
+            Intent: pickedHelpThem ? BotIntent.None : BotIntent.Removal,
+            ForAnother: new PickForAnother(forPlayer, pickedHelpThem));
+        var answer = await decisions.Ask(new DeclarativeChoice(
+            chooser,
+            new DecisionContext(DecisionReason.Declarative, label) { View = ctx, Intent = request.Intent },
+            request), ct).ConfigureAwait(false);
+        return answer.Cast<ICard>().ToList();
     }
 
     /// <summary>

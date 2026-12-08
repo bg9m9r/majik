@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -105,15 +106,13 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
     /// </summary>
     private static async ValueTask<Permanent> ChooseToKeepAsync(Player? controller, string name, IReadOnlyList<Permanent> ranked)
     {
-        var agent = controller is null ? null : AgentRegistry.Get(controller);
-        if (agent is null) return ranked[0];
+        if (controller is null) return ranked[0];
+        var decisions = PlayerDecisions.Of(controller);
+        if (!decisions.IsSeated(controller)) return ranked[0];
 
-        var request = new ChoiceRequest(
-            ChoiceKind.PickOne, Question(name), Min: 1, Max: 1,
-            Candidates: ranked.Cast<object>().ToList());
-        var picked = await agent.ChooseAsync(null!, request).ConfigureAwait(false);
-        return picked.Count > 0 && picked[0] is Permanent p && ranked.Any(r => ReferenceEquals(r, p))
-            ? p
-            : ranked[0];
+        var picked = await decisions.Ask(new ChooseOne<ICard>(
+            controller, new DecisionContext(DecisionReason.Declarative, Question(name)), ranked))
+            .ConfigureAwait(false);
+        return (Permanent)picked!;
     }
 }

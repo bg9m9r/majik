@@ -145,9 +145,9 @@ public static class SacrificeChoice
         // The sacrificing player chooses (an opponent of the resolving
         // ability's controller answers on their own agent).
         // An agent passed in is asked even outside a live game.
-        var asked = agent;
-        agent ??= (ReferenceEquals(player, rc.Controller) ? rc.Agent : null) ?? AgentRegistry.Get(player);
-        if (agent is null || (rc.Game is null && asked is null))
+        var decisions = Majik.Core.Decisions.PlayerDecisions.Of(
+            player, agent ?? (ReferenceEquals(player, rc.Controller) ? rc.Agent : null));
+        if (!decisions.IsSeated(player) || (rc.Game is null && agent is null))
         {
             // A supplied resolver decides, and null from it declines; with
             // none, the first eligible permanent.
@@ -155,17 +155,24 @@ public static class SacrificeChoice
             var resolved = resolver();
             return resolved is not null && eligible.Contains(resolved) ? resolved : null;
         }
-        var chosen = await agent.ChooseAsync(rc.Game!, new ChoiceRequest(
+        var request = new ChoiceRequest(
             Kind: ChoiceKind.PickOne,
             Description: description,
             Min: optional ? 0 : 1,
             Max: 1,
             Candidates: eligible.Cast<object>().ToList(),
             Intent: intent | BotIntent.Sacrifice,
-            Optional: optional), rc.Ct).ConfigureAwait(false);
-        var pick = chosen.OfType<Permanent>().FirstOrDefault(p => p.Zone == ZoneType.Battlefield && eligible.Contains(p));
-        // A mandatory sacrifice is made even when the answer names nothing
-        // usable (CR 701.21a: the player must sacrifice one).
-        return pick ?? (optional ? null : eligible[0]);
+            Optional: optional);
+        var chosen = await decisions.Ask(new Majik.Core.Decisions.DeclarativeChoice(
+            player,
+            new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Declarative, description)
+            {
+                View = rc.Game,
+                Intent = request.Intent,
+            },
+            request), rc.Ct).ConfigureAwait(false);
+        // A mandatory sacrifice with no usable answer is refused by the
+        // channel, which takes the first (CR 701.21a: one must be sacrificed).
+        return chosen.OfType<Permanent>().FirstOrDefault();
     }
 }
