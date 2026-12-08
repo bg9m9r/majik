@@ -207,6 +207,61 @@ public sealed class YawgmothAndShockLandLinesInAGameTests
     }
 
     /// <summary>
+    /// #4921, the game the client's full-game test reported (Yawg against Burn,
+    /// seed 3): Young Wolf is sacrificed to Yawgmoth and "No target" is the
+    /// answer. Every counter put on anything from the activation until the stack
+    /// is empty is recorded by kind and permanent.
+    /// </summary>
+    [Fact]
+    [DeckValidation.Validates(Yawgmoth, 2)]
+    public async Task Yawgmoth_NoTarget_SacrificingYoungWolf_PutsNoMinusCounterAnywhere()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { Yawgmoth },
+                Battlefield: new[] { "Swamp", "Swamp", "Swamp", "Swamp", "Young Wolf", "Centaur Courser" }),
+            new Seat(Battlefield: new[] { "Craw Wurm" }));
+        var card = t.In(t.Alice, ZoneType.Hand, Yawgmoth);
+        t.PreferNames.Add("Young Wolf");
+        t.DeclineTargets = true;
+        var counters = new List<string>();
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.CounterAddedEvent>(e =>
+        {
+            lock (counters) counters.Add($"{e.Amount} {e.CounterType.Name} on {e.Target.Name}");
+        });
+        var cast = false;
+        var activated = false;
+        var handBefore = -1;
+
+        GameCommand? Alice(PromptDto p)
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (!cast) { cast = true; return LiveTable.Cast(card); }
+            if (activated || OnBattlefield(t.Alice, Yawgmoth) is not { } y) return null;
+            var id = SacrificeAbilityId(y);
+            if (p.LegalActions?.ActivatableAbilities?.Any(a => a.AbilityId == id) != true) return null;
+            activated = true;
+            handBefore = t.Alice.Zones.Hand.Count;
+            return new ActivateAbilityCommand(y.InstanceId, id);
+        }
+
+        await t.RunAsync(Alice);
+
+        t.Problems.Should().BeEmpty();
+        activated.Should().BeTrue();
+        var asked = t.Prompts.Where(p => p.PlayerId == t.Alice.Id && p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand))).ToList();
+        asked.Should().ContainSingle("Alice is asked once, for up to one target creature")
+            .Which.TargetsView!.MinTargets.Should().Be(0, "\"up to one\" may be answered with no target (CR 115.1b)");
+        t.Alice.Zones.Hand.Count.Should().Be(handBefore + 1, "the rest of the ability resolves: Alice drew a card");
+        counters.Should().NotContain(c => c.Contains(CounterType.MinusOneMinusOne.Name),
+            "no target was chosen, so no -1/-1 counter is put on anything (CR 601.2c, 608.2b)");
+        foreach (var c in t.Alice.Zones.Battlefield.GetCards().Concat(t.Bob.Zones.Battlefield.GetCards()).OfType<Permanent>())
+            c.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(0, $"no -1/-1 counter is on {c.Name}");
+        // The only counter of the activation is Young Wolf's own: undying
+        // returns it with a +1/+1 counter (CR 702.93a).
+        counters.Should().Equal($"1 {CounterType.PlusOnePlusOne.Name} on Young Wolf");
+    }
+
+    /// <summary>
     /// Overgrown Tomb played from hand: Alice is asked; paying 2 life lets it
     /// enter untapped and tap for Llanowar Elves at once; declining keeps her
     /// life and it enters tapped, so the Elves are not castable.

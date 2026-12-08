@@ -63,10 +63,9 @@ namespace Majik.Core.CardData.Factories;
 ///   control (CR 701.20), reusing the
 ///   <see cref="Fx.ReturnFromGraveyardToBattlefield"/> plumbing
 ///   (<see cref="ReanimateFactory"/> / <see cref="GravediggerFactory"/>).
-///   The 0..2 target slot honours an agent-set selection; absent one it
-///   deterministically picks the first (up to two) legal creature cards in
-///   the controller's graveyard (CR 608.2b — invalid / missing picks are a
-///   clean no-op), mirroring Gravedigger's first-card fallback.
+///   The 0..2 target slot returns exactly the chosen targets still legal
+///   (CR 608.2b); with none chosen ("up to two", CR 115.1b, 601.2c) nothing
+///   is returned (#4921) — there is no auto-picked card.
 ///
 /// ## "power 2 or less" filter (CR 109.3 / CR 208)
 /// "creature card with power 2 or less" reads the card's printed/base power
@@ -75,10 +74,6 @@ namespace Majik.Core.CardData.Factories;
 /// so the candidate filter uses <see cref="Creature.BasePower"/> &lt;= 2.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Real agent-driven "up to two" prompt</b>: production callers wire
-///   <see cref="TriggeredAbility.SetChosenTargets"/> from an agent prompt
-///   before the trigger resolves — same pattern as Gravedigger / Soulherder.
-///   The first-cards fallback is the dispatcher-path safety net.
 /// - <b>"New object" semantics on return (CR 400.7)</b>: v1 reuses the same
 ///   <see cref="Card"/> instances — identity-sensitive riders would diverge
 ///   from paper (same posture as Soulherder / Reanimate).
@@ -163,13 +158,11 @@ public static class ReveillarkFactory
         // destination — dies / bounce / exile / evoke-sacrifice / flicker),
         // same FromZone == Battlefield shape as Thragtusk's LTB.
         // ----------------------------------------------------------------
-        TriggeredAbility? ltb = null;
-
         var ltbEffect = Effect.WithContext(
             $"{CardName}: return up to two target creature cards with power 2 or less from your graveyard to the battlefield",
-            rc => ResolveReanimate(card, owner, ltb, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveReanimate(card, owner, rc, ResolvingGame.Zones(rc, zones)));
 
-        ltb = new TriggeredAbility(
+        var ltb = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
@@ -209,49 +202,25 @@ public static class ReveillarkFactory
             .ToList();
 
     /// <summary>
-    /// Shared LTB resolution. Reads the trigger's
-    /// <see cref="TriggeredAbility.ChosenTargets"/> (production path); falls
-    /// back to the first (up to two) legal creature cards in the
-    /// controller's graveyard when none was set (deterministic dispatcher
-    /// posture — mirrors <see cref="GravediggerFactory"/>'s first-card
-    /// fallback). Each pick is re-validated at resolution (CR 608.2b —
-    /// still in the controller's graveyard, still a creature card, still
-    /// power 2 or less) before being returned to the battlefield under the
+    /// Shared LTB resolution: the chosen targets, read off the resolution
+    /// context (which holds only targets still legal, CR 608.2b), are each
+    /// re-validated (still in the controller's graveyard, still a creature
+    /// card, still power 2 or less) and returned to the battlefield under the
     /// controller's control via <see cref="Fx.ReturnFromGraveyardToBattlefield"/>.
+    /// "Up to two" answered with no target returns nothing (CR 115.1b,
+    /// 601.2c; #4921) — there is no auto-picked card.
     /// </summary>
     private static void ResolveReanimate(
         Creature reveillark,
         Player owner,
-        TriggeredAbility? ltb,
+        ResolutionContext rc,
         ZoneService? zones)
     {
         // CR 110.2 — "your graveyard" is the controller's graveyard. Snapshot
         // the controller as of the event (control-change edge cases).
         var controller = reveillark.Controller ?? owner;
 
-        var picks = new List<Creature>();
-
-        // 1) Honour agent-set targets if present (production path).
-        if (ltb != null && ltb.ChosenTargets.Count > 0)
-        {
-            foreach (var slot in ltb.ChosenTargets)
-            {
-                foreach (var obj in slot)
-                {
-                    if (obj is Creature chosen && !picks.Contains(chosen))
-                    {
-                        picks.Add(chosen);
-                    }
-                }
-            }
-        }
-
-        // 2) Deterministic fallback — first (up to two) legal creature cards
-        // in the controller's graveyard (single-arg dispatcher path).
-        if (picks.Count == 0)
-        {
-            picks.AddRange(LegalTargets(controller).Take(MaxTargets));
-        }
+        var picks = rc.ChosenTargets.SelectMany(slot => slot).OfType<Creature>().Distinct().ToList();
 
         // CR — "up to two": never return more than the maximum.
         foreach (var pick in picks.Take(MaxTargets))

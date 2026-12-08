@@ -132,7 +132,7 @@ public class ReveillarkFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Reveillark_Ltb_ReturnsUpToTwoPowerTwoOrLessCreatures()
+    public async Task Reveillark_Ltb_ReturnsTheChosenPowerTwoOrLessCreatures()
     {
         var alice = new Player("Alice", 20);
 
@@ -147,28 +147,28 @@ public class ReveillarkFactoryTests
 
         var ltb = reveillark.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.InterveningIf is null);
+        ltb.SetChosenTargets(new[] { new object[] { small1, small2 } });
+        await ltb.ResolveAsync(agent: null, game: null);
 
-        foreach (var e in ltb.Effects) e.Execute();
-
-        // Both power<=2 creatures returned to battlefield.
-        alice.Zones.Battlefield.GetCards().Should().Contain(small1);
-        alice.Zones.Battlefield.GetCards().Should().Contain(small2);
+        // Both chosen creatures returned to the battlefield.
         small1.Zone.Should().Be(ZoneType.Battlefield);
         small2.Zone.Should().Be(ZoneType.Battlefield);
 
         // Power-3 creature stays in the graveyard (CR — "power 2 or less").
-        alice.Zones.Graveyard.GetCards().Should().Contain(big);
         big.Zone.Should().Be(ZoneType.Graveyard);
     }
 
+    /// <summary>
+    /// #4921 — "up to two target" answered with no target returns nothing
+    /// (CR 115.1b, 601.2c): no legal card in the graveyard is auto-picked.
+    /// </summary>
     [Fact]
-    public void Reveillark_Ltb_CapsAtTwoCreatures()
+    public async Task Reveillark_Ltb_WithNoTargetChosen_ReturnsNothing()
     {
         var alice = new Player("Alice", 20);
 
         var a = MakeGraveyardCreature(alice, "A", 1, 1);
         var b = MakeGraveyardCreature(alice, "B", 1, 1);
-        var cc = MakeGraveyardCreature(alice, "C", 1, 1);
 
         var reveillark = ReveillarkFactory.Create(alice);
         alice.Zones.Battlefield.AddCard(reveillark);
@@ -176,11 +176,11 @@ public class ReveillarkFactoryTests
 
         var ltb = reveillark.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.InterveningIf is null);
-        foreach (var e in ltb.Effects) e.Execute();
+        ltb.SetChosenTargets(new[] { Array.Empty<object>() });
+        await ltb.ResolveAsync(agent: null, game: null);
 
-        var returned = new[] { a, b, cc }
-            .Count(x => x.Zone == ZoneType.Battlefield);
-        returned.Should().Be(2, "CR — 'up to two' caps the reanimation at two cards");
+        a.Zone.Should().Be(ZoneType.Graveyard, "no target was chosen");
+        b.Zone.Should().Be(ZoneType.Graveyard, "no target was chosen");
     }
 
     [Fact]
