@@ -1,4 +1,4 @@
 card	line	proved by	text
 Bake into a Pie	hash	5484f81be036e443	
-Bake into a Pie	0	-	{2}{B}{B} Instant
-Bake into a Pie	1	-	Destroy target creature. Create a Food token.
+Bake into a Pie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{B} Instant
+Bake into a Pie	1	PredefinedTokenCardsInAGameTests.BakeIntoAPie_DestroysTheCreature_AndItsCasterGetsTheFood	Destroy target creature. Create a Food token.

@@ -14,13 +14,16 @@ namespace Majik.Core.Api.Tests.Families;
 /// "create N predefined tokens" (a spell's instruction, or what a permanent
 /// does when it enters), played in a real game. What the token is and does is
 /// <see cref="PredefinedTokenFamilyInAGameTests"/>; together they are the
-/// <c>family:&lt;token&gt;-token(you;N)</c> proof of the card's done record.
+/// <c>family:&lt;token&gt;(you;N)</c> proof of the card's done record, with
+/// <c>;this enters</c> for what a permanent does when it enters (the form of
+/// the keyword action families, #4888).
 /// </summary>
 public sealed class PredefinedTokenLinesInAGameTests
 {
     public sealed record TokenLine(string Card, int Line, PredefinedToken Token, int Count, bool IsSpell)
     {
-        public string Citation => $"{CardRecords.FamilyProofPrefix}{Token.FamilyName}(you;{Count})";
+        public string Citation =>
+            $"{CardRecords.FamilyProofPrefix}{Token.FamilyName}(you;{Count}{(IsSpell ? "" : ";this enters")})";
     }
 
     private static readonly string[] Numbers = ["a", "two", "three", "four"];

@@ -195,6 +195,26 @@ public sealed class PredefinedTokenFamilyInAGameTests
         On(t.Alice, name).Should().HaveCount(2 * (maker?.Count ?? 1), "twice that many tokens are created (CR 614.1a)");
     }
 
+    /// <summary>Anointed Procession doubles the tokens its controller creates,
+    /// and no one else's: Get Lost's Maps are its target's controller's.</summary>
+    [Theory]
+    [InlineData(true, 4)]
+    [InlineData(false, 2)]
+    public async Task AnointedProcession_DoublesOnlyItsControllersTokens(bool creatorHasIt, int maps)
+    {
+        string[] procession = ["Anointed Procession"];
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Get Lost"], Battlefield: ["Plains", "Wastes", .. creatorHasIt ? [] : procession]),
+            new Seat(Battlefield: ["Memnite", .. creatorHasIt ? procession : []]));
+        t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Memnite").InstanceId);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Get Lost"))));
+
+        t.Problems.Should().BeEmpty();
+        On(t.Bob, "Map").Should().HaveCount(maps);
+        On(t.Alice, "Map").Should().BeEmpty();
+    }
+
     // ── copies ──────────────────────────────────────────────────────────
 
     public static TheoryData<string> ArtifactTokens()
