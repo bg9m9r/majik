@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -135,7 +136,8 @@ public static class SakuraTribeScoutFactory
                 // Stoneforge Mystic).
                 if (agent != null)
                 {
-                    var optIn = (await agent.ChooseOptionalAsync(
+                    var optIn = (await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             "Put a land card from your hand onto the battlefield?",
                             BotIntent.Ramp, CardName).ConfigureAwait(false));
                     if (!optIn) return;

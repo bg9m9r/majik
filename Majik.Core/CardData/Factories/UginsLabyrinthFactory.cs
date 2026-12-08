@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Mana;
 using Majik.Core.Players;
@@ -198,7 +199,8 @@ public static class UginsLabyrinthFactory
                 // mana upside is strictly beneficial).
                 bool wantsToExile = agent == null
                     ? true
-                    : (await agent.ChooseOptionalAsync(
+                    : (await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         $"Exile a colorless card (MV 7+) from your hand to imprint on {CardName}?",
                         BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false));
 

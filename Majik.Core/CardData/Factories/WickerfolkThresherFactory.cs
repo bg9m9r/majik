@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
@@ -178,9 +179,9 @@ public static class WickerfolkThresherFactory
         {
             // "you may put it onto the battlefield." Beneficial ramp →
             // BotIntent.CheatIntoPlay (default heuristic accepts).
-            var agent = ctx.AgentFor(player);
-            putOntoBattlefield = agent != null
-                ? await agent.ChooseOptionalAsync(
+            putOntoBattlefield = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.MayAsync(
+                        player, ctx.Game,
                         $"{CardName}: put the looked-at land onto the battlefield?",
                         BotIntent.CheatIntoPlay, CardName,
                         ctx.Ct).ConfigureAwait(false)

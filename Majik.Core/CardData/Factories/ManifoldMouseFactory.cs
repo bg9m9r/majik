@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -127,11 +128,11 @@ public static class ManifoldMouseFactory
                 // the modal pick through the resolving agent; default to Double
                 // strike (index 0) when no agent / game context is wired.
                 var keyword = ModeDoubleStrike;
-                if (ctx.Agent != null && ctx.Game != null)
+                if (ctx.Game != null && ctx.Decisions.IsSeated(ctx.Controller))
                 {
                     var modes = new[] { ModeDoubleStrike, ModeTrample };
-                    var idx = await ctx.Agent
-                        .ChooseModeAsync(ctx.Game, modes, modeIntents: null, ctx.Ct)
+                    var idx = await ctx.Decisions
+                        .ModeAsync(ctx.Controller, ctx.Game, modes, intents: null, ctx.Ct)
                         .ConfigureAwait(false);
                     keyword = idx == 1 ? ModeTrample : ModeDoubleStrike;
                 }

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -217,15 +218,14 @@ public static class GlissaSunslayerFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player controller, int defaultMode, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return defaultMode;
+        if (!ctx.Decisions.IsSeated(controller)) return defaultMode;
 
         try
         {
-            var pick = await agent.ChooseModeAsync(ctx.Game!, modes: Modes, modeIntents: ModeIntents)
+            var pick = await ctx.Decisions.ModeAsync(controller, ctx.Game, modes: Modes, intents: ModeIntents)
                 .ConfigureAwait(false);
 
-            if (pick >= 0 && pick < Modes.Count) return pick;
+            return pick;
         }
         catch
         {

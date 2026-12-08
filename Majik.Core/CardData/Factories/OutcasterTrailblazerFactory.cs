@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
@@ -127,10 +128,10 @@ public static class OutcasterTrailblazerFactory
                 // CR 105.2 — the five colours; colourless is not a colour, so
                 // it is excluded from "any color".
                 var color = ManaColor.Green;
-                if (ctx.Agent is { } agent)
+                if (ctx.Controller is { } chooser && ctx.Decisions.IsSeated(chooser))
                 {
-                    color = await agent
-                        .ChooseColorAsync(ctx.Game, $"{CardName}: mana colour", fallback: ManaColor.Green, ctx.Ct)
+                    color = await ctx.Decisions
+                        .ManaColorAsync(chooser, ctx.Game, $"{CardName}: mana colour", ManaColor.Green, ctx.Ct)
                         .ConfigureAwait(false);
                 }
 

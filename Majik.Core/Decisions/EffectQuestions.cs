@@ -3,14 +3,16 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Decisions;
 
 /// <summary>
 /// The questions many effects ask in the same words, each as its decision
-/// record, put through the channel to the agent the effect holds for the asked
-/// player (<see cref="AgentDecisions.Of"/>). The channel judges the answer; no
-/// caller checks it.
+/// record: on the channel a caller names (card code names its context's,
+/// <c>ResolutionContext.Decisions</c>), or to the agent an effect holds for the
+/// asked player (<see cref="AgentDecisions.Of"/>). The channel judges the
+/// answer; no caller checks it.
 /// </summary>
 internal static class EffectQuestions
 {
@@ -18,7 +20,16 @@ internal static class EffectQuestions
     public static Task<bool> MayAsync(
         IPlayerAgent agent, Player player, GameContext? view, string question, BotIntent intent,
         string? sourceName, CancellationToken ct) =>
-        AgentDecisions.Of(agent).Ask(
+        AgentDecisions.Of(agent).MayAsync(player, view, question, intent, sourceName, ct);
+
+    // The same questions for card code, which asks through its context
+    // (ResolutionContext.Decisions, #4613): no agent in hand.
+
+    /// <summary>A "you may".</summary>
+    public static Task<bool> MayAsync(
+        this IDecisions decisions, Player player, GameContext? view, string question, BotIntent intent,
+        string? sourceName, CancellationToken ct = default) =>
+        decisions.Ask(
             new YesNo(player, new DecisionContext(DecisionReason.May, question)
             {
                 View = view,
@@ -26,6 +37,88 @@ internal static class EffectQuestions
                 SourceName = sourceName,
             }),
             ct);
+
+    /// <summary>A yes or no a seat answers from the game it is shown, with no
+    /// intent for a bot: not the same prompt as <c>MayAsync</c>, and a bot
+    /// answers the two differently. One of the two goes with
+    /// <c>IPlayerAgent</c> (step 8.6).</summary>
+    public static Task<bool> YesNoAsync(
+        this IDecisions decisions, Player player, GameContext? view, string question, string? sourceName,
+        CancellationToken ct = default) =>
+        decisions.Ask(
+            new YesNo(player, new DecisionContext(DecisionReason.May, question)
+            {
+                View = view,
+                SourceName = sourceName,
+            })
+            {
+                Via = PromptMethod.ChooseYesNoNamed,
+            },
+            ct);
+
+    /// <summary>CR 700.2 — one mode of <paramref name="modes"/>, by index.</summary>
+    public static async Task<int> ModeAsync(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<string> modes,
+        IReadOnlyList<BotIntent>? intents, CancellationToken ct = default)
+    {
+        var chosen = await decisions.Ask(
+            new ChooseOption(player, new DecisionContext(DecisionReason.Modes) { View = view }, modes)
+            {
+                Intents = intents,
+            },
+            ct).ConfigureAwait(false);
+        return chosen is { Count: > 0 } ? chosen[0] : 0;
+    }
+
+    /// <summary>The X of <paramref name="source"/>, from 0. No upper bound is
+    /// put to the seat: the asking effect takes as much of the answer as can
+    /// be paid.</summary>
+    public static Task<int> XAsync(
+        this IDecisions decisions, Player player, GameContext? view, ICard source, CancellationToken ct = default) =>
+        decisions.Ask(
+            new ChooseNumber(player, new DecisionContext(DecisionReason.X) { View = view, Source = source }), ct);
+
+    /// <summary>A color of mana; <paramref name="suggested"/> where nobody says.</summary>
+    public static Task<ManaColor> ManaColorAsync(
+        this IDecisions decisions, Player player, GameContext? view, string label, ManaColor suggested,
+        CancellationToken ct = default) =>
+        decisions.Ask(
+            new ChooseOne<ManaColor>(
+                player,
+                new DecisionContext(DecisionReason.Color, label) { View = view, Intent = BotIntent.Ramp },
+                ChannelAgent.FiveColors)
+            {
+                Suggested = suggested,
+            },
+            ct);
+
+    /// <summary>Cards separated into two piles.</summary>
+    public static async Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> TwoPilesAsync(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> objects, BotIntent intent,
+        CancellationToken ct = default)
+    {
+        var separated = await decisions.Ask(
+            new Separate(player, new DecisionContext(DecisionReason.Piles) { View = view, Intent = intent }, objects),
+            ct).ConfigureAwait(false);
+        return (separated.Kept, separated.Rest);
+    }
+
+    /// <summary>One of two piles: 0 or 1.</summary>
+    public static async Task<int> PileAsync(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> pileOne,
+        IReadOnlyList<ICard> pileTwo, string label, BotIntent intent, CancellationToken ct = default)
+    {
+        var chosen = await decisions.Ask(
+            new ChooseOption(
+                player,
+                new DecisionContext(DecisionReason.Pile, label) { View = view, Intent = intent },
+                ChannelAgent.TwoPileNames)
+            {
+                Piles = new TwoPiles(pileOne, pileTwo),
+            },
+            ct).ConfigureAwait(false);
+        return chosen is { Count: > 0 } ? chosen[0] : 0;
+    }
 
     /// <summary>CR 614.12 — a yes or no answered as a permanent enters, shown with the card.</summary>
     public static Task<bool> AsEntersAsync(

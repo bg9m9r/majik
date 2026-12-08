@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -138,7 +139,8 @@ public static class GhostQuarterFactory
                 var agent = ctx.AgentFor(destroyedController);
                 if (agent != null)
                 {
-                    var yes = (await agent.ChooseOptionalAsync(
+                    var yes = (await ctx.Decisions.MayAsync(
+                        destroyedController, ctx.Game,
                         "Search your library for a basic land card?",
                         BotIntent.Tutor, CardName).ConfigureAwait(false));
                     if (!yes)

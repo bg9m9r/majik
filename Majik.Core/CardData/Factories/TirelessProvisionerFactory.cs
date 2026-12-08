@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -163,16 +164,15 @@ public static class TirelessProvisionerFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return ModeTreasure;
+        if (!ctx.Decisions.IsSeated(controller)) return ModeTreasure;
 
         int pick;
         try
         {
-            pick = await agent.ChooseModeAsync(
-                    ctx.Game!,
+            pick = await ctx.Decisions.ModeAsync(
+                    controller, ctx.Game,
                     modes: Modes,
-                    modeIntents: ModeIntents)
+                    intents: ModeIntents)
                 .ConfigureAwait(false);
         }
         catch
@@ -183,8 +183,6 @@ public static class TirelessProvisionerFactory
             return ModeTreasure;
         }
 
-        // Clamp out-of-range agent picks to the Treasure default
-        // (defensive — CR 700.2 requires a legal mode).
-        return pick == ModeFood ? ModeFood : ModeTreasure;
+        return pick;
     }
 }

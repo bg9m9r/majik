@@ -117,14 +117,23 @@ public sealed record ResolutionContext(
 
     /// <summary>
     /// CR 101.4 — how this resolution asks a player a question: the decisions
-    /// channel of the game it resolves in, which finds who answers for each
-    /// player. An effect run by hand, with no game, asks each player's agent
-    /// as <see cref="AgentFor"/> gives it; a player with none takes the
-    /// decision's fallback.
+    /// channel of the game it resolves in, which judges every answer. Who
+    /// answers is who <see cref="AgentFor"/> names: the agent the resolution
+    /// was handed answers its controller's decisions, and every other player
+    /// is asked at their own seat. An effect run by hand, with no game, asks
+    /// the same agents; a player with none takes the decision's fallback.
     /// </summary>
-    public Majik.Core.Decisions.IDecisions Decisions =>
-        Controller?.Game?.Services.Decisions
-        ?? (Majik.Core.Decisions.IDecisions)new Majik.Core.Decisions.AgentDecisions(AgentFor);
+    public Majik.Core.Decisions.IDecisions Decisions
+    {
+        get
+        {
+            if (Controller?.Game?.Services.Decisions is not { } channel)
+                return new Majik.Core.Decisions.AgentDecisions(AgentFor);
+            return Agent is null ? channel : new Majik.Core.Decisions.AgentDecisions(HandedAgent, channel);
+        }
+    }
+
+    private IPlayerAgent? HandedAgent(Player chooser) => ReferenceEquals(chooser, Controller) ? Agent : null;
 
     /// <summary>
     /// CR 701.27f — how many times the source of the resolving ACTIVATED

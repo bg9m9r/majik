@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -185,8 +186,8 @@ public static class ThroughTheBreachFactory
         Creature? pick;
         if (agent != null)
         {
-            var yes = await agent.ChooseOptionalAsync(
-                "Put a creature card from your hand onto the battlefield?",
+            var yes = await AgentDecisions.Of(agent).MayAsync(
+                caster, ctx.Game, "Put a creature card from your hand onto the battlefield?",
                 BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
             var chosen = await agent.ChooseFromHandAsync(

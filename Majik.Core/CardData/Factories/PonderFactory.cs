@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -118,12 +119,10 @@ public static class PonderFactory
                 // tutor factories use). With no agent registered the
                 // IPlayerAgent default-heuristic accept branch fires, so
                 // legacy callers get the historical auto-shuffle posture.
-                var shuffleAgent = ctx.AgentFor(caster);
-                if (shuffleAgent != null)
+                if (ctx.Decisions.IsSeated(caster))
                 {
-                    // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    var shouldShuffle = (await shuffleAgent.ChooseOptionalAsync(
-                        "Shuffle your library?",
+                    var shouldShuffle = (await ctx.Decisions.MayAsync(
+                        caster, ctx.Game, "Shuffle your library?",
                         BotIntent.LibraryReorder, CardName).ConfigureAwait(false));
                     if (shouldShuffle)
                     {

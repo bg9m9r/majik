@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -183,8 +184,7 @@ public static class FelotharDawnOfTheAbzanFactory
             // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
             var controller = card.Controller ?? owner;
 
-            var agent = ctx.AgentFor(controller);
-            if (agent == null) return; // no decision-maker → "you may" defaults to declining.
+            if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" defaults to declining.
 
             // 1. "you may sacrifice a nonland permanent" (CR 601.2b — optional;
             //    the reflexive clause is gated behind actually taking it). CR
@@ -196,8 +196,8 @@ public static class FelotharDawnOfTheAbzanFactory
             var fodder = SacrificeChoice.Eligible(controller, c => !c.HasType(CardType.Land));
             if (fodder.Count == 0) return; // nothing to sacrifice → the "may" can't be taken.
 
-            var wantsTo = await agent
-                .ChooseYesNoAsync(ctx.Game, "Sacrifice a nonland permanent?", CardName, ctx.Ct)
+            var wantsTo = await ctx.Decisions
+                .YesNoAsync(controller, ctx.Game, "Sacrifice a nonland permanent?", CardName, ctx.Ct)
                 .ConfigureAwait(false);
             if (!wantsTo) return;
 

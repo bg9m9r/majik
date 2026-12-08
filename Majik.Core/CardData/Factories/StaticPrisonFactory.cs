@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -99,12 +100,12 @@ public static class StaticPrisonFactory
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)
     {
         if (controller.EnergyCounters < KeepCost) return false;
-        var agent = ctx.AgentFor(controller);
         // No decision-maker: keep it when affordable. The game-context prompt
         // reaches a person (the intent-only overload is decided by a default
         // heuristic and never asks one).
-        var pay = agent == null || await agent.ChooseYesNoAsync(
-            ctx.Game, $"Pay {{E}} to keep {CardName}? If you don't, sacrifice it.", CardName, ctx.Ct).ConfigureAwait(false);
+        var pay = !ctx.Decisions.IsSeated(controller) || await ctx.Decisions.YesNoAsync(
+            controller, ctx.Game, $"Pay {{E}} to keep {CardName}? If you don't, sacrifice it.", CardName, ctx.Ct)
+            .ConfigureAwait(false);
         return pay && controller.PayEnergy(KeepCost);
     }
 }

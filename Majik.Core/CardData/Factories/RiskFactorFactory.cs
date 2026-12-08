@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -151,9 +152,9 @@ public static class RiskFactorFactory
                             // offered only to the targeted opponent. Default
                             // agent declines (downside life loss).
                             // #4195: the opponent's own seat, awaited.
-                            var agent = ctx.AgentFor(opponent);
-                            var accepts = agent is not null
-                                && await agent.ChooseOptionalAsync(
+                            var accepts = ctx.Decisions.IsSeated(opponent)
+                                && await ctx.Decisions.MayAsync(
+                                    opponent, ctx.Game,
                                     $"Have {CardName} deal {DamageAmount} damage to you?",
                                     BotIntent.LoseLife | BotIntent.CostToDecline, CardName, ctx.Ct)
                                     .ConfigureAwait(false); // No agent → decline.
