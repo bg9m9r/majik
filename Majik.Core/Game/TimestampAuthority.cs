@@ -49,12 +49,17 @@ namespace Majik.Core.Game;
 public sealed class TimestampAuthority
 {
     private readonly Func<ILogicalClock> _clock;
+    private readonly Func<IReadOnlyList<Player>>? _apnap;
     private List<(Card Card, Timestamp Stamp)>? _together;
 
-    internal TimestampAuthority(Func<ILogicalClock> clock)
+    /// <param name="clock">The game's clock.</param>
+    /// <param name="apnap">The game's players in APNAP order now (CR 101.4);
+    /// null where there is no game.</param>
+    internal TimestampAuthority(Func<ILogicalClock> clock, Func<IReadOnlyList<Player>>? apnap = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         _clock = clock;
+        _apnap = apnap;
     }
 
     /// <summary>
@@ -67,8 +72,11 @@ public sealed class TimestampAuthority
 
     /// <summary>The authority of <paramref name="card"/>'s game; for a card in
     /// no game, <see cref="Current"/>.</summary>
-    internal static TimestampAuthority For(ICard? card) =>
-        (card?.Owner ?? card?.Controller)?.Game?.Timestamps ?? Current;
+    internal static TimestampAuthority For(ICard? card) => Of(card?.Owner ?? card?.Controller);
+
+    /// <summary>The authority of <paramref name="player"/>'s game; for a
+    /// player in no game, <see cref="Current"/>.</summary>
+    internal static TimestampAuthority Of(Player? player) => player?.Game?.Timestamps ?? Current;
 
     /// <summary>The one place a stamp is made.</summary>
     private Timestamp Next() => new(_clock().NextOrder());
@@ -109,32 +117,33 @@ public sealed class TimestampAuthority
 
     /// <summary>
     /// CR 613.7m — until the scope ends, the objects that enter a zone do so at
-    /// once. When it ends their relative stamps are the APNAP order (CR 101.4):
-    /// the objects <paramref name="activePlayer"/> controls (or owns, with no
-    /// controller) are the earlier ones, then each other player's in
-    /// <paramref name="turnOrder"/>. Within one player's objects the order they
-    /// were put in stands; that player's own choice of it is
-    /// <c>Majik-Gaming/majik#4992</c>.
+    /// once: one effect puts them there together (Living End, a mass return, a
+    /// spell that makes each player put a card onto the battlefield). When it
+    /// ends their relative stamps are the APNAP order (CR 101.4): the objects
+    /// the active player controls (or owns, with no controller) are the
+    /// earlier ones, then each other player's in turn order. Within one
+    /// player's objects the order the effect put them in stands; that player's
+    /// own choice of it is <c>Majik-Gaming/majik#4991</c>.
     ///
     /// <para>The objects keep the stamps the entry gave out, in the new order,
     /// so nothing else stamped meanwhile changes place against the group. A
-    /// scope opened inside another joins it.</para>
+    /// scope opened inside another joins it. Outside a game (no players to
+    /// order by) the scope does nothing.</para>
     /// </summary>
-    internal IDisposable Together(Player activePlayer, IReadOnlyList<Player> turnOrder)
+    internal IDisposable Together()
     {
-        ArgumentNullException.ThrowIfNull(activePlayer);
-        ArgumentNullException.ThrowIfNull(turnOrder);
-        if (_together is not null || ReferenceEquals(this, Current)) return Joined.Instance;
+        if (_together is not null || _apnap is null) return Joined.Instance;
         _together = new List<(Card, Timestamp)>();
-        return new EnteringTogether(this, Services.ApnapOrdering.Players(turnOrder, activePlayer));
+        return new EnteringTogether(this);
     }
 
-    private void Order(IReadOnlyList<Player> apnap)
+    private void Order()
     {
         var entered = _together!;
         _together = null;
-        // Only what is still the object that entered: one that has moved on
-        // (a replacement, a trigger of an earlier scope) was stamped again.
+        var apnap = _apnap!();
+        // An object stamped again since (it moved on, became attached) takes part
+        // with its last entry in the scope if that is its stamp now, else not at all.
         entered.RemoveAll(e => e.Card.Timestamp != e.Stamp);
         if (entered.Count < 2) return;
 
@@ -154,7 +163,7 @@ public sealed class TimestampAuthority
         return apnap.Count;
     }
 
-    private sealed class EnteringTogether(TimestampAuthority authority, IReadOnlyList<Player> apnap) : IDisposable
+    private sealed class EnteringTogether(TimestampAuthority authority) : IDisposable
     {
         private bool _ended;
 
@@ -162,7 +171,7 @@ public sealed class TimestampAuthority
         {
             if (_ended) return;
             _ended = true;
-            authority.Order(apnap);
+            authority.Order();
         }
     }
 

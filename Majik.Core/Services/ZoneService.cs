@@ -379,12 +379,15 @@ public class ZoneService
         try
         {
             card.HeldBy?.RemoveCard(card);
+            var madeThere = card.Zone == destination.Type;
             // Controller first, so what it registers as it arrives reads it.
             TakeController(card, destination.Type, destination.Player);
             destination.Place(card, index: null);
+            // CR 613.7d: stamped by the zone change itself (Card.Zone), except a
+            // card placed in the zone it was made in (a library), which changes none.
+            if (madeThere) card.StampAsSetUp(Majik.Core.Game.TimestampAuthority.For(card));
             if (destination.Type == ZoneType.Battlefield && card is Permanent permanent)
             {
-                // CR 613.7d: stamped by the zone change itself (Card.Zone).
                 EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b
                 permanent.ClearSummoningSickness();         // CR 302.6
             }

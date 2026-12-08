@@ -455,8 +455,10 @@ public partial class Card : ICard
     /// it is in (CR 613.7d) or, for a permanent, when it last became attached
     /// (CR 613.7e), was turned face up or face down (CR 613.7f) or transformed
     /// (CR 613.7g). A card that changes zones is a new object with a new stamp
-    /// (CR 400.7). The Zone setter and the permanent's own status changes are
-    /// the only writers.
+    /// (CR 400.7). A card of a deck starts the game in its library without entering
+    /// it, so the game stamps it as it is set up (<see cref="StampAsSetUp"/>); a
+    /// card in no game has no stamp. That, the Zone setter and the permanent's own
+    /// status changes are the only writers.
     /// </summary>
     public Majik.Core.Layers.Timestamp Timestamp { get; private set; }
 
@@ -464,6 +466,12 @@ public partial class Card : ICard
     /// place among objects that entered at once (CR 613.7m). Called by
     /// <see cref="Majik.Core.Game.TimestampAuthority"/> only.</summary>
     internal void TakeStamp(Majik.Core.Layers.Timestamp stamp) => Timestamp = stamp;
+
+    /// <summary>CR 613.7d — this card is in the zone it starts the game in: a
+    /// card is made as a library card, so the Zone setter saw no entry.
+    /// <paramref name="by"/>, its game's authority, stamps it. For the set-up of
+    /// a game and of a starting position only.</summary>
+    internal void StampAsSetUp(Majik.Core.Game.TimestampAuthority by) => Timestamp = by.ForAnObjectEntering(this);
 
     /// <summary>CR 613.7e-g — this permanent is stamped again.</summary>
     private protected void StampAgain(Majik.Core.Layers.Timestamp stamp) => Timestamp = stamp;
