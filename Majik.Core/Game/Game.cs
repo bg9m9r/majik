@@ -76,6 +76,15 @@ public sealed class Game
     public ILogicalClock Clock { get; private set; }
 
     /// <summary>
+    /// CR 613.7 — the game's one timestamp authority: every stamp an object,
+    /// a counter or a continuous effect of this game has is made by it, on
+    /// <see cref="Clock"/>.
+    /// </summary>
+    public TimestampAuthority Timestamps => _timestamps ??= new TimestampAuthority(() => Clock);
+
+    private TimestampAuthority? _timestamps;
+
+    /// <summary>
     /// Make this game the current async flow's game until disposed: the static
     /// registries resolve this game's stores
     /// (<see cref="GameServices.Registries"/>), its <see cref="Clock"/> is the

@@ -1,3 +1,6 @@
+using Majik.Core.Game;
+using Majik.Core.Layers;
+
 namespace Majik.Core.Counters;
 
 /// <summary>
@@ -8,6 +11,23 @@ namespace Majik.Core.Counters;
 public sealed class CounterCollection
 {
     private readonly Dictionary<CounterType, int> _counts = new();
+
+    // CR 613.7c — when the counters of each kind were last put on.
+    private Dictionary<CounterType, Timestamp>? _since;
+
+    /// <summary>
+    /// CR 613.7c — the game's timestamp authority, wired by the object the
+    /// counters are on; unset, the one of the game the current flow is in.
+    /// </summary>
+    internal Func<TimestampAuthority>? Stamps { get; set; }
+
+    /// <summary>
+    /// CR 613.7c — the timestamp of the counters of <paramref name="type"/>:
+    /// each counter receives one as it is put on, and every counter of that
+    /// kind already there receives the same one. No stamp when there is none.
+    /// </summary>
+    public Timestamp Since(CounterType type) =>
+        _since is not null && _since.TryGetValue(type, out var stamp) ? stamp : default;
 
     /// <summary>
     /// CR 613 — optional hook the owning <see cref="Majik.Core.Cards.Permanent"/>
@@ -26,6 +46,8 @@ public sealed class CounterCollection
     {
         if (amount <= 0) return;
         _counts[type] = Count(type) + amount;
+        // CR 613.7c — stamped as it is put on; the others of its kind with it.
+        (_since ??= new())[type] = (Stamps?.Invoke() ?? TimestampAuthority.Current).ForACounter();
         OnMutated?.Invoke();
     }
 
@@ -34,7 +56,11 @@ public sealed class CounterCollection
         if (amount <= 0) return;
         var cur = Count(type);
         var next = Math.Max(0, cur - amount);
-        if (next == 0) _counts.Remove(type);
+        if (next == 0)
+        {
+            _counts.Remove(type);
+            _since?.Remove(type);
+        }
         else _counts[type] = next;
         OnMutated?.Invoke();
     }
@@ -50,6 +76,7 @@ public sealed class CounterCollection
         if (_counts.Count == 0) return 0;
         var total = _counts.Values.Sum();
         _counts.Clear();
+        _since?.Clear();
         OnMutated?.Invoke();
         return total;
     }
@@ -62,6 +89,7 @@ public sealed class CounterCollection
     {
         var copy = new CounterCollection();
         foreach (var (type, n) in _counts) copy._counts[type] = n;
+        if (_since is { Count: > 0 }) copy._since = new(_since);
         return copy;
     }
 

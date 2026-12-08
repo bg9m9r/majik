@@ -384,7 +384,7 @@ public class ZoneService
             destination.Place(card, index: null);
             if (destination.Type == ZoneType.Battlefield && card is Permanent permanent)
             {
-                permanent.MarkEnteredBattlefield();         // CR 613.7d
+                // CR 613.7d: stamped by the zone change itself (Card.Zone).
                 EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b
                 permanent.ClearSummoningSickness();         // CR 302.6
             }
@@ -689,7 +689,7 @@ public class ZoneService
 
         if (finalToZone == ZoneType.Battlefield && card is Permanent permanent)
         {
-            permanent.MarkEnteredBattlefield();
+            // CR 613.7d — it was stamped as its zone changed (Card.Zone).
             // CR 614.1c — enters with the tapped status; not a tap (no event).
             if (intent.EntersTapped && !permanent.IsTapped)
             {

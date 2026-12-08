@@ -120,7 +120,6 @@ public sealed class MutableFieldTripwireTests
             "DealtDeathtouchDamage",    // COPIED
             "WasDealtDamageThisTurn",   // COPIED
             "HasSummoningSickness",     // COPIED
-            "EnteredBattlefieldTimestamp", // COPIED
             "RegenerationShields",      // COPIED
             "LoyaltyAbilityActivatedThisTurn", // COPIED
             "LoyaltyBody",              // COPIED
