@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -22,7 +23,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class MapTokenCreaturesTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public void Dispose()
     {
@@ -30,8 +32,11 @@ public class MapTokenCreaturesTests : IDisposable
         ZoneServiceRegistry.Clear();
     }
 
-    private static void ExecuteEtb(Creature card) =>
+    private void ExecuteEtb(Creature card)
+    {
+        _game.Place(_alice, card);
         ExecuteTrigger(card.Abilities.OfType<TriggeredAbility>().First());
+    }
 
     private static void ExecuteTrigger(TriggeredAbility trigger)
     {
@@ -57,7 +62,7 @@ public class MapTokenCreaturesTests : IDisposable
     public void CenoteScout_Etb_NonLandOnTop_CounterOnSelf()
     {
         var spell = new Creature("Big", "{G}", 3, 3);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true);
         AgentRegistry.Set(_alice, agent);
@@ -73,7 +78,7 @@ public class MapTokenCreaturesTests : IDisposable
     public void CenoteScout_Etb_LandOnTop_GoesToHand()
     {
         var land = new Land("Forest");
-        _alice.Zones.Library.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Library);
 
         var scout = CenoteScoutFactory.Create(_alice);
         ExecuteEtb(scout);
