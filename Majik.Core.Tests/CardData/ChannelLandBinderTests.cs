@@ -496,7 +496,7 @@ public class ChannelLandBinderTests
         LiveAttack.Declare(_alice, bob, attacker);
         LiveAttack.Block(blocker, attacker);
 
-        var candidates = request.ResolveCandidates(Ctx(bob));
+        var candidates = request.CandidatesIn(Ctx(bob));
 
         candidates.Should().Contain(new object[] { attacker, blocker });
         candidates.Should().NotContain(idle,
@@ -512,7 +512,7 @@ public class ChannelLandBinderTests
         Bears("Idle", bob); // a creature exists, but no combat is happening
 
 
-        request.ResolveCandidates(Ctx(bob)).Should().BeEmpty(
+        request.CandidatesIn(Ctx(bob)).Should().BeEmpty(
             "with no live combat there is no attacking/blocking creature to target");
     }
 
@@ -603,7 +603,7 @@ public class ChannelLandBinderTests
         // is no longer the object the game's combat names (CR 506.4, 400.7).
         _game.Services.Zones.MoveCard(attacker, ZoneType.Battlefield, ZoneType.Hand);
 
-        var candidates = request.ResolveCandidates(Ctx(bob));
+        var candidates = request.CandidatesIn(Ctx(bob));
 
         candidates.Should().NotContain(attacker,
             "a creature that left the battlefield is no longer attacking (CR 506.4a)");

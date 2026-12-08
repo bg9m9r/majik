@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -76,22 +77,17 @@ public static class TerrorFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonartifact nonblack creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Gather every nonblack, nonartifact creature on any
-                    // battlefield. Removal intent in the bot's ranker
-                    // pushes the opponent's biggest qualifying threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => !CardColors.GetColors(c).Contains(ManaColor.Black))
-                        .Where(c => !c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonartifact nonblack creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !CardColors.GetColors(c).Contains(ManaColor.Black))
+                            .Where(c => !c.HasType(CardType.Artifact))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

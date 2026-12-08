@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -377,18 +378,14 @@ public static class AgathasSoulCauldronFactory
                         },
                         new[]
                         {
-                            new TargetRequest(
-                                Description: "target creature you control (+1/+1 counter)",
-                                MinTargets: 1,
-                                MaxTargets: 1,
-                                LegalCandidates: Array.Empty<object>(),
-                                Intent: BotIntent.Buff,
-                                // "creature you control" — the Cauldron controller's
-                                // creatures by current type (CR 205.1b, 613.1d; #4348).
-                                CandidateGatherer: ctx => controller.Zones.Battlefield.GetCards()
-                                    .Creatures()
-                                    .Cast<object>()
-                                    .ToList()),
+                            TargetRequest.For(
+                                TargetSpec.Matching(
+                                    "target creature you control (+1/+1 counter)",
+                                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                                        .Creatures()
+                                        .Cast<object>()
+                                        .ToList()),
+                                BotIntent.Buff),
                         }), rc).ConfigureAwait(false);
                 }
             });
@@ -400,17 +397,14 @@ public static class AgathasSoulCauldronFactory
             effects: new IEffect[] { exileEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "exile target card from a graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    // "a graveyard" — any player's graveyard (CR 109 / 400.3).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "exile target card from a graveyard",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Graveyard.GetCards())
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.None),
             });
 
         cauldron.AddAbility(tapAbility);

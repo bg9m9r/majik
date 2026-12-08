@@ -10,6 +10,7 @@ using Majik.Core.Spells;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -118,18 +119,16 @@ public static class FaebloomTrickFactory
             });
 
     /// <summary>CR 115.1 — "target creature an opponent controls".</summary>
-    private static TargetRequest OpponentCreatureRequest(Player caster) => new(
-        "target creature an opponent controls",
-        MinTargets: 1,
-        MaxTargets: 1,
-        LegalCandidates: Array.Empty<object>(),
-        BotIntent.Removal,
-        CandidateGatherer: gameCtx => gameCtx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .Creatures()
-            .Where(c => !ReferenceEquals(c.Controller, caster))
-            .Cast<object>()
-            .ToList());
+    private static TargetRequest OpponentCreatureRequest(Player caster) => TargetRequest.For(
+        TargetSpec.Matching(
+            "target creature an opponent controls",
+            static view => view.Game.AllPlayers
+                .SelectMany(p => p.Zones.Battlefield.GetCards())
+                .Creatures()
+                .Where(c => !ReferenceEquals(c.Controller, view.Viewer))
+                .Cast<object>()
+                .ToList()),
+        BotIntent.Removal);
 
     /// <summary>
     /// CR 111 / 111.4 — create two 1/1 blue Faerie creature tokens with flying

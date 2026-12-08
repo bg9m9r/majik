@@ -11,6 +11,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.CardData.Factories;
@@ -204,11 +205,7 @@ public static class InfernoTitanFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 3,
-                    LegalCandidates: System.Array.Empty<object>()),
+                Majik.Core.Players.Agents.TargetRequest.For(TargetSpec.Target("any target", min: 1, max: 3)),
             },
             damageDivision: new DamageDivisionSpec(DamageTotal, TargetSlotIndex: 0));
     }

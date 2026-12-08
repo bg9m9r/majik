@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -130,17 +131,16 @@ public static class TouchTheSpiritRealmFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target artifact or creature",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to one target artifact or creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);
@@ -233,17 +233,15 @@ public static class TouchTheSpiritRealmFactory
             effects: new IEffect[] { channelEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(channel);

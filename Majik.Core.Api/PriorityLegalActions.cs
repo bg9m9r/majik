@@ -261,7 +261,7 @@ public static class PriorityLegalActions
                 case LoyaltyAbility loyalty:
                     // CR 606.3 — sorcery speed, once per turn, payable loyalty.
                     if (sorceryWindow && loyalty.CanActivate()
-                        && Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx))
+                        && Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx, loyalty.Source))
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, loyalty.Id, LoyaltyKind));
                     }
@@ -302,7 +302,7 @@ public static class PriorityLegalActions
         if (!sorceryWindow) return "Only as a sorcery";
         // CR 606.5 — a negative cost can't be paid with too little loyalty.
         if (!loyalty.CanActivate()) return "Not enough loyalty";
-        if (!Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx)) return "No legal targets";
+        if (!Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx, loyalty.Source)) return "No legal targets";
         return CantNow;
     }
 
@@ -332,7 +332,7 @@ public static class PriorityLegalActions
             return total.Parts.All(part => part.CanPay(self)) ? "Not enough mana" : "Can't pay the cost";
         }
         // CR 602.2b — the ability needs targets and none are legal.
-        if (ability is ActivatedAbility withTargets && !Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
+        if (ability is ActivatedAbility withTargets && !Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx, withTargets.Source))
             return "No legal targets";
         return CantNow;
     }
@@ -361,7 +361,7 @@ public static class PriorityLegalActions
         // CR 602.2b — an ability that requires targets is activated only if
         // enough legal targets exist (same pools the activation prompts with).
         return ability is not ActivatedAbility withTargets
-            || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx);
+            || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx, withTargets.Source);
     }
 
     /// <summary>
@@ -491,7 +491,7 @@ public static class PriorityLegalActions
         // additional cost cannot be paid (CR 601.2g, #4014).
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
-        return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+        return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx, card);
     }
 
     /// <summary>
@@ -533,7 +533,7 @@ public static class PriorityLegalActions
 
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
-        return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+        return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx, card);
     }
 
     /// <summary>
@@ -605,7 +605,7 @@ public static class PriorityLegalActions
         }
         if (AffordableWith(card, self, cost, sources, face) is null) return false;
         if (face.Definition(card, self, ctx) is not { } definition) return false;
-        return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
+        return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx, card);
     }
 
     /// <summary>

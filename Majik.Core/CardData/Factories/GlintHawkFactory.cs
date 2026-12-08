@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -198,26 +199,18 @@ public static class GlintHawkFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    // OPTIONAL (0..1): the controller MAY return an artifact
-                    // they control to avoid the sacrifice ("unless you return
-                    // an artifact you control"). MinTargets=0 lets the
-                    // controller decline → Glint Hawk is sacrificed.
-                    Description: "an artifact you control",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // CandidateGatherer: any ARTIFACT on the CONTROLLER's own
-                    // battlefield. Glint Hawk itself is a Bird, not an artifact,
-                    // so it is never a candidate (CR 109.5 / 608).
-                    CandidateGatherer: ctx => (ctx.AllPlayers
-                            .FirstOrDefault(p => ReferenceEquals(p, card.Controller ?? owner))
-                            ?.Zones.Battlefield.GetCards() ?? Enumerable.Empty<Card>())
-                        .OfType<Permanent>()
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "an artifact you control",
+                        static view => (view.Game.AllPlayers
+                                .FirstOrDefault(p => ReferenceEquals(p, view.Viewer))
+                                ?.Zones.Battlefield.GetCards() ?? Enumerable.Empty<Card>())
+                            .OfType<Permanent>()
+                            .Where(c => c.HasType(CardType.Artifact))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Bounce),
             });
 
         card.AddAbility(etbTrigger);

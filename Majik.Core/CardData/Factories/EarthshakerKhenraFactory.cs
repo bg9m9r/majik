@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -149,24 +150,16 @@ public static class EarthshakerKhenraFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with power 2 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live candidate gatherer (agent-prompt MVP). Filters to
-                    // creatures with power ≤ 2 across the live board so the
-                    // agent only sees legal picks. The resolve-time recheck
-                    // (CR 608.2b) further validates this at resolution, so a
-                    // creature pumped above 2 between choose and resolve
-                    // fizzles cleanly.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.GetPower() <= CannotBlockPowerThreshold)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature with power 2 or less",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Creature>()
+                            .Where(c => c.GetPower() <= CannotBlockPowerThreshold)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);

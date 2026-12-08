@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -210,22 +211,17 @@ public static class CyclonicRiftFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Agent-prompt: walk every battlefield, yield nonland
-                    // permanents (CR 305) the spell controller does NOT
-                    // control (CR 109.5).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => !c.HasType(CardType.Land))
-                        .OfType<Permanent>()
-                        .Where(c => !ReferenceEquals(c.Controller, controller))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent you don't control",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => !c.HasType(CardType.Land))
+                            .OfType<Permanent>()
+                            .Where(c => !ReferenceEquals(c.Controller, view.Viewer))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Bounce),
             },
             EffectFactory: p =>
             {

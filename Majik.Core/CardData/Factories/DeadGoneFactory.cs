@@ -151,20 +151,16 @@ public static class DeadGoneFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // CR 109.5 — "you don't control" = controlled by a player
-                    // OTHER than the caster.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, caster))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you don't control",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Bounce),
             },
             EffectFactory: chosen =>
             {

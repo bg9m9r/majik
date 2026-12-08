@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -193,21 +194,19 @@ public static class KnightOfAutumnFactory
                 // Mode 1 target slot. MinTargets=0 so modes 0 and 2 don't
                 // require a target (CR 700.2d — only the chosen mode's
                 // targeting is relevant).
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 1; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 1),
             });
 
         card.AddAbility(etbTrigger);

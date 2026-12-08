@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -76,13 +77,15 @@ public sealed class RedirectTemplate : ISpellTemplate
             // resolves.
             TargetRequests: new[]
             {
-                new TargetRequest("target spell with a single target", 1, 1, Array.Empty<object>(),
-                    BotIntent.Protection | BotIntent.Removal,
-                    CandidateGatherer: g => g.Stack.GetAll()
-                        .OfType<Majik.Core.Spells.Spell>()
-                        .Where(s => s.ChosenTargets.Count == 1)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target spell with a single target",
+                        static view => view.Game.Stack.GetAll()
+                            .OfType<Majik.Core.Spells.Spell>()
+                            .Where(s => s.ChosenTargets.Count == 1)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection | BotIntent.Removal),
             },
             EffectFactory: p =>
             {

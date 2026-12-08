@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -277,18 +278,16 @@ public static class KaitoBaneOfNightmaresFactory
         // Candidates are gathered live at activation (every battlefield
         // creature, any controller) so the target reflects board state when the
         // ability is put on the stack.
-        var tapRequest = new TargetRequest(
-            Description: "Tap target creature",
-            MinTargets: 1, // "Tap target creature" — a mandatory single target.
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Permanent>()
-                .Where(c => c.HasType(CardType.Creature))
-                .Cast<object>()
-                .ToList());
+        var tapRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Tap target creature",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Where(c => c.HasType(CardType.Creature))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         kaito.AddAbility(new LoyaltyAbility(
             kaito,

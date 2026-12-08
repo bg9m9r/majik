@@ -89,7 +89,7 @@ public class ByForceFactoryTests
             _alice, 1, StepStateType.PreCombatMain,
             _game.Services.Stack);
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(aliceArtifact);
         candidates.Should().Contain(bobArtifact);

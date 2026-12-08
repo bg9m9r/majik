@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -139,9 +140,9 @@ public static class WitchEnchanterFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact or enchantment an opponent controls",
-            () => ResolveDestroy(card, owner, opponentList, etb));
+            rc => ResolveDestroy(rc.You(card), opponentList, etb));
 
         etb = new TriggeredAbility(
             source: card,
@@ -152,19 +153,17 @@ public static class WitchEnchanterFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment an opponent controls",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etb);
@@ -199,8 +198,7 @@ public static class WitchEnchanterFactory
     /// (CR 701.7).
     /// </summary>
     private static void ResolveDestroy(
-        Creature enchanter,
-        Player owner,
+        Player you,
         IReadOnlyList<Player> opponents,
         TriggeredAbility? etb)
     {
@@ -227,7 +225,7 @@ public static class WitchEnchanterFactory
               || picked.HasType(CardType.Enchantment))) return;
         // CR 109.5 — "an opponent controls": the controller's own permanent
         // is never a legal target.
-        if (ReferenceEquals(picked.Controller, enchanter.Controller)) return;
+        if (ReferenceEquals(picked.Controller, you)) return;
 
         // CR 701.7 — destroy. Indestructible (CR 702.12) cancels; active
         // regeneration shield (CR 701.15) is consumed.

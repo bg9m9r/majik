@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -150,20 +151,10 @@ public static class FloodpitsDrownerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 109.5 — creatures controlled by a player OTHER than
-                    // Floodpits' controller.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         return etbTrigger;
@@ -232,20 +223,16 @@ public static class FloodpitsDrownerFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with a stun counter on it",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Any creature with a stun counter (CR 122.1) — the printed
-                    // text is NOT opponent-scoped.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => c.Counters.Count(CounterType.Stun) > 0)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature with a stun counter on it",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => c.Counters.Count(CounterType.Stun) > 0)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
     }
 

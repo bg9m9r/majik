@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -166,17 +167,14 @@ public static class BlinkmothNexusFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target Blinkmoth creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR 115.1 — only a Blinkmoth creature can be the target.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(IsBlinkmothCreature)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target Blinkmoth creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(IsBlinkmothCreature)
+                            .Cast<object>()
+                            .ToList())),
             });
 
         land.AddAbility(pumpAbility);

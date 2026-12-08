@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -176,20 +177,18 @@ public static class AbueloAncestralEchoFactory
                 // controller-scoped (CR 109.5); a permanent that is a Creature
                 // OR an Artifact qualifies; Abuelo itself is excluded
                 // ("another" — CR 115.5b).
-                new TargetRequest(
-                    Description: "another target creature or artifact you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(p => p is Creature || p.HasType(CardType.Artifact))
-                        .Where(p => ReferenceEquals(p.Controller, card.Controller ?? owner))
-                        .Where(p => !ReferenceEquals(p, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target creature or artifact you control",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Permanent>()
+                            .Where(p => p is Creature || p.HasType(CardType.Artifact))
+                            .Where(p => ReferenceEquals(p.Controller, view.Viewer))
+                            .Where(p => !ReferenceEquals(p, view.SourceCard))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection),
             });
 
         card.AddAbility(ability);

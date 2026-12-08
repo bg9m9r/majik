@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -136,7 +137,7 @@ public class ShriekmawFactoryTests
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(_bus));
-        var candidates = etb.TargetRequests[0].CandidateGatherer!(ctx);
+        var candidates = etb.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(greenBear);
         candidates.Should().NotContain(blackZombie);

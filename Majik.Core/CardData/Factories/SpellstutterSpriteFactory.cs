@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -155,26 +156,19 @@ public static class SpellstutterSpriteFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell with mana value less than or equal to the number of Faeries you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt MVP: enumerate stack spells whose mv is
-                    // ≤ current Faerie count (CR 601.2c — choose-time
-                    // legality). Counter intent in the bot's ranker picks
-                    // the most-expensive eligible spell.
-                    CandidateGatherer: ctx =>
-                    {
-                        var faerieCount = CountFaeriesControlled(card.Controller ?? owner);
-                        return ctx.Stack.GetAll()
-                            .OfType<Majik.Core.Spells.ISpell>()
-                            .Where(s => Majik.Core.ValueObjects.ManaCost
-                                .Parse(s.Card?.ManaCost ?? "").TotalValue <= faerieCount)
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target spell with mana value less than or equal to the number of Faeries you control",
+                        static view => {
+                            var faerieCount = CountFaeriesControlled(view.Viewer);
+                            return view.Game.Stack.GetAll()
+                                .OfType<Majik.Core.Spells.ISpell>()
+                                .Where(s => Majik.Core.ValueObjects.ManaCost
+                                    .Parse(s.Card?.ManaCost ?? "").TotalValue <= faerieCount)
+                                .Cast<object>()
+                                .ToList();
+                        }),
+                    BotIntent.Counter),
             });
 
         card.AddAbility(etb);

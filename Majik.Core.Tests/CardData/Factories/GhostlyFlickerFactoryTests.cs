@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -97,7 +98,7 @@ public class GhostlyFlickerFactoryTests
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
             new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
 
-        var candidates = def.TargetRequests[0].CandidateGatherer!(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(new object[] { myBear, myArtifact, myLand });
         candidates.Should().NotContain(myEnchantment,

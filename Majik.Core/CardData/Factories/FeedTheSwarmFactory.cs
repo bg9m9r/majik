@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -127,23 +128,17 @@ public static class FeedTheSwarmFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or enchantment an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature / enchantment
-                    // an opponent of the caster controls (CR 109.5). Removal
-                    // intent in the bot's ranker pushes the opponent's biggest
-                    // threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => (c.HasType(CardType.Creature)
-                                || c.HasType(CardType.Enchantment))
-                            && !ReferenceEquals(c.Controller, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or enchantment an opponent controls",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => (c.HasType(CardType.Creature)
+                                    || c.HasType(CardType.Enchantment))
+                                && !ReferenceEquals(c.Controller, view.Viewer))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData;
 
@@ -1562,12 +1563,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff | BotIntent.CombatTrick),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Buff | BotIntent.CombatTrick),
             });
 
         return ability;
@@ -1748,12 +1744,9 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { grantEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: another ? "another target creature" : "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(
+                    TargetSpec.Target(another ? "another target creature" : "target creature"),
+                    BotIntent.Buff),
             });
 
         return ability;
@@ -1850,12 +1843,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Buff),
             });
 
         return ability;
@@ -1987,12 +1975,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { drawEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Target("target player"), BotIntent.Draw),
             });
 
         return ability;
@@ -2439,12 +2422,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { millEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None),
+                TargetRequest.For(TargetSpec.Target("target player"), BotIntent.None),
             });
 
         return ability;
@@ -2534,12 +2512,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: intent),
+                TargetRequest.For(TargetSpec.Target(description), intent),
             });
 
         return ability;
@@ -2615,12 +2588,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Removal),
             });
 
         return ability;
@@ -2683,12 +2651,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: intent),
+                TargetRequest.For(TargetSpec.Target(description), intent),
             });
 
         return ability;
@@ -2734,12 +2697,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { fightEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Removal),
             });
 
         return ability;
@@ -2889,14 +2847,11 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: requireAnother
+                TargetRequest.For(
+                    TargetSpec.Target(requireAnother
                         ? "another target nonlegendary creature you control"
-                        : "target nonlegendary creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                        : "target nonlegendary creature you control"),
+                    BotIntent.Buff),
             });
 
         return ability;
@@ -2947,14 +2902,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { tapEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Tapping a creature denies a blocker/attacker (a removal-like
-                    // tempo play); untapping is a utility move with no clean intent.
-                    Intent: untap ? BotIntent.None : BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target creature"), untap ? BotIntent.None : BotIntent.Removal),
             });
 
         return ability;
@@ -3015,13 +2963,9 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { bounceEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: creatureOnly ? "target creature" : "target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Bouncing a permanent is a tempo / removal-like play.
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target(creatureOnly ? "target creature" : "target permanent"),
+                    BotIntent.Removal),
             });
 
         return ability;

@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -91,19 +92,14 @@ public static class ThoughtScourFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Mill,
-                    // CR 115.4 — Thought Scour says "target player", not
-                    // "target opponent"; the caster is a legal target
-                    // (self-mill is a core Grixis graveyard strategy).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Cast<object>()
-                        .ToList()
-                        .AsReadOnly()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target player",
+                        static view => view.Game.AllPlayers
+                            .Cast<object>()
+                            .ToList()
+                            .AsReadOnly()),
+                    BotIntent.Mill),
             },
             EffectFactory: p =>
             {

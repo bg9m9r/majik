@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -98,19 +99,7 @@ public static class SnakeskinVeilFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // CR 109.5 / CR 608.2b — "you control" reads
-                    // Permanent.Controller at choose-time (controller-scoped).
-                    CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .Creatures()
-                        .Where(c => ReferenceEquals(c.Controller, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {

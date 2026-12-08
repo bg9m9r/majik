@@ -196,34 +196,25 @@ public static class BonecrusherGiantFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal | BotIntent.Burn,
-                    // Live gatherer (agent-prompt MVP). Stomp's "any target"
-                    // covers players + creatures + planeswalkers (CR 115.4).
-                    CandidateGatherer: ctx =>
-                    {
-                        var pool = new List<object>();
-                        foreach (var p in ctx.AllPlayers)
-                        {
-                            pool.Add(p);
-                            foreach (var c in p.Zones.Battlefield.GetCards())
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "any target",
+                        static view => {
+                            var pool = new List<object>();
+                            foreach (var p in view.Game.AllPlayers)
                             {
-                                // CR 115.4 / 711 — classify by EFFECTIVE types:
-                                // a creature-front DFC flipped to its planeswalker
-                                // back is offered (as a planeswalker), the printed
-                                // Creature flag notwithstanding.
-                                if (Majik.Core.Targeting.DamageTargeting.IsAnyDamageTarget(c))
+                                pool.Add(p);
+                                foreach (var c in p.Zones.Battlefield.GetCards())
                                 {
-                                    pool.Add(c);
+                                    if (Majik.Core.Targeting.DamageTargeting.IsAnyDamageTarget(c))
+                                    {
+                                        pool.Add(c);
+                                    }
                                 }
                             }
-                        }
-                        return pool;
-                    }),
+                            return pool;
+                        }),
+                    BotIntent.Removal | BotIntent.Burn),
             },
             EffectFactory: p =>
             {

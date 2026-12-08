@@ -129,38 +129,35 @@ public static class JeskaiCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — put target creature on top of its owner's library.
-            new TargetRequest(
-                Description: "target creature",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Bounce),
 
             // Mode 1 — 4 damage to target opponent or planeswalker. Opponent
             // (CR 102.1) = a player other than the caster.
-            new TargetRequest(
-                Description: "target opponent or planeswalker",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Burn,
-                CandidateGatherer: ctx =>
-                {
-                    var candidates = new List<object>();
-                    foreach (var p in ctx.AllPlayers)
-                    {
-                        if (!ReferenceEquals(p, caster)) candidates.Add(p);
-                        candidates.AddRange(p.Zones.Battlefield.GetCards()
-                            .Where(c => c.HasType(CardType.Planeswalker))
-                            .Cast<object>());
-                    }
-                    return candidates;
-                }),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target opponent or planeswalker",
+                    static view => {
+                        var candidates = new List<object>();
+                        foreach (var p in view.Game.AllPlayers)
+                        {
+                            if (!ReferenceEquals(p, view.Viewer)) candidates.Add(p);
+                            candidates.AddRange(p.Zones.Battlefield.GetCards()
+                                .Where(c => c.HasType(CardType.Planeswalker))
+                                .Cast<object>());
+                        }
+                        return candidates;
+                    },
+                    min: 0, max: 1),
+                BotIntent.Burn),
 
             // Mode 2 — no target (creatures you control).
             TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.CombatTrick),

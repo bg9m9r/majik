@@ -1,3 +1,5 @@
+using Majik.Core.Tests.Helpers;
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -124,7 +126,7 @@ public class SejiriShelterFactoryTests
         PutOnBattlefield(_bob, theirs);
 
         var def = SejiriShelterFactory.BuildSpellDefinition(_alice, o => o!);
-        var candidates = def.TargetRequests[0].CandidateGatherer!(null!);
+        var candidates = def.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(mine);
         candidates.Should().NotContain(theirs, "printed 'creature you control' — opponent creatures aren't candidates");

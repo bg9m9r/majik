@@ -229,18 +229,16 @@ public static class TeferiHeroOfDominariaFactory
     // the CHOSEN permanent off rc.ChosenTargets.
     private static void AddMinus3(Planeswalker teferi, Player owner)
     {
-        var nonlandRequest = new TargetRequest(
-            Description: "Target nonland permanent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Permanent>()
-                .Where(p => !p.HasType(CardType.Land)) // "nonland permanent"
-                .Cast<object>()
-                .ToList());
+        var nonlandRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Target nonland permanent",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Where(p => !p.HasType(CardType.Land)) // "nonland permanent"
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         teferi.AddAbility(new LoyaltyAbility(
             teferi,

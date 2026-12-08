@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -188,21 +189,10 @@ public static class OliphantFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick,
-                    // Live candidate gatherer — another creature the controller
-                    // controls on the battlefield (not Oliphaunt itself, CR 109.5
-                    // "another").
-                    CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield
-                        .GetCards()
-                        .Creatures()
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("another target creature you control"),
+                    BotIntent.CombatTrick,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(attackTrigger);
