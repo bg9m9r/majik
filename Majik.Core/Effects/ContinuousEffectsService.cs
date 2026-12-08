@@ -469,6 +469,7 @@ public sealed class ContinuousEffectsService
         if (_effects.Count == 0)
         {
             var printed = SeedPrintedCharacteristics(permanent);
+            KeywordCounters.On(permanent).ApplyRest(printed);
             ApplyCharacteristicDefiningPowerToughness(printed, permanent);
             ApplyOwnPowerToughnessModifier(printed, permanent);
             _cache[permanent] = (genAtEntry, printed);
@@ -536,8 +537,10 @@ public sealed class ContinuousEffectsService
         // before a 7d switch; modifications commute, so first in 7c will do.
         var defined = false;
         var modified = false;
+        var counters = KeywordCounters.On(permanent);
         foreach (var group in byLayer)
         {
+            if (group.Key > (int)Layer.Abilities) counters.ApplyRest(chars);
             if (!defined && group.Key >= (int)Layer.PT_Cda)
             {
                 ApplyCharacteristicDefiningPowerToughness(chars, permanent);
@@ -550,9 +553,11 @@ public sealed class ContinuousEffectsService
             }
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
+                if (group.Key == (int)Layer.Abilities) counters.ApplyBefore(chars, effect.Timestamp);
                 effect.Apply(chars);
             }
         }
+        counters.ApplyRest(chars);
         if (!defined) ApplyCharacteristicDefiningPowerToughness(chars, permanent);
         if (!modified) ApplyOwnPowerToughnessModifier(chars, permanent);
 
@@ -782,6 +787,44 @@ public sealed class ContinuousEffectsService
         foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
+    }
+
+    /// <summary>
+    /// CR 122.1b — the keywords a permanent's keyword counters give it, applied
+    /// in layer 6 in timestamp order with the effects there (CR 613.1f,
+    /// 613.7c): "loses all abilities" takes away the counters' keywords put on
+    /// before it, not later ones. The layered cache holds them, and a change of
+    /// counters ends it (<see cref="Majik.Core.Counters.CounterCollection.OnMutated"/>).
+    /// </summary>
+    private sealed class KeywordCounters(List<(Majik.Core.Layers.Timestamp Since, string Keyword)> pending)
+    {
+        private static readonly KeywordCounters None = new([]);
+        private int _next;
+
+        public static KeywordCounters On(Permanent permanent)
+        {
+            if (permanent.Zone != Majik.Core.Zones.ZoneType.Battlefield) return None;
+            List<(Majik.Core.Layers.Timestamp Since, string Keyword)>? found = null;
+            foreach (var (type, count) in permanent.Counters.All)
+            {
+                if (count > 0 && Majik.Core.Layers.CounterRules.Keyword(type) is { } keyword)
+                    (found ??= []).Add((permanent.Counters.Since(type), keyword));
+            }
+            if (found is null) return None;
+            found.Sort(static (a, b) => a.Since.CompareTo(b.Since));
+            return new KeywordCounters(found);
+        }
+
+        public void ApplyBefore(PermanentCharacteristics chars, Majik.Core.Layers.Timestamp stamp)
+        {
+            while (_next < pending.Count && pending[_next].Since.CompareTo(stamp) < 0)
+                chars.Keywords.Add(pending[_next++].Keyword);
+        }
+
+        public void ApplyRest(PermanentCharacteristics chars)
+        {
+            while (_next < pending.Count) chars.Keywords.Add(pending[_next++].Keyword);
+        }
     }
 
     private void ApplyCharacteristicDefiningPowerToughness(PermanentCharacteristics chars, Permanent permanent)
@@ -1298,8 +1341,13 @@ public sealed class ContinuousEffectsService
     private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
         var chars = SeedPrintedCharacteristics(creature);
+        var counters = KeywordCounters.On(creature);
 
-        if (_effects.Count == 0) return chars.Keywords;
+        if (_effects.Count == 0)
+        {
+            counters.ApplyRest(chars);
+            return chars.Keywords;
+        }
 
         var stripped = ComputeStrippedSet();
         SyncAbilityGrants(stripped);
@@ -1320,10 +1368,12 @@ public sealed class ContinuousEffectsService
         {
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
+                if (group.Key == (int)Layer.Abilities) counters.ApplyBefore(chars, effect.Timestamp);
                 effect.Apply(chars);
             }
         }
 
+        counters.ApplyRest(chars);
         return chars.Keywords;
     }
 

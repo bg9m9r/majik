@@ -96,7 +96,7 @@ public class PromptAnswerDataTests
         var task = _agent.ChooseXAsync(null!, source);
 
         FluentActions.Invoking(() => _agent.Submit(Cmd(new ChooseXCommand(-1))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*X can't be negative*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*-1 is less than 0*");
         _agent.HasPending.Should().BeTrue();
         _prompts.Should().ContainSingle("the prompt is not raised again");
 
@@ -117,7 +117,7 @@ public class PromptAnswerDataTests
         prompt.MaxModes.Should().Be(1);
 
         FluentActions.Invoking(() => _agent.Submit(Cmd(new ChooseModeCommand(2))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*mode index 2 is out of range*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*there is no option 2*");
         _agent.HasPending.Should().BeTrue();
 
         _agent.Submit(Cmd(new ChooseModeCommand(1)));
@@ -213,7 +213,7 @@ public class PromptAnswerDataTests
     }
 
     [Theory]
-    [InlineData(new[] { 0, 0 }, "more than once")]
+    [InlineData(new[] { 0, 0 }, "chosen twice")]
     [InlineData(new[] { 0, 1, 2 }, "between 1 and 2")]
     [InlineData(new int[0], "between 1 and 2")]
     public async Task ChooseModes_ADuplicateOrOutOfRangeAnswer_IsRejectedWithAReason_AndThePromptStaysPending(
@@ -317,7 +317,7 @@ public class PromptAnswerDataTests
 
         var act = () => _agent.Submit(Cmd(new ChoiceCommand(prompt.ChoiceView!.Kind,
             new[] { prompt.ChoiceOptions![0].Id, prompt.ChoiceOptions![1].Id })));
-        act.Should().Throw<InvalidOperationException>().WithMessage("*Mode 1 can't be chosen*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*mode 1 can't be chosen*");
         task.IsCompleted.Should().BeFalse();
         _agent.Submit(Cmd(new ChoiceCommand(prompt.ChoiceView!.Kind,
             new[] { prompt.ChoiceOptions![0].Id, prompt.ChoiceOptions![2].Id })));

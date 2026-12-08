@@ -1548,7 +1548,6 @@ public static partial class PartialTemplateBinds
         @"Ravenform",
         @"Ray of Enfeeblement",
         @"Ray of Ruin",
-        @"Raze the Effigy",
         @"Raze to the Ground",
         @"Razor Rings",
         @"Reach of Branches",

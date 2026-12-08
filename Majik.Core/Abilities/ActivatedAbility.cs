@@ -282,6 +282,10 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public bool RebindSafe { get; init; }
 
+    /// <summary>CR 602.5b — "Activate only once each turn": once for each
+    /// object that has the ability (CR 400.7).</summary>
+    public bool OnceEachTurn { get; init; }
+
     /// <summary>
     /// CR 113.6 / 602.1 — the zone the ability is activated from when its text
     /// says so but no cost names the zone ("Return this card from your
@@ -462,6 +466,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             Label = Label,
             KeywordName = KeywordName,
             ActivatedFrom = ActivatedFrom,
+            OnceEachTurn = OnceEachTurn,
             AlsoActivatedFrom = AlsoActivatedFrom,
             WouldChangeSourceSomething = WouldChangeSourceSomething,
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,

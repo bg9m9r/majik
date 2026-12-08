@@ -83,6 +83,8 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
         for (var i = 0; i < 8; i++) game.Place(alice, "Three Tree Mascot");
         for (var i = 0; i < 2; i++) game.Place(alice, "Glorious Anthem");
         game.Place(alice, "Isamaru, Hound of Konda");
+        // With it, two white creatures to tap (Sky Hussar's forecast).
+        game.Place(alice, "Savannah Lions");
         game.Place(alice, "Vivien Reid");
         using (game.Game.EnterScope())
         {

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Spirit en-Dal	hash	fc1c1726a62bf66d	
+Spirit en-Dal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Spirit 2/1
+Spirit en-Dal	1	LinesBesidePrintedZoneAbilitiesInAGameTests.Shadow_BlocksAndIsBlockedOnlyByShadow	Shadow
+Spirit en-Dal	2	family:zone-ability(hand;{1}{W};Reveal this creature from your hand)	Forecast — {1}{W}, Reveal this creature from your hand: Target creature gains shadow until end of turn.

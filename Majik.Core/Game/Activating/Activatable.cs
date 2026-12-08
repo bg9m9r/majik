@@ -52,6 +52,10 @@ internal abstract class Activatable
     /// proposal chose.</summary>
     public abstract ActivatedAbility ToStackObject(ActivationProposal proposal);
 
+    /// <summary>CR 602.5b — remember that it was activated this turn, where
+    /// it may be activated only once in one.</summary>
+    public virtual void CountUse(GameContext game) { }
+
     /// <summary>CR 601.2i — what is announced once it is on the stack.</summary>
     public virtual void Activated(ActivationProposal proposal, ActivatedAbility onStack, IEventBus events)
     {
@@ -106,6 +110,12 @@ internal abstract class Activatable
 
         public override void Divided(IReadOnlyList<DamageAllocation> division) =>
             _concrete?.SetChosenDamageDivision(division);
+
+        public override void CountUse(GameContext game)
+        {
+            if (_concrete is { OnceEachTurn: true, Source: Card card })
+                card.NoteActivatedOnTurn(_concrete.Label ?? _concrete.Id.ToString(), game.TurnNumber);
+        }
 
         public override ActivatedAbility ToStackObject(ActivationProposal proposal)
         {

@@ -203,7 +203,8 @@ public sealed record ChooseOption(Player For, DecisionContext Context, IReadOnly
         foreach (var index in answer)
         {
             if (index < 0 || index >= Count) return DecisionCheck.Illegal($"there is no option {index}");
-            if (!Available(index)) return DecisionCheck.Illegal(Unavailable![index]!);
+            if (!Available(index))
+                return DecisionCheck.Illegal($"mode {index} can't be chosen (CR 700.2): {Unavailable![index]}");
             if (!seen.Add(index)) return DecisionCheck.Illegal($"option {index} is chosen twice");
         }
         return DecisionCheck.Legal;
@@ -342,7 +343,9 @@ public sealed record Separation(IReadOnlyList<ICard> Kept, IReadOnlyList<ICard> 
 /// <para>The record judges against the candidates the request lists. A
 /// request that lists none and gathers them when it is asked is not judged
 /// here, and its fallback chooses nothing: the record does not gather a
-/// second time, and the code that asked judges the answer as it does today.</para>
+/// second time, and the code that asked judges the answer as it does today.
+/// A tap cost's request (<see cref="ChoiceRequest.Tap"/>) is also judged by
+/// what it must add up to: a cost paid in part is not paid (CR 601.2h).</para>
 /// </summary>
 public sealed record DeclarativeChoice(Player For, DecisionContext Context, ChoiceRequest Request)
     : Decision<IReadOnlyList<object>>(For, Context)
@@ -363,18 +366,24 @@ public sealed record DeclarativeChoice(Player For, DecisionContext Context, Choi
             ChoiceKind.SplitIntoPiles or ChoiceKind.ScryPartition or ChoiceKind.SurveilPartition => (0, pool.Count),
             _ => (Math.Clamp(Request.Min, 0, pool.Count), Math.Clamp(Request.Max, 0, pool.Count)),
         };
-        return Selection.Check(answer, pool, atLeast, Math.Max(atLeast, atMost));
+        var selection = Selection.Check(answer, pool, atLeast, Math.Max(atLeast, atMost));
+        if (!selection.IsLegal) return selection;
+        return Request.Tap?.Refusal(answer.OfType<Permanent>().ToList()) is { } refusal
+            ? DecisionCheck.Illegal(refusal)
+            : DecisionCheck.Legal;
     }
 
     /// <summary>"No" to a yes or no and nothing where nothing may be chosen;
     /// every candidate as it stands for an order; otherwise the fewest the
-    /// request allows, the first candidates.</summary>
+    /// request allows, the first candidates (for a tap cost, the fewest that
+    /// pay it).</summary>
     public override IReadOnlyList<object> Fallback
     {
         get
         {
             if (Request.Kind == ChoiceKind.YesNo || Request.Optional) return Array.Empty<object>();
             var pool = Candidates();
+            if (Request.Tap?.Fewest(pool.OfType<Permanent>().ToList()) is { } pays) return pays.Cast<object>().ToList();
             return Request.Kind switch
             {
                 ChoiceKind.Order => pool.ToList(),
@@ -385,7 +394,9 @@ public sealed record DeclarativeChoice(Player For, DecisionContext Context, Choi
     }
 }
 
-/// <summary>The one judgement of "some of these": each chosen once, each one of the options, as many as allowed.</summary>
+/// <summary>The one judgement of "some of these": each one of the options, none
+/// chosen more often than it is offered, as many as allowed. (An ability that
+/// triggered twice is offered twice, CR 603.2.)</summary>
 internal static class Selection
 {
     public static DecisionCheck Check<T>(IReadOnlyList<T>? answer, IReadOnlyList<T> options, int atLeast, int atMost)
@@ -400,11 +411,14 @@ internal static class Selection
         var comparer = EqualityComparer<T>.Default;
         for (var i = 0; i < answer.Count; i++)
         {
-            if (!options.Contains(answer[i], comparer)) return DecisionCheck.Illegal("not one of the options");
+            var offered = options.Count(option => comparer.Equals(option, answer[i]));
+            if (offered == 0) return DecisionCheck.Illegal("not one of the options");
+            var chosen = 1;
             for (var j = 0; j < i; j++)
             {
-                if (comparer.Equals(answer[i], answer[j])) return DecisionCheck.Illegal("the same option twice");
+                if (comparer.Equals(answer[i], answer[j])) chosen++;
             }
+            if (chosen > offered) return DecisionCheck.Illegal("the same option twice");
         }
         return DecisionCheck.Legal;
     }

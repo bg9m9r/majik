@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rubblebelt Maaka	hash	f240f9a8d029258b	
+Rubblebelt Maaka	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Cat 3/3
+Rubblebelt Maaka	1	family:zone-ability(hand;{R};Discard this card)	Bloodrush — {R}, Discard this card: Target attacking creature gets +3/+3 until end of turn.

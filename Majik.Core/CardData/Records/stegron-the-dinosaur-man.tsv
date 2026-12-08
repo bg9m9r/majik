@@ -1,0 +1,5 @@
+card	line	proved by	text
+Stegron the Dinosaur Man	hash	37b1c112531a926e	
+Stegron the Dinosaur Man	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Legendary Creature — Dinosaur Villain 5/4
+Stegron the Dinosaur Man	1	family:combat-keyword(menace)	Menace
+Stegron the Dinosaur Man	2	family:zone-ability(hand;{1}{R};Discard this card)	Dinosaur Formula — {1}{R}, Discard this card: Until end of turn, target creature you control gets +3/+1 and becomes a Dinosaur in addition to its other types.

@@ -20,13 +20,18 @@ public sealed record PrintedZoneLine(string Text, string? AbilityWord, string Co
 /// <summary>
 /// #5068 — the activated abilities a card prints with an effect of its own and
 /// uses from its owner's hand or graveyard (CR 113.6, 602.2): channel,
+/// bloodrush, renew, forecast (CR 702.57), "Discard this card: …",
 /// "[cost], Exile this card from your graveyard: …" and "…: Return this card
 /// from your graveyard to …". <c>KeywordBinder</c> calls <see cref="Bind"/> for
 /// every card of a game, beside <see cref="ZoneKeywords"/>, so a card needs no
 /// definition for them.
 /// <list type="bullet">
-/// <item>The zone is the one the cost names ("Discard this card", "Exile this
-/// card from your graveyard"), or the one the effect takes the card from.</item>
+/// <item>The zone is the one the cost names ("Discard this card", "Reveal this
+/// card from your hand", "Exile this card from your graveyard"), or the one the
+/// effect takes the card from.</item>
+/// <item>Forecast is activated only during its owner's upkeep and only once
+/// each turn (CR 702.57b), which its reminder text says and its line does
+/// not.</item>
 /// <item>The costs are the engine's own cost objects, paid by <c>Payment</c>
 /// with every other activation.</item>
 /// <item>"Activate only as a sorcery" and "activate only if …" (CR 602.5b,
@@ -41,10 +46,19 @@ public sealed record PrintedZoneLine(string Text, string? AbilityWord, string Co
 public static class PrintedZoneAbilities
 {
     // CR 207.2c — ability words: italic labels with no rules meaning, whose
-    // condition, if any, the ability's text states. Any other word before the
-    // dash (renew, bloodrush, forecast, max speed) changes what the line means
-    // and is not read here.
-    private static readonly string[] AbilityWords = ["Channel", "Delirium", "Metalcraft", "Corrupted", "Threshold", "Domain", "Descend 4", "Descend 8"];
+    // condition, if any, the ability's text states. Flavor words have none
+    // either (CR 207.2d). Any other word before the dash (max speed) changes
+    // what the line means and is not read here; forecast is read by itself.
+    private static readonly string[] AbilityWords =
+    [
+        "Channel", "Delirium", "Metalcraft", "Corrupted", "Threshold", "Domain", "Descend 4", "Descend 8",
+        "Bloodrush", "Renew",
+        // Flavor words.
+        "Dinosaur Formula",
+    ];
+
+    private const string Forecast = "Forecast";
+    private static readonly string[] RevealThis = ["Reveal this card from your hand", "Reveal this creature from your hand"];
 
     private const string DiscardThis = "Discard this card";
     private const string ExileThis = "Exile this card from your graveyard";
@@ -60,7 +74,9 @@ public static class PrintedZoneAbilities
     /// built.</summary>
     public static IReadOnlyList<PrintedZoneLine> LinesOf(string? oracleText)
     {
-        if (string.IsNullOrEmpty(oracleText) || !oracleText.Contains("this card", StringComparison.Ordinal)) return [];
+        if (string.IsNullOrEmpty(oracleText)
+            || (!oracleText.Contains("this card", StringComparison.Ordinal) && !oracleText.Contains("from your hand", StringComparison.Ordinal)))
+            return [];
         var lines = new List<PrintedZoneLine>();
         foreach (var raw in oracleText.Split('\n'))
         {
@@ -70,7 +86,7 @@ public static class PrintedZoneAbilities
             var effect = m.Groups["effect"].Value;
             var parts = cost.Split(", ", StringSplitOptions.TrimEntries);
             ZoneType zone;
-            if (parts.Contains(DiscardThis)) zone = ZoneType.Hand;
+            if (parts.Contains(DiscardThis) || parts.Intersect(RevealThis).Any()) zone = ZoneType.Hand;
             else if (parts.Contains(ExileThis) || MovesItself.IsMatch(effect)) zone = ZoneType.Graveyard;
             else continue;
             lines.Add(new PrintedZoneLine(text, m.Groups["word"].Success ? m.Groups["word"].Value : null, cost, effect, zone));
@@ -106,15 +122,25 @@ public static class PrintedZoneAbilities
 
     private static ActivatedAbility? Build(ICard card, CardEntity entity, Player owner, GameServices services, PrintedZoneLine line)
     {
-        if (line.AbilityWord is { } word && !AbilityWords.Contains(word)) return null;
+        var forecast = line.AbilityWord == Forecast;
+        if (line.AbilityWord is { } word && !forecast && !AbilityWords.Contains(word)) return null;
         if (Costs(card, line.Cost) is not { } costs) return null;
 
         var effect = line.Effect;
         var sorcerySpeed = false;
+        var onceEachTurn = false;
         PrintedActivationCondition? condition = null;
-        if (Rider.Match(effect) is { Success: true } rider)
+        // CR 702.57b — forecast's own restriction.
+        if (forecast)
         {
-            if (!PrintedActivationCondition.TryRead(card, rider.Groups["rider"].Value, out sorcerySpeed, out condition))
+            if (Rider.IsMatch(effect)) return null;
+            PrintedActivationCondition.TryRead(
+                card, "during your upkeep and only once each turn", out sorcerySpeed, out onceEachTurn, out condition);
+        }
+        else if (Rider.Match(effect) is { Success: true } rider)
+        {
+            if (!PrintedActivationCondition.TryRead(
+                    card, rider.Groups["rider"].Value, out sorcerySpeed, out onceEachTurn, out condition))
                 return null;
             effect = effect[..rider.Index].Trim();
         }
@@ -137,6 +163,7 @@ public static class PrintedZoneAbilities
         {
             Label = line.Text,
             ActivatedFrom = line.Zone,
+            OnceEachTurn = onceEachTurn,
         };
     }
 
@@ -173,6 +200,7 @@ public static class PrintedZoneAbilities
         {
             case DiscardThis: return new DiscardSelfCost(card);
             case ExileThis: return new ExileSelfFromGraveyardCost(card);
+            case var reveal when RevealThis.Contains(reveal): return new RevealSelfFromHandCost(card);
             case "Discard a card": return new DiscardACardCost();
             case "Discard a creature card": return new DiscardACreatureCardCost();
         }

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Slaughterhorn	hash	bfdfa5301f27ce97	
+Slaughterhorn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Beast 3/2
+Slaughterhorn	1	family:zone-ability(hand;{G};Discard this card)	Bloodrush — {G}, Discard this card: Target attacking creature gets +3/+2 until end of turn.

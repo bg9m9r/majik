@@ -4971,9 +4971,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GenesisWaveTests.cs	3
 new Player	CardData/GenesisWaveTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GhirapurAetherGridFactoryTests.cs	4
 new Player	CardData/GhirapurAetherGridFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GhorClanRampagerTests.cs	4
-new ContinuousEffectsService	CardData/GhorClanRampagerTests.cs	3
-new Player	CardData/GhorClanRampagerTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GhostQuarterTests.cs	14
 new Player	CardData/GhostQuarterTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GiftsUngivenTests.cs	6
