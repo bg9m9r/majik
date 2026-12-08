@@ -58,6 +58,28 @@ public sealed partial class Game
     /// Empty in a game without commanders.</summary>
     public CommanderState Commanders { get; internal init; } = new();
 
+    /// <summary>
+    /// CR 506 to 511 — the combat being fought: what each attacking creature
+    /// attacks, who blocks whom, which attackers are blocked. Null when no
+    /// creature is attacking: before attackers are declared (CR 508.1k) and
+    /// once every creature has been removed from combat (CR 511.3). A
+    /// simulated copy made during a combat is in that combat.
+    /// </summary>
+    public Majik.Core.Combat.CombatState? Combat { get; private set; }
+
+    /// <summary>CR 506.2, 508.1k — a combat begins with
+    /// <paramref name="attackingPlayer"/> attacking; anything left of an
+    /// earlier one is gone.</summary>
+    internal Majik.Core.Combat.CombatState BeginCombat(Player attackingPlayer)
+    {
+        RequireSeated(attackingPlayer);
+        return Combat = new Majik.Core.Combat.CombatState(this, attackingPlayer);
+    }
+
+    /// <summary>CR 511.3 — every creature, planeswalker and battle is removed
+    /// from combat.</summary>
+    internal void EndCombat() => Combat = null;
+
     /// <summary>CR 603.10a / 608.2h — the last known information of this game.</summary>
     internal LastKnownStore Memory { get; } = new();
 
@@ -240,8 +262,14 @@ public sealed partial class Game
     /// <paramref name="ids"/> from the start.</summary>
     internal static Game ForACopy(
         IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock clock,
-        IDeterministicIdSource ids, CommanderState commanders) =>
-        new(players, services, options, clock) { CopyIdSource = ids, _idSource = ids, Commanders = commanders };
+        IDeterministicIdSource ids, CommanderState commanders, Majik.Core.Combat.CombatState? combat = null)
+    {
+        var game = new Game(players, services, options, clock) { CopyIdSource = ids, _idSource = ids, Commanders = commanders };
+        // CR 506 — a copy made during a combat is in that combat: the record
+        // names cards and players by id, which are the same in the copy.
+        if (combat is not null) game.Combat = new Majik.Core.Combat.CombatState(game, combat);
+        return game;
+    }
 
     /// <summary>A player of no seat: the viewer for the spectator view, who may
     /// look at no hidden card (CR 706, 708.2). Never in the game. Null in a

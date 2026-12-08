@@ -3,6 +3,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.Stack;
@@ -39,13 +40,17 @@ public static class StateSnapshotter
         ArgumentNullException.ThrowIfNull(stack);
 
         var entryIds = EntryIdsByObject(stack);
+        // One game seats every player; a player seated in none (a snapshot of
+        // hand-made players) has no format and no commanders.
+        var game = players.Select(p => p.Game).FirstOrDefault(g => g is not null);
+        var commanders = game?.Commanders is { Commanders.Count: > 0 } state ? state : null;
 
         return new GameStateDto(
             GameId: gameId,
             TurnNumber: turnNumber,
             Phase: PhaseLabelResolver.Resolve(phase, turnState),
             ActivePlayerId: activePlayer.Id,
-            Players: players.Select(p => SnapshotPlayer(p, viewer, stack.BeingCast)).ToList(),
+            Players: players.Select(p => SnapshotPlayer(p, viewer, stack.BeingCast, players, commanders)).ToList(),
             // CR 603.3 — one entry per stack object, keyed by its entry id (a
             // repeat firing of one triggered ability gets its own id).
             Stack: stack.GetAll().Zip(stack.GetEntryIds(),
@@ -58,8 +63,11 @@ public static class StateSnapshotter
             YouPlayerId: viewer?.Id,
             Seq: seq,
             PriorityPlayerId: priorityPlayer?.Id,
+            Format: game?.Options.Format.ToString(),
+            // CR 903.10a / 704.6c — the rule exists where commanders do.
+            LethalCommanderDamage: commanders is null ? null : CommanderState.LethalCombatDamage,
             Standing: SnapshotStanding(
-                activePlayer.Game is { } game
+                game is not null
                     ? game.Standing
                     : Majik.Core.Game.GameStanding.Of(players, Array.Empty<Majik.Core.Game.Departure>())));
     }
@@ -74,7 +82,8 @@ public static class StateSnapshotter
     }
 
     private static PlayerDto SnapshotPlayer(
-        Player p, Player? viewer, IReadOnlyList<Majik.Core.Stack.CastInProgress> beingCast)
+        Player p, Player? viewer, IReadOnlyList<Majik.Core.Stack.CastInProgress> beingCast,
+        IReadOnlyList<Player> players, CommanderState? commanders)
     {
         // CR 601.2a — a card being cast from the graveyard or exile is shown
         // on the stack (BeingCast), not also in the zone it is leaving.
@@ -92,7 +101,54 @@ public static class StateSnapshotter
             Battlefield: SnapshotZone(p.Zones.Battlefield, viewer),
             Graveyard: SnapshotZone(p.Zones.Graveyard, viewer, NotBeingCast),
             Library: HiddenZone(p.Zones.Library),       // always hidden, even to owner
-            Exile: SnapshotZone(p.Zones.Exile, viewer, NotBeingCast));
+            Exile: SnapshotZone(p.Zones.Exile, viewer, NotBeingCast),
+            // CR 400.2 — the command zone is public. A commander being cast
+            // from it is shown on the stack (CR 601.2a), not also here.
+            Command: SnapshotZone(p.Zones.Command, viewer, NotBeingCast),
+            Commanders: commanders is null ? NoCommanders : CommandersOf(p, commanders),
+            CommanderDamage: commanders is null ? NoCommanderDamage : CommanderDamageTo(p, players, commanders));
+    }
+
+    private static readonly IReadOnlyList<CommanderDto> NoCommanders = System.Array.Empty<CommanderDto>();
+    private static readonly IReadOnlyList<CommanderDamageDto> NoCommanderDamage = System.Array.Empty<CommanderDamageDto>();
+
+    private static readonly (ColorSet Color, string Name)[] IdentityOrder =
+    {
+        (ColorSet.White, nameof(ColorSet.White)), (ColorSet.Blue, nameof(ColorSet.Blue)),
+        (ColorSet.Black, nameof(ColorSet.Black)), (ColorSet.Red, nameof(ColorSet.Red)),
+        (ColorSet.Green, nameof(ColorSet.Green)),
+    };
+
+    /// <summary>CR 903.3 / 903.8 — <paramref name="owner"/>'s commanders, each
+    /// with the tax its owner's next cast from the command zone has. All of it
+    /// is public: the same for every viewer.</summary>
+    private static IReadOnlyList<CommanderDto> CommandersOf(Player owner, CommanderState commanders) =>
+        commanders.Of(owner).Select(c => new CommanderDto(
+            CardId: c.Card,
+            Name: c.Name,
+            ColorIdentity: IdentityOrder.Where(i => (c.IdentityAtStart & i.Color) != 0).Select(i => i.Name).ToList(),
+            CastsFromCommandZone: commanders.CastsFromCommandZone(c.Card, owner.Id),
+            CommandZoneCastTax: "{" + commanders.CommandZoneCastTax(c.Card, owner.Id) + "}")).ToList();
+
+    /// <summary>CR 903.10a — what each commander of the game has dealt to
+    /// <paramref name="damaged"/> in combat: one entry per commander, in the
+    /// order of the players and of each player's commanders.</summary>
+    private static IReadOnlyList<CommanderDamageDto> CommanderDamageTo(
+        Player damaged, IReadOnlyList<Player> players, CommanderState commanders) =>
+        players.SelectMany(commanders.Of)
+            .Select(c => new CommanderDamageDto(c.Card, commanders.CombatDamageDealt(c.Card, damaged.Id)))
+            .ToList();
+
+    /// <summary>CR 903.3 — whether <paramref name="card"/> is shown to
+    /// <paramref name="viewer"/> as a commander: it is one, and the viewer may
+    /// see which card it is. A face-down permanent or a card exiled face down
+    /// is marked only for a player who may look at it (CR 708.2, 406.3).</summary>
+    private static bool IsShownAsCommander(ICard card, Player? viewer)
+    {
+        if (card.Owner?.Game?.Commanders is not { Commanders.Count: > 0 } commanders) return false;
+        if (!commanders.IsCommander(card)) return false;
+        if (card is Card { IsExiledFaceDown: true } exiled) return exiled.MayLookAtFaceDownExile(viewer);
+        return !IsFaceDown(card) || MayLookAt(card, viewer);
     }
 
     /// <summary>Zone whose contents are hidden — DTO carries only the count.</summary>
@@ -205,7 +261,12 @@ public static class StateSnapshotter
     private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer) =>
         // Zone fan (#4397), CR 400.2: zone and owner are public, so every
         // snapshot (face-up, face-down, face-down exile) states them here.
-        SnapshotCardCore(card, includeImprints, viewer) with { Zone = card.Zone.ToString(), OwnerId = card.Owner?.Id };
+        SnapshotCardCore(card, includeImprints, viewer) with
+        {
+            Zone = card.Zone.ToString(),
+            OwnerId = card.Owner?.Id,
+            IsCommander = IsShownAsCommander(card, viewer),
+        };
 
     private static CardSnapshotDto SnapshotCardCore(ICard card, bool includeImprints, Player? viewer)
     {

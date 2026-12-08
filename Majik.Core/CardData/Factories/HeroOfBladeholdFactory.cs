@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Source closure injection
 /// <paramref name="attackingCreaturesSource"/> defaults to the game's combat
-/// (<see cref="LiveCombat.AttackingCreatures"/>).
+/// (<see cref="CombatState.AttackingCreatures()"/>).
 /// </summary>
 [CardName("Hero of Bladehold")]
 public static class HeroOfBladeholdFactory
@@ -94,8 +94,8 @@ public static class HeroOfBladeholdFactory
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = new Creature(
             name: CardName,

@@ -181,7 +181,7 @@ public static class RazorgrassAmbushFactory
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
         BuildDefinition(ctx.Caster, ctx.Resolver, () =>
-            Majik.Core.Combat.CombatMembershipRegistryProvider.Current.AttackingOrBlocking()
+            Majik.Core.Combat.CombatStatus.AttackingOrBlocking(ctx.Caster)
                 .OfType<Creature>()
                 .ToList());
 }

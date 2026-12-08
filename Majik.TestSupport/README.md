@@ -40,6 +40,7 @@ deck), nothing shuffled and no opening hand.
 | The same, asking the choices made as it enters ("choose a card name", "pay 2 life or it enters tapped") | `await EnterAsync(player, card)`; `await EnterAsync(player, "Card Name")` |
 | A spell already on the stack | `PushSpell(controller, card, effects…)` |
 | Mana in a pool | `AddMana(player, "2U")` |
+| A position in the middle of a combat (the game's `Game.Combat`) | `LiveAttack.Declare(attackingPlayer, playerOrPlaneswalker, attackers…)`; `LiveAttack.Block(blocker, attackers…)`; `LiveAttack.NoBlocks(player)`; `LiveAttack.End(player)` |
 | Turn, step, active player | `SetTurn(player, step, turn)` |
 | Answers to prompts | `Script(player).Queue…`; `SetAgent(player, agent)` |
 | Cast, activate, any other priority action | `CastAsync`, `ActivateAsync`, `ActAsync` |

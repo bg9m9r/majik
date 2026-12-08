@@ -608,11 +608,10 @@ public class Permanent : Card
         ClassState?.ResetToLevelOne(); // CR 716.2a
         if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
-        // CR 506.4a — a permanent that leaves the battlefield is removed from
-        // combat, so an in-combat target gate (Eiganjo, Seat of the Empire's
-        // channel) never sees it as a stale attacker or blocker. The
-        // whole-combat Clear() only fires at combat end (CR 511.3).
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
+        // CR 506.4 — a permanent that leaves the battlefield is removed from
+        // combat. Nothing to do here: the game's combat names the object that
+        // was attacking or blocking (CombatState, by ObjectRef), and this is no
+        // longer that object (CR 400.7).
         return gone;
     }
 
@@ -1087,14 +1086,11 @@ public class Permanent : Card
         State.RegenerationShields--;
         Majik.Core.Primitives.Fx.Tap(this, Controller);
         OnRegenerationShieldConsumed();
-        // CR 701.15c — consuming a regeneration shield also removes the
-        // permanent from combat. The live combat-membership surface
-        // (CombatMembershipRegistry) is the queryable "who is attacking /
-        // blocking right now" set an in-combat target gate (Eiganjo, Seat of
-        // the Empire's channel) reads; drop this permanent from it so a
-        // regenerated attacker/blocker stops being a legal "attacking or
-        // blocking creature" without ending the rest of the combat.
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
+        // CR 701.19c, 506.4 — a creature that regenerates is removed from
+        // combat: it stops being an attacking or blocking creature (and a
+        // legal "attacking or blocking creature" target) without ending the
+        // rest of the combat.
+        Majik.Core.Combat.CombatStatus.RemoveFromCombat(this);
         return true;
     }
 

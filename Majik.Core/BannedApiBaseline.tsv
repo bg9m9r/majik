@@ -39,7 +39,7 @@ non-static card lambda	CardData/Factories/AcademyRuinsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AcidicSlimeFactory.cs	3
 non-static card lambda	CardData/Factories/AcidicSlimeFactory.cs	2
 non-static card lambda	CardData/Factories/AcrobaticManeuverFactory.cs	3
-non-static card lambda	CardData/Factories/AdantoVanguardFactory.cs	3
+non-static card lambda	CardData/Factories/AdantoVanguardFactory.cs	2
 non-static card lambda	CardData/Factories/AdaptiveAutomatonFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/AdelineResplendentCatharFactory.cs	1
 non-static card lambda	CardData/Factories/AdelineResplendentCatharFactory.cs	3
@@ -477,7 +477,7 @@ ICard.HasType(CardType)	CardData/Factories/ChampionOfTheParishFactory.cs	1
 non-static card lambda	CardData/Factories/ChampionOfTheParishFactory.cs	2
 non-static card lambda	CardData/Factories/ChandraTorchOfDefianceFactory.cs	7
 ICard.HasType(CardType)	CardData/Factories/ChannelLandCycleFactory.cs	3
-non-static card lambda	CardData/Factories/ChannelLandCycleFactory.cs	7
+non-static card lambda	CardData/Factories/ChannelLandCycleFactory.cs	6
 non-static card lambda	CardData/Factories/CharFactory.cs	2
 class test: Creature	CardData/Factories/CharmingPrinceFactory.cs	1
 non-static card lambda	CardData/Factories/CharmingPrinceFactory.cs	4
@@ -2491,7 +2491,7 @@ non-static card lambda	CardData/Factories/ServoSchematicFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SetessanChampionFactory.cs	1
 non-static card lambda	CardData/Factories/SetessanChampionFactory.cs	2
 class test: Creature	CardData/Factories/SettleTheWreckageFactory.cs	1
-non-static card lambda	CardData/Factories/SettleTheWreckageFactory.cs	3
+non-static card lambda	CardData/Factories/SettleTheWreckageFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SeverancePriestFactory.cs	1
 non-static card lambda	CardData/Factories/SeverancePriestFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/ShacklegeistFactory.cs	1
@@ -3371,7 +3371,7 @@ non-static card lambda	CardData/Factories/ZulaportCutthroatFactory.cs	2
 ConditionalWeakTable keyed by a card	CardData/GraveyardExileBinder.cs	1
 non-static card lambda	CardData/GraveyardExileBinder.cs	2
 non-static card lambda	CardData/HorizonLandBinder.cs	2
-non-static card lambda	CardData/LandActivatedAbilityBinder.cs	37
+non-static card lambda	CardData/LandActivatedAbilityBinder.cs	36
 non-static card lambda	CardData/MDFCs/MdfcState.cs	2
 non-static card lambda	CardData/ManlandBinder.cs	34
 non-static card lambda	CardData/NamedSpellDefinitions.cs	1

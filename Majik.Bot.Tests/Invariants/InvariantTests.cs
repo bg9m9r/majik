@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests.Invariants;
@@ -94,8 +95,7 @@ public class InvariantDetectionTests
     [Fact]
     public void Combat_AnAttackerOutsideTheCombatPhase_IsFound()
     {
-        using var scope = CombatMembershipRegistryProvider.PushScope();
-        CombatMembershipRegistryProvider.Current.RecordAttacker(Put(ZoneType.Battlefield));
+        LiveAttack.Declare(_facade.Alice, _facade.Bob, Put(ZoneType.Battlefield));
 
         Kinds(new CombatStateInvariant(), Game(StepStateType.PostCombatMain)).Should().Equal("outside-combat");
         Kinds(new CombatStateInvariant(), Game(StepStateType.DeclareBlockers)).Should().BeEmpty();

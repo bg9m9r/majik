@@ -31,7 +31,7 @@ public class CombatTests
         combat.DefendingPlayer.Should().Be(defendingPlayer);
         combat.TargetPlaneswalker.Should().BeNull();
         combat.Attackers.Should().BeEmpty();
-        combat.State.Should().Be(Majik.Core.Combat.CombatState.DeclaringAttackers);
+        combat.State.Should().Be(Majik.Core.Combat.LegacyCombatStage.DeclaringAttackers);
         combat.IsEnded.Should().BeFalse();
     }
 
@@ -119,7 +119,7 @@ public class CombatTests
         combat.TransitionToDeclaringBlockers();
 
         // Assert
-        combat.State.Should().Be(Majik.Core.Combat.CombatState.DeclaringBlockers);
+        combat.State.Should().Be(Majik.Core.Combat.LegacyCombatStage.DeclaringBlockers);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class CombatTests
         combat.End();
 
         // Assert
-        combat.State.Should().Be(Majik.Core.Combat.CombatState.Resolved);
+        combat.State.Should().Be(Majik.Core.Combat.LegacyCombatStage.Resolved);
         combat.IsEnded.Should().BeTrue();
     }
 

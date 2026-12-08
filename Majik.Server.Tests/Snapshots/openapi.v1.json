@@ -790,6 +790,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "isCommander": {
+            "default": false,
+            "type": "boolean"
+          },
           "isFaceDown": {
             "default": false,
             "type": "boolean"
@@ -1099,6 +1103,63 @@
         },
         "required": [
           "activePlayerId"
+        ],
+        "type": "object"
+      },
+      "CommanderDamageDto": {
+        "properties": {
+          "commanderId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "damage": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "commanderId",
+          "damage"
+        ],
+        "type": "object"
+      },
+      "CommanderDto": {
+        "properties": {
+          "cardId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "castsFromCommandZone": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "colorIdentity": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commandZoneCastTax": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cardId",
+          "name",
+          "colorIdentity",
+          "castsFromCommandZone",
+          "commandZoneCastTax"
         ],
         "type": "object"
       },
@@ -2613,9 +2674,24 @@
             "format": "uuid",
             "type": "string"
           },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "gameId": {
             "format": "uuid",
             "type": "string"
+          },
+          "lethalCommanderDamage": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           },
           "phase": {
             "type": [
@@ -3341,6 +3417,34 @@
         "properties": {
           "battlefield": {
             "$ref": "#/components/schemas/ZoneDto"
+          },
+          "command": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ZoneDto"
+              }
+            ]
+          },
+          "commanderDamage": {
+            "items": {
+              "$ref": "#/components/schemas/CommanderDamageDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "commanders": {
+            "items": {
+              "$ref": "#/components/schemas/CommanderDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           },
           "exile": {
             "$ref": "#/components/schemas/ZoneDto"
