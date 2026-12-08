@@ -51,6 +51,17 @@ generators_exist() (
     done <<<"$GENERATORS"
     exit $status
 )
+# Every required check names the workflow file that reports it, and that file has
+# the job: a moved one would hide a broken workflow.
+required_checks_exist() (
+    source "$here/pr-refresh.sh"
+    cd "$repo" || exit 1
+    ((${#REQUIRED_CHECKS[@]} == 2)) || exit 1
+    for required in "${REQUIRED_CHECKS[@]}"; do
+        grep -qE "^  ${required%%:*}:" "${required#*:}" || { echo "no job ${required%%:*} in ${required#*:}" >&2; exit 1; }
+    done
+)
+check "every required check names a workflow file that has its job" required_checks_exist
 check "every generated table is one the script knows" tables_known
 check "every generator names tests, a switch and files that exist" generators_exist
 
@@ -78,6 +89,8 @@ case "$1 $2" in
     "api graphql") answer pr ;;
     "api "*"runs?head_sha="*) answer head-runs ;;
     "api "*"runs?event=merge_group"*) answer queue-run ;;
+    "api "*"/check-runs?"*) answer check-runs ;;
+    "api "*"/jobs?per_page=1") cat "$FAKE_GH/job-count" ;;  # no file: the read fails
     "api "*"/jobs?"*) answer jobs ;;
     "api "*"/logs") answer log ;;
     "pr merge" | "run rerun") echo "$*" >>"$FAKE_GH/calls" ;;
@@ -120,6 +133,7 @@ branch pr-fail 'record theirs-pr'
 branch pr-nomatch 'record theirs-pr'
 branch pr-dry 'record theirs-pr'
 branch pr-auto 'echo y >auto.txt'
+branch pr-broken 'echo z >broken.txt'
 
 record from-main
 growth a
@@ -174,13 +188,14 @@ check "and pushes nothing" untouched pr-dry
 run --branch main
 check "main is never pushed to" line "SKIPPED main *"
 
-# pr <state> <branch> <mergeable> <in queue> <auto-merge> <last removal reason>
+# pr <state> <branch> <mergeable> <merge queue entry or -> <auto-merge> <last removal reason>
 pr() {
-    rm -f "$FAKE_GH"/{calls,head-runs,queue-run,jobs,log}
+    rm -f "$FAKE_GH"/{calls,head-runs,queue-run,jobs,log,check-runs,job-count}
     printf '%s\tfalse\tmain\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(tip "$2")" "$3" "$4" "$5" "$6" >"$FAKE_GH/pr"
 }
 failed_run() { # failed_run <test name>...: the head's CI failed on these tests
-    printf '111\tCI\tcompleted\tfailure\t1\n' >"$FAKE_GH/head-runs"
+    printf '111\tCI\tcompleted\tfailure\t1\t.github/workflows/ci.yml\n' >"$FAKE_GH/head-runs"
+    printf 'build-test\ndco\n' >"$FAKE_GH/check-runs"
     printf '222\tapi-tests\tfailure\n333\tbuild-test\tfailure\n' >"$FAKE_GH/jobs"
     local name
     for name in "$@"; do printf '2026-01-01T00:00:00.0Z   Failed %s [3 s]\r\n' "$name"; done >"$FAKE_GH/log"
@@ -190,30 +205,30 @@ FLAKY='Majik.Server.Tests.Matches.MatchEngineWatchdogTests.ATimerReplacedByABump
 called() { grep -q -- "$1" "$FAKE_GH/calls"; }
 not_called() { [[ ! -f $FAKE_GH/calls ]]; }
 
-pr OPEN pr-auto MERGEABLE false true -
+pr OPEN pr-auto MERGEABLE - true -
 run 7
 check "a pull request with auto-merge is refreshed and re-enqueued" line "REFRESHED 7 (re-enqueued)"
 check "through the queue only" called '^pr merge 7 -R .* --squash --auto$'
 
-pr OPEN pr-auto MERGEABLE false true -
+pr OPEN pr-auto MERGEABLE - true -
 failed_run "$FLAKY"
 run --rerun-flaky 7
 check "a known flaky failure is run again" line "RERAN 7 *"
 check "only the failed jobs" called '^run rerun 111 --failed'
 
-pr OPEN pr-auto MERGEABLE false false -
+pr OPEN pr-auto MERGEABLE - false -
 failed_run "$FLAKY" Majik.Core.Tests.Rules.RealTests.Breaks
 run --rerun-flaky 7
 check "a real failure beside a flaky one needs an agent" line "NEEDS-AGENT 7 failed:*RealTests.Breaks*"
 check "nothing is re-run or enqueued" not_called
 
-pr OPEN pr-auto MERGEABLE false false -
+pr OPEN pr-auto MERGEABLE - false -
 failed_run "$FLAKY"
 printf '2026-01-01T00:00:00.0Z      Failed: 2\n' >>"$FAKE_GH/log"
 run --rerun-flaky 7
 check "more failures than names read is not flaky" line "NEEDS-AGENT 7 *"
 
-pr OPEN pr-auto MERGEABLE false false failed_checks
+pr OPEN pr-auto MERGEABLE - false failed_checks
 printf '111' >"$FAKE_GH/queue-run"
 printf '222\tapi-tests\tfailure\n' >"$FAKE_GH/jobs"
 printf '2026-01-01T00:00:00.0Z   Failed A.RealTests.Breaks [1 ms]\n2026-01-01T00:00:00.0Z      Failed: 1\n' >"$FAKE_GH/log"
@@ -221,7 +236,7 @@ run 7
 check "dropped by the queue on a real failure needs an agent" line "NEEDS-AGENT 7 failed in the merge queue:*"
 check "and is not enqueued again" not_called
 
-pr OPEN pr-auto MERGEABLE false false failed_checks
+pr OPEN pr-auto MERGEABLE - false failed_checks
 printf '111' >"$FAKE_GH/queue-run"
 printf '222\tbot-server-gate\tfailure\n' >"$FAKE_GH/jobs"
 printf '2026-01-01T00:00:00.0Z   Failed %s [3 s]\n2026-01-01T00:00:00.0Z      Failed: 1\n' "$FLAKY" >"$FAKE_GH/log"
@@ -234,27 +249,123 @@ run 7
 check "a flaky test that failed in the queue 3 times needs an agent" line "NEEDS-AGENT 7 failed in the merge queue:*failed 3 times*"
 check "and is not enqueued again" not_called
 
-pr OPEN pr-auto MERGEABLE false false manual
+pr OPEN pr-auto MERGEABLE - false manual
 run 7
 check "taken out of the queue by hand is not enqueued again" line "SKIPPED 7 (up to date with main)"
 check "nothing is called" not_called
 
-pr OPEN pr-auto MERGEABLE false false dequeued
+pr OPEN pr-auto MERGEABLE - false dequeued
 run 7
 check "nor is a removal reason the script does not know" not_called
 
-pr OPEN pr-source CONFLICTING false true -
+pr OPEN pr-source CONFLICTING - true -
 run 7
 check "a conflicting pull request needs an agent" line "NEEDS-AGENT 7 *Source.cs*"
 check "and is not enqueued" not_called
 
-pr OPEN pr-auto MERGEABLE true true -
+pr OPEN pr-auto MERGEABLE QUEUED false -
 run 7
 check "a queued pull request is left alone" line "SKIPPED 7 (in the merge queue)"
 
-pr MERGED pr-auto UNKNOWN false false -
+pr MERGED pr-auto UNKNOWN - false -
 run 7
 check "a merged pull request is skipped" line "SKIPPED 7 (merged)"
+
+# ---- a workflow that cannot report a required check (#4948) ----------------------
+
+DCO=.github/workflows/dco.yml
+CI=.github/workflows/ci.yml
+# run_row <id> <name> <status> <conclusion> <workflow file>
+run_row() { printf '%s\t%s\t%s\t%s\t1\t%s\n' "$@" >>"$FAKE_GH/head-runs"; }
+# As on #4835: a workflow file GitHub cannot parse gives a run named by its path,
+# with no jobs. Dependabot's startup failure is on every head and reports no
+# required check.
+broken_dco() {
+    pr OPEN "${1:-pr-broken}" MERGEABLE - true -
+    echo build-test >"$FAKE_GH/check-runs"
+    run_row 11 CI completed success $CI
+    run_row 12 'Dependabot auto-merge' completed startup_failure .github/workflows/dependabot-automerge.yml
+    run_row 13 $DCO completed failure $DCO
+    echo 0 >"$FAKE_GH/job-count"
+}
+
+broken_dco
+run 7
+check "a required check whose workflow file is broken is reported" line "WORKFLOW-BROKEN 7 $DCO"
+check "with its own exit code" test "$CODE" == 3
+check "main is not merged in" untouched pr-broken
+check "and nothing is re-run or enqueued" not_called
+
+pr OPEN pr-broken MERGEABLE - true -
+echo dco >"$FAKE_GH/check-runs"
+run_row 14 CI completed startup_failure $CI
+run 7
+check "so is a startup failure" line "WORKFLOW-BROKEN 7 $CI"
+
+pr OPEN pr-broken MERGEABLE - true -
+failed_run "$FLAKY"
+echo build-test >"$FAKE_GH/check-runs"
+run_row 13 $DCO completed failure $DCO
+echo 0 >"$FAKE_GH/job-count"
+run --rerun-flaky 7
+check "it comes before a flaky re-run" line "WORKFLOW-BROKEN 7 *"
+check "which does not happen" not_called
+
+broken_dco
+run --check-only 7
+check "--check-only reports it too" line "WORKFLOW-BROKEN 7 $DCO"
+check "with the same exit code" test "$CODE" == 3
+check "and touches nothing" untouched pr-broken
+check "and calls nothing" not_called
+
+broken_dco
+printf 'build-test\ndco\n' >"$FAKE_GH/check-runs"
+run --check-only 7
+check "a required check that reported is not broken" line "WAITING 7 (auto-merge on)"
+
+broken_dco
+echo 2 >"$FAKE_GH/job-count"
+run --check-only 7
+check "a failed run that had jobs is not a broken file" line "WAITING 7 *"
+
+broken_dco
+rm "$FAKE_GH/job-count"
+run --check-only 7
+check "jobs that cannot be read are not called healthy" line "SKIPPED 7 (could not read its checks*"
+
+broken_dco
+run_row 15 DCO in_progress - $DCO
+run --check-only 7
+check "nor is it while another run of the workflow is going" line "WAITING 7 *"
+
+pr OPEN pr-broken MERGEABLE - true -
+run_row 12 'Dependabot auto-merge' completed startup_failure .github/workflows/dependabot-automerge.yml
+run --check-only 7
+check "nor a startup failure of a workflow that reports no required check" line "WAITING 7 *"
+check "exit code 0" test "$CODE" == 0
+
+# GitHub clears auto-merge when it queues a pull request.
+pr OPEN pr-broken MERGEABLE AWAITING_CHECKS false failed_checks
+run --check-only 7
+check "a queue entry means queued, whatever the auto-merge flag says" line "QUEUED 7 (awaiting_checks)"
+
+pr OPEN pr-broken MERGEABLE - false failed_checks
+run --check-only 7
+check "removed by the queue is a drop" line "DROPPED 7 (failed_checks)"
+
+pr OPEN pr-broken MERGEABLE - true failed_checks
+run --check-only 7
+check "unless it is waiting to be added again" line "WAITING 7 (auto-merge on)"
+
+pr OPEN pr-broken MERGEABLE - false manual
+run --check-only 7
+check "taken out by hand is not a drop" line "WAITING 7 (not queued, auto-merge off)"
+
+pr MERGED pr-broken UNKNOWN - false -
+run --check-only 7
+check "a merged pull request is said to be merged" line "MERGED 7"
+check "--check-only never moved the branch" untouched pr-broken
+check "and called nothing" not_called
 
 check "main was never pushed to" test "$(tip main)" == "$main_before"
 check "no worktree, ref or temporary folder is left" no_leftovers
