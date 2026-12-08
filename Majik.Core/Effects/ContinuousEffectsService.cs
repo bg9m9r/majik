@@ -43,7 +43,7 @@ public sealed class ContinuousEffectsService
     // (CounterCollection mutation) never need to bump generation.
     // -----------------------------------------------------------------------
     private long _generation;
-    private readonly Dictionary<Permanent, (long gen, PermanentCharacteristics chars)> _cache
+    private Dictionary<Permanent, (long gen, PermanentCharacteristics chars)> _cache
         = new(ReferenceEqualityComparer.Instance);
 
     // -----------------------------------------------------------------------
@@ -66,7 +66,7 @@ public sealed class ContinuousEffectsService
     // recomputing. Entries are dropped alongside the layered cache in Clear /
     // Prune / ExpireEndOfTurn so the two never diverge.
     // -----------------------------------------------------------------------
-    private readonly Dictionary<Permanent, (long gen, int power, int toughness)> _ptCache
+    private Dictionary<Permanent, (long gen, int power, int toughness)> _ptCache
         = new(ReferenceEqualityComparer.Instance);
 
     private readonly IEventBus? _eventBus;
@@ -230,6 +230,41 @@ public sealed class ContinuousEffectsService
     /// characteristic (see the INVARIANT note on the cache fields).
     /// </summary>
     internal void BumpGeneration() => _generation++;
+
+    /// <summary>The cache generation: it moves with every invalidation, so a
+    /// watcher knows whether any answer can have changed since it last asked.</summary>
+    internal long Generation => _generation;
+
+    /// <summary>Set inside <see cref="Observe"/>.</summary>
+    private bool _observing;
+
+    /// <summary>
+    /// Runs <paramref name="read"/> so that it leaves no trace on the game, for
+    /// a watcher that must not change what it watches (the shadow of structural
+    /// step 6.5, #4587). The reads inside get fresh answers from caches of their
+    /// own, which are thrown away: the game's caches are neither read nor
+    /// written. Ability grants are not reconciled (their abilities are on the
+    /// bearers as the game last left them) and a re-entered pass is not
+    /// reported, so the game's own report of it is not used up.
+    /// </summary>
+    internal T Observe<T>(Func<T> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        if (_observing) return read();
+        var (cache, ptCache, typesCache) = (_cache, _ptCache, _typesCache);
+        var generation = _generation;
+        _cache = new(ReferenceEqualityComparer.Instance);
+        _ptCache = new(ReferenceEqualityComparer.Instance);
+        _typesCache = new(ReferenceEqualityComparer.Instance);
+        _observing = true;
+        try { return read(); }
+        finally
+        {
+            _observing = false;
+            (_cache, _ptCache, _typesCache) = (cache, ptCache, typesCache);
+            _generation = generation;
+        }
+    }
 
     /// <summary>
     /// CR 613 — full invalidate (mirror of <c>TriggerManager.Clear</c>).
@@ -415,7 +450,7 @@ public sealed class ContinuousEffectsService
     {
         t_passes ??= new HashSet<(ContinuousEffectsService, Permanent, PassKind)>();
         if (t_passes.Add((this, permanent, kind))) return true;
-        if (ReportedReentry.TryAdd(permanent, new object()))
+        if (!_observing && ReportedReentry.TryAdd(permanent, new object()))
         {
             // Nothing is thrown: the report carries where it was raised
             // (new StackTrace()), so a fault signature names the re-entry
@@ -1082,6 +1117,7 @@ public sealed class ContinuousEffectsService
     /// </summary>
     private void SyncAbilityGrants(HashSet<Creature> strippedCreatures)
     {
+        if (_observing) return; // it changes the bearers: not from a watcher
         foreach (var grant in _effects.OfType<GrantAbilityEffect>())
         {
             // Source stripped → grant suppressed (CR 613.8 dependency).
@@ -1470,7 +1506,7 @@ public sealed class ContinuousEffectsService
 
     /// <summary>The type line after layers 1-4, by permanent, for the
     /// generation it was computed in.</summary>
-    private readonly Dictionary<Permanent, (long gen, IReadOnlySet<Majik.Core.Cards.Types.CardType> types, IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> subtypes)> _typesCache
+    private Dictionary<Permanent, (long gen, IReadOnlySet<Majik.Core.Cards.Types.CardType> types, IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> subtypes)> _typesCache
         = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>

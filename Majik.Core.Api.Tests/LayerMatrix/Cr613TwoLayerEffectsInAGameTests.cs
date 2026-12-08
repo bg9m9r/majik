@@ -26,6 +26,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// </list>
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613TwoLayerEffectsInAGameTests
 {
     private static ActivatedAbility NonMana(Permanent p) => p.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);

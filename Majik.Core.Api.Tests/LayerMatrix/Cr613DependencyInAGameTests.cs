@@ -24,6 +24,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// existence of a lord's effect.</para>
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613DependencyInAGameTests
 {
     private static ActivatedAbility NonMana(Permanent p) => p.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);

@@ -34,7 +34,7 @@ public sealed class TimestampsInAGameTests
     private CharacteristicsView View()
     {
         var view = LegacyBoard.Capture(_game.Game).Compute();
-        LayerViewAgainstLegacy.Compare(_game.Game, view).Should().BeEmpty("the view and the game give the same answers");
+        LayerShadow.Compare(_game.Game, view).Should().BeEmpty("the view and the game give the same answers");
         return view;
     }
 

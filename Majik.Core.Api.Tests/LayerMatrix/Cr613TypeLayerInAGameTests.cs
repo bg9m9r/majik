@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// in layer 6 (613.6).
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613TypeLayerInAGameTests
 {
     // ---- Row 1: Blood Moon + Urborg, both timestamp orders (CR 613.8a, 305.7) ----

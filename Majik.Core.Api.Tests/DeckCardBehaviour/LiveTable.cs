@@ -239,7 +239,10 @@ public sealed class LiveTable
             Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
                 .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
                 .ToList();
-        var facade = GameFacade.Create("Alice", "Bob", Deck(alice), Deck(bob), cardRepo: Repo);
+        var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
+            [new Majik.Core.Game.SeatSetup("Alice", Deck(alice)), new Majik.Core.Game.SeatSetup("Bob", Deck(bob))],
+            Repo,
+            new Majik.Core.Game.GameOptions { Observers = LayerMatrix.LayerShadows.ForNewGame() }));
         var t = new LiveTable(facade);
         t.Place(facade.Alice, alice);
         t.Place(facade.Bob, bob);
@@ -267,7 +270,11 @@ public sealed class LiveTable
         var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
             [Setup("Alice", alice, aliceCommander), Setup("Bob", bob, bobCommander)],
             Repo,
-            new Majik.Core.Game.GameOptions { Format = Majik.Core.Rules.GameFormat.Commander }));
+            new Majik.Core.Game.GameOptions
+            {
+                Format = Majik.Core.Rules.GameFormat.Commander,
+                Observers = LayerMatrix.LayerShadows.ForNewGame(),
+            }));
         var t = new LiveTable(facade);
         t.Place(facade.Alice, alice);
         t.Place(facade.Bob, bob);

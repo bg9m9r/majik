@@ -16,6 +16,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// crewing (301.7).
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613ControlAndZonesInAGameTests
 {
     // ---- Row 9: control change, then a "you control" anthem and a granted ability (CR 613.1b, 613.1f) ----
