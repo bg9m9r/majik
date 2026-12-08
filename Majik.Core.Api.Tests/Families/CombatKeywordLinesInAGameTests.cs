@@ -111,7 +111,6 @@ public sealed class CombatKeywordLinesInAGameTests
     /// marked <c>[ExpectsContainedFault]</c> like the theory above.</summary>
     internal static Task Plays(string name, string keyword)
     {
-        Reported.Value ??= new List<string>();
         return keyword switch
         {
             "flying" => Flying(name),
@@ -366,18 +365,6 @@ public sealed class CombatKeywordLinesInAGameTests
 
     private static readonly string[] Library = ["Wastes", "Wastes", "Wastes"];
 
-    /// <summary>The faults the engine reported on this test's flow: a
-    /// scripted seat's refused declaration is one (CR 508.1, 509.1).</summary>
-    private static readonly AsyncLocal<List<string>?> Reported = new();
-
-    static CombatKeywordLinesInAGameTests() =>
-        Majik.Core.Game.EngineDiagnostics.Reported += (ex, context) =>
-        {
-            var mine = Reported.Value;
-            if (mine is null) return;
-            lock (mine) mine.Add($"{context}: {ex.Message}");
-        };
-
     private static TestGame NewGame() => new(alice: new(Deck: Library), bob: new(Deck: Library));
 
     /// <summary>The card on Alice's battlefield since an earlier turn.</summary>
@@ -434,16 +421,15 @@ public sealed class CombatKeywordLinesInAGameTests
         TestGame g, Player attacker, IReadOnlyList<Permanent> attackers, params (Permanent Blocker, Permanent Attacker)[] blocks)
     {
         var defender = attacker == g.Alice ? g.Bob : g.Alice;
-        var reported = Reported.Value!;
-        int before;
-        lock (reported) before = reported.Count;
         var attacks = g.Record<CreatureAttacksEvent>();
         var blocked = g.Record<CreatureBlocksEvent>();
         var damage = g.Record<CombatDamageDealtEvent>();
         g.Script(attacker).QueueAttackers(new CombatPlan(attackers.Select(a => new AttackerDeclaration(a, defender)).ToList()));
         g.Script(defender).QueueBlockers(new BlockPlan(blocks.Select(b => new BlockerDeclaration(b.Blocker, b.Attacker)).ToList()));
+        // A scripted seat's refused declaration is a fault (CR 508.1, 509.1).
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
         await g.RunTurnAsync(attacker);
-        lock (reported) return new Fought(attacks, blocked, damage, reported.Skip(before).ToList());
+        return new Fought(attacks, blocked, damage, faults.Faults.Select(x => $"{x.Context}: {x.Exception.Message}").ToList());
     }
 
     private static readonly Dictionary<char, string> BasicFor = new()

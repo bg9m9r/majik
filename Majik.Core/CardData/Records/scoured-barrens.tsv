@@ -1,6 +1,6 @@
 card	line	proved by	text
 Scoured Barrens	hash	403c5f0e9e762de3	
-Scoured Barrens	0	-	(no mana cost) Land
+Scoured Barrens	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Scoured Barrens	1	family:enters-tapped(this)	This land enters tapped.
-Scoured Barrens	2	-	When this land enters, you gain 1 life.
+Scoured Barrens	2	family:land-enters-gain-life(1)	When this land enters, you gain 1 life.
 Scoured Barrens	3	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.

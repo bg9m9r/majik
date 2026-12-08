@@ -1,6 +1,6 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Majik.Core.Api;
+using Majik.Core.Game;
 using Xunit.Sdk;
 
 [assembly: Majik.Core.Api.Tests.FailOnUnexpectedContainedFault]
@@ -34,40 +34,28 @@ public sealed class ExpectsRefusedAnswerAttribute : Attribute
 /// in this assembly fails if a contained fault was reported on its async flow,
 /// unless it is marked <see cref="ExpectsContainedFaultAttribute"/>.
 /// Faults raised on flows the test did not start (e.g. inside a test host's
-/// request pipeline) can't be attributed and are written to stderr.
+/// request pipeline) are no test's: they only reach the host's sink or Trace.
 /// </summary>
 [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class FailOnUnexpectedContainedFaultAttribute : BeforeAfterTestAttribute
 {
-    private static readonly AsyncLocal<List<string>?> Current = new();
+    private static readonly AsyncLocal<FaultCollector?> Current = new();
 
-    internal static void Record(Exception ex, string context)
-    {
-        var line = $"{context}: {ex.GetType().Name}: {ex.Message}";
-        var list = Current.Value;
-        if (list is null)
-        {
-            System.Console.Error.WriteLine("Contained engine fault outside any attributable test: " + line);
-            return;
-        }
-        lock (list) list.Add(line);
-    }
-
-    public override void Before(MethodInfo methodUnderTest) => Current.Value = new List<string>();
+    public override void Before(MethodInfo methodUnderTest) => Current.Value = EngineDiagnostics.Collect();
 
     public override void After(MethodInfo methodUnderTest)
     {
-        var list = Current.Value;
+        var collector = Current.Value;
         Current.Value = null;
-        if (list is null) return;
-        string[] faults;
-        lock (list) faults = list.ToArray();
+        if (collector is null) return;
+        collector.Dispose();
+        var faults = collector.Faults;
         if (methodUnderTest.GetCustomAttribute<ExpectsRefusedAnswerAttribute>() != null
             || methodUnderTest.DeclaringType?.GetCustomAttribute<ExpectsRefusedAnswerAttribute>() != null)
         {
-            faults = faults.Where(f => !f.Contains($": {nameof(Majik.Core.Decisions.IllegalAnswerException)}: ", StringComparison.Ordinal)).ToArray();
+            faults = faults.Where(f => f.Exception is not Majik.Core.Decisions.IllegalAnswerException).ToArray();
         }
-        if (faults.Length == 0) return;
+        if (faults.Count == 0) return;
         if (methodUnderTest.GetCustomAttribute<ExpectsContainedFaultAttribute>() != null
             || methodUnderTest.DeclaringType?.GetCustomAttribute<ExpectsContainedFaultAttribute>() != null)
         {
@@ -77,10 +65,4 @@ public sealed class FailOnUnexpectedContainedFaultAttribute : BeforeAfterTestAtt
             "The engine reported contained fault(s) this test did not expect (mark it [ExpectsContainedFault] if intended):"
             + Environment.NewLine + string.Join(Environment.NewLine, faults));
     }
-}
-
-internal static class ContainedFaultHarness
-{
-    [ModuleInitializer]
-    internal static void Install() => GameFacade.ContainedFaultReported += FailOnUnexpectedContainedFaultAttribute.Record;
 }

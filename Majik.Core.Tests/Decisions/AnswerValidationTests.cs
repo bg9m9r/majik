@@ -67,24 +67,11 @@ public sealed class AnswerValidationTests : IDisposable
         var bot = new Answers(-1);
         Channel.Seat(Alice, bot, SeatKind.Bot);
         var decision = X();
-        var reported = new List<IllegalAnswerException>();
-        void OnFault(Exception ex, string context)
-        {
-            // The event is the process's: only this test's decision counts.
-            if (ex is IllegalAnswerException illegal && ReferenceEquals(illegal.Refused.Decision, decision))
-                reported.Add(illegal);
-        }
+        using var faults = EngineDiagnostics.Collect();
 
-        EngineDiagnostics.Reported += OnFault;
-        try
-        {
-            (await Channel.Ask(decision)).Should().Be(0);
-        }
-        finally
-        {
-            EngineDiagnostics.Reported -= OnFault;
-        }
+        (await Channel.Ask(decision)).Should().Be(0);
 
+        var reported = faults.Faults.Select(f => f.Exception).OfType<IllegalAnswerException>().ToList();
         bot.Asked.Should().Be(1, "a program is not asked again");
         reported.Should().ContainSingle().Which.Refused.Answer.Should().Be(-1);
         _refused.Should().ContainSingle().Which.Seat.Should().Be(SeatKind.Bot);
