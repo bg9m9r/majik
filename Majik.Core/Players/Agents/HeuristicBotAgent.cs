@@ -1613,6 +1613,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // Graveyard cards exiled as a cost: the policy shared by both bots.
         if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
             return Task.FromResult(exileAnswer);
+        // What pays part of a total cost (delve, improvise, convoke): the
+        // policy shared by both bots.
+        if (TotalCostPaymentPolicy.TryChoose(req, out var partAnswer))
+            return Task.FromResult(partAnswer);
         // Which option of an "or" cost to pay: the policy shared by both bots.
         if (CostOptionPolicy.TryChoose(req, out var optionAnswer))
             return Task.FromResult(optionAnswer);

@@ -146,7 +146,6 @@ public sealed class SpellCastFlow
         IReadOnlyList<IAdditionalCost>? additionalCosts = null,
         IAlternativeCost? alternativeCost = null,
         Majik.Core.Players.Agents.ManaPayment? preChosenMana = null,
-        DelveCost? delveCost = null,
         Func<ManaCost, bool>? payManaCost = null,
         int? preChosenX = null,
         Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync = null)
@@ -187,7 +186,7 @@ public sealed class SpellCastFlow
         try
         {
             return await CastAsFaceAsync(caster, card, definition, agent, ctx, ct,
-                additionalCosts, alternativeCost, preChosenMana, delveCost, payManaCost, preChosenX, payManaCostAsync);
+                additionalCosts, alternativeCost, preChosenMana, payManaCost, preChosenX, payManaCostAsync);
         }
         finally
         {
@@ -205,7 +204,6 @@ public sealed class SpellCastFlow
         IReadOnlyList<IAdditionalCost>? additionalCosts,
         IAlternativeCost? alternativeCost,
         Majik.Core.Players.Agents.ManaPayment? preChosenMana,
-        DelveCost? delveCost,
         Func<ManaCost, bool>? payManaCost,
         int? preChosenX,
         Func<ManaCost, CancellationToken, Task<bool>>? payManaCostAsync)
@@ -215,10 +213,6 @@ public sealed class SpellCastFlow
         // mutation (sorcery-speed gate, alt-cost CanCastFor, Pitch/Surge/
         // Adventure context predicates).
         ValidateCastingPermissionAndAltCost(card, caster, ctx, alternativeCost);
-
-        // CR 702.138a — Escape's bundled "exile N other graveyard cards" rider
-        // is paid as part of the alt-cost itself, before other zone mutations.
-        PayEscapeRiderIfAny(card, caster, alternativeCost);
 
         // CR 601.2 / CR 113.5 — capture the origin zone BEFORE any move so the
         // per-source-zone sentinels (cast-from-hand / -library / -graveyard) can
@@ -271,7 +265,7 @@ public sealed class SpellCastFlow
         {
             return await ProposeAndPushAsync(
                 caster, card, definition, agent, ctx, ct,
-                additionalCosts, alternativeCost, preChosenMana, delveCost,
+                additionalCosts, alternativeCost, preChosenMana,
                 payManaCost, preChosenX, sourceZoneAtCast, payManaCostAsync);
         }
         catch when (!IsOnTheStack(card))
@@ -359,7 +353,6 @@ public sealed class SpellCastFlow
         IReadOnlyList<IAdditionalCost>? additionalCosts,
         IAlternativeCost? alternativeCost,
         Majik.Core.Players.Agents.ManaPayment? preChosenMana,
-        DelveCost? delveCost,
         Func<ManaCost, bool>? payManaCost,
         int? preChosenX,
         ZoneType sourceZoneAtCast,
@@ -381,18 +374,8 @@ public sealed class SpellCastFlow
             mergedAdditional, caster, card, agent, ctx, reask: false,
             () => optionResolver.CanPayWithAnySource(caster,
                 Majik.Core.Costs.CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional),
-                Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster)),
+                CastSpend.For(card, caster, alternativeCost)),
             ct).ConfigureAwait(false);
-
-        // CR 702.51 — cast-time Convoke creature-tap prompt. When the card
-        // carries a "Convoke" keyword marker and the caller did NOT already
-        // supply a ConvokeAdditionalCost (the bot probe path pre-builds one),
-        // ask the caster's agent which untapped creatures they control to tap.
-        // The chosen creatures fold into mergedAdditional as a ConvokeAdditionalCost
-        // so the CR 601.2h payment loop taps them and ComputeAndApplyTotalCost
-        // applies the pip reduction. Runs BEFORE total-cost determination so the
-        // reduced cost reaches the mana prompt + payManaCost callback.
-        await PromptForConvokeAsync(card, caster, ctx, agent, mergedAdditional, ct);
 
         // CR 701.59 — Gift cast-time prompt (must run BEFORE target collection
         // because Gift spells upgrade their target predicate when promised).
@@ -443,6 +426,13 @@ public sealed class SpellCastFlow
         // CR 107.3 / 107.3m — one rule for every spell (SpellX): X is asked
         // when the cost being paid has {X}, permanents included, and the
         // value is stamped on the card so the permanent knows X as it enters.
+        // CR 601.2b / 107.3b — a printed alternative cost's objects (the cards
+        // exiled or discarded, the permanents returned or sacrificed) are
+        // chosen before X is read: a Shoal's exiled card defines X. Already
+        // chosen when the dispatcher asked. Nothing is paid yet (Cancel rewinds).
+        await AlternativeCostChoice.ChooseAsync(alternativeCost, caster, card, agent, ctx, reask: false, ct)
+            .ConfigureAwait(false);
+
         int? xValue = preChosenX
             ?? await PromptForXAsync(definition, card, caster, ctx, agent, alternativeCost, mergedAdditional, ct);
         if (xValue is { } stampedX && card is Card concretePreX)
@@ -497,11 +487,28 @@ public sealed class SpellCastFlow
         var damageDivision = await DivideDamageAsync(
             definition, card, collectedTargets, agent, ctx, ct);
 
-        // CR 601.2f — compute the post-reduction total cost (printed cost OR
-        // alt cost; + X; − cost reductions; − Delve, Improvise, Convoke
-        // reductions). Delve pays its exile portion here per CR 702.66b.
+        // CR 601.2f-h — delve, improvise and convoke: once the total cost is
+        // locked in, the player chooses what pays part of it, before the mana
+        // prompt (TotalCostPayments, the one place that asks). A caller that
+        // has already asked for the mana (TurnDriver, GameFacade) asked this
+        // first and passes the chosen payments among the additional costs.
+        if (preChosenMana is null)
+        {
+            var locked = Majik.Core.Costs.CostReduction.TotalCost(
+                card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional,
+                xValue: definition.XInManaCost ? xValue : null);
+            var spend = CastSpend.For(card, caster, alternativeCost);
+            mergedAdditional.AddRange(await TotalCostPayments.ChooseAsync(
+                card, caster, agent, ctx, locked, mergedAdditional, alternativeCost,
+                (rest, tapped) => ManaResolverFor(caster, _eventBus).CanPayWithAnySource(caster, rest, spend.Withholding(tapped)),
+                ct).ConfigureAwait(false));
+        }
+
+        // CR 601.2f — the total cost (the mana cost or the alternative cost;
+        // plus X; increases, reductions, minimums), then what is left of it
+        // once delve, improvise and convoke have paid their part.
         var totalCost = ComputeAndApplyTotalCost(
-            card, caster, ctx, alternativeCost, definition.XInManaCost ? xValue : null, delveCost, mergedAdditional);
+            card, caster, ctx, alternativeCost, definition.XInManaCost ? xValue : null, mergedAdditional);
 
         // CR 601.2g / CR 605.1 — mana sourcing. Reuse pre-chosen mana when the
         // caller (TurnDriver) already prompted, otherwise prompt the agent.
@@ -517,6 +524,17 @@ public sealed class SpellCastFlow
         if (alternativeCost is SacrificeRatherThanPayAlternativeCost { Chosen: null } sacrificeInstead)
             await SacrificeCostPrompt.ChooseAsync(sacrificeInstead, sacrificeInstead.Description, caster, card, agent, ctx, ct)
                 .ConfigureAwait(false);
+
+        // CR 601.2h / 702.138a — an alternative cost that exiles other cards
+        // of the graveyard (escape): the player chooses which, through the one
+        // card choice every such cost uses. Cards a delve of the same cast
+        // exiles are not offered again. Cancel rewinds the cast.
+        if (alternativeCost is IChooseCardsCost { ChosenCards: null } exiles)
+        {
+            var taken = new HashSet<ICard>(
+                mergedAdditional.OfType<IPaysPartOfTotal>().SelectMany(p => p.PaidWith), ReferenceEqualityComparer.Instance);
+            await SacrificeCostPrompt.ChooseCardsAsync(exiles, caster, agent, ctx, taken, ct).ConfigureAwait(false);
+        }
 
         if (alternativeCost != null && !alternativeCost.CanPayAtCast(card, caster))
         {
@@ -554,7 +572,18 @@ public sealed class SpellCastFlow
         // the same permanent.
         var manaFirst = payManaCostAsync is null && !mana.Sources.OfType<Permanent>()
             .Any(p => p.EffectiveAbilities.OfType<ManaAbility>().Any(a => a.CostSacrificesOrDiscards));
-        PayAdditionalCosts(mergedAdditional, caster, card, c => !manaFirst || c is not IRemovesPermanentCost);
+        // CR 601.2h, 702.126a — what pays part of the total (delve, improvise,
+        // convoke) is exiled or tapped after the mana is paid ("each artifact you
+        // tap after you're done activating mana abilities"), so a mana payment
+        // that fails leaves none of it done (CR 732.1). Checked here, before any
+        // mana is spent.
+        foreach (var part in mergedAdditional.OfType<IPaysPartOfTotal>())
+        {
+            if (!part.CanPay(caster))
+                throw new InvalidOperationException($"Cannot pay additional cost: {part.Description}");
+        }
+        PayAdditionalCosts(mergedAdditional, caster, card,
+            c => c is not IPaysPartOfTotal && (!manaFirst || c is not IRemovesPermanentCost));
 
         // CR 601.2g-h — pay the mana cost, after targets are chosen
         // (CR 601.2c) and the total cost is determined (CR 601.2f). Callers
@@ -584,8 +613,8 @@ public sealed class SpellCastFlow
         // below: sacrifice-coupled effects (Eldritch Evolution) read the
         // sacrificed permanent off the paid cost instance when the factory is
         // invoked.
-        if (manaFirst)
-            PayAdditionalCosts(mergedAdditional, caster, card, c => c is IRemovesPermanentCost);
+        PayAdditionalCosts(mergedAdditional, caster, card,
+            c => c is IPaysPartOfTotal || (manaFirst && c is IRemovesPermanentCost));
 
         var chosen = new ChosenSpellParams(
             mode, xValue, collectedTargets, mana, ctx.AllPlayers,
@@ -863,6 +892,15 @@ public sealed class SpellCastFlow
                 $"Cannot cast {card.Name} via pitch: it is the caster's own turn (CR 118.9 timing gate).");
         }
 
+        // CR 118.9 — a printed alternative cost's own turn condition ("If
+        // it's not your turn", "If it's your turn").
+        if (alternativeCost is PrintedAlternativeCost printed
+            && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, caster))
+        {
+            throw new InvalidOperationException(
+                $"Cannot cast {card.Name}: {printed.Description} is not allowed on this turn (CR 118.9).");
+        }
+
         // CR 702.115a — Surge alt-cost. Gated on "you or a teammate has
         // cast another spell this turn".
         if (alternativeCost is SurgeAlternativeCost surge
@@ -957,21 +995,6 @@ public sealed class SpellCastFlow
         }
     }
 
-    /// <summary>CR 702.138a — Escape alt-cost's bundled "exile N other
-    /// graveyard cards" rider. Atomically moves the picked cards Graveyard →
-    /// Exile. Throws on insufficient yard.</summary>
-    private static void PayEscapeRiderIfAny(
-        ICard card, Player caster, IAlternativeCost? alternativeCost)
-    {
-        if (alternativeCost is not EscapeAlternativeCost escape) return;
-        if (!escape.Pay(caster, card))
-        {
-            throw new InvalidOperationException(
-                $"Cannot pay Escape exile rider for {card.Name}: " +
-                $"need {escape.ExileFromGraveyardCount} OTHER graveyard cards.");
-        }
-    }
-
     /// <summary>CR 601.2f / CR 601.2g — merge caller-supplied costs with
     /// definition-supplied costs and pre-check legality (no partial payment).
     /// Does NOT pay — the actual non-mana payment is deferred to the CR 601.2h
@@ -1004,66 +1027,6 @@ public sealed class SpellCastFlow
 
         return mergedAdditional;
     }
-
-    /// <summary>
-    /// CR 702.51 — cast-time Convoke prompt. If <paramref name="card"/> carries
-    /// a <see cref="KeywordAbility"/>("Convoke") marker AND no
-    /// <see cref="ConvokeAdditionalCost"/> is already in
-    /// <paramref name="mergedAdditional"/> (the bot probe / test pre-selection
-    /// path supplies one), prompt the caster's agent — via the declarative
-    /// <see cref="IPlayerAgent.ChooseAsync"/> sink, a <see cref="ChoiceKind.PickN"/>
-    /// over the caster's untapped creatures — for the creatures to tap. The
-    /// resulting <see cref="ConvokeAdditionalCost"/> is appended to
-    /// <paramref name="mergedAdditional"/> so the downstream CR 601.2h payment
-    /// loop taps the creatures (CR 702.51a) and
-    /// <see cref="ComputeAndApplyTotalCost"/> applies the pip reduction
-    /// (CR 702.51b). Declining (empty pick) is legal — convoke is optional
-    /// (CR 702.51 — "can help"); the spell is then cast at its printed cost.
-    /// No-op for any spell without the Convoke marker.
-    /// </summary>
-    private static async Task PromptForConvokeAsync(
-        ICard card,
-        Player caster,
-        GameContext ctx,
-        IPlayerAgent agent,
-        List<IAdditionalCost> mergedAdditional,
-        CancellationToken ct)
-    {
-        // Only convoke-marked spells, and only when the caller hasn't already
-        // baked the selection (probe path) — avoid double-tapping.
-        if (!HasConvokeMarker(card)) return;
-        if (mergedAdditional.OfType<ConvokeAdditionalCost>().Any()) return;
-
-        var pool = ConvokeAdditionalCost.AvailableCreatures(caster);
-        if (pool.Count == 0) return;
-
-        // CR 702.51 — optional PickN over the caster's untapped creatures.
-        // Min 0 (decline allowed), Max = whole pool.
-        var request = new ChoiceRequest(
-            ChoiceKind.PickN,
-            $"Convoke {card.Name} — choose creatures to tap (CR 702.51)",
-            Min: 0,
-            Max: pool.Count,
-            Candidates: pool.Cast<object>().ToList(),
-            Intent: BotIntent.None,
-            Optional: true);
-
-        var chosenRaw = await agent.ChooseAsync(ctx, request, ct).ConfigureAwait(false);
-        var chosen = chosenRaw.OfType<Permanent>().Where(p => p.IsEffectivelyCreature()).Distinct().ToList();
-        if (chosen.Count == 0) return;
-
-        mergedAdditional.Add(new ConvokeAdditionalCost(card, chosen));
-    }
-
-    /// <summary>CR 702.51 helper — does <paramref name="card"/> carry a
-    /// <see cref="KeywordAbility"/>("Convoke") marker? Mirrors
-    /// <see cref="HasUncounterableMarker"/> and the bot probe's detector
-    /// (<see cref="Players.Agents.ConvokeAltCostProbe.DefaultIsConvokeCard"/>).
-    /// Case-insensitive.</summary>
-    private static bool HasConvokeMarker(ICard card) =>
-        card.Abilities
-            .OfType<KeywordAbility>()
-            .Any(k => string.Equals(k.Keyword, "Convoke", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>CR 601.2h — pay every accumulated non-mana additional cost
     /// (discard / sacrifice / exile / pay-life riders, plus any escalate
@@ -1525,17 +1488,18 @@ public sealed class SpellCastFlow
         return collectedTargets;
     }
 
-    /// <summary>CR 117.7 / 601.2f / 702.66 / 702.127 / 702.51 — compute the
-    /// effective mana cost: alt-cost OR printed-with-reductions, plus X,
-    /// minus Delve (and pay its exile rider per CR 702.66b), minus Improvise
-    /// + Convoke reductions.</summary>
+    /// <summary>CR 117.7 / 601.2f-h — the mana to pay: the total cost (the
+    /// mana cost or the alternative cost, plus X, with increases, reductions
+    /// and minimums), less what delve (CR 702.66a), improvise (CR 702.126a)
+    /// and convoke (CR 702.51a) pay of it (<see cref="IPaysPartOfTotal"/>).
+    /// Each exiled card or tapped permanent must pay for one mana: a payment
+    /// naming more than the total has mana for is refused (CR 601.2h).</summary>
     private static ManaCost ComputeAndApplyTotalCost(
         ICard card,
         Player caster,
         GameContext ctx,
         IAlternativeCost? alternativeCost,
         int? xValue,
-        DelveCost? delveCost,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
         // CR 601.2f — the single calculation (issue 3779): an alternative cost,
@@ -1546,46 +1510,24 @@ public sealed class SpellCastFlow
         var totalCost = Majik.Core.Costs.CostReduction.TotalCost(
             card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional, xValue: xValue);
 
-        if (delveCost != null)
+        foreach (var part in mergedAdditional.OfType<IPaysPartOfTotal>())
         {
-            if (!delveCost.CanPay(caster, totalCost))
+            var rest = part.PayPartOf(totalCost);
+            if (totalCost.CheapestTotal - rest.CheapestTotal != part.PaidWith.Count)
             {
                 throw new InvalidOperationException(
-                    $"Cannot pay Delve cost for {card.Name}: " +
-                    $"selection of {delveCost.ReductionAmount} card(s) " +
-                    $"invalid (generic={totalCost.Generic}).");
+                    $"Cannot cast {card.Name}: {part.Description} names {part.PaidWith.Count} to pay with, "
+                    + $"but only {totalCost.CheapestTotal - rest.CheapestTotal} mana of {totalCost} can be paid that way (CR 601.2h).");
             }
-            totalCost = delveCost.ApplyTo(totalCost);
-            delveCost.Pay(caster);
+            totalCost = rest;
 
-            // CR 702.66 — stamp the delve-exile count for ETB-with-counters
-            // (Murktide Regent — CR 122.1g X-counter ETB).
-            if (card is Card concreteCard)
+            // CR 702.66 — the number of cards delve exiles, for a permanent
+            // that counts them as it enters (Murktide Regent, CR 122.1g).
+            if (part is DelveCost delve && card is Card concreteCard)
             {
-                concreteCard.SetPendingDelveExiledCount(delveCost.ReductionAmount);
+                concreteCard.SetPendingDelveExiledCount(delve.ReductionAmount);
             }
         }
-
-        // CR 702.127 — Improvise generic reduction (artifacts tapped in the
-        // additional-cost loop above).
-        foreach (var addCost in mergedAdditional)
-        {
-            if (addCost is ImproviseAdditionalCost improvise && improvise.ReductionAmount > 0)
-            {
-                totalCost = improvise.ApplyTo(totalCost);
-            }
-        }
-
-        // CR 702.51 — Convoke generic-or-coloured reduction (creatures tapped
-        // in the additional-cost loop above).
-        foreach (var addCost in mergedAdditional)
-        {
-            if (addCost is ConvokeAdditionalCost convoke && convoke.ReductionAmount > 0)
-            {
-                totalCost = convoke.ApplyTo(totalCost);
-            }
-        }
-
 
         return totalCost;
     }

@@ -95,7 +95,7 @@ AzoriusControl	sideboard	Solitude	2	works
 AzoriusControl	sideboard	Subtlety	2	works	
 AzoriusControl	sideboard	Supreme Verdict	1	cannot be cast	not playable: Supreme Verdict is not implemented in full: bound by a template that drops "This spell can't be countered." (#3938).
 AzoriusControl	sideboard	Wrath of the Skies	1	works	
-AzoriusLotusBelcher	main	Disrupting Shoal	4	cannot be cast	not playable: Disrupting Shoal is not implemented in full: a way to cast it is never offered (Its alternative cost (exile a blue card with mana value X from your hand), #4169).
+AzoriusLotusBelcher	main	Disrupting Shoal	4	cast changes nothing	resolved with no change to the game
 AzoriusLotusBelcher	main	Force of Negation	2	works	
 AzoriusLotusBelcher	main	Goblin Charbelcher	4	works	
 AzoriusLotusBelcher	main	Hydroelectric Specimen	4	cannot tell	line 1 (no oracle text in the card data)
@@ -325,7 +325,7 @@ EldraziRamp	main	Stomping Ground	1	works
 EldraziRamp	main	Talisman of Impulse	4	works	
 EldraziRamp	main	Ugin's Labyrinth	4	missing ability	line 3 {T}: Return the exiled card to its owner's hand.
 EldraziRamp	main	Ugin, Eye of the Storms	1	works	
-EldraziRamp	main	Utopia Sprawl	4	cannot be cast	not playable: Utopia Sprawl is not implemented in full: an Aura cast is not attached to its target (#4191).
+EldraziRamp	main	Utopia Sprawl	4	cannot be cast	not playable: Utopia Sprawl is not implemented in full: its text as an Aura is not proved in a real game (#4895).
 EldraziRamp	main	Verdant Catacombs	2	works	
 EldraziRamp	main	Wooded Foothills	3	works	
 EldraziRamp	main	World Breaker	2	cannot be cast	not playable: World Breaker is not implemented in full: "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand." is not run (#4021).
@@ -523,7 +523,7 @@ MonoBlackMidrange	sideboard	Leyline of the Void	2	cannot tell	line 1 If this car
 MonoBlackMidrange	sideboard	Sheoldred's Edict	2	works	
 MonoBlackMidrange	sideboard	Thoughtseize	2	works	
 MonoBlackMidrange	sideboard	Toxic Deluge	2	works	
-Neobrand	main	Allosaurus Rider	4	cannot be cast	not playable: Allosaurus Rider is not implemented in full: a way to cast it is never offered (Its alternative cost (exile two green cards from your hand), #4169).
+Neobrand	main	Allosaurus Rider	4	works	
 Neobrand	main	Autochthon Wurm	1	cannot tell	line 1 Convoke
 Neobrand	main	Burning-Tree Emissary	4	works	
 Neobrand	main	Chancellor of the Tangle	4	cannot tell	line 1 You may reveal this card from your opening hand. If you d...
@@ -537,7 +537,7 @@ Neobrand	main	Laboratory Maniac	1	cannot tell	line 1 If you would draw a card wh
 Neobrand	main	Manamorphose	4	cannot be cast	not playable: Manamorphose is not implemented in full: bound by a template that drops "Add two mana in any combination of colors." (#3945).
 Neobrand	main	Misty Rainforest	2	works	
 Neobrand	main	Neoform	4	works	
-Neobrand	main	Nourishing Shoal	2	cannot be cast	not playable: Nourishing Shoal is not implemented in full: a way to cast it is never offered (Its alternative cost (exile a green card with mana value X from your hand), #4169).
+Neobrand	main	Nourishing Shoal	2	works	
 Neobrand	main	Pact of Negation	2	cannot tell	line 2 At the beginning of your next upkeep, pay {3}{U}{U}. If y...
 Neobrand	main	Stomping Ground	2	works	
 Neobrand	main	Summoner's Pact	4	cannot tell	line 2 At the beginning of your next upkeep, pay {2}{G}{G}. If y...
@@ -655,7 +655,7 @@ SultaiMidrange	main	Breeding Pool	1	works
 SultaiMidrange	main	Coiling Oracle	4	works	
 SultaiMidrange	main	Endurance	3	works	
 SultaiMidrange	main	Fblthp, the Lost	1	works	
-SultaiMidrange	main	Flare of Denial	4	cannot tell	line 1 You may sacrifice a nontoken blue creature rather than pa...
+SultaiMidrange	main	Flare of Denial	4	works	
 SultaiMidrange	main	Force of Negation	2	works	
 SultaiMidrange	main	Harbinger of the Seas	2	cannot tell	line 1 Nonbasic lands are Islands.
 SultaiMidrange	main	Hedge Maze	2	works	

@@ -9,10 +9,12 @@ namespace Majik.Core.Tests.Multiplayer;
 /// (<c>Card|Line</c>), sorted ordinally, so parallel edits merge. The guard
 /// fails on an unproved line that is not listed and on a listed line that is
 /// now proved: the list only shrinks.</para>
-/// <para><see cref="Ceilings"/>: for the wordings whose proofs are still to be
-/// written (#4813 to #4816), the number of unproved rows. The guard fails when
-/// the count differs: a new card that names opponents arrives with its proof,
-/// and a proof lowers the number in the same change.</para>
+/// <para>For the wordings whose proofs are still to be written (#4813 to
+/// #4816) no list is kept: the number of unproved rows of the table only falls
+/// against main's (<c>ThreeSeatTableTests.TheUnprovedCount_OnlyFalls</c>,
+/// #4869), so a new card that names opponents arrives with its proof. #4700
+/// added, once, the lines of cards that arrived with the Legacy and Vintage
+/// pool and are refused.</para>
 /// </summary>
 public static class UnprovedThreeSeatLines
 {
@@ -28,16 +30,5 @@ public static class UnprovedThreeSeatLines
         ["Narset, Parter of Veils|1"] = 4789,
         ["Soaring Thought-Thief|4"] = 3953,
         ["Teferi, Time Raveler|1"] = 4422,
-    };
-
-    public static readonly IReadOnlyDictionary<OpponentWordings, int> Ceilings = new Dictionary<OpponentWordings, int>
-    {
-        // #4700 added, once, the lines of cards that arrived with the Legacy and
-        // Vintage pool and are refused: Grief; Exhume, Show and Tell, Sulfuric
-        // Vortex, Wheel of Fortune; Aboleth Spawn, Oko (+1, +4, +2).
-        [OpponentWordings.TargetOpponent] = 48, // #4813
-        [OpponentWordings.EachPlayer] = 33, // #4814
-        [OpponentWordings.AnOpponent] = 135, // #4815
-        [OpponentWordings.DefendingPlayer] = 9, // #4816
     };
 }

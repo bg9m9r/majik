@@ -12,9 +12,25 @@ public static class UnimplementedCards
     /// <summary>A printed line the engine does not run, and the item that fixes it.</summary>
     public sealed record Gap(int Issue, string Text);
 
-    /// <summary>#4191 (was #3851) — an Aura cast in a real game gets no target and is not
-    /// attached (CR 303.4a, 601.2c), so every Aura is refused until it is.</summary>
-    public const int AurasAreNotAttached = 4191;
+    /// <summary>#4895 — an Aura spell targets what its enchant ability allows and
+    /// enters attached (#4191; CR 303.4a, 608.3), but each Aura's own text is
+    /// proved one by one: an Aura not on <see cref="ProvedAuras"/> is refused.</summary>
+    public const int AurasNotProved = 4895;
+
+    /// <summary>
+    /// The Auras that are playable: every printed line of each is proved in a
+    /// real game (<c>AuraSpellsInAGameTests</c>; the guard
+    /// <c>ProvedAurasGuardTests</c> names the test of each). Grows one proved
+    /// Aura at a time.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ProvedAuras = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "All That Glitters",
+        "Curiosity",
+        "Dead Weight",
+        "Ethereal Armor",
+        "Madcap Skills",
+    };
 
     /// <summary>
     /// Cards that are not playable: a printed line has no engine object, or
@@ -30,6 +46,13 @@ public static class UnimplementedCards
         ["Krenko's Buzzcrusher"] = new(4731, "When this creature enters, for each player, destroy up to one nonbasic land that player controls. For each land destroyed this way, its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
         ["Sandworm"] = new(4731, "When this creature enters, destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
         ["White Orchid Phantom"] = new(4731, "When this creature enters, destroy up to one target nonbasic land. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
+        // #4878 — text that depends on having escaped (CR 702.138c-d), beyond a fixed number of +1/+1 counters.
+        ["Tizerus Charger"] = new(4878, "This creature escapes with your choice of a +1/+1 counter or a flying counter on it."),
+        ["Pharika's Spawn"] = new(4878, "When it enters this way, each opponent sacrifices a non-Gorgon creature of their choice."),
+        // #4873 — an escape cost other than "exile N other cards" (CR 702.138a) is never offered. Refused, not
+        // listed in CastWays (as for #4804, owner decision, 2026-12-07).
+        ["Nethergoyf"] = new(4873, "Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them."),
+        ["Lunar Hatchling"] = new(4873, "Escape—{4}{G}{U}, Exile a land you control, Exile five other cards from your graveyard."),
         // #4353 — the attack trigger's second mode is not built.
         ["Territorial Kavu"] = new(4353, "Exile up to one target card from a graveyard."),
         // #4354 — "has all activated abilities of" a changing card (CR 613.1f): the grant is not built.
@@ -175,14 +198,8 @@ public static class UnimplementedCards
         ["Sai of the Shinobi"] = new(4798, "Whenever a creature you control enters, you may attach this Equipment to it."),
         ["The One Ring"] = new(4798, "you gain protection from everything until your next turn."),
         ["Urza's Bauble"] = new(4798, "Look at a card at random in target player's hand."),
-        // #4804 — pool widening: the alternative cost is never offered. Refused, not
-        // listed in CastWays (owner decision, 2026-12-07).
-        ["Daze"] = new(4804, "You may return an Island you control to its owner's hand rather than pay this spell's mana cost."),
-        ["Fireblast"] = new(4804, "You may sacrifice two Mountains rather than pay this spell's mana cost."),
-        ["Foil"] = new(4804, "You may discard an Island card and another card rather than pay this spell's mana cost."),
-        ["Snuff Out"] = new(4804, "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost."),
-        // #3858 — delve cannot be used to pay (same owner decision).
-        ["Treasure Cruise"] = new(3858, "Delve"),
+        // #4905 — found by #4804's review: the static bonus is bound to nothing.
+        ["Force of Virtue"] = new(4905, "Creatures you control get +1/+1."),
         // #4824 — a mana ability that works from the hand is never offered to a player.
         ["Simian Spirit Guide"] = new(4824, "Exile this card from your hand: Add {R}."),
     };
@@ -227,9 +244,9 @@ public static class UnimplementedCards
     /// Ninjutsu (CR 702.49) left the list when it was built (#4166, #4865).
     /// Splice (CR 702.47) is listed by the owner's decision of 2026-12-07
     /// (#4860): refused until it is built (#4868). Delve, improvise and
-    /// escape are not listed, by the same decision: a player is to be offered
-    /// them as the bot already pays them (#4860), so their cards stay
-    /// playable.
+    /// escape are not listed, by the same decision: every seat is offered
+    /// them (#4860, TotalCostPayments and the Escape cast option), so their
+    /// cards stay playable.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, int> CastWayKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
@@ -338,8 +355,5 @@ public static class UnimplementedCards
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
-        ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
-        ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
-        ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
     };
 }

@@ -31,7 +31,7 @@ public class UnimplementedCardsTests
         "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
         "Faithless Looting",    // PartialTemplateBinds (c): a built-in deck card, bound in part
         "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
-        "Utopia Sprawl",        // an Aura (#4191)
+        "Utopia Sprawl",        // an Aura not proved (#4895, #4206)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
         "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
         "Ragavan, Nimble Pilferer", // UnimplementedCards.CastWayKeywords (#4163, #4825): dash is never offered
@@ -211,7 +211,7 @@ public class UnimplementedCardsTests
         // UnimplementedCards.Lines.
         ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
         // Auras are not attached when cast.
-        ["Utopia Sprawl"] = 4191,
+        ["Utopia Sprawl"] = 4895,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
         ["Consult the Star Charts"] = 3617, ["Desperate Ritual"] = 3617,
         ["Irencrag Feat"] = 3617, ["Past in Flames"] = 3617, ["Reckless Impulse"] = 3617,
@@ -261,6 +261,7 @@ public class UnimplementedCardsTests
         "Artist's Talent",       // class levels: the probe does not read a level (#3689)
         "Dauthi Voidwalker",     // plays an exiled card with a void counter: none in the position (real game: ObjectChoicesAndExileLinksTests)
         "Dalkovan Encampment",   // a delayed "whenever you attack this turn" trigger: no attack in the position
+        "Disrupting Shoal",      // counters only a spell whose mana value is X: the probe announces 2 whatever it aims at (real game: CastOptionsInAGameTests)
         "Force of Despair",      // destroys creatures that entered this turn: none did in the position
         "Isochron Scepter",      // copies the imprinted card: nothing imprinted in the position
         "Mishra's Bauble",       // the draw is at the next upkeep, after the one-turn position

@@ -518,7 +518,7 @@ Card.HasType(CardType)	CardData/Factories/CleansingWildfireFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/CleansingWildfireFactory.cs	1
 non-static card lambda	CardData/Factories/CleansingWildfireFactory.cs	3
 non-static card lambda	CardData/Factories/CliffhavenVampireFactory.cs	1
-non-static card lambda	CardData/Factories/ClingToDustFactory.cs	3
+non-static card lambda	CardData/Factories/ClingToDustFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/CloudKeyFactory.cs	1
 non-static card lambda	CardData/Factories/CloudKeyFactory.cs	2
 non-static card lambda	CardData/Factories/CloudkinSeerFactory.cs	1

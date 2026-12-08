@@ -1,42 +1,37 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.LayerMatrix;
 
 /// <summary>
 /// #4583 — the matrix is the measure of the layer engine (structural step 6): the
-/// number of expected failures is checked in, and only falls.
+/// number of expected failures only falls.
 /// </summary>
 [Trait("Category", "LayerMatrix")]
 public sealed class LayerMatrixCeilingTests
 {
-    /// <summary>The expected-failure markers in the matrix. Lower it in the change that
-    /// removes a marker. It is never raised for an engine change that breaks a cell;
-    /// only a new cell that records a defect the matrix did not measure before may add
-    /// to it.</summary>
-    private const int Ceiling = 37;
+    private const string Folder = "Majik.Core.Api.Tests/LayerMatrix";
+    private const string Marker = @"ExpectedFailure\.Because\(";
 
+    /// <summary>The expected-failure markers in the matrix, against their
+    /// number on main (#4869: no number is checked in, so two fixes never meet
+    /// on a line). A fix removes its marker. The number is never raised for an
+    /// engine change that breaks a cell; a new cell that records a defect the
+    /// matrix did not measure before is a row in <c>ratchet-growth.tsv</c>.</summary>
     [Fact]
-    public void TheExpectedFailureCount_IsTheCheckedInCeiling()
+    public void TheExpectedFailureCount_OnlyFalls()
     {
-        var sources = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "Majik.Core.Api.Tests", "LayerMatrix"), "*.cs")
-            .Where(f => Path.GetFileName(f) != nameof(LayerMatrixCeilingTests) + ".cs")
-            .Select(File.ReadAllText)
-            .ToList();
-        int Count(string pattern) => sources.Sum(s => Regex.Matches(s, pattern).Count);
-
-        var markers = Count(@"ExpectedFailure\.Because\(");
-
-        Count(@"ExpectedFailure\.Because\(LayerIssues\.\w+,").Should().Be(markers, "every marker names its issue in LayerIssues");
-        markers.Should().Be(Ceiling,
-            "the matrix's expected failures only shrink: a fix removes its marker and lowers the ceiling");
+        Count(Ratchet.Working, Marker + @"LayerIssues\.\w+,").Should().Be(Count(Ratchet.Working, Marker),
+            "every marker names its issue in LayerIssues");
+        Ratchet.Rises("layer-matrix", tree => new Dictionary<string, int> { ["expected failures"] = Count(tree, Marker) })
+            .Should().BeEmpty("the matrix's expected failures only shrink: a fix removes its marker");
     }
 
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Majik.sln"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("Majik.sln not found above the test binaries");
-    }
+    private static int Count(Ratchet.ITree tree, string pattern) =>
+        tree.Files(Folder)
+            .Where(f => f.EndsWith(".cs", StringComparison.Ordinal)
+                        && !f.EndsWith("/" + nameof(LayerMatrixCeilingTests) + ".cs", StringComparison.Ordinal))
+            .Sum(f => Regex.Matches(tree.Read(f) ?? string.Empty, pattern).Count);
 }

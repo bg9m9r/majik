@@ -17,8 +17,8 @@ Agna Qel'a	2	Mana	present	mana ability	{T}: Add {U}.
 Agna Qel'a	3	Activated	present	activated: resolved and changed the game	{2}{U}, {T}: Draw a card, then discard a card.
 Ajani, Nacatl Pariah	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 All Is Dust	1	SpellText	judged by the cast	spell text: judged by the cast	Each player sacrifices all permanents they control that are one or more colors.
-Allosaurus Rider	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile two green cards from your hand rather than pay this spell's mana cost.
-Allosaurus Rider	2	Static	cannot tell	the permanent never reached the battlefield	Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control.
+Allosaurus Rider	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile two green cards from your hand rather than pay this spell's mana cost.
+Allosaurus Rider	2	Static	present	applied (23/23)	Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control.
 Anger of the Gods	1	SpellText	judged by the cast	spell text: judged by the cast	Anger of the Gods deals 3 damage to each creature. If a creature dealt damage this way would die this turn, exile it instead.
 Arcbound Ravager	1	Activated	present	activated: resolved and changed the game	Sacrifice an artifact: Put a +1/+1 counter on this creature.
 Arcbound Ravager	2	Keyword:Modular	present	keyword enforced by keyword trigger	Modular 1
@@ -137,7 +137,7 @@ Devourer of Destiny	2	Triggered	present	triggered ability	When you cast this spe
 Disenchant	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy target artifact or enchantment.
 Dismember	1	SpellText	judged by the cast	spell text: judged by the cast	Target creature gets -5/-5 until end of turn.
 Dispel	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target instant spell.
-Disrupting Shoal	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile a blue card with mana value X from your hand rather than pay this spell's mana cost.
+Disrupting Shoal	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile a blue card with mana value X from your hand rather than pay this spell's mana cost.
 Disrupting Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell if its mana value is X.
 Dovin's Veto	1	SpellText	judged by the cast	spell text: judged by the cast	This spell can't be countered.
 Dovin's Veto	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell.
@@ -198,7 +198,7 @@ Fell the Profane	1	Static	cannot tell	multi-faced card: the card data has no ora
 Fiery Islet	1	Mana	present	mana ability	{T}, Pay 1 life: Add {U} or {R}.
 Fiery Islet	2	Activated	present	activated: resolved and changed the game	{1}, {T}, Sacrifice this land: Draw a card.
 Fire // Ice	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
-Flare of Denial	1	CastCost	cannot tell	a cost written in text: not visible as an object	You may sacrifice a nontoken blue creature rather than pay this spell's mana cost.
+Flare of Denial	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may sacrifice a nontoken blue creature rather than pay this spell's mana cost.
 Flare of Denial	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target spell.
 Flashback	1	SpellText	judged by the cast	spell text: judged by the cast	Target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.
 Flickerwisp	1	Keyword:Flying	present	on the creature in play	Flying
@@ -206,11 +206,11 @@ Flickerwisp	2	Triggered	present	triggered ability	When this creature enters, exi
 Flooded Strand	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.
 Flusterstorm	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target instant or sorcery spell unless its controller pays {1}.
 Flusterstorm	2	Keyword:Storm	cannot tell	marker from the card data only; the factory's wiring is not judged here	Storm
-Force of Despair	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a black card from your hand rather than pay this spell's mana cost.
+Force of Despair	1	CastCost	present	alternative cost read from the card text and offered as a cast option	If it's not your turn, you may exile a black card from your hand rather than pay this spell's mana cost.
 Force of Despair	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures that entered this turn.
 Force of Negation	1	CastCost	present	offered as a pitch cast	If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.
 Force of Negation	2	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard.
-Force of Vigor	1	CastCost	present	pitch cost known to the cast options	If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.
+Force of Vigor	1	CastCost	present	alternative cost read from the card text and offered as a cast option	If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.
 Force of Vigor	2	SpellText	judged by the cast	spell text: judged by the cast	Destroy up to two target artifacts and/or enchantments.
 Fulminator Mage	1	Activated	cannot tell	activated: never offered while it was on the battlefield	Sacrifice this creature: Destroy target nonbasic land.
 Galvanic Blast	1	SpellText	judged by the cast	spell text: judged by the cast	Galvanic Blast deals 2 damage to any target.
@@ -377,7 +377,7 @@ Neoform	1	CastCost	present	paid as it was cast	As an additional cost to cast thi
 Neoform	2	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a creature card with mana value equal to 1 plus the sacrificed creature's mana value, put that card onto the battlefield with an additional +1/+1 counter on it, then shuffle.
 Nishoba Brawler	1	Keyword:Trample	present	on the creature in play	Trample
 Nishoba Brawler	2	Static	present	applied (5/3)	Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control.
-Nourishing Shoal	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.
+Nourishing Shoal	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile a green card with mana value X from your hand rather than pay this spell's mana cost.
 Nourishing Shoal	2	SpellText	judged by the cast	spell text: judged by the cast	You gain X life.
 Ocelot Pride	1	Keyword:First strike	present	on the creature in play	First strike, lifelink
 Ocelot Pride	1	Keyword:Lifelink	present	on the creature in play	First strike, lifelink
@@ -517,7 +517,7 @@ Solitude	1	Keyword:Flash	present	offered as a response	Flash
 Solitude	2	Keyword:Lifelink	present	on the creature in play	Lifelink
 Solitude	3	Triggered	present	triggered ability	When this creature enters, exile up to one other target creature. That creature's controller gains life equal to its power.
 Solitude	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a white card from your hand.
-Soul Spike	1	CastCost	absent	this alternative cost is never offered to a player seat	You may exile two black cards from your hand rather than pay this spell's mana cost.
+Soul Spike	1	CastCost	present	alternative cost read from the card text and offered as a cast option	You may exile two black cards from your hand rather than pay this spell's mana cost.
 Soul Spike	2	SpellText	judged by the cast	spell text: judged by the cast	Soul Spike deals 4 damage to any target and you gain 4 life.
 Soul-Guide Lantern	1	Triggered	present	triggered ability	When this artifact enters, exile target card from a graveyard.
 Soul-Guide Lantern	2	Activated	present	activated: resolved and changed the game	{T}, Sacrifice this artifact: Exile each opponent's graveyard.

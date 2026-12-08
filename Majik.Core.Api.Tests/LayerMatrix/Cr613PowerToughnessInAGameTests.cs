@@ -114,7 +114,7 @@ public sealed class Cr613PowerToughnessInAGameTests
 
     // ---- Row 6: two set-base effects by timestamp (CR 613.4b, 613.7) ----
 
-    /// <summary>Ensoul Artifact and Tezzeret's Touch are Auras (not castable, #4191);
+    /// <summary>Ensoul Artifact and Tezzeret's Touch are Auras (not castable, #4895);
     /// the nearest implemented 7b pair is Karn's +1 and Tezzeret, Agent of Bolas's -1.
     /// Karn first (Witch's Oven 1/1), then Tezzeret (5/5): the later one wins.</summary>
     [Fact]

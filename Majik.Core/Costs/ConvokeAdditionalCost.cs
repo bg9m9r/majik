@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// that creature's color."
 ///
 /// <para>Convoke is the creature analogue of <see cref="ImproviseAdditionalCost"/>
-/// (CR 702.127 — artifacts). It is technically a cost-modifier rather than a
+/// (CR 702.126 — artifacts). It is technically a cost-modifier rather than a
 /// true alternative cost: the caster announces the spell at its printed mana
 /// cost, then for each untapped creature they control that they choose to tap
 /// during cost payment, the cost is reduced by either {1} (one generic pip)
@@ -31,7 +31,7 @@ namespace Majik.Core.Costs;
 /// before prompting the agent for the remaining mana payment.</para>
 ///
 /// <para>Mirror of <see cref="ImproviseAdditionalCost"/>'s shape. Difference:
-/// Improvise reduces only GENERIC pips per CR 702.127; Convoke reduces
+/// Improvise reduces only GENERIC pips per CR 702.126; Convoke reduces
 /// generic OR a coloured pip matching any of the creature's colours
 /// per CR 702.51. The reduction strategy implemented here is the same one
 /// pinned by <see cref="ConvokeAlternativeCost.ReduceCost"/>: greedy generic
@@ -46,11 +46,11 @@ namespace Majik.Core.Costs;
 /// flow consumes Convoke through the additional-cost rail only — the
 /// alt-cost shim exists for the bot's probe surface.</para>
 ///
-/// <para>CR rule references: 702.51 (Convoke), 702.127 (Improvise analogue),
+/// <para>CR rule references: 702.51 (Convoke), 702.126 (Improvise analogue),
 /// 605.1 (mana abilities resolve first), 117.7c (cost-reduction floor),
 /// 601.2f (additional-cost timing).</para>
 /// </summary>
-public sealed class ConvokeAdditionalCost : IAdditionalCost
+public sealed class ConvokeAdditionalCost : IPaysPartOfTotal
 {
     /// <summary>The spell being cast with convoke.</summary>
     public ICard Source { get; }
@@ -69,6 +69,11 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
     /// equal to <c>Chosen.Count</c>. Always non-negative.
     /// </summary>
     public int ReductionAmount => Chosen.Count;
+
+    public IReadOnlyList<ICard> PaidWith => Chosen;
+
+    /// <summary>CR 702.51a — each tapped creature pays for {1} or one mana of its colour.</summary>
+    public ManaCost PayPartOf(ManaCost total) => ApplyTo(total);
 
     public string Description =>
         Chosen.Count == 0
@@ -133,21 +138,18 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
     }
 
     /// <summary>
-    /// Compute the post-convoke mana cost. Each tapped creature reduces the
-    /// cost by either {1} generic OR one coloured pip matching one of the
-    /// creature's colours (CR 702.51b). v1 strategy is deterministic:
-    /// each creature consumes one generic pip if any remains; once generic
-    /// is exhausted, each creature consumes one coloured pip in WUBRG order
-    /// constrained to its own colours. Coloured pips not matching any of
-    /// the creature's colours cannot be reduced (CR 702.51b — "a creature
-    /// pays {1} or one mana of THAT creature's color"). The cost is floored
-    /// at zero per CR 117.7c (no negative pips).
+    /// The mana left once the chosen creatures pay their part (CR 702.51a:
+    /// each pays for {1} or for one mana of that creature's colour). The
+    /// player may assign them either way; the result is the same or easier to
+    /// pay when a creature pays for a coloured mana of its colour while one is
+    /// left, and for generic mana otherwise, because the mana that pays the
+    /// rest then has fewer colours to match. Creatures with fewer colours in
+    /// the cost are assigned first, so one that could pay for a coloured mana
+    /// is not left with nothing to pay for. A creature that can pay for
+    /// nothing leaves the cost as it is.
     ///
-    /// <para>X is preserved verbatim — convoke does not interact with the X
-    /// marker itself, only with the pips generated once X is announced.
-    /// Callers casting an X-spell apply <see cref="ApplyTo"/> AFTER the
-    /// cast flow folds the X value into generic mana, so an {X}{G} cast at
-    /// X=3 with 3 creatures tapped yields {0}{G} as expected.</para>
+    /// <para>X is announced before this runs (CR 601.2b, 601.2f), so the
+    /// generic mana here includes it.</para>
     /// </summary>
     public ManaCost ApplyTo(ManaCost printedCost)
     {
@@ -160,21 +162,18 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
         var r = printedCost.Red;
         var g = printedCost.Green;
 
-        foreach (var c in Chosen)
+        int ColoursInTheCost(Permanent creature)
         {
-            if (c == null) continue;
+            var its = CardColors.GetColors(creature);
+            return (printedCost.White > 0 && its.Contains(ManaColor.White) ? 1 : 0)
+                + (printedCost.Blue > 0 && its.Contains(ManaColor.Blue) ? 1 : 0)
+                + (printedCost.Black > 0 && its.Contains(ManaColor.Black) ? 1 : 0)
+                + (printedCost.Red > 0 && its.Contains(ManaColor.Red) ? 1 : 0)
+                + (printedCost.Green > 0 && its.Contains(ManaColor.Green) ? 1 : 0);
+        }
 
-            // CR 702.51b — generic first (caster's choice; the
-            // deterministic policy here is "generic if any, else coloured
-            // matching the creature's colour"). This minimises consumption
-            // of coloured pips, which is the strictly more-restrictive pay
-            // mode — generic is fungible.
-            if (generic > 0) { generic--; continue; }
-
-            // Out of generic — consult the creature's colour identity per
-            // CR 105 (CardColors derives WUBRG from the printed mana cost
-            // OR token-colour override). Try to peel a coloured pip
-            // matching one of the creature's colours, in WUBRG order.
+        foreach (var c in Chosen.Where(c => c != null).OrderBy(ColoursInTheCost))
+        {
             var colours = CardColors.GetColors(c);
 
             if (w > 0 && colours.Contains(ManaColor.White)) { w--; continue; }
@@ -182,13 +181,7 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
             if (b > 0 && colours.Contains(ManaColor.Black)) { b--; continue; }
             if (r > 0 && colours.Contains(ManaColor.Red))   { r--; continue; }
             if (g > 0 && colours.Contains(ManaColor.Green)) { g--; continue; }
-
-            // Creature is colourless OR its colour(s) don't match any
-            // remaining coloured pip — the tap still pays but contributes
-            // nothing further (CR 702.51b — a colourless creature can
-            // contribute only generic; if no generic remains the tap is
-            // wasted). The cost is left as-is and we continue checking
-            // subsequent creatures (which may still match).
+            if (generic > 0) generic--;
         }
 
         // #3718 — hybrid, Phyrexian and {C} pips are kept: convoke here

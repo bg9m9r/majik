@@ -105,8 +105,13 @@ After removing uses:
 python scripts/banned-api-baseline.py --update
 ```
 
-Then lower the same numbers in `Majik.Core.Tests/Analyzers/BannedApiBaselineTests.cs` (one set for the
-engine and the bot, one per test project). The script refuses to raise a project's total for a symbol (a
-moved or renamed file keeps it). Banning a new member needs `--allow-growth` once and a new ceiling line.
+That is all: no total is checked in (#4869). `BannedApiBaselineTests.Baseline_NeverGrows` sums each symbol over
+the baselines (one sum for the engine and the bot, one per test project) and compares it with the same sum on
+`main`, read through git (`Majik.TestSupport/Ratchet.cs`), so two changes that each lower a count do not meet
+on a line. The script refuses to raise a project's total for a symbol (a moved or renamed file keeps it).
+Banning a new member needs `--allow-growth` once and the row the failing test prints, in
+`Majik.TestSupport/ratchet-growth.tsv`.
 
-On a merge conflict in a baseline, take either side and run `--update`.
+The baselines merge row by row with the merge driver (`python scripts/merge-rows.py --install`, once per
+clone; `--resolve` after a merge stopped on conflicts): the lower count wins. Where that leaves a count
+wrong for the merged code, run `--update`.
