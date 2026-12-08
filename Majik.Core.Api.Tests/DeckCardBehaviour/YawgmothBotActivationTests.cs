@@ -104,6 +104,27 @@ public sealed class YawgmothBotActivationTests
         f.Alice.LifeTotal.Should().Be(19, "it paid 1 life once");
     }
 
+    /// <summary>Yawgmoth and Young Wolf against an empty board: the free
+    /// fodder is worth the card, and the "up to one target creature" is left
+    /// unchosen. The targets are chosen before the cost is paid (CR 601.2c,
+    /// 601.2h): aimed at the Wolf it then sacrifices, the ability would have no
+    /// legal target and would not resolve, so no card (CR 608.2b); aimed at
+    /// Yawgmoth, it would shrink its own creature.</summary>
+    [Fact]
+    public async Task Yawgmoth_WithUndyingFodder_AndNothingToKill_TakesNoTarget_AndDraws()
+    {
+        var run = await Play("Yawgmoth, Thran Physician",
+            ["Yawgmoth, Thran Physician", "Young Wolf", "Swamp", "Swamp"], []);
+        var f = run.Facade;
+
+        run.Sacrificed.Should().Equal(["Young Wolf"]);
+        run.AliceDrawsOutsideDrawStep.Should().BeGreaterThanOrEqualTo(1, "the ability resolved and drew");
+        f.Alice.Zones.Battlefield.GetCards().OfType<Creature>()
+            .Should().OnlyContain(c => c.Counters.Count(CounterType.MinusOneMinusOne) == 0, "no counter on its own creatures");
+        Wolf(f).Should().NotBeNull("undying returned the Wolf");
+        f.Alice.LifeTotal.Should().Be(19, "it paid 1 life once");
+    }
+
     /// <summary>Yawgmoth and Alice's own Llanowar Elves, the only other
     /// creature, against an empty board: nothing to kill, and the Elves are a
     /// mana source worth more than a card, so the bot keeps them.</summary>

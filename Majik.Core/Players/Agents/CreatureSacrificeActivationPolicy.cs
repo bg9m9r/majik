@@ -58,7 +58,7 @@ public static class CreatureSacrificeActivationPolicy
     public static ISacrificeChoiceCost? CreatureCost(IActivatedAbility ability, Player self) =>
         ability.Costs.OfType<ISacrificeChoiceCost>()
             .FirstOrDefault(c => c.EligiblePermanents(self) is { Count: > 0 } eligible
-                && eligible.All(p => p.HasType(CardType.Creature)));
+                && eligible.All(p => p.IsEffectivelyCreature()));
 
     /// <summary>The creature the bot would sacrifice: the one its sacrifice
     /// choice puts first.</summary>
@@ -70,8 +70,10 @@ public static class CreatureSacrificeActivationPolicy
     /// <summary>A creature that returns to the battlefield when it dies:
     /// undying without a +1/+1 counter, persist without a -1/-1 counter.</summary>
     public static bool ReturnsWhenItDies(Permanent p) =>
-        (CombatAbilities.HasKeyword(p, "Undying") && p.Counters.Count(CounterType.PlusOnePlusOne) == 0)
-        || (CombatAbilities.HasKeyword(p, "Persist") && p.Counters.Count(CounterType.MinusOneMinusOne) == 0);
+        // CR 111.8 — a token that has left the battlefield cannot come back.
+        !p.IsToken
+        && ((CombatAbilities.HasKeyword(p, "Undying") && p.Counters.Count(CounterType.PlusOnePlusOne) == 0)
+        || (CombatAbilities.HasKeyword(p, "Persist") && p.Counters.Count(CounterType.MinusOneMinusOne) == 0));
 
     /// <summary>
     /// Whether <paramref name="self"/> should activate <paramref name="ability"/>
@@ -105,9 +107,11 @@ public static class CreatureSacrificeActivationPolicy
     {
         if (ability is not ActivatedAbility concrete || concrete.Effects.Count == 0) return null;
         var opposing = players.Where(p => !ReferenceEquals(p, self))
-            .SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Creature>().ToList();
+            .SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>()
+            // CR 613.1d: what is a creature now (an animated land too), at its current toughness.
+            .Where(p => p.IsEffectivelyCreature()).ToList();
         int BestKill(int amount) => opposing
-            .Where(c => c.Toughness - c.Damage <= amount)
+            .Where(c => c.GetEffectiveToughness() - c.MarkedDamage <= amount)
             .Select(c => SacrificeTradePolicy.Value(c))
             .DefaultIfEmpty(0)
             .Max();
