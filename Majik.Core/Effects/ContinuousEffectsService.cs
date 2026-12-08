@@ -673,6 +673,7 @@ public sealed class ContinuousEffectsService
         foreach (var kw in permanent.Abilities.OfType<KeywordAbility>())
         {
             chars.Keywords.Add(kw.Keyword);
+            if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
         }
         // A back face's keywords, also when its card has no controller yet to
         // attach their markers to.
@@ -758,6 +759,7 @@ public sealed class ContinuousEffectsService
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
         foreach (var sup in src.Supertypes) dst.Supertypes.Add(sup);
         foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
+        dst.KeywordValues.AddRange(src.KeywordValues);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
     }
@@ -785,6 +787,7 @@ public sealed class ContinuousEffectsService
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
         foreach (var sup in src.Supertypes) dst.Supertypes.Add(sup);
         foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
+        dst.KeywordValues.AddRange(src.KeywordValues);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
     }

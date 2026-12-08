@@ -341,22 +341,10 @@ public sealed class CombatFlow
     {
         if (target.HasLost) return; // CR 104.2 — game over for this player
 
-        // #3991 — through the funnel: life loss or infect poison (CR 702.90c),
-        // and lifelink (CR 702.15b).
-        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
-        if (dealt <= 0) return;
-        // CR 702.180b — Toxic N. A creature with toxic N that deals combat
-        // damage to a player causes that player to ALSO get N poison counters,
-        // in addition to (not instead of) the normal effect of the damage. This
-        // is independent of infect: an infect+toxic source deals its damage as
-        // poison (infect form) AND adds the toxic N poison on top. The toxic
-        // value is the cumulative sum of every toxic marker (CR 702.180c). The
-        // 10-poison loss is picked up by the next SBA pass (CR 704.5c).
-        var toxic = CombatAbilities.GetToxic(source);
-        if (toxic > 0)
-        {
-            target.AddPoisonCounters(toxic);
-        }
+        // #3991 — through the funnel: life loss or infect poison (CR 702.90b),
+        // toxic poison (CR 702.164c) and lifelink (CR 702.15b), all for the
+        // player the damage is dealt to after redirection (CR 614.9).
+        Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
     }
 
     private async Task CleanupAfterDamageAsync(Majik.Core.Game.Game game)

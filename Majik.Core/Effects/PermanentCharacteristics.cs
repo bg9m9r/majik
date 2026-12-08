@@ -49,6 +49,27 @@ public class PermanentCharacteristics
     public HashSet<string> Keywords { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The numbers of the numbered keyword abilities ("toxic 2"), one entry per
+    /// instance, because instances add up (CR 702.164b). They are abilities as
+    /// <see cref="Keywords"/> is: what removes or replaces every keyword uses
+    /// <see cref="ClearKeywords"/>. Read through <see cref="ValuesOf"/>.
+    /// </summary>
+    public List<(string Keyword, int Value)> KeywordValues { get; } = new();
+
+    /// <summary>CR 613.1a, 613.1f — no keyword ability, numbered or not.</summary>
+    public void ClearKeywords()
+    {
+        Keywords.Clear();
+        KeywordValues.Clear();
+    }
+
+    /// <summary>The number of each instance of <paramref name="keyword"/> the
+    /// permanent has now; none once it has lost the keyword.</summary>
+    public IEnumerable<int> ValuesOf(string keyword) => Keywords.Contains(keyword)
+        ? KeywordValues.Where(v => string.Equals(v.Keyword, keyword, StringComparison.OrdinalIgnoreCase)).Select(v => v.Value)
+        : [];
+
+    /// <summary>
     /// CR 105 / CR 613.1e — the permanent's effective colour set after the
     /// Layer-5 colour-changing pass. Seeded by
     /// <see cref="ContinuousEffectsService.Compute(Majik.Core.Cards.Permanent)"/>

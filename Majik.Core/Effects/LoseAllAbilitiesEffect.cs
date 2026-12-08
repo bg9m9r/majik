@@ -7,7 +7,7 @@ namespace Majik.Core.Effects;
 /// Removes all abilities from the in-flight <see cref="CreatureCharacteristics"/>
 /// of every creature matched by <c>_predicate</c>. In this engine
 /// <c>chars.Keywords</c> is the only in-characteristics ability representation,
-/// so stripping reduces to <c>chars.Keywords.Clear()</c>.
+/// so stripping reduces to <c>chars.ClearKeywords()</c>.
 ///
 /// Per CR 613.1d and 613.3, ability-removing effects in Layer 6 apply before
 /// Layer 7 P/T modifications. Because removing a creature's abilities can
@@ -71,7 +71,7 @@ public sealed class LoseAllAbilitiesEffect : StaticAbilityEffect
         // CR 613.6 — strip all abilities. Keywords are the only in-characteristics
         // ability representation; other ability shapes (activated/triggered/static)
         // live on the Card and are gated by the same predicate when read.
-        chars.Keywords.Clear();
+        chars.ClearKeywords();
         // CR 613.1f before 613.4a — a characteristic-defining P/T ability is
         // gone before layer 7a would apply it.
         chars.CharacteristicPowerToughness = null;
