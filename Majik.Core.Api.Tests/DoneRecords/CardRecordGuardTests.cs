@@ -164,7 +164,9 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
                 }
                 playable++;
                 playableNames.Add(row.Name);
-                if (CardRecords.Judge(row, CardRecords.All.GetValueOrDefault(row.Name)) is { } why) released.Add(why.Reason);
+                // A reversible printing is built as its card and judged by that card's record (below).
+                var judged = CardOfAReversiblePrinting(row, repo) ?? row;
+                if (CardRecords.Judge(judged, CardRecords.All.GetValueOrDefault(judged.Name)) is { } why) released.Add(why.Reason);
             }
         }
         bool IsSpell(CardEntity r) => r.TypeLine.Contains("Instant", StringComparison.Ordinal) || r.TypeLine.Contains("Sorcery", StringComparison.Ordinal);
@@ -179,6 +181,50 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         DeckCheck.Problems(playableNames.Select(n => new Majik.Core.Rules.DeckListEntry(n, 1)).ToList(), [], Majik.Core.Rules.GameFormat.Vintage, repo)
             .Where(p => p.Kind is Majik.Core.Rules.DeckProblemKind.NotImplemented or Majik.Core.Rules.DeckProblemKind.NotPlayable)
             .Select(p => p.Message).Should().BeEmpty("the deck check asks the game's own verdict");
+    }
+
+    /// <summary>The card a reversible printing prints on both sides (pool
+    /// row "Birds of Paradise // Birds of Paradise", layout reversible_card):
+    /// the pool's row of that one name. Null for any other row.</summary>
+    private static CardEntity? CardOfAReversiblePrinting(CardEntity row, ICardRepository repo)
+    {
+        if (row.Layout != "reversible_card" || row.Faces.Count < 2) return null;
+        var name = row.Faces[0].Name;
+        if (row.Faces.Any(f => f.Name != name) || row.Name == name) return null;
+        return repo.GetByName(name) is { } card && card.Name == name ? card : null;
+    }
+
+    /// <summary>
+    /// A reversible printing a game plays is the card it prints twice, so that
+    /// card's record is its proof: built in a game, it has the card's name,
+    /// printed characteristics and abilities, and the game's verdict is the
+    /// card's own. A printing built as anything else stays refused.
+    /// </summary>
+    [Fact]
+    [ExpectsContainedFault]
+    public void AReversiblePrintingAGamePlays_IsBuiltAsTheCardItPrints()
+    {
+        var repo = new EmbeddedCardRepository();
+        var printings = repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Select(row => (Row: row, Card: CardOfAReversiblePrinting(row, repo))).Where(p => p.Card is not null).ToList();
+        printings.Should().NotBeEmpty();
+        var refused = CardPlayability.RefusedIn(printings.Select(p => p.Row.Name), repo).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        var played = printings.Where(p => !refused.Contains(p.Row.Name)).ToList();
+        foreach (var (row, card) in played)
+        {
+            CardImplementation.NotProved(card!.Name).Should().BeNull($"{row.Name} is played, so {card.Name} is proved");
+            using var game = new Majik.TestSupport.TestGame(playersGame: true);
+            var printing = game.Game.CreateCard(game.Alice, row.Name);
+            var single = game.Game.CreateCard(game.Alice, card.Name);
+            Shape(printing).Should().Be(Shape(single), $"{row.Name} is built as {card.Name}");
+            CardPlayability.Of(printing).IsPlayable.Should().BeTrue();
+        }
+        output.WriteLine($"reversible printings: {printings.Count}; played as their card: {string.Join(", ", played.Select(p => p.Row.Name))}");
+
+        static string Shape(Majik.Core.Cards.ICard c) => string.Join(" | ", c.Name, c.ManaCost, c.GetType().Name,
+            string.Join(",", c.Abilities.Select(a => a.GetType().Name).OrderBy(n => n, StringComparer.Ordinal)),
+            c is Majik.Core.Cards.Creature creature ? $"{creature.GetEffectivePower()}/{creature.GetEffectiveToughness()}" : "",
+            c is Majik.Core.Cards.Card { MdfcState: not null } ? "two faces" : "one face");
     }
 
     private static bool Builds(CardEntity row)

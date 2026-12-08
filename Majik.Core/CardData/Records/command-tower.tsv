@@ -1,4 +1,4 @@
 card	line	proved by	text
 Command Tower	hash	b65c742589024825	
 Command Tower	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Command Tower	1	-	{T}: Add one mana of any color in your commander's color identity.
+Command Tower	1	CommanderDeckCardsInAGameTests.EachPlayersCopy_ReadsThatPlayersCommander, CommanderDeckCardsInAGameTests.ItAddsOneManaOfAColourOfItsControllersCommandersIdentity_AndOfNoOther, CommanderDeckCardsInAGameTests.ItsMana_PaysForASpellOfTheCommandersColours_Only, CommanderDeckCardsInAGameTests.WithNoCommander_OrAColourlessOne_ItAddsNoMana	{T}: Add one mana of any color in your commander's color identity.

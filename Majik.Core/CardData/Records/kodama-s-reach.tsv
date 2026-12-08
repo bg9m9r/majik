@@ -1,4 +1,4 @@
 card	line	proved by	text
 Kodama's Reach	hash	a542bccb1d184b84	
 Kodama's Reach	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Sorcery — Arcane
-Kodama's Reach	1	-	Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.
+Kodama's Reach	1	CommanderDeckCardsInAGameTests.ItFindsFewerThanTwo_WhenItsControllerChoosesSo_OrTheLibraryHasNoMore, CommanderDeckCardsInAGameTests.ItFindsTwoBasicLandCards_RevealsThem_PutsOneOntoTheBattlefieldTapped_AndTheOtherIntoTheHand	Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.

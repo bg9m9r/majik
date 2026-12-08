@@ -1,4 +1,4 @@
 card	line	proved by	text
 Eternal Witness	hash	deb33b944ee471d8	
 Eternal Witness	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Human Shaman 2/1
-Eternal Witness	1	-	When this creature enters, you may return target card from your graveyard to your hand.
+Eternal Witness	1	CommanderDeckCardsInAGameTests.EternalWitness_Entering_ReturnsATargetCardFromItsControllersGraveyardToTheirHand, CommanderDeckCardsInAGameTests.EternalWitness_MayReturnNothing_AndNeverACardFromAnotherGraveyard	When this creature enters, you may return target card from your graveyard to your hand.

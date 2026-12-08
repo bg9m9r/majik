@@ -1,4 +1,4 @@
 card	line	proved by	text
 Putrefy	hash	35c40ed0324bb008	
 Putrefy	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{G} Instant
-Putrefy	1	-	Destroy target artifact or creature. It can't be regenerated.
+Putrefy	1	CommanderDeckCardsInAGameTests.Putrefy_DestroysACreatureWithARegenerationShield_WhichMurderDoesNot, CommanderDeckCardsInAGameTests.Putrefy_DestroysATargetArtifactOrCreature_AndTargetsNothingElse	Destroy target artifact or creature. It can't be regenerated.

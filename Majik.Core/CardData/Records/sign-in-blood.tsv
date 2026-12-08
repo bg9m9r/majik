@@ -1,4 +1,4 @@
 card	line	proved by	text
 Sign in Blood	hash	cdca258050790fa5	
 Sign in Blood	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{B} Sorcery
-Sign in Blood	1	-	Target player draws two cards and loses 2 life.
+Sign in Blood	1	CommanderDeckCardsInAGameTests.SignInBlood_TargetsOnlyAPlayer, CommanderDeckCardsInAGameTests.SignInBlood_TheTargetPlayerDrawsTwoCards_AndLosesTwoLife	Target player draws two cards and loses 2 life.
