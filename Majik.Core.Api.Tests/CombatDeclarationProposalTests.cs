@@ -92,6 +92,60 @@ public sealed class CombatDeclarationProposalTests
         lands.Count(l => l.IsTapped).Should().Be(2);
     }
 
+    // CR 732.1 — a seat that never pays cannot hold the game: after
+    // DeclarationPipeline.MaxReversals reversals the declaration that makes
+    // no choice is taken, which costs nothing.
+    [Fact]
+    public async Task ASeatThatNeverPays_GetsTheEmptyDeclaration_AfterTheCap()
+    {
+        using var game = NewGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var bears = (Permanent)game.Place(alice, "Grizzly Bears");
+        var lands = Lands(game, alice, 2);
+        game.Place(bob, "Propaganda");
+        var script = game.Script(alice);
+        for (var i = 0; i < Majik.Core.Combat.Declarations.DeclarationPipeline.MaxReversals; i++)
+        {
+            script.QueueAttackers(Attack(bob, bears));
+            script.QueueYesNo(false);
+        }
+
+        await game.RunTurnAsync(alice);
+
+        script.ActionsReversed.Should().HaveCount(Majik.Core.Combat.Declarations.DeclarationPipeline.MaxReversals);
+        bob.LifeTotal.Should().Be(20, "the last try is the declaration that makes no choice");
+        bears.IsTapped.Should().BeFalse();
+        lands.Should().OnlyContain(l => !l.IsTapped);
+    }
+
+    // CR 508.1g, 732.1 — an exert chosen for an attack that is then reversed
+    // is not paid: the creature is not exerted and its "when you do" ability
+    // does not trigger.
+    [Fact]
+    public async Task AnExertChosenForAReversedAttack_IsNotPaid()
+    {
+        using var game = NewGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var glorybringer = (Permanent)game.Place(alice, "Glorybringer");
+        var bears = (Permanent)game.Place(bob, "Grizzly Bears");
+        var lands = Lands(game, alice, 2);
+        game.Place(bob, "Propaganda");
+        var script = game.Script(alice);
+        script.QueueAttackers(Attack(bob, glorybringer));
+        script.QueueYesNo(true);   // exert
+        script.QueueYesNo(false);  // decline {2}
+        script.QueueAttackers(CombatPlan.None);
+
+        await game.RunTurnAsync(alice);
+
+        script.ActionsReversed.Should().ContainSingle();
+        glorybringer.ExertedThisTurn.Should().BeFalse();
+        glorybringer.IsTapped.Should().BeFalse();
+        bears.Zone.Should().Be(Majik.Core.Zones.ZoneType.Battlefield);
+        bob.LifeTotal.Should().Be(20);
+        lands.Should().OnlyContain(l => !l.IsTapped);
+    }
+
     private static void TaxBlocks(TestGame game) =>
         game.Services.AttackRestrictions.Register(new BlockCost((_, _) => 2));
 
