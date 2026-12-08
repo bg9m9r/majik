@@ -38,10 +38,6 @@ public static class AuraEnchant
         @"(?m)^Enchant (?<what>[^\n(]+?)\s*(?:\(|$)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    private static readonly Regex TwoTypesSideBySide = new(
-        @"\b(?:artifact|creature|enchantment|land|planeswalker|battle)\s+(?:artifact|creature|enchantment|land|planeswalker|battle)\b",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-
     private static readonly ConcurrentDictionary<string, TargetSpec?> ByName = new(StringComparer.Ordinal);
 
     /// <summary>What the printed text says the Aura enchants ("creature you
@@ -64,14 +60,8 @@ public static class AuraEnchant
         var phrase = $"target {clause}";
         if (!EnchantsPermanents(TargetCandidateService.Classify(phrase))) return null;
         if (TargetCandidateService.UnreadRestriction(phrase) is not null) return null;
-        // "creature or Vehicle": the reader would ask for a creature that is
-        // a Vehicle. A subtype beside "or" is not read as an alternative.
-        if (clause.Contains(" or ", StringComparison.Ordinal)
-            && TargetCandidateService.SubtypeRider(phrase) is not null) return null;
-        // "artifact creature" (Domineer): the reader would ask for any
-        // creature. Two card types side by side are both required, and it
-        // reads only one of them.
-        if (TwoTypesSideBySide.IsMatch(clause)) return null;
+        // #4908 — types side by side ("artifact creature") and alternatives
+        // ("creature or Vehicle") are read exactly by the one reader.
         return TargetSpec.Target(phrase);
     }
 

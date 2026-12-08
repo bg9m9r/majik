@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class AbilityCostSpendRestrictionGateTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // A land carrying a {T}: deal 1 damage style activated ability with a
     // {1} mana cost, used as the cost-payment subject.
@@ -112,7 +114,7 @@ public class AbilityCostSpendRestrictionGateTests
     {
         // Float Sunken Citadel's GG (chosen green) restricted to land abilities.
         var citadel = SunkenCitadelFactory.Create(_alice, ManaColor.Green, replacements: null);
-        citadel.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, citadel);
         var doubleAbility = citadel.Abilities
             .OfType<ManaAbility>()
             .First(a => a.ManaGenerated.Green == 2);
@@ -145,7 +147,7 @@ public class AbilityCostSpendRestrictionGateTests
         // land-only restricted mana is treated as unavailable — it can't pay an
         // arbitrary ability cost.
         var citadel = SunkenCitadelFactory.Create(_alice, ManaColor.Green, replacements: null);
-        citadel.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, citadel);
         var doubleAbility = citadel.Abilities
             .OfType<ManaAbility>()
             .First(a => a.ManaGenerated.Green == 2);
@@ -191,7 +193,7 @@ public class AbilityCostSpendRestrictionGateTests
             costs: new ICost[] { new ManaCostCost("1") });
 
         var activator = new Majik.Core.Services.AbilityActivator(
-            new Majik.Core.Stack.Stack());
+            _game.Services.Stack);
 
         Action act = () => activator.ActivateAbility(ability, _alice, costs: ability.Costs);
         act.Should().Throw<Majik.Core.Domain.Exceptions.InvalidPlayerActionException>(
@@ -224,7 +226,7 @@ public class AbilityCostSpendRestrictionGateTests
             costs: new ICost[] { new ManaCostCost("1") });
 
         var activator = new Majik.Core.Services.AbilityActivator(
-            new Majik.Core.Stack.Stack());
+            _game.Services.Stack);
 
         Action act = () => activator.ActivateAbility(ability, _alice, costs: ability.Costs);
         act.Should().NotThrow("the {C}{C} pays an Eldrazi source's ability cost (CR 106.4)");

@@ -1,0 +1,7 @@
+card	line	proved by	text
+Pick Your Poison	hash	d85475288f991c86	
+Pick Your Poison	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Sorcery
+Pick Your Poison	1	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses, FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_BobSacrificesTheEnchantmentHeChooses, FactorySpellsInAGameTests.PickYourPoison_FlyingMode_BobSacrificesTheFlyerHeChooses	Choose one —
+Pick Your Poison	2	FactorySpellsInAGameTests.PickYourPoison_ArtifactMode_BobSacrificesTheArtifactHeChooses	• Each opponent sacrifices an artifact of their choice.
+Pick Your Poison	3	FactorySpellsInAGameTests.PickYourPoison_EnchantmentMode_BobSacrificesTheEnchantmentHeChooses	• Each opponent sacrifices an enchantment of their choice.
+Pick Your Poison	4	FactorySpellsInAGameTests.PickYourPoison_FlyingMode_BobSacrificesTheFlyerHeChooses	• Each opponent sacrifices a creature with flying of their choice.

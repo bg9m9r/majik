@@ -1,0 +1,5 @@
+card	line	proved by	text
+Eye of Ugin	hash	2e2bf9c0deb04ab9	
+Eye of Ugin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Legendary Land
+Eye of Ugin	1	PoolWideningCardsInAGameTests.EyeOfUgin_ReducesColorlessEldrazi_AndSearchesForAColorlessCreature	Colorless Eldrazi spells you cast cost {2} less to cast.
+Eye of Ugin	2	PoolWideningCardsInAGameTests.EyeOfUgin_ReducesColorlessEldrazi_AndSearchesForAColorlessCreature	{7}, {T}: Search your library for a colorless creature card, reveal it, put it into your hand, then shuffle.

@@ -476,9 +476,9 @@ Searing Blaze	2	SpellText	judged by the cast	spell text: judged by the cast	Land
 Seasoned Pyromancer	1	Triggered	present	triggered ability	When this creature enters, discard two cards, then draw two cards. For each nonland card discarded this way, create a 1/1 red Elemental creature token.
 Seasoned Pyromancer	2	Activated	present	activated: resolved and changed the game	{3}{R}{R}, Exile this card from your graveyard: Create two 1/1 red Elemental creature tokens.
 Settle the Wreckage	1	SpellText	judged by the cast	spell text: judged by the cast	Exile all attacking creatures target player controls. That player may search their library for that many basic land cards, put those cards onto the battlefield tapped, then shuffle.
-Shadowspear	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	Equipped creature gets +1/+1 and has trample and lifelink.
-Shadowspear	2	Activated	present	activated: resolved and changed the game	{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.
-Shadowspear	3	Keyword:Equip	present	activated: resolved and changed the game	Equip {2}
+Shadowspear	1	Static	cannot tell	the permanent never reached the battlefield	Equipped creature gets +1/+1 and has trample and lifelink.
+Shadowspear	2	Activated	cannot tell	the permanent never reached the battlefield	{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.
+Shadowspear	3	Keyword:Equip	present	activated ability	Equip {2}
 Shadowy Backstreet	1	Static	present	entered tapped	This land enters tapped.
 Shadowy Backstreet	2	Triggered	present	triggered ability	When this land enters, surveil 1.
 Shardless Agent	1	Keyword:Cascade	present	cascade asked to cast the card it found	Cascade
@@ -552,9 +552,9 @@ Strike It Rich	1	SpellText	judged by the cast	spell text: judged by the cast	Cre
 Strike It Rich	2	Keyword:Flashback	present	flashback cast option	Flashback {2}{R}
 Stubborn Denial	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target noncreature spell unless its controller pays {1}.
 Stubborn Denial	2	SpellText	judged by the cast	spell text: judged by the cast	Ferocious — If you control a creature with power 4 or greater, counter that spell instead.
-Subtlety	1	Keyword:Flash	present	offered as a response	Flash
-Subtlety	2	Keyword:Flying	present	on the creature in play	Flying
-Subtlety	3	Triggered	present	triggered ability	When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library.
+Subtlety	1	Keyword:Flash	absent	not offered as a response with mana available	Flash
+Subtlety	2	Keyword:Flying	present	keyword enforced by combat	Flying
+Subtlety	3	Triggered	cannot tell	the permanent never reached the battlefield	When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library.
 Subtlety	4	Keyword:Evoke	present	evoke cast option	Evoke—Exile a blue card from your hand.
 Summoner's Pact	1	SpellText	judged by the cast	spell text: judged by the cast	Search your library for a green creature card, reveal it, put it into your hand, then shuffle.
 Summoner's Pact	2	Triggered	cannot tell	no object of its shape; left over: 2 event handlers	At the beginning of your next upkeep, pay {2}{G}{G}. If you don't, you lose the game.
@@ -621,12 +621,12 @@ Ugin, Eye of the Storms	2	Triggered	present	triggered ability	Whenever you cast 
 Ugin, Eye of the Storms	3	Loyalty	present	loyalty ability	+2: You gain 3 life and draw a card.
 Ugin, Eye of the Storms	4	Loyalty	present	loyalty ability	0: Add {C}{C}{C}.
 Ugin, Eye of the Storms	5	Loyalty	present	loyalty ability	−11: Search your library for any number of colorless nonland cards, exile them, then shuffle. Until end of turn, you may cast those cards without paying their mana costs.
-Umezawa's Jitte	1	Triggered	present	triggered ability	Whenever equipped creature deals combat damage, put two charge counters on Umezawa's Jitte.
-Umezawa's Jitte	2	Activated	cannot tell	activated: never offered while it was on the battlefield	Remove a charge counter from Umezawa's Jitte: Choose one —
-Umezawa's Jitte	3	Static	cannot tell	no object of its shape; left over: 2 unmatched activated, 2 event handlers	• Equipped creature gets +2/+2 until end of turn.
-Umezawa's Jitte	4	Static	cannot tell	no object of its shape; left over: 2 unmatched activated, 2 event handlers	• Target creature gets -1/-1 until end of turn.
-Umezawa's Jitte	5	Static	cannot tell	no object of its shape; left over: 2 unmatched activated, 2 event handlers	• You gain 2 life.
-Umezawa's Jitte	6	Keyword:Equip	present	activated: resolved and changed the game	Equip {2}
+Umezawa's Jitte	1	Triggered	cannot tell	the permanent never reached the battlefield	Whenever equipped creature deals combat damage, put two charge counters on Umezawa's Jitte.
+Umezawa's Jitte	2	Activated	cannot tell	the permanent never reached the battlefield	Remove a charge counter from Umezawa's Jitte: Choose one —
+Umezawa's Jitte	3	Static	cannot tell	the permanent never reached the battlefield	• Equipped creature gets +2/+2 until end of turn.
+Umezawa's Jitte	4	Static	cannot tell	the permanent never reached the battlefield	• Target creature gets -1/-1 until end of turn.
+Umezawa's Jitte	5	Static	cannot tell	the permanent never reached the battlefield	• You gain 2 life.
+Umezawa's Jitte	6	Keyword:Equip	present	activated ability	Equip {2}
 Undercity Sewers	1	Static	present	entered tapped	This land enters tapped.
 Undercity Sewers	2	Triggered	present	triggered ability	When this land enters, surveil 1.
 Underground Mortuary	1	Static	present	entered tapped	This land enters tapped.

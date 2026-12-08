@@ -9,7 +9,7 @@ public class BotDeckCatalogTests
     [Fact]
     public void Catalog_ContainsAllArchetypes()
     {
-        BotDeckCatalog.Archetypes.Should().BeEquivalentTo(new[]
+        BotDeckCatalog.AllArchetypes.Should().BeEquivalentTo(new[]
         {
             "Burn", "Prowess", "BorosEnergy", "Yawg",
             "Affinity", "RubyStorm", "Belcher", "GoryoVengeance", "LivingEnd",
@@ -18,6 +18,26 @@ public class BotDeckCatalogTests
             "AzoriusBlink", "AzoriusControl", "BorosLandDestruction", "Rhinos",
             "DomainZoo", "AzoriusLotusBelcher",
         });
+    }
+
+    /// <summary>#4886 — a player is offered only the decks a game plays in
+    /// full: <see cref="BotDeckCatalog.Archetypes"/> leaves out every deck
+    /// with a refused main-deck card, in a test process as in a client.</summary>
+    [Fact]
+    public void Archetypes_AreTheDecksAGamePlaysInFull()
+    {
+        BotDeckCatalog.Archetypes.Should().BeEquivalentTo(
+            BotDeckCatalog.AllArchetypes.Where(a => BotDeckAvailability.Of(a).IsAvailable));
+        BotDeckCatalog.Archetypes.Should().Contain(new[] { "Burn", "Yawg" }, "their cards are each proved in a real game");
+        foreach (var archetype in BotDeckCatalog.Archetypes)
+        {
+            var deck = BotDeckAvailability.Of(archetype);
+            deck.Refused.Should().BeEmpty($"{archetype} is offered to a player");
+            deck.PlayableCards.Should().Be(deck.MainDeckCards);
+        }
+        BotDeckCatalog.AllArchetypes.Except(BotDeckCatalog.Archetypes).Should().OnlyContain(
+            a => BotDeckAvailability.Of(a).Refused.Count > 0, "a deck is left out only for a card a game refuses");
+        BotDeckCatalog.Get("Belcher").Should().NotBeEmpty("a deck that is not offered still has its list");
     }
 
     [Fact]
@@ -67,7 +87,7 @@ public class BotDeckCatalogTests
     [Fact]
     public void GetSideboard_EveryKnownArchetype_IsEitherEmptyOrExactlyFifteen()
     {
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             var sb = BotDeckCatalog.GetSideboard(archetype);
             sb.Should().NotBeNull();
@@ -83,7 +103,7 @@ public class BotDeckCatalogTests
         // All ~24 archetypes ship a 15-card sideboard. If a future archetype
         // is added without one, GetSideboard still returns empty (no crash) —
         // this test then flags that it needs a list.
-        var unfilled = BotDeckCatalog.Archetypes
+        var unfilled = BotDeckCatalog.AllArchetypes
             .Where(a => BotDeckCatalog.GetSideboard(a).Count == 0)
             .ToList();
 

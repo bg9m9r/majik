@@ -6,11 +6,14 @@ using Majik.Core.Random;
 using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
 public sealed class SandboxGameTests
 {
+    private readonly TestGame _game = new();
+
     /// <summary>
     /// Smoke test: SandboxGame clones live state, builds the engine subsystem
     /// stack, and runs a 2-turn game without throwing. The originals must be
@@ -22,8 +25,8 @@ public sealed class SandboxGameTests
     {
         // Minimal, vanilla board: two players, libraries of basic lands only,
         // empty battlefields. No static abilities → avoids continuous-effects edge.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         SeedLibrary(alice, 20);
         SeedLibrary(bob, 20);
 
@@ -43,14 +46,13 @@ public sealed class SandboxGameTests
         sandbox.HasIoBridge.Should().BeFalse();
     }
 
-    private static void SeedLibrary(Player player, int count)
+    private void SeedLibrary(Player player, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var land = new Land("Forest");
             land.ChangeOwner(player);
-            player.Zones.Library.AddCard(land);
-            land.SetZone(ZoneType.Library);
+            _game.Place(player, land, ZoneType.Library);
         }
     }
 }

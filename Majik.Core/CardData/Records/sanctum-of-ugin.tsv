@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sanctum of Ugin	hash	9eb953470b19ccdc	
+Sanctum of Ugin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Sanctum of Ugin	1	EldraziTronLandsInAGameTests.SanctumOfUgin_TapsForOneColorless	{T}: Add {C}.
+Sanctum of Ugin	2	EldraziTronLandsInAGameTests.SanctumOfUgin_CastingAColorlessSpellOfManaValueSix_DoesNotTrigger, EldraziTronLandsInAGameTests.SanctumOfUgin_CastingAColorlessSpellOfManaValueTen_MaySacrificeItToFetchAColorlessCreature	Whenever you cast a colorless spell with mana value 7 or greater, you may sacrifice this land. If you do, search your library for a colorless creature card, reveal it, put it into your hand, then shuffle.

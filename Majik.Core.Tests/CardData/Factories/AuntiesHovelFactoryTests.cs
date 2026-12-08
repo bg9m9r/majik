@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -38,7 +39,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "BR")]
 public class AuntiesHovelFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -46,7 +48,7 @@ public class AuntiesHovelFactoryTests
     [Fact]
     public void AuntiesHovel_IsNotBasic()
     {
-        var land = AuntiesHovelFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
         land.HasSupertype(CardSupertype.Basic).Should().BeFalse(
             "reveal-tribal lands are nonbasic");
     }
@@ -54,7 +56,7 @@ public class AuntiesHovelFactoryTests
     [Fact]
     public void AuntiesHovel_HasTwoManaAbilities_ProducingBR()
     {
-        var land = (Land)NamedCardFactory.Create("Auntie's Hovel", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
         var mana = land.Abilities.OfType<ManaAbility>().ToList();
 
         mana.Should().HaveCount(2, "Auntie's Hovel taps for {B} or {R}");
@@ -65,7 +67,7 @@ public class AuntiesHovelFactoryTests
     [Fact]
     public void AuntiesHovel_HasNoActivatedOrTriggeredAbilities()
     {
-        var land = AuntiesHovelFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
 
         land.Abilities.OfType<ActivatedAbility>().Should().BeEmpty(
             "reveal-tribal lands have no non-mana activated abilities");
@@ -80,8 +82,8 @@ public class AuntiesHovelFactoryTests
     [Fact]
     public async Task AuntiesHovel_EntersTapped_WhenHandHasNoGoblin()
     {
-        var bus = new ReplacementBus();
-        var land = AuntiesHovelFactory.Create(_alice, replacements: bus);
+        var bus = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -92,9 +94,9 @@ public class AuntiesHovelFactoryTests
     [Fact]
     public async Task AuntiesHovel_EntersUntapped_WhenHandHasGoblin()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Goblin Guide", _alice); // Creature — Goblin Scout
-        var land = AuntiesHovelFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -106,9 +108,9 @@ public class AuntiesHovelFactoryTests
     public async Task AuntiesHovel_EntersTapped_WhenHandHasOnlyNonGoblinCard()
     {
         // A Mountain is not a Goblin card, so nothing is revealable -> tapped.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Mountain", _alice);
-        var land = AuntiesHovelFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -120,11 +122,11 @@ public class AuntiesHovelFactoryTests
     public async Task AuntiesHovel_EntersTapped_WhenOnlyOpponentHasGoblin()
     {
         // "from your hand" — opponent's hand doesn't satisfy the predicate.
-        var bus = new ReplacementBus();
-        var bob = new Player("Bob", 20);
+        var bus = _game.Services.Replacements;
+        var bob = _game.Bob;
         SeedHand("Goblin Guide", bob);
 
-        var land = AuntiesHovelFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
@@ -137,10 +139,9 @@ public class AuntiesHovelFactoryTests
         // On a normal play the entering Auntie's Hovel is in hand at predicate
         // time. It is not a Goblin card and is excluded by reference, so an
         // otherwise-empty hand still enters tapped.
-        var bus = new ReplacementBus();
-        var land = AuntiesHovelFactory.Create(_alice, replacements: bus);
-        _alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        var bus = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
+        _game.Place(_alice, land, ZoneType.Hand);
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -152,9 +153,9 @@ public class AuntiesHovelFactoryTests
     public async Task AuntiesHovel_EntersTapped_WhenHandHasGoblin_ButTheRevealIsDeclined()
     {
         // CR 614.10: "you may reveal" is the player's choice, not the engine's.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Goblin Guide", _alice);
-        var land = AuntiesHovelFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: false);
 
@@ -165,9 +166,9 @@ public class AuntiesHovelFactoryTests
     public async Task AuntiesHovel_ARevealCountsOnlyForTheEntryItWasMadeFor()
     {
         // CR 400.7: entering again is a new object; last entry's reveal does not carry over.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Goblin Guide", _alice);
-        var land = AuntiesHovelFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Auntie's Hovel");
 
         (await ApplyEtbAsync(bus, land, _alice, reveal: true)).EntersTapped.Should().BeFalse();
         (await ApplyEtbAsync(bus, land, _alice, reveal: false)).EntersTapped.Should().BeTrue(
@@ -189,11 +190,10 @@ public class AuntiesHovelFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static void SeedHand(string name, Player owner)
+    private void SeedHand(string name, Player owner)
     {
-        var card = NamedCardFactory.Create(name, owner);
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var card = _game.Game.CreateCard(owner, name);
+        _game.Place(owner, card, ZoneType.Hand);
     }
 
     /// <summary>The land enters from hand through the async path a real game

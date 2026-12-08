@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -21,22 +22,21 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SacrificeTwoFoodsCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Artifact Food(string name = "Food")
     {
         var a = new Artifact(name, "", subtypes: new[] { CardSubtype.Food })
         { Owner = _alice, Controller = _alice };
-        a.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(a);
+        _game.Place(_alice, a);
         return a;
     }
 
     private Artifact PlainArtifact(string name)
     {
         var a = new Artifact(name, "{1}") { Owner = _alice, Controller = _alice };
-        a.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(a);
+        _game.Place(_alice, a);
         return a;
     }
 
@@ -95,7 +95,7 @@ public class SacrificeTwoFoodsCostTests
     {
         var fA = Food("Food A");
         var fB = Food("Food B");
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
 

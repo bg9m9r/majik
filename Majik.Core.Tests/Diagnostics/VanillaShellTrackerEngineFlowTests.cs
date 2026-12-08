@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Diagnostics;
 
@@ -17,10 +18,12 @@ namespace Majik.Core.Tests.Diagnostics;
 /// </summary>
 public class VanillaShellTrackerEngineFlowTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Notice_PublishesOnTheEngineFlow_AndLogsOffIt()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bool? handlerOnFlow = null, loggerOnFlow = null;
         var engine = new object();
         bus.Subscribe<UnimplementedCardEncounteredEvent>(_ => handlerOnFlow = ReferenceEquals(EngineFlow.Current, engine));
@@ -30,7 +33,7 @@ public class VanillaShellTrackerEngineFlowTests
 
         var previous = EngineFlow.Current;
         EngineFlow.Current = engine;
-        try { tracker.Notice(card, new Player("Alice", 20), "cast").Should().BeTrue(); }
+        try { tracker.Notice(card, _game.Alice, "cast").Should().BeTrue(); }
         finally { EngineFlow.Current = previous; }
 
         handlerOnFlow.Should().BeTrue("the engine bus publish stays on the engine flow");

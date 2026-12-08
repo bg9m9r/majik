@@ -15,6 +15,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -33,8 +34,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class OpeningHandLeylineTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---- Marker tests ----
 
@@ -222,7 +224,7 @@ public class OpeningHandLeylineTests
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var (subscriber, _) = BuildSubscriber(_alice, agent);
         subscriber.Attach(bus);
 
@@ -237,31 +239,20 @@ public class OpeningHandLeylineTests
     [Fact]
     public async Task GameDriver_PublishesOpeningHandCheck_OncePerPlayer_AfterMulligan()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var checks = new List<OpeningHandCheckEvent>();
         bus.Subscribe<OpeningHandCheckEvent>(evt => checks.Add(evt));
-
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var priority = new PriorityManager(new List<Player> { _alice, _bob }, stack, bus, triggers);
 
         Seed(_alice, 30);
         Seed(_bob, 30);
 
-        var driver = new GameDriver(
-            new[] { _alice, _bob },
+        var driver = _game.Game.Drive(
             new Dictionary<Player, IPlayerAgent>
             {
                 [_alice] = new DeterministicBotAgent(),
                 [_bob] = new DeterministicBotAgent(),
             },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            new GameRandom(7),
-            eventBus: bus);
+            new GameRandom(7));
 
         await driver.RunGameAsync(maxTurns: 1);
 
@@ -282,21 +273,13 @@ public class OpeningHandLeylineTests
         // post-shuffle, post-draw the opening hand is guaranteed to be
         // 7 Leylines); the scripted agent answers yes when prompted;
         // by turn 0 every Leyline is on her battlefield.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var priority = new PriorityManager(new List<Player> { _alice, _bob }, stack, bus, triggers);
 
         // Seed Alice with 30 Leylines — every library slot is a Leyline
         // so the post-shuffle opening hand is guaranteed to contain 7.
         for (var i = 0; i < 30; i++)
         {
             var leyline = LeylineOfTheVoidFactory.Create(_alice);
-            _alice.Zones.Library.AddCard(leyline);
-            leyline.SetZone(ZoneType.Library);
+            _game.Place(_alice, leyline, ZoneType.Library);
         }
         Seed(_bob, 30);
 
@@ -304,17 +287,13 @@ public class OpeningHandLeylineTests
         agent.QueueMulligan(MulliganDecision.Keep);
         for (var i = 0; i < 7; i++) agent.QueueYesNo(true);
 
-        var driver = new GameDriver(
-            new[] { _alice, _bob },
+        var driver = _game.Game.Drive(
             new Dictionary<Player, IPlayerAgent>
             {
                 [_alice] = agent,
                 [_bob] = new DeterministicBotAgent(),
             },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            new GameRandom(11),
-            eventBus: bus);
+            new GameRandom(11));
 
         await driver.RunGameAsync(maxTurns: 0);
 
@@ -331,13 +310,7 @@ public class OpeningHandLeylineTests
         // shuffle ordering: mulligan once, then keep — every card in
         // every drawn hand is a Leyline, and the check fires once
         // against the post-mulligan hand (size 6 after bottoming 1).
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var priority = new PriorityManager(new List<Player> { _alice, _bob }, stack, bus, triggers);
+        var bus = _game.Services.EventBus;
 
         var checks = new List<OpeningHandCheckEvent>();
         bus.Subscribe<OpeningHandCheckEvent>(evt => checks.Add(evt));
@@ -345,8 +318,7 @@ public class OpeningHandLeylineTests
         for (var i = 0; i < 30; i++)
         {
             var leyline = LeylineOfSanctityFactory.Create(_alice);
-            _alice.Zones.Library.AddCard(leyline);
-            leyline.SetZone(ZoneType.Library);
+            _game.Place(_alice, leyline, ZoneType.Library);
         }
         Seed(_bob, 30);
 
@@ -357,17 +329,13 @@ public class OpeningHandLeylineTests
         // 6 yes-answers (one per Leyline post-bottom).
         for (var i = 0; i < 6; i++) agent.QueueYesNo(true);
 
-        var driver = new GameDriver(
-            new[] { _alice, _bob },
+        var driver = _game.Game.Drive(
             new Dictionary<Player, IPlayerAgent>
             {
                 [_alice] = agent,
                 [_bob] = new DeterministicBotAgent(),
             },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            new GameRandom(13),
-            eventBus: bus);
+            new GameRandom(13));
 
         await driver.RunGameAsync(maxTurns: 0);
 
@@ -383,29 +351,26 @@ public class OpeningHandLeylineTests
 
     // ---- Helpers ----
 
-    private static void Seed(Player p, int n)
+    private void Seed(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
             var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
         }
     }
-
 
     private (OpeningHandLeylineAlternativeCost, ZoneService) BuildSubscriber(
         Player player, IPlayerAgent agent)
     {
-        var zoneService = new ZoneService();
+        var zoneService = _game.Services.Zones;
         var agents = new Dictionary<Player, IPlayerAgent> { [player] = agent };
         return (new OpeningHandLeylineAlternativeCost(zoneService, agents), zoneService);
     }
 
-    private static void PlaceInHand(ICard card, Player owner)
+    private void PlaceInHand(ICard card, Player owner)
     {
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(owner, card, ZoneType.Hand);
     }
 
     private static void AssertHasLeylineMarker(ICard card)

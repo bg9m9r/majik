@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -34,8 +35,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "WB")]
 public class AmaliaBenavidesAguirreFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public void Dispose()
     {
@@ -53,7 +55,7 @@ public class AmaliaBenavidesAguirreFactoryTests : IDisposable
             activePlayer: controller,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(new EventBus()));
+            stack: _game.Services.Stack);
         var ctx = Majik.Core.Abilities.ResolutionContext.For(
             controller, agent, game, chosenTargets: null);
         foreach (var effect in trigger.Effects)
@@ -65,7 +67,7 @@ public class AmaliaBenavidesAguirreFactoryTests : IDisposable
     [Fact]
     public void Identity_Wb_LegendaryVampireScout_Ward()
     {
-        var c = AmaliaBenavidesAguirreFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Amalia Benavides Aguirre");
         c.Name.Should().Be("Amalia Benavides Aguirre");
         c.BasePower.Should().Be(2);
         c.BaseToughness.Should().Be(2);
@@ -83,14 +85,13 @@ public class AmaliaBenavidesAguirreFactoryTests : IDisposable
     public void Lifegain_Explores_NonLandTop_CounterOnSelf()
     {
         var nonLand = new Creature("Big", "{G}", 3, 3);
-        _alice.Zones.Library.AddCard(nonLand);
+        _game.Place(_alice, nonLand, ZoneType.Library);
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
-        var amalia = AmaliaBenavidesAguirreFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(amalia);
-        amalia.SetZone(ZoneType.Battlefield);
+        var amalia = (Creature)_game.Game.CreateCard(_alice, "Amalia Benavides Aguirre");
+        _game.Place(_alice, amalia);
 
         ExecuteTrigger(amalia, agent);
 
@@ -102,15 +103,13 @@ public class AmaliaBenavidesAguirreFactoryTests : IDisposable
     public void Lifegain_PowerNotTwenty_NoBoardWipe()
     {
         var land = new Land("Plains");
-        _alice.Zones.Library.AddCard(land); // land top → no counter, power stays 2
+        _game.Place(_alice, land, ZoneType.Library); // land top → no counter, power stays 2
 
-        var amalia = AmaliaBenavidesAguirreFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(amalia);
-        amalia.SetZone(ZoneType.Battlefield);
+        var amalia = (Creature)_game.Game.CreateCard(_alice, "Amalia Benavides Aguirre");
+        _game.Place(_alice, amalia);
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
         ExecuteTrigger(amalia);
 
@@ -122,24 +121,20 @@ public class AmaliaBenavidesAguirreFactoryTests : IDisposable
     public void Lifegain_PowerExactlyTwenty_DestroysAllOtherCreatures_SparesAmalia()
     {
         var land = new Land("Plains");
-        _alice.Zones.Library.AddCard(land); // land top → explore leaves power unchanged
+        _game.Place(_alice, land, ZoneType.Library); // land top → explore leaves power unchanged
 
-        var amalia = AmaliaBenavidesAguirreFactory.Create(_alice);
+        var amalia = (Creature)_game.Game.CreateCard(_alice, "Amalia Benavides Aguirre");
         // Wire the layer system so +1/+1 counters feed Amalia's effective power
         // (CR 711 reads power through the continuous-effects service).
-        amalia.ActiveEffects = new Majik.Core.Effects.ContinuousEffectsService();
-        _alice.Zones.Battlefield.AddCard(amalia);
-        amalia.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, amalia);
         // Pump Amalia to exactly 20 power via 18 +1/+1 counters (base 2).
         amalia.Counters.Add(CounterType.PlusOnePlusOne, 18);
         amalia.Power.Should().Be(20, "base 2 + 18 counters = 20");
 
         var ally = new Creature("Ally", "{G}", 1, 1) { Owner = _alice };
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ally);
         var enemy = new Creature("Enemy", "{1}{R}", 3, 3) { Owner = _bob };
-        _bob.Zones.Battlefield.AddCard(enemy);
-        enemy.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, enemy);
 
         ExecuteTrigger(amalia);
 

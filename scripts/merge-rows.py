@@ -47,6 +47,7 @@ TABLES = [
     ("Majik.Core.Api.Tests/DeckValidation/*-validation.tsv", 2, False),
     ("Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv", 1, False),
     ("Majik.TestSupport/ratchet-growth.tsv", 2, False),
+    ("Majik.Core/CardData/Records/*.tsv", 2, False),
 ]
 
 

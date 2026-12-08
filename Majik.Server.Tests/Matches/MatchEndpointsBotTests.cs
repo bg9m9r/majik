@@ -85,7 +85,7 @@ public class MatchEndpointsBotTests : IClassFixture<TestMongoFixture>
         repo.Add("Mountain", "Basic Land — Mountain");
         repo.Add("Grizzly Bears", "Creature — Bear");
         repo.Add("Hill Giant", "Creature — Giant");
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             // Mainboard AND sideboard (deferral #8 — the bot's 15-card
             // sideboard is now materialized at match start, so the fake repo

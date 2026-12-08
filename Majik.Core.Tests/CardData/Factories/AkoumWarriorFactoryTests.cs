@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,9 +31,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="Majik.Core.CardData.MDFCs.MdfcFace.Land"/> back-face descriptor).
 /// </summary>
 [Trait("Color", "R")]
+// Factory calls for Akoum Teeth: the back face is not in the card data, so it is
+// built by its factory (a game builds it through the front face's MdfcFace).
 public class AkoumWarriorFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Front face — Akoum Warrior identity + dispatch
@@ -41,7 +45,7 @@ public class AkoumWarriorFactoryTests
     [Fact]
     public void AkoumWarrior_Identity_CreatureMinotaurWarrior_4_5_Red5R()
     {
-        var warrior = AkoumWarriorFactory.Create(_alice);
+        var warrior = (Creature)_game.Game.CreateCard(_alice, "Akoum Warrior");
 
         warrior.Name.Should().Be("Akoum Warrior");
         warrior.HasType(CardType.Creature).Should().BeTrue();
@@ -68,7 +72,7 @@ public class AkoumWarriorFactoryTests
     [Fact]
     public void AkoumWarrior_HasTrample_KeywordMarker()
     {
-        var warrior = AkoumWarriorFactory.Create(_alice);
+        var warrior = (Creature)_game.Game.CreateCard(_alice, "Akoum Warrior");
 
         // CR 702.19 — Trample is present as a KeywordAbility marker and read
         // by the combat-keyword lookup.
@@ -80,7 +84,7 @@ public class AkoumWarriorFactoryTests
     [Fact]
     public void AkoumWarrior_HasMdfcState_WithCastableLandBackFace()
     {
-        var warrior = AkoumWarriorFactory.Create(_alice);
+        var warrior = (Creature)_game.Game.CreateCard(_alice, "Akoum Warrior");
 
         // CR 712.3 — front-face card carries the castable back-face descriptor.
         warrior.MdfcState.Should().NotBeNull();
@@ -127,7 +131,7 @@ public class AkoumWarriorFactoryTests
     [Fact]
     public void AkoumTeeth_EntersTapped_ViaReplacementBus()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var teeth = AkoumTeethFactory.Create(_alice, bus);
 
         // CR 614.1c — unconditional "this land enters tapped" replacement is

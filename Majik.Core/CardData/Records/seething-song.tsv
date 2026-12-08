@@ -1,0 +1,4 @@
+card	line	proved by	text
+Seething Song	hash	51142cfc064c1e63	
+Seething Song	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Instant
+Seething Song	1	PoolWideningCardsInAGameTests.Rituals_AddTheirMana	Add {R}{R}{R}{R}{R}.

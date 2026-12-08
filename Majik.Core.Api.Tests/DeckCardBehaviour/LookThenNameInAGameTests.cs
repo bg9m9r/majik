@@ -103,7 +103,10 @@ public sealed class LookThenNameInAGameTests
         var others = cards.Except(["Sorcerous Spyglass", "Anointed Peacekeeper"]).ToList();
         CardPlayability.NotPlayableIn(others, repo).Select(r => r.Name).Should().BeEquivalentTo(others,
             "a card added to the class takes CardNameChoice's look, or a test of its own here");
-        CardPlayability.NotPlayableIn(["Sorcerous Spyglass", "Anointed Peacekeeper"], repo).Should().BeEmpty();
+        // No other rule refuses the two proven here; whether every printed line
+        // of each is proved is their done record's (#4886).
+        CardPlayability.NotPlayableIn(["Sorcerous Spyglass", "Anointed Peacekeeper"], repo)
+            .Where(r => r.Reason != CardImplementation.NotProved(r.Name)?.Reason).Should().BeEmpty();
     }
 
     [Fact]

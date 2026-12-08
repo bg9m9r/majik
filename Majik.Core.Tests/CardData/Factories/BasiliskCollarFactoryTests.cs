@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -27,12 +28,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BasiliskCollarFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void BasiliskCollar_Identity()
     {
-        var c = BasiliskCollarFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Basilisk Collar");
 
         c.Name.Should().Be("Basilisk Collar");
         c.ManaCost.Should().Be("{1}");
@@ -48,7 +50,7 @@ public class BasiliskCollarFactoryTests
     [Fact]
     public void BasiliskCollar_EquipAbility_HasGenericTwoCost()
     {
-        var c = BasiliskCollarFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Basilisk Collar");
 
         var equip = c.Abilities.OfType<EquipActivatedAbility>().Single();
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
@@ -59,16 +61,11 @@ public class BasiliskCollarFactoryTests
     [Fact]
     public void BasiliskCollar_Equipped_Bear_GetsDeathtouchAndLifelink_NoBoost()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var collar = BasiliskCollarFactory.Create(_alice, svc);
-        collar.Zone = ZoneType.Battlefield;
+        var svc = _game.Services.Effects;
+        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
+        var collar = (Artifact)_game.Game.CreateCard(_alice, "Basilisk Collar");
+        _game.Place(_alice, collar);
 
         collar.AttachTo(bear);
 
@@ -83,16 +80,11 @@ public class BasiliskCollarFactoryTests
     [Fact]
     public void BasiliskCollar_Detach_RevokesKeywords()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var collar = BasiliskCollarFactory.Create(_alice, svc);
-        collar.Zone = ZoneType.Battlefield;
+        var svc = _game.Services.Effects;
+        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
+        var collar = (Artifact)_game.Game.CreateCard(_alice, "Basilisk Collar");
+        _game.Place(_alice, collar);
         collar.AttachTo(bear);
 
         collar.Unattach();
@@ -106,16 +98,11 @@ public class BasiliskCollarFactoryTests
     [Fact]
     public void BasiliskCollar_Unattached_DoesNothing()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var collar = BasiliskCollarFactory.Create(_alice, svc);
-        collar.Zone = ZoneType.Battlefield;
+        var svc = _game.Services.Effects;
+        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
+        var collar = (Artifact)_game.Game.CreateCard(_alice, "Basilisk Collar");
+        _game.Place(_alice, collar);
         // intentionally not equipped
 
         CombatAbilities.HasDeathtouch(bear).Should().BeFalse(

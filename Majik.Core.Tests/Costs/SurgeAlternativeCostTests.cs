@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -17,8 +18,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SurgeAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CanCastFor_CardInHand_OwnedBySelf_True()
@@ -37,7 +39,7 @@ public class SurgeAlternativeCostTests
     {
         var ts = new TurnState();
         var bushwhacker = new Creature("Reckless Bushwhacker", "{2}{R}", 2, 1) { Owner = _alice };
-        bushwhacker.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bushwhacker);
 
         var cost = new SurgeAlternativeCost(ManaCost.Parse("R"), ts);
 
@@ -142,11 +144,10 @@ public class SurgeAlternativeCostTests
         act.Should().Throw<ArgumentNullException>();
     }
 
-    private static Creature MakeCreatureInHand(Player owner, string name, string cost, int power, int toughness)
+    private Creature MakeCreatureInHand(Player owner, string name, string cost, int power, int toughness)
     {
         var c = new Creature(name, cost, power, toughness) { Owner = owner };
-        c.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(c);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 }

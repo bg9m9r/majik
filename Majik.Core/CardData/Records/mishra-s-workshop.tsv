@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mishra's Workshop	hash	9e8f942277030292	
+Mishra's Workshop	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Mishra's Workshop	1	PoolWideningCardsInAGameTests.MishrasWorkshop_ManaCastsArtifactSpellsOnly	{T}: Add {C}{C}{C}. Spend this mana only to cast artifact spells.

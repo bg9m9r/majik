@@ -17,6 +17,18 @@ updates:
       dotnet:
         patterns:
           - "*"
+    ignore:
+      # The analyzers and source generator are loaded by the compiler in the
+      # SDK that global.json pins, so they cannot reference a newer Roslyn
+      # than that compiler (CS9057). Raise these by hand with the SDK.
+      - dependency-name: "Microsoft.CodeAnalysis.CSharp"
+      - dependency-name: "Microsoft.CodeAnalysis.Analyzers"
+      # These packages ship with each .NET release; their major version
+      # follows the target framework (net10.0) and moves with it.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions used by the workflows under .github/workflows/.
   - package-ecosystem: "github-actions"

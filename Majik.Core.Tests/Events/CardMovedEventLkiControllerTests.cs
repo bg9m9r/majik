@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -31,8 +32,9 @@ namespace Majik.Core.Tests.Events;
 /// </summary>
 public class CardMovedEventLkiControllerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Snapshot capture through the production ZoneService path
@@ -44,15 +46,13 @@ public class CardMovedEventLkiControllerTests
         // Bob OWNS the creature but Alice CONTROLS it (Act of Treason posture).
         var stolen = new Creature("Goblin", "{R}", 2, 2);
         stolen.SetOwner(_bob);
-        stolen.SetController(_alice);
-        _bob.Zones.Battlefield.AddCard(stolen);
-        stolen.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, stolen);
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         CardMovedEvent? captured = null;
         bus.Subscribe<CardMovedEvent>(e => captured = e);
 
-        var zoneService = new ZoneService(bus);
+        var zoneService = _game.Services.Zones;
 
         // The creature dies — Battlefield → Graveyard. ZoneService resets the
         // live Controller back to the owner (Bob) BEFORE publishing the event.
@@ -95,8 +95,7 @@ public class CardMovedEventLkiControllerTests
         // ALICE because she controlled it at the instant of death (CR 603.10),
         // even though its live controller has reset to Bob.
         var celebrant = CruelCelebrantFactory.Create(_alice, eventBus: null, triggers: null);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         var stolen = new Creature("Goblin", "{R}", 2, 2);
         stolen.SetOwner(_bob);
@@ -123,8 +122,7 @@ public class CardMovedEventLkiControllerTests
         // it at the instant of death, even though its live controller resets
         // back to Alice (the owner).
         var celebrant = CruelCelebrantFactory.Create(_alice, eventBus: null, triggers: null);
-        _alice.Zones.Battlefield.AddCard(celebrant);
-        celebrant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, celebrant);
 
         var aliceOwned = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         aliceOwned.SetOwner(_alice);
@@ -149,8 +147,7 @@ public class CardMovedEventLkiControllerTests
         // loses 1 life" must fire (Alice controlled it at death) — the
         // opponent-creature branch ("an opponent controls") must NOT.
         var massacre = TheMeathookMassacreFactory.Create(_alice, eventBus: null, triggers: null);
-        _alice.Zones.Battlefield.AddCard(massacre);
-        massacre.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, massacre);
 
         var stolen = new Creature("Goblin", "{R}", 2, 2);
         stolen.SetOwner(_bob);
@@ -179,8 +176,7 @@ public class CardMovedEventLkiControllerTests
         // perspective this is "a creature an opponent controls" → Alice gains 1
         // life. The own-creature branch must NOT fire.
         var massacre = TheMeathookMassacreFactory.Create(_alice, eventBus: null, triggers: null);
-        _alice.Zones.Battlefield.AddCard(massacre);
-        massacre.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, massacre);
 
         var aliceOwned = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         aliceOwned.SetOwner(_alice);

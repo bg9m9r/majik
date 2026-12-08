@@ -5,6 +5,7 @@ using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Mana;
 
@@ -18,6 +19,8 @@ namespace Majik.Core.Tests.Mana;
 /// </summary>
 public class ManaProvenanceLedgerTests
 {
+    private readonly TestGame _game = new();
+
     private static ManaAbility RedSource(Player owner)
     {
         var land = new Land("Source");
@@ -29,7 +32,7 @@ public class ManaProvenanceLedgerTests
     [Fact]
     public void AddManaToPool_WithProvenance_RecordsOneSlotPerColoredUnit()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var src = RedSource(alice);
 
         alice.AddManaToPool(ManaCost.Parse("RR"), src);
@@ -42,7 +45,7 @@ public class ManaProvenanceLedgerTests
     [Fact]
     public void AddManaToPool_WithoutProvenance_RecordsNoSlots()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         alice.AddManaToPool(ManaCost.Parse("RR"));
 
@@ -54,7 +57,7 @@ public class ManaProvenanceLedgerTests
     {
         // Provenance only meaningful for colored mana — generic pips aren't
         // tagged (no color to match at spend time).
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var land = new Land("Sol Ring-ish");
         land.SetOwner(alice);
         land.SetController(alice);
@@ -68,7 +71,7 @@ public class ManaProvenanceLedgerTests
     [Fact]
     public void EmptyManaPool_ClearsProvenance()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"), RedSource(alice));
         alice.ManaProvenance.Should().HaveCount(1);
 
@@ -80,7 +83,7 @@ public class ManaProvenanceLedgerTests
     [Fact]
     public void RemoveProvenanceSlots_RemovesUpToCount_ByColorAndSource()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var src = RedSource(alice);
         alice.AddManaToPool(ManaCost.Parse("RRR"), src);
 
@@ -93,7 +96,7 @@ public class ManaProvenanceLedgerTests
     [Fact]
     public void RemoveProvenanceSlots_ClampsToAvailable()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var src = RedSource(alice);
         alice.AddManaToPool(ManaCost.Parse("R"), src);
 

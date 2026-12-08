@@ -29,12 +29,10 @@ public class AuraEnchantGuardTests
         "player", "opponent",
         // A card in a graveyard (Animate Dead's kind).
         "creature card in a graveyard", "instant card in a graveyard",
-        // A subtype named as an alternative, or a restriction with unread words.
-        "creature or Vehicle", "creature, planeswalker, or Clue", "creature or Food", "creature or Spacecraft",
+        // A restriction with unread words. (#4908: a subtype named as an
+        // alternative and two card types side by side are read.)
         "creature with another Aura attached to it", "noncommander creature", "modified creature",
-        "Forest or Plains", "snow land you control",
-        // Two card types side by side: both are required, the reader takes one (Domineer).
-        "artifact creature",
+        "snow land you control",
     };
 
     [Fact]
@@ -104,8 +102,6 @@ public class AuraEnchantGuardTests
     /// <summary>A wording is read whole or not at all: what the reader takes
     /// only part of gives no spec, so the Aura has no cast definition.</summary>
     [Theory]
-    [InlineData("Enchant artifact creature")]
-    [InlineData("Enchant creature or Vehicle")]
     [InlineData("Enchant creature with another Aura attached to it")]
     [InlineData("Enchant snow land you control")]
     [InlineData("Enchant player")]

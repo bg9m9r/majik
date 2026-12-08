@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combo;
 
@@ -29,6 +30,7 @@ namespace Majik.Core.Tests.Combo;
 /// </summary>
 public sealed class MdfcLibraryProbeTests
 {
+    private readonly TestGame _game = new();
     private static readonly EmbeddedCardRepository Repo = new();
 
     // The six MDFC fronts the Belcher manabase is built from — each is a
@@ -64,8 +66,10 @@ public sealed class MdfcLibraryProbeTests
         // damage = number of NONLAND cards revealed = the whole library. THIS
         // is the Belcher combo: an all-MDFC manabase is all-nonland in the
         // library, so the reveal burns the entire deck into the opponent.
-        var alice = new Player("Alice", 60);
-        var bob = new Player("Bob", 60);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        alice.SetLifeTotal(60);
+        bob.SetLifeTotal(60);
         SeedLibraryWithLiveCards(alice, MdfcFronts);
         GameRandomRegistry.Set(alice, new GameRandom(seed: 99));
 
@@ -85,8 +89,8 @@ public sealed class MdfcLibraryProbeTests
         // THE combo floor: a landless library (all MDFC fronts) → the reveal
         // walks to the end, damage = nonland count = whole library size. With a
         // 30-card library that is 30 damage — lethal to a 20-life opponent.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var names = Enumerable.Range(0, 5)
             .SelectMany(_ => MdfcFronts)
@@ -118,7 +122,7 @@ public sealed class MdfcLibraryProbeTests
         return facade.Alice.Zones.GetZone(ZoneType.Library).GetCards().Single();
     }
 
-    private static void SeedLibraryWithLiveCards(Player target, string[] names)
+    private void SeedLibraryWithLiveCards(Player target, string[] names)
     {
         var shells = names.Select(n => DeckCardShellBuilder.Build(
             Repo.GetByName(n)
@@ -134,7 +138,7 @@ public sealed class MdfcLibraryProbeTests
         {
             c.SetOwner(target);
             c.SetController(target);
-            target.Zones.Library.AddCard(c);
+            _game.Place(target, c, ZoneType.Library);
         }
     }
 }

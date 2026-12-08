@@ -30,11 +30,9 @@ public static class TargetFilters
     /// <summary>
     /// Build the <see cref="TargetRequest"/> for the given filter string.
     /// <paramref name="verb"/> is woven into the request description only
-    /// (e.g. "destroy", "untap", "deal 1 damage"). Unknown filters fall back
-    /// to the broadest legal pool (any target) rather than throwing, so a new
-    /// JSON card never hard-fails on an unrecognised filter — it simply
-    /// targets widely (the resolution-time guard still enforces the printed
-    /// rule for the verbs that gate on type).
+    /// (e.g. "destroy", "untap", "deal 1 damage"). An unknown filter has no
+    /// legal target (#4908, CR 115.1): a card is never offered a wider target
+    /// than its text prints, so a filter the engine cannot read offers none.
     /// </summary>
     /// <param name="optional">When <c>true</c>, declares the request with
     /// <c>MinTargets: 0</c> — the "you MAY [verb] target …" shape (CR 603.3d /
@@ -317,8 +315,8 @@ public static class TargetFilters
             "creature_card_in_graveyard" =>
                 ($"target creature card in a graveyard to {verb}",
                     o => o is ICard c && InGraveyard(c) && CurrentTypes.HasType(c, CardType.Creature)),
-            // Unknown filter — fall back to any target (broadest legal pool).
-            _ => ($"{verb} target ({filter})", IsAnyTarget),
+            // #4908 — an unknown filter is never read as a wider one: no target.
+            _ => ($"{verb} target ({filter})", static _ => false),
         };
 
     /// <summary>

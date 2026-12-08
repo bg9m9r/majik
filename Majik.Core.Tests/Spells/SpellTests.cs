@@ -9,6 +9,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Spells;
 
@@ -18,11 +19,13 @@ namespace Majik.Core.Tests.Spells;
 /// </summary>
 public class SpellTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Constructor_ValidInput_CreatesSpell()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
 
         // Act
@@ -41,7 +44,7 @@ public class SpellTests
     public void Constructor_NullCard_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act & Assert
         new Action(() => new Spell(null!, player))
@@ -63,8 +66,8 @@ public class SpellTests
     public void Constructor_WithTargets_StoresTargets()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var player = _game.Alice;
+        var targetPlayer = _game.Bob;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var targets = new List<ITarget> { Target.Player(targetPlayer) };
 
@@ -80,7 +83,7 @@ public class SpellTests
     public void Constructor_WithCosts_StoresCosts()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var costs = new List<ICost> { new ManaCostCost("R") };
 
@@ -95,7 +98,7 @@ public class SpellTests
     public void Constructor_WithEffects_StoresEffects()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var effects = new List<IEffect> { new Effect("Deal 3 damage", () => { }) };
 

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Talisman of Resilience	hash	1c0efd5ecf41d553	
+Talisman of Resilience	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Resilience	1	EldraziTronArtifactsInAGameTests.Talisman_TapsForColorless_WithNoDamage	{T}: Add {C}.
+Talisman of Resilience	2	EldraziTronArtifactsInAGameTests.Talisman_TapsForBlackOrGreen_AndDealsOneDamageToItsController	{T}: Add {B} or {G}. This artifact deals 1 damage to you.

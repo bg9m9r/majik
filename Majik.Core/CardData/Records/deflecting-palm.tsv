@@ -1,0 +1,4 @@
+card	line	proved by	text
+Deflecting Palm	hash	2f61e3301e660274	
+Deflecting Palm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Instant
+Deflecting Palm	1	BurnRemainingLinesInAGameTests.DeflectingPalm_PreventsTheSourcesDamage_AndReflectsExactlyThatMuch_OnlyTheNextTime	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.

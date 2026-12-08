@@ -196,14 +196,18 @@ public class UnimplementedCardsTests
     [Fact]
     public void EveryRefusedBuiltInDeckCard_HasASummaryInPlainWords()
     {
-        var names = BotDeckCatalog.Archetypes
+        var names = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .Distinct(StringComparer.Ordinal).ToList();
 
         var refused = CardPlayability.RefusedIn(names.Append("No Such Card"), Repo);
 
         refused.Should().NotBeEmpty();
-        refused.Select(r => (r.Name, r.Reason)).Should().Equal(CardPlayability.NotPlayableIn(names.Append("No Such Card"), Repo),
+        // RefusedIn answers once for each name asked for, NotPlayableIn once for
+        // each card: a card two lists name differently (#4886 refuses many more
+        // cards, one of them under two names) is one reason in both.
+        refused.Select(r => r.Reason).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Should().Equal(
+            CardPlayability.NotPlayableIn(names.Append("No Such Card"), Repo).Select(r => r.Reason).Order(StringComparer.Ordinal),
             "both lists come from the one check");
         foreach (var r in refused)
         {
@@ -338,6 +342,8 @@ public class UnimplementedCardsTests
         ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
         ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
+        // Built with an ability the card does not print (#4908's pool guard); owner decisions #4884, #4885.
+        ["Shadowspear"] = 4913, ["Subtlety"] = 4913, ["Umezawa's Jitte"] = 4913,
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 4895,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
@@ -349,11 +355,15 @@ public class UnimplementedCardsTests
     [Fact]
     public void EveryBuiltInDeckCard_IsPlayable_OrListedWithItsItem()
     {
-        var names = BotDeckCatalog.Archetypes
+        var names = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .Distinct(StringComparer.Ordinal).ToList();
         var notPlayable = CardPlayability.NotPlayableIn(names, Repo);
-        var all = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+        // #4886 — a card refused only because a printed line is not proved in a
+        // real game is listed by its done record, with the open lines as data:
+        // it needs no entry here.
+        var all = notPlayable.Where(r => r.Reason != CardImplementation.NotProved(r.Name)?.Reason)
+            .ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
         // A card an earlier rule refuses (Desperate Ritual: no rules for the
         // spell, and it prints splice) keeps that rule's reason and its entry
         // above; the others are refused for the way to cast, with its item.
