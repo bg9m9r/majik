@@ -48,7 +48,7 @@ public class UntilControllersNextTurnExpiryTests
         // that already elapsed). Stamp the turn number so the gate matches the
         // live run's TurnStartedEvent.
         continuous.CurrentTurnNumber = 2;
-        continuous.Register(new PumpUntilControllersNextTurnEffect(bear, -2, -1, alice));
+        continuous.Register(PtEffects.PumpUntilNextTurnOf(bear, -2, -1, alice));
         bear.Power.Should().Be(0, "the -2/-1 is live during Alice's turn");
         bear.Toughness.Should().Be(1);
 
@@ -80,7 +80,7 @@ public class UntilControllersNextTurnExpiryTests
         var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
         continuous.CurrentTurnNumber = 2;
-        continuous.Register(new PumpUntilControllersNextTurnEffect(bear, -2, -1, alice));
+        continuous.Register(PtEffects.PumpUntilNextTurnOf(bear, -2, -1, alice));
         bear.Power.Should().Be(0);
 
         continuous.ExpireEndOfTurn();
@@ -97,7 +97,7 @@ public class UntilControllersNextTurnExpiryTests
         var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
         continuous.CurrentTurnNumber = 5;
-        continuous.Register(new PumpUntilControllersNextTurnEffect(bear, -2, -1, alice));
+        continuous.Register(PtEffects.PumpUntilNextTurnOf(bear, -2, -1, alice));
 
         // Same turn number → skip.
         continuous.ExpireAtControllersNextUntap(alice, turnNumber: 5);
@@ -116,7 +116,7 @@ public class UntilControllersNextTurnExpiryTests
         var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
         continuous.CurrentTurnNumber = 2;
-        continuous.Register(new PumpUntilControllersNextTurnEffect(bear, -2, -1, alice));
+        continuous.Register(PtEffects.PumpUntilNextTurnOf(bear, -2, -1, alice));
 
         // Bob's untap (different controller) must not end an Alice-keyed effect.
         continuous.ExpireAtControllersNextUntap(bob, turnNumber: 3);

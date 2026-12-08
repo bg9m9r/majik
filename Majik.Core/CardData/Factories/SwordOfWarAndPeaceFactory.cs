@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c).
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c).
 /// - <b>"Protection from white and from red"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
 ///   <see cref="GrantAbilityEffect"/> instances re-project
@@ -102,7 +102,7 @@ public static class SwordOfWarAndPeaceFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------

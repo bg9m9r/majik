@@ -127,11 +127,19 @@ public abstract record Selector
 
     /// <summary>The object the effect comes from ("this creature"); nothing once
     /// that object is gone.</summary>
-    public static Selector Source { get; } = new SourceSelector();
+    public static Selector Source { get; } = new SourceSelector(ObjectFilter.Any);
+
+    /// <summary><see cref="Source"/> while it matches <paramref name="filter"/>
+    /// ("gets +2/+0 as long as it is attacking").</summary>
+    public static Selector SourceMatching(ObjectFilter filter) => new SourceSelector(filter);
 
     /// <summary>The object the source is attached to ("enchanted creature",
     /// "equipped creature"); nothing while it is attached to none.</summary>
-    public static Selector AttachedTo { get; } = new AttachedToSelector();
+    public static Selector AttachedTo { get; } = new AttachedToSelector(ObjectFilter.Any);
+
+    /// <summary><see cref="AttachedTo"/> while it matches <paramref name="filter"/>
+    /// ("as long as enchanted creature is red").</summary>
+    public static Selector AttachedToMatching(ObjectFilter filter) => new AttachedToSelector(filter);
 
     /// <summary>The permanents (objects on the battlefield, CR 109.2) that
     /// match <paramref name="filter"/>; all of them without one.</summary>
@@ -168,21 +176,29 @@ internal abstract record ViewSelector : Selector
             $"{GetType().Name} reads a characteristics view, and the game has none of its own before its reads switch to the layer engine (structural step 6.10, #4592).");
 }
 
-internal sealed record SourceSelector : ViewSelector
+internal sealed record SourceSelector(ObjectFilter Filter) : ViewSelector
 {
-    internal override CharacteristicSet Reads => CharacteristicSet.None;
+    /// <summary>Whether <paramref name="obj"/> passes the filter; without one no row is read,
+    /// so an effect of another object cannot depend on it (CR 613.8a).</summary>
+    internal static bool Admits(ObjectFilter filter, EffectScope scope, BoardObject obj) =>
+        ReferenceEquals(filter, ObjectFilter.Any) || filter.Matches(scope, obj, scope.View[obj.Ref]);
+
+    internal override CharacteristicSet Reads => Filter.Reads;
 
     public override IReadOnlyList<ObjectRef> Select(EffectScope scope) =>
-        scope.View.Board.Find(scope.Source) is null ? Array.Empty<ObjectRef>() : [scope.Source];
+        scope.View.Board.Find(scope.Source) is { } obj && Admits(Filter, scope, obj)
+            ? [scope.Source]
+            : Array.Empty<ObjectRef>();
 }
 
-internal sealed record AttachedToSelector : ViewSelector
+internal sealed record AttachedToSelector(ObjectFilter Filter) : ViewSelector
 {
     /// <summary>What is attached to what is the board's, which no layer changes.</summary>
-    internal override CharacteristicSet Reads => CharacteristicSet.None;
+    internal override CharacteristicSet Reads => Filter.Reads;
 
     public override IReadOnlyList<ObjectRef> Select(EffectScope scope) =>
-        scope.View.Board.Find(scope.Source)?.AttachedTo is { } host && scope.View.Board.Find(host) is not null
+        scope.View.Board.Find(scope.Source)?.AttachedTo is { } host && scope.View.Board.Find(host) is { } obj
+        && SourceSelector.Admits(Filter, scope, obj)
             ? [host]
             : Array.Empty<ObjectRef>();
 }

@@ -3,9 +3,11 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -51,12 +53,12 @@ namespace Majik.Core.CardData.Factories;
 ///   once attached, the Layer-7c boost below brings it to at least +1/+1
 ///   (Nettlecyst itself is an artifact you control), keeping it alive.
 /// - <b>Static "+1/+1 for each artifact and/or enchantment you control"</b>
-///   — the dynamic-N <see cref="AttachedBoostEffect"/> overload (Layer 7c,
+///   — the dynamic-N <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> overload (Layer 7c,
 ///   CR 613 Layer 7c). Both the power and toughness closures sample the
 ///   SAME count (artifacts + enchantments under the controller), so the
 ///   bonus is symmetric +N/+N, unlike Cranial Plating's +N/+0. The boost
 ///   reads <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
-///   transfers it without re-registration; <see cref="AttachedBoostEffect.IsActive"/>
+///   transfers it without re-registration; <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///   gates on being on the battlefield AND attached.
 /// - <b>Equip {2}</b> — activated ability (CR 702.6) via the shared
 ///   <see cref="EquipActivatedAbility"/> primitive, threading the
@@ -140,10 +142,10 @@ public static class NettlecystFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
-                powerFn: () => CountArtifactsAndEnchantments(card),
-                toughnessFn: () => CountArtifactsAndEnchantments(card)));
+                power: ArtifactsAndEnchantmentsYouControl,
+                toughness: ArtifactsAndEnchantmentsYouControl));
         }
 
         // --------------------------------------------------------------
@@ -202,22 +204,10 @@ public static class NettlecystFactory
         return card;
     }
 
-    /// <summary>
-    /// Live count of artifact + enchantment permanents on Nettlecyst's
-    /// CURRENT controller's battlefield (CR 613 Layer 7c source-of-truth).
-    /// "Artifact and/or enchantment" is a union — a single permanent that
-    /// is both an Artifact AND an Enchantment (e.g. an artifact enchantment)
-    /// is counted ONCE, not twice (CR 109.2 / the "and/or" phrasing means
-    /// "qualifies if either"). Reads the controller dynamically so a
-    /// controller-change effect re-targets the count. Defaults to 0 when
-    /// Nettlecyst has no live controller so the boost gates cleanly via
-    /// <see cref="AttachedBoostEffect.IsActive"/>.
-    /// </summary>
-    public static int CountArtifactsAndEnchantments(Permanent equipment)
-    {
-        var ctrl = equipment.Controller ?? equipment.Owner;
-        if (ctrl == null) return 0;
-        return ctrl.Zones.Battlefield.GetCards()
-            .Count(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Enchantment));
-    }
+    /// <summary>The count the effect applies, as it stands for <paramref name="equipment"/>.</summary>
+    public static int CountArtifactsAndEnchantments(Permanent equipment) => ArtifactsAndEnchantmentsYouControl.In(equipment);
+
+    /// <summary>"For each artifact and/or enchantment you control".</summary>
+    private static Quantity ArtifactsAndEnchantmentsYouControl =>
+        Quantity.Count(Selector.Permanents((ObjectFilter.Is(CardType.Artifact) | ObjectFilter.Is(CardType.Enchantment)) & ObjectFilter.YouControl));
 }

@@ -64,11 +64,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ClassState.OnLevelUp"/> hook's published event.
 ///
 /// - <b>Level 3 — creature-token anthem</b> (CR 613.7c): "Creature tokens you
-///   control get +2/+2." A <see cref="LordStaticEffect"/> with
+///   control get +2/+2." A <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: null</c> + <c>tokensOnly: true</c> (CR 111 — only
 ///   token creatures), scoped to the source's controller — the same shape as
 ///   <see cref="IntangibleVirtueFactory"/>, only +2/+2 instead of +1/+1 and
-///   no granted keyword. Because <see cref="LordStaticEffect"/> is sealed and
+///   no granted keyword. Because <see cref="Majik.Core.Effects.PtEffects.Lord"/> is sealed and
 ///   exposes no level predicate, the anthem is REGISTERED on the
 ///   <see cref="ContinuousEffectsService"/> the moment the Class reaches level
 ///   3 (via the level-up hook), not gated up-front — keeping the well-tested,
@@ -258,7 +258,7 @@ public static class CaretakersTalentFactory
         ArgumentNullException.ThrowIfNull(continuousEffects);
 
         card.ActiveEffects = continuousEffects;
-        continuousEffects.Register(new LordStaticEffect(
+        continuousEffects.Register(PtEffects.Lord(
             source: card,
             matchingSubtype: null,
             power: AnthemBonus,

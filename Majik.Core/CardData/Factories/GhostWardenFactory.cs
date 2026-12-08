@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="EffectDefinition.ToTargetRequest"/> supplies the 1..1
 /// target-creature slot. Because the pump effect reads
 /// <c>ResolutionContext.Source</c> (RebindSafe) and registers the Layer-7c
-/// <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/> against the CHOSEN
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> against the CHOSEN
 /// target creature, this is also the canonical real card that
 /// <see cref="OracleActivatedAbilityBinder"/>'s targeted-pump rebuild shape
 /// re-homes for Agatha's Soul Cauldron (CR 613.1f / 702.49) — both the PRIMARY

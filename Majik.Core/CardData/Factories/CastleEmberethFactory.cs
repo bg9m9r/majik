@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>[ManaCostCost("{1}{R}{R}"), AdditionalCost.Tap(self)]</c>.
 ///   Resolution snapshots the controller's battlefield creatures at
 ///   resolution time (CR 608.2) and registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) on each — CR 613.1c
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) on each — CR 613.1c
 ///   Layer 7c, end-of-turn cleanup per CR 514.2. This is the same
 ///   primitive Reckless Bushwhacker / Violent Outburst use for their team
 ///   +1/+0 rider (minus the Haste keyword grant, which Castle Embereth does
@@ -157,7 +157,7 @@ public static class CastleEmberethFactory
 
                     // CR 613.1c Layer 7c — +1/+0 until end of turn.
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
                 }
             });
 

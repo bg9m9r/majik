@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// during your main phase … instead" clause is a cast-time check (CR 608.2 —
 /// the condition is locked in when the spell is cast, not re-checked at
 /// resolution), so the magnitude is decided when the <see cref="SpellDefinition"/>
-/// is built and the resulting <see cref="PumpUntilEndOfTurnEffect"/> registered
+/// is built and the resulting <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> registered
 /// on resolve carries the chosen +P/+P (CR 514.2 — expires in cleanup).
 ///
 /// "Your main phase" is the caster's own main phase. Only the active player has
@@ -92,7 +92,7 @@ public static class MightOfOldKrosaFactory
     ///
     /// On resolve: validates the target is still a <see cref="Creature"/> on the
     /// Battlefield (CR 608.2b — illegal target → no-op). When valid, registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/> with the cast-time magnitude on the
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> with the cast-time magnitude on the
     /// target's <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires in
     /// cleanup). When ActiveEffects is null (shape-only tests without a live
     /// <see cref="ContinuousEffectsService"/>), the registration is a no-op.
@@ -130,6 +130,6 @@ public static class MightOfOldKrosaFactory
         if (target.ActiveEffects == null) return;
 
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, amount, amount));
+            PtEffects.PumpUntilEndOfTurn(target, amount, amount));
     }
 }

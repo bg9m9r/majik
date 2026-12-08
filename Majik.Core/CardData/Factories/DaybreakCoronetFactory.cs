@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Aura subtype + {W}{W} cost; ETB-attach plumbing via the standard
 ///   <see cref="AuraSpellDefinitionBuilder"/> path.
 /// - Static "enchanted creature gets +3/+3 and has first strike,
-///   vigilance, lifelink" via a single <see cref="AttachedBoostEffect"/>
+///   vigilance, lifelink" via a single <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///   carrying both the P/T modification (+3/+3) and the granted keyword
 ///   list (CR 613 Layer 7c for P/T + Layer 6 for keyword grants — the
 ///   AttachedBoostEffect implementation reads
@@ -110,7 +110,7 @@ public static class DaybreakCoronetFactory
         {
             // CR 613 — single AttachedBoostEffect carries both the
             // Layer 7c P/T bump and the Layer 6 keyword grants.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,

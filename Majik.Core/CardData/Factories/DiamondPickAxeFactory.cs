@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TheOneRingFactory"/>. This is an intrinsic static keyword on
 ///   the equipment, not granted to the bearer.
 /// - <b>Static "equipped creature gets +1/+1"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads <see cref="Permanent.AttachedTo"/> dynamically, so
 ///   re-equipping transfers the boost without re-registration. Same shape as
 ///   Goldvein Pick's +1/+1.
@@ -153,7 +153,7 @@ public static class DiamondPickAxeFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: PowerBoost, toughness: ToughnessBoost));
+                PtEffects.AttachedBoost(card, power: PowerBoost, toughness: ToughnessBoost));
         }
 
         // --------------------------------------------------------------

@@ -16,7 +16,7 @@ namespace Majik.Bot.Tests.Search;
 ///
 /// Verifies that <see cref="GameStateCloner.Clone"/> re-applies continuous
 /// effects (anthems / lords) on the cloned battlefield so that a creature under
-/// a <see cref="LordStaticEffect"/> lord reads the BUFFED P/T in the search
+/// a <see cref="Majik.Core.Effects.PtEffects.Lord"/> lord reads the BUFFED P/T in the search
 /// sandbox WITHOUT any in-test re-registration hack.
 ///
 /// Board: Alice controls Goblin Chieftain (2/2 lord; "Other Goblin creatures

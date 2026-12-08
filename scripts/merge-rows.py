@@ -36,6 +36,7 @@ TABLES = [
     ("Majik.Core.Tests/Zones/zone-funnel-sites.tsv", 2, True),
     ("Majik.Core.Tests/Effects/damage-funnel-sites.tsv", 2, True),
     ("Majik.Core.Tests/Targeting/target-pool-sites.tsv", 2, True),
+    ("Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv", 2, True),
     ("Majik.Core.Tests/Abilities/source-zone-checks.tsv", 1, False),
     ("Majik.Core.Tests/CardData/CostModifierInventory.tsv", 1, False),
     ("Majik.Core/CardData/uncalled-overload-losses.tsv", 0, False),

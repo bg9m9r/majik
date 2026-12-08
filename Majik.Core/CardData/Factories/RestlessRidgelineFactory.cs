@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// {2}{R}{G} animate-until-EOT <see cref="ActivatedAbility"/> whose
 /// resolution registers a <see cref="ManlandCycleAnimateEffect"/> (Layer 4 —
 /// add Creature + Dinosaur subtype) and a
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base P/T 3/4),
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 3/4),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
 /// step) lifts the animation.
@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 /// "Another target attacking creature" is a mandatory 1..1
 /// <see cref="TargetRequest"/> (CR 601.2c) whose target spec excludes
 /// the source land itself (the "other" rider). On resolution it
-///   - registers a <see cref="PumpUntilEndOfTurnEffect"/> (+2/+0, Layer 7c,
+///   - registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+2/+0, Layer 7c,
 ///     ExpiresAtEndOfTurn — CR 613.7c / CR 514.2), and
 ///   - untaps the chosen creature (CR 701.21). <see cref="Permanent.Untap"/>
 ///     throws if the permanent is already untapped, so the untap is gated on
@@ -165,7 +165,7 @@ public static class RestlessRidgelineFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 3/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -201,7 +201,7 @@ public static class RestlessRidgelineFactory
                 if (target == null) return; // no legal target → no-op
 
                 // CR 613.7c — +2/+0 with CR 514.2 end-of-turn expiry.
-                ResolvingGame.Effects(ctx, effects)?.Register(new PumpUntilEndOfTurnEffect(
+                ResolvingGame.Effects(ctx, effects)?.Register(PtEffects.PumpUntilEndOfTurn(
                     target, PumpPower, PumpToughness));
 
                 // CR 701.21 — "Untap that creature." Untap is one-shot (not a

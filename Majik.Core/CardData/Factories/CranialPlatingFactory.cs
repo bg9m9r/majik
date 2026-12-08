@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -31,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Static "+N/+0" where N = controller's artifact count</b> —
 ///   registered via the dynamic-N
-///   <see cref="AttachedBoostEffect"/> overload (Layer 7c, CR 613 Layer
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> overload (Layer 7c, CR 613 Layer
 ///   7c). The closure samples
 ///   <c>controller.Zones.Battlefield.GetCards().Count(c =&gt; c.HasType(CardType.Artifact))</c>
 ///   at each layer pass — Cranial Plating itself counts toward its own
@@ -128,10 +129,10 @@ public static class CranialPlatingFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
-                powerFn: () => CountArtifacts(card),
-                toughnessFn: () => 0));
+                power: ArtifactsYouControl,
+                toughness: 0));
         }
 
         // --------------------------------------------------------------
@@ -198,20 +199,10 @@ public static class CranialPlatingFactory
         return card;
     }
 
-    /// <summary>
-    /// Live count of artifact permanents on the plating's CURRENT
-    /// controller's battlefield. Reads the controller dynamically (not
-    /// at factory-construction time) so a controller-change effect
-    /// (e.g. Threads of Disloyalty / Mind Control) re-targets the count
-    /// correctly. Defaults to 0 when the plating has no live controller
-    /// (off-battlefield / orphaned) so the boost gates cleanly via
-    /// <see cref="AttachedBoostEffect.IsActive"/>.
-    /// </summary>
-    public static int CountArtifacts(Permanent plating)
-    {
-        var ctrl = plating.Controller ?? plating.Owner;
-        if (ctrl == null) return 0;
-        return ctrl.Zones.Battlefield.GetCards()
-            .Count(c => c.HasType(CardType.Artifact));
-    }
+    /// <summary>The count the effect applies, as it stands for <paramref name="plating"/>.</summary>
+    public static int CountArtifacts(Permanent plating) => ArtifactsYouControl.In(plating);
+
+    /// <summary>"For each artifact you control".</summary>
+    private static Quantity ArtifactsYouControl =>
+        Quantity.Count(Selector.Permanents((ObjectFilter.Is(CardType.Artifact)) & ObjectFilter.YouControl));
 }

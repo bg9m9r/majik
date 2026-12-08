@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardSubtype.Knight"/> creatures the controller controls,
 ///   excluding Fervent Champion itself ("ANOTHER target attacking Knight").
 ///   On resolution the chosen Knight gets +1/+0 until end of turn via
-///   <see cref="PumpUntilEndOfTurnEffect"/> (CR 514.2 cleanup expiry). Same
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (CR 514.2 cleanup expiry). Same
 ///   source-closure posture as <see cref="HonoredCropCaptainFactory"/> /
 ///   <see cref="GoblinWardriverFactory"/> — when no attackers source is
 ///   supplied the pump is a no-op (the engine doesn't expose a global
@@ -130,7 +130,7 @@ public static class FerventChampionFactory
                 if (!ReferenceEquals(knight.Controller, attackTrigger.Controller)) return; // CR 109.5
                 if (knight.ActiveEffects == null) return;
                 knight.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(knight, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(knight, PumpPower, PumpToughness));
             });
 
         attackTrigger = new TriggeredAbility(

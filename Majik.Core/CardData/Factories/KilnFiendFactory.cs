@@ -151,7 +151,7 @@ public static class KilnFiendFactory
 /// <summary>
 /// CR 613.7c — Kiln Fiend's pump. Layer 7c +3/+0 modification on the source
 /// creature, expiring at end of turn. Registered when the cast trigger
-/// resolves. Mirrors <see cref="ProwessPumpEffect"/> (+1/+1) but pumps
+/// resolves. Mirrors <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+1) but pumps
 /// power only (+3/+0).
 /// </summary>
 public sealed class KilnFiendPumpEffect : ContinuousEffect

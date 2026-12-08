@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ActivatedAbility"/> whose resolution registers a
 /// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature type +
 /// Warrior subtype + First Strike keyword) and a
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base P/T 2/1),
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 2/1),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
 /// step) lifts the animation.
@@ -132,7 +132,7 @@ public static class GhituEncampmentFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/1.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 /// ability's controller), snapshots every OTHER creature that controller
 /// controls at that moment (CR 608.2 — effects resolve against current game
 /// state), excludes the source itself ("OTHER", CR 601.2c), and registers a
-/// +1/+1 <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, CR 613.1f, with
+/// +1/+1 <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, CR 613.1f, with
 /// CR 514.2 end-of-turn expiry) on each affected creature's own
 /// <see cref="Creature.ActiveEffects"/>. Creatures that enter after resolution
 /// do NOT get the buff (one-shot-snapshot posture, same as
@@ -112,7 +112,7 @@ public static class WarScreecherFactory
                 {
                     // CR 613.1f Layer 7c — +1/+1 with CR 514.2 end-of-turn expiry.
                     creature.ActiveEffects?.Register(
-                        new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
                 }
 
                 return ValueTask.CompletedTask;

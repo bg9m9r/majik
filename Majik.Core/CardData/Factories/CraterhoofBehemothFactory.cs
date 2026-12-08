@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2. For each creature the controller controls, registers a
 ///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample", CR 702.19,
 ///      Layer 6 per CR 613.1c) and a
-///      <see cref="PumpUntilEndOfTurnEffect"/>(+X/+X, Layer 7c). Both expire
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+X/+X, Layer 7c). Both expire
 ///      at cleanup (CR 514.2). Creatures without a wired
 ///      <see cref="ContinuousEffectsService"/> no-op cleanly (shape-only
 ///      guard, mirrors <see cref="ViolentOutburstFactory.ApplyPumpAndHaste"/>).
@@ -161,7 +161,7 @@ public static class CraterhoofBehemothFactory
 
             // CR 613.1c Layer 7c — +X/+X pump.
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, x, x));
+                PtEffects.PumpUntilEndOfTurn(creature, x, x));
         }
     }
 }

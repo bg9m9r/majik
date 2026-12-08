@@ -198,7 +198,7 @@ public sealed class ContinuousEffectsCloneTailTests
         game.Place(alice, creature);
 
         // Directly register a BecomesPTEffect (simulates e.g. a copy becoming X/X).
-        var effect = new BecomesPTEffect(creature, 5, 5);
+        var effect = PtEffects.BecomesPt(creature, 5, 5);
         ces.Register(effect);
 
         // Live sanity.
@@ -231,7 +231,7 @@ public sealed class ContinuousEffectsCloneTailTests
         attacker.ChangeController(alice);
         game.Place(alice, attacker);
 
-        var pump = new PumpUntilEndOfTurnEffect(attacker, 3, 3);
+        var pump = PtEffects.PumpUntilEndOfTurn(attacker, 3, 3);
         ces.Register(pump);
 
         // Live sanity.

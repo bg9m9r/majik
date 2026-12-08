@@ -46,14 +46,14 @@ namespace Majik.Core.CardData.Factories;
 ///    <see cref="StormchasersTalentFactory"/>.
 ///
 /// 2. <b>Level-band base P/T</b> (CR 107.8 / 711) — a single
-///    <see cref="LevelBandEffect"/> (Layer 7b set-base) whose bands are
+///    <see cref="Majik.Core.Effects.PtEffects.LevelBands"/> (Layer 7b set-base) whose bands are
 ///    <c>{LEVEL 1-4} → 1/2</c> and <c>{LEVEL 5+} → 1/4</c>. The level-0 band
 ///    (no counters) is the printed 1/1 — the effect simply stays inactive
 ///    until the first counter lands. The live level count is read each
 ///    <see cref="ContinuousEffectsService.Compute(Permanent)"/> pass, so the
 ///    band switches the instant a counter crosses a threshold (CR 122.6 /
 ///    711.2). Same Layer-7b set-base seam as
-///    <see cref="BecomesPTEffect"/>, gated on the counter band instead of a
+///    <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>, gated on the counter band instead of a
 ///    fixed value.
 ///
 /// 3. <b>Level-band abilities</b> (CR 107.8 / 613.1f — each band static
@@ -123,10 +123,10 @@ public static class JoragaTreespeakerFactory
     /// CR 107.8 — Joraga Treespeaker's level bands (P/T half). {LEVEL 1-4}
     /// is 1/2; {LEVEL 5+} is 1/4. Level 0 is the printed 1/1.
     /// </summary>
-    public static readonly IReadOnlyList<LevelBandEffect.Band> Bands = new[]
+    public static readonly IReadOnlyList<PtEffects.Band> Bands = new[]
     {
-        new LevelBandEffect.Band(Band1Min, Band1Max, 1, 2),
-        new LevelBandEffect.Band(Band2Min, int.MaxValue, 1, 4),
+        new PtEffects.Band(Band1Min, Band1Max, 1, 2),
+        new PtEffects.Band(Band2Min, int.MaxValue, 1, 4),
     };
 
     /// <summary>
@@ -211,7 +211,7 @@ public static class JoragaTreespeakerFactory
         // ----------------------------------------------------------------
         // 2. Level-band base P/T — CR 107.8 / 711. Layer 7b set-base.
         // ----------------------------------------------------------------
-        continuousEffects.Register(new LevelBandEffect(card, Bands));
+        continuousEffects.Register(PtEffects.LevelBands(card, Bands));
 
         // ----------------------------------------------------------------
         // 3a. {LEVEL 1-4} self ability — {T}: Add {G}{G}. Granted while the

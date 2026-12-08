@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="MasterOfEtheriumFactory.CountArtifactsControlled"/> helper,
 ///   CR 109.5 "you control").
 /// - <b>Resolve — +2/+1 until end of turn</b>: registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, +1) on the Exemplar's own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +1) on the Exemplar's own
 ///   <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g; expiry
 ///   CR 514.2). When <see cref="Creature.ActiveEffects"/> is null (shape-only
 ///   tests with no live
@@ -145,7 +145,7 @@ public static class ToolcraftExemplarFactory
                 // "this creature gets +2/+1 until end of turn" (Layer 7c,
                 // CR 613.1g; expiry CR 514.2).
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
 
                 // "If you control three or more artifacts, it also gains
                 // first strike until end of turn." (CR 702.7 — Layer 6 keyword

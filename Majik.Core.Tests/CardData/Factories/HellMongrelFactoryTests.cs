@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// these tests only cover the card's UNIQUE non-madness body: the
 /// "discard a card: +1/+1 until EOT" self-pump (CR 602 / CR 613.1f). The cost
 /// is the same <see cref="DiscardACardCost"/> Psychic Frog uses; the pump is
-/// the same <see cref="PumpUntilEndOfTurnEffect"/> shape as Blazing Rootwalla.
+/// the same <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> shape as Blazing Rootwalla.
 /// </summary>
 [Trait("Color", "B")]
 public class HellMongrelFactoryTests

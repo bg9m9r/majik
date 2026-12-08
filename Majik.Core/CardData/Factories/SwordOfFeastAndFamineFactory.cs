@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification,
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification,
 ///   CR 613 Layer 7c). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping the
 ///   Sword transfers the boost without re-registration — same pattern as
@@ -136,7 +136,7 @@ public static class SwordOfFeastAndFamineFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // ----------------------------------------------------------------

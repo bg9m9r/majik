@@ -17,7 +17,7 @@ public class SwitchPTEffectTests
     {
         var svc = _game.Services.Effects;
         var dino = _game.Place(_alice, new Creature("Dino", "3G", 3, 4));
-        svc.Register(new SwitchPTEffect(dino));
+        svc.Register(PtEffects.SwitchPt(dino));
 
         dino.Power.Should().Be(4);
         dino.Toughness.Should().Be(3);
@@ -28,7 +28,7 @@ public class SwitchPTEffectTests
     {
         var svc = _game.Services.Effects;
         var dino = _game.Place(_alice, new Creature("Dino", "3G", 3, 4));
-        svc.Register(new SwitchPTEffect(dino));
+        svc.Register(PtEffects.SwitchPt(dino));
         svc.Register(new SimplePump(dino, 1, 1));
 
         // 7c pump first: 4/5; then 7d switch: 5/4.

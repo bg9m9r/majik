@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   per-pip-choice dispatcher.
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   1..1 "target creature" TargetRequest. On resolve: register a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) on the target
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the target
 ///   creature's <see cref="Creature.ActiveEffects"/> (CR 514.2 —
 ///   "until end of turn"). CR 608.2b: target not on battlefield → no-op.
 ///
@@ -81,7 +81,7 @@ public static class MutagenicGrowthFactory
     ///
     /// On resolve: validates target is still a Creature on the Battlefield
     /// (CR 608.2b — illegal target → no-op). When valid, registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) on the target's
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT).
     /// When ActiveEffects is null (shape-only tests), the registration is
     /// a no-op. Mirrors <see cref="DismemberFactory.BuildDefinition"/>
@@ -117,6 +117,6 @@ public static class MutagenicGrowthFactory
         // ActiveEffects is null (shape tests without a live
         // ContinuousEffectsService), the effect registration is a no-op.
         if (target.ActiveEffects == null) return;
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, 2, 2));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, 2, 2));
     }
 }

@@ -21,13 +21,13 @@ namespace Majik.Core.CardData.Factories;
 /// "manland" shape with the rest of the cycle — see
 /// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
 /// Elemental, keeps printed Land per CR 613.1c) and
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base 1/4),
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base 1/4),
 /// both EOT-expiring (CR 514.2). Unlike its allied-land siblings the
 /// animated body ALSO gains an activated ability, modelled here with a
 /// <see cref="GrantAbilityEffect"/> (CR 613.1f — Layer 6 ability grant,
 /// EOT-expiring) that attaches a <c>{0}</c>-cost
 /// <see cref="ActivatedAbility"/> whose resolution registers a
-/// <see cref="SwitchPTEffect"/> (CR 613.7d — Layer 7d P/T switch).
+/// <see cref="Majik.Core.Effects.PtEffects.SwitchPt"/> (CR 613.7d — Layer 7d P/T switch).
 ///
 /// ## v1 shim caveats (shared with the rest of the manland cycle)
 /// - Colour identity (Layer 5) is not modelled: the "blue and red" text is
@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the 1/4 base P/T and its switch are registered for layer-system
 ///   correctness (and inspection) but do not surface through Compute() until
 ///   the manland animates into a Creature runtime row. The granted
-///   <c>{0}</c> ability's <see cref="SwitchPTEffect"/> registration is
+///   <c>{0}</c> ability's <see cref="Majik.Core.Effects.PtEffects.SwitchPt"/> registration is
 ///   therefore gated on a <see cref="Creature"/> bearer.
 /// </summary>
 [CardName("Wandering Fumarole")]
@@ -86,7 +86,7 @@ public static class WanderingFumaroleFactory
                     land, keywords: Array.Empty<string>()));
 
                 // Layer 7b — set base P/T 1/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 1, 4));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 1, 4));
 
                 // Layer 6 — grant "{0}: Switch this creature's power and
                 // toughness until end of turn" (CR 613.1f). EOT-expiring.
@@ -110,7 +110,7 @@ public static class WanderingFumaroleFactory
                                     // (shared cycle shim — see class xmldoc).
                                     if (bearer is Creature creature)
                                     {
-                                        effectsInPlay.Register(new SwitchPTEffect(creature));
+                                        effectsInPlay.Register(PtEffects.SwitchPt(creature));
                                     }
                                 }),
                         }),

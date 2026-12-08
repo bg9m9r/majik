@@ -81,7 +81,7 @@ public class SteelLeafChampionFactoryTests
         BlockLegality.CanBlock(bear, champ, out _).Should().BeFalse();
 
         // +1/+1 pump (CR 613.1f Layer 7c) lifts it to power 3.
-        svc.Register(new PumpUntilEndOfTurnEffect(bear, 1, 1));
+        svc.Register(PtEffects.PumpUntilEndOfTurn(bear, 1, 1));
         bear.Power.Should().Be(3);
         BlockLegality.CanBlock(bear, champ, out _).Should().BeTrue(
             "pumped to power 3 — now a legal blocker.");

@@ -62,7 +62,7 @@ public sealed class VarPumpPerCreatureTemplate : ISpellTemplate
                 {
                     if (target is not Permanent c || !c.IsEffectivelyCreature() || c.ActiveEffects is null) return;
                     var n = caster.Zones.Battlefield.GetCards().Creatures().Count();
-                    if (n > 0) c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, n, n));
+                    if (n > 0) c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, n, n));
                     if (!string.IsNullOrEmpty(kw))
                     {
                         c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw));

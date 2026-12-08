@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Horror itself does NOT fire its own trigger). <c>activeZones =
 ///   Battlefield</c> (abilities on a creature card function from the
 ///   battlefield only, CR 113.6). On resolve registers a one-turn
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2/+1) on the supplied
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2/+1) on the supplied
 ///   <see cref="ContinuousEffectsService"/> (CR 613.1f, Layer 7c — the pump
 ///   flows through the layers pipeline; self-expires at cleanup, CR 514.2).
 ///   Identical trigger predicate + activeZones shape as
@@ -165,7 +165,7 @@ public static class HorrorOfTheBrokenLandsFactory
 
         var pump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard another card)",
-            () => layers.Register(new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(
             (e, _) =>
@@ -194,7 +194,7 @@ public static class HorrorOfTheBrokenLandsFactory
         // ----------------------------------------------------------------
         var discardPump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard another card)",
-            () => layers.Register(new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
 
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
             (e, _) =>

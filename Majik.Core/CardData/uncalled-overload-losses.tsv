@@ -7,55 +7,55 @@
 # Every card here is refused until it is built in full (owner decision, 2026-12-07,
 # #4885, #4887): Majik.Core embeds this file (UncalledOverloadLosses), and the
 # guard in Majik.Core.Tests checks and regenerates it.
-Animate Dead	effect:AttachedBoostEffect
+Animate Dead	effect:DefinedStaticEffect
 Archon of Emeria	casting-restrictionx2 | handler:TurnStartedEvent
 Borborygmos Enraged	handler:CombatDamageDealtEvent
 Bound in Gold	handler:CardMovedEvent
 Caretaker's Talent	handler:TurnStartedEvent
-Cartouche of Solidarity	effect:AttachedBoostEffect
+Cartouche of Solidarity	effect:DefinedStaticEffect
 Choke	handler:CardMovedEvent
 Conversion	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
-Cori-Steel Cutter	effect:AttachedBoostEffectx2 | handler:TurnStartedEvent
+Cori-Steel Cutter	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
 Court Homunculus	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
-Crippling Blight	effect:AttachedBoostEffect | handler:CardMovedEvent
+Crippling Blight	effect:DefinedStaticEffect | handler:CardMovedEvent
 Cryptcaller Chariot	handler:CardMovedEvent
-Cryptic Coat	effect:AttachedBoostEffect | effect:CombatRestrictionEffect
+Cryptic Coat	effect:CombatRestrictionEffect | effect:DefinedStaticEffect
 Cynical Loner	effect:CantBeBlockedExceptByEffect
 Darksteel Forge	handler:CardMovedEvent
-Diamond Pick-Axe	effect:AttachedBoostEffect
+Diamond Pick-Axe	effect:DefinedStaticEffect
 Dryad of the Ilysian Grove	effect:AddSubtypeToPermanentsEffectx5 | handler:CardMovedEventx5
-Dwynen, Gilt-Leaf Daen	effect:LordStaticEffect
+Dwynen, Gilt-Leaf Daen	effect:DefinedStaticEffect
 Elvish Reclaimer	effect:ThreeLandThresholdPumpEffect | handler:CardMovedEvent
 Elvish Warmaster	handler:TurnStartedEvent
 Emberheart Challenger	handler:TurnStartedEvent
 Endbringer	handler:CardMovedEvent
 Enduring Curiosity	effect:Layer4TypeStripEffect
 Enduring Innocence	effect:Layer4TypeStripEffect | handler:TurnStartedEvent
-Enduring Tenacity	effect:Layer4TypeStripEffect | handler:LifeChangedEvent
+Enduring Tenacity	effect:Layer4TypeStripEffect
 Esper Sentinel	handler:TurnStartedEvent
 Faerie Mastermind	handler:TurnStartedEvent
 Fear of Missing Out	handler:TurnStartedEvent
 Festival of Embers	replacement:FestivalOfEmbersGraveToExileReplacement
 Flinthoof Boar	effect:MountainSelfPumpStaticEffect | handler:CardMovedEvent
-Garruk's Uprising	effect:LordStaticEffect
+Garruk's Uprising	effect:DefinedStaticEffect
 Ghitu Lavarunner	effect:GhituHasteStaticEffect | effect:GhituPumpStaticEffect | handler:CardMovedEvent
 Glasspool Mimic	effect:AddSubtypeEffectx2 | replacement:EntersAsCopyReplacement
-Glimmerlight	effect:AttachedBoostEffect
-Goblin Rabblemaster	effect:LordStaticEffect
+Glimmerlight	effect:DefinedStaticEffect
+Goblin Rabblemaster	effect:DefinedStaticEffect
 Goblin Tomb Raider	effect:ArtifactHasteStaticEffect | effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
-Goldvein Pick	effect:AttachedBoostEffect
+Goldvein Pick	effect:DefinedStaticEffect
 Golgari Grave-Troll	replacement:LambdaReplacement`1
 Grim Flayer	effect:DeliriumPumpEffect | handler:CardMovedEvent
-Hammer of Nazahn	effect:AttachedBoostEffect | effect:GrantAbilityEffect
+Hammer of Nazahn	effect:DefinedStaticEffect | effect:GrantAbilityEffect
 Harbinger of the Seas	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
 Heartfire Hero	handler:TurnStartedEvent
 Heliod, Sun-Crowned	effect:Layer4TypeStripEffect
 Hostile Investigator	handler:TurnStartedEvent
-Imperious Perfect	effect:LordStaticEffect
+Imperious Perfect	effect:DefinedStaticEffect
 Innkeeper's Talent	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
 Inventor's Apprentice	effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
-Joraga Treespeaker	effect:GrantAbilityEffect | effect:GrantAbilityToGroupStaticEffect | effect:LevelBandEffect
-Kaldra Compleat	effect:AttachedBoostEffect | effect:GrantAbilityEffectx5
+Joraga Treespeaker	effect:DefinedStaticEffect | effect:GrantAbilityEffect | effect:GrantAbilityToGroupStaticEffect
+Kaldra Compleat	effect:DefinedStaticEffect | effect:GrantAbilityEffectx5
 Kird Ape	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
 Klothys, God of Destiny	effect:Layer4TypeStripEffect
 Knight of the Reliquary	effect:LandsInGraveyardPumpEffect | handler:CardMovedEvent
@@ -66,18 +66,18 @@ Leyline of Sanctity	handler:CardMovedEvent
 Leyline of the Guildpact	effect:AddSubtypeToPermanentsEffectx5 | effect:SetColorsEffect | handler:CardMovedEventx5
 Loam Lion	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
 Lunar Convocation	handler:LifeChangedEvent | handler:TurnStartedEvent
-Mabel, Heir to Cragflame	effect:LordStaticEffect
+Mabel, Heir to Cragflame	effect:DefinedStaticEffect
 Magmatic Channeler	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
 Magus of the Moon	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
-Maha, Its Feathers Night	effect:BaseToughnessSetEffect
+Maha, Its Feathers Night	effect:DefinedStaticEffect
 Mana Vault	handler:CardMovedEvent
 Marauding Mako	handler:CardMovedEvent
-Master of Waves	effect:LordStaticEffect
-Maul of the Skyclaves	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
+Master of Waves	effect:DefinedStaticEffect
+Maul of the Skyclaves	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
 Mind Drill Assailant	effect:ThresholdPumpEffect | handler:CardMovedEvent
 Mischievous Mystic	handler:TurnStartedEvent
 Mox Diamond	replacement:LambdaReplacement`1
-Muxus, Goblin Grandee	effect:LordStaticEffect
+Muxus, Goblin Grandee	effect:DefinedStaticEffect
 Nadu, Winged Wisdom	handler:TurnStartedEvent
 Narset, Parter of Veils	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:NarsetDrawRestrictionReplacementx2
 Nettle Sentinel	handler:CardMovedEvent
@@ -91,7 +91,7 @@ Phantasmal Image	effect:AddSubtypeEffect
 Pinnacle Monk	ability:TriggeredAbility
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:CantBeBlockedExceptByEffect
-Rancor	effect:AttachedBoostEffect
+Rancor	effect:DefinedStaticEffect
 Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent
 Resplendent Angel	handler:LifeChangedEvent | handler:TurnStartedEvent
@@ -99,13 +99,13 @@ Ruination Guide	effect:ColorlessCreatureAnthemEffect
 Sea's Claim	effect:SetSubtypesEffect | handler:CardMovedEvent
 Sengir Vampire	handler:CardMovedEvent | handler:CombatDamageDealtEvent | handler:DamageDealtEvent | handler:TurnStartedEvent
 Serra Ascendant	effect:LifeThresholdFlyingStaticEffect | effect:LifeThresholdPumpStaticEffect | handler:CardMovedEvent
-Sheltered by Ghosts	effect:AttachedBoostEffect | effect:GrantAbilityEffect
+Sheltered by Ghosts	effect:DefinedStaticEffect | effect:GrantAbilityEffect
 Sigarda's Aid	handler:CardMovedEvent
-Skateboard	effect:AttachedBoostEffect | effect:GrantAbilityEffect
-Skullclamp	effect:AttachedBoostEffect
+Skateboard	effect:DefinedStaticEffect | effect:GrantAbilityEffect
+Skullclamp	effect:DefinedStaticEffect
 Sliver Legion	effect:SliverLegionAnthemEffect
 Smoke	handler:CardMovedEvent
-Soaring Thought-Thief	effect:LordStaticEffect
+Soaring Thought-Thief	effect:DefinedStaticEffect
 Spineseeker Centipede	effect:DeliriumPumpEffectx2 | handler:CardMovedEvent
 Spirit Mantle	ability:ProtectionAbility
 Spirit of the Labyrinth	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:SpiritDrawRestrictionReplacementx2
@@ -114,25 +114,25 @@ Splinter Twin	handler:CardMovedEvent
 Spreading Seas	effect:SetSubtypesEffect | handler:CardMovedEvent
 Stasis	handler:CardMovedEvent
 Static Orb	handler:CardMovedEvent
-Sticky Fingers	effect:AttachedBoostEffect
+Sticky Fingers	effect:DefinedStaticEffect
 Stormwing Entity	handler:SpellCastEvent | handler:TurnStartedEvent
 Sublime Archangel	effect:GrantAbilityToGroupStaticEffect
 Sulfuric Vortex	replacement:CantGainLife
 Superior Spider-Man	replacement:MindSwapReplacement
 Svyelun of Sea and Sky	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEventx2
-Sword of Body and Mind	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of Feast and Famine	effect:AttachedBoostEffect | handler:CardMovedEventx2
-Sword of Fire and Ice	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of Forge and Frontier	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of Hearth and Home	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of Light and Shadow	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of Sinew and Steel	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of Truth and Justice	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of War and Peace	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2
-Sword of the Meek	effect:AttachedBoostEffect
+Sword of Body and Mind	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of Feast and Famine	effect:DefinedStaticEffect | handler:CardMovedEventx2
+Sword of Fire and Ice	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of Forge and Frontier	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of Hearth and Home	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of Light and Shadow	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of Sinew and Steel	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of Truth and Justice	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of War and Peace	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Sword of the Meek	effect:DefinedStaticEffect
 Tameshi, Reality Architect	handler:TurnStartedEvent
-Tarrian's Soulcleaver	effect:AttachedBoostEffect
-Tezzeret's Touch	effect:AuraAnimateArtifactEffect | effect:AuraSetBasePTEffect
+Tarrian's Soulcleaver	effect:DefinedStaticEffect
+Tezzeret's Touch	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
 Thing in the Ice // Awoken Horror	ability:TriggeredAbility | ability:keyword defender
 Topiary Stomper	effect:CombatRestrictionEffectx2
 Torpor Orb	handler:CardMovedEvent

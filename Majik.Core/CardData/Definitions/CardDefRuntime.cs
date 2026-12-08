@@ -791,7 +791,7 @@ public static class CardDefRuntime
                         if (creature.Zone != ZoneType.Battlefield) return;
                         if (creature.ActiveEffects == null) return;
                         creature.ActiveEffects.Register(
-                            new PumpUntilEndOfTurnEffect(creature, step.IntArg, step.IntArg2));
+                            PtEffects.PumpUntilEndOfTurn(creature, step.IntArg, step.IntArg2));
                     });
 
             case ResolveEffectKind.DestroyTarget:
@@ -2361,7 +2361,7 @@ public static class CardDefRuntime
                     && creature.ActiveEffects != null)
                 {
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, p, t));
+                        PtEffects.PumpUntilEndOfTurn(creature, p, t));
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2395,7 +2395,7 @@ public static class CardDefRuntime
                     && subject.ActiveEffects != null)
                 {
                     subject.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(subject, p, t));
+                        PtEffects.PumpUntilEndOfTurn(subject, p, t));
                 }
                 return ValueTask.CompletedTask;
             });
@@ -3066,7 +3066,7 @@ public static class CardDefRuntime
                 if ((powerBonus != 0 || toughnessBonus != 0) && permanent.IsEffectivelyCreature())
                 {
                     continuousInPlay.Register(
-                        new PumpUntilEndOfTurnEffect(permanent, powerBonus, toughnessBonus));
+                        PtEffects.PumpUntilEndOfTurn(permanent, powerBonus, toughnessBonus));
                 }
             });
     }

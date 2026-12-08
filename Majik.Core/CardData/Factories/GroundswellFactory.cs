@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   - <b>Single-target +X/+X pump</b> — exactly Giant Growth's body
 ///     (<see cref="GiantGrowthFactory"/>): a 1..1 "target creature"
 ///     <see cref="TargetRequest"/> whose resolve registers a
-///     <see cref="PumpUntilEndOfTurnEffect"/> on the target's
+///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the target's
 ///     <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g; expires in
 ///     the cleanup step, CR 514.2).
 ///   - <b>Landfall resolution-time gate</b> — exactly Searing Blaze's
@@ -78,7 +78,7 @@ public static class GroundswellFactory
     /// Build the <see cref="SpellDefinition"/> used when Groundswell is cast.
     /// Single 1..1 "target creature" request, no X. On resolution: sample the
     /// controller's per-turn landfall tally (CR 702.142) and register a single
-    /// <see cref="PumpUntilEndOfTurnEffect"/> of the appropriate magnitude on
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of the appropriate magnitude on
     /// the target's <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires in
     /// cleanup).
     /// </summary>
@@ -147,6 +147,6 @@ public static class GroundswellFactory
         // active this turn, otherwise the base +2/+2.
         var pump = IsLandfallActive(controller, turnStateResolver) ? LandfallPump : BasePump;
 
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, pump, pump));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, pump, pump));
     }
 }

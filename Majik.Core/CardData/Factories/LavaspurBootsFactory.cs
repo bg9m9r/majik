@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +1/+0"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads the source's <see cref="Permanent.AttachedTo"/>
 ///   dynamically, so re-equipping transfers the boost without
 ///   re-registration. Mirrors <see cref="ColossusHammerFactory"/> /
@@ -123,7 +123,7 @@ public static class LavaspurBootsFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 0));
 
             // CR 702.10 — grant Haste (CR 613.1f, Layer 6 ability-adding).
             continuousEffects.Register(new GrantAbilityEffect(

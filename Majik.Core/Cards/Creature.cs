@@ -14,17 +14,14 @@ public class Creature : Permanent
     private int _baseToughness;
 
     /// <summary>
-    /// The base power of the creature.
+    /// The base power of the creature. It may be negative, as may the base
+    /// toughness (CR 107.1b); whatever uses one as an amount uses zero then.
     /// </summary>
     public int BasePower
     {
         get => UpBackFace is { IsCreature: true } back ? back.Power : _basePower; // CR 712.8e
         set
         {
-            if (value < 0)
-            {
-                throw new ArgumentException("Power cannot be negative", nameof(value));
-            }
             _basePower = value;
             // CR 613 — base P/T feeds the layer pipeline's seed; invalidate the
             // owning service's memoization cache so a later GetPower recomputes.
@@ -40,10 +37,6 @@ public class Creature : Permanent
         get => UpBackFace is { IsCreature: true } back ? back.Toughness : _baseToughness;
         set
         {
-            if (value < 0)
-            {
-                throw new ArgumentException("Toughness cannot be negative", nameof(value));
-            }
             _baseToughness = value;
             // CR 613 — invalidate memoization (see BasePower).
             ActiveEffects?.BumpGeneration();

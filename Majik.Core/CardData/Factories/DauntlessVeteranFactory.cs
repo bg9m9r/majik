@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// controller's battlefield creatures at that moment (CR 608.2 — effects resolve
 /// against current game state) — including the Veteran itself, since there is no
 /// "other" qualifier — and registers a +1/+1
-/// <see cref="PumpUntilEndOfTurnEffect"/> (CR 613.7c, ExpiresAtEndOfTurn —
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (CR 613.7c, ExpiresAtEndOfTurn —
 /// CR 514.2 cleanup) on each. The snapshot is taken to a list first so any
 /// same-step zone moves don't disturb the enumeration (same posture as
 /// <see cref="RestlessPrairieFactory"/>). Creatures that enter after resolution
@@ -75,7 +75,7 @@ public static class DauntlessVeteranFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service to register each +1/+1
-    /// <see cref="PumpUntilEndOfTurnEffect"/> against on attack. May be null — the
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> against on attack. May be null — the
     /// trigger still resolves but records no continuous effect.</param>
     /// <param name="triggers">TriggerManager the attack trigger is registered
     /// with. May be null — the trigger is attached to the card's ability list but
@@ -120,7 +120,7 @@ public static class DauntlessVeteranFactory
                 foreach (var creature in creatures)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                    effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
+                    effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(
                         creature, PumpPower, PumpToughness));
                 }
             });

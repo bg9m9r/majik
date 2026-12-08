@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 /// - Identity (name, types, cost, P/T, subtype), Flying.
 /// - {2}: +1/+0 EOT activated ability registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>.
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>.
 /// - {X}: destroys nonland permanents with mana value X whose controller was
 ///   dealt combat damage by this creature this turn.
 /// - Activated once each turn, with no other timing restriction.

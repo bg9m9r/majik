@@ -140,7 +140,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// Consumed by <see cref="GameFacade"/> when it builds the wire
     /// <see cref="PromptDto"/>.
     /// </summary>
-    public PromptPayload? PendingPayload => _pendingPayload;
+    public PromptPayload? PendingPayload => IsClosed ? null : _pendingPayload;
 
     /// <summary>Player slot this agent represents.</summary>
     public Player Player => _player;
@@ -942,6 +942,7 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         _pendingPayload = new PromptPayload(LegalActions: BuildLegalActions(ctx));
         _pendingPriorityContext = ctx;
+        AfterPriorityPromptStagedForTest?.Invoke();
         // CR 117.1 — every listed action can be submitted, also when the
         // coarse kinds miss it (a cast from the graveyard, a land from exile).
         var kinds = PriorityKinds.Build(ctx)
@@ -958,6 +959,10 @@ public sealed class RemoteAgent : IPlayerAgent
             throw;
         }
     }
+
+    /// <summary>Test seam: runs on the game's flow while a priority prompt is
+    /// being built, before it is published (#4176).</summary>
+    internal Action? AfterPriorityPromptStagedForTest { get; set; }
 
     /// <summary>A fault building the legal actions (beyond the per-card
     /// containment inside <see cref="PriorityLegalActions.Build"/>) ships the
@@ -2467,7 +2472,7 @@ public sealed class RemoteAgent : IPlayerAgent
                     if (agent._closed) continue;
                     agent._closed = true;
                     if (agent._pendingAbort is { } abort) aborts.Add(abort);
-                    agent.ClearPendingState();
+                    agent.RetirePrompt();
                 }
                 return;
             }
@@ -2496,16 +2501,26 @@ public sealed class RemoteAgent : IPlayerAgent
             if (_closed) return;
             _closed = true;
             abort = _pendingAbort;
-            ClearPendingState();
+            RetirePrompt();
         }
         abort?.Invoke();
     }
 
-    private void ClearPendingState()
+    // What makes the seat answerable. All a close may clear (#4176): it comes
+    // from another thread, at any moment, and the game's flow may be building a
+    // prompt in the other fields, which it writes and reads without the lock.
+    private void RetirePrompt()
     {
         _pending = null;
         _pendingKinds = null;
         _pendingAbort = null;
+    }
+
+    // The whole prompt, once nobody is building it: its answer is accepted (the
+    // game waits on it), or the game's own flow found the seat closed.
+    private void ClearPendingState()
+    {
+        RetirePrompt();
         _pendingTriggerOrder = null;
         _pendingLibraryCandidates = null;
         _pendingSurveilPeeked = null;

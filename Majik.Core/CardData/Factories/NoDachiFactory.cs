@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>"Equipped creature gets +2/+0 and has first strike."</b> — two
-///   <see cref="AttachedBoostEffect"/>s: a +2/+0 P/T modification at Layer 7c
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>s: a +2/+0 P/T modification at Layer 7c
 ///   (CR 613 Layer 7c) and a parallel "First Strike" keyword grant at
 ///   <see cref="Layer.Abilities"/> (CR 613.1c — Layer 6 ability addition).
 ///   Same paired shape as <see cref="ONaginataFactory"/>'s "+3/+0 and has
@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   keyword set (the keyword set is an OrdinalIgnoreCase HashSet, so the
 ///   grant matches the combat lookup's "First strike" query regardless of
 ///   casing). Each effect gates on No-Dachi being on the battlefield AND
-///   attached (<see cref="AttachedBoostEffect.IsActive"/>), so re-equipping
+///   attached (<see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>), so re-equipping
 ///   transfers the boost and detach / LTB revokes it.
 /// - <b>Equip {3}</b> — activated ability (CR 702.6) via the shared
 ///   <see cref="EquipActivatedAbility"/> primitive with the Puresteel zero-
@@ -112,10 +112,10 @@ public static class NoDachiFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 0));
 
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,

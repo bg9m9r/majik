@@ -193,9 +193,9 @@ public class TarmogoyfTests
         bolt.SetOwner(_alice);
         _alice.Zones.Graveyard.AddCard(bolt);
 
-        _effects.Register(new PumpUntilEndOfTurnEffect(goyf, 3, 3)); // Giant Growth: 4/5
+        _effects.Register(PtEffects.PumpUntilEndOfTurn(goyf, 3, 3)); // Giant Growth: 4/5
         goyf.Counters.Add(CounterType.PlusOnePlusOne);               // 5/6
-        _effects.Register(new SwitchPTEffect(goyf));                 // 6/5
+        _effects.Register(PtEffects.SwitchPt(goyf));                 // 6/5
 
         (goyf.Power, goyf.Toughness).Should().Be((6, 5));
     }
@@ -209,10 +209,10 @@ public class TarmogoyfTests
         bolt.SetOwner(_alice);
         _alice.Zones.Graveyard.AddCard(bolt);
 
-        _effects.Register(new BecomesPTEffect(goyf, 0, 4));          // 7b: 0/4
-        _effects.Register(new PumpUntilEndOfTurnEffect(goyf, 3, 3)); // 3/7
+        _effects.Register(PtEffects.BecomesPt(goyf, 0, 4));          // 7b: 0/4
+        _effects.Register(PtEffects.PumpUntilEndOfTurn(goyf, 3, 3)); // 3/7
         goyf.Counters.Add(CounterType.PlusOnePlusOne);               // 4/8
-        _effects.Register(new SwitchPTEffect(goyf));                 // 8/4
+        _effects.Register(PtEffects.SwitchPt(goyf));                 // 8/4
 
         (goyf.Power, goyf.Toughness).Should().Be((8, 4));
     }

@@ -149,13 +149,11 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         int cards = 0, playable = 0;
         foreach (var chunk in repo.Search(null, implementedOnly: false, limit: int.MaxValue).Chunk(2000))
         {
-            // A card the shell builder cannot build (a negative printed power, #4697) is judged by its name.
-            var builds = chunk.Where(Builds).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
-            var refused = CardPlayability.RefusedIn(builds, repo).ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+            var refused = CardPlayability.RefusedIn(chunk.Select(r => r.Name), repo).ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
             foreach (var row in chunk)
             {
                 cards++;
-                var reason = builds.Contains(row.Name) ? refused.GetValueOrDefault(row.Name) : CardImplementation.RefusalOf(row.Name)?.Reason;
+                var reason = refused.GetValueOrDefault(row.Name);
                 if (reason is not null)
                 {
                     if (!defined.Contains(row.Name) && reason == CardImplementation.NotProved(row.Name)?.Reason)
@@ -225,12 +223,6 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
             string.Join(",", c.Abilities.Select(a => a.GetType().Name).OrderBy(n => n, StringComparer.Ordinal)),
             c is Majik.Core.Cards.Creature creature ? $"{creature.GetEffectivePower()}/{creature.GetEffectiveToughness()}" : "",
             c is Majik.Core.Cards.Card { MdfcState: not null } ? "two faces" : "one face");
-    }
-
-    private static bool Builds(CardEntity row)
-    {
-        try { DeckCardShellBuilder.Build(row); return true; }
-        catch (ArgumentException) { return false; }
     }
 
     /// <summary>#4937 — a card with no definition and no record, built from

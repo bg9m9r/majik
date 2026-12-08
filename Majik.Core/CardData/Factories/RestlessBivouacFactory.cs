@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// two mana abilities (one per colour, CR 605.1), and a {cost}: animate-
 /// until-EOT <see cref="ActivatedAbility"/> whose resolution registers a
 /// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature + Ox
-/// subtype) and a <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set
+/// subtype) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set
 /// base P/T 2/2), both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 /// so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2
 /// cleanup step) lifts the animation.
@@ -164,7 +164,7 @@ public static class RestlessBivouacFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/2.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

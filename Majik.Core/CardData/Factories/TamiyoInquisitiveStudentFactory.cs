@@ -144,7 +144,7 @@ public static class TamiyoInquisitiveStudentFactory
                         && attacker.Ref == seen.Object
                         && ResolvingGame.Effects(r, effects) is { } live)
                     {
-                        live.Register(new PumpUntilEndOfTurnEffect(attacker, -1, 0));
+                        live.Register(PtEffects.PumpUntilEndOfTurn(attacker, -1, 0));
                     }
                     return ValueTask.CompletedTask;
                 }),

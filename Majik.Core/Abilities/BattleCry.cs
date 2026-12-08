@@ -41,7 +41,7 @@ public static class BattleCry
                     {
                         // "each OTHER attacking creature" (CR 702.91a).
                         if (ReferenceEquals(attacker, card) || attacker.ActiveEffects is null) continue;
-                        attacker.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(attacker, 1, 0));
+                        attacker.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(attacker, 1, 0));
                     }
                 }),
             },

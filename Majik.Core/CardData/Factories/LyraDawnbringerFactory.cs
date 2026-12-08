@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TrainedCaracalFactory"/>.
 /// - <b>Lord static (CR 613.7c P/T + CR 613.1f/1g granted keyword)</b>:
 ///   "Other Angels you control get +1/+1 and have lifelink." Wired via
-///   <see cref="LordStaticEffect"/> with <c>matchingSubtype: Angel,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> with <c>matchingSubtype: Angel,
 ///   power: 1, toughness: 1, grantedKeywords: ["Lifelink"], includeSelf:
 ///   false, opponentsOnly: false, allPlayers: false</c> —
 ///   controller-scoped ("you control"); <c>includeSelf: false</c> honours
@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 /// duplicate Lifelink grant idempotent).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Lyra isn't on the battlefield so the bonus lifts correctly (same
@@ -83,7 +83,7 @@ public static class LyraDawnbringerFactory
     /// <summary>
     /// Construct a fully-wired Lyra Dawnbringer. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Lifelink to other
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Lifelink to other
     /// Angels the controller controls is registered against the layers
     /// service. Lyra's own Flying / First strike / Lifelink keyword markers
     /// are always wired.
@@ -121,7 +121,7 @@ public static class LyraDawnbringerFactory
             // false → controller-scoped ("you control"). includeSelf: false
             // honours the printed "Other" (Lyra's own Lifelink is the
             // printed keyword above, not the anthem).
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Angel,
                 power: 1,

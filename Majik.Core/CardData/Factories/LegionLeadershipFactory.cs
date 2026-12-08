@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Double target creature's power"</b> — Layer 7c effect
 ///   (CR 613.4d): samples the target's current power X at the moment
 ///   the spell starts resolving, then registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> of +X/+0 (effectively ×2)
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of +X/+0 (effectively ×2)
 ///   via the target's <see cref="Creature.ActiveEffects"/> service.
 ///   Same snapshot-at-resolution pattern as <see cref="BerserkFactory"/>.
 /// - <b>"Gains first strike until end of turn"</b> — Layer 6 grant
@@ -99,7 +99,7 @@ public static class LegionLeadershipFactory
     /// <list type="number">
     ///   <item>CR 613.4d — sample current power X.</item>
     ///   <item>Layer 7c — +X/+0 EOT via
-    ///     <see cref="PumpUntilEndOfTurnEffect"/>.</item>
+    ///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>.</item>
     ///   <item>Layer 6 — First strike EOT via
     ///     <see cref="GrantKeywordUntilEndOfTurnEffect"/>.</item>
     /// </list>
@@ -150,10 +150,11 @@ public static class LegionLeadershipFactory
         // resolving. Registers a Layer 7c +X/+0 pump via the target's own
         // ActiveEffects service (same snapshot pattern as BerserkFactory).
         var x = target.GetEffectivePower();
-        if (x > 0)
+        // CR 107.1b — doubling keeps a negative value: -X/-0.
+        if (x != 0)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, x, 0));
+                PtEffects.PumpUntilEndOfTurn(target, x, 0));
         }
 
         // CR 613.1c Layer 6 — grant First strike until end of turn.

@@ -16,7 +16,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 2/2 Creature — Goblin at {R}{R}, owner/controller wired.
 /// - <b>Static "Other Goblin creatures get +1/+1 and have mountainwalk"</b>
-///   wired via <see cref="LordStaticEffect"/>:
+///   wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Goblin</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>grantedKeywords: ["Mountainwalk"]</c>, <c>includeSelf: false</c>,
 ///   <c>allPlayers: true</c>. Layer 7c for P/T and Layer 6 for the
@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 /// the combat helper reads it when ready).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Goblin King isn't on the battlefield so the bonus lifts correctly,
@@ -78,7 +78,7 @@ public static class GoblinKingFactory
     /// <summary>
     /// Construct a fully-wired Goblin King. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Mountainwalk to
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Mountainwalk to
     /// every OTHER Goblin in play (controlled by any player — Lord of
     /// Atlantis posture) is registered against the layers service.
     /// </summary>
@@ -109,7 +109,7 @@ public static class GoblinKingFactory
             // includeSelf: false honours the "Other" qualifier — a single
             // Goblin King doesn't buff itself; two Goblin Kings buff each
             // other (each is "Other" relative to the other's static).
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Goblin,
                 power: 1,

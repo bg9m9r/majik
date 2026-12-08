@@ -123,61 +123,13 @@ public sealed class AnimateLandEffect : ContinuousEffect
         var head = new AnimateLandEffect(
             target, subtype, basePower, baseToughness, grantsHaste, expiresAtEndOfTurn);
         service.Register(head);
-        service.Register(new AnimateLandSetPTEffect(target, basePower, baseToughness, expiresAtEndOfTurn));
+        service.Register(PtEffects.AnimatedBasePt(target, basePower, baseToughness, expiresAtEndOfTurn));
         if (grantsHaste)
         {
             service.Register(new AnimateLandKeywordEffect(target, "Haste", expiresAtEndOfTurn));
         }
         return head;
     }
-}
-
-/// <summary>
-/// CR 613.7b — Layer-7b set-base P/T companion of <see cref="AnimateLandEffect"/>.
-/// Sets the animated permanent's base P/T. Lands on a creature row because the
-/// paired Layer-4 grant drives the
-/// <see cref="ContinuousEffectsService.Compute(Permanent)"/> creature-row
-/// upgrade.
-/// </summary>
-public sealed class AnimateLandSetPTEffect : ContinuousEffect
-{
-    private readonly Permanent _target;
-    private readonly bool _expiresAtEndOfTurn;
-
-    public int NewPower { get; }
-    public int NewToughness { get; }
-
-    public AnimateLandSetPTEffect(Permanent target, int power, int toughness, bool expiresAtEndOfTurn = false)
-    {
-        _target = target ?? throw new ArgumentNullException(nameof(target));
-        Tracks(_target);
-        NewPower = power;
-        NewToughness = toughness;
-        _expiresAtEndOfTurn = expiresAtEndOfTurn;
-    }
-
-    public override Layer Layer => Layer.PT_SetBase;
-    public override Permanent? Source => _target;
-    public override bool IsActive() => _target.Zone == Majik.Core.Zones.ZoneType.Battlefield;
-    public override bool ExpiresAtEndOfTurn => _expiresAtEndOfTurn;
-    public override bool AppliesTo(Creature creature) => ReferenceEquals(creature, _target);
-    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
-
-    public override void Apply(CreatureCharacteristics chars)
-    {
-        chars.Power = NewPower;
-        chars.Toughness = NewToughness;
-    }
-
-    /// <summary>
-    /// Sim-only: reconstruct an identical <see cref="AnimateLandSetPTEffect"/> bound to
-    /// <paramref name="clonedSource"/> for the search-sandbox clone.
-    /// preserves: NewPower, NewToughness, ExpiresAtEndOfTurn; target → clonedSource.
-    /// </summary>
-    internal override ContinuousEffect? CloneForSim(
-        Permanent clonedSource,
-        System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => new AnimateLandSetPTEffect(clonedSource, NewPower, NewToughness, _expiresAtEndOfTurn);
 }
 
 /// <summary>

@@ -33,13 +33,13 @@ namespace Majik.Core.CardData.Factories;
 /// ### Lord static — "Other Goblins you control get +1/+1"
 /// CR 613.7c (P/T layer). Wired verbatim from
 /// <see cref="GoblinChieftainFactory"/>'s lord static via
-/// <see cref="LordStaticEffect"/>: <c>matchingSubtype: Goblin</c>,
+/// <see cref="Majik.Core.Effects.PtEffects.Lord"/>: <c>matchingSubtype: Goblin</c>,
 /// <c>power: 1, toughness: 1</c>, no granted keywords (Trashmaster grants
 /// no Haste, unlike Chieftain), <c>includeSelf: false</c> (the "Other"
 /// clause — Trashmaster doesn't pump itself), <c>opponentsOnly: false</c>
 /// (controller-scoped — CR 109.5 "you"). Multiple copies stack. The effect
 /// only registers when a live <see cref="ContinuousEffectsService"/> is
-/// supplied; <see cref="LordStaticEffect.IsActive"/> short-circuits on LTB.
+/// supplied; <see cref="Majik.Core.Effects.PtEffects.Lord"/> short-circuits on LTB.
 ///
 /// ### "Sacrifice a Goblin: Destroy target artifact"
 /// CR 602 — activated ability. The cost is "sacrifice a Goblin" (a Goblin
@@ -97,7 +97,7 @@ public static class GoblinTrashmasterFactory
     /// <summary>
     /// Construct a fully-wired Goblin Trashmaster. When
     /// <paramref name="continuousEffects"/> is supplied, the
-    /// "Other Goblins you control get +1/+1" <see cref="LordStaticEffect"/>
+    /// "Other Goblins you control get +1/+1" <see cref="Majik.Core.Effects.PtEffects.Lord"/>
     /// is registered against the layers service.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
@@ -121,7 +121,7 @@ public static class GoblinTrashmasterFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Goblin,
                 power: 1,

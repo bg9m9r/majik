@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 /// ### "{2}{G}{G}{G}: Elf creatures you control get +3/+3 and gain trample until end of turn." (CR 602 / 613)
 /// An <see cref="ActivatedAbility"/> costing {2}{G}{G}{G}. On resolution it
 /// snapshots the Elves the controller controls and, for each, registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+3/+3, Layer 7c per CR 613.1c) and a
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3/+3, Layer 7c per CR 613.1c) and a
 /// <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample", Layer 6 per CR
 /// 613.1c / 702.19). Both expire at cleanup (CR 514.2). Same temporary-team-pump
 /// shape as <see cref="ElvishWarmasterFactory.ApplyOverrun"/> /
@@ -181,7 +181,7 @@ public static class EzuriRenegadeLeaderFactory
 
             // CR 613.1c Layer 7c — +3/+3 pump (until end of turn).
             elf.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(elf, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(elf, PumpPower, PumpToughness));
 
             // CR 613.1c Layer 6 — Trample grant (CR 702.19, until end of turn).
             elf.ActiveEffects.Register(

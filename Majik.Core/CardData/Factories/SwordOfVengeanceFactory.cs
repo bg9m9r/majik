@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+0"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads the source's <see cref="Permanent.AttachedTo"/>
 ///   dynamically, so re-equipping transfers the boost without
 ///   re-registration. Mirrors <see cref="LavaspurBootsFactory"/> /
@@ -122,7 +122,7 @@ public static class SwordOfVengeanceFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 0));
 
             // CR 702.7 / 702.20 / 702.19 / 702.10 — grant the four evergreen
             // combat keywords (CR 613.1f, Layer 6 ability-adding). Each grant

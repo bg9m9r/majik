@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///      is treated as inactive (base clause applies). Same posture as
 ///      <see cref="FatalPushFactory.IsRevoltActive"/>.
 ///   3. Amount = Morbid ? -13/-13 : -1/-1 — register a
-///      <see cref="PumpUntilEndOfTurnEffect"/> on the target's
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the target's
 ///      <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT).
 ///      Same Layer 7c pump shape as <see cref="DisfigureFactory"/>; the
 ///      Morbid magnitude is just the conditional value supplied to the same
@@ -112,7 +112,7 @@ public static class TragicSlipFactory
                             // null (shape tests) → silent no-op.
                             if (target.ActiveEffects == null) return;
                             target.ActiveEffects.Register(
-                                new PumpUntilEndOfTurnEffect(target, amount, amount));
+                                PtEffects.PumpUntilEndOfTurn(target, amount, amount));
                         }),
                 };
             });

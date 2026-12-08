@@ -28,13 +28,13 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"During your turn, this creature gets +2/+0" (CR 613.3c / CR 611.2c).</b>
 ///   A Layer 7c characteristic-modifying static gated on "is it the
 ///   controller's turn?". Implemented via the reusable
-///   <see cref="WhileControllersTurnPumpEffect"/> — the direct sibling of
-///   <see cref="WhileAttackingPumpEffect"/> (Adanto Vanguard), swapping the
+///   <see cref="Majik.Core.Effects.PtEffects.DuringYourTurn"/> — the direct sibling of
+///   <see cref="Majik.Core.Effects.PtEffects.WhileAttacking"/> (Adanto Vanguard), swapping the
 ///   "is attacking" predicate for an "is it my turn" predicate. The buff
 ///   appears the instant the active player becomes this creature's controller
 ///   (CR 500.1) and lifts the instant the turn passes; the effect never
 ///   expires while the source is on the battlefield (the gate lives in
-///   <see cref="WhileControllersTurnPumpEffect.AppliesTo"/>, Prune-safe).
+///   <see cref="Majik.Core.Effects.PtEffects.DuringYourTurn"/>, Prune-safe).
 ///
 /// ## Madness (NOT wired here — intrinsic)
 /// Madness {1}{R} works intrinsically for every catalogued card (CR 702.35)
@@ -101,13 +101,10 @@ public static class SkophosReaverFactory
         // ----------------------------------------------------------------
         if (effects != null)
         {
-            effects.Register(new WhileControllersTurnPumpEffect(
+            effects.Register(PtEffects.DuringYourTurn(
                 card,
                 OwnTurnPowerBonus,
-                OwnTurnToughnessBonus,
-                isControllersTurn: () =>
-                    effects.ActivePlayer != null
-                    && ReferenceEquals(effects.ActivePlayer, card.Controller)));
+                OwnTurnToughnessBonus));
         }
 
         return card;

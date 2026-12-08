@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   those self-pumping creatures: the pump lands on the EQUIPPED creature
 ///   (the Gear's <see cref="Permanent.AttachedTo"/>), not the Gear itself.
 ///   On resolve, if the Gear is attached to a creature, a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) is registered on that
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) is registered on that
 ///   creature's <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g;
 ///   expiry CR 514.2). If unattached (or its bearer has no live
 ///   <see cref="ContinuousEffectsService"/> — shape-only tests), the resolve
@@ -122,7 +122,7 @@ public static class AdventuringGearFactory
                 if (rc.SourceView(card).Status.AttachedTo is Creature equipped)
                 {
                     equipped.ActiveEffects?.Register(
-                        new PumpUntilEndOfTurnEffect(equipped, PumpAmount, PumpAmount));
+                        PtEffects.PumpUntilEndOfTurn(equipped, PumpAmount, PumpAmount));
                 }
             });
 

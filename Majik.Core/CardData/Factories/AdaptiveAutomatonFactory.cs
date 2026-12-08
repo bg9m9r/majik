@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ### "Other creatures you control of the chosen type get +1/+1."
 /// (CR 613.7c — Layer 7c P/T modification.) Wired via
-/// <see cref="LordStaticEffect"/> with the default controller filter
+/// <see cref="Majik.Core.Effects.PtEffects.Lord"/> with the default controller filter
 /// (<c>opponentsOnly: false</c>, <c>allPlayers: false</c>) so the buff applies
 /// only to creatures the source's controller controls, and
 /// <c>includeSelf: false</c> honours "Other" (CR 109.5). The effect's
@@ -99,7 +99,7 @@ public static class AdaptiveAutomatonFactory
         {
             if (choice.Subtype is not { } chosen) return () => { };
             var isType = new AddSubtypeEffect(card, chosen, ObjectTracking.None);
-            var lord = new LordStaticEffect(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+            var lord = PtEffects.Lord(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
                 grantedKeywords: null, includeSelf: false, opponentsOnly: false, allPlayers: false);
             s.Effects.Register(isType);
             s.Effects.Register(lord);
@@ -117,14 +117,14 @@ public static class AdaptiveAutomatonFactory
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="continuousEffects"/> is
     /// also supplied, both the chosen-type <see cref="AddSubtypeEffect"/> and
-    /// the +1/+1 <see cref="LordStaticEffect"/> are registered against the
+    /// the +1/+1 <see cref="Majik.Core.Effects.PtEffects.Lord"/> are registered against the
     /// layers service. The card shape is always wired regardless of which
     /// services are present.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
     /// chosen-type <see cref="AddSubtypeEffect"/> and the +1/+1
-    /// <see cref="LordStaticEffect"/> against. May be null — no live
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> against. May be null — no live
     /// effects.</param>
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Adaptive Automaton's controller. May be
@@ -160,7 +160,7 @@ public static class AdaptiveAutomatonFactory
                 // CR 613.7c — "Other creatures you control of the chosen type
                 // get +1/+1." Default controller filter (own creatures only),
                 // includeSelf: false honours "Other" (CR 109.5).
-                continuousEffects.Register(new LordStaticEffect(
+                continuousEffects.Register(PtEffects.Lord(
                     source: card,
                     matchingSubtype: chosen,
                     power: 1,

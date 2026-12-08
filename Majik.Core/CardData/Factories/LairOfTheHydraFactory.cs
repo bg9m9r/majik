@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <see cref="CardSubtype.Hydra"/> subtype. The printed Land type is
 ///       left intact ("It's still a land", CR 613.1c). No printed keywords
 ///       on the animated body.
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T <c>X/X</c>, with the X sampled at resolution from the
 ///       caller-supplied <paramref name="xValueProvider"/>. Same posture as
 ///       <see cref="LavaclawReachesFactory"/> — the engine has no live
@@ -185,7 +185,7 @@ public static class LairOfTheHydraFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T to X/X (CR 613.7b).
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, x, x));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, x, x));
                 return ValueTask.CompletedTask;
             });
 

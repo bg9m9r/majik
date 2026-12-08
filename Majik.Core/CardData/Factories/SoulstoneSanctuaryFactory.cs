@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///       CR 205.3m "all creature types"), and a Vigilance keyword marker
 ///       (CR 702.20). The printed Land type stays ("It's still a land",
 ///       CR 613.1c).
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 3/3 (CR 613.7b).
 ///
 /// ## "Every creature type" simplification (v1 gap)
@@ -102,8 +102,8 @@ public static class SoulstoneSanctuaryFactory
                     expiresAtEndOfTurn: false));
 
                 // Layer 7b — set base P/T 3/3, permanent.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
-                    land, Power, Toughness, expiresAtEndOfTurn: false));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
+                    land, Power, Toughness, untilEndOfTurn: false));
             });
 
         land.AddAbility(new ActivatedAbility(

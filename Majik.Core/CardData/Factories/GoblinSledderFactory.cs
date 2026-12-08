@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   sacrifice (canonical goblin-aggro line: sledder eats sledder when
 ///   it's the only Goblin left). A single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> is declared; on resolution the chosen
-///   creature gets a Layer 7c <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1)
+///   creature gets a Layer 7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1)
 ///   via the supplied <see cref="ContinuousEffectsService"/> (no-op when
 ///   the target has no <see cref="Creature.ActiveEffects"/> service —
 ///   shape-only test path).
@@ -97,7 +97,7 @@ public static class GoblinSledderFactory
                 // CR 613.1f / Layer 7c. ActiveEffects null = shape-only
                 // test path; pump silently no-ops in that case.
                 target.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(target, 1, 1));
+                    PtEffects.PumpUntilEndOfTurn(target, 1, 1));
             });
 
         pumpAbility = new ActivatedAbility(

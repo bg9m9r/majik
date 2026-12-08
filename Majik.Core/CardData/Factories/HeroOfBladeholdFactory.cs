@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 105 — white from the {W} pips).
 /// - <b>Battle cry (CR 702.92)</b> — an <see cref="Triggers.OnAttackSelf"/>
 ///   <see cref="TriggeredAbility"/> that, on resolution, registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> of +1/+0 (CR 514.2 cleanup
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of +1/+0 (CR 514.2 cleanup
 ///   expiry) on every OTHER attacking creature. The "each other attacking
 ///   creature" set is read from the supplied
 ///   <paramref name="attackingCreaturesSource"/> closure (same source-closure
@@ -129,7 +129,7 @@ public static class HeroOfBladeholdFactory
                     // one the grant silently no-ops (same posture as
                     // LegionLoyalistFactory's Battalion grant).
                     if (atk.ActiveEffects == null) continue;
-                    atk.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(atk, 1, 0));
+                    atk.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(atk, 1, 0));
                 }
             });
 

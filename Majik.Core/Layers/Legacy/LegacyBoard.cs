@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Combat;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -45,6 +46,8 @@ internal sealed record LegacyCapture(BoardState Board, IReadOnlyList<ActiveEffec
 ///   (<see cref="AbilityChange.RemoveAll"/>, <see cref="LayerPart.Control"/>,
 ///   <see cref="TypeChange.SetLandTypes"/>): the legacy pipeline special-cases
 ///   exactly these, outside their <c>Apply</c>;</item>
+///   <item>an <see cref="IDefinedEffect"/> is data already and is taken as it is
+///   (structural step 6.6, #4588: every power and toughness effect of the engine);</item>
 ///   <item>every other class is an <see cref="LayerPart.Opaque"/> part: the set of
 ///   objects it affects is its own <see cref="ContinuousEffect.AppliesTo(Permanent)"/>,
 ///   asked when the part first applies, and what it does is its own
@@ -119,6 +122,22 @@ internal static class LegacyBoard
 
             if (!effect.ChangesCharacteristics) continue;
 
+            // #4588: an effect that is data goes to the engine as it is.
+            if (effect is IDefinedEffect data)
+            {
+                if (effect.StaticAbilityOf is { } holder && byRef.TryGetValue(holder.Ref, out var holding))
+                {
+                    holding.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(data.Def)));
+                    continue;
+                }
+                // CR 611.2c: bound to one object, its set is locked to it.
+                if (data.Anchor is { } anchor && !byRef.ContainsKey(anchor.Ref)) continue;
+                created.Add(new ActiveEffect(
+                    data.Def, data.Anchor?.Ref ?? default, data.You?.Ref ?? default, stamp,
+                    data.Anchor is { } bound ? [bound.Ref] : null, ExpiresAt.Never));
+                continue;
+            }
+
             LayerPart part;
             if (effect is LoseAllAbilitiesEffect)
             {
@@ -160,7 +179,10 @@ internal static class LegacyBoard
 
         var board = new BoardState(
             objects.Select(o => o.ToBoardObject()),
-            game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal)));
+            game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal)))
+        {
+            ActivePlayer = layers.ActivePlayer?.Ref,
+        };
         return new LegacyCapture(board, created, opaque);
     }
 
@@ -342,6 +364,8 @@ internal static class LegacyBoard
                         .Select(c => new CounterOnObject(c.Key, c.Value, permanent.Counters.Since(c.Key))).ToImmutableArray(),
                 AttachedTo = onBattlefield ? permanent!.AttachedTo?.Ref : null,
                 Tapped = onBattlefield && permanent!.IsTapped,
+                IsToken = permanent is { IsToken: true },
+                Attacking = onBattlefield && permanent!.IsAttacking(),
             };
         }
     }

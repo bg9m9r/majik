@@ -161,7 +161,7 @@ public static class MightOfTheMeekFactory
         if (controlsMouse)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, ConditionalPumpPower, 0));
+                PtEffects.PumpUntilEndOfTurn(target, ConditionalPumpPower, 0));
         }
     }
 }

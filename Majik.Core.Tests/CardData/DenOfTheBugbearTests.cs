@@ -28,7 +28,7 @@ namespace Majik.Core.Tests.CardData;
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Mana ability ({T}: Add {R}) + animate ability + attack-trigger shape.
 /// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> +
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature type + Goblin subtype on Layer 4.
 ///     * Records 3/2 base P/T on Layer 7b.
 ///     * Both expire at end of turn.
