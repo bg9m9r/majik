@@ -451,9 +451,9 @@ public static class OracleActivatedAbilityBinder
         @"^Remove (a|one|two|three|four|five|\d+) \+1/\+1 counters? from this creature$",
         RegexOptions.IgnoreCase);
 
-    // Matches a single sacrifice cost token: "another" and the noun.
+    // Matches a single sacrifice cost token: the article and the noun.
     private static readonly Regex SacrificeTypedTokenRegex = new(
-        @"^Sacrifice (?:an?|(?<another>another)) (?<noun>[A-Za-z]+(?: or [A-Za-z]+)?)$",
+        @"^Sacrifice (?<article>an?|another) (?<noun>[A-Za-z]+(?: or [A-Za-z]+)?)$",
         RegexOptions.IgnoreCase);
 
     // Spelled-out small counts that appear on real "Remove N +1/+1 counters"
@@ -3556,11 +3556,11 @@ public static class OracleActivatedAbilityBinder
                 // (CR 109.5 — "you" is the ability's controller).
                 var noun = sacTyped.Groups["noun"].Value;
                 if (PermanentNoun.Parse(noun) is not { } wanted) return null;
-                var another = sacTyped.Groups["another"].Success;
+                var article = sacTyped.Groups["article"].Value.ToLowerInvariant();
                 costs.Add(new SacrificeFilteredCost(
                     wanted.Matches,
-                    $"sacrifice {(another ? "another" : "a")} {noun}",
-                    excludeSelf: another ? bearer : null)
+                    $"sacrifice {article} {noun}",
+                    excludeSelf: article == "another" ? bearer : null)
                 {
                     Source = bearer,
                 });
@@ -3603,7 +3603,10 @@ public static class OracleActivatedAbilityBinder
 
         if (tapped)
         {
-            costs.Add(AdditionalCost.Tap(bearer));
+            // CR 601.2h — first: the bearer may be what another part of the
+            // cost sacrifices ("{T}, Sacrifice a creature"), and a card that
+            // left the battlefield can't be tapped.
+            costs.Insert(0, AdditionalCost.Tap(bearer));
         }
 
         // A pinger / pump must have SOME cost; an empty cost list would mean we
