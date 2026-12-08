@@ -62,7 +62,7 @@ public class JsonCardDefToCardDefParityTests
             $"the committed golden digest must exist at {goldenPath} " +
             "(regenerate with MAJIK_REGEN_JSON_PARITY=1 against the pre-reroute code)");
 
-        var golden = File.ReadAllText(goldenPath);
+        var golden = SnapshotSummary.ReadCommitted(goldenPath);
 
         // Byte-identical to the pre-Slice-2 capture — zero behaviour change.
         actual.Should().Be(golden);
