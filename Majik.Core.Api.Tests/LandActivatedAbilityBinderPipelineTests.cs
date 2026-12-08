@@ -92,7 +92,9 @@ public class LandActivatedAbilityBinderPipelineTests
 
     /// <summary>Run the ability's TargetRequests through the real collection
     /// pipeline with the given agent, stamp ChosenTargets, then execute the
-    /// effect — the path ActivationPipeline drives in prod.</summary>
+    /// effect — the path ActivationPipeline drives in prod. Nothing here
+    /// answers a facade seat's prompt, so a question that reaches one (a seat
+    /// whose agent was not replaced) fails instead of waiting for ever.</summary>
     private static void CollectAndExecute(
         ActivatedAbility ability, GameContext ctx, IPlayerAgent? agent)
     {
@@ -101,7 +103,7 @@ public class LandActivatedAbilityBinderPipelineTests
         ability.SetChosenTargets(collected);
         foreach (var e in ability.Effects)
             e.ExecuteAsync(ResolutionContext.For(ctx.Self, agent, ctx, null))
-                .GetAwaiter().GetResult();
+                .AsTask().WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
     }
 
     private static void OnBattlefield(GameFacade facade, Land land)
@@ -541,6 +543,11 @@ public class LandActivatedAbilityBinderPipelineTests
             .Single(a => a.TargetRequests.Count > 0);
         ability.TargetRequests.Should().ContainSingle()
             .Which.Description.Should().Be("target land");
+
+        // "Its controller may search": Bob is asked, and declines.
+        var bobAgent = new ScriptedAgent();
+        bobAgent.QueueYesNo(false);
+        facade.ReplaceAgent(facade.Bob.Id, bobAgent);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bobLand });
@@ -1154,19 +1161,12 @@ public class LandActivatedAbilityBinderPipelineTests
         // (ScriptedAgent.ChooseLibraryPickAsync returns candidates[0]).
         var bobAgent = new ScriptedAgent();
         bobAgent.QueueYesNo(true);
-        AgentRegistry.Set(bob, bobAgent);
+        facade.ReplaceAgent(bob.Id, bobAgent);
 
-        try
-        {
-            // Alice's agent chooses the target (Bob's nonbasic land).
-            var aliceAgent = new ScriptedAgent();
-            aliceAgent.QueueTargets(new object[] { bobNonbasic });
-            CollectAndExecute(channel, Ctx(facade), aliceAgent);
-        }
-        finally
-        {
-            AgentRegistry.Remove(bob);
-        }
+        // Alice's agent chooses the target (Bob's nonbasic land).
+        var aliceAgent = new ScriptedAgent();
+        aliceAgent.QueueTargets(new object[] { bobNonbasic });
+        CollectAndExecute(channel, Ctx(facade), aliceAgent);
 
         bob.Zones.Graveyard.GetCards().Should().Contain(bobNonbasic,
             "the targeted nonbasic land is destroyed");
@@ -1204,17 +1204,11 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var bobAgent = new ScriptedAgent();
         bobAgent.QueueYesNo(false);
-        AgentRegistry.Set(bob, bobAgent);
-        try
-        {
-            var aliceAgent = new ScriptedAgent();
-            aliceAgent.QueueTargets(new object[] { bobNonbasic });
-            CollectAndExecute(channel, Ctx(facade), aliceAgent);
-        }
-        finally
-        {
-            AgentRegistry.Remove(bob);
-        }
+        facade.ReplaceAgent(bob.Id, bobAgent);
+
+        var aliceAgent = new ScriptedAgent();
+        aliceAgent.QueueTargets(new object[] { bobNonbasic });
+        CollectAndExecute(channel, Ctx(facade), aliceAgent);
 
         bob.Zones.Graveyard.GetCards().Should().Contain(bobNonbasic,
             "the targeted nonbasic land is still destroyed");
