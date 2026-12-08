@@ -87,10 +87,12 @@ public static class EffectiveManaAbilities
         // Only lands are subject to the CR 305.6 retyping override.
         // Non-land permanents keep their printed mana abilities until a
         // future PR widens scope (Pithing Needle, etc.).
-        if (permanent is not Land land)
+        if (!CurrentTypes.HasType(permanent, CardType.Land))
             return permanent.Abilities.OfType<IManaAbility>().ToList();
 
-        var printedSubtypes = land.Subtypes.ToHashSet();
+        // The printed side of the comparison: CR 305.6 gives a mana ability
+        // for a basic land type the land has now and does not print.
+        var printedSubtypes = permanent.Subtypes.ToHashSet();
         var effective = layers.Compute(permanent).Subtypes;
 
         // CR 305.7 — an effect that sets the land's subtype (Blood Moon,
@@ -100,12 +102,12 @@ public static class EffectiveManaAbilities
         // Blood Moon taps for {R} only, not {U} or {R}).
         if (layers.LosesRulesTextAbilities(permanent))
         {
-            var holder = controller ?? land.Controller
+            var holder = controller ?? permanent.Controller
                 ?? throw new InvalidOperationException(
-                    $"Cannot synthesize basic mana ability for {land.Name}: no controller set.");
+                    $"Cannot synthesize basic mana ability for {permanent.Name}: no controller set.");
             return effective
                 .Where(BasicLandManaColors.IsBasicLandSubtype)
-                .Select(st => (IManaAbility)BuildBasicMana(land, holder, st))
+                .Select(st => (IManaAbility)BuildBasicMana(permanent, holder, st))
                 .ToList();
         }
 
@@ -132,12 +134,12 @@ public static class EffectiveManaAbilities
         // Synthesized on demand (not stored on the card); the ability's
         // controller is the land's current controller, or an explicitly
         // supplied override.
-        var owner = controller ?? land.Controller
+        var owner = controller ?? permanent.Controller
             ?? throw new InvalidOperationException(
-                $"Cannot synthesize basic mana ability for {land.Name}: no controller set.");
+                $"Cannot synthesize basic mana ability for {permanent.Name}: no controller set.");
 
         var synthesized = newlyAcquiredBasics
-            .Select(st => (IManaAbility)BuildBasicMana(land, owner, st));
+            .Select(st => (IManaAbility)BuildBasicMana(permanent, owner, st));
 
         if (isAdditive)
         {
@@ -153,7 +155,7 @@ public static class EffectiveManaAbilities
         return synthesized.ToList();
     }
 
-    private static ManaAbility BuildBasicMana(Land source, Player controller, CardSubtype basic)
+    private static ManaAbility BuildBasicMana(Permanent source, Player controller, CardSubtype basic)
     {
         var color = BasicLandManaColors.Map[basic];
         return new ManaAbility(source, controller, ManaCost.Parse(color));

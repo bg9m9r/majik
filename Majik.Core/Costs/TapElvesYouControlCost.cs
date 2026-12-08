@@ -14,9 +14,9 @@ public sealed class TapElvesYouControlCost : TapPermanentsCost
     public int Count => Requirement.Count;
 
     /// <summary>A choice made ahead of payment.</summary>
-    public IReadOnlyList<Creature>? Targets
+    public IReadOnlyList<Permanent>? Targets
     {
-        get => Chosen?.OfType<Creature>().ToList();
+        get => Chosen?.ToList();
         set => ChooseTapped(value?.Take(Count).ToList<Permanent>());
     }
 
@@ -25,5 +25,5 @@ public sealed class TapElvesYouControlCost : TapPermanentsCost
     public override string Description => $"tap {Count} untapped Elves you control";
 
     protected override bool Matches(Permanent permanent) =>
-        permanent.IsEffectivelyCreature() && permanent.HasSubtype(CardSubtype.Elf);
+        permanent.IsEffectivelyCreature() && CurrentTypes.HasSubtype(permanent, CardSubtype.Elf);
 }

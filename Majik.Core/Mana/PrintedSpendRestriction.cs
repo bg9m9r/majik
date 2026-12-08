@@ -239,15 +239,15 @@ public static class PrintedSpendRestriction
             case "colorless": return card => CardColors.GetColors(card).Count == 0;      // CR 105.2c
             case "multicolored": return card => CardColors.GetColors(card).Count >= 2;   // CR 105.4
             case "legendary": return card => card.HasSupertype(CardSupertype.Legendary); // CR 205.4d
-            case "noncreature": return card => !card.HasType(CardType.Creature);
+            case "noncreature": return card => !CurrentTypes.HasType(card, CardType.Creature);
         }
         foreach (var form in Singulars(w))
         {
             if (Enum.TryParse<CardType>(form, ignoreCase: true, out var type) && Enum.IsDefined(type))
-                return card => card.HasType(type);
+                return card => CurrentTypes.HasType(card, type);
             if (Enum.TryParse<CardSubtype>(form, ignoreCase: true, out var subtype) && Enum.IsDefined(subtype)
                 && !int.TryParse(form, out _))
-                return card => card.HasSubtype(subtype);
+                return card => CurrentTypes.HasSubtype(card, subtype);
         }
         return null;
     }

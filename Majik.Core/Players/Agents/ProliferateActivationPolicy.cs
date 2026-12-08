@@ -55,8 +55,8 @@ public static class ProliferateActivationPolicy
     private static bool DoesRealWork(Player self, object candidate) => candidate switch
     {
         Permanent p when !ReferenceEquals(p.Controller ?? p.Owner, self)
-            => p.HasType(CardType.Creature) && p.Counters.Count(CounterType.MinusOneMinusOne) > 0,
-        Permanent p => p.HasType(CardType.Planeswalker) && p.Counters.Count(CounterType.Loyalty) > 0,
+            => CurrentTypes.HasType(p, CardType.Creature) && p.Counters.Count(CounterType.MinusOneMinusOne) > 0,
+        Permanent p => CurrentTypes.HasType(p, CardType.Planeswalker) && p.Counters.Count(CounterType.Loyalty) > 0,
         Player opponent when !ReferenceEquals(opponent, self) => opponent.GetCounters(CounterType.Poison) > 0,
         _ => false,
     };

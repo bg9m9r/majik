@@ -112,7 +112,7 @@ public class CostReductionAbility : IAbility
     }
 
     public static CostReductionAbility AffinityFor(CardType type) =>
-        new(1, c => c.HasType(type), $"Affinity for {type.ToString().ToLowerInvariant()}s") { KeywordName = "Affinity" };
+        new(1, c => CurrentTypes.HasType(c, type), $"Affinity for {type.ToString().ToLowerInvariant()}s") { KeywordName = "Affinity" };
 }
 
 /// <summary>

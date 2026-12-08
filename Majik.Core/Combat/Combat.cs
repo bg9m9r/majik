@@ -292,7 +292,7 @@ public class Combat
     /// as Ninjutsu does to the unblocked attacker it bounces — CR 702.49e).
     /// Returns true if an entry was removed.
     /// </summary>
-    public bool RemoveAttacker(Cards.Creature creature)
+    public bool RemoveAttacker(Cards.Permanent creature)
     {
         if (creature == null) throw new ArgumentNullException(nameof(creature));
         return _attackers.RemoveAll(a => ReferenceEquals(a.Creature, creature)) > 0;

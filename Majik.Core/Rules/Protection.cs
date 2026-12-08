@@ -50,7 +50,7 @@ public static class Protection
                 // CR 702.16 — a player's protection from a card type (Serra's Emissary).
                 if (ProtectionQuality.Characteristics.Card(source) is not { } sourceCard) return false;
                 foreach (CardType type in Enum.GetValues<CardType>())
-                    if (sourceCard.HasType(type) && PlayerStaticAbilities.HasProtectionFromCardType(player, type))
+                    if (CurrentTypes.HasType(sourceCard, type) && PlayerStaticAbilities.HasProtectionFromCardType(player, type))
                         return true;
                 return false;
             default:
@@ -127,7 +127,7 @@ public static class Protection
 
         var sourceSubtypes = source is Permanent perm
             ? perm.GetEffectiveSubtypes()
-            : (IReadOnlySet<CardSubtype>)source.Subtypes.ToHashSet();
+            : (IReadOnlySet<CardSubtype>)CurrentTypes.Subtypes(source).ToHashSet();
         if (sourceSubtypes.Count == 0) return false;
 
         foreach (var quality in Qualities(card))

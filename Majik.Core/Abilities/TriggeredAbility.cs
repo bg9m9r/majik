@@ -53,7 +53,34 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// keyword binder never wires it twice (#3839). Null for other triggers.</summary>
     public string? KeywordName { get; set; }
 
-    public Player Controller { get; }
+    /// <summary>
+    /// CR 603.3a — the controller of a triggered ability is the player who
+    /// controlled its source when it triggered. For an ability of a permanent
+    /// on the battlefield that is the permanent's controller at that moment
+    /// (CR 108.4, 110.2: a stolen permanent's abilities are the thief's),
+    /// stamped as it triggers and kept per firing like the source stamps
+    /// (#4225); before it triggers, and for a delayed trigger (CR 603.7d) or a
+    /// source off the battlefield, the player it was built for.
+    /// </summary>
+    public Player Controller => ControllerWhenTriggered ?? SourceController() ?? _builtFor;
+
+    private readonly Player _builtFor;
+
+    /// <summary>#4225 — the source's controller when the current firing
+    /// triggered (CR 603.3a). Null before the ability triggers, once the
+    /// firing has resolved, and for an ability whose controller is fixed
+    /// (<see cref="SourceController"/> gives none).</summary>
+    public Player? ControllerWhenTriggered { get; private set; }
+
+    /// <summary>
+    /// #4225 — "you" for this ability right now: the controller of its source
+    /// permanent while that permanent is on the battlefield (CR 108.4, 110.2),
+    /// otherwise null. A delayed triggered ability is controlled by the player
+    /// who controlled what created it (CR 603.7d), so it has none.
+    /// </summary>
+    public Player? SourceController() =>
+        this is not DelayedTriggeredAbility
+        && Source is Permanent { Zone: ZoneType.Battlefield, Controller: { } c } ? c : null;
     public DateTime Timestamp { get; }
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
@@ -321,8 +348,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
 
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
-    private Queue<(int? Zones, ObjectRef? Object)> _firingStamps = new();
-    private Dictionary<Guid, (int? Zones, ObjectRef? Object)> _entryStamps = new();
+    private Queue<(int? Zones, ObjectRef? Object, Player? Controller)> _firingStamps = new();
+    private Dictionary<Guid, (int? Zones, ObjectRef? Object, Player? Controller)> _entryStamps = new();
 
     // The objects this ability and its firings waiting for the stack, or on it,
     // refer to.
@@ -351,7 +378,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
         SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
-        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceZoneChangesWhenTriggered, SourceObject));
+        ControllerWhenTriggered = SourceController();
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered));
     }
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
@@ -382,7 +410,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            if (_entryStamps.Remove(entryId, out var stamp)) (SourceZoneChangesWhenTriggered, SourceObject) = stamp;
+            if (_entryStamps.Remove(entryId, out var stamp)) (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered) = stamp;
         }
     }
 
@@ -412,7 +440,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         Func<TriggeredAbility, bool>? interveningIfFor = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _builtFor = controller ?? throw new ArgumentNullException(nameof(controller));
         Condition = condition ?? throw new ArgumentNullException(nameof(condition));
         ActiveWhen = activeWhen;
 
@@ -712,7 +740,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
         var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject));
+            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered));
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -778,20 +806,23 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         _chosenTargets = Array.Empty<IReadOnlyList<object>>();
         _chosenModes = null;
         _chosenDamageDivision = null;
+        // CR 603.3a — the firing is over: until the ability triggers again its
+        // controller is its source's (a stolen permanent given back).
+        ControllerWhenTriggered = null;
     }
 
     private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
         IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object, int? Amount,
-        (int? Zones, ObjectRef? Object) Stamp) Lend(
+        (int? Zones, ObjectRef? Object, Player? Controller) Stamp) Lend(
         IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
         IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering, int? amount,
-        (int? Zones, ObjectRef? Object) stamp)
+        (int? Zones, ObjectRef? Object, Player? Controller) stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
         var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject));
-        (SourceZoneChangesWhenTriggered, SourceObject) = stamp;
+            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered));
+        (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered) = stamp;
         _chosenTargets = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;

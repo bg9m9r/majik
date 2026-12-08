@@ -224,7 +224,7 @@ public static class LibraryTopPlayPermissions
         if (controller == null) return null;
         var top = TopOfLibrary(controller);
         if (top == null) return null;
-        return MayPlayTopCard(controller, top) && top.HasType(CardType.Land) ? top : null;
+        return MayPlayTopCard(controller, top) && CurrentTypes.HasType(top, CardType.Land) ? top : null;
     }
 
     /// <summary>
@@ -250,7 +250,7 @@ public static class LibraryTopPlayPermissions
     {
         if (controller == null || card == null) return false;
         // CR 601.1 — lands are played, not cast.
-        if (card.HasType(CardType.Land)) return false;
+        if (CurrentTypes.HasType(card, CardType.Land)) return false;
         if (!ReferenceEquals(TopOfLibrary(controller), card)) return false;
 
         var store = Current;
@@ -291,7 +291,7 @@ public static class LibraryTopPlayPermissions
     public static IAlternativeCost? MandatoryTopCastAltCostFor(Player controller, ICard card)
     {
         if (controller == null || card == null) return null;
-        if (card.HasType(CardType.Land)) return null;
+        if (CurrentTypes.HasType(card, CardType.Land)) return null;
         if (!ReferenceEquals(TopOfLibrary(controller), card)) return null;
 
         var store = Current;
@@ -363,8 +363,8 @@ public static class LibraryTopPlayPermissions
 
     private static bool Matches(TopPlayFilter filter, ICard card) => filter switch
     {
-        TopPlayFilter.Lands => card.HasType(CardType.Land),
-        TopPlayFilter.Creatures => card.HasType(CardType.Creature),
+        TopPlayFilter.Lands => CurrentTypes.HasType(card, CardType.Land),
+        TopPlayFilter.Creatures => CurrentTypes.HasType(card, CardType.Creature),
         TopPlayFilter.Any => true,
         // Artifacts / Colorless are cast-only filters — they never make a card
         // PLAYABLE-as-a-land (MayPlayTopCard); they only authorize casting
@@ -379,13 +379,13 @@ public static class LibraryTopPlayPermissions
     // a card with no colours is colourless).
     private static bool MatchesCast(TopPlayFilter filter, ICard card) => filter switch
     {
-        TopPlayFilter.Artifacts => card.HasType(CardType.Artifact),
+        TopPlayFilter.Artifacts => CurrentTypes.HasType(card, CardType.Artifact),
         TopPlayFilter.Colorless => Cards.CardColors.GetColors(card).Count == 0,
         // Creature cards ARE cast (CR 601.1, unlike lands) — the Coven clause
         // (Augur of Autumn) + Conspicuous Snoop's Goblin-creature grant cast a
         // creature from the top. The extra predicate (set on the grant) narrows
         // it further (e.g. "Goblin card" for Snoop).
-        TopPlayFilter.Creatures => card.HasType(CardType.Creature),
+        TopPlayFilter.Creatures => CurrentTypes.HasType(card, CardType.Creature),
         TopPlayFilter.Any => true,
         // The land/creature PLAY filters do not, on their own, authorize a CAST
         // from the top — Courser's "play lands" clause never let you cast a

@@ -171,7 +171,7 @@ public static class DeckCardBuilder
         // oracle binders run only as the dedupe-guarded additive overlay.
         if (routeThroughNamedFactories && services != null
             // A test that builds a land from its text (LandsBuiltByDefinition.BuildFromTextFor).
-            && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && landsBuiltFromText.Contains(shell.Name)))
+            && !(CurrentTypes.HasType(shell, Majik.Core.Cards.Types.CardType.Land) && landsBuiltFromText.Contains(shell.Name)))
         {
             if (TryBuildFromContext(shell.Name, cardRepo?.GetByName(shell.Name), owner, services) is { } contextBuilt)
             {
@@ -224,7 +224,7 @@ public static class DeckCardBuilder
                 // Returns the single-arg result for fronts with no such
                 // overload — behaviourally identical for them.
                 var mdfcBuilt = Majik.Core.CardData.NamedCardFactory.Create(mdfcFrontName, owner, effects);
-                if (mdfcBuilt is Majik.Core.Cards.Creature mdfcCreature)
+                if (BuiltCard.AsCreature(mdfcBuilt) is { } mdfcCreature)
                 {
                     mdfcCreature.ActiveEffects = effects;
                 }
@@ -246,7 +246,7 @@ public static class DeckCardBuilder
             // #3981 — a land is built from its text by the binder chain below,
             // unless its text alone would leave a printed line unbound: then its
             // definition builds it (LandsBuiltByDefinition).
-            && (!shell.HasType(Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name, landsBuiltFromText))
+            && (!CurrentTypes.HasType(shell, Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name, landsBuiltFromText))
             && Majik.Core.CardData.ImplementedCardNames.HasRealFactory(shell.Name))
         {
             // APPROACH B — instance swap. Build the card through its factory
@@ -327,7 +327,7 @@ public static class DeckCardBuilder
         // BindCardAbilities). A factory that registers its own static does
         // not set ActiveEffects on the built card itself, so it must still be
         // wired for the card to READ its own (and others') layer P/T.
-        if (built is Majik.Core.Cards.Creature creature)
+        if (BuiltCard.AsCreature(built) is { } creature)
         {
             creature.ActiveEffects = effects;
         }
@@ -510,7 +510,7 @@ public static class DeckCardBuilder
         // Every creature consults the game's CES for current P/T and keywords
         // (CR 613). Hook it up regardless of repo presence so vanilla creatures
         // still get layer-system computation when other effects target them.
-        if (card is Majik.Core.Cards.Creature creature)
+        if (BuiltCard.AsCreature(card) is { } creature)
         {
             creature.ActiveEffects = effects;
         }

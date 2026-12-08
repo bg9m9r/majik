@@ -16,9 +16,9 @@ public sealed class TapAnotherUntappedCreatureCost : TapPermanentsCost
         _self = self ?? throw new ArgumentNullException(nameof(self));
 
     /// <summary>A choice made ahead of payment.</summary>
-    public Creature? Target
+    public Permanent? Target
     {
-        get => Chosen?.OfType<Creature>().FirstOrDefault();
+        get => Chosen?.FirstOrDefault();
         set => ChooseTapped(value is null ? null : [value]);
     }
 

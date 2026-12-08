@@ -243,7 +243,7 @@ public static class KeywordRegistry
             description: "Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.",
             createAbility: (source, controller) =>
             {
-                if (source is not Cards.Creature creature) return null;
+                if (BuiltCard.AsCreature(source as Cards.ICard) is not { } creature) return null;
                 return new Abilities.TriggeredAbility(
                     creature, controller,
                     Abilities.Triggers.OnNonCreatureSpellCastByController(controller),

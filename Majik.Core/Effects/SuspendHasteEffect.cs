@@ -25,7 +25,7 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class SuspendHasteEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     private readonly Players.Player? _caster;
     private bool _ended;
 
@@ -33,7 +33,7 @@ public sealed class SuspendHasteEffect : ContinuousEffect
     /// <param name="caster">The player who cast it: the haste lasts only
     /// while that player controls the spell or the permanent (CR 702.62a).
     /// Null keeps the grant for any controller (older callers).</param>
-    public SuspendHasteEffect(Creature target, Players.Player? caster = null)
+    public SuspendHasteEffect(Permanent target, Players.Player? caster = null)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         // CR 702.62a / 611.2 — created as the suspended card is cast (on the

@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// (priority 250) for cards like Artistic Refusal whose body is
 /// "Choose one or both —".</para>
 /// </summary>
-public sealed class ConvokeTemplate : ISpellTemplate
+public sealed class ConvokeTemplate : ISpellTemplate, SpellTemplateCoverage.IBindsThroughOtherTemplates
 {
     private static readonly Regex ConvokePrefix = new(
         @"^\s*convoke\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -75,31 +75,25 @@ public sealed class ConvokeTemplate : ISpellTemplate
         if (_registry == null) return null;
         if (!ConvokePrefix.IsMatch(ctx.RawText)) return null;
 
-        // The post-strip effect text lives in ctx.Text (Normalize already
-        // drops the Convoke reminder). Recursively bind it against the
-        // registry — skip this template to avoid recursion loops on cards
-        // whose oracle text contains "Convoke" twice (unheard of but
-        // defensive).
-        var subEntity = new CardEntity
-        {
-            Name = ctx.Entity.Name,
-            OracleText = ctx.Text,
-            ManaCost = ctx.Entity.ManaCost,
-            TypeLine = ctx.Entity.TypeLine,
-        };
-        var subCtx = new SpellBindContext(
-            subEntity, ctx.Caster, ctx.Resolver,
-            ctx.Effects, ctx.Stack, ctx.Replacements,
-            ctx.Triggers, ctx.EventBus, ctx.Zones);
+        // The effect text is ctx.Text (the normalizer drops the convoke
+        // line): the template that accounts for all of it binds it, as for a
+        // spell without convoke. With no such template the spell is bound
+        // only when it is listed as a partial bind (#3538), and with no
+        // template at all it has no definition: a spell that resolves and
+        // does nothing is not cast (CR 608.2, #4887).
+        return SpellTemplateCoverage.InnerBinding(_registry, ctx) is { } hit
+            ? hit.Definition.WithIntentStamp(hit.Template.Intent)
+            : null;
+    }
 
-        if (_registry.FirstBinding(subCtx, t => ReferenceEquals(t, this)) is { } hit)
-            return hit.Definition.WithIntentStamp(hit.Template.Intent);
-
-        // No inner template matched — return a no-op shell so the card
-        // still casts (full mana, no effect). Better than returning null,
-        // which would cause TurnDriver.DispatchCast to RotateHand and the
-        // bot to never try this card.
-        return SpellDefinition.Vanilla(_ => Array.Empty<IEffect>());
+    /// <summary>#4887 — what the template bound under the convoke line
+    /// leaves unaccounted for.</summary>
+    public string Unaccounted(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return _registry is null || !ConvokePrefix.IsMatch(ctx.RawText)
+            ? ""
+            : SpellTemplateCoverage.UnaccountedThrough(_registry, ctx);
     }
 
     /// <summary>

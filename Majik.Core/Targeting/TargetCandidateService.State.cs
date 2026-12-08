@@ -45,7 +45,7 @@ public static partial class TargetCandidateService
         }
 
         if (words.Contains("historic")
-            && !(c.HasType(CardType.Artifact) || c.HasSupertype(CardSupertype.Legendary) || HasSubtypeNow(c, CardSubtype.Saga)))
+            && !(CurrentTypes.HasType(c, CardType.Artifact) || c.HasSupertype(CardSupertype.Legendary) || HasSubtypeNow(c, CardSubtype.Saga)))
             return false;
         if (words.Contains("outlaw") && !OutlawSubtypes.Any(st => HasSubtypeNow(c, st))) return false;
         if ((words.Contains("non-outlaw") || words.Contains("nonoutlaw")) && OutlawSubtypes.Any(st => HasSubtypeNow(c, st)))
@@ -58,7 +58,7 @@ public static partial class TargetCandidateService
     }
 
     private static bool HasSubtypeNow(ICard c, CardSubtype st) =>
-        c is Permanent { ActiveEffects: { } fx } p ? fx.Compute(p).Subtypes.Contains(st) : c.HasSubtype(st);
+        c is Permanent { ActiveEffects: { } fx } p ? fx.Compute(p).Subtypes.Contains(st) : CurrentTypes.HasSubtype(c, st);
 
     /// <summary>
     /// #4369 — CR 115.7: "target spell or ability with a single target"

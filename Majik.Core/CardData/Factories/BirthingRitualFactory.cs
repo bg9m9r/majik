@@ -151,7 +151,8 @@ public static class BirthingRitualFactory
                 // resolution. If the controller no longer controls a
                 // creature, the ability does nothing (matches
                 // FieldOfTheDeadFactory).
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = ctx.You(card);
                 if (!ControllerHasCreature(controller)) return;
 
                 await ResolveAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
@@ -162,7 +163,7 @@ public static class BirthingRitualFactory
             controller: owner,
             condition: Triggers.OnStepBegin(owner, Majik.Core.StateMachine.StepStateType.End),
             effects: new IEffect[] { resolveEffect },
-            interveningIf: () => ControllerHasCreature(card.Controller ?? owner),
+            interveningIf: () => ControllerHasCreature(card.Controller ?? card.Owner!), // CR 603.3a (#4225)
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(endStepTrigger);

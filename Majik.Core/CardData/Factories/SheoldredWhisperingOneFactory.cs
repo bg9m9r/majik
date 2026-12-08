@@ -139,7 +139,9 @@ public static class SheoldredWhisperingOneFactory
             $"{CardName}: return a creature card from your graveyard to the battlefield",
             rc =>
             {
-                var pick = owner.Zones.Graveyard.GetCards()
+                // CR 603.3a (#4225) — "your graveyard" / "you": the resolving ability's controller.
+                var you = rc.You(card);
+                var pick = you.Zones.Graveyard.GetCards()
                     .OfType<Creature>()
                     .FirstOrDefault();
                 if (pick == null) return; // empty / no creature card → no-op
@@ -147,7 +149,7 @@ public static class SheoldredWhisperingOneFactory
                 // CR 701.20 — graveyard → battlefield under your control.
                 // Routes through ZoneService when supplied so ETB triggers
                 // fire (CR 603.6a); raw-zone fallback otherwise.
-                Fx.ReturnFromGraveyardToBattlefield(pick, owner, ResolvingGame.Zones(rc, zoneService));
+                Fx.ReturnFromGraveyardToBattlefield(pick, you, ResolvingGame.Zones(rc, zoneService));
             });
 
         var yourUpkeepTrigger = new TriggeredAbility(
@@ -179,8 +181,9 @@ public static class SheoldredWhisperingOneFactory
         var opponentUpkeepCondition = new EventTriggerCondition<StepStartedEvent>((e, _) =>
         {
             if (e.StepType != StepStateType.Upkeep) return false;
-            // CR 102.1 — an opponent is any player other than the controller.
-            if (ReferenceEquals(e.Player, owner)) return false;
+            // CR 102.1 — an opponent is any player other than the controller
+            // (the current controller, #4225).
+            if (ReferenceEquals(e.Player, card.Controller ?? owner)) return false;
             triggeringOpponent = e.Player;
             return true;
         });

@@ -21,7 +21,7 @@ public static class TimingRules
     public static bool CanCastAtInstantSpeed(ICard card)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
-        if (card.HasType(CardType.Instant)) return true;
+        if (CurrentTypes.HasType(card, CardType.Instant)) return true;
         if (card.Abilities.OfType<KeywordAbility>().Any(k =>
             string.Equals(k.Keyword, "Flash", StringComparison.OrdinalIgnoreCase)))
         {

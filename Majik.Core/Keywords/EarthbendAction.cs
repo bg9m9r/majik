@@ -63,7 +63,7 @@ public static class EarthbendAction
         // TYPE, not the Land C# class (CR 701.59 / 115.4).
         var land = controller.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
-            .FirstOrDefault(p => p.HasType(CardType.Land));
+            .FirstOrDefault(p => CurrentTypes.HasType(p, CardType.Land));
         if (land == null) return null;
 
         Apply(land, controller, n, effects);

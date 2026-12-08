@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -91,9 +92,9 @@ public static class ManifestEffect
 
         // If the underlying card is a creature, grant the "turn face up
         // for its mana cost" activated ability (CR 701.31c / CR 708.6).
-        if (card is Creature creatureUnderneath)
+        if (CurrentTypes.HasType(card, CardType.Creature))
         {
-            var manaCost = creatureUnderneath.ManaCost;
+            var manaCost = card.ManaCost;
             var cost = string.IsNullOrWhiteSpace(manaCost)
                 ? new ManaCostCost(Majik.Core.ValueObjects.ManaCost.Zero)
                 : new ManaCostCost(manaCost);
@@ -101,7 +102,7 @@ public static class ManifestEffect
             ManifestedCreature wrapperRef = wrapper;
             ZoneService? zonesRef = zones;
             var flipEffect = new Effect(
-                $"Turn face up: restore {creatureUnderneath.Name}",
+                $"Turn face up: restore {card.Name}",
                 () => wrapperRef.TryTurnFaceUp(zonesRef));
 
             var turnFaceUp = new FaceDownActivatedAbility(

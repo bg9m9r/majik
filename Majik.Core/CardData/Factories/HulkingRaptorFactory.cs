@@ -121,9 +121,10 @@ public static class HulkingRaptorFactory
         // ----------------------------------------------------------------
         var triggerEffect = new Effect(
             $"{CardName}: add {ManaProduced} at first main phase",
-            _ =>
+            ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // "You" is the resolving ability's controller (CR 603.3a, #4225).
+                var controller = ctx.You(card);
                 Fx.AddMana(controller, ManaProduced);
                 return ValueTask.CompletedTask;
             });

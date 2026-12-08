@@ -299,7 +299,7 @@ public static class UntapStepRestrictions
             }
             foreach (var entry in store.SubtypeSkips)
             {
-                if (permanent.HasSubtype(entry.Subtype)) return true;
+                if (CurrentTypes.HasSubtype(permanent, entry.Subtype)) return true;
             }
             return false;
         }
@@ -405,7 +405,7 @@ public static class UntapStepRestrictions
     /// that has left the battlefield.
     /// </summary>
     public static void TapAndSkipNextUntapStep(
-        Creature victim, Majik.Core.Events.IEventBus eventBus, Majik.Core.Players.Player? causedBy = null)
+        Permanent victim, Majik.Core.Events.IEventBus eventBus, Majik.Core.Players.Player? causedBy = null)
     {
         ArgumentNullException.ThrowIfNull(victim);
         ArgumentNullException.ThrowIfNull(eventBus);

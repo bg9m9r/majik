@@ -169,7 +169,7 @@ public static class EmperorOfBonesFactory
         TriggeredAbility? combatTrigger = null;
         var combatEffect = Effect.WithContext(
             $"{CardName}: exile up to one target card from a graveyard",
-            rc => ResolveBeginCombatExile(card, owner, rc, combatTrigger));
+            rc => ResolveBeginCombatExile(card, rc.You(card), rc, combatTrigger));
 
         combatTrigger = new TriggeredAbility(
             source: card,

@@ -27,7 +27,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
         ["NoChange|Activation|Agatha's Soul Cauldron"] = Defect(3682, "its target card was exiled in response (Psychic Frog's cost), and the ability resolved with no legal target instead of not resolving (CR 608.2b)"),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
-        ["NoChange|Activation|Cori-Steel Cutter"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Dalkovan Encampment"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
         ["NoChange|Activation|Demolition Field"] = Defect(4292, "the bot aims a second Demolition Field at the land its first one already targets; the second has no legal target on resolution (CR 608.2b)"),
         ["NoChange|Activation|Eldrazi Displacer"] = Defect(3860, "a flickered token comes back from exile (CR 111.8), so displacing an untapped token ends where it began"),
@@ -37,8 +36,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Psychic Frog"] = Undiagnosed(),
         ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),
         ["NoChange|Activation|Shadowspear"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        ["NoChange|Activation|Skateboard"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        ["NoChange|Activation|Tameshi, Reality Architect"] = Undiagnosed(), // seen once #4286 changed which seat a cantrip draws for (new game paths)
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Cast|Fatal Push"] = Defect(3899, "the bot aims it at a creature with mana value above the limit (its own Archon of Cruelty), so it does nothing on resolution (CR 608.2b)"),
         ["NoChange|Cast|Flashback"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),

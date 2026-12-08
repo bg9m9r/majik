@@ -33,7 +33,7 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class WhileControllersTurnKeywordStaticEffect : ContinuousEffect
 {
-    private readonly Creature _source;
+    private readonly Permanent _source;
     private readonly string _keyword;
     private readonly Func<bool> _isControllersTurn;
 
@@ -50,7 +50,7 @@ public sealed class WhileControllersTurnKeywordStaticEffect : ContinuousEffect
     /// recomputation. Typically reads the active player off the game's turn state
     /// and compares it to the source's controller.</param>
     public WhileControllersTurnKeywordStaticEffect(
-        Creature source,
+        Permanent source,
         string keyword,
         Func<bool> isControllersTurn)
     {
@@ -107,7 +107,7 @@ public sealed class WhileControllersTurnKeywordStaticEffect : ContinuousEffect
         Permanent clonedSource,
         System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
     {
-        if (clonedSource is not Creature clonedCreature) return null;
+        var clonedCreature = clonedSource;
         // The clone carries no live turn state on its own; the cloner re-points
         // ActiveEffects/turn state. Re-evaluate ownership by reading the cloned
         // creature's controller against the cloned active player when available;

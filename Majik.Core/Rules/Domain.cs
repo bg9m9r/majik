@@ -72,11 +72,11 @@ public static class Domain
         var seen = new HashSet<CardSubtype>();
         foreach (var card in controller.Zones.Battlefield.GetCards())
         {
-            if (card is not Land land) continue;
+            if (card is not Permanent land || !CurrentTypes.HasType(land, CardType.Land)) continue;
 
             IEnumerable<CardSubtype> subtypes = effects is not null
-                ? effects.Compute(land).Subtypes
-                : land.Subtypes;
+                ? effects.EffectiveSubtypes(land)
+                : CurrentTypes.Subtypes(land);
 
             foreach (var st in subtypes)
             {

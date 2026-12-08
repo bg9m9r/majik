@@ -56,8 +56,12 @@ public static class TargetPolicy
 
         // When the effect is known, an optional target is taken only if it
         // does something good: no "up to" pump on the opponent's creature.
+        // Nor is an optional target of a removal effect taken on the bot's own
+        // side (#4145: Yawgmoth's -1/-1 counter with no opposing creature).
         var chosen = scored.Take(request.MaxTargets)
-            .Where((s, i) => i < request.MinTargets || effect.Polarity == TargetPolarity.Unknown || s.score > 0)
+            .Where((s, i) => i < request.MinTargets
+                || (effect.Polarity == TargetPolarity.Unknown && !(request.Intent == BotIntent.Removal && s.score < 0))
+                || s.score > 0)
             .Select(s => s.candidate)
             .ToList();
 

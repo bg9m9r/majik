@@ -173,7 +173,8 @@ public static class SoulherderFactory
                 if (slots.Count == 0 || slots[0].Count == 0) return;
                 if (slots[0][0] is not Creature target) return;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you control": the resolving ability's controller.
+                var controller = ctx.You(card);
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 

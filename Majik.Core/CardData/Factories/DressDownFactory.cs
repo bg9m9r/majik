@@ -124,14 +124,13 @@ public static class DressDownFactory
         // StepStartedEvent on (End, controller) so it only fires on the
         // controller's own end step. Resolution = move the source to its
         // owner's graveyard (CR 701.16 sacrifice).
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             "Dress Down: sacrifice the source at the beginning of the end step",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                // CR 701.16 — sacrifice. Bypasses Indestructible /
-                // regeneration per CR 702.12b.
-                OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                // CR 701.21a — the ability's controller sacrifices it only if
+                // they still control it; bypasses indestructible (CR 702.12b).
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, rc.You(card), ResolvingGame.EventBus(rc, null));
             });
 
         var endStepSac = new TriggeredAbility(

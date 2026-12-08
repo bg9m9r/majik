@@ -21,7 +21,7 @@ public static class AmassAction
     /// <paramref name="controller"/>.
     /// Returns the Army creature that received the counters (token or existing).
     /// </summary>
-    public static Creature Apply(
+    public static Permanent Apply(
         Player controller,
         int count,
         CardSubtype tribe,
@@ -32,9 +32,9 @@ public static class AmassAction
 
         // CR 701.49a: if the player controls one or more Army creatures, choose one.
         // v1: auto-pick the first Army creature on the battlefield.
-        Creature? army = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c => c.Subtypes.Contains(CardSubtype.Army));
+        Permanent? army = controller.Zones.Battlefield.GetCards()
+            .Creatures()
+            .FirstOrDefault(c => CurrentTypes.HasSubtype(c, CardSubtype.Army));
 
         // CR 701.49b: otherwise create a 0/0 black [tribe] Army creature token.
         if (army == null)

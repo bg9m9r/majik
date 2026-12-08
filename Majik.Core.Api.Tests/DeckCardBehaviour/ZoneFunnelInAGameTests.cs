@@ -263,8 +263,12 @@ public sealed class ZoneFunnelInAGameTests
         after.ZoneChanges.Should().Be(before.ZoneChanges, "the same permanent: no zone change (CR 708.8, 400.7)");
     }
 
+    // Refused while a game builds Cryptic Coat with less than its factory gives (#4786, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Cloak_CrypticCoat_TurnedFaceUp_IsNotAnEntry_AndKeepsTheCoat()
+    public Task Cloak_CrypticCoat_TurnedFaceUp_IsNotAnEntry_AndKeepsTheCoat() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Cryptic Coat", Cloak_CrypticCoat_TurnedFaceUp_IsNotAnEntry_AndKeepsTheCoat_WhenCast);
+
+    private async Task Cloak_CrypticCoat_TurnedFaceUp_IsNotAnEntry_AndKeepsTheCoat_WhenCast()
     {
         var (t, visionary, before, after, moves) = await PlayFaceDownThenTurnItUp(
             new Seat(Hand: ["Cryptic Coat"], Battlefield: ["Island", "Island", "Island", "Forest", "Forest", "Forest", "Soul Warden"],

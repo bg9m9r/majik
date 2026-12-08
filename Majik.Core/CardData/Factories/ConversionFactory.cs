@@ -112,15 +112,11 @@ public static class ConversionFactory
         // pay-or-sacrifice over the shared primitive (Stasis / Kataki seam).
         var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
             "Conversion: at upkeep, sacrifice unless you pay {W}{W}",
-            owner,
+            card,
             ManaCost.Parse("{W}{W}"),
-            consequence: () =>
-            {
-                var sacrificer = card.Controller ?? owner;
-                sacrificer.Zones.Battlefield.RemoveCard(card);
-                sacrificer.Zones.Graveyard.AddCard(card);
-                card.SetZone(ZoneType.Graveyard);
-            },
+            // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
+            // it, only if they still control it, through the zone service.
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, you, ResolvingGame.EventBus(rc, eventBus)),
             promptText: "Pay {W}{W} to keep Conversion?",
             guard: () => card.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

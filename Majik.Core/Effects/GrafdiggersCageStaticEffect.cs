@@ -109,7 +109,7 @@ public sealed class GrafdiggersCageStaticEffect
                 intent.ToZone == ZoneType.Battlefield
                 && (intent.FromZone == ZoneType.Graveyard
                     || intent.FromZone == ZoneType.Library)
-                && intent.Card.HasType(CardType.Creature),
+                && CurrentTypes.HasType(intent.Card, CardType.Creature),
             // Return null to CANCEL the move (CR 614 — replacement may
             // cancel the affected event entirely). The card stays in its
             // source zone.

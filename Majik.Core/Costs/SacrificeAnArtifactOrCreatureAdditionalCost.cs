@@ -50,5 +50,5 @@ public sealed class SacrificeAnArtifactOrCreatureAdditionalCost : SacrificeOneAd
     public override string Description => "sacrifice an artifact or creature";
 
     protected override bool IsKind(Permanent p) =>
-        p.HasType(CardType.Artifact) || p.IsEffectivelyCreature();
+        CurrentTypes.HasType(p, CardType.Artifact) || p.IsEffectivelyCreature();
 }
