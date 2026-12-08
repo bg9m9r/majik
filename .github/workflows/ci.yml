@@ -82,6 +82,11 @@ jobs:
         # #4869 — the merge driver's own checks (scripts/merge-rows.py).
         run: python3 scripts/merge-rows.py --self-test
 
+      - name: Pull request refresh script
+        # #4925 — tools/pr-refresh.sh against a throwaway repository, and that
+        # it still knows every generated table and generator test.
+        run: tools/pr-refresh.tests.sh
+
       - name: Test Majik.Core.Tests
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
 

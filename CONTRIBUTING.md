@@ -80,7 +80,7 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
 
 Each is one line, for example `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~ZoneFunnelScanTests"`. The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.
 
-A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, and a line in `.gitattributes` and in `scripts/merge-rows.py`.
+A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a line in `.gitattributes` and in `scripts/merge-rows.py`, and its generator in `tools/pr-refresh.sh` (`tools/pr-refresh.tests.sh` fails otherwise).
 
 ## PR conventions
 
