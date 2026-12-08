@@ -83,6 +83,7 @@ public class Zone : IZone
             throw new ArgumentNullException(nameof(card));
         }
 
+        if (card is Card { HasLeftTheGame: true }) return; // CR 800.4d
         if (!TryFunnel(card, index: null)) Place(card, index: null);
     }
 
@@ -118,6 +119,7 @@ public class Zone : IZone
     public void InsertCardAt(int index, ICard card)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
+        if (card is Card { HasLeftTheGame: true }) return; // CR 800.4d
         if (!TryFunnel(card, index)) Place(card, index);
     }
 

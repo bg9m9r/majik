@@ -279,8 +279,13 @@ public sealed class CombatFlow
         enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.DeclareBlockers);
         var blockers = CombatDeclarationRules.EligibleBlockers(defender, _effects);
         var attacking = attackPlan.Attackers.Select(a => a.Attacker).ToList();
-        var blockPlan = await defenderAgent.DeclareBlockersAsync(
-            ctx.AtStep(Majik.Core.StateMachine.StepStateType.DeclareBlockers), attacking, blockers, ct);
+        // CR 800.4a — a defending player who has left the game since the
+        // attack was declared has no creatures and declares nothing; the
+        // creatures attacking them stay attacking, unblocked.
+        var blockPlan = defender.HasLost
+            ? BlockPlan.None
+            : await defenderAgent.DeclareBlockersAsync(
+                ctx.AtStep(Majik.Core.StateMachine.StepStateType.DeclareBlockers), attacking, blockers, ct);
 
         // CR 509.1 — every seat's declaration obeys the restrictions and
         // requirements (a remote seat's was checked before it got here).
@@ -514,6 +519,10 @@ public sealed class CombatFlow
         // combat damage; the attacker it was blocking stays blocked (CR 509.1h).
         var attackers = attackPlan.Attackers
             .Where(decl => StillInCombat(decl.Attacker))
+            // CR 800.4e — combat damage that would be assigned to a player who
+            // has left the game is not assigned. The creature attacking them is
+            // still an attacking creature; it deals no combat damage.
+            .Where(decl => decl.DefendingPlayerOrPlaneswalker is not Player { HasLost: true })
             .Select(decl =>
             {
                 var blocked = blockersByAttacker.TryGetValue(decl.Attacker, out var blocks) && blocks.Count > 0;

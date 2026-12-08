@@ -1,0 +1,282 @@
+using System.Collections.Concurrent;
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Effects;
+using Majik.Core.Events;
+using Majik.Core.Players;
+using Majik.Core.Zones;
+using Spell = Majik.Core.Spells.Spell;
+
+namespace Majik.Core.Game;
+
+// CR 104.5, 800.4 — leaving the game. One procedure, the only way a player
+// stops being in the game: a state-based loss, an effect, a concession, a draw.
+public sealed partial class Game
+{
+    private readonly List<Departure> _departures = new();
+    private readonly ConcurrentQueue<(Player Player, TaskCompletionSource Applied)> _concessions = new();
+
+    /// <summary>The number of the turn in progress; 0 before the first turn.
+    /// Set by the turn as it begins.</summary>
+    public int TurnNumber { get; internal set; }
+
+    /// <summary>Every player who has left the game, in the order they left.</summary>
+    public IReadOnlyList<Departure> Departures => _departures;
+
+    /// <summary>
+    /// CR 104.2a — the result of the game as it stands: every player, how and
+    /// on which turn they left, and the winner once every other player has
+    /// left. Read at any time; final once the game is over.
+    /// </summary>
+    public GameStanding Standing => GameStanding.Of(Players, _departures);
+
+    /// <summary>The players still in the game, in seat order.</summary>
+    public IReadOnlyList<Player> PlayersInGame => Players.Where(p => !p.HasLost).ToList();
+
+    /// <summary>
+    /// CR 800.4a, 800.4h, 800.4j — the next player in turn order after
+    /// <paramref name="player"/> who is still in the game; null when nobody
+    /// else is. <paramref name="player"/> may have left the game.
+    /// </summary>
+    public Player? NextInTurnOrder(Player player) => NextInTurnOrder(Players, player);
+
+    /// <summary><see cref="NextInTurnOrder(Player)"/> over a seat list.</summary>
+    internal static Player? NextInTurnOrder(IReadOnlyList<Player> seats, Player player)
+    {
+        var at = -1;
+        for (var i = 0; i < seats.Count && at < 0; i++)
+        {
+            if (ReferenceEquals(seats[i], player)) at = i;
+        }
+        // A player of no seat here: from the first seat on.
+        for (var step = at < 0 ? 0 : 1; step < seats.Count; step++)
+        {
+            var next = seats[(Math.Max(at, 0) + step) % seats.Count];
+            if (!next.HasLost) return next;
+        }
+        return null;
+    }
+
+    /// <summary><see cref="Leave(IReadOnlyList{Player}, LeaveReason)"/> for one player.</summary>
+    public void Leave(Player player, LeaveReason reason)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        Leave(new[] { player }, reason);
+    }
+
+    /// <summary>
+    /// CR 104.5, 800.4a — <paramref name="players"/> leave the game, at the
+    /// same time. The only way a player stops being in the game: a state-based
+    /// loss (CR 704.5a-c, 704.6c), an effect (CR 104.3e), a concession
+    /// (CR 104.3a) and a draw (CR 104.4) all come here. It is not a state-based
+    /// action: it happens at once.
+    ///
+    /// <para>If fewer than two players are left, the game is over in the same
+    /// instant (CR 104.1, 104.2a) and nothing else is done: a two-player game
+    /// ends exactly as it did before a game could go on.</para>
+    ///
+    /// <para>Otherwise the game goes on (CR 800.4) and, for each leaving
+    /// player, in the order CR 800.4a gives:</para>
+    /// <list type="number">
+    /// <item>every object the player owns leaves the game
+    /// (<see cref="Services.ZoneService.RemoveFromGame"/>);</item>
+    /// <item>every effect that gives the player control of an object or of a
+    /// player ends;</item>
+    /// <item>every object on the stack the player controls that is not
+    /// represented by a card (an ability, a copy of a spell) ceases to
+    /// exist;</item>
+    /// <item>every object the player still controls is exiled;</item>
+    /// <item>if the player had priority, it passes to the next player in turn
+    /// order who is still in the game.</item>
+    /// </list>
+    /// <para>The effects the player's resolved spells and abilities made stay:
+    /// CR 800.4a ends only those that give the player control, and CR 800.4m
+    /// makes their "until your next turn" effects last until that turn would
+    /// have begun.</para>
+    ///
+    /// <para>A <see cref="PlayerLostEvent"/> for each player is published
+    /// afterwards (CR 603.9).</para>
+    /// </summary>
+    public void Leave(IReadOnlyList<Player> players, LeaveReason reason)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        var leaving = new List<Player>();
+        foreach (var player in players)
+        {
+            if (player.HasLost || leaving.Contains(player)) continue;
+            RequireSeated(player);
+            leaving.Add(player);
+        }
+        if (leaving.Count == 0) return;
+
+        var order = _departures.Count == 0 ? 1 : _departures[^1].Order + 1;
+        foreach (var player in leaving)
+        {
+            player.HasLost = true;
+            _departures.Add(new Departure(player, reason, TurnNumber, order));
+        }
+
+        // CR 104.2a — the last player in the game wins at once, and with
+        // nobody left it is a draw (CR 104.4a): the game has ended (CR 104.1).
+        if (Players.Count(p => !p.HasLost) >= 2)
+        {
+            using var scope = EnterRegistryScope();
+            foreach (var player in leaving) PerformLeave(player);
+        }
+
+        foreach (var player in leaving)
+        {
+            Services.EventBus.Publish(new PlayerLostEvent(player, reason, TurnNumber));
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Leave(IReadOnlyList{Player}, LeaveReason)"/> for players who
+    /// may be of no game (services assembled by hand): those are flagged and
+    /// their loss is published on <paramref name="busWithoutAGame"/>.
+    /// </summary>
+    internal static void LeaveTheirGame(
+        IReadOnlyList<Player> players, LeaveReason reason, IEventBus? busWithoutAGame)
+    {
+        foreach (var seated in players.Where(p => p.Game is not null).GroupBy(p => p.Game!))
+        {
+            seated.Key.Leave(seated.ToList(), reason);
+        }
+        foreach (var player in players.Where(p => p.Game is null && !p.HasLost).ToList())
+        {
+            player.HasLost = true;
+            busWithoutAGame?.Publish(new PlayerLostEvent(player, reason));
+        }
+    }
+
+    // CR 800.4a, in its order.
+    private void PerformLeave(Player player)
+    {
+        var stack = Services.Stack;
+
+        // 1. All objects the player owns leave the game: their cards and tokens
+        //    in every zone (the battlefield of whoever controls them included),
+        //    their spells on the stack, their emblems. A sideboard is outside
+        //    the game already (CR 400.11a).
+        foreach (var spell in stack.GetAll().OfType<Spell>()
+                     .Where(s => !s.IsCopy && ReferenceEquals(s.Card.Owner, player)).ToList())
+        {
+            stack.Remove(spell);
+        }
+        var owned = new List<Card>();
+        foreach (var seat in Players)
+        {
+            foreach (var zone in InGameZones)
+            {
+                owned.AddRange(seat.Zones.GetZone(zone).CardsView.OfType<Card>()
+                    .Where(c => ReferenceEquals(c.Owner, player)));
+            }
+        }
+        // CR 603.6c — a permanent that leaves the game leaves the battlefield:
+        // abilities that see it leave trigger (the player's own are dropped in
+        // step 3), and what lasted "until it leaves the battlefield" ends
+        // (CR 610.3). Their cards' abilities are bound until then.
+        Services.Zones.RemoveFromGame(owned);
+        foreach (var card in owned) Services.Triggers.UnbindCard(card);
+        foreach (var emblem in player.RemoveEmblems())
+        {
+            foreach (var ability in emblem.Abilities.OfType<ITriggeredAbility>())
+            {
+                Services.Triggers.UnregisterTriggeredAbility(ability);
+            }
+            foreach (var effect in emblem.Effects)
+            {
+                if (effect is ContinuousEffect continuous) Services.Effects.Unregister(continuous);
+                else (effect as IDisposable)?.Dispose();
+            }
+        }
+
+        // 2. Effects that give the player control of objects or players end.
+        Services.Effects.EndControlGivenTo(player);
+        Services.ControlPlayers.PlayerLeft(player);
+
+        // 3. Objects on the stack the player controls that no card represents
+        //    cease to exist: abilities and copies of spells. The abilities of
+        //    theirs that have triggered but are not on the stack yet, and their
+        //    delayed triggered abilities, will never be put there (CR 800.4d).
+        foreach (var ceasing in stack.GetAll()
+                     .Where(o => ReferenceEquals(o.Controller, player) && o is not Spell { IsCopy: false }).ToList())
+        {
+            stack.Remove(ceasing);
+        }
+        Services.Triggers.PlayerLeft(player);
+
+        // 4. Anything the player still controls is exiled: a permanent another
+        //    player owns that entered under their control, a spell of another
+        //    player's card they cast.
+        foreach (var spell in stack.GetAll().OfType<Spell>()
+                     .Where(s => ReferenceEquals(s.Controller, player)).ToList())
+        {
+            stack.Remove(spell);
+            if (spell.Card.Zone == ZoneType.Stack) Services.Zones.MoveCard(spell.Card, ZoneType.Stack, ZoneType.Exile);
+        }
+        var controlled = Players
+            .SelectMany(seat => seat.Zones.Battlefield.CardsView.OfType<Permanent>())
+            .Where(p => ReferenceEquals(Services.Effects.EffectiveController(p), player))
+            .ToList();
+        foreach (var permanent in controlled)
+        {
+            if (permanent.Zone == ZoneType.Battlefield)
+                Services.Zones.MoveCard(permanent, ZoneType.Battlefield, ZoneType.Exile);
+        }
+
+        // 5. Priority: the next player in turn order who is still in the game.
+        Services.Priority.PlayerLeft(player);
+    }
+
+    private static readonly ZoneType[] InGameZones =
+        Enum.GetValues<ZoneType>().Where(z => z is not (ZoneType.None or ZoneType.Sideboard)).ToArray();
+
+    // ── Conceding (CR 104.3a) ───────────────────────────────────────────
+
+    /// <summary>
+    /// CR 104.3a — <paramref name="player"/> concedes while the game is being
+    /// run on another flow. A player may concede at any time; the game takes it
+    /// up the next time it checks its state (before a player would receive
+    /// priority, CR 117.5, and wherever state-based actions are checked), so
+    /// that the player leaves between two game actions and never in the middle
+    /// of one. Safe to call from any thread. The task completes once the player
+    /// has left the game.
+    /// </summary>
+    public Task ConcedeWhenNextChecked(Player player)
+    {
+        RequireSeated(player);
+        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (player.HasLost)
+        {
+            applied.TrySetResult();
+            return applied.Task;
+        }
+        _concessions.Enqueue((player, applied));
+        return applied.Task;
+    }
+
+    /// <summary>True while a concession waits to be taken up.</summary>
+    public bool HasPendingConcession => !_concessions.IsEmpty;
+
+    /// <summary>
+    /// CR 104.3a — the players who conceded since the last check leave the
+    /// game now. Called by the game's own flow wherever it checks state.
+    /// Returns whether anyone left.
+    /// </summary>
+    internal bool TakeUpConcessions()
+    {
+        if (_concessions.IsEmpty) return false;
+        var anyone = false;
+        while (_concessions.TryDequeue(out var concession))
+        {
+            if (!concession.Player.HasLost)
+            {
+                Leave(concession.Player, LeaveReason.Conceded);
+                anyone = true;
+            }
+            concession.Applied.TrySetResult();
+        }
+        return anyone;
+    }
+}

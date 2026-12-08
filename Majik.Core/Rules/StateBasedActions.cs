@@ -75,6 +75,14 @@ public class StateBasedActions
         if (players == null || allCards == null) return false;
 
         var playerList = players.ToList();
+        // CR 104.3a — a player may concede at any time; one who did since the
+        // last check leaves the game now, before anything is checked. Not a
+        // state-based action (CR 800.4a): it is only taken up here, between
+        // two game actions.
+        foreach (var game in playerList.Select(p => p.Game).Distinct())
+        {
+            game?.TakeUpConcessions();
+        }
         var ctx = new SbaContext(
             playerList,
             allCards.ToList(),

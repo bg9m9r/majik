@@ -138,6 +138,18 @@ public sealed class TemporaryControlChangeEffect : ContinuousEffect
         // clobber it.
         if (ReferenceEquals(Target.Controller, NewController))
         {
+            // CR 800.4c — the effect giving control has ended, no other effect
+            // gives control to a player in the game, and the player who
+            // controlled the object before has left the game: it is exiled, as
+            // soon as the effect ends. (An object that player owns left with
+            // them; this is one they controlled and another player owns.)
+            if (_priorController.HasLost && !ReferenceEquals(_priorController, NewController)
+                && Target.Zone == ZoneType.Battlefield && !Target.HasLeftTheGame
+                && Target.Owner?.Game?.Services.Zones is { } zones)
+            {
+                zones.MoveCard(Target, ZoneType.Battlefield, ZoneType.Exile);
+                return;
+            }
             Target.ChangeController(_priorController);
         }
     }

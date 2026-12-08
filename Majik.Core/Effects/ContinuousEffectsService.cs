@@ -287,6 +287,22 @@ public sealed class ContinuousEffectsService
         _eventBus?.Publish(new ContinuousEffectAddedEvent(effect));
     }
 
+    /// <summary>
+    /// CR 800.4a — <paramref name="player"/> has left the game: every effect
+    /// that gives them control of an object ends. Each one's teardown restores
+    /// the control it replaced (CR 800.4c exiles the object when that
+    /// controller has left too).
+    /// </summary>
+    internal void EndControlGivenTo(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var theirs = _effects
+            .Where(e => e is ControlChangeEffect given && ReferenceEquals(given.NewController, player)
+                || e is TemporaryControlChangeEffect taken && ReferenceEquals(taken.NewController, player))
+            .ToList();
+        foreach (var effect in theirs) Unregister(effect);
+    }
+
     public void Unregister(ContinuousEffect effect)
     {
         if (effect is GrantAbilityEffect grant) grant.Revoke();

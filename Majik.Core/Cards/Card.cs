@@ -601,6 +601,24 @@ public partial class Card : ICard
         CurrentObject.Exile = before.Exile?.Copy();
     }
 
+    /// <summary>
+    /// CR 800.4a — this object has left the game with its owner: it is in no
+    /// zone and never comes back (CR 800.4d: an object that would be owned by
+    /// a player who has left is not created in any zone). Set only by
+    /// <see cref="Services.ZoneService.RemoveFromGame"/>.
+    /// </summary>
+    public bool HasLeftTheGame { get; private set; }
+
+    /// <summary>CR 800.4a — the commit of leaving the game: out of the list
+    /// that holds it and into no zone, which ends the object like any other
+    /// zone change (CR 400.7), so whatever tracks it stops applying.</summary>
+    internal void LeaveTheGame()
+    {
+        HeldBy?.RemoveCard(this);
+        HasLeftTheGame = true;
+        Zone = ZoneType.None;
+    }
+
     /// <summary>True while <see cref="Services.ZoneService"/> is committing a
     /// move of this card: the zone change it makes is the announced one.</summary>
     internal bool IsCommitting => _commitDepth > 0;
@@ -683,6 +701,13 @@ public partial class Card : ICard
     /// </summary>
     public void ChangeController(Player? newController)
     {
+        // CR 800.4b — an object that would change to the control of a player
+        // who has left the game does not.
+        if (newController is { HasLost: true } && Zone == ZoneType.Battlefield
+            && !ReferenceEquals(_controller, newController))
+        {
+            return;
+        }
         var changed = !ReferenceEquals(_controller, newController);
         _controller = newController;
         // CR 108.4 — registrations that read the controller are redone.

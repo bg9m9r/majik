@@ -14,7 +14,7 @@ namespace Majik.Core.Game;
 /// <see cref="GameBuilder"/>, be it live, a simulated copy (the bot's search) or
 /// detached. Every seated player reaches it through <see cref="Player.Game"/>.
 /// </summary>
-public sealed class Game
+public sealed partial class Game
 {
     /// <summary>Seats <paramref name="players"/> in the game.</summary>
     internal Game(IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock? clock = null)
