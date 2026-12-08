@@ -53,6 +53,12 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         LifeCost = lifeCost;
     }
 
+    /// <summary>Whether <paramref name="other"/> charges what this one does
+    /// beyond the mana: the life, and a limited permission to use up
+    /// (CR 601.3).</summary>
+    internal bool SameRidersAs(GraveyardCastAlternativeCost other) =>
+        LifeCost == other.LifeCost && (_gate is null || other._gate is not null);
+
     public bool CanCastFor(ICard card, Player caster)
     {
         if (card.Zone != ZoneType.Graveyard) return false;
