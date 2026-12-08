@@ -26,9 +26,9 @@ namespace Majik.Core.Api.Tests.Families;
 /// proof. The mechanism is proved once (<c>KeywordEnforcement.Timing</c>,
 /// Orcish Bowmasters); the citation is <c>family:flash(this)</c>.
 /// <para>The card without flash is read from the offer
-/// (<see cref="PriorityLegalActions"/>), which is what a player's command is
-/// held to; the engine's own cast path does not check timing a second time
-/// (#3595), and this family does not claim it does.</para>
+/// (<see cref="PriorityLegalActions"/>), the actions a client shows and the
+/// bot chooses among; the engine's cast path does not check timing a second
+/// time (#3595), and this family does not claim it does.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class FlashLinesInAGameTests

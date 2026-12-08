@@ -65,8 +65,8 @@ internal static class KeywordLines
         return rest.Length == 0 ? null : rest[..^1];
     }
 
-    /// <summary>What the game offers <paramref name="player"/> to do now: the
-    /// list a player's command is held to (CR 117.1).</summary>
+    /// <summary>What the game offers <paramref name="player"/> to do now (CR
+    /// 117.1): the actions a client shows and the bot chooses among.</summary>
     public static Majik.Core.Api.Dtos.LegalActionsDto Offer(TestGame game, Player player) =>
         PriorityLegalActions.Build(game.Context(player));
 

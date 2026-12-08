@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Effects;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -17,7 +18,8 @@ namespace Majik.Core.Api.Tests.Families;
 /// prints the line is played in real games: in its controller's main phase
 /// the cost is paid, the ability uses the stack and the Equipment becomes
 /// attached to the creature targeted; activated again at another creature,
-/// it moves there and is attached to one creature only (CR 301.5c). It is
+/// it moves there and is attached to one creature only (CR 301.5c). With the
+/// creature targeted gone as it resolves, nothing moves (CR 608.2b). It is
 /// refused at an opponent's creature and at a permanent that is no creature
 /// (CR 702.6a, 301.5) and with the cost one mana short. "Activate only as a
 /// sorcery": the game offers the ability in its controller's main phase
@@ -28,9 +30,12 @@ namespace Majik.Core.Api.Tests.Families;
 /// (<c>KeywordEnforcement.EquipAbility</c>, Bonesplitter); the citation is
 /// <c>family:equip({2})</c>.
 /// <para>The timing is read from the offer
-/// (<see cref="PriorityLegalActions"/>), which is what a player's command is
-/// held to; the engine's own activation path does not check it a second
-/// time (#5043), and this family does not claim it does.</para>
+/// (<see cref="PriorityLegalActions"/>), the actions a client shows and the
+/// bot chooses among; the engine's activation path does not check it a
+/// second time (#5038), and this family does not claim it does.</para>
+/// <para>Activation by a controller who does not own the Equipment is not
+/// covered: every activated ability of the engine still keeps the owner
+/// (#5026), whose fix must re-prove this family.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class EquipLinesInAGameTests
@@ -90,6 +95,35 @@ public sealed class EquipLinesInAGameTests
             first.Zone.Should().Be(ZoneType.Battlefield);
         }
 
+        // The creature targeted is gone as the ability resolves: nothing is
+        // attached, and no other creature takes its place (CR 608.2b).
+        foreach (var alreadyOnAnother in new[] { false, true })
+        {
+            using var game = new TestGame();
+            var (card, first, second, _) = Arrange(game, name);
+            var third = (Permanent)game.Place(game.Alice, First);
+            var equip = Equip(card, line.Parameters);
+            if (alreadyOnAnother)
+            {
+                KeywordLines.Give(game, game.Alice, mana);
+                (await game.ActivateAsync(game.Alice, equip, second)).Should().BeTrue();
+                await game.ResolveAsync();
+                card.AttachedTo.Should().BeSameAs(second);
+            }
+            KeywordLines.Give(game, game.Alice, mana);
+            (await game.ActivateAsync(game.Alice, equip, first)).Should().BeTrue();
+            var boomerang = game.Place(game.Bob, "Boomerang", ZoneType.Hand);
+            game.AddMana(game.Bob, "UU");
+            (await game.CastAsync(game.Bob, boomerang, first)).Should().BeTrue("the creature is returned in response");
+            await game.ResolveAsync();
+            first.Zone.Should().Be(ZoneType.Hand);
+            if (alreadyOnAnother)
+                card.AttachedTo.Should().BeSameAs(second, $"{name} stays where it was: the ability's one target is illegal (CR 608.2b)");
+            else
+                card.AttachedTo.Should().BeNull($"{name} is attached to no creature: the ability's one target is illegal (CR 608.2b)");
+            third.Zone.Should().Be(ZoneType.Battlefield);
+        }
+
         // "Target creature you control": not an opponent's creature, and not a permanent that is no creature.
         foreach (var theirs in new[] { true, false })
         {
@@ -139,6 +173,29 @@ public sealed class EquipLinesInAGameTests
                 u => u.PermanentInstanceId == card.InstanceId && u.AbilityId == equip.Id && u.Reason == "Only as a sorcery",
                 $"the game says why {name}'s equip is not offered {when}");
         }
+    }
+
+    /// <summary>The mechanism's other illegal target: an opponent gains
+    /// control of the creature in response, so it is no "creature you control"
+    /// as the ability resolves (CR 608.2b, 702.6a). Once for every Equipment:
+    /// they share the ability.</summary>
+    [Fact]
+    public async Task TheTargetedCreatureStolenInResponse_NothingIsAttached()
+    {
+        using var game = new TestGame();
+        var (card, first, second, _) = Arrange(game, "Bonesplitter");
+        var equip = card.Abilities.OfType<EquipActivatedAbility>().Single();
+        game.AddMana(game.Alice, "1");
+        (await game.ActivateAsync(game.Alice, equip, first)).Should().BeTrue();
+        // A continuous effect gives it to Bob while the ability waits.
+        using (game.Game.EnterScope())
+            game.Services.Effects.Register(new TemporaryControlChangeEffect(first, game.Bob));
+
+        await game.ResolveAsync();
+
+        first.Controller.Should().Be(game.Bob);
+        card.AttachedTo.Should().BeNull("the ability's one target is illegal: it does nothing, to that creature or to any other");
+        second.Zone.Should().Be(ZoneType.Battlefield);
     }
 
     private static (Permanent Card, Permanent First, Permanent Second, Permanent Bobs) Arrange(TestGame game, string name) =>

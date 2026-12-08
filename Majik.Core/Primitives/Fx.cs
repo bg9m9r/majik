@@ -1074,6 +1074,18 @@ public static class Fx
     // ------------------------------------------------------------------
 
     /// <summary>
+    /// "Draw N cards" in an ability or spell of <paramref name="source"/>: its
+    /// controller as it resolves draws (CR 603.3a, 109.5, 121.1), never a
+    /// player kept from when the card was built, so a permanent controlled by
+    /// a player who does not own it draws for that player (#5000).
+    /// </summary>
+    public static IEffect ControllerDraws(ICard source, int count, string description)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Effect(description, async ctx => await DrawCardsAsync(ctx.You(source), count, ctx).ConfigureAwait(false));
+    }
+
+    /// <summary>
     /// Build a one-shot <see cref="IEffect"/> wrapping
     /// <paramref name="body"/>. Convenience for resolve-time inline
     /// effects — factories used to import <c>Majik.Core.Abilities</c>

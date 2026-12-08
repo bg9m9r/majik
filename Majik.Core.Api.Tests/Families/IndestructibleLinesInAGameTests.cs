@@ -14,7 +14,8 @@ namespace Majik.Core.Api.Tests.Families;
 /// destroyed). Every card with a definition that prints the line is played
 /// in real games: an opponent's "Destroy target permanent." is cast at it,
 /// resolves, and leaves it on the battlefield, while the same spell destroys
-/// the permanent beside it; a creature among them blocks a creature with
+/// the permanent beside it; a creature among them is dealt lethal damage
+/// (CR 704.5g) and stays, and blocks a creature with
 /// deathtouch, is dealt its damage and is not destroyed (CR 704.5h), where
 /// another creature is. What tells it from hexproof, shroud and protection:
 /// the spell targets it and resolves (CR 702.12 stops only destruction), and
@@ -86,9 +87,26 @@ public sealed class IndestructibleLinesInAGameTests
             card.Zone.Should().Be(ZoneType.Hand, $"{name} is returned to its owner's hand: that is not destruction (CR 702.12b)");
         }
 
-        // A creature: damage from a source with deathtouch does not destroy it (CR 704.5h, 702.12b).
+        // A creature: lethal damage does not destroy it (CR 704.5g, 702.12b) ...
         if (IsACreatureOnTheBattlefield(name))
         {
+            using (var game = new TestGame())
+            {
+                game.SetTurn(game.Bob, StepStateType.PreCombatMain, turn: 2);
+                var card = (Permanent)game.Place(game.Alice, name);
+                var toughness = card.GetEffectiveToughness();
+                for (var dealt = 0; dealt < toughness; dealt += 3)
+                {
+                    var bolt = game.Place(game.Bob, "Lightning Bolt", ZoneType.Hand);
+                    game.AddMana(game.Bob, "R");
+                    (await game.CastAsync(game.Bob, bolt, card)).Should().BeTrue();
+                    await game.ResolveAsync();
+                }
+                card.MarkedDamage.Should().BeGreaterThanOrEqualTo(toughness, $"{name} has been dealt lethal damage");
+                card.Zone.Should().Be(ZoneType.Battlefield, $"{name} has indestructible: lethal damage does not destroy it (CR 704.5g, 702.12b)");
+            }
+
+            // ... and damage from a source with deathtouch does not either (CR 704.5h).
             foreach (var blocker in new[] { name, "Hill Giant" })
             {
                 using var game = new TestGame(alice: new(Deck: KeywordLines.Library), bob: new(Deck: KeywordLines.Library));

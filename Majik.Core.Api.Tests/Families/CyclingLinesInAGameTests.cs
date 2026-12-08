@@ -26,7 +26,11 @@ namespace Majik.Core.Api.Tests.Families;
 /// timing and from an Equipment's equip: it is activated on an opponent's
 /// turn, by a land or a sorcery card as well (CR 602.2, 117.1b). The
 /// mechanism is proved once (<c>KeywordEnforcement.CyclingAbility</c>); the
-/// citation is <c>family:cycling({1}{U})</c>.
+/// citation is <c>family:cycling({1}{U})</c>. A card in a hand is only ever
+/// activated by its owner (CR 108.4a, 602.2), so there is no case of a
+/// controller who does not own it (#5026). A card that also has madness is
+/// discarded into exile (CR 702.35a); what becomes of it there is its
+/// madness line's proof.
 /// <para>Typecycling ("Islandcycling {1}", CR 702.29e) is not read: it
 /// searches instead of drawing, and its enforcement row is #4990's.</para>
 /// </summary>
@@ -68,6 +72,7 @@ public sealed class CyclingLinesInAGameTests
             ? int.Parse(line.Parameters.Split(' ')[1], CultureInfo.InvariantCulture)
             : 0;
         var ways = life > 0 ? [""] : KeywordLines.WaysToPay(line.Parameters);
+        var madness = (row.OracleText ?? "").Split('\n').Any(l => l.StartsWith("Madness ", StringComparison.Ordinal));
 
         // In its owner's main phase and on an opponent's turn, with each way of paying the cost.
         foreach (var mana in ways)
@@ -90,7 +95,8 @@ public sealed class CyclingLinesInAGameTests
                     $"{name} is cycled from the hand {when}: cycling is activated whenever its owner has priority (CR 702.29a, 602.2)");
 
                 // CR 602.2b — the whole cost is paid as the ability is activated.
-                card.Zone.Should().Be(ZoneType.Graveyard, "the card is discarded as a cost (CR 702.29a)");
+                card.Zone.Should().Be(madness ? ZoneType.Exile : ZoneType.Graveyard,
+                    madness ? "discarded as a cost, a card with madness goes into exile (CR 702.35a)" : "the card is discarded as a cost (CR 702.29a)");
                 discarded.Should().ContainSingle(d => ReferenceEquals(d.Card, card) && d.Player == game.Alice);
                 cycled.Should().ContainSingle($"paying the cost is cycling {name} (CR 702.29c)")
                     .Which.Should().Match<CardCycledEvent>(c => ReferenceEquals(c.Card, card) && c.Player == game.Alice);
@@ -106,7 +112,7 @@ public sealed class CyclingLinesInAGameTests
                 game.Alice.Zones.Hand.GetCards().Should().Equal(top);
                 game.Alice.Zones.Library.GetCards().Should().HaveCount(Library.Length - 1);
                 game.Bob.Zones.Hand.GetCards().Should().BeEmpty("only the player who cycled draws");
-                card.Zone.Should().Be(ZoneType.Graveyard);
+                card.Zone.Should().Be(madness ? ZoneType.Exile : ZoneType.Graveyard);
                 game.Bob.LifeTotal.Should().Be(20);
             }
         }

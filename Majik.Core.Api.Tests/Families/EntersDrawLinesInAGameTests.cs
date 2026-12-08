@@ -19,7 +19,8 @@ namespace Majik.Core.Api.Tests.Families;
 /// it triggers the same ("enters", not "when you cast"), and the draw waits
 /// on the stack: nothing is drawn until the ability resolves (CR 603.3).
 /// Another permanent entering beside it draws nothing ("this", not "a"),
-/// and its opponent never draws. The citation is
+/// and its opponent never draws. Entering under the control of a player who
+/// does not own it, that player draws (CR 603.3a, 109.5). The citation is
 /// <c>family:enters-draw(1)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
@@ -53,8 +54,13 @@ public sealed class EntersDrawLinesInAGameTests
 
     private static readonly string[] Library = ["Memnite", "Forest", "Island", "Swamp"];
 
-    // Two cards in hand beside it: a card that draws more from a nearly empty hand has its own line for that.
-    private static readonly string[] Held = ["Wastes", "Wastes"];
+    /// <summary>The cards in hand beside it: two, as a card that draws more
+    /// from a nearly empty hand has its own line for that, and what an
+    /// additional cost of the card's cast reveals (another line's).</summary>
+    private static string[] Held(CardEntity row) =>
+        (row.OracleText ?? "").Contains("reveal a Merfolk card from your hand", StringComparison.Ordinal)
+            ? ["Wastes", "Coral Merfolk"]
+            : ["Wastes", "Wastes"];
 
     [Theory]
     [MemberData(nameof(Cards))]
@@ -67,7 +73,7 @@ public sealed class EntersDrawLinesInAGameTests
         // Cast for its printed cost: it resolves, enters, and its controller draws the top card.
         using (var game = NewGame())
         {
-            var held = Held.Select(h => game.Place(game.Alice, h, ZoneType.Hand)).ToList();
+            var held = Held(row).Select(h => game.Place(game.Alice, h, ZoneType.Hand)).ToList();
             var card = game.Place(game.Alice, name, ZoneType.Hand);
             game.AddMana(game.Alice, KeywordLines.Mana(row.ManaCost));
             var top = game.Alice.Zones.Library.GetCards().First();
@@ -96,7 +102,7 @@ public sealed class EntersDrawLinesInAGameTests
         if (!isAura)
         {
             using var game = NewGame();
-            var held = Held.Select(h => game.Place(game.Alice, h, ZoneType.Hand)).ToList();
+            var held = Held(row).Select(h => game.Place(game.Alice, h, ZoneType.Hand)).ToList();
             var top = game.Alice.Zones.Library.GetCards().First();
             var drawn = game.Record<CardDrawnEvent>();
 
@@ -108,6 +114,22 @@ public sealed class EntersDrawLinesInAGameTests
             drawn.Should().ContainSingle($"{name} entered without being cast: \"enters\" is any way of entering (CR 603.6a)")
                 .Which.Should().Match<CardDrawnEvent>(d => ReferenceEquals(d.Card, top) && d.Player == game.Alice);
             game.Alice.Zones.Hand.GetCards().Should().BeEquivalentTo(held.Append(top));
+            game.Bob.Zones.Hand.GetCards().Should().BeEmpty();
+        }
+
+        // Controlled and not owned: the ability's controller draws, not the owner (CR 603.3a, 109.5).
+        if (!isAura)
+        {
+            using var game = NewGame();
+            var top = game.Alice.Zones.Library.GetCards().First();
+            var drawn = game.Record<CardDrawnEvent>();
+
+            var card = ControlledNotOwned.Put(game, owner: game.Bob, controller: game.Alice, name);
+            await game.ResolveAsync();
+
+            card.Controller.Should().Be(game.Alice);
+            drawn.Should().ContainSingle($"{name} entered under Alice's control: she draws, not Bob who owns it")
+                .Which.Should().Match<CardDrawnEvent>(d => ReferenceEquals(d.Card, top) && d.Player == game.Alice);
             game.Bob.Zones.Hand.GetCards().Should().BeEmpty();
         }
     }
