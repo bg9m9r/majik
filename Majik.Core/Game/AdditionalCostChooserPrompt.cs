@@ -41,13 +41,18 @@ public static class AdditionalCostChooserPrompt
         Player caster,
         IPlayerAgent agent,
         GameContext ctx,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlySet<Majik.Core.Cards.ICard>? usedUp = null,
+        IReadOnlySet<Majik.Core.Cards.ICard>? tapped = null)
     {
         if (mergedAdditional == null || caster == null || agent == null) return;
 
         // Cards already chosen by an earlier cost of this spell (two escalate
         // discards never name the same card).
         var taken = new HashSet<Majik.Core.Cards.ICard>(ReferenceEqualityComparer.Instance);
+        // CR 601.2g — what a mana ability of the same payment sacrifices is
+        // gone before these costs are paid.
+        if (usedUp is not null) taken.UnionWith(usedUp);
         // CR 601.2h — the option chosen of a "pay A or B" cost is asked like any
         // other cost (which permanent, which cards).
         var asked = mergedAdditional.SelectMany(c => c is OneOfAdditionalCost { ChosenCost: { } inner }
@@ -57,7 +62,7 @@ public static class AdditionalCostChooserPrompt
             // CR 601.2h — "As an additional cost to cast this spell, sacrifice
             // a [kind]": the shared sacrifice choice, with Cancel.
             if (cost is ISacrificeChoiceCost sacrifice and not IChooseAdditionalCostPayment)
-                await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, agent, ctx, ct)
+                await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, agent, ctx, ct, usedUp)
                     .ConfigureAwait(false);
             // CR 601.2h — "discard a card" (and the discard half of an "or"
             // cost): the same card choice an activation's discard uses.
@@ -70,7 +75,7 @@ public static class AdditionalCostChooserPrompt
                     .ConfigureAwait(false);
             // CR 601.2h — "tap three untapped white creatures you control".
             if (cost is ITapChoiceCost tap)
-                await Majik.Core.Primitives.TapChoice.ChooseForCostAsync(tap, caster, agent, ctx, ct)
+                await Majik.Core.Primitives.TapChoice.ChooseForCostAsync(tap, caster, agent, ctx, ct, tapped)
                     .ConfigureAwait(false);
             if (cost is not IChooseAdditionalCostPayment chooser) continue;
 

@@ -1095,7 +1095,7 @@ public sealed class TurnDriver
                 var total = Majik.Core.Payments.TotalCost.OfMana(cost, Majik.Core.Mana.ManaSpendContext.None, what: card.Name);
                 var paymentContext = PaysFrom(actor);
                 var plan = await Majik.Core.Game.CastPayment.ChooseAsync(
-                    total, paymentContext, card, castFlow.PeekNextCastId(card), _agents[actor], ctx, ct);
+                    total, paymentContext, card, castFlow.PeekNextCastId(card), _agents[actor], ctx, ct: ct);
                 if (!Majik.Core.Payments.Payment.Execute(total, plan, paymentContext).Paid)
                 {
                     _agents[actor].NotifyActionReversed($"{card.Name} was not suspended: its suspend cost {cost} could not be paid.");
@@ -1138,7 +1138,6 @@ public sealed class TurnDriver
             // No transform machinery — only the chosen face exists.
             ICard castCard = cast.Card;
             var def = (Majik.Core.Game.SpellDefinition?)null;
-            Majik.Core.Cards.SpellFace? castFace = null;
             if (cast.AlternativeCost == null && castCard is Majik.Core.Cards.Card mdfcCard
                 && mdfcCard.MdfcState is { CanCastEitherFace: true })
             {
@@ -1210,9 +1209,6 @@ public sealed class TurnDriver
                     checkpoint.StandIn((Majik.Core.Cards.Card)backCard);
                     castCard = backCard;
                     def = chosenFace.BuildDefinition(actor, raw => raw, _stack, _zoneService);
-                    // CR 712.8 — the cost is computed for the back face cast,
-                    // the same face the cast option was priced as.
-                    castFace = chosenFace.SpellFace(actor);
                 }
             }
 
@@ -1257,214 +1253,16 @@ public sealed class TurnDriver
                 return await SuspendFromHandAsync(actor, castCard, suspend, ctx);
             }
 
-            // Pay mana up front. SpellCastFlow doesn't enforce payment;
-            // it just collects ManaPayment for downstream metadata.
-            // When the agent elected an alternative cost (CR 118.9 —
-            // flashback / spectacle / evoke / pitch), it REPLACES the
-            // printed cost and bypasses cost-reduction; otherwise apply
-            // CR 117.7 Affinity / cost-reducers on the printed cost.
-            // CR 117.7 / 601.2f — pass the live player roster so the
-            // three-arg overload folds in SpellCostIncreaseAbility riders
-            // from every player's battlefield (Sphere of Resistance,
-            // Trinisphere, Thalia, Damping Sphere).
-            // CR 601.2f — a kicker's mana is part of the total cost before
-            // increases and reductions apply (KickerAdditionalCost.TotalCost).
-            // CR 601.2f — one calculation for every way of casting: the
-            // alternative cost (or the back face's cost) is the base like the
-            // mana cost, so increases, reductions and minimums apply to it
-            // too (issue 3779). The offer (CastOptions) uses the same call.
-            // CR 601.2f — a printed "or pay {N}" cost paid with mana is in the total (#4014).
-            // CR 601.2b — an "or" cost ("sacrifice a creature or discard a
-            // card", "discard a card or pay {5}") is announced now: which option
-            // is paid, before the total cost (a chosen mana option joins it).
-            // Nothing is moved or paid yet, so Cancel is a no-op like the X
-            // announcement below.
-            // A mana option is offered only when the total cost with it can be
-            // paid now (the same check that decides whether a spell can be cast).
-            var optionResolver = PaysFrom(actor).Search;
-            await Majik.Core.Game.SacrificeCostPrompt.ChooseCostOptionsAsync(
-                (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
-                    .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()),
-                actor, castCard, _agents[actor], ctx, reask: true,
-                () => optionResolver.CanPayWithAnySource(actor,
-                    Majik.Core.Costs.CostReduction.TotalCost(castCard, actor, _players, cast.AlternativeCost,
-                        Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts), castFace),
-                    Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)),
-                ct);
-            var costsForTotal = Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts);
-            var cost = Majik.Core.Costs.CostReduction.TotalCost(
-                castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace);
-
-            // CR 601.2b / 601.2e / 601.2f — announce X NOW, BEFORE the
-            // mana-source prompt and payment below, so the mana prompt and the
-            // payManaCost callback see (and pay) the X-inclusive cost. One rule
-            // for every spell (SpellX): X is asked when the cost being paid has
-            // {X} (an instant, a sorcery or a permanent such as Walking
-            // Ballista: issue 3961) or when the definition's X sizes a non-mana
-            // cost; a cost being paid with no {X} (a free cast) has X = 0
-            // (CR 107.3b). The chosen X is forwarded to CastAsync so the flow
-            // reuses it (no double prompt) and threads it into the resolving
-            // effect (ChosenSpellParams.X) and the entering permanent
-            // (PendingCastX, CR 107.3m).
-            // CR 601.2b / 601.2h — a printed "You may [cost] rather than pay
-            // this spell's mana cost": the player chooses what it takes (the
-            // cards exiled or discarded, the permanents returned or
-            // sacrificed) now, before X (CR 107.3b: a Shoal's exiled card
-            // defines X) and before the mana prompt. Nothing is moved or paid
-            // yet, so Cancel is a no-op like the X announcement below.
-            if (cast.AlternativeCost is Majik.Core.Costs.PrintedAlternativeCost printedAlternative)
-            {
-                if (!printedAlternative.IsLegalOnTurnOf(ctx.ActivePlayer, actor)
-                    || !printedAlternative.CanCastFor(castCard, actor))
-                {
-                    _agents[actor].NotifyActionReversed(
-                        $"Cannot cast {castCard.Name}: {printedAlternative.Description} can't be paid now (CR 118.9).");
-                    return false;
-                }
-                await Majik.Core.Game.AlternativeCostChoice.ChooseAsync(
-                    printedAlternative, actor, castCard, _agents[actor], ctx, reask: true, ct);
-            }
-
-            int? chosenX = Majik.Core.Game.SpellX.Unannounced(def, castCard, cast.AlternativeCost);
-            if (Majik.Core.Game.SpellX.IsAnnounced(def, cost))
-            {
-                // CR 601.2 — a cancel at the X announcement (nothing moved or
-                // paid yet) propagates to PriorityLoop, which treats it as a
-                // no-op and asks the same player again.
-                chosenX = await _agents[actor].ChooseXAsync(ctx, castCard, ct);
-            }
-
-            // CR 601.2e — the X just announced can make the spell one an effect
-            // forbids: refused before the mana prompt.
-            if (Majik.Core.Rules.ActionValidator.WhyCantCast(
-                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), chosenX ?? 0) is { } whyWithX)
-            {
-                _agents[actor].NotifyActionReversed(whyWithX);
-                return false;
-            }
-
-            // CR 107.3 / 601.2f — each {X} symbol of the cost is paid with X
-            // ({X}{X} with X = 2 is four mana), mirroring
-            // SpellCastFlow.ComputeAndApplyTotalCost. An X = 0 spell adds nothing.
-            // The total is computed again with X: reductions and a minimum
-            // apply to the total including X (issue 3803). X paid as life
-            // (Toxic Deluge, SpellDefinition.XInManaCost false) is not mana.
-            if (chosenX is { } && def.XInManaCost)
-            {
-                cost = Majik.Core.Costs.CostReduction.TotalCost(
-                    castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace,
-                    xValue: chosenX);
-            }
-
-            // CR 601.2f-h — delve, improvise and convoke (#4860, #3858): the
-            // total is locked in above; the player now chooses what pays part
-            // of it (cards exiled from the graveyard, permanents tapped), and
-            // the mana prompt below asks for the rest. Nothing is exiled or
-            // tapped yet: the chosen payments are paid with the spell's other
-            // costs inside the cast flow, so a cancel here or at the mana
-            // prompt reverses nothing (CR 732.1). A permanent tapped for the
-            // cost makes no mana for it (castSpend withholds it).
-            var announcedCosts = (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
-                .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).ToList();
-            var baseSpend = Majik.Core.Game.CastSpend.For(castCard, actor, cast.AlternativeCost);
-            var partPayments = await Majik.Core.Costs.TotalCostPayments.ChooseAsync(
-                castCard, actor, _agents[actor], ctx, cost, announcedCosts, cast.AlternativeCost,
-                (rest, tapped) => PaysFrom(actor).Search.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), ct);
-            var castAdditionalCosts = partPayments.Count == 0
-                ? cast.AdditionalCosts
-                : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();
-
-            // CR 609.4b — "you may spend mana as though it were mana of any
-            // color to cast that spell" (Robber of the Rich). When the cast is
-            // happening under a runtime exile-cast grant that carries the
-            // any-color permission, AND this is that exile-cast (the alt cost is
-            // the ExileCastAlternativeCost reading the same grant), relax the
-            // colored pips so any mana qualifies (deferral:
-            // spend-mana-as-any-color-permission).
-            var spendAsAnyColor =
-                cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
-                && castCard is Majik.Core.Cards.Card grantCard
-                && grantCard.RuntimeExileCastSpendAsAnyColor
-                && ReferenceEquals(grantCard.RuntimeExileCastAllowedCaster, actor);
-
-            // CR 601.2f — the total cost, locked in: the one calculation, with
-            // X, and what delve, improvise and convoke pay of it. Every check
-            // before payment and the payment itself read this one value, so
-            // the offer, the proposal and the refusal of an answer accept
-            // exactly what is paid.
-            var totalCost = Majik.Core.Payments.TotalCost.ForCast(
-                    castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace,
-                    x: chosenX is { } && def.XInManaCost ? chosenX : null, spendAsAnyColor)
-                .PaidWith(partPayments);
-            var paymentContext = PaysFrom(actor);
-
-            // CR 601.2g-h — how it is paid: the floating mana when it pays
-            // (drag-to-cast: float mana, then cast and have it paid with no
-            // prompt), else the player's answer to the payment prompt, which
-            // carries the engine's proposal. A cancel there throws
-            // CastCancelledException with nothing paid: the spell stays where
-            // it was, and PriorityLoop asks the same player again. A source
-            // whose mana ability sacrifices a permanent (Phyrexian Tower) has
-            // it chosen here too. Nothing is paid yet.
-            var plan = await Majik.Core.Game.CastPayment.ChooseAsync(
-                totalCost, paymentContext, castCard, castFlow.PeekNextCastId(castCard), _agents[actor], ctx, ct);
-
-            // CR 601.2c / 601.2h / CR 732.1 — the payment is executed INSIDE
-            // the cast flow, at the 601.2h step, i.e. AFTER target collection
-            // (601.2c). If the cast becomes illegal before then (insufficient
-            // targets, sorcery-speed gate, unpayable additional costs),
-            // CastAsync throws BEFORE anything is paid — nothing is tapped,
-            // nothing leaves the pool, so there is nothing to rewind.
-            void CastManaPaid(Majik.Core.Payments.PaymentReceipt receipt)
-            {
-                // CR 702.44b — stamp the per-color spent ledger on this cast
-                // so ETB effects can read it off the resolving permanent
-                // (parallels PendingCastX). SetPendingCastColorCounts also
-                // derives the distinct-color set (PendingCastColors) for
-                // Sunburst, while the count ledger preserves multiplicity so
-                // "{R}{R} was spent" intervening-ifs (Vibrance / Wistfulness)
-                // can distinguish {R}{R} from {R}{G}. The counts are those of
-                // the units spent (colored pips + colored mana used to
-                // satisfy generic). Empty ledger = no colored mana spent →
-                // Sunburst yields zero counters. Consumed + cleared by the
-                // ETB effect.
-                if (castCard is Majik.Core.Cards.Card concreteForColors)
-                {
-                    concreteForColors.SetPendingCastColorCounts(receipt.ColorCounts);
-
-                    // CR 702.35c — stamp the madness-paid flag when this cast is
-                    // paying a MADNESS exile-cast cost (the discard funnel opened
-                    // the window with a RuntimeExileCastIsMadness grant). The
-                    // resolution-flag seam a "if its madness cost was paid" rider
-                    // reads (Grave Scrabbler's ETB, Welcome to the Fold's
-                    // resolution). A non-madness cast clears any stale flag so a
-                    // normal cast / blink never reuses it. The chosen madness {X}
-                    // (Welcome to the Fold's {X}{U}{U}) rides along.
-                    var isMadnessCast =
-                        cast.AlternativeCost is Majik.Core.Costs.ExileCastAlternativeCost
-                        && concreteForColors.RuntimeExileCastIsMadness
-                        && ReferenceEquals(concreteForColors.RuntimeExileCastAllowedCaster, actor);
-                    if (isMadnessCast)
-                    {
-                        concreteForColors.MarkCastForMadness(chosenX);
-                    }
-                    else
-                    {
-                        concreteForColors.ClearCastForMadness();
-                    }
-                }
-            }
-
             try
             {
-                // The plan chosen above is what the flow pays (CR 601.2g —
-                // one payment choice per cast).
+                // CR 601.2 — the cast flow does every step: the choices, the
+                // total (locked in after targets, CR 601.2f), the payment the
+                // player is asked for, and what is paid.
                 await castFlow.CastAsync(
                     actor, castCard, def, _agents[actor], ctx, ct,
-                    additionalCosts: castAdditionalCosts,
+                    additionalCosts: cast.AdditionalCosts,
                     alternativeCost: cast.AlternativeCost,
-                    payment: Majik.Core.Game.CastPayment.Of(totalCost, plan, paymentContext, CastManaPaid),
-                    preChosenX: chosenX);
+                    payment: Majik.Core.Game.CastPayment.Asked(PaysFrom(actor)));
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
             {

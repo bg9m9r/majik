@@ -457,15 +457,16 @@ public sealed class ActivationManaSpendInAGameTests
     }
 
     [Fact]
-    public async Task Reversal_Gap_LifePaidForManaIsNotGivenBack()
+    public async Task Reversal_AManaAbilityThatCostLife_StaysWhole()
     {
-        // Fiery Islet: "{T}, Pay 1 life: Add {U} or {R}." The land untaps and its
-        // mana leaves the pool, but the life is not given back today (#3759).
+        // Fiery Islet: "{T}, Pay 1 life: Add {U} or {R}." An ability whose cost
+        // did more than tap is not taken back in part (CR 732.1): the land stays
+        // tapped and its mana floats, as the life stays paid (#3759).
         var (t, offered, resolved, poolAfter) = await ActivateWhileReady(new[] { "Grizzly Bears", "Fiery Islet" }, "Fiery Islet", "{R}");
 
         offered.Should().BeTrue();
         resolved.Should().BeFalse();
-        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Fiery Islet")).IsTapped.Should().BeFalse();
-        poolAfter.Should().Be(0);
+        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Fiery Islet")).IsTapped.Should().BeTrue();
+        poolAfter.Should().Be(1);
         t.Alice.LifeTotal.Should().Be(19, "the life paid stays paid (#3759)");
     }}
