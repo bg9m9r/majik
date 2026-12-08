@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -42,8 +43,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class IchorclawMyrFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -117,25 +119,20 @@ public class IchorclawMyrFactoryTests
 
         var myr = IchorclawMyrFactory.Create(_alice, triggers);
         myr.ActiveEffects = new ContinuousEffectsService();
-        myr.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(myr);
+        myr.Owner!.Game!.Place(myr.Owner!, myr, ZoneType.Battlefield);
         triggers.BindCard(myr);
 
         var blocker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         blocker.SetOwner(_bob);
         blocker.SetController(_bob);
-        blocker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(blocker);
+        blocker.Owner!.Game!.Place(blocker.Owner!, blocker, ZoneType.Battlefield);
 
         // Simulate a combat in which the Myr (Alice's attacker) is blocked by
         // Bob's creature. BlockersDeclaredEvent is the engine hook for
         // "becomes blocked" (CR 509.1h).
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        var attackerObj = new Majik.Core.Combat.Attacker(myr, _bob);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        attackerObj.AddBlocker(new Majik.Core.Combat.Blocker(blocker, attackerObj));
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, myr);
+        LiveAttack.Block(blocker, myr);
 
         bus.Publish(new BlockersDeclaredEvent(combat));
 
@@ -155,24 +152,19 @@ public class IchorclawMyrFactoryTests
         var triggers = new TriggerManager(stack, bus);
 
         var myr = IchorclawMyrFactory.Create(_alice, triggers);
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         myr.ActiveEffects = svc;
-        myr.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(myr);
+        myr.Owner!.Game!.Place(myr.Owner!, myr, ZoneType.Battlefield);
         triggers.BindCard(myr);
 
         var blocker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         blocker.SetOwner(_bob);
         blocker.SetController(_bob);
-        blocker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(blocker);
+        blocker.Owner!.Game!.Place(blocker.Owner!, blocker, ZoneType.Battlefield);
 
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        var attackerObj = new Majik.Core.Combat.Attacker(myr, _bob);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        attackerObj.AddBlocker(new Majik.Core.Combat.Blocker(blocker, attackerObj));
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, myr);
+        LiveAttack.Block(blocker, myr);
 
         bus.Publish(new BlockersDeclaredEvent(combat));
         triggers.PutPendingTriggersOnStack(_alice);
@@ -196,17 +188,13 @@ public class IchorclawMyrFactoryTests
 
         var myr = IchorclawMyrFactory.Create(_alice, triggers);
         myr.ActiveEffects = new ContinuousEffectsService();
-        myr.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(myr);
+        myr.Owner!.Game!.Place(myr.Owner!, myr, ZoneType.Battlefield);
         triggers.BindCard(myr);
 
         // The Myr attacks but no blocker is declared — it does not become
         // blocked (CR 509.1h), so the trigger must not fire.
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        var attackerObj = new Majik.Core.Combat.Attacker(myr, _bob);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, myr);
 
         bus.Publish(new BlockersDeclaredEvent(combat));
 
@@ -224,29 +212,23 @@ public class IchorclawMyrFactoryTests
 
         var myr = IchorclawMyrFactory.Create(_alice, triggers);
         myr.ActiveEffects = new ContinuousEffectsService();
-        myr.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(myr);
+        myr.Owner!.Game!.Place(myr.Owner!, myr, ZoneType.Battlefield);
         triggers.BindCard(myr);
 
         // A different attacker (NOT the Myr) becomes blocked.
         var otherAttacker = new Creature("Goblin Guide", "{R}", 2, 2);
         otherAttacker.SetOwner(_alice);
         otherAttacker.SetController(_alice);
-        otherAttacker.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(otherAttacker);
+        otherAttacker.Owner!.Game!.Place(otherAttacker.Owner!, otherAttacker, ZoneType.Battlefield);
 
         var blocker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         blocker.SetOwner(_bob);
         blocker.SetController(_bob);
-        blocker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(blocker);
+        blocker.Owner!.Game!.Place(blocker.Owner!, blocker, ZoneType.Battlefield);
 
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        var attackerObj = new Majik.Core.Combat.Attacker(otherAttacker, _bob);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        attackerObj.AddBlocker(new Majik.Core.Combat.Blocker(blocker, attackerObj));
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, otherAttacker);
+        LiveAttack.Block(blocker, otherAttacker);
 
         bus.Publish(new BlockersDeclaredEvent(combat));
 
