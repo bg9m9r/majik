@@ -166,7 +166,7 @@ public class GrantedActivatedAbilitiesTests
 
         cards.Should().Contain(BuiltThroughTheSharedConstruction, "the inventory finds the cards it guards");
         var playableElsewhere = cards
-            .Where(n => Repo.IsImplemented(n) && CardImplementation.IsPlayable(n, out _))
+            .Where(n => Repo.IsImplemented(n) && CardImplementation.IsImplementedInFull(n, out _))
             .Except(BuiltThroughTheSharedConstruction)
             .ToList();
         playableElsewhere.Should().BeEmpty(

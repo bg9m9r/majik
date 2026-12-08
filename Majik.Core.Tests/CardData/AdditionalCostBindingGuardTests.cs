@@ -49,7 +49,7 @@ public sealed class AdditionalCostBindingGuardTests
         names.Should().Contain(new[] { "Village Rites", "Bone Splinters", "Toxic Deluge", "Thrill of Possibility", "Abhorrent Oculus", "Silvergill Adept" });
         // #4156 — a card the engine refuses (not implemented in full) is not
         // in the implemented inventory; its optional-cost entry stays with its item.
-        Optional.Keys.Where(n => CardImplementation.IsPlayable(n, out _))
+        Optional.Keys.Where(n => CardImplementation.IsImplementedInFull(n, out _))
             .Should().BeSubsetOf(names, "the optional list is shrink-only");
     }
 

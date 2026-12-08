@@ -229,7 +229,7 @@ public class PrintedAlternativeCostTests
         using var game = new TestGame();
         // A card no other rule refuses: the reason is the unread line.
         var refused = UnreadCards.Select(n => (Card)game.Game.CreateCard(game.Alice, n))
-            .Where(c => CardImplementation.IsPlayable(c.Name, out _) && !c.IsVanillaShell).ToList();
+            .Where(c => CardImplementation.IsImplementedInFull(c.Name, out _) && !c.IsVanillaShell).ToList();
         foreach (var card in refused)
         {
             CardImplementation.IsPlayable(card, out var reason).Should().BeFalse();

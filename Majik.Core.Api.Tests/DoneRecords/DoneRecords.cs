@@ -6,8 +6,9 @@ using Majik.TestSupport;
 namespace Majik.Core.Api.Tests.DoneRecords;
 
 /// <summary>
-/// #4886 — the done record of every card with a definition, as the tests and
-/// the card data give it: each printed line (<see cref="DeckValidation.DeckValidation.Lines"/>)
+/// #4886 — the done record of every card with a definition, and of every other
+/// card a test claims a line of (#4937), as the tests and the card data give
+/// it: each printed line (<see cref="DeckValidation.DeckValidation.Lines"/>)
 /// with the real-game tests that claim it (<see cref="DeckValidation.ValidatesAttribute"/>,
 /// and line 0 from <see cref="DeckValidation.CharacteristicsInAGameTests"/>).
 /// The files under <c>Majik.Core/CardData/Records/</c> are this, written out;
@@ -22,9 +23,14 @@ public static class DoneRecords
     public static string Folder([CallerFilePath] string path = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", "..", "Majik.Core", "CardData", "Records"));
 
-    /// <summary>The record of each card with a definition, by card name.</summary>
-    public static IReadOnlyDictionary<string, CardRecord> Expected() =>
-        Expected(DeckValidation.DeckValidation.Proofs(), CardRecords.CardsWithADefinition());
+    /// <summary>The record of each card that has one, by card name: every card
+    /// with a definition, and every other card a test claims a line of (#4937).</summary>
+    public static IReadOnlyDictionary<string, CardRecord> Expected()
+    {
+        var proofs = DeckValidation.DeckValidation.Proofs();
+        var claimed = proofs.Select(g => EmbeddedCardRepository.Shared.GetByName(g.Key.Card)).OfType<CardEntity>();
+        return Expected(proofs, CardRecords.CardsWithADefinition().Concat(claimed).DistinctBy(row => row.Name, StringComparer.Ordinal));
+    }
 
     /// <summary>The records these claims and these printed cards give.</summary>
     public static IReadOnlyDictionary<string, CardRecord> Expected(
@@ -65,7 +71,7 @@ public static class DoneRecords
             var added = wanted.Split('\n').Except(actual.Split('\n')).FirstOrDefault();
             problems.Add($"{card}: {file} is not its record. File: '{gone}'. Now: '{added}'");
         }
-        problems.AddRange(files.OrderBy(f => f, StringComparer.Ordinal).Select(f => $"{f}: a record of no card with a definition"));
+        problems.AddRange(files.OrderBy(f => f, StringComparer.Ordinal).Select(f => $"{f}: a record of no card with a definition or a claimed line"));
         return problems;
     }
 

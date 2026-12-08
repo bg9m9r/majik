@@ -76,7 +76,7 @@ public sealed class NinjutsuCardsInAGameTests
         // new-card rule (#4633), whatever it prints (#4700).
         var awaiting = rows.Where(c => c.JoinedPool is not null && !ImplementedCardNames.Contains(c.Name)).ToList();
         awaiting.Select(c => c.Name).Should().Contain("Silent-Blade Oni");
-        awaiting.Where(c => CardImplementation.IsPlayable(c.Name, out _)).Should().BeEmpty();
+        awaiting.Where(c => CardImplementation.IsImplementedInFull(c.Name, out _)).Should().BeEmpty();
         var printed = rows.Except(awaiting).Select(c => c.Name).Order(StringComparer.Ordinal).ToList();
 
         printed.Should().BeEquivalentTo(PlayedCards.Select(p => p.Card).Concat(RefusedCards),

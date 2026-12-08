@@ -8,13 +8,14 @@ namespace Majik.Core.Api.Tests.DoneRecords;
 
 /// <summary>
 /// #4886 (owner decision #4884) — the one guard of the done records. Every
-/// card with a definition has a record file equal to what the card data and
+/// card with a definition, and every other card a test claims a line of
+/// (#4937), has a record file equal to what the card data and
 /// the tests give (<see cref="DoneRecords.Expected()"/>): each printed line,
 /// the tests that prove it, the hash of the printed card. So a card with no
 /// record, a test that is gone, a line that changed and a line nobody claims
 /// all fail here or leave the card refused. Every test a record names plays
-/// a real game. The engine refuses exactly the cards whose record leaves a
-/// line open (<see cref="CardImplementation.NotProved"/>).
+/// a real game. The engine refuses every card of the pool without a complete
+/// record (<see cref="CardImplementation.NotProved"/>).
 /// <para>Write the files with <c>MAJIK_UPDATE_CARD_RECORDS=1</c> (filter
 /// <c>CardRecordGuardTests</c>), then build again: the engine reads the
 /// records embedded in <c>Majik.Core</c>.</para>
@@ -126,9 +127,92 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         output.WriteLine($"CARD RECORDS: {proved + refused} cards with a definition, {proved} proved, {refused} not proved, of which {newlyRefused} no other rule refuses by name");
         proved.Should().BePositive();
 
-        // No definition, no record: other rules judge the card.
+        // No card of the pool: nothing to prove.
         CardImplementation.NotProved("No Such Card").Should().BeNull();
         CardImplementation.NotProved(null).Should().BeNull();
+    }
+
+    /// <summary>#4937 — the guard of the whole pool. Every card of it is built
+    /// as a player's game builds it and asked for its verdict; one that may be
+    /// cast or played has a record with every printed line proved, whether it
+    /// has a card definition or is built from its text alone. A change that
+    /// makes the engine run more text therefore releases no card by itself.</summary>
+    [Fact]
+    [ExpectsContainedFault] // building the pool reports each flashback cost the engine cannot pay
+    public void EveryCardAPlayerCouldCastOrPlay_HasACompleteDoneRecord()
+    {
+        var repo = new EmbeddedCardRepository();
+        var defined = CardRecords.CardsWithADefinition().Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        var released = new List<string>();
+        var undefinedOnlyThisRule = new List<CardEntity>();
+        var playableNames = new List<string>();
+        int cards = 0, playable = 0;
+        foreach (var chunk in repo.Search(null, implementedOnly: false, limit: int.MaxValue).Chunk(2000))
+        {
+            // A card the shell builder cannot build (a negative printed power, #4697) is judged by its name.
+            var builds = chunk.Where(Builds).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+            var refused = CardPlayability.RefusedIn(builds, repo).ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+            foreach (var row in chunk)
+            {
+                cards++;
+                var reason = builds.Contains(row.Name) ? refused.GetValueOrDefault(row.Name) : CardImplementation.RefusalOf(row.Name)?.Reason;
+                if (reason is not null)
+                {
+                    if (!defined.Contains(row.Name) && reason == CardImplementation.NotProved(row.Name)?.Reason)
+                        undefinedOnlyThisRule.Add(row);
+                    continue;
+                }
+                playable++;
+                playableNames.Add(row.Name);
+                if (CardRecords.Judge(row, CardRecords.All.GetValueOrDefault(row.Name)) is { } why) released.Add(why.Reason);
+            }
+        }
+        bool IsSpell(CardEntity r) => r.TypeLine.Contains("Instant", StringComparison.Ordinal) || r.TypeLine.Contains("Sorcery", StringComparison.Ordinal);
+        output.WriteLine($"POOL: {cards} cards, {playable} playable; refused only as not proved, with no definition: {undefinedOnlyThisRule.Count} "
+            + $"({undefinedOnlyThisRule.Count(IsSpell)} instants and sorceries)");
+        foreach (var r in released.Take(40)) output.WriteLine(r);
+        released.Should().BeEmpty("a card a player can cast or play has every printed line proved in a real game (#4884, #4937)");
+        playable.Should().BePositive();
+
+        // One verdict: the deck check refuses none of the cards a game plays,
+        // with a definition or without one (the pool's implemented flag is not a rule).
+        DeckCheck.Problems(playableNames.Select(n => new Majik.Core.Rules.DeckListEntry(n, 1)).ToList(), [], Majik.Core.Rules.GameFormat.Vintage, repo)
+            .Where(p => p.Kind is Majik.Core.Rules.DeckProblemKind.NotImplemented or Majik.Core.Rules.DeckProblemKind.NotPlayable)
+            .Select(p => p.Message).Should().BeEmpty("the deck check asks the game's own verdict");
+    }
+
+    private static bool Builds(CardEntity row)
+    {
+        try { DeckCardShellBuilder.Build(row); return true; }
+        catch (ArgumentException) { return false; }
+    }
+
+    /// <summary>#4937 — a card with no definition and no record, built from
+    /// its text alone: a spell a template binds (Compelling Argument, whose
+    /// cycling nothing runs, #4863) and a creature with no text. Refused in a
+    /// player's game, playable where it gets proved.</summary>
+    [Theory]
+    [InlineData("Compelling Argument", "1U")]
+    [InlineData("Pensive Minotaur", "2R")]
+    [InlineData("Catalog", "2U")] // refused by name until #4937 judged the class
+    public async Task InAPlayersGame_ACardWithNoDefinitionAndNoRecordIsNotCast(string name, string mana)
+    {
+        CardRecords.CardsWithADefinition().Select(r => r.Name).Should().NotContain(name);
+        var refusal = new CardRefusal($"{name} is not proved in a game yet: it has no record of proofs.", CardRecords.NotProvedSummary);
+
+        var players = new Majik.TestSupport.TestGame(playersGame: true);
+        var refused = players.Place(players.Alice, name, Majik.Core.Zones.ZoneType.Hand);
+        players.AddMana(players.Alice, mana);
+        CardImplementation.RefusalOf(refused).Should().Be(refusal);
+        CardPlayability.Of(refused).Should().Be(new CardPlayability.Verdict(false, refusal.Reason, refusal.Summary));
+        (await players.CastAsync(players.Alice, refused, players.Bob)).Should().BeFalse();
+        refused.Zone.Should().Be(Majik.Core.Zones.ZoneType.Hand);
+
+        var proving = new Majik.TestSupport.TestGame();
+        var cast = proving.Place(proving.Alice, name, Majik.Core.Zones.ZoneType.Hand);
+        proving.AddMana(proving.Alice, mana);
+        CardImplementation.RefusalOf(cast).Should().BeNull("the harness's game is where the card gets proved");
+        (await proving.CastAsync(proving.Alice, cast, proving.Bob)).Should().BeTrue();
     }
 
     /// <summary>The refusal in a real game: a card that only this rule

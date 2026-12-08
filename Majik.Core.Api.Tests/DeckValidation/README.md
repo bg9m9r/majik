@@ -33,7 +33,8 @@ A card outside the validated decks is proved the same way: `[Validates("Card", l
 on real-game tests, by the card's name in the card data. Its done record
 (`Majik.Core/CardData/Records/<card>.tsv`, one generated file per card) lists every
 printed line with the tests that claim it, and the engine refuses the card until no
-line is open. Line 0 comes from `CharacteristicsInAGameTests`, which runs for every
+line is open. That holds for a card with no definition too (#4937): it is refused,
+and gets its record file once a test claims a line of it. Line 0 comes from `CharacteristicsInAGameTests`, which runs for every
 card a `[Validates]` names. Write the files with
 `MAJIK_UPDATE_CARD_RECORDS=1 tools/test-slot.sh -- dotnet test Majik.Core.Api.Tests --filter "FullyQualifiedName~CardRecordGuardTests"`,
 build again, and commit only the files of the cards you proved.

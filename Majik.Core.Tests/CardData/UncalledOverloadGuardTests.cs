@@ -97,7 +97,7 @@ public sealed class UncalledOverloadGuardTests
         using var game = new TestGame();
         foreach (var loss in UncalledOverloadScan.Run().Where(l => !NotALoss.ContainsKey(l.Card)))
         {
-            if (CardImplementation.IsPlayable(loss.Card, out _)) offered.Add($"{loss.Card} (by name)");
+            if (CardImplementation.IsImplementedInFull(loss.Card, out _)) offered.Add($"{loss.Card} (by name)");
             if (CardImplementation.IsPlayable(game.Game.CreateCard(game.Alice, loss.Card), out _)) offered.Add($"{loss.Card} (as built)");
         }
 

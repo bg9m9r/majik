@@ -21,17 +21,18 @@ public class DeckValidationTableTests(ITestOutputHelper output)
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 
     [Fact]
-    public void EveryValidatesAttribute_NamesAPrintedLineOfACardWithADefinition()
+    public void EveryValidatesAttribute_NamesAPrintedLineOfACard()
     {
         // #4886: a card outside the validated decks is proved the same way,
-        // for its done record.
-        var known = DeckValidation.Decks.SelectMany(DeckValidation.Rows).Select(r => (r.Card, r.Line))
-            .Concat(Majik.Core.CardData.CardRecords.CardsWithADefinition()
-                .SelectMany(row => DeckValidation.Lines(row).Select(l => (row.Name, l.Line))))
-            .ToHashSet();
-        DeckValidation.Proofs().Select(g => g.Key).Where(k => !known.Contains(k))
+        // for its done record, with a definition or without one (#4937).
+        // A deck's list may name a card by a reprint's name (Assaultron Invader).
+        var inADeck = DeckValidation.Decks.SelectMany(DeckValidation.Rows).Select(r => (r.Card, r.Line)).ToHashSet();
+        var repo = new Majik.Core.CardData.EmbeddedCardRepository();
+        DeckValidation.Proofs().Select(g => g.Key)
+            .Where(k => !inADeck.Contains(k)
+                && (repo.GetByName(k.Card) is not { } row || row.Name != k.Card || DeckValidation.Lines(row).All(l => l.Line != k.Line)))
             .Select(k => $"{k.Card} line {k.Line}")
-            .Should().BeEmpty("a [Validates] must name a printed line of a card with a definition, by the card's name in the card data");
+            .Should().BeEmpty("a [Validates] must name a printed line of a card, by the card's name in the card data");
     }
 
     [Theory]

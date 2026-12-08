@@ -497,7 +497,7 @@ public sealed class Cr613TimestampInAGameTests
         var found = new Majik.Core.CardData.EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(c => c.TypeLine.Split([' ', '—'], StringSplitOptions.RemoveEmptyEntries).Intersect(types).Any()
                 || (c.OracleText ?? "").Contains("sticker", StringComparison.OrdinalIgnoreCase))
-            .Where(c => c.JoinedPool is null || Majik.Core.CardData.CardImplementation.IsPlayable(c.Name, out _))
+            .Where(c => c.JoinedPool is null || Majik.Core.CardData.CardImplementation.IsImplementedInFull(c.Name, out _))
             .Select(c => c.Name)
             .ToList();
 

@@ -127,8 +127,8 @@ public sealed record GameOptions
         new HashSet<string>(LandsBuiltByDefinition.BuiltFromTextOnThisFlow, StringComparer.Ordinal);
 
     /// <summary>
-    /// #4884 — false in every game a player plays: a card with a definition
-    /// is refused until its done record proves every printed line
+    /// #4884 — false in every game a player plays: a card is refused until
+    /// its done record proves every printed line
     /// (<see cref="CardRecords"/>). True only in a game built to develop and
     /// prove cards, where such a card may be cast so that its lines can be
     /// proved: the test projects make it their default
