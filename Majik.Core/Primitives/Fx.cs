@@ -709,10 +709,13 @@ public static class Fx
 
     /// <summary>
     /// CR 701.20 — bounce <paramref name="permanent"/> from the
-    /// battlefield to its owner's hand. Routes through
-    /// <see cref="ZoneService.MoveCard"/> when <paramref name="zones"/>
-    /// is supplied so LTB / ETB events fire and replacement effects can
-    /// rewrite the move; otherwise uses raw-zone fallback.
+    /// battlefield to its owner's hand. The move is the zone service's
+    /// (<see cref="ZoneService.MoveCard"/>), so replacement effects can
+    /// rewrite it and it is announced once with last-known information
+    /// (CR 614, 603.10a): <paramref name="zones"/> when supplied, else the
+    /// service of the game the owner is seated in (#4999: a caller that
+    /// passed none moved the card with no event, so nothing saw it leave).
+    /// Only a card in no game is moved by hand.
     /// </summary>
     public static void BounceToHand(ICard permanent, ZoneService? zones = null)
     {
@@ -720,6 +723,7 @@ public static class Fx
         var owner = permanent.Owner;
         if (owner is null) return;
 
+        zones ??= ZoneServiceRegistry.Get(owner);
         if (zones is not null)
         {
             zones.MoveCard(permanent, permanent.Zone, ZoneType.Hand, owner);
