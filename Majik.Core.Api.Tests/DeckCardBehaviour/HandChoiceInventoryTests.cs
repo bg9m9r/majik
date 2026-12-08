@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Api.Commands;
@@ -120,7 +121,7 @@ public sealed class HandChoiceInventoryTests
             "the caster is shown the revealed hand and chooses (CR 701.20, 608.2d); list a card in Known with its item only if it cannot yet");
         Known.Keys.Except(failing).Should().BeEmpty("a listed card now asks: remove its entry (shrink-only)");
         File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).Should().Equal(rows,
-            "the checked-in inventory is what the cards do (regenerate with MAJIK_UPDATE_HAND_CHOICE_INVENTORY=1)");
+            $"the checked-in inventory is what the cards do; {GeneratedTables.HowToRegenerate("handchoice")}");
     }
 
     private static string TestsRoot()

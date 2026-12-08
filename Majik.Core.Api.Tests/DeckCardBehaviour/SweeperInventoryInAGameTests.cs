@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
@@ -149,7 +150,7 @@ public sealed class SweeperInventoryInAGameTests
             "an unqualified all/each effect selects from every player's battlefield (#4005)");
         CasterOnlyAllowed.Keys.Except(casterOnly).Should().BeEmpty("a listed sweeper is fixed: remove its entry");
         File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).Should().Equal(rows,
-            "the checked-in inventory is what the cards do (regenerate with MAJIK_UPDATE_SWEEPER_INVENTORY=1)");
+            $"the checked-in inventory is what the cards do; {GeneratedTables.HowToRegenerate("sweepers")}");
     }
 
     /// <summary>

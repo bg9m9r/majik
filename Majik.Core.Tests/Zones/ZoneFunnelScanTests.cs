@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Xunit;
@@ -63,7 +64,7 @@ public sealed class ZoneFunnelScanTests
             "hand adds are funnelled next (#3932)");
         var stale = listed.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
             .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})").ToList();
-        stale.Should().BeEmpty("a listed site is gone: lower or remove its entry");
+        stale.Should().BeEmpty($"a listed site is gone: lower or remove its entry; {GeneratedTables.HowToRegenerate("zones")}");
 
         // #4039 — every remaining unpaired set has its verdict: each runs only
         // with no zone service (a shape test's game), where the zone service's
