@@ -25,7 +25,7 @@
     "activated": {
       "count": 1,
       "list": [
-        "act:DiscardACardCost=>Effect"
+        "act:DiscardACardCost=\u003EEffect"
       ]
     },
     "triggered": {
