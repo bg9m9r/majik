@@ -21,7 +21,7 @@ namespace Majik.Core.Api.Tests;
 /// (issues 3572, 3560). Real games through <see cref="GameFacade"/>, cards
 /// built by the dispatcher from deck shells.
 /// </summary>
-public class CastOptionsInAGameTests
+public partial class CastOptionsInAGameTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 

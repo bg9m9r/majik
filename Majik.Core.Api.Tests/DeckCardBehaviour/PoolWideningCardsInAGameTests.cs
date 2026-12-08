@@ -239,17 +239,70 @@ public sealed class PoolWideningCardsInAGameTests
         bears.Zone.Should().Be(ZoneType.Graveyard);
     }
 
+    // CR 118.9 — the printed alternative costs read from the card text (#4804);
+    // each card's cases are in CastOptionsInAGameTests.
+
+    [Fact, Proves("Daze")]
+    public async Task Daze_ReturnsAnIsland_ToCounterUnlessItsControllerPaysOne()
+    {
+        var g = new TestGame();
+        var daze = g.Place(g.Alice, "Daze", ZoneType.Hand);
+        var island = g.Place(g.Alice, "Island");
+        var (bears, spell) = await BobCasts(g, "Grizzly Bears", "1G");
+
+        (await CastWith(g, g.Alice, daze, CastOptions.AlternativeKind, spell)).Should().BeTrue();
+        island.Zone.Should().Be(ZoneType.Hand);
+        await g.ResolveAsync();
+        bears.Zone.Should().Be(ZoneType.Graveyard, "Bob has no {1} to pay");
+    }
+
+    [Fact, Proves("Fireblast")]
+    public async Task Fireblast_SacrificesTwoMountains_ToDealFour()
+    {
+        var g = new TestGame();
+        var fireblast = g.Place(g.Alice, "Fireblast", ZoneType.Hand);
+        var mountains = Fill(g, g.Alice, ZoneType.Battlefield, "Mountain", "Mountain");
+
+        (await CastWith(g, g.Alice, fireblast, CastOptions.AlternativeKind, g.Bob)).Should().BeTrue();
+        mountains.Should().OnlyContain(m => m.Zone == ZoneType.Graveyard);
+        await g.ResolveAsync();
+        g.Bob.LifeTotal.Should().Be(16);
+    }
+
+    [Fact, Proves("Foil")]
+    public async Task Foil_DiscardsAnIslandCardAndAnotherCard_ToCounter()
+    {
+        var g = new TestGame();
+        var foil = g.Place(g.Alice, "Foil", ZoneType.Hand);
+        var discarded = Fill(g, g.Alice, ZoneType.Hand, "Island", "Opt");
+        var (bears, spell) = await BobCasts(g, "Grizzly Bears", "1G");
+
+        (await CastWith(g, g.Alice, foil, CastOptions.AlternativeKind, spell)).Should().BeTrue();
+        discarded.Should().OnlyContain(c => c.Zone == ZoneType.Graveyard);
+        await g.ResolveAsync();
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact, Proves("Snuff Out")]
+    public async Task SnuffOut_PaysFourLife_WithASwamp_ToDestroyANonblackCreature()
+    {
+        var g = new TestGame();
+        var snuff = g.Place(g.Alice, "Snuff Out", ZoneType.Hand);
+        g.Place(g.Alice, "Swamp");
+        var bears = g.Place(g.Bob, "Grizzly Bears");
+
+        (await CastWith(g, g.Alice, snuff, CastOptions.AlternativeKind, bears)).Should().BeTrue();
+        g.Alice.LifeTotal.Should().Be(16);
+        await g.ResolveAsync();
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
     // ── Refused: part of the text cannot be used ────────────────────────
 
     /// <summary>Owner decision, 2026-12-07: a card with a way to pay, or an
     /// ability, no player can use is refused, with the item that fixes it. The
     /// deck check and the card a game builds both say so.</summary>
     [Theory]
-    [InlineData("Daze", "#4804")]
-    [InlineData("Fireblast", "#4804")]
-    [InlineData("Foil", "#4804")]
-    [InlineData("Snuff Out", "#4804")]
-    [InlineData("Treasure Cruise", "#3858")]
     [InlineData("Simian Spirit Guide", "#4824")]
     public void APartlyWorkingCard_IsRefused(string name, string item)
     {
@@ -420,6 +473,33 @@ public sealed class PoolWideningCardsInAGameTests
     public void TheTutors_AreCoveredByTheTheoryAbove() =>
         typeof(PoolWideningCardsInAGameTests).GetMethod(nameof(ATutor_PutsTheCardTheControllerPicksOnTop))!
             .GetCustomAttributes<InlineDataAttribute>().Should().HaveCount(3);
+
+    /// <summary>Treasure Cruise: "Delve. Draw three cards." Refused while
+    /// delve could not be paid (#3858); with one Island the player exiles
+    /// seven cards and draws three.</summary>
+    [Fact, Proves("Treasure Cruise")]
+    public async Task TreasureCruise_Delve_PaysSevenOfItsCostAndDrawsThree()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Treasure Cruise"],
+                Battlefield: ["Island"],
+                Graveyard: Enumerable.Repeat("Shock", 7).ToArray(),
+                Library: Enumerable.Repeat("Opt", 5).ToArray()),
+            new Seat());
+        var cruise = t.In(t.Alice, ZoneType.Hand, "Treasure Cruise");
+        CardImplementation.IsPlayable(cruise, out _).Should().BeTrue("its delve can be paid");
+        t.ChoiceTake = 7;
+        var hand = t.Alice.Zones.Hand.GetCards().Count();
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(cruise)));
+
+        t.Problems.Should().BeEmpty();
+        t.Prompts.Should().ContainSingle(p => p.Label != null && p.Label.StartsWith("Delve:", StringComparison.Ordinal));
+        t.Prompts.Last(p => p.ManaPayment is not null).ManaPayment!.RemainingCost.Should().Be("{U}", "seven exiled cards pay for {7}");
+        cruise.Zone.Should().Be(ZoneType.Graveyard);
+        t.Alice.Zones.Exile.GetCards().Should().HaveCount(7);
+        t.Alice.Zones.Hand.GetCards().Should().HaveCount(hand - 1 + 3);
+    }
 
     [Fact, Proves("Spellseeker")]
     public async Task Spellseeker_FindsAnInstantOrSorceryOfManaValueTwoOrLess()
