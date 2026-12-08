@@ -139,11 +139,14 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
         alice.ManaPool.Total.Should().Be(0, $"the printed cost is all of the pool: {because}");
         alice.LifeTotal.Should().Be(life - reading.Life, because);
         subject.Zone.Should().Be(reading.PaysWithItself, because);
-        foreach (var (paid, zone) in table.CostCards)
+        // One more than the cost asks was there: exactly the printed number is paid.
+        foreach (var (cards, zone, count) in table.CostCards)
         {
-            if (zone == ZoneType.Battlefield) paid.Should().BeOfType<Creature>().Which.IsTapped.Should().BeTrue($"tapped for the cost: {because}");
-            else if (paid is not Permanent { IsToken: true }) paid.Zone.Should().Be(zone, $"paid for the cost: {because}");
-            else paid.Zone.Should().NotBe(ZoneType.Battlefield, $"sacrificed for the cost: {because}");
+            cards.Should().HaveCount(count + 1, because);
+            var paid = zone == ZoneType.Battlefield
+                ? cards.Count(c => ((Permanent)c).IsTapped)
+                : cards.Count(c => c is Permanent { IsToken: true } ? c.Zone != ZoneType.Battlefield : c.Zone == zone);
+            paid.Should().Be(count, $"paid for the cost: {because}");
         }
         game.Services.Stack.Count.Should().Be(1, because);
 
@@ -163,9 +166,10 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
     {
         public required TestGame Game { get; init; }
 
-        /// <summary>What the cost must take, and where it must be afterwards
-        /// (the battlefield for what it taps).</summary>
-        public List<(ICard Card, ZoneType Zone)> CostCards { get; } = [];
+        /// <summary>For each part of the cost, the cards it can take (one more
+        /// than it asks), where a paid one must be afterwards (the battlefield
+        /// for what it taps) and how many it takes.</summary>
+        public List<(IReadOnlyList<ICard> Cards, ZoneType Zone, int Count)> CostCards { get; } = [];
 
         public int BobLife { get; set; } = 20;
 
@@ -336,13 +340,15 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
             static CostPart Of(Action<Board> arrange) => new(arrange);
             static CostPart Holds(string name, int count, ZoneType from, ZoneType to) => Of(board =>
             {
-                for (var i = 0; i < count; i++) board.CostCards.Add((board.Game.Place(board.Game.Alice, name, from), to));
+                var cards = new List<ICard>();
+                for (var i = 0; i <= count; i++) cards.Add(board.Game.Place(board.Game.Alice, name, from));
+                board.CostCards.Add((cards, to, count));
             });
             static CostPart Tokens(PredefinedToken token, int count) => Of(board =>
             {
                 using var scope = board.Game.Game.EnterScope();
-                foreach (var made in TokenFactory.CreatePredefined(token, board.Game.Alice, count, zones: board.Game.Services.Zones))
-                    board.CostCards.Add((made, ZoneType.Graveyard));
+                var made = TokenFactory.CreatePredefined(token, board.Game.Alice, count + 1, zones: board.Game.Services.Zones);
+                board.CostCards.Add((made.Cast<ICard>().ToList(), ZoneType.Graveyard, count));
             });
 
             var battlefield = ZoneType.Battlefield;
@@ -519,10 +525,13 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
                 var bears = (Creature)game.Place(alice, "Grizzly Bears");
                 var count = m.Groups["n"].Value == "two" ? 2 : 1;
                 var keyword = m.Groups["kw"];
-                return Sync([bears], (_, because) =>
+                return new Outcome([bears], async (_, because) =>
                 {
                     bears.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(count, because);
-                    if (keyword.Success) CombatAbilities.HasKeyword(bears, keyword.Value).Should().BeTrue(because);
+                    if (!keyword.Success) return;
+                    CombatAbilities.HasKeyword(bears, keyword.Value).Should().BeTrue(because);
+                    await game.RunTurnAsync(bob);
+                    CombatAbilities.HasKeyword(bears, keyword.Value).Should().BeFalse($"until end of turn: {because}");
                 });
             }
             if (Is(CountersOnEach))

@@ -3192,7 +3192,6 @@ new Player	CardData/Factories/RazortrapGorgeFactoryTests.cs	7
 new ReplacementBus	CardData/Factories/RazortrapGorgeFactoryTests.cs	3
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/RealityShiftFactoryTests.cs	5
 new Player	CardData/Factories/RealityShiftFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ReassemblingSkeletonFactoryTests.cs	2
 new Player	CardData/Factories/ReassemblingSkeletonFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ReaveSoulFactoryTests.cs	1
 new Player	CardData/Factories/ReaveSoulFactoryTests.cs	2
@@ -7047,7 +7046,7 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WitherbloomCharmTests.c
 new Player	CardData/WitherbloomCharmTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WoodElvesTests.cs	4
 new Player	CardData/WoodElvesTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WorldBreakerFactoryTests.cs	11
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WorldBreakerFactoryTests.cs	8
 new Player	CardData/WorldBreakerFactoryTests.cs	2
 new EventBus	CardData/WorldlyTutorTests.cs	1
 new Player	CardData/WorldlyTutorTests.cs	6

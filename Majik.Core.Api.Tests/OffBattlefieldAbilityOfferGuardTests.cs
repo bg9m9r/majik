@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -131,7 +132,8 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
             });
             expected.Add(StepStateType.PreCombatMain);
         }
-        script.QueuePriorityAt(StepStateType.PreCombatMain, Read(StepStateType.PreCombatMain, main));
+        // With Opt on the stack this is no time for a sorcery-speed ability.
+        script.QueuePriorityAt(StepStateType.PreCombatMain, Read(StepStateType.PreCombatMain, handToo ? outsideMain : main));
         script.QueuePriorityAt(StepStateType.DeclareBlockers, Read(StepStateType.DeclareBlockers, outsideMain));
         script.QueuePriorityAt(StepStateType.PostCombatMain, Read(StepStateType.PostCombatMain, main));
         expected.AddRange([StepStateType.DeclareBlockers, StepStateType.PostCombatMain]);
@@ -180,12 +182,43 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
             if (offered) offeredCount++;
             if (offered != shouldBe) failures.Add($"{what}: offered is {offered}, expected {shouldBe}");
             if (seen.SorcerySpeed && (seen.OfferedOutsideMain || other?.OfferedOutsideMain == true))
-                failures.Add($"{what}: a sorcery-speed ability is offered outside a main phase (CR 602.5d)");
+                failures.Add($"{what}: a sorcery-speed ability is offered outside sorcery timing (CR 602.5d)");
         }
 
         output.WriteLine($"{names.Count} cards declare a zone; {offeredCount} abilities offered from it");
         foreach (var failure in failures.Take(60)) output.WriteLine(failure);
         failures.Should().BeEmpty("an ability that declares an activation zone is offered from that zone");
         offeredCount.Should().BeGreaterThan(350);
+    }
+
+    /// <summary>
+    /// CR 113.6 — a card that prints an ability for its hand or graveyard has
+    /// no more battlefield abilities than its other lines print: a definition
+    /// that builds the ability without naming its zone would offer it on the
+    /// battlefield, beside the one built from the line.
+    /// </summary>
+    [Fact]
+    public void APrintedZoneAbility_IsNotAlsoBuiltForTheBattlefield()
+    {
+        using var scratch = new TestGame();
+        var failures = new List<string>();
+        var looked = 0;
+        foreach (var row in EmbeddedCardRepository.Shared.Search(q: null, implementedOnly: false, limit: int.MaxValue))
+        {
+            var zoneLines = PrintedZoneAbilities.LinesOf(row.OracleText).Select(l => l.Text).ToList();
+            if (zoneLines.Count == 0 || row.Faces.Count > 0 || row.Power?.StartsWith('-') == true) continue;
+            looked++;
+            // "[cost]: [effect]" lines that are neither a zone ability nor a mana
+            // ability, and crew, whose ability is its keyword line (CR 702.122a).
+            var printed = row.OracleText!.Split('\n')
+                .Select(l => Regex.Replace(l, @"\s*\([^()]*\)", "").Trim())
+                .Count(l => (l.StartsWith("Crew ", StringComparison.Ordinal) || Regex.IsMatch(l, "^[^:\"]+: (?!Add )"))
+                    && !zoneLines.Contains(l));
+            var built = scratch.Game.CreateCard(scratch.Alice, row.Name).Abilities.OfType<ActivatedAbility>()
+                .Count(a => a is not IManaAbility && a.KeywordName is null && !ActivationZone.IsOffBattlefield(a));
+            if (built > printed) failures.Add($"{row.Name}: {built} on the battlefield, {printed} printed");
+        }
+        looked.Should().BeGreaterThan(100);
+        failures.Should().BeEmpty("an ability for the hand or graveyard names its zone");
     }
 }
