@@ -128,19 +128,9 @@ public static class RealGameProbe
 
     private static readonly EmbeddedCardRepository Repo = new();
 
-    // Contained faults and handler exceptions are process-wide events; each
-    // probe game marks its async flow so they are attributed to it.
+    // The handler-exception hook is process-wide; each probe game marks its
+    // async flow so an exception is attributed to it.
     private static readonly AsyncLocal<Observation?> Current = new();
-    private static int _subscribed;
-
-    private static void EnsureSubscribed()
-    {
-        if (Interlocked.Exchange(ref _subscribed, 1) == 1) return;
-        GameFacade.ContainedFaultReported += (ex, ctx) =>
-        {
-            if (Current.Value is { } o) lock (o.Faults) o.Faults.Add($"contained fault {Unwrap(ex).GetType().Name} ({Short(ctx)})");
-        };
-    }
 
     /// <summary>Routes event-handler exceptions of probe games to their
     /// observation (instead of the Debug fail-fast); others go to the hook
@@ -202,7 +192,6 @@ public static class RealGameProbe
 
     public static async Task<Observation> RunAsync(string cardName, Window window, int seed = 1, int offBattlefieldAbility = 0)
     {
-        EnsureSubscribed();
         using var ids = DeterministicIdScope.Push(new DeterministicIdSource(seed));
         var subjectShell = Shell(cardName);
 
@@ -236,6 +225,7 @@ public static class RealGameProbe
 
         var o = new Observation { Subject = subject, Window = window, Facade = facade };
         Current.Value = o;
+        using var contained = EngineDiagnostics.Collect();
         try
         {
             await PlayAsync(facade, o, window, seed, offAbility);
@@ -244,6 +234,8 @@ public static class RealGameProbe
         {
             Current.Value = null;
         }
+        foreach (var fault in contained.Faults)
+            lock (o.Faults) o.Faults.Add($"contained fault {Unwrap(fault.Exception).GetType().Name} ({Short(fault.Context)})");
         return o;
     }
 

@@ -137,27 +137,18 @@ public sealed class AttackTaxInAGameTests
     [Fact]
     public async Task ACreatureThatCantAttackAlone_DoesNotAttackAlone_WhenItsCompanionsTaxGoesUnpaid()
     {
-        var faults = new List<string>();
-        void OnFault(Exception ex, string where) { lock (faults) faults.Add($"{where}: {ex.Message}"); }
-        Majik.Core.Game.EngineDiagnostics.Reported += OnFault;
-        try
-        {
-            var (t, run) = await Play(
-                new Seat(Battlefield: ["Mogg Flunkies", "Grizzly Bears", "Wastes", "Wastes", "Wastes", "Wastes"]),
-                new Seat(Battlefield: ["Propaganda"]),
-                attack: ["Mogg Flunkies", "Grizzly Bears"],
-                pay: q => q.Contains("Mogg Flunkies"));
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        var (t, run) = await Play(
+            new Seat(Battlefield: ["Mogg Flunkies", "Grizzly Bears", "Wastes", "Wastes", "Wastes", "Wastes"]),
+            new Seat(Battlefield: ["Propaganda"]),
+            attack: ["Mogg Flunkies", "Grizzly Bears"],
+            pay: q => q.Contains("Mogg Flunkies"));
 
-            run.Problems.Should().BeEmpty();
-            run.Questions.Should().HaveCount(2);
-            t.Bob.LifeTotal.Should().Be(20, "Grizzly Bears was removed for its unpaid tax, and Mogg Flunkies can't attack alone");
-            ((Majik.Core.Cards.Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mogg Flunkies")).IsTapped
-                .Should().BeFalse("it was taken out of the attack before attackers tap");
-            faults.Should().BeEmpty("removing it is the rules working, not an illegal declaration");
-        }
-        finally
-        {
-            Majik.Core.Game.EngineDiagnostics.Reported -= OnFault;
-        }
+        run.Problems.Should().BeEmpty();
+        run.Questions.Should().HaveCount(2);
+        t.Bob.LifeTotal.Should().Be(20, "Grizzly Bears was removed for its unpaid tax, and Mogg Flunkies can't attack alone");
+        ((Majik.Core.Cards.Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mogg Flunkies")).IsTapped
+            .Should().BeFalse("it was taken out of the attack before attackers tap");
+        faults.Faults.Should().BeEmpty("removing it is the rules working, not an illegal declaration");
     }
 }

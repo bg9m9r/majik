@@ -56,24 +56,9 @@ public static class FullGameGateRunner
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
-    // GameFacade.ContainedFaultReported is process-wide; each game marks its
-    // own async flow so a contained fault is attributed to the game it came from.
+    // The handler-exception hook is process-wide; each game marks its own
+    // async flow so an exception is attributed to the game it came from.
     private static readonly AsyncLocal<ConcurrentDictionary<string, string>?> CurrentGame = new();
-    private static int _subscribed;
-
-    private static void EnsureSubscribed()
-    {
-        if (Interlocked.Exchange(ref _subscribed, 1) == 1) return;
-        GameFacade.ContainedFaultReported += (ex, ctx) =>
-        {
-            var sigs = CurrentGame.Value;
-            if (sigs is null) return; // not a gate game (another test's flow)
-            // Recorded as a Draw signature from the event (see RunAsync); the
-            // exception is built, not thrown, so it has no frame to key on.
-            if (ex is LoopSafetyNetException) return;
-            sigs.TryAdd(Signature("ContainedFault", ex), $"{ctx}: {ex.Message}");
-        };
-    }
 
     private static readonly object HookLock = new();
     private static int _hookDepth;
@@ -156,9 +141,10 @@ public static class FullGameGateRunner
     public static async Task<GateGameResult> RunAsync(GateGame game, int maxTurns, TimeSpan timeout,
         Action<GameFacade>? configure = null)
     {
-        EnsureSubscribed();
         var sigs = new ConcurrentDictionary<string, string>();
         CurrentGame.Value = sigs;
+        // (c) the contained faults of this game's flow, no other game's.
+        using var contained = Majik.Core.Game.EngineDiagnostics.Collect();
         var sw = Stopwatch.StartNew();
         int turns = 0;
         var winner = "none";
@@ -246,6 +232,13 @@ public static class FullGameGateRunner
         finally
         {
             CurrentGame.Value = null;
+        }
+        foreach (var fault in contained.Faults)
+        {
+            // Recorded as a Draw signature from the event above; the exception
+            // is built, not thrown, so it has no frame to key on.
+            if (fault.Exception is LoopSafetyNetException) continue;
+            sigs.TryAdd(Signature("ContainedFault", fault.Exception), $"{fault.Context}: {fault.Exception.Message}");
         }
         sw.Stop();
         return new GateGameResult(game, new Dictionary<string, string>(sigs), sw.Elapsed, turns)
