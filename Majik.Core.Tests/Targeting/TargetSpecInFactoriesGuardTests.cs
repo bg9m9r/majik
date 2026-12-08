@@ -78,7 +78,8 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
     [Fact]
     public void TheTotals_OnlyFall()
     {
-        Ratchet.Rises("target-pool-sites", tree => Rows(tree.Read(Table))
+        // Before the list existed there is nothing to compare with: it starts here.
+        Ratchet.Rises("target-pool-sites", tree => Rows(tree.Read(Table) ?? Ratchet.Working.Read(Table))
                 .GroupBy(kv => kv.Key.Kind, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value), StringComparer.Ordinal))
             .Should().BeEmpty("a hand-written target pool is replaced by a spec, never added (#4602)");

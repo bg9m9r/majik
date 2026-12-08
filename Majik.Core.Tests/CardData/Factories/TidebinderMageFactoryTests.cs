@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -159,7 +160,7 @@ public class TidebinderMageFactoryTests : IDisposable
             turnNumber: 1,
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack(new EventBus()));
-        var candidates = req.CandidateGatherer!(ctx).Cast<Creature>().ToList();
+        var candidates = req.CandidatesIn(ctx).Cast<Creature>().ToList();
 
         candidates.Should().Contain(redOpp, "a red creature an opponent controls is legal");
         candidates.Should().Contain(greenOpp, "a green creature an opponent controls is legal");

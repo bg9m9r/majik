@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -111,7 +112,7 @@ public class DeadshotMinotaurFactoryTests
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
             new Majik.Core.Stack.Stack());
 
-        var candidates = trigger.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = trigger.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(flier);
         candidates.Should().NotContain(ground,

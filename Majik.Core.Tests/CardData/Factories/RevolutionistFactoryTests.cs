@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -97,30 +98,24 @@ public class RevolutionistFactoryTests
             "target is restricted to instant or sorcery card type");
         req.Description.Should().Contain("graveyard",
             "target must be in the graveyard");
-        req.CandidateGatherer.Should().NotBeNull(
+        req.Filter.Should().NotBeNull(
             "the instant-or-sorcery graveyard candidate pool is gathered live");
     }
 
     [Fact]
     public void Revolutionist_EtbTrigger_CandidateGatherer_OnlyInstantsAndSorceries_InControllersGraveyard()
     {
-        var rev = RevolutionistFactory.Create(_alice);
+        using var game = new TestGame();
+        var rev = RevolutionistFactory.Create(game.Alice);
 
-        var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        bolt.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bolt);
-
-        var divination = new Sorcery("Divination", "2U") { Owner = _alice };
-        divination.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(divination);
+        var bolt = game.Place(game.Alice, new Instant("Lightning Bolt", "R"), ZoneType.Graveyard);
+        var divination = game.Place(game.Alice, new Sorcery("Divination", "2U"), ZoneType.Graveyard);
 
         // Noise — a creature card in the graveyard must NOT be a candidate.
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = _alice };
-        bear.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bear);
+        game.Place(game.Alice, new Creature("Grizzly Bears", "1G", 2, 2), ZoneType.Graveyard);
 
         var req = rev.Abilities.OfType<TriggeredAbility>().Single().TargetRequests[0];
-        var candidates = req.CandidateGatherer!(null!);
+        var candidates = req.CandidatesIn(game.Context(game.Alice));
 
         candidates.Should().BeEquivalentTo(new object[] { bolt, divination },
             "only instant/sorcery cards in the controller's graveyard are legal targets");
