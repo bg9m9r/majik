@@ -131,9 +131,11 @@ public static class CardImplementation
     /// real game: the lines its record leaves open, as data
     /// (<see cref="UnprovedCard.Lines"/>). Null when it is proved, or when it
     /// has no definition. The last rule asked: a card another rule refuses
-    /// gives that rule's reason.
+    /// gives that rule's reason. A spell with no definition has no record;
+    /// the ones <see cref="UnprovedTextBoundSpells"/> lists are refused here
+    /// all the same (#3936, until #4937 judges the class).
     /// </summary>
-    public static UnprovedCard? NotProved(string? name) => CardRecords.UnprovedOf(name);
+    public static UnprovedCard? NotProved(string? name) => CardRecords.UnprovedOf(name) ?? UnprovedTextBoundSpells.Of(name);
 
     /// <summary>
     /// CR 712.3 — a modal double-faced card is cast as the face chosen as the
@@ -307,6 +309,7 @@ public static class CardImplementation
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
         Add(AlternativeCostNotRead, "alternative cost not read");
+        Add(UnprovedTextBoundSpells.Issue, "UnprovedTextBoundSpells");
         foreach (var (name, loss) in UncalledOverloadLosses.Cards) Add(loss.Issue, $"UncalledOverloadLosses: {name}");
         return cited;
     }

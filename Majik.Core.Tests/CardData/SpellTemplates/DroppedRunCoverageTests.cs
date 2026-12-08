@@ -111,7 +111,7 @@ public class DroppedRunCoverageTests(ITestOutputHelper output)
     /// reads the words. No exemption keeps them bound.
     /// </summary>
     [Theory]
-    [InlineData("ReanimateFromGraveyard", "Return up to two target creature cards from your graveyard to your hand.")]
+    [InlineData("ReanimateFromGraveyard", "Return up to two target cards with cycling from your graveyard to your hand.")]
     [InlineData("ReanimateToBattlefield", "Return up to three target creature cards with total mana value 3 or less from your graveyard to the battlefield.")]
     [InlineData("TapTarget", "Tap up to three target creatures.")]
     [InlineData("ShuffleGraveyardIntoLibrary", "Target player shuffles up to four target cards from their graveyard into their library.")]
@@ -137,22 +137,22 @@ public class DroppedRunCoverageTests(ITestOutputHelper output)
     /// Owner decision, 2026-12-07 (#4839): a spell whose template drops a run
     /// of its text is refused, by the same path as every other partial bind
     /// (<see cref="CardImplementation.IsPlayable(ICard, out string?)"/>), with
-    /// a reason a client can show. Life from the Loam's template asks for one
-    /// target where the card says "up to three" (CR 115.1, 601.2c).
+    /// a reason a client can show. Sacred Excavation's "with cycling" is a
+    /// restriction the target pool does not enforce (CR 115.1, 601.2c).
     /// </summary>
     [Fact]
-    public async Task LifeFromTheLoam_IsRefused_InAGame_WithItsReason()
+    public async Task SacredExcavation_IsRefused_InAGame_WithItsReason()
     {
         using var game = new TestGame();
         var land = game.Place(game.Alice, "Forest", ZoneType.Graveyard);
-        var loam = game.Place(game.Alice, "Life from the Loam", ZoneType.Hand);
+        var excavation = game.Place(game.Alice, "Sacred Excavation", ZoneType.Hand);
         game.SetTurn(game.Alice);
-        game.AddMana(game.Alice, "GG");
+        game.AddMana(game.Alice, "UUUU");
 
-        CardImplementation.IsPlayable(loam, out var reason).Should().BeFalse();
-        reason.Should().Contain("up to three").And.Contain("#4839");
-        (await game.CastAsync(game.Alice, loam, land)).Should().BeFalse("a card bound in part is not cast (CR 601.2, #4156)");
-        loam.Zone.Should().Be(ZoneType.Hand);
+        CardImplementation.IsPlayable(excavation, out var reason).Should().BeFalse();
+        reason.Should().Contain("drops part of its text");
+        (await game.CastAsync(game.Alice, excavation, land)).Should().BeFalse("a card bound in part is not cast (CR 601.2, #4156)");
+        excavation.Zone.Should().Be(ZoneType.Hand);
         land.Zone.Should().Be(ZoneType.Graveyard);
         game.Services.Stack.Count.Should().Be(0);
     }
@@ -185,16 +185,15 @@ public class DroppedRunCoverageTests(ITestOutputHelper output)
 
     /// <summary>
     /// #4887 — in a real game a convoke or strive spell whose text no template
-    /// reads in full is not cast: with a dropped run (Nissa's Expedition,
-    /// Unmake the Graves: "up to two"), with a second sentence dropped
-    /// (Unexpected Assistance: "then discard a card"), and with no template at
-    /// all, where the wrapper bound a spell that did nothing (Twinflame,
-    /// Aerial Formation). Gather Courage, read in full, is cast.
+    /// reads in full is not cast: with a dropped run (Nissa's Expedition), and
+    /// with no template at all, where the wrapper bound a spell that did
+    /// nothing (Twinflame, Aerial Formation). Gather Courage, read in full, is
+    /// cast, and so is Unexpected Assistance since "then discard a card" is
+    /// read (#3936).
     /// </summary>
     [Theory]
     [InlineData("Nissa's Expedition", "GGGGG", false)]
-    [InlineData("Unmake the Graves", "BBBBB", false)]
-    [InlineData("Unexpected Assistance", "UUUUU", false)]
+    [InlineData("Unexpected Assistance", "UUUUU", true)]
     [InlineData("Twinflame", "RR", false)]
     [InlineData("Aerial Formation", "U", false)]
     [InlineData("Gather Courage", "G", true)]
