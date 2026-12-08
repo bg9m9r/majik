@@ -1,221 +1,153 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
 /// <summary>
-/// Tests for Oblivion Sower (Battle for Zendikar, {6}, Creature — Eldrazi 5/8).
+/// Oblivion Sower (Battle for Zendikar, {6}, Creature — Eldrazi 5/8), cast in
+/// a real game (#4377).
 ///
 /// Oracle: "When you cast this spell, target opponent exiles the top four
 /// cards of their library, then you may put any number of land cards that
 /// player owns from exile onto the battlefield under your control."
-///
-/// Covers:
-/// - Identity (name, type, cost, P/T, subtype).
-/// - <see cref="NamedCardFactory"/> dispatch.
-/// - One cast triggered ability, live on the Stack.
-/// - Resolution exiles up to four cards of the OPPONENT's library.
-/// - Land cards among the exiled four are eligible; non-lands are not.
-/// - Default picker steals ALL eligible lands; they enter under the
-///   controller's control while the opponent stays the owner.
-/// - Custom picker can steal a subset / decline (empty).
-/// - Short library exiles what remains, no throw.
 /// </summary>
 [Trait("Color", "C")]
 public class OblivionSowerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
 
-    private static ICard Land(string name, Player owner)
+    private Player Alice => _game.Alice;
+    private Player Bob => _game.Bob;
+
+    private async Task CastAsync()
     {
-        var l = new Land(name);
-        l.SetOwner(owner);
-        return l;
+        var sower = _game.Place(Alice, "Oblivion Sower", ZoneType.Hand);
+        _game.AddMana(Alice, "6");
+        (await _game.CastAsync(Alice, sower, Bob)).Should().BeTrue();
+        await _game.ResolveAsync();
     }
 
     [Fact]
     public void Identity_NameTypeCostPT()
     {
-        var card = OblivionSowerFactory.Create(_alice);
+        var card = (Creature)_game.Place(Alice, "Oblivion Sower");
 
-        card.Name.Should().Be("Oblivion Sower");
         card.ManaCost.Should().Be("{6}");
-        card.HasType(CardType.Creature).Should().BeTrue();
         card.HasSubtype(CardSubtype.Eldrazi).Should().BeTrue();
-        card.Owner.Should().Be(_alice);
-        card.Controller.Should().Be(_alice);
-        card.ManaCostValue.TotalValue.Should().Be(6);
-
-        var creature = card.Should().BeOfType<Creature>().Subject;
-        creature.Power.Should().Be(5);
-        creature.Toughness.Should().Be(8);
-    }
-    [Fact]
-    public void Card_HasOneCastTriggeredAbility_LiveOnStack()
-    {
-        var card = OblivionSowerFactory.Create(_alice);
-
-        var trigger = card.Abilities.OfType<TriggeredAbility>().Should()
-            .ContainSingle("Oblivion Sower prints one triggered ability — its cast trigger.")
-            .Subject;
-
-        trigger.ActiveZones.Should().Contain(ZoneType.Stack,
-            "a 'when you cast this spell' trigger is live while the spell is on the stack.");
+        card.Power.Should().Be(5);
+        card.Toughness.Should().Be(8);
+        card.Abilities.OfType<TriggeredAbility>().Should().ContainSingle()
+            .Which.ActiveZones.Should().Contain(ZoneType.Stack, "\"when you cast this spell\" triggers on the stack");
     }
 
     [Fact]
-    public void Resolve_ExilesTopFourOfOpponentLibrary()
+    public async Task Cast_TheTargetExilesTheirTopFour_AndTheChosenLandsEnterUnderYourControl()
     {
-        var cards = new ICard[]
-        {
-            new Sorcery("Top 1", "{R}"),
-            new Sorcery("Top 2", "{R}"),
-            new Sorcery("Top 3", "{R}"),
-            new Sorcery("Top 4", "{R}"),
-            new Sorcery("Bottom", "{R}"),
-        };
-        foreach (var c in cards)
-        {
-            c.SetOwner(_bob);
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
-        }
+        var island = _game.Place(Bob, "Island", ZoneType.Library);
+        var bolt = _game.Place(Bob, "Lightning Bolt", ZoneType.Library);
+        var forest = _game.Place(Bob, "Forest", ZoneType.Library);
+        var bears = _game.Place(Bob, "Grizzly Bears", ZoneType.Library);
+        var fifth = _game.Place(Bob, "Mountain", ZoneType.Library);
+        _game.Script(Alice).QueueChoice(lands => lands);
 
-        var result = OblivionSowerFactory.ResolveCastTrigger(
-            controller: _alice, opponent: _bob);
+        await CastAsync();
 
-        result.Exiled.Should().HaveCount(4);
-        result.Exiled.Select(c => c.Name).Should()
-            .ContainInOrder("Top 1", "Top 2", "Top 3", "Top 4");
-        _bob.Zones.Library.Count.Should().Be(1);
-        _bob.Zones.Library.GetCards().Single().Name.Should().Be("Bottom");
-
-        // No land cards exiled → nothing stolen, all four sit in Bob's exile.
-        result.EligibleLands.Should().BeEmpty();
-        result.Stolen.Should().BeEmpty();
-        _bob.Zones.Exile.Count.Should().Be(4);
-    }
-
-    [Fact]
-    public void Resolve_DefaultPicker_StealsAllExiledLands_UnderControllerControl()
-    {
-        // Top 4 of Bob's library: 2 lands, 1 instant, 1 creature.
-        var island = Land("Island", _bob);
-        var forest = Land("Forest", _bob);
-        var bolt = new Instant("Lightning Bolt", "{R}"); bolt.SetOwner(_bob);
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2); bear.SetOwner(_bob);
-
-        foreach (var c in new ICard[] { island, forest, bolt, bear })
-        {
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
-        }
-
-        var result = OblivionSowerFactory.ResolveCastTrigger(
-            controller: _alice, opponent: _bob);
-
-        result.Exiled.Should().HaveCount(4);
-        result.EligibleLands.Select(c => c.Name).Should()
-            .BeEquivalentTo(new[] { "Island", "Forest" });
-        result.Stolen.Select(c => c.Name).Should()
-            .BeEquivalentTo(new[] { "Island", "Forest" });
-
-        // Stolen lands: owner stays Bob, controller becomes Alice, on Alice's
-        // battlefield (CR 110.2).
         foreach (var land in new[] { island, forest })
         {
             land.Zone.Should().Be(ZoneType.Battlefield);
-            land.Owner.Should().Be(_bob);
-            land.Controller.Should().Be(_alice);
+            land.Controller.Should().Be(Alice);
+            land.Owner.Should().Be(Bob, "the owner does not change (CR 108.3)");
         }
-        _alice.Zones.Battlefield.GetCards().Select(c => c.Name).Should()
-            .BeEquivalentTo(new[] { "Island", "Forest" });
-
-        // Non-land exiled cards remain in Bob's exile.
         bolt.Zone.Should().Be(ZoneType.Exile);
-        bear.Zone.Should().Be(ZoneType.Exile);
-        _bob.Zones.Exile.Count.Should().Be(2);
+        bears.Zone.Should().Be(ZoneType.Exile);
+        fifth.Zone.Should().Be(ZoneType.Library, "only the top four are exiled");
     }
 
     [Fact]
-    public void Resolve_CustomPicker_StealsSubset_Decline()
+    public async Task Cast_YouMayChooseSomeOfTheLands()
     {
-        var island = Land("Island", _bob);
-        var forest = Land("Forest", _bob);
-        var mountain = Land("Mountain", _bob);
-        var bolt = new Instant("Lightning Bolt", "{R}"); bolt.SetOwner(_bob);
+        var island = _game.Place(Bob, "Island", ZoneType.Library);
+        var forest = _game.Place(Bob, "Forest", ZoneType.Library);
+        _game.Script(Alice).QueueChoice(lands => lands.Where(l => ReferenceEquals(l, forest)).ToList());
 
-        foreach (var c in new ICard[] { island, forest, mountain, bolt })
-        {
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
-        }
+        await CastAsync();
 
-        // "any number" — controller takes only Island.
-        var result = OblivionSowerFactory.ResolveCastTrigger(
-            controller: _alice, opponent: _bob,
-            chooseLands: lands => lands.Where(l => l.Name == "Island").ToList());
-
-        result.EligibleLands.Should().HaveCount(3);
-        result.Stolen.Select(c => c.Name).Should().BeEquivalentTo(new[] { "Island" });
-
-        island.Controller.Should().Be(_alice);
-        island.Zone.Should().Be(ZoneType.Battlefield);
-
-        // The lands not chosen stay in Bob's exile (a card in exile has no
-        // controller — controller is only set on the battlefield, CR 110.2).
-        forest.Zone.Should().Be(ZoneType.Exile);
-        mountain.Zone.Should().Be(ZoneType.Exile);
-        forest.Owner.Should().Be(_bob);
-    }
-
-    [Fact]
-    public void Resolve_DeclineMay_NoLandsStolen()
-    {
-        var island = Land("Island", _bob);
-        foreach (var c in new ICard[] { island })
-        {
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
-        }
-
-        var result = OblivionSowerFactory.ResolveCastTrigger(
-            controller: _alice, opponent: _bob,
-            chooseLands: _ => Array.Empty<ICard>());
-
-        result.EligibleLands.Should().ContainSingle();
-        result.Stolen.Should().BeEmpty();
+        forest.Controller.Should().Be(Alice);
+        forest.Zone.Should().Be(ZoneType.Battlefield);
         island.Zone.Should().Be(ZoneType.Exile);
-        island.Owner.Should().Be(_bob);
-        _alice.Zones.Battlefield.Count.Should().Be(0);
     }
 
     [Fact]
-    public void Resolve_ShortLibrary_ExilesWhatRemains_NoThrow()
+    public async Task Cast_ChoosingNoLand_LeavesThemInExile()
     {
-        var island = Land("Island", _bob);
-        var bolt = new Instant("Lightning Bolt", "{R}"); bolt.SetOwner(_bob);
-        foreach (var c in new ICard[] { island, bolt })
-        {
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
-        }
+        var island = _game.Place(Bob, "Island", ZoneType.Library);
+        _game.Script(Alice).QueueChoice(_ => []);
 
-        var result = OblivionSowerFactory.ResolveCastTrigger(
-            controller: _alice, opponent: _bob);
+        await CastAsync();
 
-        result.Exiled.Should().HaveCount(2);
-        result.EligibleLands.Should().ContainSingle().Which.Name.Should().Be("Island");
-        result.Stolen.Should().ContainSingle();
-        island.Controller.Should().Be(_alice);
-        _bob.Zones.Library.Count.Should().Be(0);
+        island.Zone.Should().Be(ZoneType.Exile, "\"you may put any number\": none is an answer");
+        Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Island");
+    }
+
+    [Fact]
+    public async Task Cast_ALandThatPlayerAlreadyOwnedInExile_IsOffered()
+    {
+        // The printed text reads the exile zone, not "the cards exiled this way".
+        var earlier = _game.Place(Bob, "Swamp", ZoneType.Exile);
+        _game.Place(Bob, "Lightning Bolt", ZoneType.Library);
+        _game.Script(Alice).QueueChoice(lands => lands);
+
+        await CastAsync();
+
+        earlier.Zone.Should().Be(ZoneType.Battlefield);
+        earlier.Controller.Should().Be(Alice);
+    }
+
+    [Fact]
+    public async Task Cast_ALandExiledFaceDown_IsNotOffered()
+    {
+        // CR 406.3 — face down in exile it has no characteristics.
+        var hidden = _game.Place(Bob, "Swamp", ZoneType.Hand);
+        using (_game.Game.EnterScope())
+            _game.Services.Zones.ExileFaceDown(hidden, ZoneType.Hand, []);
+        var island = _game.Place(Bob, "Island", ZoneType.Library);
+        _game.Script(Alice).QueueChoice(lands => lands);
+
+        await CastAsync();
+
+        island.Zone.Should().Be(ZoneType.Battlefield, "the face-up land was offered and taken");
+        hidden.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    [Fact]
+    public async Task Cast_AShortLibrary_ExilesWhatIsThere()
+    {
+        var island = _game.Place(Bob, "Island", ZoneType.Library);
+        var bolt = _game.Place(Bob, "Lightning Bolt", ZoneType.Library);
+        _game.Script(Alice).QueueChoice(lands => lands);
+
+        await CastAsync();
+
+        Bob.Zones.Library.Count.Should().Be(0);
+        bolt.Zone.Should().Be(ZoneType.Exile);
+        island.Controller.Should().Be(Alice);
+    }
+
+    [Fact]
+    public async Task Cast_YourOwnExiledLands_AreNotOffered()
+    {
+        var mine = _game.Place(Alice, "Plains", ZoneType.Exile);
+        _game.Place(Bob, "Lightning Bolt", ZoneType.Library);
+
+        await CastAsync();
+
+        mine.Zone.Should().Be(ZoneType.Exile, "only land cards the targeted player owns");
     }
 }
