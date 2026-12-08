@@ -1,6 +1,6 @@
 card	line	proved by	text
 Rampaging Ferocidon	hash	83bf78c2eb674685	
 Rampaging Ferocidon	0	-	{2}{R} Creature — Dinosaur 3/3
-Rampaging Ferocidon	1	-	Menace
+Rampaging Ferocidon	1	family:combat-keyword(menace)	Menace
 Rampaging Ferocidon	2	-	Players can't gain life.
 Rampaging Ferocidon	3	-	Whenever another creature enters, this creature deals 1 damage to that creature's controller.

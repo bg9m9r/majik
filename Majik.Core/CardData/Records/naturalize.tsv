@@ -1,4 +1,4 @@
 card	line	proved by	text
 Naturalize	hash	edfad8ed8fafafa3	
-Naturalize	0	-	{1}{G} Instant
-Naturalize	1	-	Destroy target artifact or enchantment.
+Naturalize	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Instant
+Naturalize	1	family:destroy-target(artifact or enchantment)	Destroy target artifact or enchantment.

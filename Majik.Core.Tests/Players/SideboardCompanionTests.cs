@@ -16,6 +16,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players;
 
@@ -201,7 +202,7 @@ public class SideboardCompanionTests
         // (Companion registration in the live engine is a GameFacade concern;
         // here we place the card in the sideboard directly, as the cast flow sees it.)
         var alice = _alice;
-        var lurrus = LurrusOfTheDreamDenFactory.Create(alice, _bus);
+        var lurrus = LurrusOfTheDreamDenFactory.Create(alice);
         _game.Place(alice, lurrus, ZoneType.Sideboard);
 
         lurrus.Zone.Should().Be(ZoneType.Sideboard);
@@ -221,7 +222,7 @@ public class SideboardCompanionTests
 
         // Step 2 — cast normally with printed {W}{B}.
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Build a battlefield-landing SpellDefinition. Lurrus's vanilla
         // resolve effect is "permanent enters the battlefield" which is

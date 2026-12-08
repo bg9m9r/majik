@@ -2,4 +2,4 @@ card	line	proved by	text
 Ghalta, Primal Hunger	hash	34d6ae3072760362	
 Ghalta, Primal Hunger	0	-	{10}{G}{G} Legendary Creature — Elder Dinosaur 12/12
 Ghalta, Primal Hunger	1	-	This spell costs {X} less to cast, where X is the total power of creatures you control.
-Ghalta, Primal Hunger	2	-	Trample
+Ghalta, Primal Hunger	2	family:combat-keyword(trample)	Trample

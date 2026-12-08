@@ -45,8 +45,9 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
 /// <summary>
 /// Runs gate games. Each game asserts (a) its game task does not fault,
 /// (b) zone integrity (CR 400.1) at every step boundary, and (c) no contained
-/// engine fault was reported on its flow, and (d) no event handler threw (only
-/// while <see cref="CaptureHandlerFaults"/> is open). A failure becomes a stable
+/// engine fault was reported on its flow, (d) no event handler threw (only
+/// while <see cref="CaptureHandlerFaults"/> is open) and (e) no answer was
+/// refused and no decision took its fallback (#4610). A failure becomes a stable
 /// signature: exception type + top engine frame for faults, invariant name +
 /// card name + zone pair for zone integrity, the tripped limit for a game the
 /// loop safety net ended as a draw, and the last event type for a hang (a hang has
@@ -56,24 +57,9 @@ public static class FullGameGateRunner
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
-    // GameFacade.ContainedFaultReported is process-wide; each game marks its
-    // own async flow so a contained fault is attributed to the game it came from.
+    // The handler-exception hook is process-wide; each game marks its own
+    // async flow so an exception is attributed to the game it came from.
     private static readonly AsyncLocal<ConcurrentDictionary<string, string>?> CurrentGame = new();
-    private static int _subscribed;
-
-    private static void EnsureSubscribed()
-    {
-        if (Interlocked.Exchange(ref _subscribed, 1) == 1) return;
-        GameFacade.ContainedFaultReported += (ex, ctx) =>
-        {
-            var sigs = CurrentGame.Value;
-            if (sigs is null) return; // not a gate game (another test's flow)
-            // Recorded as a Draw signature from the event (see RunAsync); the
-            // exception is built, not thrown, so it has no frame to key on.
-            if (ex is LoopSafetyNetException) return;
-            sigs.TryAdd(Signature("ContainedFault", ex), $"{ctx}: {ex.Message}");
-        };
-    }
 
     private static readonly object HookLock = new();
     private static int _hookDepth;
@@ -156,9 +142,10 @@ public static class FullGameGateRunner
     public static async Task<GateGameResult> RunAsync(GateGame game, int maxTurns, TimeSpan timeout,
         Action<GameFacade>? configure = null)
     {
-        EnsureSubscribed();
         var sigs = new ConcurrentDictionary<string, string>();
         CurrentGame.Value = sigs;
+        // (c) the contained faults of this game's flow, no other game's.
+        using var contained = Majik.Core.Game.EngineDiagnostics.Collect();
         var sw = Stopwatch.StartNew();
         int turns = 0;
         var winner = "none";
@@ -237,6 +224,10 @@ public static class FullGameGateRunner
                 sigs.TryAdd(d.Signature, $"{d.FirstZone} and {d.SecondZone}");
             // A game that timed out may still be running: leave its state alone.
             if (facade.FullGameTask is { IsCompleted: true }) invariants.GameEnded();
+            // (e) #4610 — every answer is one its decision allows, and no
+            // decision is left to its fallback: a bot, and the chaos seat,
+            // answer every question put to them.
+            foreach (var (signature, detail) in invariants.UnansweredOrRefused) sigs.TryAdd(signature, detail);
         }
         catch (Exception ex)
         {
@@ -246,6 +237,13 @@ public static class FullGameGateRunner
         finally
         {
             CurrentGame.Value = null;
+        }
+        foreach (var fault in contained.Faults)
+        {
+            // Recorded as a Draw signature from the event above; the exception
+            // is built, not thrown, so it has no frame to key on.
+            if (fault.Exception is LoopSafetyNetException) continue;
+            sigs.TryAdd(Signature("ContainedFault", fault.Exception), $"{fault.Context}: {fault.Exception.Message}");
         }
         sw.Stop();
         return new GateGameResult(game, new Dictionary<string, string>(sigs), sw.Elapsed, turns)

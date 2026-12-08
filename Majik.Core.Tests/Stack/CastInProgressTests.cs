@@ -10,6 +10,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Stack;
 
@@ -98,7 +99,7 @@ public class CastInProgressTests
             return Task.FromResult<IReadOnlyList<object>>(new[] { target });
         }
 
-        public override Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public override Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
     }
 }

@@ -182,22 +182,16 @@ public class ExilePlayPermissionTests
         using var scope = EventBusRegistry.PushScope(); // no game: no live bus
         var card = NewExiled(_alice);
         card.GrantRuntimeExileCast(_alice, card.ManaCostValue);
-        var reports = new List<string>();
-        void OnReport(Exception ex, string context) { lock (reports) reports.Add($"{context}: {ex.Message}"); }
-        Majik.Core.Game.EngineDiagnostics.Reported += OnReport;
-        try
-        {
-            var act = () => ExilePlayPermission.ScheduleRevocation(
-                _alice, ExilePlayExpiry.EndOfTurn, eventBus: null,
-                () => card.ClearRuntimeExileCast());
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
 
-            act.Should().NotThrow();
-        }
-        finally { Majik.Core.Game.EngineDiagnostics.Reported -= OnReport; }
+        var act = () => ExilePlayPermission.ScheduleRevocation(
+            _alice, ExilePlayExpiry.EndOfTurn, eventBus: null,
+            () => card.ClearRuntimeExileCast());
 
+        act.Should().NotThrow();
         card.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice,
             "no bus = nothing scheduled; grant untouched");
-        reports.Should().Contain(r => r.StartsWith("ExilePlayPermission: EndOfTurn exile-play permission"),
+        faults.Faults.Select(x => $"{x.Context}: {x.Exception.Message}").Should().Contain(r => r.StartsWith("ExilePlayPermission: EndOfTurn exile-play permission"),
             "a permission that cannot expire is reported, never silent (#3613)");
     }
 

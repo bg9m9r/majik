@@ -120,13 +120,13 @@ public static class OvergrowthFactory
             return true;
         });
 
-        var addManaEffect = new Effect(
+        var addManaEffect = Effect.WithContext(
             "Overgrowth — add {G}{G} to the controller of the enchanted land",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 pendingController = null;
-                controller?.AddManaToPool(BonusMana);
+                controller?.AddManaToPool(BonusMana, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var trigger = new TriggeredAbility(

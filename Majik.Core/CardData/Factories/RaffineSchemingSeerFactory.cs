@@ -118,7 +118,7 @@ public static class RaffineSchemingSeerFactory
         // Capture the triggering combat so the resolve body can default the
         // target to a declared attacker (CR 603.2 — the ability is associated
         // with the event that triggered it) when no target was chosen.
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
         TriggeredAbility? trigger = null;
 
         var conniveEffect = new Effect(
@@ -167,11 +167,9 @@ public static class RaffineSchemingSeerFactory
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
                     Intent: BotIntent.Buff,
-                    // The attacking creatures (CR 508.1) — read off the live
-                    // combat captured by the condition.
-                    CandidateGatherer: _ => (capturedCombat?.Attackers ?? Array.Empty<Majik.Core.Combat.Attacker>())
-                        .Select(a => a?.Creature)
-                        .Where(c => c != null)
+                    // The attacking creatures (CR 508.1) — asked of the
+                    // game's combat the condition saw, as it is now.
+                    CandidateGatherer: _ => (capturedCombat?.AttackingCreatures() ?? Array.Empty<Permanent>())
                         .Cast<object>()
                         .ToList()),
             });
@@ -182,7 +180,7 @@ public static class RaffineSchemingSeerFactory
 
     private static Creature? ResolveConniveTarget(
         TriggeredAbility? trigger,
-        Majik.Core.Combat.Combat? combat,
+        Majik.Core.Combat.CombatState? combat,
         Player controller)
     {
         // CR 115 — honour the chosen target (the prod async trigger-drain
@@ -197,11 +195,11 @@ public static class RaffineSchemingSeerFactory
 
         // Fallback — first declared attacker the controller controls.
         if (combat == null) return null;
-        foreach (var atk in combat.Attackers)
+        foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is now Permanent-typed; connive targets
             // a real attacking CREATURE card, so skip an animated land attacker.
-            if (atk?.Creature is not Creature creature) continue;
+            if (atk is not Creature creature) continue;
             if (ReferenceEquals(creature.Controller, controller)) return creature;
         }
         return null;

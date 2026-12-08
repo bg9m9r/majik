@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -102,7 +103,7 @@ public class LogicKnotTests
             ModeIndex: null,
             X: 2,
             Targets: new IReadOnlyList<object>[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
@@ -128,7 +129,7 @@ public class LogicKnotTests
             ModeIndex: null,
             X: 2,
             Targets: new IReadOnlyList<object>[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
@@ -154,7 +155,7 @@ public class LogicKnotTests
             ModeIndex: null,
             X: 0,
             Targets: new IReadOnlyList<object>[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
@@ -182,7 +183,7 @@ public class LogicKnotTests
         var agent = new ScriptedAgent();
         agent.QueueX(3);
         agent.QueueTargets(new object[] { bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

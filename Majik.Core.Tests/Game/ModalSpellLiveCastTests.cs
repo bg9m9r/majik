@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -60,7 +61,7 @@ public class ModalSpellLiveCastTests
         var agent = new ScriptedAgent();
         agent.QueueModes(modes);
         foreach (var t in targets) agent.QueueTargets(t);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var spell = (Spell)await _flow.CastAsync(_alice, card, def, agent, ctx);
         await _resolver.ResolveTopAsync(_stack);

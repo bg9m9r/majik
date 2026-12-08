@@ -15,6 +15,7 @@ using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -204,7 +205,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -229,7 +230,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(island);
 
         var def = RazorgrassAmbushFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         // Should not throw; land has no DamageMarked.
         var act = () => { foreach (var e in def.EffectFactory(chosen)) e.Execute(); };
@@ -250,7 +251,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
         bob.Zones.Graveyard.AddCard(target);
 
         var def = RazorgrassAmbushFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { target } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { target } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

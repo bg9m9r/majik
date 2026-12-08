@@ -14,6 +14,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
@@ -222,7 +223,7 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
                     break;
                 default:
                     var effects = def!.EffectFactory(new ChosenSpellParams(
-                        mode, def.HasVariableX ? 1 : null, chosen, ManaPayment.Empty,
+                        mode, def.HasVariableX ? 1 : null, chosen, PaymentPlan.Empty,
                         AllPlayers: new[] { t.Alice, t.Bob },
                         ModeIndexes: mode is { } m ? new[] { m } : null,
                         Caster: t.Alice));

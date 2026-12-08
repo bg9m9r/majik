@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sulfur Falls	hash	bad1cd39a88bc437	
-Sulfur Falls	0	-	(no mana cost) Land
-Sulfur Falls	1	-	This land enters tapped unless you control an Island or a Mountain.
-Sulfur Falls	2	-	{T}: Add {U} or {R}.
+Sulfur Falls	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Sulfur Falls	1	family:enters-tapped-unless-you-control(Island or Mountain)	This land enters tapped unless you control an Island or a Mountain.
+Sulfur Falls	2	family:tap-for-mana(U or R)	{T}: Add {U} or {R}.

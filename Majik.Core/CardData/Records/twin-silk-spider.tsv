@@ -1,5 +1,5 @@
 card	line	proved by	text
 Twin-Silk Spider	hash	52d6d01f6e6db7ea	
 Twin-Silk Spider	0	-	{2}{G} Creature — Spider 1/2
-Twin-Silk Spider	1	-	Reach
+Twin-Silk Spider	1	family:combat-keyword(reach)	Reach
 Twin-Silk Spider	2	-	When this creature enters, create a 1/2 green Spider creature token with reach.

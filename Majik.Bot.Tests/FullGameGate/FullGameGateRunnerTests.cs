@@ -45,6 +45,39 @@ public class FullGameGateRunnerTests
     }
 
     [Fact]
+    [ExpectsContainedFault] // the faults are the subject
+    public async Task AContainedFault_OfTheGamesFlowOnly_IsASignature()
+    {
+        // #5023 — a game another flow runs at the same time reports its own
+        // faults; they are not this game's.
+        using var go = new ManualResetEventSlim();
+        using var done = new ManualResetEventSlim();
+        var otherFlow = new Thread(() =>
+        {
+            if (!go.Wait(TimeSpan.FromSeconds(30))) return;
+            Majik.Core.Game.EngineDiagnostics.Report(new ArgumentException("another game's"), "zz other");
+            done.Set();
+        });
+        otherFlow.Start();
+        var reported = false;
+
+        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, TimeSpan.FromSeconds(20),
+            configure: f => f.EventBus.Subscribe<TurnStartedEvent>(_ =>
+            {
+                if (reported) return;
+                reported = true;
+                go.Set();
+                done.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue();
+                Majik.Core.Game.EngineDiagnostics.Report(new InvalidOperationException("this game's"), "zz mine");
+            }));
+        otherFlow.Join();
+
+        var signature = result.Signatures.Should().ContainSingle(s => s.Key.StartsWith("ContainedFault|")).Which;
+        signature.Key.Should().StartWith("ContainedFault|InvalidOperationException|");
+        signature.Value.Should().Be("zz mine: this game's");
+    }
+
+    [Fact]
     public void AListedSignatureThatNoLongerOccurs_IsVanished_AndTurnsTheGateRed()
     {
         var clean = new GateGameResult(AnyGame(), new Dictionary<string, string>(), TimeSpan.Zero, Turns: 1);

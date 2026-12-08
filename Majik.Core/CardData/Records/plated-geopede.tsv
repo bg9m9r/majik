@@ -1,5 +1,5 @@
 card	line	proved by	text
 Plated Geopede	hash	22be4d13eb60e106	
 Plated Geopede	0	-	{1}{R} Creature — Insect 1/1
-Plated Geopede	1	-	First strike
+Plated Geopede	1	family:combat-keyword(first strike)	First strike
 Plated Geopede	2	-	Landfall — Whenever a land you control enters, this creature gets +2/+2 until end of turn.

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Golgari Rot Farm	hash	a2db553cd18972e6	
-Golgari Rot Farm	0	-	(no mana cost) Land
-Golgari Rot Farm	1	-	This land enters tapped.
-Golgari Rot Farm	2	-	When this land enters, return a land you control to its owner's hand.
-Golgari Rot Farm	3	-	{T}: Add {B}{G}.
+Golgari Rot Farm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Golgari Rot Farm	1	family:enters-tapped(this)	This land enters tapped.
+Golgari Rot Farm	2	family:land-enters-return-a-land(you control)	When this land enters, return a land you control to its owner's hand.
+Golgari Rot Farm	3	family:tap-for-mana(BG)	{T}: Add {B}{G}.

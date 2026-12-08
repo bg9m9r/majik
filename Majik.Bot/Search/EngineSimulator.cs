@@ -267,11 +267,11 @@ public sealed class EngineSimulator : ISearchSimulator
         var searched = cachedPlayers.FirstOrDefault(p => p.Id == searchedSeatId)
             ?? throw new InvalidOperationException("Searched seat not found in cached players.");
 
-        // PreDeclaredAttack: non-null only for the ROOT cache of a block-search
+        // AttackersDeclared: true only for the ROOT cache of a block-search
         // root (ResumeCtx.ForRoot) — child caches are post-combat by policy.
         return SimState.Capture(
             cachedPlayers, active, ctx.TurnNumber, ctx.Phase, searched,
-            preDeclaredAttack: ctx.PreDeclaredAttack);
+            attackersDeclared: ctx.AttackersDeclared);
     }
 
     /// <summary>
@@ -405,7 +405,7 @@ public sealed class EngineSimulator : ISearchSimulator
             ct: cts.Token,
             // Root block search: enter the resumed combat PAST the declaration
             // with the live game's real attack (null for all non-block roots).
-            combatResume: root.PreDeclaredAttack);
+            attackersDeclared: root.AttackersDeclared);
 
         // Observe the run task's exceptions to avoid UnobservedTaskException
         // (we abandon it after the first non-pass decision is captured).
@@ -516,7 +516,7 @@ public sealed class EngineSimulator : ISearchSimulator
             ct: CancellationToken.None,
             // Root block search: same pre-declared-attack resume as Advance so
             // a rollout launched from a block root plays the SAME combat.
-            combatResume: root.PreDeclaredAttack);
+            attackersDeclared: root.AttackersDeclared);
 
         // Synchronously wait — this is intentional (MCTS rollouts are
         // inherently sequential within a simulation). The run always terminates

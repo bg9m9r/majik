@@ -1,6 +1,6 @@
 card	line	proved by	text
 Oliphaunt	hash	39d4afb068297190	
 Oliphaunt	0	-	{5}{R} Creature — Elephant 6/4
-Oliphaunt	1	-	Trample
+Oliphaunt	1	family:combat-keyword(trample)	Trample
 Oliphaunt	2	-	Whenever this creature attacks, another target creature you control gets +2/+0 and gains trample until end of turn.
 Oliphaunt	3	-	Mountaincycling {1}

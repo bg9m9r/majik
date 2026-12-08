@@ -169,9 +169,9 @@ public sealed class InfernalPlungeTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("add RRR", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("add RRR", rc =>
             {
-                caster.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("RRR"));
+                caster.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("RRR"), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }) },
             AdditionalCosts: new IAdditionalCost[] { new SacrificeACreatureAdditionalCost() });
     }

@@ -822,4 +822,35 @@ public class ThreeSeatEachOpponentTests
         Carol.LifeTotal.Should().Be(17);
         Alice.LifeTotal.Should().Be(23, "only Carol's life was lost this way");
     }
+
+    // "Whenever you attack": the declaration is announced (CR 508.1m; #3953).
+
+    [Fact]
+    [ThreeSeatProof("Adeline, Resplendent Cathar", 3, Each)]
+    public async Task Adeline_WhenYouAttack_MakesAHumanAttackingEachOpponent()
+    {
+        var adeline = (Creature)_game.Place(Alice, "Adeline, Resplendent Cathar");
+        foreach (var player in _game.Players) GiveLibrary(player, 2);
+        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(adeline, Bob)]));
+
+        await _game.RunTurnAsync(Alice);
+
+        Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Human").Should().Be(2, "one for each opponent");
+        Carol.LifeTotal.Should().Be(19, "the second Human attacks Carol");
+    }
+
+    [Fact]
+    [ThreeSeatProof("Soaring Thought-Thief", 4, Each)]
+    public async Task SoaringThoughtThief_WhenRoguesAttack_EachOpponentMillsTwo()
+    {
+        var thief = (Creature)_game.Place(Alice, "Soaring Thought-Thief");
+        foreach (var player in _game.Players) GiveLibrary(player, 4);
+        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(thief, Bob)]));
+
+        await _game.RunTurnAsync(Alice);
+
+        Alice.Zones.Graveyard.Count.Should().Be(0);
+        Bob.Zones.Graveyard.Count.Should().Be(2);
+        Carol.Zones.Graveyard.Count.Should().Be(2);
+    }
 }

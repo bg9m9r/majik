@@ -108,7 +108,7 @@ public sealed record SpellEmptinessProbe(GameContext Ctx, Player Caster, int? X)
     /// player's battlefield, the X, no targets.</summary>
     public ChosenSpellParams AsChosen() => new(
         ModeIndex: null, X: X, Targets: Array.Empty<IReadOnlyList<object>>(),
-        Mana: new ManaPayment(Array.Empty<ICard>()), AllPlayers: Ctx.AllPlayers, Caster: Caster);
+        Mana: Majik.Core.Payments.PaymentPlan.Empty, AllPlayers: Ctx.AllPlayers, Caster: Caster);
 }
 
 /// <summary>What the caster chose during the cast flow.</summary>
@@ -125,7 +125,7 @@ public sealed record ChosenSpellParams(
     int? ModeIndex,
     int? X,
     IReadOnlyList<IReadOnlyList<object>> Targets,
-    ManaPayment Mana,
+    Majik.Core.Payments.PaymentPlan Mana,
     IReadOnlyList<Player>? AllPlayers = null,
     IReadOnlyList<int>? ModeIndexes = null,
     IReadOnlyList<IAdditionalCost>? AdditionalCostPayments = null,

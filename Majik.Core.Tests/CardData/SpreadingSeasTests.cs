@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -213,7 +214,7 @@ public class SpreadingSeasTests
         var resolver = new StackResolver(_bus, _zones);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { forest });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = SpreadingSeasFactory.BuildSpellDefinition(
             ss, _alice.Zones.Battlefield.GetCards().OfType<Permanent>());
@@ -258,7 +259,7 @@ public class SpreadingSeasTests
         var agent = new ScriptedAgent();
         // Agent has no land to pick → returns an empty list when prompted.
         agent.QueueTargets(Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = SpreadingSeasFactory.BuildSpellDefinition(
             ss, _alice.Zones.Battlefield.GetCards().OfType<Permanent>());
@@ -321,7 +322,7 @@ public class SpreadingSeasTests
         var resolver = new StackResolver(_bus, _zones);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { forest });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = SpreadingSeasFactory.BuildSpellDefinition(
             ss, _alice.Zones.Battlefield.GetCards().OfType<Permanent>());

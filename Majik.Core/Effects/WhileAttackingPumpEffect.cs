@@ -22,10 +22,9 @@ namespace Majik.Core.Effects;
 /// condition holds), not an until-end-of-turn pump.
 ///
 /// The "is attacking" question is injected as a <see cref="Func{Boolean}"/>
-/// so this effect stays decoupled from a specific
-/// <see cref="Majik.Core.Combat.Combat"/> instance (a fresh
-/// <c>Combat</c> object is created each combat phase); the predicate
-/// typically reads the supplied combat manager's current attacker set.
+/// so this effect holds no combat (the game's
+/// <see cref="Majik.Core.Combat.CombatState"/> is new each combat phase);
+/// the predicate asks the game's combat (<see cref="Majik.Core.Combat.CombatStatus"/>).
 ///
 /// Used by Adanto Vanguard ("As long as this creature is attacking, it gets
 /// +2/+0").

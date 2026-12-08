@@ -1,6 +1,6 @@
 card	line	proved by	text
 Kabira Crossroads	hash	90b44433d591f934	
-Kabira Crossroads	0	-	(no mana cost) Land
-Kabira Crossroads	1	-	This land enters tapped.
-Kabira Crossroads	2	-	When this land enters, you gain 2 life.
-Kabira Crossroads	3	-	{T}: Add {W}.
+Kabira Crossroads	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Kabira Crossroads	1	family:enters-tapped(this)	This land enters tapped.
+Kabira Crossroads	2	family:land-enters-gain-life(2)	When this land enters, you gain 2 life.
+Kabira Crossroads	3	family:tap-for-mana(W)	{T}: Add {W}.

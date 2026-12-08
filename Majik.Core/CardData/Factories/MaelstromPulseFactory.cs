@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -180,7 +181,7 @@ public static class MaelstromPulseFactory
         // matches, across every battlefield, controller-agnostic. Snapshot
         // first so destroying one (a zone move) doesn't disturb enumeration
         // (mirrors the Pyroclasm / Cower in Fear snapshot pattern).
-        var toDestroy = allPlayers
+        var toDestroy = ApnapOrdering.PlayersThisTurn(allPlayers)
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
             .Where(perm => string.Equals(perm.GetEffectiveName(), targetName, StringComparison.Ordinal))

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Tranquil Thicket	hash	2768061336764172	
-Tranquil Thicket	0	-	(no mana cost) Land
-Tranquil Thicket	1	-	This land enters tapped.
-Tranquil Thicket	2	-	{T}: Add {G}.
-Tranquil Thicket	3	-	Cycling {G}
+Tranquil Thicket	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Tranquil Thicket	1	family:enters-tapped(this)	This land enters tapped.
+Tranquil Thicket	2	family:tap-for-mana(G)	{T}: Add {G}.
+Tranquil Thicket	3	family:cycling({G})	Cycling {G}

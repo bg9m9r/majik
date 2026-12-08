@@ -2,4 +2,4 @@ card	line	proved by	text
 Chancellor of the Tangle	hash	1d89f8452182d770	
 Chancellor of the Tangle	0	-	{4}{G}{G}{G} Creature — Phyrexian Beast 6/7
 Chancellor of the Tangle	1	-	You may reveal this card from your opening hand. If you do, at the beginning of your first main phase of the game, add {G}.
-Chancellor of the Tangle	2	-	Reach, vigilance
+Chancellor of the Tangle	2	family:combat-keyword(reach;vigilance)	Reach, vigilance

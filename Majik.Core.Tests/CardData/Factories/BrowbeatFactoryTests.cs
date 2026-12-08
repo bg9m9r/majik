@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -42,7 +43,7 @@ public class BrowbeatFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new[] { (IReadOnlyList<object>)new object[] { target } },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: allPlayers.Length > 0 ? allPlayers : null);
 
     private static void FillLibrary(Player p, int n)

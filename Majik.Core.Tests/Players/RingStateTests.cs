@@ -243,10 +243,8 @@ public class RingStateTests
         alice.Ring!.TemptCount.Should().Be(3);
 
         // Build a combat with bearer attacking, blocker blocking it.
-        var combat = new Majik.Core.Combat.Combat(alice, bob);
-        var attacker = new Attacker(bearer, bob, null);
-        combat.AddAttacker(attacker);
-        attacker.AddBlocker(new Blocker(blocker, attacker, false, false, false));
+        var combat = LiveAttack.Declare(alice, bob, bearer);
+        LiveAttack.Block(blocker, bearer);
 
         bus.Publish(new BlockersDeclaredEvent(combat));
         triggers.PendingCount.Should().Be(1, "3+ tempts — Ring-bearer-blocked trigger fires");

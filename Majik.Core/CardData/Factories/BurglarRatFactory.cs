@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -113,38 +114,21 @@ public static class BurglarRatFactory
     {
         var controller = card.Controller ?? owner;
 
-        foreach (var opp in ContextOpponents.Of(ctx, controller))
-        {
-            await OpponentDiscardsOneAsync(opp, opponentAgent).ConfigureAwait(false);
-        }
-    }
+        // CR 101.4 — each opponent chooses a card of their hand in APNAP
+        // order (the discarding player chooses, CR 701.8a), then the cards are
+        // discarded together. An empty hand → no discard.
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            ctx,
+            ContextOpponents.Of(ctx, controller),
+            (opponent, _) => EachPlayer.DiscardDecision(ctx, opponent),
+            opponentAgent is null ? null : _ => opponentAgent).ConfigureAwait(false);
 
-    /// <summary>
-    /// CR 701.8 — <paramref name="opponent"/> discards one card of their
-    /// choice. An empty hand → no discard (a player with no cards cannot
-    /// discard). When an agent is supplied the discarding player chooses;
-    /// otherwise a deterministic first-card pick is used.
-    /// </summary>
-    private static async ValueTask OpponentDiscardsOneAsync(Player opponent, IPlayerAgent? opponentAgent)
-    {
-        var hand = opponent.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return; // couldn't discard at all.
-
-        ICard pick;
-        if (opponentAgent != null)
+        foreach (var (opponent, pick) in chosen)
         {
-            var chosen = await opponentAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .ConfigureAwait(false);
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
+            if (pick is null || pick.Zone != ZoneType.Hand) continue;
+            opponent.Zones.Hand.RemoveCard(pick);
+            opponent.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
         }
-        else
-        {
-            pick = hand[0];
-        }
-
-        opponent.Zones.Hand.RemoveCard(pick);
-        opponent.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
     }
 }

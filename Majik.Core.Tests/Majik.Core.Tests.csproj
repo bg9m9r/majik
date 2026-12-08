@@ -41,6 +41,7 @@
   <!-- Synchronous forms of async engine calls, for tests only. -->
   <ItemGroup>
     <Using Include="Majik.TestSupport.Blocking" />
+    <Using Include="Majik.TestSupport.StartingMana" Static="true" />
   </ItemGroup>
 
   <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Lightning Skelemental	hash	4092a4627a2d63f5	
 Lightning Skelemental	0	-	{B}{R}{R} Creature — Elemental Skeleton 6/1
-Lightning Skelemental	1	-	Trample, haste
+Lightning Skelemental	1	family:combat-keyword(trample;haste)	Trample, haste
 Lightning Skelemental	2	-	Whenever this creature deals combat damage to a player, that player discards two cards.
 Lightning Skelemental	3	-	At the beginning of the end step, sacrifice this creature.

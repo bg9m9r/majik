@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -118,7 +119,7 @@ public class GiftsUngivenTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -171,7 +172,7 @@ public class GiftsUngivenTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -204,7 +205,7 @@ public class GiftsUngivenTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { new object() } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -236,7 +237,7 @@ public class GiftsUngivenTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -262,7 +263,7 @@ public class GiftsUngivenTests
             var effects = def.EffectFactory(new ChosenSpellParams(
                 ModeIndex: null, X: null,
                 Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-                Mana: ManaPayment.Empty));
+                Mana: PaymentPlan.Empty));
             foreach (var e in effects) e.Execute();
         };
 
@@ -299,7 +300,7 @@ public class GiftsUngivenTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         _alice.Zones.Graveyard.GetCards().Select(c => c.Name).Should().BeEquivalentTo(new[] { "Five", "Six" },
@@ -311,7 +312,7 @@ public class GiftsUngivenTests
     // Local test agent — pick a specific card once, then decline.
     // ---------------------------------------------------------------
 
-    private sealed class PickOneThenDeclineAgent : IPlayerAgent
+    private sealed class PickOneThenDeclineAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard _target;
         private bool _picked;
@@ -344,7 +345,7 @@ public class GiftsUngivenTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

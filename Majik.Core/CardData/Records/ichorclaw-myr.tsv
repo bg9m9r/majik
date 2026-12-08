@@ -1,5 +1,5 @@
 card	line	proved by	text
 Ichorclaw Myr	hash	6f1102333248d8d3	
 Ichorclaw Myr	0	-	{2} Artifact Creature — Phyrexian Myr 1/1
-Ichorclaw Myr	1	-	Infect
+Ichorclaw Myr	1	family:infect(this)	Infect
 Ichorclaw Myr	2	-	Whenever this creature becomes blocked, it gets +2/+2 until end of turn.

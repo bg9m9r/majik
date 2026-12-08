@@ -197,7 +197,7 @@ public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper outp
                 // What paying does: no life is lost, no mana is left owed, and the
                 // source is tapped only when it has a free ability that pays.
                 var life = t.Alice.LifeTotal;
-                if (!resolver.Pay(t.Alice, cost, auto)) { wrong.Add($"{name} {cost.ToBraceString()}: the payment failed"); continue; }
+                if (!Majik.TestSupport.ResolverPayments.Pay(resolver, t.Alice, cost, auto.Sources)) { wrong.Add($"{name} {cost.ToBraceString()}: the payment failed"); continue; }
                 if (t.Alice.LifeTotal != life) wrong.Add($"{name} {cost.ToBraceString()}: paid {life - t.Alice.LifeTotal} life");
                 if (source.IsTapped && !abilities.Any(ManaPaymentResolver.IsFree)) wrong.Add($"{name} {cost.ToBraceString()}: tapped for its cost");
             }

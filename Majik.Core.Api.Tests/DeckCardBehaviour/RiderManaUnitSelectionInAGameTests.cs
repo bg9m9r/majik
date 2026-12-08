@@ -29,7 +29,7 @@ public sealed class RiderManaUnitSelectionInAGameTests
     private static void Exert(LiveTable t)
     {
         var arena = t.In(t.Alice, ZoneType.Battlefield, "Arena of Glory");
-        var exert = arena.Abilities.OfType<ManaAbility>().Single(a => a.ProvenanceReaction is not null);
+        var exert = arena.Abilities.OfType<ManaAbility>().Single(a => a.Rider is not null);
         new ManaAbilityActivator(t.Facade.EventBus).ActivateManaAbility(exert, t.Alice);
     }
 

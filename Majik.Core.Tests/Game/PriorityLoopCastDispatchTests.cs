@@ -8,6 +8,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 public class PriorityLoopCastDispatchTests
 {
@@ -31,7 +32,7 @@ public class PriorityLoopCastDispatchTests
         {
             dispatcherCalled = true;
             var sub = new ScriptedAgent();
-            sub.QueueMana(ManaPayment.Empty);
+            sub.QueueMana(PaymentAnswer.Proposed);
             await castFlow.CastAsync(player, cast.Card,
                 SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
                 sub, ctx);

@@ -16,10 +16,8 @@ Cartouche of Solidarity	effect:AttachedBoostEffect
 Choke	handler:CardMovedEvent
 Conversion	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
 Cori-Steel Cutter	effect:AttachedBoostEffectx2 | handler:TurnStartedEvent
-Courser of Kruphix	handler:CardMovedEvent
 Court Homunculus	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
 Crippling Blight	effect:AttachedBoostEffect | handler:CardMovedEvent
-Crucible of Worlds	handler:CardMovedEvent
 Cryptcaller Chariot	handler:CardMovedEvent
 Cryptic Coat	effect:AttachedBoostEffect | effect:CombatRestrictionEffect
 Cynical Loner	effect:CantBeBlockedExceptByEffect
@@ -70,7 +68,6 @@ Leyline of Sanctity	handler:CardMovedEvent
 Leyline of the Guildpact	effect:AddSubtypeToPermanentsEffectx5 | effect:SetColorsEffect | handler:CardMovedEventx5
 Loam Lion	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
 Lunar Convocation	handler:LifeChangedEvent | handler:TurnStartedEvent
-Lurrus of the Dream-Den	handler:TurnStartedEvent
 Mabel, Heir to Cragflame	effect:LordStaticEffect
 Magmatic Channeler	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
 Magus of the Moon	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
@@ -98,7 +95,6 @@ Puresteel Paladin	handler:CardMovedEvent
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:CantBeBlockedExceptByEffect
 Quirion Ranger	handler:TurnStartedEvent
-Ramunap Excavator	handler:CardMovedEvent
 Rancor	effect:AttachedBoostEffect
 Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent

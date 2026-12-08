@@ -186,7 +186,7 @@ public static class SanctifierEnVecFactory
     {
         if (players == null) return;
 
-        foreach (var player in players)
+        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
         {
             if (player == null) continue;
             // Snapshot to a list — moving cards mutates the underlying

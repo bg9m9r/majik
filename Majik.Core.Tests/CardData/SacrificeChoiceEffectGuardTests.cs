@@ -185,7 +185,8 @@ public sealed class SacrificeChoiceEffectGuardTests
     private static string? FileDeclaring(string typeName) =>
         CoreFiles.Value.FirstOrDefault(f => Regex.IsMatch(CodeOf(f), @"\b(?:class|record)\s+" + Regex.Escape(typeName) + @"\b"));
 
-    /// <summary>The file calls <c>SacrificeChoice.ChooseAsync</c>, or a type
+    /// <summary>The file calls <c>SacrificeChoice.ChooseAsync</c> (or builds
+    /// the same question with <c>SacrificeChoice.Decision</c>), or a type
     /// it delegates to does (Sudden Edict is Diabolic Edict's body; an edict
     /// template calls <c>Edict.Spell</c>).</summary>
     private static bool GoesThroughTheChoice(string file, HashSet<string> visited)
@@ -193,6 +194,9 @@ public sealed class SacrificeChoiceEffectGuardTests
         if (!visited.Add(file)) return false;
         var code = CodeOf(file);
         if (code.Contains("SacrificeChoice.ChooseAsync(", StringComparison.Ordinal)) return true;
+        // The same question as a decision, for several players who choose in
+        // APNAP order before any of them sacrifices (CR 101.4, #4780).
+        if (code.Contains("SacrificeChoice.Decision(", StringComparison.Ordinal)) return true;
         foreach (Match m in Regex.Matches(code, @"\b([A-Z][A-Za-z0-9]*(?:Factory|Templates?|Edict))\.[A-Z]"))
         {
             var target = FileDeclaring(m.Groups[1].Value);

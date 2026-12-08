@@ -17,6 +17,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -452,7 +453,7 @@ public class DevourerOfDestinyFactoryTests
     /// Used for the look-4 keep/exile coverage tests where ScriptedAgent
     /// (sealed; ChooseLibraryPickAsync isn't queue-driven there) doesn't
     /// expose enough hooks.</summary>
-    private sealed class PickIndexAgent : IPlayerAgent
+    private sealed class PickIndexAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly bool _yesNo;
         private readonly int? _pickIndex;
@@ -506,9 +507,9 @@ public class DevourerOfDestinyFactoryTests
             GameContext ctx, IReadOnlyList<ITriggeredAbility> mine,
             CancellationToken ct = default)
             => throw new NotImplementedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(
+        public Task<PaymentAnswer> ChoosePaymentAsync(
             GameContext ctx,
-            Majik.Core.ValueObjects.ManaCost cost,
+            PaymentRequest cost,
             CancellationToken ct = default)
             => throw new NotImplementedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers,

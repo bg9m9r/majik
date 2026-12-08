@@ -11,7 +11,6 @@ using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
 using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
-using CombatMembershipRegistryProvider = Majik.Core.Combat.CombatMembershipRegistryProvider;
 
 namespace Majik.Core.Api.Tests;
 
@@ -104,8 +103,8 @@ public sealed class NinjutsuCardsInAGameTests
         script.QueuePriorityAt(StepStateType.DeclareBlockers, _ => PriorityAction.Pass);
         script.QueuePriorityAt(StepStateType.DeclareBlockers, _ =>
         {
-            var combat = CombatMembershipRegistryProvider.Current;
-            entered = (combat.IsAttacking(ninja), ninja.IsTapped, combat.AttackedBy(ninja));
+            var combat = game.Game.Combat!;
+            entered = (combat.IsAttacking(ninja), ninja.IsTapped, combat.DefenderOf(ninja));
             return PriorityAction.Pass;
         });
         if (row.MayDraw is { } draw) script.QueueYesNo(draw);

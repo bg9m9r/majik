@@ -1,4 +1,4 @@
 card	line	proved by	text
 Ceremonious Rejection	hash	2a11828a86808a6a	
-Ceremonious Rejection	0	-	{U} Instant
+Ceremonious Rejection	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
 Ceremonious Rejection	1	EldraziTronSideboardSpellsInAGameTests.CeremoniousRejection_AColoredSpell_IsNotALegalTarget_SoItIsNotOffered, EldraziTronSideboardSpellsInAGameTests.CeremoniousRejection_CountersAColorlessSpell	Counter target colorless spell.

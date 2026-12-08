@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -166,7 +167,7 @@ public class AllIsDustFactoryTests
             new CardEntity { Name = AllIsDustFactory.CardName }, caster, o => o, null, null));
         return definition.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: new ManaPayment(Array.Empty<ICard>()), AllPlayers: new[] { caster }.Concat(others).ToList()));
+            Mana: PaymentPlan.Empty, AllPlayers: new[] { caster }.Concat(others).ToList()));
     }
 
     private static Creature SeedCreature(Player owner, string name, string cost)

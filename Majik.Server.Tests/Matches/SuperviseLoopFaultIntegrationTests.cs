@@ -1,8 +1,10 @@
+using System.Reflection;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Api;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -12,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Server.Matches;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Server.Tests.Matches;
 
@@ -45,62 +48,32 @@ namespace Majik.Server.Tests.Matches;
 /// </summary>
 public sealed class SuperviseLoopFaultIntegrationTests
 {
-    /// <summary>An <see cref="IPlayerAgent"/> that throws on its first decision
-    /// (the mulligan, which the driver awaits at the very top of the game loop),
+    /// <summary>An <see cref="IPlayerAgent"/> whose first reached prompt (the
+    /// mulligan decision the autonomous driver asks at game start) THROWS,
     /// so the autonomous loop task FAULTS the way a card/trigger/bot throw would
-    /// during real autonomous progression. Every other abstract member also
-    /// throws — none is reached before the mulligan throw faults the loop.</summary>
-    private sealed class ThrowingAgent : IPlayerAgent
+    /// during real autonomous progression. Every other prompt also throws:
+    /// none is reached before the mulligan throw faults the loop. What the
+    /// seat says about itself (its kind, how it is prompted) answers as a
+    /// bot's does, so seating it does not throw.</summary>
+    public class ThrowingAgent : DispatchProxy
     {
-        private readonly Exception _boom;
-        public ThrowingAgent(Exception boom) => _boom = boom;
+        private Exception _boom = null!;
 
-        public Task<MulliganDecision> ChooseMulliganAsync(
-            GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default)
-            => throw _boom;
+        public static IPlayerAgent Of(Exception boom)
+        {
+            var agent = Create<IPlayerAgent, ThrowingAgent>();
+            ((ThrowingAgent)(object)agent)._boom = boom;
+            return agent;
+        }
 
-        public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(
-            GameContext ctx, IReadOnlyList<ICard> hand, int countToBottom, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<IReadOnlyList<object>> ChooseTargetsAsync(
-            GameContext ctx, TargetRequest request, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<int> ChooseModeAsync(
-            GameContext ctx, IReadOnlyList<string> modes,
-            IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(
-            GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<CombatPlan> DeclareAttackersAsync(
-            GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<BlockPlan> DeclareBlockersAsync(
-            GameContext ctx, IReadOnlyList<Permanent> attackers,
-            IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(
-            GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
-            => throw _boom;
-
-        public Task<SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(
-            GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
-            => throw _boom;
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
+        {
+            "get_" + nameof(IPlayerAgent.Kind) => SeatKind.Bot,
+            "get_" + nameof(IPlayerAgent.WantsSynthesizedTargetCandidates) => false,
+            "get_" + nameof(IPlayerAgent.RepromptsAfterReversal) => false,
+            nameof(IPlayerAgent.NotifyActionReversed) => null,
+            _ => throw _boom,
+        };
     }
 
     private sealed record EngineErrorCall(Guid MatchId, EngineFaultReason Reason, Exception? Fault);
@@ -120,8 +93,8 @@ public sealed class SuperviseLoopFaultIntegrationTests
 
         var boom = new InvalidOperationException("card factory blew up mid-progression");
         // Both seats throw so whichever the driver asks first faults the loop.
-        facade.ReplaceAliceAgent(new ThrowingAgent(boom));
-        facade.ReplaceBobAgent(new ThrowingAgent(boom));
+        facade.ReplaceAliceAgent(ThrowingAgent.Of(boom));
+        facade.ReplaceBobAgent(ThrowingAgent.Of(boom));
 
         // ── A REAL bridge wired to a capturing onEngineErrored (the seam W7 DI
         //    will connect to MatchService.OnEngineErrorAsync). No watchdog: this

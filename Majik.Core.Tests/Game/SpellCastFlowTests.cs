@@ -13,6 +13,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -39,7 +40,7 @@ public class SpellCastFlowTests
     {
         var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         SpellCastEvent? cast = null;
         _bus.Subscribe<SpellCastEvent>(e => cast = e);
@@ -66,7 +67,7 @@ public class SpellCastFlowTests
         // still in hand.
         var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         ZoneType? zoneSeenByEffectFactory = null;
         var def = SpellDefinition.Vanilla(_ =>
@@ -89,7 +90,7 @@ public class SpellCastFlowTests
         var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var capturedTargets = new List<object>();
         var def = new SpellDefinition(
@@ -124,7 +125,7 @@ public class SpellCastFlowTests
         var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         TargetsChosenEvent? targeted = null;
         _bus.Subscribe<TargetsChosenEvent>(e => targeted = e);
@@ -154,7 +155,7 @@ public class SpellCastFlowTests
     {
         var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         TargetsChosenEvent? targeted = null;
         _bus.Subscribe<TargetsChosenEvent>(e => targeted = e);
@@ -173,7 +174,7 @@ public class SpellCastFlowTests
         var fireball = _game.Place(_alice, new Instant("Fireball", "X{R}"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueX(3);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         int? capturedX = null;
         var def = new SpellDefinition(
@@ -193,7 +194,7 @@ public class SpellCastFlowTests
         var dual = _game.Place(_alice, new Instant("Dual", "1U"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMode(1);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         int? capturedMode = null;
         var def = new SpellDefinition(
@@ -212,7 +213,7 @@ public class SpellCastFlowTests
     {
         var spell = _game.Place(_alice, new Instant("AOE", "1B"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         IReadOnlyList<Player>? capturedAllPlayers = null;
         var def = SpellDefinition.Vanilla(p =>
@@ -233,19 +234,23 @@ public class SpellCastFlowTests
         // Regression: TurnDriver.DispatchCast prompts the agent for mana
         // sources before invoking SpellCastFlow.CastAsync. CastAsync used
         // to unconditionally prompt again — the player would see two
-        // mana selection prompts per cast. When the caller supplies
-        // preChosenMana the prompt is skipped.
+        // mana selection prompts per cast. When the caller supplies the
+        // chosen plan the prompt is skipped.
         var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
+        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
         var agent = new CountingManaAgent();
+        var context = PaymentContext.For(_alice);
+        var cost = TotalCost.ForCast(bolt, _alice, new[] { _alice, _bob });
 
         await _flow.CastAsync(
             _alice, bolt,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
             agent, NewContext(),
-            preChosenMana: ManaPayment.Empty);
+            payment: CastPayment.Of(cost, Payment.Propose(cost, context)!, context));
 
         agent.ManaPromptCount.Should().Be(0,
-            "preChosenMana supplied — SpellCastFlow must not re-prompt");
+            "the plan was supplied — SpellCastFlow must not re-prompt");
+        _alice.ManaPool.Total.Should().Be(0, "the plan was paid");
     }
 
     [Fact]
@@ -262,26 +267,26 @@ public class SpellCastFlowTests
             agent, NewContext());
 
         agent.ManaPromptCount.Should().Be(1,
-            "no preChosenMana — SpellCastFlow prompts exactly once");
+            "no payment supplied — SpellCastFlow prompts exactly once");
     }
 
     private GameContext NewContext() =>
         new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
     /// <summary>
-    /// Test agent that tallies how many times ChooseManaSourcesAsync is
-    /// invoked. All other prompts return defaults; ManaPayment.Empty is
+    /// Test agent that tallies how many times ChoosePaymentAsync is
+    /// invoked. All other prompts return defaults; PaymentPlan.Empty is
     /// returned for mana so SpellCastFlow's payment metadata is well-formed.
     /// </summary>
-    private sealed class CountingManaAgent : IPlayerAgent
+    private sealed class CountingManaAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int ManaPromptCount { get; private set; }
 
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
         {
             ManaPromptCount++;
-            return Task.FromResult(Majik.Core.Players.Agents.ManaPayment.Empty);
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)

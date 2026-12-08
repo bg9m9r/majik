@@ -269,6 +269,7 @@ public sealed class ContinuousEffectsService
         // CR 608.2h — and it may ask about its source as it is now.
         effect.NoteSourceObject();
         _effects.Add(effect);
+        effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
         // control" ⇒ source's controller; etc.). Wire the source to this
@@ -285,6 +286,21 @@ public sealed class ContinuousEffectsService
         // (battlefield), no per-viewer masking. Null bus (sim / unit
         // construction) → silently skipped.
         _eventBus?.Publish(new ContinuousEffectAddedEvent(effect));
+    }
+
+    /// <summary>
+    /// CR 800.4a — <paramref name="player"/> has left the game: every effect
+    /// that gives them control of an object ends. Each one's teardown restores
+    /// the control it replaced (CR 800.4c exiles the object when that
+    /// controller has left too).
+    /// </summary>
+    internal void EndControlGivenTo(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var theirs = _effects.OfType<ControlEffect>()
+            .Where(e => ReferenceEquals(e.NewController, player))
+            .ToList();
+        foreach (var effect in theirs) Unregister(effect);
     }
 
     public void Unregister(ContinuousEffect effect)
@@ -328,18 +344,8 @@ public sealed class ContinuousEffectsService
         }
         // CR 613 — an effect that mutated real game state on registration must
         // restore it when it is dropped for going inactive (e.g. a temporary
-        // control swap whose target left the battlefield). Fire OnExpired on
-        // each inactive effect as it is removed.
-        _effects.RemoveAll(e =>
-        {
-            if (!e.HasEnded() && !e.TrackedObjectGone()) return false;
-            e.OnExpired();
-            // Log-only removal surface — published here (this is its own
-            // funnel; Prune does NOT route through Unregister, so no
-            // double-publish).
-            _eventBus?.Publish(new ContinuousEffectRemovedEvent(e));
-            return true;
-        });
+        // control swap whose target left the battlefield).
+        Drop(e => e.HasEnded() || e.TrackedObjectGone());
         // Effects may have changed AND permanents may have left play; clear
         // opportunistically to bound cache growth, and bump so any survivor's
         // recompute reflects the dropped effects.
@@ -616,7 +622,7 @@ public sealed class ContinuousEffectsService
     /// and the printed/static colour set. SHARED by both the zero-effect fast
     /// path and the full layer pipeline so the two can never diverge.
     /// </summary>
-    private static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
+    internal static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
     {
         // CR 712.8e — a transforming permanent with its back face up has the
         // back face's characteristics: every read below goes through
@@ -920,6 +926,31 @@ public sealed class ContinuousEffectsService
         foreach (var idx in remaining) yield return group[idx];
     }
 
+    /// <summary>
+    /// Drop every effect <paramref name="ended"/> picks: all of them end
+    /// together, then each one's teardown runs. A teardown may move an object
+    /// (CR 800.4c exiles one), which registers and drops effects of its own, so
+    /// none runs while the list is being walked.
+    /// </summary>
+    private int Drop(Func<ContinuousEffect, bool> ended)
+    {
+        var dropped = new List<ContinuousEffect>();
+        _effects.RemoveAll(e =>
+        {
+            if (!ended(e)) return false;
+            dropped.Add(e);
+            return true;
+        });
+        if (dropped.Count > 0) BumpGeneration();
+        foreach (var effect in dropped)
+        {
+            effect.OnExpired();
+            // Log-only removal surface; these passes do not go through Unregister.
+            _eventBus?.Publish(new ContinuousEffectRemovedEvent(effect));
+        }
+        return dropped.Count;
+    }
+
     /// <summary>Expire and drop all effects whose duration is "until end of turn".</summary>
     public void ExpireEndOfTurn()
     {
@@ -929,19 +960,10 @@ public sealed class ContinuousEffectsService
         {
             if (grant.ExpiresAtEndOfTurn && !grant.ExpiresAtControllersNextTurn) grant.Revoke();
         }
-        // CR 514.2 — "until end of turn" effects end in the cleanup step. Fire
-        // each expiring effect's OnExpired teardown (e.g. restore a temporarily
-        // swapped controller — Threaten / Act of Treason) as it is dropped.
-        _effects.RemoveAll(e =>
-        {
-            // A duration of "until <player>'s next turn" replaces the end-of-turn one (CR 611.2b).
-            if (!e.ExpiresAtEndOfTurn || e.ExpiresAtControllersNextTurn) return false;
-            e.OnExpired();
-            // Log-only removal surface — published here (own funnel; the
-            // cleanup-step RemoveAll does NOT route through Unregister).
-            _eventBus?.Publish(new ContinuousEffectRemovedEvent(e));
-            return true;
-        });
+        // CR 514.2 — "until end of turn" effects end in the cleanup step, which
+        // undoes e.g. a temporary control swap (Threaten / Act of Treason). A
+        // duration of "until <player>'s next turn" replaces it (CR 611.2b).
+        Drop(e => e.ExpiresAtEndOfTurn && !e.ExpiresAtControllersNextTurn);
         // Effects dropped → clear opportunistically (bounds growth) and bump.
         _cache.Clear();
         _ptCache.Clear();
@@ -986,17 +1008,11 @@ public sealed class ContinuousEffectsService
             }
         }
 
-        var dropped = _effects.RemoveAll(e =>
-        {
-            if (!e.ExpiresAtControllersNextTurn) return false;
-            if (!ReferenceEquals(e.ExpiryController, controller)) return false;
-            // Same turn it was created on → its controller's untap already
-            // elapsed; keep it until the NEXT untap.
-            if (e.CreatedOnTurn == turnNumber) return false;
-            e.OnExpired();
-            _eventBus?.Publish(new ContinuousEffectRemovedEvent(e));
-            return true;
-        });
+        // An effect made on this turn stays: its controller's untap had already
+        // passed, so it lasts until the next one.
+        var dropped = Drop(e => e.ExpiresAtControllersNextTurn
+            && ReferenceEquals(e.ExpiryController, controller)
+            && e.CreatedOnTurn != turnNumber);
 
         if (dropped > 0)
         {
@@ -1448,17 +1464,13 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// CR 613.2 — current controller of a permanent after applying any
-    /// active Layer 2 control-change effects (latest-timestamp wins). Falls
-    /// back to <see cref="Permanent.Controller"/> when no override is active.
+    /// CR 613.1b — the controller of a permanent. A control-changing effect
+    /// (<see cref="ControlEffect"/>) sets <see cref="Permanent.Controller"/>
+    /// itself, so there is no second answer to compute here.
     /// </summary>
     public Player EffectiveController(Permanent perm)
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
-        var swap = _effects.OfType<ControlChangeEffect>()
-            .Where(e => e.IsLive() && ReferenceEquals(e.Target, perm))
-            .OrderByDescending(e => e.Timestamp)
-            .FirstOrDefault();
-        return swap?.NewController ?? perm.Controller!;
+        return perm.Controller!;
     }
 }

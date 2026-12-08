@@ -27,7 +27,7 @@ public class EventPayloadCoverageTests
     // The 16 currently-emitted typed payload arms (PLAN 07 first cut). Each
     // name maps to a *Payload record constructed by EventPayloadBuilder.
     // CombatDamageDealtEvent routes through the DamageDealtEvent base arm.
-    private static readonly HashSet<string> MigratedEvents = new()
+    internal static readonly HashSet<string> MigratedEvents = new()
     {
         nameof(CardMovedEvent),
         nameof(CardDrawnEvent),
@@ -54,7 +54,6 @@ public class EventPayloadCoverageTests
         "BlockersDeclaredEvent",
         "CardCycledEvent",
         "CombatEndedEvent",
-        "CombatStartedEvent",
         "CostsPaidEvent",
         "CreatureAttacksEvent",
         "CreatureBlocksEvent",

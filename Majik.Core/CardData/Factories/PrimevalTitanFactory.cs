@@ -91,7 +91,7 @@ public static class PrimevalTitanFactory
 
         // ----------------------------------------------------------------
         // Trample — CR 702.19. KeywordAbility marker; CombatAbilities
-        // .HasTrample / Attacker.HasTrample / CombatDamageAssigner consume it.
+        // .HasTrample and the combat damage step (CombatFlow) consume it.
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Trample", card, owner));
 

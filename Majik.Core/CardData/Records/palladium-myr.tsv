@@ -1,4 +1,4 @@
 card	line	proved by	text
 Palladium Myr	hash	4952a3ac60e9c31a	
-Palladium Myr	0	-	{3} Artifact Creature — Myr 2/2
-Palladium Myr	1	-	{T}: Add {C}{C}.
+Palladium Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Myr 2/2
+Palladium Myr	1	family:tap-for-mana(CC)	{T}: Add {C}{C}.

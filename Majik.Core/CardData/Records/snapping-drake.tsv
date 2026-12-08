@@ -1,4 +1,4 @@
 card	line	proved by	text
 Snapping Drake	hash	7c918eeace7fc9b9	
-Snapping Drake	0	-	{3}{U} Creature — Drake 3/2
-Snapping Drake	1	-	Flying
+Snapping Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Drake 3/2
+Snapping Drake	1	family:combat-keyword(flying)	Flying

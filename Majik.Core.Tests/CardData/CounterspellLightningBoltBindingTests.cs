@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -65,7 +66,7 @@ public class CounterspellLightningBoltBindingTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobSpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         stack.GetAll().Should().NotContain(bobSpell, "Counterspell removes the target spell from the stack");
@@ -106,7 +107,7 @@ public class CounterspellLightningBoltBindingTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)_bob } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _bob.LifeTotal.Should().Be(17, "Lightning Bolt deals 3 damage");
@@ -132,7 +133,7 @@ public class CounterspellLightningBoltBindingTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)grizzly } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         grizzly.Damage.Should().BeGreaterThanOrEqualTo(3,

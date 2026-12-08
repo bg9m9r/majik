@@ -133,7 +133,7 @@ public static class OblivionStoneFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     foreach (var perm in p.Zones.Battlefield.GetCards()
                                  .OfType<Permanent>()
@@ -206,7 +206,7 @@ public static class OblivionStoneFactory
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
                 // Destroy pass — collect victims first, then mutate.
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     var victims = p.Zones.Battlefield.GetCards()
                         .OfType<Permanent>()

@@ -117,7 +117,7 @@ public class CultivatorsCaravanFactoryTests
         _alice.ManaPool.Blue.Should().Be(0);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.Red.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         c.IsTapped.Should().BeTrue("{T} is part of the activation cost");
     }
 

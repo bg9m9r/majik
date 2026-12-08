@@ -32,16 +32,12 @@ public class LayerPassReentryTests
         var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2);
         svc.Register(new ReadsItsOwnPass(svc));
-        var faults = new List<string>();
-        void OnFault(Exception _, string context) => faults.Add(context);
-        EngineDiagnostics.Reported += OnFault;
-        try
-        {
-            var chars = svc.Compute(bear);
-            chars.Power.Should().Be(2, "the inner read saw printed characteristics: no flying");
-        }
-        finally { EngineDiagnostics.Reported -= OnFault; }
-        faults.Should().ContainSingle(f => f.Contains("Bear") && f.Contains("layer pass"));
+        using var faults = EngineDiagnostics.Collect();
+
+        var chars = svc.Compute(bear);
+
+        chars.Power.Should().Be(2, "the inner read saw printed characteristics: no flying");
+        faults.Faults.Should().ContainSingle(f => f.Context.Contains("Bear") && f.Context.Contains("layer pass"));
     }
 
     [Fact]

@@ -86,6 +86,10 @@ public sealed class GameContext
 
     /// <summary>Marks <paramref name="activator"/> as announcing an activation
     /// until the returned scope is disposed (see <see cref="ActivatingPlayer"/>).</summary>
+    /// <summary>CR 506 — the combat being fought in <see cref="Self"/>'s game
+    /// (<see cref="Game.Combat"/>); null when no creature is attacking.</summary>
+    public Majik.Core.Combat.CombatState? Combat => Self.Game?.Combat;
+
     public IDisposable BeginActivation(Player activator)
     {
         ActivatingPlayer = activator;
@@ -96,6 +100,17 @@ public sealed class GameContext
     {
         public void Dispose() => owner.ActivatingPlayer = null;
     }
+
+    /// <summary>
+    /// CR 601.2 / 602.2b / 732.1 — <paramref name="player"/> is announcing a
+    /// spell (it is on the stack as being cast) or an activated ability, so the
+    /// proposal can still be reversed: its modes, targets and X come before any
+    /// cost is paid, and backing out rewinds nothing. Resolution-time and
+    /// triggered-ability choices are outside this window.
+    /// </summary>
+    internal bool IsAnnouncing(Player player) =>
+        Stack.BeingCast.Any(c => ReferenceEquals(c.Caster, player))
+        || ReferenceEquals(ActivatingPlayer, player);
 
     // Memoized opponent set. The accessor sits on the MCTS legality hot path
     // (LegalActionEnumerator enumerates it per candidate action), so the prior
@@ -115,7 +130,8 @@ public sealed class GameContext
 
     /// <summary>
     /// CR 102.1 / 102.4 — every other player still in the game (not
-    /// <see cref="Self"/> and not <see cref="Players.Player.HasLost"/>). A player
+    /// <see cref="Self"/> and not <see cref="Players.Player.HasLost"/>), in
+    /// APNAP order (CR 101.4). A player
     /// is never their own opponent, and a player who has left the game is no
     /// longer an opponent. Used by context-aware activation predicates and
     /// effects that need the opponent set at the choice point without a captured
@@ -140,15 +156,10 @@ public sealed class GameContext
                 return _opponentsCache;
             }
 
-            var opponents = new List<Player>(AllPlayers.Count);
-            for (int i = 0; i < AllPlayers.Count; i++)
-            {
-                var p = AllPlayers[i];
-                if (!ReferenceEquals(p, Self) && !p.HasLost)
-                {
-                    opponents.Add(p);
-                }
-            }
+            // CR 101.4 — in APNAP order, the one order the engine puts
+            // players in (ApnapOrdering): an "each opponent" read from here
+            // asks and acts active player first, then in turn order.
+            var opponents = Majik.Core.Services.ApnapOrdering.Opponents(this, Self);
 
             _opponentsCache = opponents;
             _opponentsCacheLostCount = lostCount;

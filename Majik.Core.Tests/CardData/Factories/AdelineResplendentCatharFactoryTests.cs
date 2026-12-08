@@ -160,20 +160,13 @@ public class AdelineResplendentCatharFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
         var effects = _game.Services.Effects;
 
         var card = ((Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar"));
         _game.Place(_alice, card);
         card.ClearSummoningSickness();
 
-        combat.StartCombat(_alice);
-        // DeclareAttackers publishes AttackersDeclaredEvent itself.
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(card, targetPlayer: _bob),
-        });
-        LiveAttack.Declare(_alice, _bob, card);
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_alice, _bob, card)));
 
         triggers.PendingCount.Should().Be(1, "'Whenever you attack' fires when you attack");
 
@@ -201,7 +194,6 @@ public class AdelineResplendentCatharFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
         var effects = _game.Services.Effects;
 
         // A planeswalker Bob (the opponent) controls — Adeline's token may
@@ -215,12 +207,7 @@ public class AdelineResplendentCatharFactoryTests
 
         // Combat is declared against the player Bob; the controller sends the
         // token at Bob's planeswalker instead.
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(card, targetPlayer: _bob),
-        });
-        LiveAttack.Declare(_alice, _bob, card);
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_alice, _bob, card)));
 
         var attack = card.Abilities.OfType<TriggeredAbility>().Single();
         await attack.ResolveAsync(new Chooses(jace), ContextResolve.Game(_alice, _alice, _bob));
@@ -239,7 +226,6 @@ public class AdelineResplendentCatharFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
         var effects = _game.Services.Effects;
 
         var card = ((Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar"));
@@ -249,12 +235,7 @@ public class AdelineResplendentCatharFactoryTests
         _game.Place(_bob, bobBear);
         bobBear.ClearSummoningSickness();
 
-        combat.StartCombat(_bob);
-        combat.DeclareAttackers(_bob, new[]
-        {
-            new AttackerDeclaration(bobBear, targetPlayer: _alice),
-        });
-        LiveAttack.Declare(_bob, _alice, bobBear);
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_bob, _alice, bobBear)));
 
         triggers.PendingCount.Should().Be(0,
             "'Whenever you attack' only fires when Adeline's controller is the attacker");

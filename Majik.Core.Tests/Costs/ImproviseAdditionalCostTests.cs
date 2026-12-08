@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -315,7 +316,7 @@ public class ImproviseAdditionalCostTests
         // mana-payment prompt has been satisfied. SpellCastFlow's order is:
         //   1. additional-cost loop (taps the chosen artifacts)
         //   2. fold improvise reduction into totalCost
-        //   3. agent.ChooseManaSourcesAsync(reducedCost)
+        //   3. agent.ChoosePaymentAsync(reducedCost)
         // So by the time the mana-source prompt fires, the artifacts are
         // already tapped — meaning an artifact that ALSO has a mana ability
         // cannot have been tapped for mana on this cast AND counted for
@@ -408,15 +409,14 @@ public class ImproviseAdditionalCostTests
     /// mana-source prompt — used to assert post-improvise effective cost
     /// without depending on ScriptedAgent (which is sealed).
     /// </summary>
-    private sealed class CapturingManaAgent : IPlayerAgent
+    private sealed class CapturingManaAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ManaCost? LastPromptedCost { get; private set; }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            LastPromptedCost = cost;
-            return Task.FromResult(ManaPayment.Empty);
+            LastPromptedCost = request.Mana;
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)

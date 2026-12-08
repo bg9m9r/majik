@@ -12,6 +12,7 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -58,7 +59,7 @@ public class KolaghansCommandTests
             ModeIndex: KolaghansCommandFactory.ModeReturnCreature,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -109,7 +110,7 @@ public class KolaghansCommandTests
             ModeIndex: KolaghansCommandFactory.ModeDealDamage,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -156,7 +157,7 @@ public class KolaghansCommandTests
             ModeIndex: KolaghansCommandFactory.ModeDiscard,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -205,7 +206,7 @@ public class KolaghansCommandTests
             ModeIndex: KolaghansCommandFactory.ModeDestroyArtifact,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

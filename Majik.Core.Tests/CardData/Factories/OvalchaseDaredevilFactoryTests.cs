@@ -14,6 +14,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 using MajikStack = Majik.Core.Stack.Stack;
 
@@ -237,7 +238,7 @@ public class OvalchaseDaredevilFactoryTests
     /// <see cref="IPlayerAgent"/> members fall through to the interface's
     /// default implementations (none are exercised by these tests).
     /// </summary>
-    private sealed class ScriptedYesNoAgent : IPlayerAgent
+    private sealed class ScriptedYesNoAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly bool _answer;
         public ScriptedYesNoAgent(bool answer) => _answer = answer;
@@ -260,7 +261,7 @@ public class OvalchaseDaredevilFactoryTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => throw new NotSupportedException();

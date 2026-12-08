@@ -864,9 +864,9 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.AddMana:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: add {step.StringArg} to mana pool",
-                    () => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? "")));
+                    rc => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
 
             case ResolveEffectKind.CreateToken:
                 return Effect.WithContext(
@@ -918,7 +918,7 @@ public static class CardDefRuntime
         // #4259 / CR 106.4 — the printed restriction, read like a text-built line's.
         var printed = Majik.Core.Mana.PrintedSpendRestriction.Parse(mana.SpendOnly, card);
         ability.RestrictSpending(printed?.Restriction ?? Majik.Core.Mana.PrintedSpendRestriction.Unsupported(mana.SpendOnly));
-        if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+        if (printed?.Rider is { } rider) ability.Rider = rider;
         return ability;
     }
 
@@ -1914,7 +1914,7 @@ public static class CardDefRuntime
                 var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     Fx.LoseLife(player, amount);
@@ -1941,7 +1941,7 @@ public static class CardDefRuntime
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
                 var source = ctx.Source ?? card as Permanent;
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     Fx.DealDamageAny(player, amount, source);
@@ -3091,7 +3091,7 @@ public static class CardDefRuntime
 
                 // Step 1 — snapshot the set (opponents' battlefield flyers).
                 var flyers = new List<Permanent>();
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in Majik.Core.Services.ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     var battlefield = player.Zones?.Battlefield;
@@ -3216,23 +3216,11 @@ public static class CardDefRuntime
             () => Fx.Mill(controller, amount));
     }
 
-    private static IEffect BuildDrawCardEffect(DrawCardEffectDef def, ICard card, Player controller)
-    {
-        var amount = def.Amount;
-        return new Effect(
-            $"{card.Name}: draw {amount} card(s)",
-            () =>
-            {
-                // CR 121.1 — route the draw through Fx.DrawCards so (a) any
-                // attached ReplacementBus (Dredge etc.) gets a shot per draw
-                // (CR 614) and (b) a draw from an empty library flags the
-                // controller for the SBA-driven loss (CR 120.3 / 704.5b) via
-                // Player.MarkTriedToDrawFromEmptyLibrary — the same posture the
-                // bespoke cantrip factories (Serum Visions / Opt / Consider)
-                // carried before they were folded onto this declarative verb.
-                Fx.DrawCards(controller, amount);
-            });
-    }
+    private static IEffect BuildDrawCardEffect(DrawCardEffectDef def, ICard card, Player controller) =>
+        // CR 121.1 — through Fx.DrawCards, so a draw replacement (CR 614) gets
+        // each draw and a draw from an empty library is flagged (CR 704.5b);
+        // drawn by the controller as it resolves.
+        Fx.ControllerDraws(card, def.Amount, $"{card.Name}: draw {def.Amount} card(s)", controller);
 
     private static IEffect BuildPutCounterEffect(
         PutCounterEffectDef def, ICard card, ReplacementBus? replacements, int targetRequestIndex)

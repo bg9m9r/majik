@@ -9,6 +9,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -114,7 +115,7 @@ public class PriorityLoopTests
     /// Used to verify that a lost player's agent is NEVER prompted for priority
     /// by the <see cref="PriorityLoop"/> after <see cref="Player.MarkLost"/> is set.
     /// </summary>
-    private sealed class ThrowingAgent : IPlayerAgent
+    private sealed class ThrowingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly string _message;
         private readonly DeterministicBotAgent _inner = new();
@@ -149,9 +150,8 @@ public class PriorityLoopTests
             GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => _inner.OrderTriggersAsync(ctx, mine, ct);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
-            => _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
+            => _inner.ChoosePaymentAsync(ctx, request, ct);
 
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => _inner.DeclareAttackersAsync(ctx, eligibleAttackers, ct);

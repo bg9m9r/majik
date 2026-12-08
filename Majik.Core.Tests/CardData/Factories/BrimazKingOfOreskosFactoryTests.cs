@@ -118,7 +118,7 @@ public class BrimazKingOfOreskosFactoryTests
         brimaz.ClearSummoningSickness();
 
         LiveAttack.Declare(bob, alice, ogre);
-        CombatMembershipRegistryProvider.Current.RecordBlocker(brimaz);
+        LiveAttack.Block(brimaz, ogre);
 
         // CR 509.1h — the per-blocker event the production CombatFlow publishes.
         bus.Publish(new CreatureBlocksEvent(brimaz, ogre));
@@ -134,8 +134,9 @@ public class BrimazKingOfOreskosFactoryTests
         var token = tokens[0];
 
         // The token is blocking the SAME attacker Brimaz blocked.
-        CombatMembershipRegistryProvider.Current.PutBlocking().Should().ContainSingle(
-            b => b.Blocker == token && b.Attacker == ogre, "the token blocks that creature (CR 509.4)");
+        _game.Game.Combat!.Blocks.Should().ContainSingle(
+            b => !b.Declared && b.Blocker == token.Ref && b.Attacker == ogre.Ref,
+            "the token blocks that creature (CR 509.4)");
         token.IsTapped.Should().BeFalse("blocking does not tap");
     }
 

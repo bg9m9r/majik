@@ -119,7 +119,9 @@ public sealed class SimulatedGamesKeepCastingRestrictionsTests
 
         protected override object? Invoke(System.Reflection.MethodInfo? m, object?[]? args)
         {
-            if (m!.Name != nameof(IPlayerAgent.ChoosePriorityActionAsync))
+            // What a seat says about itself is no question to its player.
+            if (m!.Name == "get_" + nameof(IPlayerAgent.Kind)) return Majik.Core.Decisions.SeatKind.Bot;
+            if (m.Name != nameof(IPlayerAgent.ChoosePriorityActionAsync))
                 throw new InvalidOperationException($"the copy asked for {m.Name}");
             if (_onPriority is null) return Task.FromResult(PriorityAction.Pass);
             _onPriority((Majik.Core.Game.GameContext)args![0]!);

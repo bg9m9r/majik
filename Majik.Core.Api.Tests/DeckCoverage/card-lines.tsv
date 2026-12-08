@@ -475,6 +475,8 @@ Searing Blaze	1	SpellText	judged by the cast	spell text: judged by the cast	Sear
 Searing Blaze	2	SpellText	judged by the cast	spell text: judged by the cast	Landfall — If you had a land enter the battlefield under your control this turn, Searing Blaze deals 3 damage to that player or planeswalker and 3 damage to that creature instead.
 Seasoned Pyromancer	1	Triggered	present	triggered ability	When this creature enters, discard two cards, then draw two cards. For each nonland card discarded this way, create a 1/1 red Elemental creature token.
 Seasoned Pyromancer	2	Activated	present	activated: resolved and changed the game	{3}{R}{R}, Exile this card from your graveyard: Create two 1/1 red Elemental creature tokens.
+Sentinel of the Nameless City	1	Keyword:Vigilance	present	on the creature in play	Vigilance
+Sentinel of the Nameless City	2	Triggered	present	triggered ability	Whenever this creature enters or attacks, create a Map token.
 Settle the Wreckage	1	SpellText	judged by the cast	spell text: judged by the cast	Exile all attacking creatures target player controls. That player may search their library for that many basic land cards, put those cards onto the battlefield tapped, then shuffle.
 Shadowspear	1	Static	cannot tell	the permanent never reached the battlefield	Equipped creature gets +1/+1 and has trample and lifelink.
 Shadowspear	2	Activated	cannot tell	the permanent never reached the battlefield	{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.

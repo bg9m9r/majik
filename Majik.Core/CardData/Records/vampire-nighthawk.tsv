@@ -1,6 +1,6 @@
 card	line	proved by	text
 Vampire Nighthawk	hash	b4119bb0eeecfef5	
-Vampire Nighthawk	0	-	{1}{B}{B} Creature — Vampire Shaman 2/3
-Vampire Nighthawk	1	-	Flying
-Vampire Nighthawk	2	-	Deathtouch
-Vampire Nighthawk	3	-	Lifelink
+Vampire Nighthawk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{B} Creature — Vampire Shaman 2/3
+Vampire Nighthawk	1	family:combat-keyword(flying)	Flying
+Vampire Nighthawk	2	family:combat-keyword(deathtouch)	Deathtouch
+Vampire Nighthawk	3	family:combat-keyword(lifelink)	Lifelink

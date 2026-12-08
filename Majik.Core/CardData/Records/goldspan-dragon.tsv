@@ -1,6 +1,6 @@
 card	line	proved by	text
 Goldspan Dragon	hash	ea1e722f9e53a12e	
 Goldspan Dragon	0	-	{3}{R}{R} Creature — Dragon 4/4
-Goldspan Dragon	1	-	Flying, haste
+Goldspan Dragon	1	family:combat-keyword(flying;haste)	Flying, haste
 Goldspan Dragon	2	-	Whenever this creature attacks or becomes the target of a spell, create a Treasure token.
 Goldspan Dragon	3	-	Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color."

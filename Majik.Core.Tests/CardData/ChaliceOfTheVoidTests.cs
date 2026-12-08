@@ -19,6 +19,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.Effects;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -121,7 +122,7 @@ public class ChaliceOfTheVoidTests
 
         var agent = new ScriptedAgent();
         agent.QueueX(3);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _stack);

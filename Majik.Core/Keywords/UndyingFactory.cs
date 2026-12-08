@@ -83,10 +83,6 @@ public static class UndyingFactory
             // deck build), so Hardened Scales applies in a real game (#3929).
             CountersService.Add(source, CounterType.PlusOnePlusOne, 1,
                 replacements ?? ZoneServiceRegistry.Get(owner)?.Replacements);
-
-            // Permanent ETB bookkeeping (summoning sickness is already true
-            // from construction; re-mark the entry timestamp).
-            source.MarkEnteredBattlefield();
         });
 
         // interveningIf: "if it had no +1/+1 counters on it" (CR 603.4 /

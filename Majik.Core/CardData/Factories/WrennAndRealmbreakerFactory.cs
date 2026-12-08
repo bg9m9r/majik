@@ -150,7 +150,7 @@ public static class WrennAndRealmbreakerFactory
                     var candidatePlayers = rc.Game?.AllPlayers
                         ?? (IReadOnlyList<Player>)new[] { owner };
 
-                    foreach (var p in candidatePlayers)
+                    foreach (var p in ApnapOrdering.PlayersThisTurn(candidatePlayers))
                     {
                         if (p == null) continue;
                         var pick = p.Zones.Graveyard.GetCards()

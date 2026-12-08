@@ -111,7 +111,7 @@ public static class SelflessSpiritFactory
 
                 if (continuousEffectsInPlay == null) return;
 
-                foreach (var creature in owner.Zones.Battlefield
+                foreach (var creature in (rc.Controller ?? owner).Zones.Battlefield
                     .GetCards()
                     .Creatures()
                     .ToList())

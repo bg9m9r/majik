@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -11,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -47,7 +49,10 @@ public class AgentRegistryTests : IDisposable
 
         AgentRegistry.Set(_alice, agent);
 
-        AgentRegistry.Get(_alice).Should().BeSameAs(agent);
+        // #4610 — what is handed out asks the registered agent through the
+        // channel; the seat itself is the registered one.
+        AgentRegistry.Registered(_alice).Should().BeSameAs(agent);
+        AgentRegistry.Get(_alice).Should().BeOfType<ChannelAgent>().Which.Agent.Should().BeSameAs(agent);
     }
 
     [Fact]
@@ -77,7 +82,7 @@ public class AgentRegistryTests : IDisposable
         AgentRegistry.Set(_alice, first);
         AgentRegistry.Set(_alice, second);
 
-        AgentRegistry.Get(_alice).Should().BeSameAs(second);
+        AgentRegistry.Registered(_alice).Should().BeSameAs(second);
     }
 
     // -------------------------------------------------------------------------
@@ -107,7 +112,7 @@ public class AgentRegistryTests : IDisposable
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // Agent said: A on top, B on bottom.
@@ -130,7 +135,7 @@ public class AgentRegistryTests : IDisposable
             _alice, raw => raw, null);
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // All peeked cards go to bottom; library is empty at the "front" then A, B.
@@ -165,7 +170,7 @@ public class AgentRegistryTests : IDisposable
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Library.GetCards().Select(c => c.Name).Should().Equal("A");
@@ -183,7 +188,7 @@ public class AgentRegistryTests : IDisposable
             _alice, raw => raw, null);
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Library.GetCards().Should().BeEmpty();

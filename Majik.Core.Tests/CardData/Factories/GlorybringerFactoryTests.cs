@@ -9,6 +9,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -24,18 +25,15 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 ///   - Identity / shape / NamedCardFactory dispatch.
 ///   - Flying + Haste keyword markers (CR 702.9 / 702.10).
-///   - Exert attack trigger (CR 508.1f / 603.1 reflexive "when you do" /
-///     CR 702.139): exert → 4 damage to the resolver-chosen non-Dragon
-///     opponent creature, plus the "won't untap next untap step" rider.
-///   - Decline exert → no damage, no untap-skip.
-///   - Target gate: a Dragon is not a legal "non-Dragon" target.
-///   - Trigger fires only when Glorybringer's controller attacks.
+/// The exert line is proved in real games
+/// (<c>Majik.Core.Api.Tests/Families</c>).
 /// </summary>
 [Trait("Color", "R")]
 public class GlorybringerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -------------------------------------------------------------------------
     // Identity

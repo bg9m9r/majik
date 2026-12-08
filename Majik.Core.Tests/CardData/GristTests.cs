@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -213,7 +214,7 @@ public class GristTests
 
         // X = 3: Grist's CMC is 3 (1 generic + B + G pip), so X=3 exactly meets it.
         var chosen = new ChosenSpellParams(null, X: 3,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         alice.Zones.Battlefield.GetCards().Should().Contain(grist,
@@ -245,7 +246,7 @@ public class GristTests
 
         // X = 2: Grist's CMC is 3 — should not be found.
         var chosen = new ChosenSpellParams(null, X: 2,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         alice.Zones.Library.GetCards().Should().Contain(grist,

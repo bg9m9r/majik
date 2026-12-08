@@ -39,7 +39,7 @@ public sealed class ManaPaymentRefusedActivationTests
     {
         var (alice, signet) = SignetWithItsCostFloating();
 
-        var ok = new ManaPaymentResolver().ProduceFor(alice, ManaCost.Parse("{W}{U}"), new ManaPayment(new ICard[] { signet }));
+        var ok = new ManaPaymentResolver().ProduceFor(alice, ManaCost.Parse("{W}{U}"), new SourceChoice(new ICard[] { signet }));
 
         ok.Should().BeFalse();
         signet.IsTapped.Should().BeFalse();
@@ -51,7 +51,7 @@ public sealed class ManaPaymentRefusedActivationTests
     {
         var (alice, signet) = SignetWithItsCostFloating();
 
-        var ok = new ManaPaymentResolver().Pay(alice, ManaCost.Parse("{W}{U}"), new ManaPayment(new ICard[] { signet }));
+        var ok = new ManaPaymentResolver().Pay(alice, ManaCost.Parse("{W}{U}"), new ICard[] { signet });
 
         ok.Should().BeFalse();
         signet.IsTapped.Should().BeFalse();

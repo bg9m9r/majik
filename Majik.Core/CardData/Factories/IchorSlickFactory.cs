@@ -49,12 +49,23 @@ public static class IchorSlickFactory
     public const string CardName = "Ichor Slick";
     public const string PrintedManaCost = "{2}{B}";
 
+    /// <summary>The printed cycling cost (CR 702.29a).</summary>
+    public const string CyclingCost = "{2}";
+
     /// <summary>CardDef DSL — card shape only. The -3/-3 SpellDefinition lives
     /// in <see cref="BuildDefinition"/>.</summary>
     public static CardDef Define() => CardDef.Sorcery(CardName, PrintedManaCost);
 
-    public static Sorcery Create(Player owner) =>
-        (Sorcery)CardDefRuntime.Build(Define(), owner);
+    public static Sorcery Create(Player owner)
+    {
+        var card = (Sorcery)CardDefRuntime.Build(Define(), owner);
+
+        // CR 702.29 — Cycling {2}. CardDefRuntime.Build has set the owner,
+        // whom the cycling ability draws for.
+        Majik.Core.Keywords.CyclingFactory.Build(card, new Majik.Core.Costs.ManaCostCost(CyclingCost));
+
+        return card;
+    }
 
     /// <summary>
     /// Build the "target creature gets -3/-3 until end of turn"

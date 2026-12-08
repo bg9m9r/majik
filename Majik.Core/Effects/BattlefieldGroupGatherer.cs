@@ -91,4 +91,16 @@ public static class BattlefieldGroupGatherer
         ArgumentNullException.ThrowIfNull(playersProvider);
         return () => AllBattlefieldPermanents(playersProvider());
     }
+
+    /// <summary>
+    /// CR 109.5, 110.2 — the permanents <paramref name="player"/> controls now,
+    /// whoever owns them: read from every player's battlefield list, because a
+    /// permanent is listed with its owner. One that <paramref name="player"/>
+    /// owns and another player controls is not among them (#5020: "a land you
+    /// control" read from one player's own list). With no game registered, the
+    /// player's own list is all there is. One read of control for both:
+    /// <see cref="Majik.Core.Primitives.SacrificeChoice.Controlled"/>.
+    /// </summary>
+    public static IEnumerable<ICard> ControlledBy(Player player) =>
+        Majik.Core.Primitives.SacrificeChoice.Controlled(player);
 }

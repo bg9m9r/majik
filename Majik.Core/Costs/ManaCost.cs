@@ -79,9 +79,8 @@ public class ManaCostCost : ICost, ISpendContextCost
     /// <summary>
     /// CR 106.4 — pay this mana cost honouring spend restrictions under
     /// <paramref name="context"/>. Restricted floating mana the context doesn't
-    /// permit is withheld across the bucketed spend (it can't pay a non-matching
-    /// pip); the satisfying provenance slots are consumed + their reactions
-    /// fired. The "or activate abilities of land sources / Eldrazi" half of
+    /// permit is not offered to the cost; the units spent leave the pool and
+    /// their riders happen (CR 106.6). The "or activate abilities of land sources / Eldrazi" half of
     /// Sunken Citadel / Eldrazi Temple is enforced here (the spell-cast half
     /// rides <see cref="ManaPaymentResolver"/>).
     /// </summary>

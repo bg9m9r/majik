@@ -1,6 +1,6 @@
 card	line	proved by	text
 Jwar Isle Refuge	hash	d9aa26b0b3a6bce8	
-Jwar Isle Refuge	0	-	(no mana cost) Land
-Jwar Isle Refuge	1	-	This land enters tapped.
-Jwar Isle Refuge	2	-	When this land enters, you gain 1 life.
-Jwar Isle Refuge	3	-	{T}: Add {U} or {B}.
+Jwar Isle Refuge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Jwar Isle Refuge	1	family:enters-tapped(this)	This land enters tapped.
+Jwar Isle Refuge	2	family:land-enters-gain-life(1)	When this land enters, you gain 1 life.
+Jwar Isle Refuge	3	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

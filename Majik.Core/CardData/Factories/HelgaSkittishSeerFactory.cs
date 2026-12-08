@@ -71,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 /// the restriction). The payment gate in
 /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> is live: it rides the
 /// restriction onto each produced colored unit (a
-/// <see cref="Majik.Core.Mana.ManaProvenanceSlot"/>) and withholds those units
+/// <see cref="Majik.Core.Mana.ManaUnit"/>) and withholds those units
 /// from any spend whose cast object the restriction doesn't satisfy — so Helga's
 /// mana can only pay creature spells with MV ≥ 4 or creature spells with {X} in
 /// their cost. Same gate as Ancient Ziggurat / Cavern of Souls.

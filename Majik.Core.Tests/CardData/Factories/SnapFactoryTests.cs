@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -84,7 +85,7 @@ public class SnapFactoryTests
         agent.QueueTargets(new[] { (object)bobBear });
         // Slot 1 — up to two land targets.
         agent.QueueTargets(new[] { (object)island1, (object)island2 });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -118,7 +119,7 @@ public class SnapFactoryTests
         agent.QueueTargets(new[] { (object)bobBear });
         // Slot 1 — pick zero lands (open-cardinality lower bound = 0).
         agent.QueueTargets(Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -157,7 +158,7 @@ public class SnapFactoryTests
                 new object[] { bobBear },
                 new object[] { tappedBear },
             },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 
@@ -190,7 +191,7 @@ public class SnapFactoryTests
                 new object[] { bobBear },
                 new object[] { island },
             },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 

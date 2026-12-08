@@ -1,5 +1,5 @@
 card	line	proved by	text
 Metallic Rebuke	hash	160458f0d2661aa5	
-Metallic Rebuke	0	-	{2}{U} Instant
+Metallic Rebuke	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Instant
 Metallic Rebuke	1	CostsPaidWithCardsInAGameTests.MetallicRebuke_Improvise_CountersUnlessTheControllerPays3	Improvise
 Metallic Rebuke	2	CostsPaidWithCardsInAGameTests.MetallicRebuke_Improvise_CountersUnlessTheControllerPays3	Counter target spell unless its controller pays {3}.

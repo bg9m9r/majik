@@ -1,5 +1,5 @@
 card	line	proved by	text
 Bonders' Enclave	hash	26e133a40ef9e733	
 Bonders' Enclave	0	-	(no mana cost) Land
-Bonders' Enclave	1	-	{T}: Add {C}.
+Bonders' Enclave	1	family:tap-for-mana(C)	{T}: Add {C}.
 Bonders' Enclave	2	-	{3}, {T}: Draw a card. Activate only if you control a creature with power 4 or greater.
