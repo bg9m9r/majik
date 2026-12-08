@@ -33,7 +33,7 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
         output.WriteLine($"THREE SEATS all: {rows.Select(r => r.Card).Distinct().Count()} cards");
 
         var text = ThreeSeatTable.Text(rows);
-        var path = Path.Combine(Here(), ThreeSeatTable.FileName);
+        var path = Path.Combine(Here(), "..", "..", ThreeSeatTable.RepoPath);
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_THREE_SEAT_TABLE") == "1")
         {
             File.WriteAllText(path, text);
@@ -93,7 +93,8 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
         var listed = UnprovedThreeSeatLines.Listed.Keys.Select(OpponentWording.Name).ToHashSet();
 
         Ratchet.Rises("three-seat-unproved", tree =>
-                Ratchet.Rows(tree.Read("Majik.Core.Tests/Multiplayer/" + ThreeSeatTable.FileName))
+                // A base from before #4817 has the table at its former place.
+                Ratchet.Rows(tree.Read(ThreeSeatTable.RepoPath) ?? tree.Read(ThreeSeatTable.FormerRepoPath))
                     .Skip(1)
                     .Where(r => r[3] == "-" && !listed.Contains(r[2]))
                     .GroupBy(r => r[2])
