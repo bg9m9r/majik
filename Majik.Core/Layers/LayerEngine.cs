@@ -176,6 +176,8 @@ public static class LayerEngine
                 // CR 305.6: the type line is settled, so each land has the mana
                 // ability of each basic land type it has. Layer 6 can remove it.
                 if (sublayer == Sublayer.Type) GiveBasicLandManaAbilities();
+                // The engine's own steps change rows too.
+                _rowsVersion++;
             }
             SettlePowerToughness();
             return new CharacteristicsView(_board, (ObjectCharacteristics[])_rows.Clone());

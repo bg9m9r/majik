@@ -39,9 +39,11 @@ internal sealed record LegacyCapture(BoardState Board, IReadOnlyList<ActiveEffec
 ///   is a static ability <b>of that object</b>, so the engine finds it in the view
 ///   and an effect that removes the object's abilities stops it (CR 613.6); any
 ///   other effect is one a spell or ability created (CR 611.2);</item>
-///   <item><see cref="LoseAllAbilitiesEffect"/> and the two control-change classes
-///   are data (<see cref="AbilityChange.RemoveAll"/>, <see cref="LayerPart.Control"/>):
-///   the legacy pipeline special-cases exactly these, outside their <c>Apply</c>;</item>
+///   <item><see cref="LoseAllAbilitiesEffect"/>, the two control-change classes and
+///   a <see cref="SetSubtypesEffect"/> that sets basic land types are data
+///   (<see cref="AbilityChange.RemoveAll"/>, <see cref="LayerPart.Control"/>,
+///   <see cref="TypeChange.SetLandTypes"/>): the legacy pipeline special-cases
+///   exactly these, outside their <c>Apply</c>;</item>
 ///   <item>every other class is an <see cref="LayerPart.Opaque"/> part: the set of
 ///   objects it affects is its own <see cref="ContinuousEffect.AppliesTo(Permanent)"/>,
 ///   asked when the part first applies, and what it does is its own
@@ -112,6 +114,14 @@ internal static class LegacyBoard
             {
                 part = new LayerPart.Abilities(AbilityChange.RemoveAll);
             }
+            else if (effect is SetSubtypesEffect landTypes && SetsBasicLandTypes(landTypes))
+            {
+                // CR 305.7: the land also loses the abilities of its rules text, which
+                // the legacy pipeline does beside this class's Apply
+                // (ContinuousEffectsService.LosesRulesTextAbilities). As data the loss is
+                // in the view, where another effect of layer 4 can depend on it (CR 613.8a).
+                part = new LayerPart.Type(TypeChange.SetLandTypes(landTypes.NewSubtypes.Order().ToArray()));
+            }
             else
             {
                 opaque++;
@@ -150,6 +160,14 @@ internal static class LegacyBoard
         TemporaryControlChangeEffect e => (e.Target, e.NewController),
         _ => null,
     };
+
+    /// <summary>CR 305.7 — the effect sets land types to basic land types ("nonbasic lands are
+    /// Mountains", "enchanted land is an Island"): the test the legacy pipeline applies.</summary>
+    private static bool SetsBasicLandTypes(SetSubtypesEffect effect) =>
+        effect.Category.SetEquals(LandSubtypes.All)
+        && effect.NewSubtypes.Count > 0
+        && effect.NewSubtypes.All(type => type is CardSubtype.Plains or CardSubtype.Island or CardSubtype.Swamp
+            or CardSubtype.Mountain or CardSubtype.Forest or CardSubtype.Wastes);
 
     private static Sublayer SublayerOf(Layer layer) => layer switch
     {
