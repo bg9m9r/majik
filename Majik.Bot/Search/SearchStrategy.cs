@@ -562,6 +562,17 @@ internal sealed class SearchStrategy : IBotStrategy
         if (!_rootBlockSearch)
             return EvalBlocks(attackers, eligible, self);
 
+        // The search plays out the game's combat in copies of the game, and a
+        // copy has the combat its source has (Game.Combat). Asked about an
+        // attack the game is not in, it would search some other position and
+        // quietly answer from the fallback: say so instead.
+        if (self.Game?.Combat is not { } combat || attackers.Any(a => !combat.IsAttacking(a)))
+        {
+            throw new InvalidOperationException(
+                "The block search needs the declared attack in the defender's game (Game.Combat): "
+                + "these attackers are not attacking there.");
+        }
+
         var root = SimState.Capture(
             livePlayers: ctx.AllPlayers,
             activePlayer: ctx.ActivePlayer,          // the ATTACKING player

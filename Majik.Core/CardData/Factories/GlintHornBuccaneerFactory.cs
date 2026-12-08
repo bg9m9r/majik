@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <b>"Activate only if this creature is attacking" (CR 602.5c)</b> — wired as
 ///   the ability's <c>canActivateCheck</c> gate, which re-reads the live combat
 ///   each call: the ability is activatable only while this creature is among the
-///   current combat's attackers (CR 508). The same combat-membership predicate
+///   current combat's attackers (CR 508). The same "is attacking" predicate
 ///   pattern Adanto Vanguard's while-attacking pump uses.
 ///
 /// ## Wiring overloads
@@ -218,7 +218,7 @@ public static class GlintHornBuccaneerFactory
     /// <summary>
     /// CR 508 — true iff <paramref name="creature"/> is among the current
     /// combat's attackers. Null / ended-combat → not attacking (the loot
-    /// ability is not activatable). Same combat-membership read as Adanto
+    /// ability is not activatable). Same read of the game's combat as Adanto
     /// Vanguard's while-attacking pump.
     /// </summary>
     private static bool IsAttacking(CombatManager? combat, Creature creature)

@@ -137,7 +137,7 @@ public class StensiaMasqueradeFactoryTests
     [Fact]
     public void FirstStrikeStatic_GrantsFirstStrike_OnlyWhileAttacking()
     {
-        // Wire to a bus so a combat-membership change rides an event and bumps
+        // Wire to a bus so a change of the game's combat rides an event and bumps
         // the continuous-effects memoization generation — exactly as the live
         // CombatFlow's AttackersDeclared event does in a real game (the
         // service bumps unconditionally on every bus event, CR 611.2c).

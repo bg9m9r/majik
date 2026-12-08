@@ -453,7 +453,7 @@ public class ChannelLandBinderTests
     // -------------------------------------------------------------------
     // Eiganjo, Seat of the Empire (Channel) — "It deals 4 damage to target
     // attacking or blocking creature" (CR 702.74). The candidate gatherer must
-    // offer ONLY creatures the live combat-membership registry reports as
+    // offer ONLY creatures the game's combat reports as
     // attacking / blocking (CR 508 / 509), and resolution re-checks that
     // membership (CR 608.2b). Previously the gatherer offered every creature on
     // the battlefield regardless of combat state.

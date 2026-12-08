@@ -8,7 +8,7 @@ namespace Majik.Core.Effects;
 /// damage, and remove it from combat. Single-use (OneShot=true).
 ///
 /// "Remove from combat" semantics (CR 701.15c): the regenerated permanent is
-/// dropped from the live combat-membership registry
+/// removed from the game's combat
 /// (<see cref="Majik.Core.Combat.CombatState"/>) so an in-combat
 /// target gate (Eiganjo, Seat of the Empire's channel) stops treating it as a
 /// legal "attacking or blocking creature".
