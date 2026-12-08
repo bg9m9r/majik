@@ -30,14 +30,13 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Costs/ManaPaymentOptions.cs", "TrySelectSourcesAllowing")] = (4, AnySource), // #3916: why auto-pay is unavailable (a sacrifice source, the last life #4023, restricted mana, the source the cost spends)
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TryAutoSelectSources")] = (1, AutoPay),          // #4023: does auto-pay decline only for the last life?
         [("Majik.Core/Costs/ManaPaymentCostedSources.cs", "TrySelectSourcesAllowing")] = (1, AnySource),   // #4023: ... and do the last-life sources pay?
-        [("Majik.Core/Game/SpellCastFlow.cs", "CanPayWithAnySource")] = (3, AnySource),            // escalate pre-check; a mana cost option is offered only when the total with it can be paid (#4015); #4860: whether the rest after a delve, improvise or convoke choice can be paid without the permanents it taps (any source, as the offer counts: a bot names a Lotus Bloom)
+        [("Majik.Core/Game/Casting/AnnounceChoices.cs", "CanPayWithAnySource")] = (2, AnySource),  // escalate pre-check; a mana cost option is offered only when the total with it can be paid (#4015)
+        [("Majik.Core/Game/Casting/ActivateManaAbilities.cs", "CanPayWithAnySource")] = (1, AnySource), // #4860: whether the rest after a delve, improvise or convoke choice can be paid without the permanents it taps (any source, as the offer counts: a bot names a Lotus Bloom)
         [("Majik.Core/Primitives/ResolutionPayment.cs", "CanPayWithAnySource")] = (1, AnySource),  // a payment during resolution: ask only when payable (#3952)
         [("Majik.Core/Primitives/ResolutionPayment.cs", "TryAutoSelectSources")] = (1, AutoPay),   // no card to name the prompt after: auto-pay
         [("Majik.Core/Payments/Payment.cs", "TryAutoSelectSources")] = (1, AutoPay),               // the engine's proposal (Payment.Propose), for every payment prompt
         [("Majik.Core/Payments/Payment.cs", "TrySelectSourcesAllowing")] = (1, AnySource),         // Payment.IsPayable: may any source pay
         [("Majik.Core/Game/TurnDriver.cs", "TrySelectSourcesAllowing")] = (1, AnySource),          // activation stale-proposal check
-        [("Majik.Core/Game/TurnDriver.cs", "CanPayWithAnySource")] = (2, AnySource),               // a mana cost option is offered only when the total with it can be paid (#4015); #4860: the rest after a delve, improvise or convoke choice, as in SpellCastFlow
-        [("Majik.Core.Api/GameFacade.cs", "CanPayWithAnySource")] = (1, AnySource),               // #4860: the rest after a delve, improvise or convoke choice, as in SpellCastFlow
         // The legal-action offer's own source model: every untapped mana ability counts, a Treasure's too.
         [("Majik.Core.Api/PriorityLegalActions.cs", "CanAfford")] = (7, AnySource),  // one place offers a cast, with and without a delve, improvise or convoke plan (#4860), under the cast's spend (CastSpend, #4907); incl. each Phyrexian split's plain cost (#3885) and the cost left after a sacrifice cost (#4328)
         [("Majik.Bot/BotPlayerAgent.cs", "CanAutoPay")] = (3, AutoPay),                      // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)

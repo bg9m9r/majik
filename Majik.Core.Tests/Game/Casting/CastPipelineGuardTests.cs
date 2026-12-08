@@ -1,0 +1,57 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Majik.Core.Game.Casting;
+using Xunit;
+
+namespace Majik.Core.Tests.Game.Casting;
+
+/// <summary>
+/// CR 601.2 — casting is the steps of <see cref="CastPipeline"/>, and costs are
+/// paid in one of them, after the last that can ask or be cancelled (#4603,
+/// #4457).
+/// </summary>
+public sealed class CastPipelineGuardTests
+{
+    [Fact]
+    public void TheStages_AreCr601_2aTo601_2i_InOrder() =>
+        CastPipeline.Stages.Select(s => s.Rule).Should().Equal(
+            "abcdefghi".Select(step => $"601.2{step}"));
+
+    [Fact]
+    public void NothingButThePaymentStage_PaysACost()
+    {
+        var payment = new Regex(@"\b(PayActivated|PayAtCast|PayLife|PayMana|PayComponents|Execute)\(|\.Pay\(");
+        var found = CastSources()
+            .SelectMany(f => Code(f).Where(line => payment.IsMatch(line))
+                .Select(line => $"{Path.GetFileName(f)}: {line.Trim()}"))
+            // The companion special action (CR 116.2g) is not a cast.
+            .Where(use => !use.StartsWith("SpellCastFlow.cs: ", StringComparison.Ordinal) || !use.Contains("PayMana("))
+            .ToList();
+
+        found.Should().ContainSingle("a cost paid ahead of a step that can be cancelled would stay paid")
+            .Which.Should().StartWith("PayCosts.cs: ");
+    }
+
+    [Fact]
+    public void NoStageFromThePaymentOn_AsksThePlayer()
+    {
+        var asking = CastSources()
+            .Where(f => Path.GetFileName(f) is "PayCosts.cs" or "BecomeCast.cs")
+            .ToList();
+
+        asking.Should().HaveCount(2);
+        var player = new Regex(@"\bcontext\.Agent\b|\bagent\b|\bIPlayerAgent\b");
+        asking.SelectMany(Code).Should().NotContain(line => player.IsMatch(line));
+    }
+
+    private static IEnumerable<string> CastSources([CallerFilePath] string here = "")
+    {
+        var game = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "..", "Majik.Core", "Game"));
+        return Directory.EnumerateFiles(Path.Combine(game, "Casting"), "*.cs")
+            .Append(Path.Combine(game, "SpellCastFlow.cs"));
+    }
+
+    private static IEnumerable<string> Code(string file) =>
+        File.ReadLines(file).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal));
+}

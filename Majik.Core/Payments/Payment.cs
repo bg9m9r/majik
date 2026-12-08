@@ -47,73 +47,113 @@ public static class Payment
 
     /// <summary>
     /// Pay <paramref name="cost"/> as <paramref name="plan"/> says. The plan
-    /// is validated first; one that does not pay is refused with nothing paid.
-    /// Then, in order (CR 601.2g-h): the additional costs that are not mana;
-    /// the mana abilities; the units spent, each rider happening (CR 106.6);
-    /// the life for Phyrexian symbols; what pays part of the total after the
-    /// mana abilities (delve, improvise, convoke) and a sacrifice or return
-    /// that waited for them; the alternative cost's own payment.
-    /// <para>When a mana ability makes other mana than it said it would, the
-    /// units the plan names may not be there: the mana that is there pays, by
-    /// the default choice, or the payment fails with that mana left in the
-    /// pool (CR 732.1).</para>
+    /// is validated first; one that does not pay is refused with nothing done.
+    /// Then the mana abilities are activated (CR 601.2g) and, once they all
+    /// have been, the costs are paid (CR 601.2h): the units spent, each rider
+    /// happening (CR 106.6); the life for Phyrexian symbols; every additional
+    /// cost, what delve, improvise and convoke pay among them; the alternative
+    /// cost's own payment.
+    /// <para>A payment that cannot be completed pays nothing. The mana its
+    /// abilities made stays in the pool; a cast takes the abilities back too
+    /// (<see cref="ProducedMana.Reverse"/>, CR 732.1).</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">A component that was
-    /// payable when the plan was checked could not be paid.</exception>
-    public static PaymentReceipt Execute(TotalCost cost, PaymentPlan plan, PaymentContext context)
+    /// payable when it was checked could not be paid.</exception>
+    public static PaymentReceipt Execute(TotalCost cost, PaymentPlan plan, PaymentContext context) =>
+        ActivateFor(cost, plan, context, out var mana) ?? PayActivated(cost, plan, context, mana);
+
+    /// <summary>CR 601.2g — validate the plan, then activate its mana
+    /// abilities, before any cost is paid. Null when every one was activated;
+    /// else why not, with nothing paid. <paramref name="mana"/> holds what was
+    /// activated either way.</summary>
+    internal static PaymentReceipt? ActivateFor(
+        TotalCost cost, PaymentPlan plan, PaymentContext context, out ProducedMana mana)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(context);
-        var payer = context.Payer;
-        var noUnits = Array.Empty<ManaUnit>();
-        var produced = new List<(IManaAbility Ability, ManaCost Produced)>();
-
+        mana = ProducedMana.None;
         if (ManaProblem(cost, plan, context, out var uses) is { } problem)
-            return new PaymentReceipt(false, ManaFailure(cost), new PaymentCheck(problem), noUnits, produced);
+            return Failed(ManaFailure(cost), new PaymentCheck(problem), mana);
+        if (Unpayable(cost, context.Payer) is { } why)
+            return Failed(why, new PaymentCheck(null, why), mana);
+        mana = Activate(uses, context, out var all);
+        if (all) return null;
+        return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
+    }
+
+    /// <summary>
+    /// CR 601.2h — pay the costs, once the mana abilities have been activated.
+    /// Everything is checked before anything is paid: a mana ability may have
+    /// used up what a cost needs (a card it discards, life it takes).
+    /// <para>When a mana ability made other mana than it said it would, the
+    /// units the plan names may not be there: the mana that is there pays, by
+    /// the default choice, or nothing is paid.</para>
+    /// </summary>
+    internal static PaymentReceipt PayActivated(
+        TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana)
+    {
+        var payer = context.Payer;
         if (Unpayable(cost, payer) is { } why)
-            return new PaymentReceipt(false, why, new PaymentCheck(null, why), noUnits, produced);
+            return Failed(why, new PaymentCheck(null, why), mana);
 
-        // CR 601.2g-h — mana abilities are activated before costs are paid, so
-        // a sacrifice or return waits for the mana: its permanent may be one
-        // just tapped for it. Not when a source of the plan sacrifices
-        // something itself (a Treasure, Phyrexian Tower): the spell's
-        // sacrifice goes first there, so the two never take the same permanent.
-        var manaFirst = !uses.Any(u => u.Source is Permanent p
-            && p.EffectiveAbilities.OfType<ManaAbility>().Any(a => a.CostSacrificesOrDiscards));
-        PayComponents(cost, payer, c => c is not IPaysPartOfTotal && (!manaFirst || c is not IRemovesPermanentCost));
-
-        var search = context.Search;
-        foreach (var (_, ability) in uses)
-        {
-            // #3949 — an ability that costs mana was judged before the mana for
-            // it was made; if it still cannot be activated, the payment fails
-            // here (the mana made so far stays, CR 732.1).
-            if ((ability.ExtraCost?.Mana is not null && !ManaPaymentResolver.SafeCanActivate(ability))
-                || search.TryProduce(ability, payer) is not { } made)
-                return new PaymentReceipt(false, ManaFailure(cost), PaymentCheck.Valid, noUnits, produced);
-            produced.Add((ability, made));
-        }
-
-        // CR 601.2h, 106.6 — the units the plan names are spent, and each
-        // one's rider happens for the spell they paid for.
+        // CR 106.6 — the units the plan names are spent, and each one's rider
+        // happens for the spell they paid for.
         var named = plan.Units.ToList();
         var spent = payer.SpendUnits(named, cost.Spend.Spell?.Card)
             ? named
             : payer.SpendFor(cost.MatchWith(plan.LifePips), cost.Spend);
-        if (spent is null) return new PaymentReceipt(false, ManaFailure(cost), PaymentCheck.Valid, noUnits, produced);
+        if (spent is null) return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
 
         // CR 107.4f, 119.4 — 2 life for each Phyrexian symbol not paid with mana.
         if (plan.LifePips.Count > 0) Primitives.Fx.PayLife(payer, 2 * plan.LifePips.Count, context.Bus);
 
-        PayComponents(cost, payer, c => c is IPaysPartOfTotal || (manaFirst && c is IRemovesPermanentCost));
+        PayComponents(cost, payer);
 
         // CR 118.9, 601.2h — the alternative cost's own payment (a pitched
         // card, a sacrificed creature, life, energy): a cost, paid as the
         // spell is cast.
         if (cost.Spell is { } spell) cost.Alternative?.PayAtCast(spell, payer);
 
-        return new PaymentReceipt(true, null, PaymentCheck.Valid, spent, produced);
+        return new PaymentReceipt(true, null, PaymentCheck.Valid, spent, mana.Produced);
+    }
+
+    private static PaymentReceipt Failed(string why, PaymentCheck check, ProducedMana mana) =>
+        new(false, why, check, Array.Empty<ManaUnit>(), mana.Produced);
+
+    /// <summary>CR 601.2g, 605.3a — activate each ability of <paramref name="uses"/>
+    /// in order, stopping at one that is refused.</summary>
+    private static ProducedMana Activate(
+        List<(ICard Source, IManaAbility Ability)> uses, PaymentContext context, out bool all)
+    {
+        var mana = new ProducedMana(context.Payer);
+        var search = context.Search;
+        all = false;
+        foreach (var (_, ability) in uses)
+        {
+            // #3949 — an ability that costs mana was judged before the mana for
+            // it was made; if it still cannot be activated, the payment fails.
+            if ((ability.ExtraCost?.Mana is not null && !ManaPaymentResolver.SafeCanActivate(ability))
+                || !mana.Activate(ability, search))
+                return mana;
+        }
+        all = true;
+        return mana;
+    }
+
+    /// <summary>The permanent <paramref name="use"/> activates an ability of;
+    /// null when it is not the payer's.</summary>
+    internal static ICard? SourceOf(ManaAbilityUse use, PaymentContext context) => Find(context.Payer, use.Source);
+
+    /// <summary>The source <paramref name="use"/> sacrifices by activating its
+    /// ability (a Treasure); null when it stays.</summary>
+    internal static ICard? SourceUsedUp(ManaAbilityUse use, PaymentContext context)
+    {
+        if (Find(context.Payer, use.Source) is not { } source) return null;
+        var abilities = AbilitiesOf(source, context.Layers);
+        return use.Ability >= 0 && use.Ability < abilities.Count && abilities[use.Ability].CostSacrificesOnlyItsSource
+            ? source
+            : null;
     }
 
     /// <summary>
@@ -225,15 +265,21 @@ public static class Payment
     /// asked for it here, before anything is activated. Null when the player
     /// cancelled, at either prompt; nothing is paid (CR 732.1).
     /// </summary>
-    public static async Task<PaymentPlan?> AskAsync(PaymentRequest request, IPlayerAgent agent, GameContext ctx,
-        CancellationToken ct = default)
+    public static Task<PaymentPlan?> AskAsync(PaymentRequest request, IPlayerAgent agent, GameContext ctx,
+        CancellationToken ct = default) => AskAsync(request, agent, ctx, sacrificed: null, ct);
+
+    /// <summary>As <see cref="AskAsync(PaymentRequest, IPlayerAgent, GameContext, CancellationToken)"/>,
+    /// adding to <paramref name="sacrificed"/> the permanents chosen for the
+    /// plan's mana abilities to sacrifice.</summary>
+    internal static async Task<PaymentPlan?> AskAsync(PaymentRequest request, IPlayerAgent agent, GameContext ctx,
+        ICollection<ICard>? sacrificed, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(agent);
         var answer = await agent.ChoosePaymentAsync(ctx, request, ct).ConfigureAwait(false);
         if (answer.IsCancelled) return null;
         var plan = answer.Plan ?? request.Proposal ?? PaymentPlan.Empty;
-        try { await ChooseSacrificesAsync(request, plan, agent, ctx, ct).ConfigureAwait(false); }
+        try { await ChooseSacrificesAsync(request, plan, agent, ctx, sacrificed, ct).ConfigureAwait(false); }
         catch (CastCancelledException) { return null; }
         return plan;
     }
@@ -245,8 +291,12 @@ public static class Payment
     /// before any is activated. Cancel throws
     /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
     /// </summary>
-    public static async Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IPlayerAgent agent,
-        GameContext ctx, CancellationToken ct = default)
+    public static Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IPlayerAgent agent,
+        GameContext ctx, CancellationToken ct = default) =>
+        ChooseSacrificesAsync(request, plan, agent, ctx, sacrificed: null, ct);
+
+    private static async Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IPlayerAgent agent,
+        GameContext ctx, ICollection<ICard>? sacrificed, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(plan);
@@ -256,8 +306,9 @@ public static class Payment
             .Select(a => a.SacrificeChoiceCost).OfType<ISacrificeChoiceCost>().Distinct().ToList();
         foreach (var sacrifice in sacrifices)
         {
-            await SacrificeCostPrompt.ChooseAsync(sacrifice,
+            var chosen = await SacrificeCostPrompt.ChooseAsync(sacrifice,
                 (sacrifice as ICost)?.Description ?? "add mana", request.Context.Payer, null, agent, ctx, ct).ConfigureAwait(false);
+            foreach (var permanent in chosen) sacrificed?.Add(permanent);
         }
     }
 
@@ -269,22 +320,10 @@ public static class Payment
     /// the plan does not pay <paramref name="cost"/>; otherwise what was
     /// activated, which may be fewer than named when one failed.
     /// </summary>
-    internal static IReadOnlyList<(IManaAbility Ability, ManaCost Produced)>? Activate(
-        TotalCost cost, PaymentPlan plan, PaymentContext context, out bool all)
+    internal static ProducedMana? Activate(TotalCost cost, PaymentPlan plan, PaymentContext context, out bool all)
     {
         all = false;
-        if (ManaProblem(cost, plan, context, out var uses) is not null) return null;
-        var search = context.Search;
-        var produced = new List<(IManaAbility, ManaCost)>(uses.Count);
-        foreach (var (_, ability) in uses)
-        {
-            if ((ability.ExtraCost?.Mana is not null && !ManaPaymentResolver.SafeCanActivate(ability))
-                || search.TryProduce(ability, context.Payer) is not { } made)
-                return produced;
-            produced.Add((ability, made));
-        }
-        all = true;
-        return produced;
+        return ManaProblem(cost, plan, context, out var uses) is null ? Activate(uses, context, out all) : null;
     }
 
     // ------------------------------------------------------------------
@@ -384,19 +423,18 @@ public static class Payment
         return null;
     }
 
-    /// <summary>CR 601.2h — pay the additional costs that are
-    /// <paramref name="dueNow"/>: all checked, then all paid.</summary>
-    private static void PayComponents(TotalCost cost, Player payer, Func<IAdditionalCost, bool> dueNow)
+    /// <summary>CR 601.2h — pay the additional costs: all checked, then all
+    /// paid, those that take a permanent off the battlefield last (it may be
+    /// tapped for another of them first).</summary>
+    private static void PayComponents(TotalCost cost, Player payer)
     {
         foreach (var component in cost.Additional)
         {
-            if (!dueNow(component)) continue;
             if (!component.CanPay(payer))
                 throw new InvalidOperationException($"Cannot pay additional cost: {component.Description}");
         }
-        foreach (var component in cost.Additional)
+        foreach (var component in cost.Additional.OrderBy(c => c is IRemovesPermanentCost))
         {
-            if (!dueNow(component)) continue;
             if (!component.Pay(payer))
                 throw new InvalidOperationException($"Failed to pay additional cost: {component.Description}");
         }

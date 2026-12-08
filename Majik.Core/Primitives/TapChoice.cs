@@ -26,7 +26,8 @@ public static class TapChoice
         Player actor,
         IPlayerAgent agent,
         Majik.Core.Game.GameContext ctx,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlySet<Majik.Core.Cards.ICard>? excluded = null)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(actor);
@@ -34,6 +35,8 @@ public static class TapChoice
         cost.ChooseTapped(null); // a choice from an earlier activation is not this one's
         var requirement = cost.Requirement;
         var eligible = cost.EligibleToTap(actor);
+        // What the same payment already taps for mana cannot be tapped again.
+        if (excluded is { Count: > 0 }) eligible = eligible.Where(p => !excluded.Contains(p)).ToList();
         // Strongest first for a power total, so the first Min candidates pay.
         if (requirement.TotalPower is not null)
             eligible = eligible.OrderByDescending(p => p.GetEffectivePower()).ToList();

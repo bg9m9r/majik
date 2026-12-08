@@ -161,6 +161,13 @@ public sealed class LiveTable
                     Problems.Add($"{moved.Name}'s move {e.FromZone} -> {e.ToZone} was announced twice");
             }
         });
+        // CR 732.1 — a reversed cast never happened: the same move may be
+        // announced again.
+        facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.CastReversedEvent>(e =>
+        {
+            if (e.Card is not Card card) return;
+            lock (_announced) _announced.RemoveWhere(a => a.Item1 == card.InstanceId && a.Item2 > card.ZoneChangeCount);
+        });
         facade.Zones.ZoneChangedOutsideCommit += (card, from, to) =>
         {
             lock (Problems)

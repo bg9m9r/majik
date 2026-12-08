@@ -19,7 +19,7 @@ namespace Majik.Core.Costs;
 /// folds it into the one locked-in total.
 /// </para>
 /// </summary>
-public sealed class EscalateManaAdditionalCost : IAdditionalCost
+public sealed class EscalateManaAdditionalCost : IAddsManaToTotalCost
 {
     private readonly ManaCost _escalateCost;
 
@@ -39,6 +39,9 @@ public sealed class EscalateManaAdditionalCost : IAdditionalCost
     /// <remarks>The escalate mana is its own payment, made by the cast flow
     /// once the modes are chosen (<see cref="Majik.Core.Payments.Payment"/>);
     /// this cost carries the amount and pays nothing itself.</remarks>
+    /// <inheritdoc/>
+    public ManaCost? ManaAddedToTotal(Player caster, Majik.Core.Cards.ICard? spell) => _escalateCost;
+
     public bool CanPay(Player caster) => caster != null;
 
     /// <inheritdoc/>

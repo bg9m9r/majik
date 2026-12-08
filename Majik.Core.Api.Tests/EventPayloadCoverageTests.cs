@@ -82,6 +82,9 @@ public class EventPayloadCoverageTests
     private static readonly HashSet<string> KnownEmptyPayload = new()
     {
         "AllPlayersPassedEvent",
+        // #4603 — a refused cast (CR 732.1): the player is told through
+        // NotifyActionReversed; read by the invariant soak.
+        "CastReversedEvent",
         // #3991 — engine-defect diagnostics (damage with no source / damage
         // marked outside the damage funnel); raised only by an engine bug and
         // surfaced by the test harness, so no client payload.

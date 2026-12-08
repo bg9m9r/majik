@@ -223,7 +223,8 @@ public class ManaUnitSelectionTests
 
         var spell = await flow.CastAsync(_alice, instant,
             Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
-            agent, ctx, additionalCosts: [new EscalateManaAdditionalCost(ManaCost.Parse("1"))]);
+            agent, ctx, additionalCosts: [new EscalateManaAdditionalCost(ManaCost.Parse("1"))],
+            payment: Majik.Core.Game.CastPayment.Asked(PaymentContext.For(_alice)));
 
         _alice.ManaPool.Total.Should().Be(0);
         spell.CannotBeCountered.Should().BeTrue("CR 601.2f: escalate is part of the spell's total cost");

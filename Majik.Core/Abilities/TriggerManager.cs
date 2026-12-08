@@ -94,6 +94,23 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
+    /// <summary>The abilities that triggered since <see cref="PendingCount"/>
+    /// was <paramref name="mark"/> and wait for the stack.</summary>
+    internal IReadOnlyList<ITriggeredAbility> QueuedSince(int mark) => _pending.Skip(mark).ToList();
+
+    /// <summary>CR 732.1 — "No abilities trigger ... as a result of an undone
+    /// action": these firings are not put on the stack.</summary>
+    internal void Withdraw(IReadOnlyList<ITriggeredAbility> firings)
+    {
+        for (var i = firings.Count - 1; i >= 0; i--)
+        {
+            var at = _pending.FindLastIndex(t => ReferenceEquals(t, firings[i]));
+            if (at < 0) continue;
+            _pending.RemoveAt(at);
+            (firings[i] as TriggeredAbility)?.ForgetLatestFiring();
+        }
+    }
+
     public bool IsRegistered(ITriggeredAbility ability) => _abilities.Contains(ability);
 
     /// <summary>Add to the registered set, marking the snapshot dirty if membership changed.</summary>

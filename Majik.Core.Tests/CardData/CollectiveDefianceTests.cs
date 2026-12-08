@@ -109,7 +109,7 @@ public class CollectiveDefianceTests
     {
         // Modes 1 (4 dmg to creature) + 2 (3 dmg to opponent) → one escalate {1}.
         var cd = NewDefiance();
-        _alice.AddManaToPool(ManaCost.Parse("{R}")); // escalate {1} for the extra mode
+        _alice.AddManaToPool(ManaCost.Parse("{R}{R}{R}{R}")); // {1}{R}{R} and escalate {1} for the extra mode
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
         _game.Place(_bob, bear);
@@ -123,11 +123,11 @@ public class CollectiveDefianceTests
         // declaration order: mode 1 (creature), then mode 2 (opponent).
         agent.QueueTargets(new object[] { bear }); // mode 1 — creature
         agent.QueueTargets(new object[] { _bob });  // mode 2 — opponent
-        agent.QueueMana(PaymentAnswer.Proposed);
 
-        var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
+        var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx(),
+            payment: CastPayment.Asked(Majik.Core.Payments.PaymentContext.For(_alice)));
 
-        // Escalate {1} consumed the pooled mana before resolution.
+        // One total (CR 601.2f): the mana cost and one escalate {1}.
         _alice.ManaPool.Total.Should().Be(0, because: "two modes cost one escalate {1}");
 
         spell.Resolve();

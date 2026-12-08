@@ -133,7 +133,7 @@ public sealed class HoldoutSettlementManaAbility : ManaAbility
             canActivateCheck: () => source is Permanent p
                 && !p.IsTapped
                 && tapCost.CanPay(controller),
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control"), p => tapCost.Pay(p)))
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control", OnlyTaps: true), p => tapCost.Pay(p)))
     {
         ColorPip = colorPip;
         TapChoice = tapCost;

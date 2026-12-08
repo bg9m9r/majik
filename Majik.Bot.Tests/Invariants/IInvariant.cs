@@ -85,6 +85,13 @@ public sealed class TakenAction
     /// <summary>Why the engine said it reversed the action (CR 732.1).</summary>
     public List<string> Reversals { get; } = new();
 
+    /// <summary>For a cast: the state when it was chosen
+    /// (<see cref="Majik.TestSupport.StateFingerprint"/>).</summary>
+    public string? StateBefore { get; init; }
+
+    /// <summary>What the engine said it could not take back (CR 732.1).</summary>
+    public List<string> Kept { get; } = new();
+
     /// <summary>The engine announced the cast or activation.</summary>
     public bool Announced { get; set; }
 
@@ -162,6 +169,10 @@ public sealed class InvariantContext
         if (departures?.FirstOrDefault(d => ReferenceEquals(d.Player, player)) is not { } departure) return false;
         return Players.Count - departures.Count(d => d.Order <= departure.Order) >= 2;
     }
+
+    /// <summary>The state as it is now, for comparing across an action.</summary>
+    public string Fingerprint(Majik.Core.Stack.Stack? stack) =>
+        Majik.TestSupport.StateFingerprint.Of(Players, stack, Services.Triggers.PendingCount);
 
     /// <summary>The zones a player has a card list for.</summary>
     public static readonly IReadOnlyList<ZoneType> Zones = new[]

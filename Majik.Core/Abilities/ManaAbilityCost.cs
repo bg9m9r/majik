@@ -31,7 +31,10 @@ namespace Majik.Core.Abilities;
 /// itself as the source (CR 120.3, 605.3), so prevention and replacement
 /// apply; <paramref name="Life"/> carries the same amount for auto-pay.</param>
 /// <param name="Energy">Energy paid to activate it (Aether Hub); 0 when none.</param>
-public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string? Other = null, int DamageToController = 0, int Energy = 0)
+/// <param name="OnlyTaps">What it costs beyond tapping the source is tapping
+/// other permanents (Springleaf Drum), so it can be taken back (CR 732.1).</param>
+public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string? Other = null, int DamageToController = 0, int Energy = 0,
+    bool OnlyTaps = false)
 {
     /// <summary>What using the ability costs beyond tapping, to show as it is.</summary>
     public string Note => Other is not null ? Other
