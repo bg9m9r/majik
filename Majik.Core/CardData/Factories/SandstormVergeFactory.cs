@@ -97,7 +97,7 @@ public static class SandstormVergeFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
                 // CR 509.1c — register a CannotBlock restriction scoped to the
@@ -134,7 +134,7 @@ public static class SandstormVergeFactory
                     // (CR 608.2b) re-validates still-on-battlefield at resolution.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },

@@ -88,7 +88,7 @@ public class LibrarySearchTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "green creature card with mana value 3 or less",
@@ -113,7 +113,7 @@ public class LibrarySearchTests : IDisposable
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        _ = LibrarySearch.PromptAndShuffle(
+        _ = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "green creature card",
@@ -135,7 +135,7 @@ public class LibrarySearchTests : IDisposable
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "anything",
@@ -156,7 +156,7 @@ public class LibrarySearchTests : IDisposable
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: new ICard[] { elf, bop },
             kindLabel: "green creature",
@@ -174,7 +174,7 @@ public class LibrarySearchTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = bop };
         AgentRegistry.Set(_alice, agent);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: new ICard[] { elf, bop },
             kindLabel: "green creature",
@@ -196,7 +196,7 @@ public class LibrarySearchTests : IDisposable
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: new ICard[] { elf },
             kindLabel: "creature",
@@ -241,7 +241,7 @@ public class LibrarySearchTests : IDisposable
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptOnly(
+        var result = SyncLibrary.PromptOnly(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "anything");

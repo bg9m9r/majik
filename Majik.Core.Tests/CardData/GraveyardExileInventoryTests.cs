@@ -2,10 +2,12 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -62,13 +64,11 @@ public sealed class GraveyardExileInventoryTests
     [MemberData(nameof(ImplementedWithClause))]
     public void AnImplementedCard_CarriesTheReplacement_OnlyWhileOnTheBattlefield(string name)
     {
-        var owner = new Player("Alice");
-        var opponent = new Player("Bob");
-        var s = GameServices.Scratch(() => new[] { owner, opponent });
-        var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-            s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var s = game.Services;
+        var card = game.Game.CreateCard(owner, name);
+        game.Place(owner, card, ZoneType.Library);
 
         GraveyardExileBinder.BoundClause(card).Should().NotBeNull($"{name} has the printed replacement");
         var inLibrary = ExileReplacements(s, card);

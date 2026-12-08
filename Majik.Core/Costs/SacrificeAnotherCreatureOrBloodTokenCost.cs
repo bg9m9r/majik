@@ -100,8 +100,7 @@ public sealed class SacrificeAnotherCreatureOrBloodTokenCost : ICost, IChoosePer
             .OfType<Permanent>()
             .FirstOrDefault(p => p.HasSubtype(CardSubtype.Blood) && IsEligible(p));
         pick ??= SacrificeChoice.Controlled(player)
-            .OfType<Creature>()
-            .FirstOrDefault(c => !ReferenceEquals(c, _self));
+            .FirstOrDefault(c => SacrificeChoice.IsCreature(c) && !ReferenceEquals(c, _self));
 
         if (pick == null)
             throw new InvalidOperationException(
@@ -115,7 +114,7 @@ public sealed class SacrificeAnotherCreatureOrBloodTokenCost : ICost, IChoosePer
         if (p == null) return false;
         if (ReferenceEquals(p, _self)) return false;
         // Creature alternative — any other creature.
-        if (p is Creature) return true;
+        if (SacrificeChoice.IsCreature(p)) return true;
         // Blood-token alternative — Blood subtype (CR 205.3i).
         if (p.HasSubtype(CardSubtype.Blood)) return true;
         return false;

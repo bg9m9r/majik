@@ -144,8 +144,10 @@ public static class WorshipFactory
 /// to <c>max(0, Life - 1)</c> — leaving the controller at exactly 1 life
 /// after the caller commits the damage.
 /// </summary>
-public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>
+public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _source;
+
     private readonly Enchantment _source;
 
     public WorshipDamageReplacement(Enchantment source)
@@ -175,7 +177,7 @@ public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>
         // protection, lethal damage resolves normally (the famous Worship
         // play pattern — remove the creature first, then swing for game).
         var hasCreature = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Any();
         if (!hasCreature) return false;
 

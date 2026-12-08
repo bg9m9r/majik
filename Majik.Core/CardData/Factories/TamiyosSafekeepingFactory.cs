@@ -149,7 +149,7 @@ public static class TamiyosSafekeepingFactory
         // wired. For those permanents the grants are skipped — a documented v1
         // gap shared with BorosCharmFactory / SelflessSpiritFactory. The 2-life
         // rider still resolves because the target was legal.
-        if (target is not Creature creature) return;
+        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.ActiveEffects == null) return;
 
         // CR 702.11b — Hexproof. Layer-6 keyword grant with EOT expiry

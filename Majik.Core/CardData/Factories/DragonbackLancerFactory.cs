@@ -35,24 +35,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Keywords.MobilizeHelper.AttachTo"/> (the same rail
 ///   <see cref="VoiceOfVictoryFactory"/> uses, with N = 1): an
 ///   <see cref="Triggers.OnAttackSelf"/> <see cref="TriggeredAbility"/> that,
-///   on resolution, mints one 1/1 red Warrior token, splices it into the live
-///   combat tapped-and-attacking
-///   (<see cref="CombatManager.AddTappedAndAttackingToken"/> — CR 508.3 enters
-///   tapped, CR 508.4 attacking the same defender), and registers a delayed
-///   end-step sacrifice (CR 603.7 / 500.4 / 701.16). Because the token is "put
-///   onto the battlefield attacking" rather than "declared" (CR 508.3g), it
-///   does NOT re-trigger Mobilize or other "whenever a creature attacks"
-///   abilities.
-///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only. The Mobilize trigger is attached
-///   to the card shape; its resolution mints plain battlefield tokens (no combat
-///   splice, no delayed sacrifice — no services supplied). This is the overload
-///   <see cref="NamedCardFactory"/> dispatches to.
-/// - <see cref="Create(Player, TriggerManager?, CombatManager?)"/> — fully wired:
-///   the Mobilize trigger is registered against the <see cref="TriggerManager"/>
-///   and the token is spliced into the supplied <see cref="CombatManager"/>'s
-///   in-progress combat, with the end-step sacrifice registered.
+///   on resolution, creates one tapped and attacking 1/1 red Warrior token
+///   (<see cref="Majik.Core.Combat.EntersAttacking"/>, CR 508.4) and schedules
+///   its sacrifice at the next end step (CR 603.7). The token was never
+///   declared, so it does not trigger "whenever a creature attacks".
+/// </summary>
 /// </summary>
 [CardName("Dragonback Lancer")]
 public static class DragonbackLancerFactory
@@ -68,13 +55,12 @@ public static class DragonbackLancerFactory
 
     /// <summary>
     /// Construct Dragonback Lancer with no live runtime wiring. The Mobilize
-    /// trigger is attached to the card shape; its resolution creates a plain
-    /// battlefield token (no combat splice, no delayed sacrifice). Suitable for
+    /// trigger is attached to the card shape but not registered. Suitable for
     /// dispatcher / shape tests. This is the overload <see cref="NamedCardFactory"/>
     /// dispatches to.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, triggers: null, combat: null);
+        Create(owner, triggers: null);
 
     /// <summary>
     /// Construct Dragonback Lancer with optional runtime services.
@@ -84,13 +70,9 @@ public static class DragonbackLancerFactory
     /// registered so a <see cref="CreatureAttacksEvent"/> for Dragonback Lancer
     /// lands it on the stack automatically, and the delayed end-step sacrifice
     /// is registered.</param>
-    /// <param name="combat">When supplied, the Mobilize token is spliced into
-    /// the in-progress combat tapped and attacking
-    /// (<see cref="CombatManager.AddTappedAndAttackingToken"/>).</param>
     public static Creature Create(
         Player owner,
-        TriggerManager? triggers,
-        CombatManager? combat)
+        TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -106,7 +88,7 @@ public static class DragonbackLancerFactory
         // the beginning of the next end step." Delegated to the shared reusable
         // mechanic in Majik.Core/Keywords/MobilizeHelper.cs.
         // --------------------------------------------------------------------
-        Majik.Core.Keywords.MobilizeHelper.AttachTo(card, MobilizeCount, triggers, combat);
+        Majik.Core.Keywords.MobilizeHelper.AttachTo(card, MobilizeCount, triggers);
 
         return card;
     }

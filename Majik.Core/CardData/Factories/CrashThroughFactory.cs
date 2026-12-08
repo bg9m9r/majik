@@ -99,7 +99,7 @@ public static class CrashThroughFactory
                         // BorosCharmFactory / TemurBattleRageFactory).
                         foreach (var creature in caster.Zones.Battlefield
                             .GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .ToList())
                         {
                             var svc = continuousEffects ?? creature.ActiveEffects;

@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -186,7 +187,7 @@ public static class BloodthirstyAdversaryFactory
                 // "put that many +1/+1 counters on this creature" (CR 122).
                 if (card.Zone == ZoneType.Battlefield)
                 {
-                    card.Counters.Add(CounterType.PlusOnePlusOne, n);
+                    CountersService.Add(card, CounterType.PlusOnePlusOne, n);
                 }
 
                 // "exile up to that many target instant and/or sorcery cards

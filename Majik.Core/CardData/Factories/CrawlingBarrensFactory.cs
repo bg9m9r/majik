@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -102,7 +103,7 @@ public static class CrawlingBarrensFactory
             async ctx =>
             {
                 var effectsInPlay = ResolvingGame.Effects(ctx, effects);
-                Fx.PlaceCounter(land, CounterType.PlusOnePlusOne, CounterPumpAmount);
+                CountersService.Add(land, CounterType.PlusOnePlusOne, CounterPumpAmount);
 
                 if (effectsInPlay == null) return; // no service wired — counters-only path
 

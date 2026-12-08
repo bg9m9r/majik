@@ -144,7 +144,6 @@ public static class UrzasSagaFactory
             Colors = "",
             ColorIdentity = "",
             Keywords = "",
-            Legalities = "",
         };
         SagaBinder.Bind(saga, entity, effects, zoneService);
 

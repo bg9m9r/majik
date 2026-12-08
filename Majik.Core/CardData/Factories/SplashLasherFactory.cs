@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Costs;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -150,8 +151,8 @@ public static class SplashLasherFactory
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it. The
                 // stun counter is honoured by the untap-step replacement
                 // (CR 122.1g).
-                Fx.Tap(target);
-                target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                Fx.Tap(target, card.Controller ?? owner);
+                CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -172,7 +173,7 @@ public static class SplashLasherFactory
                     // "target creature" — not opponent-scoped).
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

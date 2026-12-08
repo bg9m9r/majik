@@ -53,6 +53,7 @@ public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
         var spells = new EmbeddedCardRepository().Search(null, false, int.MaxValue)
             .Where(c => c.TypeLine is { } tl && (tl.Contains("Instant") || tl.Contains("Sorcery")))
             .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o))
+            .Where(c => !RefreshedCards.IsRefused(c))
             .GroupBy(c => c.Name, StringComparer.Ordinal).Select(g => g.First())
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
         spells.Should().NotBeEmpty();

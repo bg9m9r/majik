@@ -18,8 +18,8 @@ namespace Majik.Core.CardData.Factories;
 /// Birgi, God of Storytelling // Harnfel, Horn of Bounty (Kaldheim).
 ///
 /// Front (Birgi, God of Storytelling) — Legendary Creature — God, {2}{R}, 3/3:
-///   "Whenever you cast a spell, add {R}. (This mana doesn't empty from your
-///    mana pool as steps and phases end.)"
+///   "Whenever you cast a spell, add {R}. Until end of turn, you don't lose
+///    this mana as steps and phases end."
 ///
 /// Back (Harnfel, Horn of Bounty) — Legendary Artifact, {4}{R}:
 ///   "Discard a card: Exile the top two cards of your library. You may play
@@ -41,7 +41,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - Birgi front — Legendary Creature — God 3/3 at {2}{R}, with the
-///   "whenever you cast a spell, add {R}" cast-trigger.
+///   "whenever you cast a spell, add {R}" cast-trigger; the mana is kept until
+///   end of turn (<see cref="Majik.Core.Mana.ManaDuration.Turn"/>).
 /// - Harnfel back — Legendary Artifact at {4}{R}, cast-either-face castable
 ///   back descriptor + the "Discard a card: Exile the top two cards of your
 ///   library. You may play those cards this turn." activated ability (CR
@@ -63,10 +64,6 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Keywords.BoastAbility.ControllerCapResolver"/> reads
 ///   the controller's battlefield for this marker and raises its per-turn cap
 ///   from 1 to 2 while a Birgi is controlled.
-///
-/// ## Deferred (v1 gaps, documented for v1-deferrals #19)
-/// - Birgi's "this mana doesn't empty" rider (mana-no-empty) is not modelled —
-///   the trigger adds {R} to the pool only.
 ///
 /// ## Play-as-a-LAND corner (CR 305.2 / 601.1) — implemented
 /// - "You may play those cards this turn" covers BOTH the spell-cast half and
@@ -124,7 +121,11 @@ public static class BirgiGodOfStorytellingFactory
                     () =>
                     {
                         var c = birgi.Controller ?? owner;
-                        c.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
+                        // CR 500.4 — "Until end of turn, you don't lose this mana
+                        // as steps and phases end."
+                        c.AddManaToPool(
+                            Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
+                            lasts: Majik.Core.Mana.ManaDuration.Turn);
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });

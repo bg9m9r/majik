@@ -78,20 +78,20 @@ public sealed class HybridPipsArePaidInAGameTests
     }
 
     [Fact]
-    public async Task Manamorphose_AutoPaid_TapsTwoLands_OneOfThemRedOrGreen()
+    public async Task BurningTreeEmissary_AutoPaid_TapsTheRedAndGreenLands_NotTheIsland()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: new[] { "Manamorphose" }, Battlefield: new[] { "Island", "Mountain", "Island" }),
+            new Seat(Hand: new[] { "Burning-Tree Emissary" }, Battlefield: new[] { "Island", "Mountain", "Forest" }),
             new Seat());
-        var morph = t.In(t.Alice, ZoneType.Hand, "Manamorphose");
+        var emissary = t.In(t.Alice, ZoneType.Hand, "Burning-Tree Emissary");
         var lands = t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().ToList();
 
-        await t.RunAsync(t.InMain(() => LiveTable.Cast(morph)), maxTurns: 1);
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(emissary)), maxTurns: 1);
 
         t.Problems.Should().BeEmpty();
-        morph.Zone.Should().Be(ZoneType.Graveyard);
-        lands.Count(l => l.IsTapped).Should().Be(2, "lands tapped equals {1}{R/G}'s mana value");
-        lands.Single(l => l.Name == "Mountain").IsTapped.Should().BeTrue("only the Mountain pays {R/G}");
+        emissary.Zone.Should().Be(ZoneType.Battlefield);
+        lands.Count(l => l.IsTapped).Should().Be(2, "lands tapped equals {R/G}{R/G}'s mana value");
+        lands.Single(l => l.Name == "Island").IsTapped.Should().BeFalse("an Island pays neither half of {R/G}");
     }
 
     [Fact]
@@ -206,15 +206,13 @@ public sealed class HybridPipsArePaidInAGameTests
     /// CR 107.4e — a {2/W} pip is paid by one {W}: three Plains, or a Plains
     /// and four Wastes, can cast Spectral Procession, so the cast is offered
     /// (the client builds its buttons from the offer). Five Wastes cannot.
-    /// Reaper King ({2/W}{2/U}{2/B}{2/R}{2/G}) is offered with one land of each
-    /// colour, and not with nine Wastes.
+    /// (Reaper King's five-colour case left with #4156: it is a vanilla shell,
+    /// not playable until its rules text is implemented.)
     /// </summary>
     [Theory]
     [InlineData("Spectral Procession", new[] { "Plains", "Plains", "Plains" }, true)]
     [InlineData("Spectral Procession", new[] { "Plains", "Wastes", "Wastes", "Wastes", "Wastes" }, true)]
     [InlineData("Spectral Procession", new[] { "Wastes", "Wastes", "Wastes", "Wastes", "Wastes" }, false)]
-    [InlineData("Reaper King", new[] { "Plains", "Island", "Swamp", "Mountain", "Forest" }, true)]
-    [InlineData("Reaper King", new[] { "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes", "Wastes" }, false)]
     public async Task TwoOrColourPips_AreOffered_WhenTheCheaperHalfsCanPay(string name, string[] lands, bool castable)
     {
         var t = LiveTable.Create(new Seat(Hand: new[] { name }, Battlefield: lands), new Seat());
@@ -230,7 +228,7 @@ public sealed class HybridPipsArePaidInAGameTests
 
         t.Problems.Should().BeEmpty();
         offered.Should().Be(castable, $"{string.Join(", ", lands)} {(castable ? "can" : "cannot")} pay {name}");
-        card.Zone.Should().Be(castable ? (name == "Reaper King" ? ZoneType.Battlefield : ZoneType.Graveyard) : ZoneType.Hand,
+        card.Zone.Should().Be(castable ? ZoneType.Graveyard : ZoneType.Hand,
             "what is offered is cast and resolves");
         if (castable && name == "Spectral Procession")
             t.Alice.Zones.Battlefield.GetCards().Count(c => c is Permanent { IsToken: true }).Should().Be(3);

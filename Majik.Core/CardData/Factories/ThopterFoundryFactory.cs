@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
@@ -146,7 +147,7 @@ public static class ThopterFoundryFactory
 
                 // CR 119.3 — lifegain is a discrete event, fired
                 // unconditionally per the printed "You gain 1 life".
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
             });
 
         var ability = new ActivatedAbility(

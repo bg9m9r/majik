@@ -33,4 +33,9 @@ public sealed class RepeatingDelayedTriggeredAbility : DelayedTriggeredAbility
         : base(source, controller, condition, targets, effects, interveningIf)
     {
     }
+
+    /// <summary>False for one with a longer duration ("until your next turn,
+    /// whenever …"): whatever creates it unregisters it when that ends
+    /// (CR 603.7b, 611.2a).</summary>
+    public bool ExpiresAtCleanup { get; init; } = true;
 }

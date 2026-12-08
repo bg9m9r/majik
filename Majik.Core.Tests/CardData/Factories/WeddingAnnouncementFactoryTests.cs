@@ -46,7 +46,7 @@ public class WeddingAnnouncementFactoryTests
     {
         var c = WeddingAnnouncementFactory.Create(_alice);
 
-        c.Name.Should().Be("Wedding Announcement // Wedding Festivity");
+        c.Name.Should().Be("Wedding Announcement", "CR 712.8d: the front face's name alone");
         c.ManaCost.Should().Be("{2}{W}");
         c.HasType(CardType.Enchantment).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
@@ -163,7 +163,7 @@ public class WeddingAnnouncementFactoryTests
             "Wedding Announcement // Wedding Festivity", _alice);
 
         card.Should().NotBeNull();
-        card!.Name.Should().Be("Wedding Announcement // Wedding Festivity");
+        card!.Name.Should().Be("Wedding Announcement");
         card.HasType(CardType.Enchantment).Should().BeTrue();
     }
 

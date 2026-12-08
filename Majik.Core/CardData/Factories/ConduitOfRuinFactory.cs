@@ -194,7 +194,6 @@ public static class ConduitOfRuinFactory
                 // library (Worldly Tutor / Mystical Tutor sequencing).
                 LibraryShuffle.ShuffleLibrary(caster, "conduit-of-ruin");
                 caster.Zones.Library.InsertCardAt(0, pick);
-                pick.SetZone(ZoneType.Library);
             });
 
         var castTrigger = new TriggeredAbility(

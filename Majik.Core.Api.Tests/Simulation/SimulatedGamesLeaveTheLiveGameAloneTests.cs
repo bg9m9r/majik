@@ -33,7 +33,7 @@ public sealed class SimulatedGamesLeaveTheLiveGameAloneTests(ITestOutputHelper o
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
     public static IEnumerable<object[]> Decks() =>
-        Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(d => d, StringComparer.Ordinal).Select(d => new object[] { d });
+        Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(d => d, StringComparer.Ordinal).Select(d => new object[] { d });
 
     [Theory]
     [MemberData(nameof(Decks))]
@@ -100,7 +100,7 @@ public sealed class SimulatedGamesLeaveTheLiveGameAloneTests(ITestOutputHelper o
         foreach (var p in new[] { f.Alice, f.Bob })
         {
             s.AppendLine($"{p.Name} life {p.LifeTotal} poison {p.PoisonCounters}");
-            foreach (var zone in Enum.GetValues<ZoneType>())
+            foreach (var zone in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
                 foreach (var c in p.Zones.GetZone(zone).GetCards())
                 {
                     s.Append($"  {zone} {c.InstanceId} {c.Name} abilities {c.Abilities.Count} controller {c.Controller?.Name}");

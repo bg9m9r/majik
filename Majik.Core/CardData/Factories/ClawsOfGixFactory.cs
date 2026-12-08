@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -72,7 +73,7 @@ public static class ClawsOfGixFactory
             () =>
             {
                 var controller = claws.Controller ?? owner;
-                controller.GainLife(1);
+                Fx.GainLife(controller, 1);
             });
 
         var ability = new ClawsOfGixAbility(

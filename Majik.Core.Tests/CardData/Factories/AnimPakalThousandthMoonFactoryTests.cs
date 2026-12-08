@@ -12,6 +12,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -31,7 +32,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="AttackersDeclaredEvent"/> by the controller), gated additionally
 /// on at least one non-Gnome attacker, with a +1/+1 counter accumulator that
 /// scales the tapped &amp; attacking Gnome token count
-/// (<see cref="CombatManager.AddTappedAndAttackingToken"/>, CR 508.3g).
+/// (<see cref="EntersAttacking"/>, CR 508.3g).
 /// </summary>
 [Trait("Color", "M")]
 public class AnimPakalThousandthMoonFactoryTests
@@ -90,6 +91,7 @@ public class AnimPakalThousandthMoonFactoryTests
 
         combat.StartCombat(alice);
         combat.DeclareAttackers(alice, new[] { new AttackerDeclaration(anim, targetPlayer: bob) });
+        LiveAttack.Declare(alice, bob, anim);
 
         AnimPakalThousandthMoonFactory.AttackIncludesNonGnomeCreature(combat.CurrentCombat!)
             .Should().BeTrue("Anim Pakal herself is a non-Gnome creature attacker");
@@ -110,6 +112,7 @@ public class AnimPakalThousandthMoonFactoryTests
 
         combat.StartCombat(alice);
         combat.DeclareAttackers(alice, new[] { new AttackerDeclaration(gnomeOnly, targetPlayer: bob) });
+        LiveAttack.Declare(alice, bob, gnomeOnly);
 
         AnimPakalThousandthMoonFactory.AttackIncludesNonGnomeCreature(combat.CurrentCombat!)
             .Should().BeFalse("an all-Gnome attack does not satisfy the non-Gnome gate");
@@ -131,7 +134,7 @@ public class AnimPakalThousandthMoonFactoryTests
         var combat = new CombatManager(bus);
 
         var anim = AnimPakalThousandthMoonFactory.Create(
-            alice, triggers: triggers, combat: combat, eventBus: bus, replacements: null);
+            alice, triggers: triggers, eventBus: bus, replacements: null);
         alice.Zones.Battlefield.AddCard(anim);
         anim.SetZone(ZoneType.Battlefield);
         anim.ClearSummoningSickness();
@@ -154,13 +157,10 @@ public class AnimPakalThousandthMoonFactoryTests
             g.IsTapped.Should().BeTrue("token enters tapped");
         });
 
-        // Tokens spliced into the in-progress combat attacking the same defender.
-        var attacking = combat.CurrentCombat!.Attackers.Select(a => a.Creature).ToList();
-        foreach (var g in gnomes) attacking.Should().Contain(g, "tokens enter attacking");
-        combat.CurrentCombat.Attackers
-            .Where(a => gnomes.Contains(a.Creature))
-            .Should().AllSatisfy(a =>
-                a.TargetPlayer.Should().BeSameAs(bob, "tokens attack the same defender as Anim Pakal"));
+        foreach (var g in gnomes)
+        {
+            LiveAttack.DefenderOf(g).Should().BeSameAs(bob, "the token enters attacking");
+        }
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class AnimPakalThousandthMoonFactoryTests
         var combat = new CombatManager(bus);
 
         var anim = AnimPakalThousandthMoonFactory.Create(
-            alice, triggers: triggers, combat: combat, eventBus: bus, replacements: null);
+            alice, triggers: triggers, eventBus: bus, replacements: null);
         alice.Zones.Battlefield.AddCard(anim);
         anim.SetZone(ZoneType.Battlefield);
         anim.ClearSummoningSickness();
@@ -203,7 +203,7 @@ public class AnimPakalThousandthMoonFactoryTests
         var combat = new CombatManager(bus);
 
         var anim = AnimPakalThousandthMoonFactory.Create(
-            alice, triggers: triggers, combat: combat, eventBus: bus, replacements: null);
+            alice, triggers: triggers, eventBus: bus, replacements: null);
         alice.Zones.Battlefield.AddCard(anim);
         anim.SetZone(ZoneType.Battlefield);
 
@@ -252,9 +252,9 @@ public class AnimPakalThousandthMoonFactoryTests
         {
             new AttackerDeclaration(attacker, targetPlayer: defender),
         });
+        LiveAttack.Declare(active, defender, attacker);
         ResolveTriggers(triggers, stack, active);
-        // Combat is left LIVE so callers can inspect the spliced tapped &
-        // attacking tokens on combat.CurrentCombat.
+        // Combat is left live so callers can inspect the attacking tokens.
     }
 
     private static void ResolveTriggers(

@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,8 +31,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FlameOfAnorTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatcher
@@ -40,7 +42,7 @@ public class FlameOfAnorTests
     [Fact]
     public void FlameOfAnor_Create_HasInstantShape_BlueRed()
     {
-        var card = FlameOfAnorFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Flame of Anor");
 
         card.Name.Should().Be("Flame of Anor");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -97,8 +99,7 @@ public class FlameOfAnorTests
             Owner = _alice,
             Controller = _alice,
         };
-        wiz.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(wiz);
+        _game.Place(_alice, wiz);
 
         FlameOfAnorFactory.PickCount(_alice).Should().Be(2,
             because: "controlling a Wizard as you cast lets you choose two instead (CR 601.2b)");
@@ -114,8 +115,7 @@ public class FlameOfAnorTests
             Owner = _bob,
             Controller = _bob,
         };
-        wiz.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(wiz);
+        _game.Place(_bob, wiz);
 
         FlameOfAnorFactory.PickCount(_alice).Should().Be(1,
             because: "only a Wizard YOU control unlocks the second mode");
@@ -131,9 +131,9 @@ public class FlameOfAnorTests
         var lib1 = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
         var lib2 = new Instant("Counterspell", "{U}{U}") { Owner = _bob };
         var lib3 = new Instant("Lava Spike", "{R}") { Owner = _bob };
-        _bob.Zones.Library.AddCard(lib1);
-        _bob.Zones.Library.AddCard(lib2);
-        _bob.Zones.Library.AddCard(lib3);
+        _game.Place(_bob, lib1, ZoneType.Library);
+        _game.Place(_bob, lib2, ZoneType.Library);
+        _game.Place(_bob, lib3, ZoneType.Library);
 
         var def = FlameOfAnorFactory.BuildDefinition(_alice, o => o);
 
@@ -167,8 +167,7 @@ public class FlameOfAnorTests
     public void FlameOfAnor_DestroyArtifactMode_DestroysArtifact()
     {
         var artifact = new Artifact("Pithing Needle", "{1}") { Owner = _bob, Controller = _bob };
-        artifact.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(artifact);
+        _game.Place(_bob, artifact);
 
         var def = FlameOfAnorFactory.BuildDefinition(_alice, o => o);
 
@@ -202,8 +201,7 @@ public class FlameOfAnorTests
     public void FlameOfAnor_DamageMode_Deals5ToCreature()
     {
         var creature = new Creature("Tarmogoyf", "{1}{G}", 4, 5) { Owner = _bob, Controller = _bob };
-        creature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(creature);
+        _game.Place(_bob, creature);
 
         var def = FlameOfAnorFactory.BuildDefinition(_alice, o => o);
 
@@ -242,16 +240,13 @@ public class FlameOfAnorTests
             Owner = _alice,
             Controller = _alice,
         };
-        wiz.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(wiz);
+        _game.Place(_alice, wiz);
 
         var artifact = new Artifact("Pithing Needle", "{1}") { Owner = _bob, Controller = _bob };
-        artifact.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(artifact);
+        _game.Place(_bob, artifact);
 
         var creature = new Creature("Tarmogoyf", "{1}{G}", 4, 5) { Owner = _bob, Controller = _bob };
-        creature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(creature);
+        _game.Place(_bob, creature);
 
         var def = FlameOfAnorFactory.BuildDefinition(_alice, o => o);
 

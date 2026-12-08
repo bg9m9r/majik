@@ -67,16 +67,6 @@ public static class UnclaimedTerritoryFactory
     public const string CardName = "Unclaimed Territory";
     public const string Slug = "unclaimed-territory";
 
-    // Per-card chosen type stored alongside the land. CR 614.12-shaped ETB
-    // choice captured at factory-build time (see class doc). Retrieval via
-    // the static GetChosenType so the choice doesn't leak as a public
-    // mutable property on Land — same pattern as Cavern of Souls.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Land, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct an Unclaimed Territory with no ETB type choice resolved.
     /// Suitable for card-shape / dispatcher tests; the chosen-type slot is
@@ -86,6 +76,24 @@ public static class UnclaimedTerritoryFactory
     /// </summary>
     public static Land Create(Player owner) =>
         Create(owner, typeChooser: null);
+
+    /// <summary>
+    /// #4160 — the land as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters (<see cref="CreatureTypeChoice.AskAsItEnters"/>);
+    /// its restricted mana reads that choice when it is spent (CR 106.4).
+    /// </summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var land = Create(ctx.Owner, typeChooser: null);
+        Majik.Core.Effects.CreatureTypeChoice.AskAsItEnters(ctx, land);
+        return land;
+    }
+
+    private static bool IsOfChosenType(ICard card, Land land) =>
+        Majik.Core.Effects.CreatureTypes.WrittenOn(land) is { } written
+            ? card.HasSubtype(written)
+            : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
 
     /// <summary>
     /// Construct an Unclaimed Territory and resolve the printed ETB type
@@ -99,7 +107,7 @@ public static class UnclaimedTerritoryFactory
     /// chosen-type slot stays empty (still legal — the "any colour" ability
     /// still produces mana, just without the spend-restriction subtype
     /// refinement).</param>
-    public static Land Create(Player owner, Func<Player, CardSubtype>? typeChooser)
+    internal static Land Create(Player owner, Func<Player, CardSubtype>? typeChooser)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -116,7 +124,7 @@ public static class UnclaimedTerritoryFactory
             // sequencing for "as ~ enters, choose ..." lands, this can move
             // into a replacement effect that fires from the ETB event (same
             // migration path Cavern of Souls / Pithing Needle have queued).
-            _chosenType.Add(land, new ChoiceBox { Value = typeChooser(owner) });
+            Majik.Core.Effects.CreatureTypes.Write(land, typeChooser(owner));
         }
 
         // ----------------------------------------------------------------
@@ -134,15 +142,12 @@ public static class UnclaimedTerritoryFactory
         //   spell" (still strictly narrower than vanilla mana). Unlike
         //   Cavern of Souls there is NO uncounterable rider.
         // ----------------------------------------------------------------
-        var chosenType = _chosenType.TryGetValue(land, out var box) ? (CardSubtype?)box.Value : null;
-        var restriction = chosenType.HasValue
-            ? new SpendRestriction(
-                $"creature spell of the chosen type ({chosenType.Value})",
-                spell => spell.Card.HasType(CardType.Creature)
-                         && spell.Card.HasSubtype(chosenType.Value))
-            : new SpendRestriction(
-                "creature spell",
-                spell => spell.Card.HasType(CardType.Creature));
+        // #4160 — the chosen type is read when the mana is spent: the type
+        // chosen as this land entered the battlefield in a game (CR 614.12), or
+        // the one given at construction.
+        var restriction = new SpendRestriction(
+            "creature spell of the chosen type",
+            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, land));
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {
@@ -163,6 +168,6 @@ public static class UnclaimedTerritoryFactory
     public static CardSubtype? GetChosenType(Land territory)
     {
         ArgumentNullException.ThrowIfNull(territory);
-        return _chosenType.TryGetValue(territory, out var box) ? box.Value : null;
+        return Majik.Core.Effects.CreatureTypes.WrittenOn(territory);
     }
 }

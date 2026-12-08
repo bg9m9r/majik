@@ -168,7 +168,7 @@ public static class EmrakulTheWorldAnewFactory
                 if (effects == null) return;
 
                 var creatures = targetPlayer.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
                 foreach (var creature in creatures)
                 {

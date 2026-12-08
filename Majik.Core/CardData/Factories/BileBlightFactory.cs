@@ -136,7 +136,7 @@ public static class BileBlightFactory
                     // small/multi-copy threat up the bot's ranker.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -165,7 +165,7 @@ public static class BileBlightFactory
         // CR 608.2b — resolution-time legality re-check. The chosen target must
         // still be a creature on the battlefield, else the entire spell does
         // nothing (no same-name sweep without a legal target).
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 201.2 / 707.2 — same-name matching reads the EFFECTIVE name so a
@@ -180,7 +180,7 @@ public static class BileBlightFactory
         // the Echoing Truth / Maelstrom Pulse sweep pattern.
         var toAffect = allPlayers
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => string.Equals(c.GetEffectiveName(), targetName, StringComparison.Ordinal))
             .ToList();
 

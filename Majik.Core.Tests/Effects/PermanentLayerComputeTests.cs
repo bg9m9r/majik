@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -12,10 +13,12 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class PermanentLayerComputeTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Compute_OnLand_SeedsPrintedTypesAndSubtypes()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
 
         var chars = svc.Compute((Permanent)forest);
@@ -27,7 +30,7 @@ public class PermanentLayerComputeTests
     [Fact]
     public void Compute_OnCreature_PreservesPower_ViaPermanentOverload()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2);
 
         var chars = svc.Compute((Permanent)bear);
@@ -42,7 +45,7 @@ public class PermanentLayerComputeTests
     [Fact]
     public void Compute_OnArtifact_SeedsPrintedTypes()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var artifact = new Artifact("Sol Ring", "1");
 
         var chars = svc.Compute((Permanent)artifact);

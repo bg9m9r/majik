@@ -101,7 +101,11 @@ public static class AngerOfTheGodsFactory
     /// </summary>
     public static Majik.Core.Game.SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
         new(Array.Empty<string>(), HasVariableX: false, Array.Empty<Majik.Core.Players.Agents.TargetRequest>(),
-            p => BuildResolveEffect(Majik.Core.CardData.SpellTemplates.EveryBattlefield.Players(ctx.Caster, p), ctx.Replacements));
+            p => BuildResolveEffect(Majik.Core.CardData.SpellTemplates.EveryBattlefield.Players(ctx.Caster, p), ctx.Replacements))
+        {
+            // #4318 — 3 damage to each creature, with no creature on the battlefield.
+            WouldChangeSomething = probe => probe.Ctx.AllPlayers.Any(pl => pl.Zones.Battlefield.GetCards().Creatures().Any()),
+        };
 
     /// <summary>
     /// Build Anger of the Gods's resolve effect. Two halves:
@@ -134,10 +138,10 @@ public static class AngerOfTheGodsFactory
                     // set (CR 700.3 — "dealt damage this way" = damaged by
                     // this specific damage event).
                     // ---------------------------------------------------------
-                    var damaged = new HashSet<Creature>();
+                    var damaged = new HashSet<Permanent>();
                     foreach (var pl in allPlayers)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                         {
                             if (damaged.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                         }
@@ -167,15 +171,17 @@ public static class AngerOfTheGodsFactory
 /// (CR 700.3). EOT-expirable per CR 514.2.
 /// </summary>
 public sealed class AngerOfTheGodsExileInsteadReplacement
-    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable
+    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable, IReplacementSource
 {
+    string? IReplacementSource.SourceName => "Anger of the Gods";
+
     // CR 400.7 — "that creature" is the object that was dealt damage: each
     // is recorded with its zone-change count, so the same card back on the
     // battlefield (flickered, or returned by undying) is a new object the
     // replacement does not see.
-    private readonly Dictionary<Creature, int> _damaged;
+    private readonly Dictionary<Permanent, int> _damaged;
 
-    public AngerOfTheGodsExileInsteadReplacement(HashSet<Creature> damaged)
+    public AngerOfTheGodsExileInsteadReplacement(IEnumerable<Permanent> damaged)
     {
         ArgumentNullException.ThrowIfNull(damaged);
         _damaged = damaged.ToDictionary(c => c, c => c is Card card ? card.ZoneChangeCount : 0);
@@ -186,13 +192,13 @@ public sealed class AngerOfTheGodsExileInsteadReplacement
     public bool ExpiresAtEndOfTurn => true;
 
     /// <summary>The "damaged this way" set the replacement is scoped to.</summary>
-    public IReadOnlyCollection<Creature> Damaged => _damaged.Keys;
+    public IReadOnlyCollection<Permanent> Damaged => _damaged.Keys;
 
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         if (intent.FromZone != ZoneType.Battlefield) return false;
         if (intent.ToZone != ZoneType.Graveyard) return false;
-        return intent.Card is Creature creature
+        return intent.Card is Permanent creature
             && _damaged.TryGetValue(creature, out var incarnation)
             && (creature is not Card card || card.ZoneChangeCount == incarnation);
     }

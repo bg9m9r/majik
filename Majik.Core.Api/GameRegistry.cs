@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
-using Majik.Core.CardData;
-using Majik.Core.Cards;
-using Majik.Core.Effects;
+using Majik.Core.Game;
 
 namespace Majik.Core.Api;
 
@@ -14,15 +12,11 @@ public sealed class GameRegistry
 {
     private readonly ConcurrentDictionary<Guid, GameFacade> _games = new();
 
-    public GameFacade Create(
-        string aliceName,
-        string bobName,
-        IReadOnlyList<ICard> aliceDeck,
-        IReadOnlyList<ICard> bobDeck,
-        ICardRepository? cardRepo = null,
-        ReplacementBus? replacements = null)
+    /// <summary>Build a game (<see cref="GameFacade.Create(GameSetup)"/>) and
+    /// register it.</summary>
+    public GameFacade Create(GameSetup setup)
     {
-        var facade = GameFacade.Create(aliceName, bobName, aliceDeck, bobDeck, cardRepo, replacements);
+        var facade = GameFacade.Create(setup);
 
         if (!_games.TryAdd(facade.GameId, facade))
         {
@@ -52,7 +46,7 @@ public sealed class GameRegistry
 
     /// <summary>
     /// Evict a finished match. Disposes the removed <see cref="GameFacade"/>
-    /// so it prunes its two players from the process-level registries
+    /// so it prunes its players from the process-level registries
     /// (agents, RNG, event bus, zone service) — before this fix
     /// <c>TryRemove</c> ran but <see cref="GameFacade.Dispose"/> never did, so
     /// every finished match leaked its fallback-store entries permanently in a

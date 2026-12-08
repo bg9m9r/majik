@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DanithaCapashenParagonTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Enchantment NewAura(Player owner) =>
         new("Rancor", "{G}", subtypes: new[] { CardSubtype.Aura }) { Owner = owner };
@@ -44,18 +46,17 @@ public class DanithaCapashenParagonTests
     private static Creature NewVanillaCreature(Player owner) =>
         new("Bear", "{1}{G}", 2, 2) { Owner = owner };
 
-    private static Creature BuildOnBattlefield(Player owner)
+    private Creature BuildOnBattlefield(Player owner)
     {
-        var card = (Creature)DanithaCapashenParagonFactory.Create(owner);
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Creature)(Creature)_game.Game.CreateCard(owner, "Danitha Capashen, Paragon");
+        _game.Place(owner, card);
         return card;
     }
 
     [Fact]
     public void Danitha_Identity()
     {
-        var d = (Creature)DanithaCapashenParagonFactory.Create(_alice);
+        var d = (Creature)(Creature)_game.Game.CreateCard(_alice, "Danitha Capashen, Paragon");
 
         d.Name.Should().Be("Danitha Capashen, Paragon");
         d.ManaCost.Should().Be("{2}{W}");
@@ -72,7 +73,7 @@ public class DanithaCapashenParagonTests
     [Fact]
     public void Danitha_HasFirstStrikeVigilanceLifelink()
     {
-        var d = (Creature)DanithaCapashenParagonFactory.Create(_alice);
+        var d = (Creature)(Creature)_game.Game.CreateCard(_alice, "Danitha Capashen, Paragon");
 
         CombatAbilities.HasFirstStrike(d).Should().BeTrue("CR 702.7 — printed first strike");
         CombatAbilities.HasVigilance(d).Should().BeTrue("CR 702.21 — printed vigilance");

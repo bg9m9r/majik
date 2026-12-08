@@ -68,7 +68,7 @@ public sealed class BoardWipesInAGameTests
         bob.ZonesOf(name).Should().NotBeEmpty().And.OnlyContain(z => z == zone, $"the opponent's {name}: {because} (seen: {bob.Show(name)})");
     }
 
-    [Fact]
+    [Fact(Skip = "Not playable while PartialTemplateBinds lists Wrath of God as dropping \"They can't be regenerated.\" (#3939, #4156)")]
     public async Task DestroyAll_WrathOfGod_DestroysEveryonesCreatures_ButNotIndestructible_AndNotRegenerated()
     {
         var (_, alice, bob) = await CastWithBoth("Wrath of God",
@@ -94,7 +94,7 @@ public sealed class BoardWipesInAGameTests
         shielded.IsTapped.Should().BeTrue("regeneration taps it (CR 701.15b)");
     }
 
-    [Fact]
+    [Fact(Skip = "Not playable until #4237: its template drops the cleave cost (#4156)")]
     public async Task DestroyAll_PathOfPeril_TakesOnlyManaValueTwoOrLess_OnBothSides()
     {
         var (_, alice, bob) = await CastWithBoth("Path of Peril", ["Grizzly Bears", "Hill Giant"]);

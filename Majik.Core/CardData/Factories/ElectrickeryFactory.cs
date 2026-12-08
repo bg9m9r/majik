@@ -123,11 +123,11 @@ public static class ElectrickeryFactory
                         $"Electrickery (overloaded): deal {Damage} damage to each creature you don't control.",
                         () =>
                         {
-                            var seen = new HashSet<Creature>();
+                            var seen = new HashSet<Permanent>();
                             foreach (var pl in allPlayers)
                             {
                                 if (ReferenceEquals(pl, controller)) continue;
-                                foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                                foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                                 {
                                     if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                                 }

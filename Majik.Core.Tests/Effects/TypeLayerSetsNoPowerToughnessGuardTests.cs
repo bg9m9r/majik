@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Majik.Core.Effects;
@@ -61,12 +62,10 @@ public class TypeLayerSetsNoPowerToughnessGuardTests
 
     private static bool WritesPowerOrToughness(MethodInfo m)
     {
-        var il = m.GetMethodBody()?.GetILAsByteArray();
-        if (il is null) return false;
-        for (var i = 0; i + 4 < il.Length; i++)
+        // Instruction by instruction (#4856): never byte by byte.
+        foreach (var (code, token) in Majik.TestSupport.CompiledCode.Instructions(m))
         {
-            if (il[i] is not (0x28 or 0x6F)) continue; // call, callvirt
-            var token = BitConverter.ToInt32(il, i + 1);
+            if (code != OpCodes.Call && code != OpCodes.Callvirt) continue;
             try
             {
                 var target = m.Module.ResolveMethod(token, m.DeclaringType?.GetGenericArguments(), m.GetGenericArguments());

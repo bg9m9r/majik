@@ -82,28 +82,17 @@ public static class LotusPetalFactory
                 manaGenerated: ManaCost.Parse(color),
                 canActivateCheck: () => !petal.IsTapped
                                         && petal.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificePetal(petal)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: p => SacrificePetal(petal, p)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return petal;
     }
 
-    /// <summary>
-    /// CR 701.16 — sacrifice: the owner moves their permanent from the
-    /// battlefield to their graveyard. Idempotent: if Lotus Petal has
-    /// already been moved (defensive — shouldn't happen given the
-    /// canActivateCheck gate) we no-op.
-    /// </summary>
-    private static void SacrificePetal(Artifact petal)
+    /// <summary>CR 701.21a — the sacrifice is the shared cost, so "whenever a
+    /// player sacrifices" abilities see it.</summary>
+    private static void SacrificePetal(Artifact petal, Player player)
     {
-        if (petal.Zone != ZoneType.Battlefield) return;
-
-        var controller = petal.Controller;
-        var owner = petal.Owner;
-        if (controller == null || owner == null) return;
-
-        controller.Zones.Battlefield.RemoveCard(petal);
-        owner.Zones.Graveyard.AddCard(petal);
-        petal.SetZone(ZoneType.Graveyard);
+        var sacrifice = new Majik.Core.Costs.SacrificeSelfCost(petal);
+        if (sacrifice.CanPay(player)) sacrifice.Pay(player);
     }
 }

@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Rules;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -65,6 +66,24 @@ public static class EtherswornCanonistFactory
         => Create(owner, eventBus: null, allPlayersResolver: null);
 
     /// <summary>
+    /// #4415 — the card as a game builds it: the restriction binds every player
+    /// while it is on the battlefield (CR 611.3a). The turn driver keeps the
+    /// per-turn count (<see cref="CastingRestrictions.BeginTurn"/>).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        ctx.RestrictCastingWhileOnBattlefield(card, () =>
+        {
+            var token = new object();
+            foreach (var p in ctx.Services.Players()) CastingRestrictions.AddCanonistNonartifactRestriction(token, p);
+            return () => CastingRestrictions.RemoveCanonistNonartifactRestriction(token);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Ethersworn Canonist with the nonartifact-spell
     /// restriction attached.
     /// </summary>
@@ -75,7 +94,7 @@ public static class EtherswornCanonistFactory
     /// <param name="allPlayersResolver">Returns every player in the game (the
     /// Canonist's controller included — the restriction is symmetric,
     /// CR 109.5). May be null — the restriction simply won't activate.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus,
         Func<IReadOnlyList<Player>>? allPlayersResolver)

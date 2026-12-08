@@ -17,7 +17,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 public static class DeckValidation
 {
     /// <summary>The validated decks (names as in <see cref="BotDeckCatalog"/>).</summary>
-    public static readonly string[] Decks = { "Burn", "Yawg" };
+    public static readonly string[] Decks = { "Burn", "Yawg", "EldraziTron" };
 
     /// <summary>The printed lines of cards whose card data has no Oracle text
     /// (783 of the 784 multi-faced cards in the seed, #3537), one entry per line,
@@ -45,9 +45,15 @@ public static class DeckValidation
 
     /// <summary>A card's printed lines: 0 for its characteristics, then each
     /// Oracle paragraph (a keyword line is one line however many keywords it lists).</summary>
-    public static IReadOnlyList<(int Line, string Text)> Lines(string card)
+    public static IReadOnlyList<(int Line, string Text)> Lines(string card) =>
+        Lines(Repo.GetByName(card) ?? throw new InvalidOperationException($"{card} is not in the card data."), card);
+
+    /// <summary>The printed lines of a row of the card data (#4886: the
+    /// lines of a card's done record).</summary>
+    public static IReadOnlyList<(int Line, string Text)> Lines(CardEntity entity) => Lines(entity, entity.Name);
+
+    private static IReadOnlyList<(int Line, string Text)> Lines(CardEntity entity, string card)
     {
-        var entity = Repo.GetByName(card) ?? throw new InvalidOperationException($"{card} is not in the card data.");
         var head = string.Join(" ", new[]
         {
             string.IsNullOrEmpty(entity.ManaCost) ? "(no mana cost)" : entity.ManaCost,
@@ -56,9 +62,22 @@ public static class DeckValidation
             entity.Loyalty is null ? null : $"loyalty {entity.Loyalty}",
         }.Where(s => s is not null));
         var lines = new List<(int, string)> { (0, head) };
-        if (PrintedFaces.TryGetValue(card, out var faces))
+        if (PrintedFaces.TryGetValue(card, out var faces) || PrintedFaces.TryGetValue(entity.Name, out faces))
         {
             lines.AddRange(faces.Select((t, i) => (i + 1, t)));
+            return lines;
+        }
+        if (string.IsNullOrWhiteSpace(entity.OracleText) && entity.Faces.Count > 0)
+        {
+            // A multi-faced card whose row has no text of its own: the lines
+            // of each face in turn, each named by its face.
+            foreach (var face in entity.Faces)
+            {
+                var faceTypes = TypeLineParser.Parse(face.TypeLine ?? "").Types;
+                var faceSpell = faceTypes.Contains(CardType.Instant) || faceTypes.Contains(CardType.Sorcery);
+                foreach (var text in OracleLines.Classify(face.OracleText, faceSpell).GroupBy(l => l.Number).Select(g => g.First().Text))
+                    lines.Add((lines.Count, $"{face.Name}: {text}"));
+            }
             return lines;
         }
         var types = TypeLineParser.Parse(entity.TypeLine).Types;

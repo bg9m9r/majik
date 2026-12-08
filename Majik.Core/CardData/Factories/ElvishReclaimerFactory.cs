@@ -171,24 +171,12 @@ public static class ElvishReclaimerFactory
                         if (zones != null)
                         {
                             await zones.MoveCardToAsync(
-                                pick, ZoneType.Battlefield, ctx, controller: controller)
+                                pick, ZoneType.Battlefield, ctx, controller: controller, entersTapped: true)
                                 .ConfigureAwait(false);
                         }
                         else
                         {
-                            controller.Zones.Library.RemoveCard(pick);
-                            controller.Zones.Battlefield.AddCard(pick);
-                            pick.SetZone(ZoneType.Battlefield);
-                            pick.SetController(controller);
-                        }
-
-                        // "...put it onto the battlefield tapped." Apply the
-                        // tapped rider after the move (CR 614 — the land has
-                        // entered; tap it now). Distinct from Knight of the
-                        // Reliquary, whose tutored land enters untapped.
-                        if (pick is Permanent perm && !perm.IsTapped)
-                        {
-                            perm.Tap();
+                            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, controller, zones: null);
                         }
                     }
                 }

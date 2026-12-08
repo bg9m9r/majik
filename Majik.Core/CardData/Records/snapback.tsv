@@ -1,0 +1,5 @@
+card	line	proved by	text
+Snapback	hash	7608e526d0afdf8c	
+Snapback	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Instant
+Snapback	1	CastOptionsInAGameTests.Snapback_IsCastByExilingABlueCard, CastOptionsInAGameTests.Snapback_IsNotOffered_WithNoOtherBlueCard	You may exile a blue card from your hand rather than pay this spell's mana cost.
+Snapback	2	CastOptionsInAGameTests.Snapback_IsCastByExilingABlueCard	Return target creature to its owner's hand.

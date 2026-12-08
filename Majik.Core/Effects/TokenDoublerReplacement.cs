@@ -33,8 +33,11 @@ namespace Majik.Core.Effects;
 /// independent registrations from distinct card sources each fire once
 /// per intent.
 /// </summary>
-public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIntent>
+public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIntent>, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
     private readonly Func<TokenCreationIntent, bool> _predicate;
 
     /// <summary>
@@ -43,8 +46,9 @@ public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIn
     /// gates — the bus-side guard only short-circuits on
     /// <c>Count &lt;= 0</c>.
     /// </summary>
-    public TokenDoublerReplacement(Func<TokenCreationIntent, bool> predicate)
+    public TokenDoublerReplacement(Func<TokenCreationIntent, bool> predicate, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
     }
 

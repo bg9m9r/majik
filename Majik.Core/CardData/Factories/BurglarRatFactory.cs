@@ -83,11 +83,7 @@ public static class BurglarRatFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each opponent discards a card",
-            ctx =>
-            {
-                ResolveOpponentsDiscard(owner, card, ctx, opponentAgent);
-                return ValueTask.CompletedTask;
-            });
+            ctx => ResolveOpponentsDiscardAsync(owner, card, ctx, opponentAgent));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -109,7 +105,7 @@ public static class BurglarRatFactory
     // resolver, which was null on the routed prod build). Mirrors
     // KroxaTitanFactory's discard plumbing minus the conditional drain.
     // -----------------------------------------------------------------------
-    private static void ResolveOpponentsDiscard(
+    private static async ValueTask ResolveOpponentsDiscardAsync(
         Player owner,
         Creature card,
         ResolutionContext ctx,
@@ -119,7 +115,7 @@ public static class BurglarRatFactory
 
         foreach (var opp in ContextOpponents.Of(ctx, controller))
         {
-            OpponentDiscardsOne(opp, opponentAgent);
+            await OpponentDiscardsOneAsync(opp, opponentAgent).ConfigureAwait(false);
         }
     }
 
@@ -129,7 +125,7 @@ public static class BurglarRatFactory
     /// discard). When an agent is supplied the discarding player chooses;
     /// otherwise a deterministic first-card pick is used.
     /// </summary>
-    private static void OpponentDiscardsOne(Player opponent, IPlayerAgent? opponentAgent)
+    private static async ValueTask OpponentDiscardsOneAsync(Player opponent, IPlayerAgent? opponentAgent)
     {
         var hand = opponent.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // couldn't discard at all.
@@ -137,9 +133,9 @@ public static class BurglarRatFactory
         ICard pick;
         if (opponentAgent != null)
         {
-            var chosen = opponentAgent
+            var chosen = await opponentAgent
                 .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else

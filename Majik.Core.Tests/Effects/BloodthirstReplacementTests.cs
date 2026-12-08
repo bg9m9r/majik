@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -17,25 +18,25 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class BloodthirstReplacementTests
 {
-    private static void EnterBattlefield(Creature card, Player owner, ReplacementBus bus)
+    private readonly TestGame _game = new(carol: new());
+
+    private void EnterBattlefield(Creature card, Player owner)
     {
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
-        var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
+        _game.Place(owner, card, ZoneType.Library);
+        _game.Services.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
     }
 
     [Fact]
     public void WasDealtDamageThisTurn_LatchesOnDamage_AndResetsOnTurnTrackerReset()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         bob.WasDealtDamageThisTurn.Should().BeFalse();
 
         bob.RecordDamageDealt(3);
         bob.WasDealtDamageThisTurn.Should().BeTrue();
 
         // Zero "damage" is not damage (CR 120.3).
-        var carol = new Player("Carol", 20);
+        var carol = _game.Carol;
         carol.RecordDamageDealt(0);
         carol.WasDealtDamageThisTurn.Should().BeFalse();
 
@@ -46,12 +47,12 @@ public class BloodthirstReplacementTests
     [Fact]
     public void Bloodthirst1_NoOpponentDamaged_EntersVanilla()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.Replacements;
 
         var card = BloodrageVampireFactory.Create(alice, bus, () => new[] { bob });
-        EnterBattlefield(card, alice, bus);
+        EnterBattlefield(card, alice);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "no opponent took damage this turn → enters as a vanilla 3/1");
@@ -60,16 +61,16 @@ public class BloodthirstReplacementTests
     [Fact]
     public void Bloodthirst1_OpponentDamaged_EntersWithOneCounter()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.Replacements;
 
         var card = BloodrageVampireFactory.Create(alice, bus, () => new[] { bob });
 
         // An opponent was dealt damage earlier this turn.
         bob.RecordDamageDealt(2);
 
-        EnterBattlefield(card, alice, bus);
+        EnterBattlefield(card, alice);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "Bloodthirst 1 → enters with one +1/+1 counter when an opponent was damaged");
@@ -78,14 +79,14 @@ public class BloodthirstReplacementTests
     [Fact]
     public void Bloodthirst2_OpponentDamaged_EntersWithTwoCounters()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.Replacements;
 
         var card = GorehornMinotaursFactory.Create(alice, bus, () => new[] { bob });
         bob.RecordDamageDealt(1);
 
-        EnterBattlefield(card, alice, bus);
+        EnterBattlefield(card, alice);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2,
             "Bloodthirst 2 → enters with two +1/+1 counters when an opponent was damaged");
@@ -94,16 +95,16 @@ public class BloodthirstReplacementTests
     [Fact]
     public void Bloodthirst_OnlyCountsOpponentDamage_NotControllerDamage()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.Replacements;
 
         var card = BloodrageVampireFactory.Create(alice, bus, () => new[] { bob });
 
         // The controller took damage — that must NOT satisfy Bloodthirst.
         alice.RecordDamageDealt(5);
 
-        EnterBattlefield(card, alice, bus);
+        EnterBattlefield(card, alice);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "Bloodthirst keys on opponent damage, not the controller's own damage");

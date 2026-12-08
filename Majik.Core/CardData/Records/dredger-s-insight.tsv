@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dredger's Insight	hash	56343bb660e6a3b9	
+Dredger's Insight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment
+Dredger's Insight	1	Fix4699DredgersInsightInEldraziRampTests.TakingACreatureCardWithItsOwnTrigger_MovesItOutOfTheGraveyard_AndGainsALife, YawgmothRemainingLinesInAGameTests.DredgersInsight_SeveralCardsLeavingAtOnce_GainOneLifeNotOnePerCard	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
+Dredger's Insight	2	YawgmothRemainingLinesInAGameTests.DredgersInsight_Enters_MillsFour_AndMayTakeAnArtifactCreatureOrLand_NotAnInstantOrSorcery	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.

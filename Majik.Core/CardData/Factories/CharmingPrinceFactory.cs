@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -217,7 +218,7 @@ public static class CharmingPrinceFactory
                     Intent: BotIntent.Protection,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => ReferenceEquals(c.Owner, owner))
                         .Where(c => !ReferenceEquals(c, card))
                         .Cast<object>()
@@ -309,7 +310,7 @@ public static class CharmingPrinceFactory
     /// </summary>
     private static void ExecuteGainLife(Player controller)
     {
-        controller.GainLife(LifeGainAmount);
+        Fx.GainLife(controller, LifeGainAmount);
     }
 
     /// <summary>

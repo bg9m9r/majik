@@ -134,7 +134,7 @@ public static class PushFactory
                     // are tapped (CR 302.6).
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => c.IsTapped)
                         .Cast<object>()
                         .ToList()),
@@ -153,7 +153,7 @@ public static class PushFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // Oracle constraint: target must still be TAPPED at

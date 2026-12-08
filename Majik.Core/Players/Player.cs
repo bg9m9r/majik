@@ -144,6 +144,8 @@ public class Player
         LifeLostThisTurn = 0;
         WasDealtDamageThisTurn = false;
         SpellsCastThisTurn = 0;
+        InstantAndSorcerySpellsCastThisTurn = 0;
+        CardsDrawnThisTurn = 0;
     }
 
     /// <summary>
@@ -159,6 +161,39 @@ public class Player
 
     /// <summary>Count one spell cast by this player this turn.</summary>
     public void RecordSpellCast() => SpellsCastThisTurn++;
+
+    /// <summary>The instant and sorcery spells this player has cast this turn
+    /// (CR 601.2i), countered ones included. Read as a permanent enters (Ral,
+    /// Leyline Prodigy), where no game context is threaded.</summary>
+    public int InstantAndSorcerySpellsCastThisTurn { get; private set; }
+
+    /// <summary>Count one instant or sorcery spell cast this turn.</summary>
+    internal void RecordInstantOrSorceryCast() => InstantAndSorcerySpellsCastThisTurn++;
+
+    /// <summary>The cards this player has drawn this turn (CR 121.1), counted
+    /// before a draw's triggered abilities are checked, so "your third card in
+    /// a turn" reads it as the card is drawn.</summary>
+    public int CardsDrawnThisTurn { get; private set; }
+
+    /// <summary>Count one card drawn this turn.</summary>
+    internal void RecordCardDrawn() => CardsDrawnThisTurn++;
+
+    // ── Floating cost reductions (CR 601.2f, 611.2) ────────────────────────
+
+    private readonly List<Majik.Core.Costs.SpellCostReductionAbility> _spellCostReductions = new();
+
+    /// <summary>"Spells you cast cost {N} less" from a resolved spell or
+    /// ability, for its duration: no permanent has the ability, so
+    /// <see cref="Majik.Core.Costs.CostReduction"/> reads it here.</summary>
+    public IReadOnlyList<Majik.Core.Costs.SpellCostReductionAbility> SpellCostReductions => _spellCostReductions;
+
+    /// <summary>Add a floating reduction; run the result when its duration ends.</summary>
+    internal Action AddSpellCostReduction(Majik.Core.Costs.SpellCostReductionAbility reduction)
+    {
+        ArgumentNullException.ThrowIfNull(reduction);
+        _spellCostReductions.Add(reduction);
+        return () => _spellCostReductions.Remove(reduction);
+    }
 
     /// <summary>
     /// CR 702.11 — player-hexproof query. True iff at least one active
@@ -394,17 +429,6 @@ public class Player
     /// </summary>
     public Majik.Core.Zones.IZone Wishboard => Zones.Sideboard;
 
-    /// <summary>CR 903 — per-player commander tracking. Set by Commander
-    /// format setup via <see cref="AssignCommander"/>; null otherwise.</summary>
-    public Majik.Core.Formats.Commander.CommanderState? Commander { get; internal set; }
-
-    /// <summary>Attach a commander tracker (CR 903). Once per player.</summary>
-    public void AssignCommander(Majik.Core.Formats.Commander.CommanderState state)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        Commander = state;
-    }
-
     // ── Emblems (CR 114) ────────────────────────────────────────────────────
 
     private readonly List<Majik.Core.Cards.Emblem> _emblems = new();
@@ -472,23 +496,41 @@ public class Player
     }
 
     /// <summary>
-    /// #4001 — the services of the game this player is seated in. A card's
+    /// #4001 — the game this player is seated in. A card's
     /// abilities are shared with the bot's simulated copies of the game, so an
     /// effect resolving there finds that copy's services through its players
     /// (<see cref="Majik.Core.Abilities.ResolvingGame"/>), never the services
     /// captured when the card was built. Null outside a game.
     /// Not copied by <see cref="CloneEmpty"/>: the sandbox attaches its own.
     /// </summary>
-    public Majik.Core.CardData.GameServices? Game { get; private set; }
+    public Majik.Core.Game.Game? Game { get; private set; }
 
-    /// <summary>Seat this player in a game: its services, and its
-    /// replacement bus for life and counter intents.</summary>
-    public void AttachGame(Majik.Core.CardData.GameServices services)
+    private Cards.LastKnownStore? _detachedMemory;
+
+    /// <summary>CR 608.2h — the last known information of this player's cards:
+    /// the game's, or the player's own for one seated in no game.</summary>
+    internal Cards.LastKnownStore Memory => Game?.Memory ?? (_detachedMemory ??= new Cards.LastKnownStore());
+
+    private Cards.ExileLinks? _detachedExileLinks;
+
+    /// <summary>CR 607.2a — what objects of this player's cards have exiled:
+    /// the game's relation, or the player's own for one seated in no game.</summary>
+    internal Cards.ExileLinks ExileLinks => Game?.ExileLinks ?? (_detachedExileLinks ??= new Cards.ExileLinks());
+
+    /// <summary>Seat this player in <paramref name="game"/>, with its
+    /// replacement bus for life and counter intents. The
+    /// <see cref="Majik.Core.Game.Game"/> seats its own players.</summary>
+    internal void AttachGame(Majik.Core.Game.Game game)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        Game = services;
-        AttachReplacementBus(services.Replacements);
+        ArgumentNullException.ThrowIfNull(game);
+        Game = game;
+        AttachReplacementBus(game.Services.Replacements);
     }
+
+    /// <summary>#4441 — a simulated copy's casting restrictions
+    /// (<see cref="Simulation.GameStateCloner"/>): its run installs them and a
+    /// copy of it starts from them. Null in a live game.</summary>
+    internal Rules.CastingRestrictions.Store? SimCastingRestrictions { get; set; }
 
     // ── CR 702.131 — Ascend / city's blessing ───────────────────────────────
 
@@ -575,9 +617,26 @@ public class Player
     }
 
     /// <summary>
-    /// Gain life.
+    /// CR 119.3 — gain life: the last step of the life funnel
+    /// (<see cref="Primitives.Fx.GainLife"/>, which card code calls). The
+    /// replacements apply (CR 614, 616.1), the total changes and one
+    /// <see cref="LifeChangedEvent"/> is published (CR 119.9, 603.2).
     /// </summary>
-    public void GainLife(int amount)
+    public void GainLife(int amount) => AnnounceLifeChange(ApplyLifeGain(amount));
+
+    /// <summary>
+    /// CR 119.3 — lose life: the last step of the life funnel
+    /// (<see cref="Primitives.Fx.LoseLife"/>, <see cref="Primitives.Fx.PayLife"/>
+    /// and damage, CR 119.4, 120.3a). The same three steps as
+    /// <see cref="GainLife"/>.
+    /// </summary>
+    public void LoseLife(int amount) => AnnounceLifeChange(ApplyLifeLoss(amount));
+
+    /// <summary><see cref="GainLife"/> without the announcement: the replacements
+    /// and the change. Null when no life was gained. For damage, whose own event
+    /// is published before the life changes it causes
+    /// (<see cref="DamageFunnel"/>).</summary>
+    internal LifeChangedEvent? ApplyLifeGain(int amount)
     {
         if (amount < 0)
         {
@@ -592,32 +651,28 @@ public class Player
         // this backstop keeps a straggling resolution (lifelink damage from
         // a simultaneous-death exchange, a second spell already past the
         // halt) from crashing a live match.
-        if (_hasLost)
+        if (_hasLost || amount == 0)
         {
-            return;
+            return null;
         }
 
-        // CR 614 — when a replacement bus is attached, route the intent
-        // through it so static "players can't gain life" effects (Roiling
-        // Vortex / Sulfuric Vortex / Leyline of Punishment) can rewrite
-        // the gain amount before commit. Players without a bus take the
-        // direct path — every pre-existing caller keeps its semantics.
-        var resolvedAmount = amount;
+        // CR 614, 119.7 — "can't gain life" and gain replacements.
         if (Replacements != null)
         {
             var replaced = Replacements.Apply(new LifeGainIntent(this, amount));
-            if (replaced == null) return; // cancelled entirely
-            resolvedAmount = Math.Max(0, replaced.Amount);
+            if (replaced == null) return null; // cancelled entirely
+            amount = Math.Max(0, replaced.Amount);
         }
 
-        if (resolvedAmount == 0) return;
-        _lifeTotal = _lifeTotal.Add(resolvedAmount);
+        if (amount == 0) return null;
+        var previous = _lifeTotal.Value;
+        _lifeTotal = _lifeTotal.Add(amount);
+        return new LifeChangedEvent(this, previous, _lifeTotal.Value);
     }
 
-    /// <summary>
-    /// Lose life.
-    /// </summary>
-    public void LoseLife(int amount)
+    /// <summary><see cref="LoseLife"/> without the announcement, as
+    /// <see cref="ApplyLifeGain"/>.</summary>
+    internal LifeChangedEvent? ApplyLifeLoss(int amount)
     {
         if (amount < 0)
         {
@@ -630,24 +685,27 @@ public class Player
         // player). The rules-correct primary defence is the game-over halt in
         // PriorityLoop / TurnDriver (CR 104.1 / 104.2a — in a two-player game
         // the game ends immediately when one player loses, so nothing should
-        // resolve at all); this backstop covers any residual caller — 150+
-        // call sites reach LoseLife (burn spells, triggers, drain effects)
-        // and a single unguarded one used to crash a live match ("Cannot
-        // lose life after losing the game").
-        if (_hasLost)
+        // resolve at all); this backstop covers any residual caller.
+        if (_hasLost || amount == 0)
         {
-            return;
+            return null;
         }
 
+        // CR 614, 119.8 — "can't lose life" and loss replacements.
+        if (Replacements != null)
+        {
+            var replaced = Replacements.Apply(new LifeLossIntent(this, amount));
+            if (replaced == null) return null;
+            amount = Math.Max(0, replaced.Amount);
+        }
+
+        if (amount == 0) return null;
+        var previous = _lifeTotal.Value;
         _lifeTotal = _lifeTotal.Subtract(amount);
 
         // CR 119.3 — track life lost this turn for alt-costs/triggers
-        // (Spectacle, Revolt, etc.). amount==0 doesn't count as "losing
-        // life" per CR 119.4, so guard before bumping.
-        if (amount > 0)
-        {
-            LifeLostThisTurn += amount;
-        }
+        // (Spectacle, Revolt, etc.).
+        LifeLostThisTurn += amount;
 
         // CR 704.5a / 104.3a / 119.4 — a player with 0-or-less life loses
         // the game as a STATE-BASED ACTION, not instantaneously inside the
@@ -656,6 +714,18 @@ public class Player
         // or below 0 mid-payment, and the cast/payment must still complete.
         // The loss is applied by PlayerLifeCheck (the SBA loop) the next time
         // SBAs are checked, which keys off the life total — not _hasLost.
+        return new LifeChangedEvent(this, previous, _lifeTotal.Value);
+    }
+
+    /// <summary>The bus this player's events go to: their game's, else the one
+    /// attached or registered for a player seated in no game.</summary>
+    internal IEventBus? Bus => Game?.Services.EventBus ?? AttachedEventBus ?? EventBusRegistry.Get(this);
+
+    /// <summary>Publish a change <see cref="ApplyLifeGain"/> or
+    /// <see cref="ApplyLifeLoss"/> made; nothing for none.</summary>
+    internal void AnnounceLifeChange(LifeChangedEvent? change)
+    {
+        if (change is not null) Bus?.Publish(change);
     }
 
     /// <summary>
@@ -676,7 +746,7 @@ public class Player
         object? provenanceSource = null,
         Action<Cards.ICard?>? onSpent = null,
         Mana.SpendRestriction? restriction = null,
-        bool doesNotEmpty = false)
+        Mana.ManaDuration lasts = Mana.ManaDuration.Step)
     {
         if (mana == null)
         {
@@ -693,21 +763,22 @@ public class Player
         // CR 106.4 — a unit is provenance-stamped when it has a reaction-firing
         // source (Arena of Glory's exert haste rider), a spend-restriction
         // rider (Ancient Ziggurat's "creature spell only"; Karn's "nonartifact
-        // spells can't"), OR a CR 500.4 doesn't-empty rider (Karn's "you don't
-        // lose this mana as steps and phases end"). Any one alone records a
-        // slot. When only a restriction / doesn't-empty flag is present we fall
-        // back to `this` as the slot source.
-        if (provenanceSource != null || restriction != null || doesNotEmpty)
+        // spells can't"), OR a CR 500.4 duration (Karn's "you don't lose this
+        // mana as steps and phases end"). Any one alone records a slot. When
+        // only a restriction / duration is present we fall back to `this` as
+        // the slot source.
+        var kept = lasts != Mana.ManaDuration.Step;
+        if (provenanceSource != null || restriction != null || kept)
         {
             var source = provenanceSource ?? (object)this;
-            AddProvenanceSlots(source, ValueObjects.ManaColor.White, mana.White, onSpent, restriction, doesNotEmpty);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Blue, mana.Blue, onSpent, restriction, doesNotEmpty);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Black, mana.Black, onSpent, restriction, doesNotEmpty);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Red, mana.Red, onSpent, restriction, doesNotEmpty);
-            AddProvenanceSlots(source, ValueObjects.ManaColor.Green, mana.Green, onSpent, restriction, doesNotEmpty);
+            AddProvenanceSlots(source, ValueObjects.ManaColor.White, mana.White, onSpent, restriction, lasts);
+            AddProvenanceSlots(source, ValueObjects.ManaColor.Blue, mana.Blue, onSpent, restriction, lasts);
+            AddProvenanceSlots(source, ValueObjects.ManaColor.Black, mana.Black, onSpent, restriction, lasts);
+            AddProvenanceSlots(source, ValueObjects.ManaColor.Red, mana.Red, onSpent, restriction, lasts);
+            AddProvenanceSlots(source, ValueObjects.ManaColor.Green, mana.Green, onSpent, restriction, lasts);
             // CR 106.1b — colorless ({C}) mana is stored in the Generic pool
             // bucket but, unlike generic-cost pips, is a real produced unit
-            // that can carry a spend-restriction, a doesn't-empty rider (Karn,
+            // that can carry a spend-restriction, a duration (Karn,
             // Legacy Reforged adds {C} that can't pay nonartifact spells and
             // doesn't empty), OR a spend REACTION (Boseiju, Who Shelters All's
             // {C}: "If that mana is spent on an instant or sorcery spell, that
@@ -719,9 +790,9 @@ public class Player
             // units above always record once provenanceSource is set, so the
             // reaction fires there for free — Arena of Glory's {R}{R}; the
             // colorless bucket needs this explicit reaction case.)
-            if (restriction != null || doesNotEmpty || onSpent != null)
+            if (restriction != null || kept || onSpent != null)
             {
-                AddProvenanceSlots(source, ValueObjects.ManaColor.Colorless, mana.Colorless, onSpent, restriction, doesNotEmpty);
+                AddProvenanceSlots(source, ValueObjects.ManaColor.Colorless, mana.Colorless, onSpent, restriction, lasts);
             }
         }
     }
@@ -732,20 +803,20 @@ public class Player
         int count,
         Action<Cards.ICard?>? onSpent,
         Mana.SpendRestriction? restriction = null,
-        bool doesNotEmpty = false)
+        Mana.ManaDuration lasts = Mana.ManaDuration.Step)
     {
         for (var i = 0; i < count; i++)
         {
-            _manaProvenance.Add(new Mana.ManaProvenanceSlot(source, color, onSpent, restriction, doesNotEmpty));
+            _manaProvenance.Add(new Mana.ManaProvenanceSlot(source, color, onSpent, restriction, lasts));
         }
     }
 
     /// <summary>
     /// Slot-level mana provenance — one entry per colored floating unit a
     /// provenance-stamped source added (CR 106.4). Read-only view; mirrors the
-    /// colored buckets of <see cref="ManaPool"/>. Consumed FIFO-by-color by
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> on spend; cleared
-    /// when the pool empties (CR 500.4).
+    /// colored buckets of <see cref="ManaPool"/>. Consumed on spend by
+    /// <see cref="PayManaUnderSpendContext"/>; cleared when the pool empties
+    /// (CR 500.4).
     /// </summary>
     public IReadOnlyList<Mana.ManaProvenanceSlot> ManaProvenance => _manaProvenance;
 
@@ -777,104 +848,32 @@ public class Player
         return removed;
     }
 
-    /// <summary>
-    /// Consume up to <paramref name="count"/> provenance slots of
-    /// <paramref name="color"/> (FIFO, any source), firing each slot's
-    /// <see cref="Mana.ManaProvenanceSlot.OnSpent"/> reaction with
-    /// <paramref name="spentOn"/>. Called by
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> after a payment to
-    /// report exactly which tagged units paid the cost (CR 106.4 / 702.10).
-    /// Returns the number of slots consumed.
-    /// </summary>
-    public int ConsumeProvenanceSlotsOnSpend(
-        ValueObjects.ManaColor color,
-        int count,
-        Cards.ICard? spentOn)
-    {
-        // CR 106.4 — a restricted slot may only be CONSUMED to pay a spend its
-        // restriction permits. The resolver's payment gate already guaranteed
-        // the cost is payable from the satisfying mana, so here we skip
-        // restricted slots that don't match the spent-on object and consume the
-        // satisfying ones (unrestricted slots always match). This keeps a
-        // creature-only green floating when an instant was paid from an
-        // unrestricted green in the same colored bucket.
-        var spell = spentOn != null ? new Majik.Core.Spells.Spell(spentOn, this) : null;
+    /// <summary>The spend <see cref="PayMana"/> pays under while a cost is
+    /// being paid (<see cref="PayingFor"/>); null otherwise.</summary>
+    private Mana.ManaSpendContext? _costSpend;
 
-        var consumed = 0;
-        // FIFO: oldest matching slot first (front of the list). Skip slots
-        // whose restriction the spend doesn't satisfy (they stay floating).
-        for (var i = 0; i < _manaProvenance.Count && consumed < count;)
-        {
-            var slot = _manaProvenance[i];
-            if (slot.Color == color && slot.CanSpendOn(spell))
-            {
-                _manaProvenance.RemoveAt(i);
-                slot.OnSpent?.Invoke(spentOn);
-                consumed++;
-            }
-            else
-            {
-                i++;
-            }
-        }
-        return consumed;
+    /// <summary>Until disposed, <see cref="PayMana"/> pays for
+    /// <paramref name="spend"/>: the additional costs of a spell being cast
+    /// (CR 601.2h).</summary>
+    internal IDisposable PayingFor(Mana.ManaSpendContext spend)
+    {
+        var previous = _costSpend;
+        _costSpend = spend;
+        return new RestoreCostSpend(this, previous);
     }
 
-    /// <summary>The spend a mana ability's cost is paid under while it is
-    /// being paid (<see cref="PayingManaAbilityCost"/>); null otherwise.</summary>
-    private Mana.ManaSpendContext? _manaAbilityCostSpend;
-
-    /// <summary>
-    /// #4094 — CR 106.4, 106.6, 605.3a: while a mana ability's cost is paid,
-    /// <see cref="PayMana"/> spends only mana that may be spent on an ability
-    /// of <paramref name="source"/>: mana restricted to a spell (Cavern of
-    /// Souls' coloured mana for a creature spell) stays in the pool. Every
-    /// mana ability's cost payer runs inside this scope
-    /// (<see cref="Abilities.ManaAbility.Activate"/>), so no card's payer has
-    /// to know about restrictions.
-    /// </summary>
-    internal IDisposable PayingManaAbilityCost(Cards.ICard? source)
+    private sealed class RestoreCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
     {
-        var previous = _manaAbilityCostSpend;
-        _manaAbilityCostSpend = Mana.ManaSpendContext.ForAbilityCost(source);
-        return new RestoreManaAbilityCostSpend(this, previous);
-    }
-
-    private sealed class RestoreManaAbilityCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
-    {
-        public void Dispose() => player._manaAbilityCostSpend = previous;
+        public void Dispose() => player._costSpend = previous;
     }
 
     /// <summary>
-    /// Pay mana from the player's mana pool. While a mana ability's cost is
-    /// paid (<see cref="PayingManaAbilityCost"/>), only mana that may be spent
-    /// on that ability pays (CR 106.4).
+    /// Pay mana from the player's mana pool, for the spend of the cost being
+    /// paid (<see cref="PayingFor"/>). Outside one it pays for neither a spell
+    /// nor an ability, so restricted mana does not pay it (CR 106.4, 106.6).
     /// </summary>
-    public bool PayMana(ValueObjects.ManaCost cost)
-    {
-        if (cost == null)
-        {
-            throw new ArgumentNullException(nameof(cost));
-        }
-
-        if (_hasLost)
-        {
-            return false;
-        }
-
-        if (_manaAbilityCostSpend is { } abilitySpend)
-        {
-            return PayManaUnderSpendContext(cost, abilitySpend);
-        }
-
-        var (newPool, success) = _manaPool.Pay(cost);
-        if (success)
-        {
-            _manaPool = newPool;
-        }
-
-        return success;
-    }
+    public bool PayMana(ValueObjects.ManaCost cost) =>
+        PayManaUnderSpendContext(cost, _costSpend ?? Mana.ManaSpendContext.None);
 
     /// <summary>
     /// CR 106.4 — count the floating provenance slots of <paramref name="color"/>
@@ -936,103 +935,39 @@ public class Player
             colorless: CountBlockedSlots(ValueObjects.ManaColor.Colorless, context));
 
     /// <summary>
-    /// CR 106.4 — pay <paramref name="cost"/> honouring spend restrictions under
-    /// <paramref name="context"/>: floating restricted mana the context doesn't
-    /// permit is withheld across the bucketed spend so it can't pay a
-    /// non-matching pip, then restored (still floating, slots intact). After a
-    /// successful spend the satisfying provenance slots are consumed FIFO,
-    /// firing their <see cref="Mana.ManaProvenanceSlot.OnSpent"/> reactions.
-    /// Returns <c>false</c> (and pays nothing) when the spendable remainder
-    /// can't cover the cost. This is the ability-cost analogue of the
-    /// resolver's spell-cast gate.
+    /// CR 106.4, 106.6, 601.2h — pay <paramref name="cost"/> from the pool under
+    /// <paramref name="context"/>. The one place floating mana is spent: which
+    /// units pay is <see cref="Mana.ManaUnitSelection"/>'s choice, and each
+    /// tracked unit spent fires its
+    /// <see cref="Mana.ManaProvenanceSlot.OnSpent"/> reaction with the spell
+    /// being cast (null for any other spend). Returns <c>false</c> (and pays
+    /// nothing) when the mana the context permits can't cover the cost.
     /// </summary>
     public bool PayManaUnderSpendContext(ValueObjects.ManaCost cost, Mana.ManaSpendContext context)
     {
         if (cost == null) throw new ArgumentNullException(nameof(cost));
         if (_hasLost) return false;
 
-        var blockedW = CountBlockedSlots(ValueObjects.ManaColor.White, context);
-        var blockedU = CountBlockedSlots(ValueObjects.ManaColor.Blue, context);
-        var blockedB = CountBlockedSlots(ValueObjects.ManaColor.Black, context);
-        var blockedR = CountBlockedSlots(ValueObjects.ManaColor.Red, context);
-        var blockedG = CountBlockedSlots(ValueObjects.ManaColor.Green, context);
-        var blockedC = CountBlockedSlots(ValueObjects.ManaColor.Colorless, context);
-        var hasBlocked = blockedW + blockedU + blockedB + blockedR + blockedG + blockedC > 0;
-
-        // Snapshot the pre-spend pool so we can derive per-color spent counts
-        // (the multiplicity of each color consumed) to consume matching slots.
-        var poolBefore = _manaPool;
-
-        if (hasBlocked)
-        {
-            WithholdColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
-        var (newPool, success) = _manaPool.Pay(cost);
-        if (success)
-        {
-            _manaPool = newPool;
-        }
-        if (hasBlocked)
-        {
-            RestoreColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
-        if (!success)
+        if (Mana.ManaUnitSelection.Select(_manaPool, _manaProvenance, cost, context) is not { } selection)
         {
             return false;
         }
 
-        // CR 106.4 — consume the satisfying provenance slots by the per-color
-        // delta (colored pips + colored mana spent on generic). The withheld
-        // restricted mana was held back across the spend, so the delta only ever
-        // covers spendable mana; a satisfying restricted slot whose unit paid the
-        // cost fires its OnSpent reaction here.
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.White, poolBefore.White - _manaPool.White, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Blue, poolBefore.Blue - _manaPool.Blue, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Black, poolBefore.Black - _manaPool.Black, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Red, poolBefore.Red - _manaPool.Red, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Green, poolBefore.Green - _manaPool.Green, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Colorless, poolBefore.Colorless - _manaPool.Colorless, context);
-
+        _manaPool = selection.Pool;
+        foreach (var slot in selection.Spent)
+        {
+            _manaProvenance.Remove(slot);
+            slot.OnSpent?.Invoke(context.Spell?.Card);
+        }
         return true;
     }
 
     /// <summary>
-    /// CR 106.4 — consume up to <paramref name="count"/> provenance slots of
-    /// <paramref name="color"/> (FIFO) that the <paramref name="context"/>
-    /// permits, firing each slot's <see cref="Mana.ManaProvenanceSlot.OnSpent"/>
-    /// reaction with the spent-on card (the ability source for an ability spend,
-    /// the cast card for a spell spend). Restricted slots the context doesn't
-    /// permit are skipped (they stay floating). No-op for a non-positive count.
-    /// </summary>
-    private void ConsumeSlotsForSpend(ValueObjects.ManaColor color, int count, Mana.ManaSpendContext context)
-    {
-        if (count <= 0) return;
-        var spentOn = context.IsAbilitySpend ? context.AbilitySource : context.Spell?.Card;
-        var consumed = 0;
-        for (var i = 0; i < _manaProvenance.Count && consumed < count;)
-        {
-            var slot = _manaProvenance[i];
-            if (slot.Color == color && slot.CanSpendOn(context))
-            {
-                _manaProvenance.RemoveAt(i);
-                slot.OnSpent?.Invoke(spentOn);
-                consumed++;
-            }
-            else
-            {
-                i++;
-            }
-        }
-    }
-
-    /// <summary>
-    /// CR 106.4 — temporarily remove the given colored mana from the pool
-    /// WITHOUT touching the provenance ledger, so the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> can hold back
-    /// spend-restricted mana across a bucketed payment (the pool has no
-    /// per-slot view and would otherwise greedily spend a restricted unit on a
-    /// generic pip). Pair with <see cref="RestoreColoredMana"/> — the withheld
-    /// mana stays floating with its restriction slots intact. Clamped at zero.
+    /// Take mana out of the pool without spending it and without touching the
+    /// provenance ledger: mana that expires or is reversed (CR 500.4, 732.1),
+    /// whose slots the caller removes
+    /// (<see cref="RemoveProvenanceSlots"/>). A payment goes through
+    /// <see cref="PayMana"/>. Clamped at zero.
     /// </summary>
     public void WithholdColoredMana(int white, int blue, int black, int red, int green, int colorless = 0)
     {
@@ -1040,69 +975,35 @@ public class Player
     }
 
     /// <summary>
-    /// CR 106.4 — restore mana previously held back by
-    /// <see cref="WithholdColoredMana"/> after a payment, again without
-    /// touching the provenance ledger (the slots were never removed). The
-    /// <paramref name="colorless"/> count restores withheld colorless ({C})
-    /// restricted mana into the Generic bucket (Karn, Legacy Reforged).
+    /// CR 500.4, 106.4 — a boundary is reached: every unit of mana whose
+    /// <see cref="Mana.ManaDuration"/> ends there (or earlier) empties, with its
+    /// slot-level provenance; mana that lasts longer stays. The turn structure
+    /// calls this as each step and phase ends
+    /// (<see cref="Game.TurnDriver"/>). A static "you don't lose unspent mana"
+    /// effect (Upwelling) would be applied here; no implemented card has one.
     /// </summary>
-    public void RestoreColoredMana(int white, int blue, int black, int red, int green, int colorless = 0)
+    /// <param name="ending">The longest duration that ends at this boundary.
+    /// The default empties everything.</param>
+    public void EmptyManaPool(Mana.ManaDuration ending = Mana.ManaDuration.Turn)
     {
-        _manaPool = _manaPool.AddColored(white, blue, black, red, green, colorless: colorless);
-    }
-
-    /// <summary>
-    /// Empty the mana pool (happens at end of steps/phases per Rule 500.4).
-    /// All slot-level mana provenance (CR 106.4) dies with the floating mana.
-    ///
-    /// <para>CR 500.4 exception: a unit of mana flagged
-    /// <see cref="Mana.ManaProvenanceSlot.DoesNotEmpty"/> ("Until end of turn,
-    /// you don't lose this mana as steps and phases end" — Karn, Legacy
-    /// Reforged) survives a STEP/PHASE-boundary empty (<paramref name="endOfTurn"/>
-    /// = <c>false</c>): its pool unit and provenance slot are retained. The
-    /// END-OF-TURN empty (<paramref name="endOfTurn"/> = <c>true</c>, the
-    /// default) clears everything — the "until end of turn" rider then lapses
-    /// (CR 514.2).</para>
-    /// </summary>
-    /// <param name="endOfTurn"><c>true</c> (default) ⇒ the cleanup/end-of-turn
-    /// empty: every floating unit clears, doesn't-empty rider included.
-    /// <c>false</c> ⇒ a step/phase-boundary empty: doesn't-empty mana is
-    /// retained.</param>
-    public void EmptyManaPool(bool endOfTurn = true)
-    {
-        if (endOfTurn || _manaProvenance.All(s => !s.DoesNotEmpty))
+        _manaProvenance.RemoveAll(s => s.Lasts <= ending);
+        if (_manaProvenance.Count == 0)
         {
-            // End of turn, OR no protected mana floating — full empty (fast
-            // path identical to the legacy behaviour).
             _manaPool = _manaPool.EmptyPool();
-            _manaProvenance.Clear();
             return;
         }
 
-        // Step/phase boundary with at least one doesn't-empty unit floating.
-        // Retain exactly those units (and their provenance slots); empty the
-        // rest. Rebuild the pool from the surviving slots so the bucket counts
-        // stay in lock-step with the ledger (CR 500.4 exception). Colorless
-        // ({C}) survivors map back into the Generic pool bucket (CR 106.1b).
-        var survivors = _manaProvenance.Where(s => s.DoesNotEmpty).ToList();
-        _manaProvenance.Clear();
-        _manaProvenance.AddRange(survivors);
-
-        int w = 0, u = 0, b = 0, r = 0, g = 0, colorless = 0;
-        foreach (var slot in survivors)
-        {
-            switch (slot.Color)
-            {
-                case ValueObjects.ManaColor.White: w++; break;
-                case ValueObjects.ManaColor.Blue: u++; break;
-                case ValueObjects.ManaColor.Black: b++; break;
-                case ValueObjects.ManaColor.Red: r++; break;
-                case ValueObjects.ManaColor.Green: g++; break;
-                default: colorless++; break; // Colorless → Colorless bucket (CR 107.4c)
-            }
-        }
-        _manaPool = ValueObjects.ManaPool.Empty
-            .AddColored(white: w, blue: u, black: b, red: r, green: g, colorless: colorless);
+        // Rebuild the pool from the surviving slots, so the bucket counts stay
+        // in step with the ledger. Colorless ({C}) survivors map back into the
+        // Colorless bucket (CR 107.4c).
+        int Left(ValueObjects.ManaColor color) => _manaProvenance.Count(s => s.Color == color);
+        _manaPool = ValueObjects.ManaPool.Empty.AddColored(
+            white: Left(ValueObjects.ManaColor.White),
+            blue: Left(ValueObjects.ManaColor.Blue),
+            black: Left(ValueObjects.ManaColor.Black),
+            red: Left(ValueObjects.ManaColor.Red),
+            green: Left(ValueObjects.ManaColor.Green),
+            colorless: Left(ValueObjects.ManaColor.Colorless));
     }
 
     // ── Simulation support ────────────────────────────────────────────────────
@@ -1146,6 +1047,10 @@ public class Player
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
         clone.SpellsCastThisTurn = SpellsCastThisTurn;
+        clone.InstantAndSorcerySpellsCastThisTurn = InstantAndSorcerySpellsCastThisTurn;
+        clone.CardsDrawnThisTurn = CardsDrawnThisTurn;
+        // The reductions read only the card and caster they are asked about.
+        clone._spellCostReductions.AddRange(_spellCostReductions);
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
         clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife;

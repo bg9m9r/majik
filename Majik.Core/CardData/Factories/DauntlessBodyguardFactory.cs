@@ -34,10 +34,9 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="MetallicMimicFactory"/> (the engine has no Choose-a-creature agent
 /// prompt yet). The selector is handed the Bodyguard itself so callers can
 /// honour the "another" restriction (CR 601.2c-style — the chosen creature must
-/// be a different object). The choice is stored per-card in a
-/// <see cref="System.Runtime.CompilerServices.ConditionalWeakTable{TKey,TValue}"/>
-/// keyed by the Bodyguard instance (a flicker is a new object and chooses
-/// again) and exposed via <see cref="GetChosenCreature"/>.
+/// be a different object). The choice is the Bodyguard object's (a flicker is a
+/// new object and chooses again), names the chosen object (CR 400.7) and is
+/// exposed via <see cref="GetChosenCreature"/>.
 ///
 /// ### "Sacrifice this creature: The chosen creature gains indestructible until
 /// end of turn." (CR 602 activated ability / CR 702.12 Indestructible)
@@ -74,15 +73,6 @@ public static class DauntlessBodyguardFactory
 {
     public const string CardName = "Dauntless Bodyguard";
     public const string Slug = "dauntless-bodyguard";
-
-    // Per-card chosen creature — same ConditionalWeakTable posture as
-    // AdaptiveAutomatonFactory. Keyed by the Bodyguard instance so a flicker
-    // (a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, ChoiceBox>
-        _chosen = new();
-
-    private sealed class ChoiceBox { public Creature? Value; }
 
     /// <summary>
     /// Construct Dauntless Bodyguard with no live wiring and no as-enters choice
@@ -148,8 +138,7 @@ public static class DauntlessBodyguardFactory
             // Adaptive Automaton / Metallic Mimic). The chooser is responsible
             // for the "another" restriction (must not pick the Bodyguard
             // itself); the Bodyguard is passed in so the closure can enforce it.
-            var chosen = creatureChooser(card);
-            _chosen.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            card.ChoicesToWrite.Creature = creatureChooser(card)?.Ref;
         }
 
         // ----------------------------------------------------------------
@@ -167,10 +156,11 @@ public static class DauntlessBodyguardFactory
                 SacrificeSelf(card, owner, continuousEffectsInPlay?.EventBus);
 
                 if (continuousEffectsInPlay == null) return;
-                if (!_chosen.TryGetValue(card, out var box) || box.Value == null) return;
+                // CR 608.2h — what the Bodyguard that was sacrificed chose.
+                if (Chosen(card, rc.SourceView(card).Choices.Creature) is not { } chosen) return;
 
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(box.Value, "Indestructible"));
+                    new GrantKeywordUntilEndOfTurnEffect(chosen, "Indestructible"));
             });
 
         var sacAbility = new ActivatedAbility(
@@ -189,13 +179,22 @@ public static class DauntlessBodyguardFactory
 
     /// <summary>
     /// Returns the creature chosen as Dauntless Bodyguard entered, if one was
-    /// resolved at construction time, else null. Per-card (not per-factory) — a
-    /// flickered Bodyguard is a new object and chooses again.
+    /// resolved and is still that object (CR 400.7), else null. A flickered
+    /// Bodyguard is a new object and chooses again.
     /// </summary>
-    public static Creature? GetChosenCreature(Creature dauntlessBodyguard)
+    public static Permanent? GetChosenCreature(Creature dauntlessBodyguard)
     {
         ArgumentNullException.ThrowIfNull(dauntlessBodyguard);
-        return _chosen.TryGetValue(dauntlessBodyguard, out var box) ? box.Value : null;
+        return Chosen(dauntlessBodyguard, dauntlessBodyguard.ChoicesMade?.Creature);
+    }
+
+    private static Permanent? Chosen(Creature bodyguard, ObjectRef? chosen)
+    {
+        if (chosen is not { } reference) return null;
+        var player = bodyguard.Owner;
+        if (player?.Game is { } game) return game.TryGet(reference) as Permanent;
+        // Seated in no game: "a creature you control" is on this battlefield.
+        return player?.Zones.Battlefield.GetCards().OfType<Permanent>().FirstOrDefault(c => c.Ref == reference);
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ using Majik.Core.Zones;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -67,22 +68,23 @@ public class ConcurrencyRegressionTests
     public Task EngineSimulator_Advance_And_Rollout_CompleteWithoutDeadlock_UnderPoolPressure() => Task.Run(() =>
     {
         // ── Board setup ──────────────────────────────────────────────────────
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var name in new[] { "BearA", "BearB" })
         {
             var c = new Creature(name, "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
         }
 
         // Pad libraries so the engine never draw-loses during simulation.
         for (int i = 0; i < 15; i++)
         {
-            var fa = new Land("Forest"); fa.ChangeOwner(alice); alice.Zones.GetZone(ZoneType.Library).AddCard(fa);
-            var fb = new Land("Forest"); fb.ChangeOwner(bob);   bob.Zones.GetZone(ZoneType.Library).AddCard(fb);
+            var fa = new Land("Forest"); fa.ChangeOwner(alice); game.Place(alice, fa, ZoneType.Library);
+            var fb = new Land("Forest"); fb.ChangeOwner(bob);   game.Place(bob, fb, ZoneType.Library);
         }
 
         var root = SimState.Capture(
@@ -127,21 +129,22 @@ public class ConcurrencyRegressionTests
     {
         const int Iterations = 20;
 
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var name in new[] { "BearA", "BearB" })
         {
             var c = new Creature(name, "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
         }
 
         for (int i = 0; i < 20; i++)
         {
-            var fa = new Land("Forest"); fa.ChangeOwner(alice); alice.Zones.GetZone(ZoneType.Library).AddCard(fa);
-            var fb = new Land("Forest"); fb.ChangeOwner(bob);   bob.Zones.GetZone(ZoneType.Library).AddCard(fb);
+            var fa = new Land("Forest"); fa.ChangeOwner(alice); game.Place(alice, fa, ZoneType.Library);
+            var fb = new Land("Forest"); fb.ChangeOwner(bob);   game.Place(bob, fb, ZoneType.Library);
         }
 
         var root = SimState.Capture(

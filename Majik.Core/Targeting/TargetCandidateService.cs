@@ -17,12 +17,11 @@ namespace Majik.Core.Targeting;
 /// </para>
 ///
 /// <para>
-/// For coarse exotic predicates ("creature with power 1 or less") the category
-/// pool is intentionally broad (all creatures); the precise per-card rule is
-/// enforced by the CR 608.2b resolution recheck in
-/// <see cref="Majik.Core.Services.StackResolver"/> via the category-derived
-/// <see cref="BuildLegalityPredicate"/>. The UI may highlight a hair more than
-/// strictly legal; resolution is never illegal.
+/// The riders the description states ("tapped", "power or toughness 1 or
+/// less", "nonblack", "you control") filter the pool. The CR 608.2b
+/// resolution recheck judges a target against this same pool, evaluated as
+/// the spell or ability resolves (<see cref="StillMeetsTextReadRequest"/>,
+/// #4403), so the choice and the recheck cannot drift.
 /// </para>
 /// </summary>
 public static partial class TargetCandidateService
@@ -79,6 +78,10 @@ public static partial class TargetCandidateService
         if (d.Contains("artifact")) return TargetCategory.Artifact;
         if (d.Contains("enchantment")) return TargetCategory.Enchantment;
         if (d.Contains("land")) return TargetCategory.Land;
+        // #4369 — CR 205.3: a target named by its subtype alone ("target
+        // Forest", "another target Elf", "target attacking Assembly-Worker")
+        // is a permanent with that subtype (SubtypeRider).
+        if (SubtypeRider(d) != null) return TargetCategory.Permanent;
         return TargetCategory.None;
     }
 }

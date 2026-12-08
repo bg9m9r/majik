@@ -91,7 +91,8 @@ public sealed class ThaliaHereticCatharEntersTappedEffect
             replace: static (intent, _) =>
                 intent.EntersTapped ? intent : intent with { EntersTapped = true },
             oneShot: false,
-            tag: this);
+            tag: this,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>

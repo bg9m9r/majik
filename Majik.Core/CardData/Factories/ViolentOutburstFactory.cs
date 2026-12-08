@@ -183,7 +183,7 @@ public static class ViolentOutburstFactory
         // side effects (Glorious End / Lobotomy / cleanup) don't disturb
         // the enumeration. Pyroclasm uses the same `.ToList()` posture.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)

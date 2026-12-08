@@ -10,6 +10,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,18 +29,18 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "B")]
 public class DeathcapMarionetteTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void StockLibrary(Player p, int n)
+    private void StockLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
             var card = new Card($"LibFiller {i}", "");
             card.SetOwner(p);
             card.SetController(p);
-            p.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            _game.Place(p, card, ZoneType.Library);
         }
     }
 
@@ -49,7 +50,7 @@ public class DeathcapMarionetteTests
     [Fact]
     public void DeathcapMarionette_Identity()
     {
-        var c = DeathcapMarionetteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Deathcap Marionette");
 
         c.Name.Should().Be("Deathcap Marionette");
         c.ManaCost.Should().Be("{1}{B}");
@@ -64,7 +65,7 @@ public class DeathcapMarionetteTests
     [Fact]
     public void DeathcapMarionette_HasDeathtouch()
     {
-        var c = DeathcapMarionetteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Deathcap Marionette");
 
         CombatAbilities.HasDeathtouch(c).Should().BeTrue(
             "the JSON 'Deathtouch' keyword marker is gameplay-effective via combat.");
@@ -73,8 +74,8 @@ public class DeathcapMarionetteTests
     [Fact]
     public void DeathcapMarionette_EtbTrigger_FiresOnSelfEnter()
     {
-        var c = DeathcapMarionetteFactory.Create(_alice);
-        c.SetZone(ZoneType.Battlefield);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Deathcap Marionette");
+        _game.Place(_alice, c);
 
         var trigger = GetEtbTrigger(c);
         var evt = new Majik.Core.Events.CardMovedEvent(
@@ -88,9 +89,8 @@ public class DeathcapMarionetteTests
     {
         StockLibrary(_alice, 5);
 
-        var c = DeathcapMarionetteFactory.Create(_alice);
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Deathcap Marionette");
+        _game.Place(_alice, c);
 
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
@@ -108,9 +108,8 @@ public class DeathcapMarionetteTests
     {
         StockLibrary(_alice, 5);
 
-        var c = DeathcapMarionetteFactory.Create(_alice);
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Deathcap Marionette");
+        _game.Place(_alice, c);
 
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false);
@@ -129,9 +128,8 @@ public class DeathcapMarionetteTests
         StockLibrary(_alice, 5);
         StockLibrary(_bob, 5);
 
-        var c = DeathcapMarionetteFactory.Create(_alice);
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Deathcap Marionette");
+        _game.Place(_alice, c);
 
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);

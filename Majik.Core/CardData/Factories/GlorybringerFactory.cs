@@ -264,7 +264,7 @@ public static class GlorybringerFactory
         Intent: BotIntent.Removal,
         CandidateGatherer: gameCtx => gameCtx.AllPlayers
             .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => !c.HasSubtype(CardSubtype.Dragon) && !ReferenceEquals(c.Controller, controller))
             .Cast<object>()
             .ToList());

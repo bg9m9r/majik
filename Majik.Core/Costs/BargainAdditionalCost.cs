@@ -23,7 +23,7 @@ namespace Majik.Core.Costs;
 /// shares the deferred sacrifice-picker prompt queue with the sibling
 /// sacrifice costs.</para>
 /// </summary>
-public sealed class BargainAdditionalCost : IAdditionalCost
+public sealed class BargainAdditionalCost : IAdditionalCost, IRemovesPermanentCost
 {
     private readonly ICard _card;
 

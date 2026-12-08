@@ -171,7 +171,7 @@ public static class HelpingHandFactory
         // CR 608.2b — illegal-on-resolution checks: must be a creature card,
         // still in the graveyard, still owned by the caster ("your graveyard"),
         // and still within the MV ≤ 3 cap (CR 202.3b).
-        if (live is not Creature creature) return;
+        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Graveyard) return;
         if (!ReferenceEquals(creature.Owner, caster)) return;
         if (creature.ManaCostValue.TotalValue > MaxManaValue) return;
@@ -179,14 +179,7 @@ public static class HelpingHandFactory
         // CR 701.20 — graveyard → battlefield under the caster's control
         // (CR 110.2). ZoneService-routed when supplied so ETB triggers fire
         // (CR 603.6a). No life loss — Helping Hand has no such clause.
-        Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService);
-
-        // "... to the battlefield tapped." The returned permanent enters
-        // tapped (the rider applies as the creature arrives). Tap via
-        // Permanent.Tap() once it is on the battlefield.
-        if (creature.Zone == ZoneType.Battlefield && !creature.IsTapped)
-        {
-            creature.Tap();
-        }
+        // "... to the battlefield tapped": the status it enters with (CR 110.5b).
+        Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService, entersTapped: true);
     }
 }

@@ -168,11 +168,7 @@ public static class ThreeTreeMascotFactory
                 canActivateCheck: () =>
                     usedThisTurn[0] == 0 &&
                     (card.Controller ?? owner).ManaPool.CanPay(oneGeneric),
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), p =>
-                {
-                    p.PayMana(oneGeneric);
-                    usedThisTurn[0] = 1;
-                }),
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), _ => usedThisTurn[0] = 1),
                 tapsAsCost: false));
         }
 

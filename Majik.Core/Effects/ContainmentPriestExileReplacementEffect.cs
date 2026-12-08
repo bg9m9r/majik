@@ -94,7 +94,8 @@ public sealed class ContainmentPriestExileReplacementEffect
             replace: static (intent, _) =>
                 intent with { ToZone = ZoneType.Exile },
             oneShot: false,
-            tag: null);
+            tag: null,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>

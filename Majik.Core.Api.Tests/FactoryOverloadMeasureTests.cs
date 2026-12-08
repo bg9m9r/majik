@@ -34,7 +34,7 @@ public sealed class FactoryOverloadMeasureTests
     {
         var outPath = Environment.GetEnvironmentVariable("MAJIK_OVERLOAD_OUT");
         if (outPath is null) return;
-        var deckNames = BotDeckCatalog.Archetypes
+        var deckNames = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .ToHashSet(StringComparer.Ordinal);
         var rows = new List<string> { "factory\tcard\tinDeck\tresult\tlost\tparams" };
@@ -117,8 +117,7 @@ public sealed class FactoryOverloadMeasureTests
             }
             alice.Zones.Library.RemoveCard(card);
             card = (ICard)rich.Invoke(null, args.ToArray())!;
-            card.SetZone(ZoneType.Library);
-            alice.Zones.Library.AddCard(card);
+            facade.Place(alice, card, ZoneType.Library);
         }
         var zones = services.OfType<ZoneService>().Single();
         if (card is Permanent) zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, alice);

@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
+using Majik.Core.Costs;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -50,12 +51,64 @@ public class ActionValidator
     /// </summary>
     private ValidationResult ValidateCastSpell(CastSpellAction action)
     {
+        // CR 601.3e / 709.3a / 715.3a — whether a spell may be cast is judged
+        // on the characteristics of the spell as it would be cast (a split
+        // card's half, an adventure, a back face), not the card's.
+        using var asCast = ReadAsSpell(action.Card, action.Face);
+        var minimumX = 0;
         return CheckCastTimingGates(action)
             ?? CheckCastZoneGates(action)
-            ?? CheckCastRestrictionGates(action)
+            ?? CheckProposalGates(action.Card, action.Player, action.AlternativeCost, out minimumX)
             ?? CheckPlayerTargetGate(action.Player, action.Targets, action.Card)
             ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec)
-            ?? ValidationResult.Valid();
+            ?? ValidationResult.Valid(minimumX);
+    }
+
+    private static IDisposable? ReadAsSpell(ICard? card, SpellFace? face) =>
+        card is Card concrete && (face ?? CastFaces.For(card, alternativeCost: null)) is { } spell
+            ? concrete.ReadAsFace(spell)
+            : null;
+
+    // "Can't cast" effects (CR 601.3) are asked at two points, and every
+    // caller says which: before X is announced (WhyCantBeginToCast, and
+    // CostReduction.LeastAllowedX for the value) and once it is (WhyCantCast,
+    // wrapped by CostReduction.IsXAllowed). Both apply the same gates, to every
+    // way of casting, offered or not. The card is read as <c>face</c> (null: as
+    // it reads now).
+
+    /// <summary>#4390 / #4437 — why <paramref name="player"/> can't begin to
+    /// cast <paramref name="card"/> this way, whatever X would be announced
+    /// (CR 601.3a), or null.</summary>
+    internal static string? WhyCantBeginToCast(
+        ICard card, Player player, SpellFace? face = null, IAlternativeCost? alternative = null)
+    {
+        using var asCast = ReadAsGiven(card, face);
+        return CheckProposalGates(card, player, alternative, out _)?.ErrorMessage;
+    }
+
+    /// <summary>CR 601.2e — why the spell proposed with
+    /// <paramref name="announcedX"/> (0 when none is announced, CR 107.3b)
+    /// can't be cast, or null.</summary>
+    internal static string? WhyCantCast(ICard card, Player player, SpellFace? face, int announcedX)
+    {
+        using var asCast = ReadAsGiven(card, face);
+        return CheckCastRestrictionGates(card, player, announcedX)?.ErrorMessage;
+    }
+
+    private static IDisposable? ReadAsGiven(ICard card, SpellFace? face) =>
+        card is Card concrete && face is not null ? concrete.ReadAsFace(face) : null;
+
+    /// <summary>The "can't cast" gates for a spell whose X is not announced
+    /// yet: null when some X passes them, <paramref name="minimumX"/> being
+    /// the smallest.</summary>
+    private static ValidationResult? CheckProposalGates(
+        ICard card, Player? player, IAlternativeCost? alternative, out int minimumX)
+    {
+        var least = player is null ? null : CostReduction.LeastAllowedX(card, player, alternative);
+        minimumX = least ?? 0;
+        return least is not null
+            ? null
+            : CheckCastRestrictionGates(card, player, (alternative as IAlternativeCostWithX)?.X ?? 0);
     }
 
     /// <summary>CR 117.1 / 302.1 / 117.1a — timing-axis cast gates: sorcery-
@@ -146,33 +199,34 @@ public class ActionValidator
     /// block (Meddling Mage), per-player named-card block (Reflector Mage),
     /// total-cast block (Grand Abolisher), and noncreature-spell block
     /// (Ranger-Captain of Eos).</summary>
-    private static ValidationResult? CheckCastRestrictionGates(CastSpellAction action)
+    private static ValidationResult? CheckCastRestrictionGates(ICard? card, Player? player, int announcedX)
     {
-        // CR 601.3 — named-card cast block (Meddling Mage).
-        if (action.Card != null
-            && CastingRestrictions.IsCardNameBlocked(action.Card.Name))
+        // CR 601.3 — named-card cast block (Meddling Mage): any name the spell
+        // has (CR 709.4a — a fused split spell has two).
+        if (card != null
+            && CardNames.Of(card).Any(CastingRestrictions.IsCardNameBlocked))
         {
             return ValidationResult.Invalid(
-                $"{action.Card.Name} can't be cast (Meddling Mage / named-card block)",
+                $"{card.Name} can't be cast (Meddling Mage / named-card block)",
                 new RuleViolation("601.3", "named-card cast restriction"));
         }
 
         // CR 601.3 — per-player named-card cast block (Reflector Mage).
-        if (action.Card != null
-            && action.Player != null
-            && CastingRestrictions.IsCardNameBlockedForPlayer(action.Player, action.Card.Name))
+        if (card != null
+            && player != null
+            && CardNames.Of(card).Any(n => CastingRestrictions.IsCardNameBlockedForPlayer(player, n)))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast {action.Card.Name} (Reflector Mage / per-player name block)",
+                $"{player.Name} can't cast {card.Name} (Reflector Mage / per-player name block)",
                 new RuleViolation("601.3", "per-player named-card cast restriction"));
         }
 
         // CR 601.3 — total cast block (Voice of Victory / Grand Abolisher).
-        if (action.Player != null
-            && CastingRestrictions.CannotCastAnySpell(action.Player))
+        if (player != null
+            && CastingRestrictions.CannotCastAnySpell(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast spells right now",
+                $"{player.Name} can't cast spells right now",
                 new RuleViolation("601.3", "total cast restriction"));
         }
 
@@ -183,28 +237,28 @@ public class ActionValidator
         // printed MV + chosen X (CR 202.3b), and parity follows CR 202.3 —
         // zero is even. Rejected when the player is registered AND the
         // candidate spell's mana value is even.
-        if (action.Card is Card evenMvCard
-            && action.Player != null
-            && CastingRestrictions.CannotCastEvenManaValueSpell(action.Player))
+        if (card is Card evenMvCard
+            && player != null
+            && CastingRestrictions.CannotCastEvenManaValueSpell(player))
         {
-            var manaValue = SpellManaValue.Of(evenMvCard);
+            var manaValue = SpellManaValue.With(evenMvCard, announcedX);
             if (manaValue % 2 == 0)
             {
                 return ValidationResult.Invalid(
-                    $"{action.Player.Name} can't cast spells with even mana values (mana value {manaValue}) (Void Winnower)",
+                    $"{player.Name} can't cast spells with even mana values (mana value {manaValue}) (Void Winnower)",
                     new RuleViolation("601.3", "even-mana-value cast restriction"));
             }
         }
 
         // CR 601.3 — turn-scoped noncreature-spell restriction
         // (Ranger-Captain of Eos).
-        if (action.Card != null
-            && action.Player != null
-            && !action.Card.HasType(Cards.Types.CardType.Creature)
-            && CastingRestrictions.CannotCastNoncreatureSpell(action.Player))
+        if (card != null
+            && player != null
+            && !card.HasType(Cards.Types.CardType.Creature)
+            && CastingRestrictions.CannotCastNoncreatureSpell(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast noncreature spells this turn",
+                $"{player.Name} can't cast noncreature spells this turn",
                 new RuleViolation("601.3", "noncreature-spell restriction"));
         }
 
@@ -214,10 +268,10 @@ public class ActionValidator
         // rail itself is mana-value-keyed and player-agnostic (symmetric).
         // Mana value is computed as printed MV + chosen X (CR 202.3b), the
         // same convention Chalice of the Void uses for its MV comparison.
-        if (action.Card is Card mvCard
+        if (card is Card mvCard
             && !mvCard.HasType(Cards.Types.CardType.Creature))
         {
-            var manaValue = SpellManaValue.Of(mvCard);
+            var manaValue = SpellManaValue.With(mvCard, announcedX);
             if (CastingRestrictions.IsNoncreatureManaValueBlocked(manaValue))
             {
                 return ValidationResult.Invalid(
@@ -254,11 +308,11 @@ public class ActionValidator
         // CR 601.3 — turn-scoped additional-spell cap (Irencrag Feat:
         // "You can cast only one more spell this turn."). Rejected when
         // the counter has been fully consumed.
-        if (action.Player != null
-            && CastingRestrictions.HasExhaustedAdditionalSpellAllowance(action.Player))
+        if (player != null
+            && CastingRestrictions.HasExhaustedAdditionalSpellAllowance(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast any more spells this turn (additional-spell cap reached)",
+                $"{player.Name} can't cast any more spells this turn (additional-spell cap reached)",
                 new RuleViolation("601.3", "additional-spell cap exhausted"));
         }
 
@@ -267,11 +321,11 @@ public class ActionValidator
         // consumable Irencrag-Feat allowance above: this reads the explicit
         // per-turn spells-cast counter against the tightest registered static
         // cap and is never consumed.
-        if (action.Player != null
-            && CastingRestrictions.IsAtSpellsPerTurnCap(action.Player))
+        if (player != null
+            && CastingRestrictions.IsAtSpellsPerTurnCap(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast more spells this turn (spells-per-turn cap reached)",
+                $"{player.Name} can't cast more spells this turn (spells-per-turn cap reached)",
                 new RuleViolation("601.3", "spells-per-turn cap reached"));
         }
 
@@ -282,13 +336,13 @@ public class ActionValidator
         // spell). The rail itself combines the battlefield-gated symmetric
         // active flag with the per-player "has already cast a nonartifact spell
         // this turn" counter.
-        if (action.Card != null
-            && action.Player != null
-            && !action.Card.HasType(Cards.Types.CardType.Artifact)
-            && CastingRestrictions.IsRestrictedByCanonistNonartifact(action.Player))
+        if (card != null
+            && player != null
+            && !card.HasType(Cards.Types.CardType.Artifact)
+            && CastingRestrictions.IsRestrictedByCanonistNonartifact(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast additional nonartifact spells this turn (Ethersworn Canonist)",
+                $"{player.Name} can't cast additional nonartifact spells this turn (Ethersworn Canonist)",
                 new RuleViolation("601.3", "Canonist nonartifact-spell restriction"));
         }
 
@@ -350,7 +404,7 @@ public class ActionValidator
 
     /// <summary>CR 601.2c / 602.1b — declared-target-type legality gate.
     /// Reject the action at DECLARATION time when a chosen object is not a
-    /// legal target for the declared <see cref="TargetSpec"/> — i.e. it fails
+    /// legal target for the declared <see cref="TargetTypeFilter"/> — i.e. it fails
     /// the spec's type / zone / controller predicate (e.g. "target creature"
     /// pointed at a land, or at a creature not on the battlefield) OR it is
     /// rendered untargetable by an untargetability keyword (hexproof, shroud,
@@ -370,7 +424,7 @@ public class ActionValidator
     /// <see cref="CheckPlayerTargetGate"/>; this gate additionally type-filters
     /// every chosen object against the declared spec.</para></summary>
     private static ValidationResult? CheckDeclaredTargetGate(
-        Player? caster, IReadOnlyList<object>? targets, TargetSpec? spec)
+        Player? caster, IReadOnlyList<object>? targets, TargetTypeFilter? spec)
     {
         if (spec == null || targets == null || caster == null) return null;
         foreach (var target in targets)
@@ -481,6 +535,11 @@ public class ValidationResult
     public string? ErrorMessage { get; }
     public RuleViolation? Violation { get; }
 
+    /// <summary>CR 601.3a — for a legal cast: the smallest X it can be
+    /// announced with. 0 unless a "can't cast" effect rules X = 0 out, or the
+    /// cost declares X itself.</summary>
+    public int MinimumX { get; private init; }
+
     private ValidationResult(bool isValid, string? errorMessage = null, RuleViolation? violation = null)
     {
         IsValid = isValid;
@@ -488,9 +547,9 @@ public class ValidationResult
         Violation = violation;
     }
 
-    public static ValidationResult Valid()
+    public static ValidationResult Valid(int minimumX = 0)
     {
-        return new ValidationResult(true);
+        return new ValidationResult(true) { MinimumX = minimumX };
     }
 
     public static ValidationResult Invalid(string errorMessage, RuleViolation? violation = null)
@@ -546,6 +605,18 @@ public class CastSpellAction : PlayerAction
     public ZoneType? FromZone { get; }
 
     /// <summary>
+    /// CR 709.3a / 712 / 715.3b — the spell this cast would put on the stack,
+    /// when it is not the card's printed one (a split card's right half or both
+    /// halves, an adventure, a back face). Null: as
+    /// <see cref="CastFaces.For"/> reads a cast with no face chosen.
+    /// </summary>
+    public SpellFace? Face { get; init; }
+
+    /// <summary>CR 118.9 — the alternative cost this cast would pay; null: the
+    /// mana cost. It decides whether the caster chooses X (CR 107.3b).</summary>
+    public IAlternativeCost? AlternativeCost { get; init; }
+
+    /// <summary>
     /// CR 115 / 601.2c — the targets chosen at cast time, in declaration
     /// order. Used by the <see cref="ActionValidator"/> player-hexproof
     /// gate (CR 702.11) to reject opponent-controlled spells naming a
@@ -553,7 +624,7 @@ public class CastSpellAction : PlayerAction
     /// matches the legacy posture for the many callers that don't
     /// stamp targets). <see cref="CheckPlayerTargetGate"/> inspects only the
     /// <see cref="Player"/> entries (hexproof / shroud / protection); when a
-    /// declared <see cref="TargetSpec"/> is also supplied,
+    /// declared <see cref="TargetTypeFilter"/> is also supplied,
     /// <see cref="ActionValidator.CheckDeclaredTargetGate"/> additionally
     /// type-filters EVERY chosen object (permanent / creature targets included)
     /// against the spec through
@@ -574,7 +645,7 @@ public class CastSpellAction : PlayerAction
     /// keeps the legacy resolution-only posture for the many callers that
     /// don't yet stamp a declared spec.
     /// </summary>
-    public Majik.Core.Targeting.TargetSpec? TargetSpec { get; }
+    public Majik.Core.Targeting.TargetTypeFilter? TargetSpec { get; }
 
     /// <summary>
     /// CR 601.3 — the live turn step at cast time, supplied so the validator can
@@ -616,7 +687,7 @@ public class CastSpellAction : PlayerAction
         bool sorcerySpeedAvailable,
         ZoneType? fromZone,
         IReadOnlyList<object>? targets,
-        Majik.Core.Targeting.TargetSpec? targetSpec)
+        Majik.Core.Targeting.TargetTypeFilter? targetSpec)
         : this(card, player, sorcerySpeedAvailable, fromZone, targets, targetSpec, currentStep: null)
     {
     }
@@ -627,7 +698,7 @@ public class CastSpellAction : PlayerAction
         bool sorcerySpeedAvailable,
         ZoneType? fromZone,
         IReadOnlyList<object>? targets,
-        Majik.Core.Targeting.TargetSpec? targetSpec,
+        Majik.Core.Targeting.TargetTypeFilter? targetSpec,
         Majik.Core.StateMachine.StepStateType? currentStep)
     {
         Card = card;
@@ -677,7 +748,7 @@ public class ActivateAbilityAction : PlayerAction
     /// spec or is rendered untargetable, mirroring
     /// <see cref="CastSpellAction.TargetSpec"/>. Null = unspecified.
     /// </summary>
-    public Majik.Core.Targeting.TargetSpec? TargetSpec { get; }
+    public Majik.Core.Targeting.TargetTypeFilter? TargetSpec { get; }
 
     public ActivateAbilityAction(IActivatedAbility ability, Player player)
         : this(ability, player, sorcerySpeedAvailable: true, targets: null)
@@ -703,7 +774,7 @@ public class ActivateAbilityAction : PlayerAction
         Player player,
         bool sorcerySpeedAvailable,
         IReadOnlyList<object>? targets,
-        Majik.Core.Targeting.TargetSpec? targetSpec)
+        Majik.Core.Targeting.TargetTypeFilter? targetSpec)
     {
         Ability = ability;
         Player = player;

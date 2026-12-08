@@ -253,7 +253,6 @@ public static class LootExuberantExplorerFactory
             foreach (var c in remainder)
             {
                 library.AddCard(c);
-                c.SetZone(ZoneType.Library);
             }
         }
     }

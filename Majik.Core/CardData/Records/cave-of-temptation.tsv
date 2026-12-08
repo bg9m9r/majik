@@ -1,0 +1,6 @@
+card	line	proved by	text
+Cave of Temptation	hash	c97b4a31bc662386	
+Cave of Temptation	0	-	(no mana cost) Land
+Cave of Temptation	1	-	{T}: Add {C}.
+Cave of Temptation	2	-	{1}, {T}: Add one mana of any color.
+Cave of Temptation	3	-	{4}, {T}, Sacrifice this land: Put two +1/+1 counters on target creature. Activate only as a sorcery.

@@ -65,6 +65,10 @@ public static class ActivatedAbilityRestrictions
         // whose text also stops mana abilities (CR 605.1a: a mana ability is
         // an activated ability; Stony Silence prints no exemption).
         internal readonly List<(object Token, Predicate<IManaAbility> Match)> ManaByPredicate = new();
+        // Each entry: (token, predicate) over LOYALTY abilities (CR 606.3: a
+        // loyalty ability is an activated ability, so "activated abilities of
+        // [filter] can't be activated" stops it when the planeswalker matches).
+        internal readonly List<(object Token, Predicate<LoyaltyAbility> Match)> LoyaltyByPredicate = new();
         internal readonly object Gate = new();
     }
 
@@ -72,8 +76,11 @@ public static class ActivatedAbilityRestrictions
 
     private static Store Current => _ambient.Current;
 
-    /// <summary>Install a fresh per-game store. See <see cref="GameRegistryScope"/>.</summary>
+    /// <summary>Install a fresh per-game store. See <see cref="Majik.Core.Game.GameRegistries"/>.</summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
+
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
 
     /// <summary>
     /// Register a name-targeted activated-ability suppression under
@@ -142,7 +149,7 @@ public static class ActivatedAbilityRestrictions
     /// <summary>Restrictions registered in this game (guard tests).</summary>
     internal static int RestrictionCount
     {
-        get { var store = Current; lock (store.Gate) return store.ByName.Count + store.ByPredicate.Count + store.ManaByPredicate.Count; }
+        get { var store = Current; lock (store.Gate) return store.ByName.Count + store.ByPredicate.Count + store.ManaByPredicate.Count + store.LoyaltyByPredicate.Count; }
     }
 
     /// <summary>
@@ -191,6 +198,61 @@ public static class ActivatedAbilityRestrictions
         {
             if (store.ManaByPredicate.Count == 0) return false;
             foreach (var entry in store.ManaByPredicate)
+            {
+                if (entry.Match(ability)) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// CR 606.3, 602.5 — register a suppression of LOYALTY abilities under
+    /// <paramref name="token"/>. A loyalty ability is an activated ability, so a
+    /// static "activated abilities of [filter] can't be activated" stops it when
+    /// its planeswalker matches the filter (Karn's opponents' artifacts, Cursed
+    /// Totem's creatures). Consulted by <see cref="IsLoyaltyAbilityRestricted"/>
+    /// from <see cref="LoyaltyAbility.CanActivate"/>.
+    /// </summary>
+    public static void AddLoyaltyAbilityRestriction(object token, Predicate<LoyaltyAbility> match)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(match);
+        var store = Current;
+        lock (store.Gate)
+        {
+            foreach (var entry in store.LoyaltyByPredicate)
+            {
+                if (ReferenceEquals(entry.Token, token) && ReferenceEquals(entry.Match, match)) return;
+            }
+            store.LoyaltyByPredicate.Add((token, match));
+        }
+    }
+
+    /// <summary>Remove every loyalty-ability restriction registered under <paramref name="token"/>.</summary>
+    public static void RemoveLoyaltyAbilityRestriction(object token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        var store = Current;
+        lock (store.Gate)
+        {
+            store.LoyaltyByPredicate.RemoveAll(e => ReferenceEquals(e.Token, token));
+        }
+    }
+
+    /// <summary>
+    /// CR 606.3, 602.5 — whether a registered restriction stops
+    /// <paramref name="ability"/>, a loyalty ability: a name restriction on its
+    /// planeswalker (Pithing Needle: a loyalty ability is not a mana ability)
+    /// or a loyalty predicate.
+    /// </summary>
+    public static bool IsLoyaltyAbilityRestricted(LoyaltyAbility ability)
+    {
+        if (ability == null) return false;
+        if (ability.Source is ICard card && CardNames.Of(card).Any(IsNameRestricted)) return true;
+        var store = Current;
+        lock (store.Gate)
+        {
+            foreach (var entry in store.LoyaltyByPredicate)
             {
                 if (entry.Match(ability)) return true;
             }
@@ -263,13 +325,13 @@ public static class ActivatedAbilityRestrictions
         // CR 605 — mana abilities are exempt from Pithing-Needle-style
         // suppression. Mana abilities take ManaAbilityActivator path and
         // don't reach ActionValidator.ValidateActivateAbility, but defend
-        // in depth in case a caller routes one through here. Karn the
-        // Great Creator's printed text similarly exempts mana abilities
-        // implicitly — "activated abilities" excludes mana abilities
-        // under CR 605.1a.
+        // in depth in case a caller routes one through here. A text with
+        // no "unless they're mana abilities" (Karn, Stony Silence, Cursed
+        // Totem) also stops mana abilities, on the mana rail
+        // (IsManaAbilityRestricted, CR 605.1a).
         if (ability is IManaAbility) return false;
 
-        if (ability.Source is ICard card && IsNameRestricted(card.Name))
+        if (ability.Source is ICard card && CardNames.Of(card).Any(IsNameRestricted))
         {
             return true;
         }
@@ -294,6 +356,7 @@ public static class ActivatedAbilityRestrictions
             store.ByName.Clear();
             store.ByPredicate.Clear();
             store.ManaByPredicate.Clear();
+            store.LoyaltyByPredicate.Clear();
         }
     }
 }

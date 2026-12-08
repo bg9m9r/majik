@@ -9,4 +9,6 @@
     <ProjectReference Include="..\Majik.Core.Api\Majik.Core.Api.csproj" />
   </ItemGroup>
 
+  <Import Project="..\Majik.Core.Analyzers\BannedApi.GameConstruction.props" />
+
 </Project>

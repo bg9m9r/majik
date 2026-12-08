@@ -110,7 +110,7 @@ public static class TwinflameTyrantFactory
                 intent =>
                     card.Zone == ZoneType.Battlefield
                     && AngrathsMaraudersFactory.SourceControlledBy(intent, card.Controller)
-                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller)));
+                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller), source: card));
         }
 
         return card;

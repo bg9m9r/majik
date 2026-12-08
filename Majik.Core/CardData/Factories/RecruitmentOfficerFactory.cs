@@ -267,7 +267,6 @@ public static class RecruitmentOfficerFactory
         foreach (var c in toBottom)
         {
             lib.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 

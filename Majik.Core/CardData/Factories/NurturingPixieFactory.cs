@@ -171,7 +171,7 @@ public static class NurturingPixieFactory
                 // effect acts on the object as it exists at resolution).
                 if (card.Zone == ZoneType.Battlefield)
                 {
-                    Fx.PlaceCounter(card, CounterType.PlusOnePlusOne);
+                    CountersService.Add(card, CounterType.PlusOnePlusOne);
                 }
             });
 

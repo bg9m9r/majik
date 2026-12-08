@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -20,14 +21,12 @@ namespace Majik.Core.Tests.Rules;
 /// field, so the static-cap turn-start reseed can no longer clobber (or be
 /// clobbered by) the Feat's same-turn allowance.
 /// </summary>
-public class SpellsPerTurnCapRailTests : IDisposable
+public class SpellsPerTurnCapRailTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public SpellsPerTurnCapRailTests() => CastingRestrictions.Clear();
-
-    public void Dispose() => CastingRestrictions.Clear();
 
     // -----------------------------------------------------------------------
     // Spells-cast-this-turn counter (the looked-back state the cap reads).

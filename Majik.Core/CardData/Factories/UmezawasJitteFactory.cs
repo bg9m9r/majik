@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -140,7 +141,7 @@ public static class UmezawasJitteFactory
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.Charge, 2);
+                CountersService.Add(card, CounterType.Charge, 2);
             });
 
         var combatTrigger = new TriggeredAbility(
@@ -208,7 +209,7 @@ public static class UmezawasJitteFactory
                 if (minusAbility == null) return;
                 if (minusAbility.ChosenTargets.Count == 0) return;
                 if (minusAbility.ChosenTargets[0].Count == 0) return;
-                if (minusAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (minusAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 if (continuousEffectsInPlay == null) return;
                 continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, -1, -1));
             });
@@ -234,7 +235,7 @@ public static class UmezawasJitteFactory
         // --------------------------------------------------------------
         var lifeEffect = new Effect(
             $"{CardName}: you gain 2 life",
-            () => owner.GainLife(2));
+            () => Fx.GainLife(owner, 2));
         var lifeAbility = new ActivatedAbility(
             source: card,
             controller: owner,

@@ -114,7 +114,7 @@ public static class CloudshiftFactory
                     // Controller-scoped gather. CR 109.5 / CR 608.2b — "you
                     // control" reads Permanent.Controller at choose-time.
                     CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => ReferenceEquals(c.Controller, caster))
                         .Cast<object>()
                         .ToList()),
@@ -125,7 +125,7 @@ public static class CloudshiftFactory
                 {
                     return Array.Empty<IEffect>();
                 }
-                if (chosen.Targets[0][0] is not Creature target)
+                if (chosen.Targets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                 {
                     return Array.Empty<IEffect>();
                 }

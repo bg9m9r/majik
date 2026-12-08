@@ -44,12 +44,8 @@ public class VanillaShellGracefulDegradeTests
         // emission across both players' decisions.
         var captured = new List<UnimplementedCardEncounteredEvent>();
         var logs = new List<string>();
-        // GameFacade exposes the canonical EventBus via the various Subscribe
-        // surfaces; the simplest way to grab raw events is to use the
-        // facade's underlying bus indirectly. The VanillaShellTracker itself
-        // accepts an arbitrary bus + logger — we share a single bus across
-        // both bots for assertion convenience.
-        var sharedBus = new EventBus();
+        // Both bots' trackers share the game's own bus.
+        var sharedBus = facade.EventBus;
         sharedBus.Subscribe<UnimplementedCardEncounteredEvent>(e =>
         {
             lock (captured) captured.Add(e);

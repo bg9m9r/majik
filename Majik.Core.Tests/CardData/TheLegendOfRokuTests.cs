@@ -281,20 +281,20 @@ public class TheLegendOfRokuTests
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
         _alice.ManaPool.Red.Should().Be(4);
 
-        // End of combat empties the firebending mana (CR 500.4 — "lasts until
-        // end of combat").
-        _bus.Publish(new StepStartedEvent(StepStateType.EndOfCombat, _alice));
+        // An ordinary step end leaves it; the end of combat empties it
+        // (CR 500.4 — "lasts until end of combat").
+        _alice.EmptyManaPool(Majik.Core.Mana.ManaDuration.Step);
+        _alice.ManaPool.Red.Should().Be(4);
+        _alice.EmptyManaPool(Majik.Core.Mana.ManaDuration.Combat);
 
         _alice.ManaPool.Red.Should().Be(0, "the firebending mana lasts only until end of combat");
     }
 
     [Fact]
-    public void AvatarRoku_Firebending_OnlyUnspentManaExpires_NonFirebendingSurvives()
+    public void AvatarRoku_Firebending_PlainManaIsSpentFirst_AndOnlyFirebendingOutlastsTheStep()
     {
-        // Slot-level provenance (deferral #1): firebending tags its {R}×4. If
-        // some is spent during combat its slots are consumed by the payment
-        // resolver, so only the UNSPENT firebending mana expires at end of
-        // combat — unrelated red mana the player floated is untouched.
+        // Plain mana empties as the step ends and firebending mana does not,
+        // so a payment uses the plain mana first (CR 500.4).
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
 
@@ -307,8 +307,8 @@ public class TheLegendOfRokuTests
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
         _alice.ManaPool.Red.Should().Be(4, "firebending 4 added {R}{R}{R}{R}");
 
-        // Float one extra NON-firebending red (untagged), then spend 2 red on a
-        // creature spell — FIFO consumes two firebending slots.
+        // Float one extra NON-firebending red, then spend 2 red on a creature
+        // spell: the plain one and one of firebending's.
         _alice.AddManaToPool(ManaCost.Parse("R"));
         var creature = new Creature("Spender", "RR", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
         new Majik.Core.Costs.ManaPaymentResolver()
@@ -317,12 +317,8 @@ public class TheLegendOfRokuTests
             .Should().BeTrue();
         _alice.ManaPool.Red.Should().Be(3, "5 red − 2 spent");
 
-        // End of combat: only the 2 remaining firebending slots expire; the
-        // untagged red the player floated survives.
-        _bus.Publish(new StepStartedEvent(StepStateType.EndOfCombat, _alice));
-
-        _alice.ManaPool.Red.Should().Be(1,
-            "2 unspent firebending {R} expired; the 1 non-firebending {R} survives");
+        _alice.EmptyManaPool(Majik.Core.Mana.ManaDuration.Step);
+        _alice.ManaPool.Red.Should().Be(3, "all that is left is firebending's");
     }
 
     // -----------------------------------------------------------------------

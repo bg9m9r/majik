@@ -182,12 +182,8 @@ public static class AftermathAnalystFactory
 
         foreach (var land in lands)
         {
-            Fx.ReturnFromGraveyardToBattlefield(land, controller, zones);
-            // CR 701.18 — the returned permanents enter the battlefield tapped.
-            if (land is Permanent perm && perm.Zone == ZoneType.Battlefield && !perm.IsTapped)
-            {
-                perm.Tap();
-            }
+            // CR 110.5b — the lands enter tapped.
+            Fx.ReturnFromGraveyardToBattlefield(land, controller, zones, entersTapped: true);
         }
     }
 }

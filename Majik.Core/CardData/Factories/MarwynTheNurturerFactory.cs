@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 /// another permanent enters the controller's battlefield that is an Elf
 /// (ToZone == Battlefield, controller-owned, has the Elf subtype, and is NOT
 /// Marwyn herself — "another"). On resolution it puts one +1/+1 counter on
-/// Marwyn (CR 122 / CR 121.2) via <see cref="Majik.Core.Primitives.Fx.PlaceCounter"/>,
+/// Marwyn (CR 122 / CR 121.2) via <see cref="Majik.Core.Services.CountersService.Add"/>,
 /// routed through the replacement bus so counter-doublers (Hardened Scales /
 /// Doubling Season) apply. Marwyn herself is an Elf, but the "another"
 /// qualifier excludes her own ETB (mirrors <see cref="ElvishWarmasterFactory"/>'s
@@ -134,9 +134,9 @@ public static class MarwynTheNurturerFactory
         var counterEffect = new Effect(
             $"{CardName} — put a +1/+1 counter on Marwyn",
             // CR 122 / CR 121.2 — put a +1/+1 counter on Marwyn. Routed through
-            // Fx.PlaceCounter so the replacement bus (Hardened Scales / Doubling
+            // CountersService.Add so the replacement bus (Hardened Scales / Doubling
             // Season) can adjust the amount (CR 614.1c).
-            () => Majik.Core.Primitives.Fx.PlaceCounter(card, CounterType.PlusOnePlusOne, 1));
+            () => Majik.Core.Services.CountersService.Add(card, CounterType.PlusOnePlusOne, 1));
 
         var counterTrigger = new TriggeredAbility(
             source: card,

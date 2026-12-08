@@ -5,21 +5,17 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
 public class DelayedTriggeredAbilityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _manager;
-    private readonly Player _alice = new("Alice", 20);
-
-    public DelayedTriggeredAbilityTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _manager = new TriggerManager(_stack, _bus);
-    }
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _manager => _game.Services.Triggers;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void DelayedTrigger_FiresOnce_ThenUnregisters()
@@ -49,7 +45,7 @@ public class DelayedTriggeredAbilityTests
     [Fact]
     public void DelayedTrigger_HasNoZoneRestriction_ByDefault()
     {
-        var card = new Instant("Source", "1") { Owner = _alice, Zone = ZoneType.Graveyard };
+        var card = _game.Place(_alice, new Instant("Source", "1"), ZoneType.Graveyard);
         var ability = new DelayedTriggeredAbility(
             card, _alice,
             Triggers.OnCardDrawnByPlayer(_alice));

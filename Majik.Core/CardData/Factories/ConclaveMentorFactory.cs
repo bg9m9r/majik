@@ -100,12 +100,12 @@ public static class ConclaveMentorFactory
         // Battlefield + Graveyard: ZoneService stamps the zone before
         // publishing the CardMovedEvent (mirrors Filigree Familiar).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: gain life equal to its power",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                var power = card.Power;     // CR 603.10a last-known-information
+                var power = rc.SourceView(card).Power; // CR 603.10a
                 if (power > 0)
                 {
                     Fx.GainLife(controller, power); // CR 119.3
@@ -127,32 +127,23 @@ public static class ConclaveMentorFactory
 }
 
 /// <summary>
-/// CR 614 replacement: when a direct +1/+1 counter placement intent would put
-/// one or more +1/+1 counters on a creature controlled by Conclave Mentor's
-/// controller, bump the count by exactly one. Mirrors
-/// <see cref="HardenedScalesAddReplacement"/> but adds +1 rather than doubling.
+/// CR 614.1a: "If one or more +1/+1 counters would be put on a creature you
+/// control, that many plus one +1/+1 counters are put on that creature
+/// instead."
 /// </summary>
-public sealed class ConclaveMentorAddReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class ConclaveMentorAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
     private readonly Creature _source;
 
     public ConclaveMentorAddReplacement(Creature source)
+        : base(source, CounterAmountChange.PlusOne)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _source = source;
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(CounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.Type != CounterType.PlusOnePlusOne) return false;
-        if (intent.Amount < 1) return false;
-        if (intent.Target is not Creature) return false;
-        return ReferenceEquals(intent.Target.Controller, _source.Controller);
-    }
-
-    public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = intent.Amount + 1 };
+    protected override bool Covers(CounterAddIntent intent) =>
+        intent.Type == CounterType.PlusOnePlusOne
+        && intent.Target.IsEffectivelyCreature()
+        // CR 122.6 / 614.12 — the controller it enters under, when entering.
+        && ReferenceEquals(intent.TargetController, _source.Controller);
 }

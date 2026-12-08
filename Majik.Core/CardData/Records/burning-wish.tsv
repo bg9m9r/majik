@@ -1,0 +1,4 @@
+card	line	proved by	text
+Burning Wish	hash	2e788b301f0b1bff	
+Burning Wish	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Sorcery
+Burning Wish	1	PoolWideningCardsInAGameTests.AWish_FetchesAMatchingSideboardCard_AndExilesItself	You may reveal a sorcery card you own from outside the game and put it into your hand. Exile Burning Wish.

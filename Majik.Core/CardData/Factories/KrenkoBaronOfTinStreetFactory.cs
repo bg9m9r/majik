@@ -155,7 +155,7 @@ public static class KrenkoBaronOfTinStreetFactory
 
                 foreach (var goblin in goblins)
                 {
-                    goblin.Counters.Add(CounterType.PlusOnePlusOne); // CR 122
+                    CountersService.Add(goblin, CounterType.PlusOnePlusOne); // CR 122
                 }
             });
 
@@ -186,7 +186,7 @@ public static class KrenkoBaronOfTinStreetFactory
             (e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard
-                && e.Card.HasType(CardType.Artifact));
+                && e.LkiHasType(CardType.Artifact));
 
         var tokenEffect = new Effect(
             $"{CardName}: may pay {{R}} → create a 1/1 red Goblin token with haste",

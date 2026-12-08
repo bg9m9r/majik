@@ -46,9 +46,8 @@ namespace Majik.Core.CardData.Factories;
 ///   opponent draws a card." The <c>alternativeCostPaid</c> flag passed to
 ///   <see cref="BuildSpellDefinition"/> records which cost the caster paid;
 ///   when set, the resolve body makes an opponent draw a card (CR 121.1) via
-///   <see cref="Fx.DrawCards"/>. The opponent is selected as the first
-///   non-caster player from <see cref="ChosenSpellParams.AllPlayers"/>
-///   (CR 102.1 — in a two-player game the single other player). The
+///   <see cref="Fx.DrawCards"/>. The caster chooses which opponent as the
+///   spell resolves (CR 102.3, <see cref="ContextOpponents"/>). The
 ///   draw-clause and the exile-clause are independent printed sentences, so
 ///   the opponent still draws even if the exile half fizzles on an illegal
 ///   target (CR 608.2b).
@@ -140,25 +139,27 @@ public static class BalefulMasteryFactory
                 var raw = p.Targets[0][0];
                 var resolved = targetResolver(raw);
 
-                // CR 102.1 — "an opponent". In a two-player game the single
-                // other player; pick the first non-caster from the players
-                // the cast flow stamped on ChosenSpellParams.AllPlayers.
-                var opponent = (p.AllPlayers ?? Array.Empty<Player>())
-                    .FirstOrDefault(pl => !ReferenceEquals(pl, caster));
-
                 return new IEffect[]
                 {
                     new Effect(
                         $"{CardName}: exile target creature or planeswalker" +
                         (alternativeCostPaid ? "; an opponent draws a card" : string.Empty),
-                        () =>
+                        async ctx =>
                         {
+                            // "An opponent": the caster chooses which (CR 102.3).
+                            var opponent = alternativeCostPaid
+                                ? await ContextOpponents.ChooseAsync(
+                                    ctx.Game?.AllPlayers ?? p.AllPlayers, caster, ctx.AgentFor(caster), ctx.Game,
+                                    $"{CardName}: choose an opponent to draw a card",
+                                    BotIntent.None, ctx.Ct).ConfigureAwait(false)
+                                : null;
+
                             // CR 121.1 — the {1}{B} alternative-cost rider:
                             // an opponent draws a card. Independent of the
                             // exile clause (separate printed sentences), so
                             // it fires even when the exile half fizzles on an
                             // illegal target (CR 608.2b).
-                            if (alternativeCostPaid && opponent != null)
+                            if (opponent != null)
                             {
                                 Fx.DrawCards(opponent, 1);
                             }

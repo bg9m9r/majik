@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -78,7 +79,7 @@ public class ActivationAffordabilityTests
         belcher.ChangeOwner(s.Self);
         belcher.ChangeController(s.Self);
         belcher.AddAbility(BuildThreeTapAbility(belcher, s.Self));
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
 
         // Three untapped lands — no mana ability attached, so the bare-Land
         // fallback in UntappedManaSources contributes 1 each.
@@ -113,7 +114,7 @@ public class ActivationAffordabilityTests
         belcher.ChangeOwner(s.Self);
         belcher.ChangeController(s.Self);
         belcher.AddAbility(BuildThreeTapAbility(belcher, s.Self));
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
 
         // Zero lands, zero floating mana.
         var actions = LegalActionEnumerator.ForPriority(s.Context, s.Self);
@@ -137,7 +138,7 @@ public class ActivationAffordabilityTests
         belcher.ChangeOwner(s.Self);
         belcher.ChangeController(s.Self);
         belcher.AddAbility(BuildThreeTapAbility(belcher, s.Self));
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
 
         // Tap the Charbelcher — {T} cost becomes unsatisfiable.
         belcher.Tap();
@@ -178,7 +179,7 @@ public class ActivationAffordabilityTests
             },
             effects: Array.Empty<IEffect>());
         artifact.AddAbility(zeroTapAbility);
-        s.Self.Zones.Battlefield.AddCard(artifact);
+        s.Self.Game!.Place(s.Self, artifact, ZoneType.Battlefield);
 
         // No lands, no floating mana — but mana cost is {0}.
         var actions = LegalActionEnumerator.ForPriority(s.Context, s.Self);

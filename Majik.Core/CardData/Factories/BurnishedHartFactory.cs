@@ -212,22 +212,7 @@ public static class BurnishedHartFactory
         var zones = ZoneServiceRegistry.Get(player);
         foreach (var pick in picks)
         {
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent { IsTapped: false } perm) perm.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle once after the search, even when zero

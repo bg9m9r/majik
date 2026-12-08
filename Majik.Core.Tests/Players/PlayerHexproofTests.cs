@@ -7,9 +7,10 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using TargetLegality = Majik.Core.Targeting.TargetLegality;
-using TargetSpec = Majik.Core.Targeting.TargetSpec;
+using TargetTypeFilter = Majik.Core.Targeting.TargetTypeFilter;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players;
 
@@ -37,14 +38,14 @@ namespace Majik.Core.Tests.Players;
 /// </summary>
 public class PlayerHexproofTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
 
     public PlayerHexproofTests()
     {
-        _zones = new ZoneService(_bus);
         PlayerStaticAbilities.Clear();
     }
 
@@ -231,7 +232,7 @@ public class PlayerHexproofTests : IDisposable
     {
         PlaceSanctity(_alice);
 
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
 
         TargetLegality.IsLegal(spec, _alice, _bob).Should().BeFalse();   // opponent → blocked
         TargetLegality.IsLegal(spec, _alice, _alice).Should().BeTrue();  // self → allowed
@@ -244,8 +245,7 @@ public class PlayerHexproofTests : IDisposable
     private Enchantment PlaceSanctity(Player controller)
     {
         var sanctity = LeylineOfSanctityFactory.Create(controller, _bus);
-        controller.Zones.Library.AddCard(sanctity);
-        sanctity.SetZone(ZoneType.Library);
+        _game.Place(controller, sanctity, ZoneType.Library);
         _zones.MoveCard(sanctity, ZoneType.Library, ZoneType.Battlefield);
         return sanctity;
     }

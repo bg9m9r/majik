@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -40,7 +41,7 @@ public class CombatPuzzleTests
     {
         var c = new Creature(name, manaCost: string.Empty, power: power, toughness: toughness);
         c.ChangeOwner(owner);
-        owner.Zones.Battlefield.AddCard(c);
+        owner.Game!.Place(owner, c, ZoneType.Battlefield);
         c.ClearSummoningSickness();
         return c;
     }
@@ -51,11 +52,11 @@ public class CombatPuzzleTests
         {
             var fa = new Land("Forest");
             fa.ChangeOwner(a);
-            a.Zones.GetZone(ZoneType.Library).AddCard(fa);
+            a.Game!.Place(a, fa, ZoneType.Library);
 
             var fb = new Land("Forest");
             fb.ChangeOwner(b);
-            b.Zones.GetZone(ZoneType.Library).AddCard(fb);
+            b.Game!.Place(b, fb, ZoneType.Library);
         }
     }
 
@@ -78,8 +79,9 @@ public class CombatPuzzleTests
     [Fact]
     public void P1_LethalSwing_AttacksWithAllCreatures()
     {
-        var bot = new Player("Bot", 20);
-        var opp = new Player("Opp", 3); // 3 life — two 2/2 attackers are lethal
+        var game = new TestGame(bob: new(Life: 3));
+        var bot = game.Alice;
+        var opp = game.Bob; // 3 life — two 2/2 attackers are lethal
 
         var bearA = AddReadyCreature(bot, "BearA", 2, 2);
         var bearB = AddReadyCreature(bot, "BearB", 2, 2);
@@ -127,8 +129,9 @@ public class CombatPuzzleTests
     [Fact]
     public void P2_DontAttackIntoBadTrade_HoldsBack()
     {
-        var bot = new Player("Bot", 20);
-        var opp = new Player("Opp", 20);
+        var game = new TestGame();
+        var bot = game.Alice;
+        var opp = game.Bob;
 
         var bot22 = AddReadyCreature(bot, "Bot22", 2, 2);
         // Opponent's 3/3 is untapped and will block and survive, killing the bot's 2/2.
@@ -169,8 +172,9 @@ public class CombatPuzzleTests
     [Fact]
     public void P3_ProfitableBlock_BlocksWithSurvivingCreature()
     {
-        var opp = new Player("Opp", 20); // attacker's turn
-        var bot = new Player("Bot", 20);
+        var game = new TestGame();
+        var opp = game.Alice; // attacker's turn
+        var bot = game.Bob;
 
         // Opponent attacks with a 2/2.
         var attacker22 = AddReadyCreature(opp, "Attacker22", 2, 2);
@@ -217,8 +221,9 @@ public class CombatPuzzleTests
     [Fact]
     public void P4_ChumpToSurviveLethal_BlocksToPreventDeath()
     {
-        var opp = new Player("Opp", 20);
-        var bot = new Player("Bot", 4); // 4 life — 5/5 attack is lethal
+        var game = new TestGame(bob: new(Life: 4));
+        var opp = game.Alice;
+        var bot = game.Bob; // 4 life — 5/5 attack is lethal
 
         var bigAtt = AddReadyCreature(opp, "HillGiant55", 5, 5);
         var chump11 = AddReadyCreature(bot, "Chump11", 1, 1);
@@ -263,8 +268,9 @@ public class CombatPuzzleTests
     [Fact]
     public void P5_DontChumpWhenSafe_PreservesCreature()
     {
-        var opp = new Player("Opp", 20);
-        var bot = new Player("Bot", 20); // safe at 20 life — 2 damage is irrelevant
+        var game = new TestGame();
+        var opp = game.Alice;
+        var bot = game.Bob; // safe at 20 life — 2 damage is irrelevant
 
         var attacker22 = AddReadyCreature(opp, "Bear22", 2, 2);
         // Board fidelity at the block prompt: a declared attacker is TAPPED

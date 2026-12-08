@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
@@ -141,8 +142,8 @@ public static class BastionOfRemembranceFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
-            return ReferenceEquals(e.Card.Controller, owner);
+            if (!e.LkiHasType(CardType.Creature)) return false;
+            return ReferenceEquals(e.DepartedCard.Controller, owner);
         });
 
         var drainEffect = new Effect(
@@ -157,9 +158,9 @@ public static class BastionOfRemembranceFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 

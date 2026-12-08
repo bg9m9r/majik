@@ -202,7 +202,7 @@ public static class EndbringerFactory
             {
                 if (ctx.ChosenTargets.Count == 0
                     || ctx.ChosenTargets[0].Count == 0
-                    || ctx.ChosenTargets[0][0] is not Creature target)
+                    || ctx.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                 {
                     return ValueTask.CompletedTask;
                 }

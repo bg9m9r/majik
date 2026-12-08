@@ -52,14 +52,12 @@ public class GameFacadeCastXPaymentTests
         for (var i = 0; i < 4; i++)
         {
             var m = (Permanent)NamedCardFactory.Create("Mountain", alice);
-            m.SetZone(ZoneType.Battlefield);
-            alice.Zones.Battlefield.AddCard(m);
+            facade.Place(alice, m, ZoneType.Battlefield);
             mountains.Add(m);
         }
 
         var ballista = new Creature("Ballista", "X{R}", 0, 0) { Owner = alice };
-        ballista.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(ballista);
+        facade.Place(alice, ballista, ZoneType.Hand);
 
         var inner = new ScriptedAgent();
         inner.QueueX(3);

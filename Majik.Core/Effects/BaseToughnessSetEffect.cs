@@ -66,9 +66,13 @@ public sealed class BaseToughnessSetEffect : StaticAbilityEffect
     public override bool IsActive() =>
         _source.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         if (!_opponentsOnly) return true;
 
         // CR 109.5 — "creatures your opponents control" excludes everything the

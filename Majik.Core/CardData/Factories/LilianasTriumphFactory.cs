@@ -128,7 +128,7 @@ public static class LilianasTriumphFactory
             {
                 new Effect(
                     $"{CardName}: each opponent sacrifices a creature; if you control a Liliana planeswalker, each also discards a card",
-                    () =>
+                    async _ =>
                     {
                         // Prefer the resolution-time player list when the runtime
                         // supplies it; otherwise use the cast-time list.
@@ -142,7 +142,7 @@ public static class LilianasTriumphFactory
                         foreach (var pl in opponents)
                         {
                             // CR 701.21a — every creature they control, whoever owns it.
-                            var creatures = SacrificeChoice.Eligible(pl, c => c is Creature)
+                            var creatures = SacrificeChoice.Eligible(pl, SacrificeChoice.IsCreature)
                                 .Cast<ICard>()
                                 .ToList();
 
@@ -151,15 +151,15 @@ public static class LilianasTriumphFactory
                             ICard pick;
                             if (agent != null)
                             {
-                                var chosen = agent
+                                var chosen = await agent
                                     .ChooseFromBattlefieldAsync(pl, creatures, BotIntent.Sacrifice)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
 
                                 // Validate the agent pick — still on this player's
                                 // battlefield, still a creature, still theirs.
                                 pick = (chosen != null
                                         && chosen.Zone == ZoneType.Battlefield
-                                        && chosen.HasType(CardType.Creature)
+                                        && CurrentTypes.IsCreature(chosen)
                                         && ReferenceEquals(chosen.Controller, pl))
                                     ? chosen
                                     : creatures[0];
@@ -193,9 +193,9 @@ public static class LilianasTriumphFactory
                             ICard discardPick;
                             if (agent != null)
                             {
-                                var chosen = agent
+                                var chosen = await agent
                                     .ChooseFromHandAsync(pl, hand, BotIntent.Discard)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 discardPick = (chosen != null
                                                && chosen.Zone == ZoneType.Hand
                                                && ReferenceEquals(chosen.Owner, pl))

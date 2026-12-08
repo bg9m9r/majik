@@ -3,6 +3,7 @@ using FluentAssertions;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -24,7 +25,7 @@ public sealed class LifePaymentGateGuardTests
     [InlineData(-3, 0, true)]
     public void CanPay_IsLifeAtLeastTheAmount(int life, int amount, bool canPay)
     {
-        var p = new Player("P", startingLife: life);
+        var p = new TestGame(alice: new(Life: life)).Alice;
         LifePayment.CanPay(p, amount).Should().Be(canPay);
     }
 
@@ -34,7 +35,7 @@ public sealed class LifePaymentGateGuardTests
     [InlineData(1, 0, false)]
     public void IsLethal_WhenThePaymentLeavesZeroOrLess(int life, int amount, bool lethal)
     {
-        var p = new Player("P", startingLife: life);
+        var p = new TestGame(alice: new(Life: life)).Alice;
         LifePayment.IsLethal(p, amount).Should().Be(lethal);
     }
 
@@ -44,7 +45,7 @@ public sealed class LifePaymentGateGuardTests
     private static readonly HashSet<string> NotAPayment = new(StringComparer.Ordinal)
     {
         "CardData/Factories/BezaTheBoundingSpringFactory.cs",      // an opponent has more life
-        "CardData/Factories/DeathsShadowFactory.cs",               // P/T from life
+        "CardData/Factories/BloodghastFactory.cs",                 // an opponent has 10 or less life
         "CardData/Factories/GatherTheTownsfolkFactory.cs",         // fateful hour (5 or less)
         "CardData/Factories/PeculiarLighthouseFactory.cs",         // life threshold
         "CardData/Factories/PreacherOfTheSchismFactory.cs",        // most life
@@ -58,7 +59,6 @@ public sealed class LifePaymentGateGuardTests
         "Players/Player.cs",                                       // life bookkeeping
         "Rules/LifePayment.cs",                                    // the rule itself
         "Rules/Sba/Checks/PlayerLifeCheck.cs",                     // CR 704.5a
-        "Services/PlayerService.cs",                               // CR 704.5a
         "ValueObjects/LifeTotal.cs",                               // the value type
     };
 

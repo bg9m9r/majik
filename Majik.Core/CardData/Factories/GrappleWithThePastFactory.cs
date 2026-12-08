@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
+using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
@@ -131,53 +132,8 @@ public static class GrappleWithThePastFactory
         Func<IReadOnlyList<ICard>, ICard?>? returnSelector,
         ResolutionContext ctx)
     {
-        ArgumentNullException.ThrowIfNull(controller);
-
-        // CR 701.13 — mill three (put the top three of your library into your
-        // graveyard). Fewer than three → mill whatever is there; no loss is
-        // triggered directly (the empty-library loss is the CR 704.5b
-        // draw-step SBA, not a mill).
-        Majik.Core.Keywords.MillAction.Apply(controller, MillCount);
-
-        // CR 110.1 — "a creature or land card": only the Creature and Land card
-        // types are eligible from the whole graveyard (a creature land
-        // qualifies via either type). The just-milled cards are now in the
-        // graveyard and are themselves eligible.
-        var candidates = controller.Zones.Graveyard.GetCards()
-            .Where(IsEligibleReturn)
-            .ToList();
-        if (candidates.Count == 0) return;
-
-        // "you may" (CR 117.x) — selector override (tests) or the registered
-        // agent. The upside Reanimate intent makes the default agent accept
-        // and pick the first candidate; an agentless path mirrors that.
-        ICard? pick;
-        if (returnSelector != null)
-        {
-            pick = returnSelector(candidates);
-        }
-        else
-        {
-            var agent = ctx.AgentFor(controller);
-            pick = agent != null
-                ? await agent.ChooseFromPileAsync(
-                    chooser: controller,
-                    candidates: candidates,
-                    pileLabel: "a creature or land card in your graveyard",
-                    intent: BotIntent.Reanimate)
-                    .ConfigureAwait(false)
-                : candidates[0];
-        }
-
-        // Decline (null) or an out-of-set pick → no-op (CR 117.x).
-        if (pick == null) return;
-        if (!candidates.Contains(pick)) return;
-
-        // Graveyard → hand. Direct-zone mutation mirrors the Overlord of the
-        // Balemurk graveyard→hand return idiom at this resolution path.
-        controller.Zones.Graveyard.RemoveCard(pick);
-        controller.Zones.Hand.AddCard(pick);
-        pick.SetZone(ZoneType.Hand);
+        await GrappleWithThePastPatternTemplate.MillThenMayReturnAsync(controller, MillCount, returnSelector, ctx)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -186,6 +142,5 @@ public static class GrappleWithThePastFactory
     /// sorcery, non-land artifact, enchantment, planeswalker) is ineligible.
     /// </summary>
     public static bool IsEligibleReturn(ICard card) =>
-        card != null &&
-        (card.HasType(CardType.Creature) || card.HasType(CardType.Land));
+        GrappleWithThePastPatternTemplate.IsEligibleReturn(card);
 }

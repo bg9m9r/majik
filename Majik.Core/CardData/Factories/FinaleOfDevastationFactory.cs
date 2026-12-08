@@ -256,7 +256,7 @@ public static class FinaleOfDevastationFactory
         // Snapshot to a list so any same-step side effects don't disturb the
         // enumeration (mirrors CraterhoofBehemothFactory.ApplyTrampleAndPump).
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)

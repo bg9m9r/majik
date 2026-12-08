@@ -8,6 +8,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -133,7 +134,7 @@ public static class PugnaciousHammerskullFactory
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.Stun, StunCounterAmount);
+                CountersService.Add(card, CounterType.Stun, StunCounterAmount);
             });
 
         var attackTrigger = new TriggeredAbility(

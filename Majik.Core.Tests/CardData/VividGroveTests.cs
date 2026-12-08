@@ -9,6 +9,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -102,26 +103,18 @@ public class VividGroveTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void VividGrove_HasExactlyOneEtbTrigger()
+    public void VividGrove_HasNoEtbTrigger_TheCountersAreAReplacement()
     {
         var land = VividGroveFactory.Create(_alice);
 
-        land.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "the ETB \"enters with two charge counters\" trigger");
+        land.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
     }
 
     [Fact]
     public void VividGrove_Etb_PlacesTwoChargeCounters()
     {
-        var land = VividGroveFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-
-        land.Counters.Count(CounterType.Charge).Should().Be(0,
-            "no charge counters before the ETB resolves");
-
-        var etb = land.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
+        var land = EntersWithCountersHarness.Enter(VividGroveFactory.Create(_alice));
 
         land.Counters.Count(CounterType.Charge).Should().Be(2,
             "enters with two charge counters on it (CR 122 / CR 614.1d)");

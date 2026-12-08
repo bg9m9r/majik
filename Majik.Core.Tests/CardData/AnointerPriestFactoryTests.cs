@@ -13,6 +13,7 @@ using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AnointerPriestFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -42,7 +44,7 @@ public class AnointerPriestFactoryTests
     [Fact]
     public void AnointerPriest_Identity_HumanCleric13At1W()
     {
-        var p = AnointerPriestFactory.Create(_alice);
+        var p = (Creature)_game.Game.CreateCard(_alice, "Anointer Priest");
 
         p.Name.Should().Be("Anointer Priest");
         p.ManaCost.Should().Be("{1}{W}");
@@ -71,7 +73,7 @@ public class AnointerPriestFactoryTests
     [Fact]
     public void AnointerPriest_HasEmbalmKeywordMarker()
     {
-        var p = AnointerPriestFactory.Create(_alice);
+        var p = (Creature)_game.Game.CreateCard(_alice, "Anointer Priest");
 
         p.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Embalm");
@@ -86,9 +88,8 @@ public class AnointerPriestFactoryTests
     {
         var (zones, stack, triggers) = BuildEngine();
 
-        var priest = AnointerPriestFactory.Create(_alice, triggers);
-        priest.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(priest);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Anointer Priest");
+        _game.Place(_alice, priest);
 
         var startingLife = _alice.LifeTotal;
 
@@ -115,9 +116,8 @@ public class AnointerPriestFactoryTests
     {
         var (zones, stack, triggers) = BuildEngine();
 
-        var priest = AnointerPriestFactory.Create(_alice, triggers);
-        priest.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(priest);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Anointer Priest");
+        _game.Place(_alice, priest);
 
         var startingLife = _alice.LifeTotal;
 
@@ -143,18 +143,15 @@ public class AnointerPriestFactoryTests
     {
         var (zones, _, triggers) = BuildEngine();
 
-        var priest = AnointerPriestFactory.Create(_alice, triggers);
-        priest.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(priest);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Anointer Priest");
+        _game.Place(_alice, priest);
 
         var startingLife = _alice.LifeTotal;
 
         // A non-token creature ETB under Alice's control — should NOT
         // trigger (oracle: "a creature TOKEN you control").
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bear.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bear, ZoneType.Hand);
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: _alice);
 
         triggers.PendingCount.Should().Be(0,
@@ -167,9 +164,8 @@ public class AnointerPriestFactoryTests
     {
         var (zones, _, triggers) = BuildEngine();
 
-        var priest = AnointerPriestFactory.Create(_alice, triggers);
-        priest.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(priest);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Anointer Priest");
+        _game.Place(_alice, priest);
 
         var startingLife = _alice.LifeTotal;
 
@@ -187,9 +183,8 @@ public class AnointerPriestFactoryTests
     {
         var (zones, _, triggers) = BuildEngine();
 
-        var priest = AnointerPriestFactory.Create(_alice, triggers);
-        priest.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(priest);
+        var priest = (Creature)_game.Game.CreateCard(_alice, "Anointer Priest");
+        _game.Place(_alice, priest);
 
         var startingLife = _alice.LifeTotal;
 
@@ -211,13 +206,11 @@ public class AnointerPriestFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
+    private (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers);
     }
 }

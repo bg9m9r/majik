@@ -122,12 +122,12 @@ public class HangarbackWalkerFactoryTests
 
         h.SetOwner(_alice);
         h.SetController(_alice);
-        _alice.Zones.Library.AddCard(h);
-        h.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(h);
+        h.SetZone(ZoneType.Stack);
         h.SetPendingCastX(3);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(h, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(h, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         h.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Hangarback enters WITH X (=3) +1/+1 counters per CR 614.1d → 3/3");
@@ -145,12 +145,12 @@ public class HangarbackWalkerFactoryTests
 
         h.SetOwner(_alice);
         h.SetController(_alice);
-        _alice.Zones.Library.AddCard(h);
-        h.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(h);
+        h.SetZone(ZoneType.Stack);
         // No SetPendingCastX → X defaults to 0.
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(h, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(h, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         h.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "X = 0 → zero counters placed → 0/0 SBA-fodder (CR 704.5f)");

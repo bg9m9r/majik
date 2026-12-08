@@ -58,11 +58,11 @@ public class OracleSpellBinderControlGlobalPumpTests
         def.Should().NotBeNull();
         def!.TargetRequests.Should().HaveCount(1, "target creature");
 
-        // The cast flow supplies AllPlayers with the caster first (CR 601.2) —
-        // the declarative gain_control verb reads its new controller from there.
+        // The cast flow names the caster (CR 601.2, #4286) — the declarative
+        // gain_control verb gives control to it.
         var chosen = new ChosenSpellParams(null, null,
             new[] { new object[] { bear } }, ManaPayment.Empty,
-            AllPlayers: new[] { _alice, _bob });
+            AllPlayers: new[] { _alice, _bob }, Caster: _alice);
         foreach (var e in def.EffectFactory(chosen))
         {
             await e.ExecuteAsync(Majik.Core.Abilities.ResolutionContext.Legacy);

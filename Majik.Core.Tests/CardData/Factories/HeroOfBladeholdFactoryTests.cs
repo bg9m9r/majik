@@ -13,6 +13,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -82,23 +83,16 @@ public class HeroOfBladeholdFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var hero = HeroOfBladeholdFactory.Create(
             alice,
             triggers: triggers,
-            combat: combat,
-            attackingCreaturesSource: () => combat.CurrentCombat?.Attackers
-                .Select(a => a.Creature).OfType<Creature>().ToList() ?? new System.Collections.Generic.List<Creature>());
+            attackingCreaturesSource: null);
         alice.Zones.Battlefield.AddCard(hero);
         hero.SetZone(ZoneType.Battlefield);
         hero.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(hero, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, hero);
         eventBus.Publish(new CreatureAttacksEvent(hero, bob));
 
         ResolveTriggers(triggers, stack, alice);
@@ -117,18 +111,10 @@ public class HeroOfBladeholdFactoryTests
             s.IsTapped.Should().BeTrue("tokens enter tapped");
         });
 
-        var attackingCreatures = combat.CurrentCombat!.Attackers
-            .Select(a => a.Creature)
-            .ToList();
-        foreach (var s in soldiers)
+        foreach (var token in soldiers)
         {
-            attackingCreatures.Should().Contain(s, "tokens enter attacking");
+            LiveAttack.DefenderOf(token).Should().BeSameAs(bob, "the token enters attacking");
         }
-        combat.CurrentCombat.Attackers
-            .Where(a => soldiers.Contains(a.Creature))
-            .Should().AllSatisfy(a =>
-                a.TargetPlayer.Should().BeSameAs(bob,
-                    "tokens attack the same defender as Hero of Bladehold"));
     }
 
     // -----------------------------------------------------------------------
@@ -144,15 +130,12 @@ public class HeroOfBladeholdFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
         var effects = new ContinuousEffectsService();
 
         var hero = HeroOfBladeholdFactory.Create(
             alice,
             triggers: triggers,
-            combat: combat,
-            attackingCreaturesSource: () => combat.CurrentCombat?.Attackers
-                .Select(a => a.Creature).OfType<Creature>().ToList() ?? new System.Collections.Generic.List<Creature>());
+            attackingCreaturesSource: null);
         hero.ActiveEffects = effects;
         alice.Zones.Battlefield.AddCard(hero);
         hero.SetZone(ZoneType.Battlefield);
@@ -167,12 +150,7 @@ public class HeroOfBladeholdFactoryTests
         ally.SetZone(ZoneType.Battlefield);
         ally.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(hero, targetPlayer: bob),
-            new AttackerDeclaration(ally, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, hero, ally);
         eventBus.Publish(new CreatureAttacksEvent(hero, bob));
 
         ResolveTriggers(triggers, stack, alice);

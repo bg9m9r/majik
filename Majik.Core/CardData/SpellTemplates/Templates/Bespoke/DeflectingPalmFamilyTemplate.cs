@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -115,7 +116,7 @@ public sealed class DeflectingPalmFamilyTemplate : ISpellTemplate
             EffectFactory: _ => new IEffect[] { new Effect("deflecting-palm-family", () =>
             {
                 var onPrevent = BuildRider(riderKind, caster, (object?)ctx.Card ?? caster);
-                bus.Register(new PreventNextDamageFromChosenSourceShield(caster, onPrevent));
+                bus.Register(new PreventNextDamageFromChosenSourceShield(caster, onPrevent, ctx.Card));
             }) });
     }
 
@@ -134,7 +135,7 @@ public sealed class DeflectingPalmFamilyTemplate : ISpellTemplate
             RiderRedBounce => null, // lossy — needs source-color introspection
             RiderGainLife => (amount, _) =>
             {
-                if (amount > 0) caster.GainLife(amount);
+                if (amount > 0) Fx.GainLife(caster, amount);
             },
             _ => null,
         };

@@ -123,17 +123,17 @@ public static class RaffineSchemingSeerFactory
 
         var conniveEffect = new Effect(
             $"{CardName}: target attacking creature connives X (X = number of attacking creatures)",
-            rc =>
+            async rc =>
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
 
                 var controller = card.Controller ?? owner;
                 var target = ResolveConniveTarget(trigger, combat, controller);
-                if (target == null) return ValueTask.CompletedTask;
+                if (target == null) return;
 
                 // CR 608.2b — resolution-time legality re-check.
-                if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (target.Zone != ZoneType.Battlefield) return;
 
                 // X = number of attacking creatures in the CURRENT combat (CR
                 // 508.1), read LIVE off the resolution context's TurnState's
@@ -142,8 +142,7 @@ public static class RaffineSchemingSeerFactory
                 // Assault etc.) doesn't over-count X, and never a captured
                 // build-time count. 0 ⇒ Fx.Connive no-ops.
                 var x = rc.Game?.TurnState?.AttackersDeclaredThisCombat ?? 0;
-                Fx.Connive(target, x);
-                return ValueTask.CompletedTask;
+                await Fx.ConniveAsync(target, x).ConfigureAwait(false);
             });
 
         trigger = new TriggeredAbility(

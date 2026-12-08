@@ -40,12 +40,10 @@ public class CastAutoTapSourcesTests
 
         var forest1 = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
         var forest2 = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest1);
-        facade.Alice.Zones.Battlefield.AddCard(forest2);
+        facade.Place(facade.Alice, forest1, ZoneType.Battlefield);
+        facade.Place(facade.Alice, forest2, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(bear);
-        facade.Alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, bear, ZoneType.Hand);
 
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
@@ -81,11 +79,9 @@ public class CastAutoTapSourcesTests
             new ICard[] { bear }, Array.Empty<ICard>());
 
         var forest = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest);
+        facade.Place(facade.Alice, forest, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(bear);
-        facade.Alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, bear, ZoneType.Hand);
         facade.Alice.AddManaToPool(ManaCost.Parse("G"));
 
         await facade.StartAsync();
@@ -120,12 +116,10 @@ public class CastAutoTapSourcesTests
 
         var forest = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
         var mountain = BuildBasicLand("Mountain", CardSubtype.Mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, forest, ZoneType.Battlefield);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(goblin);
-        facade.Alice.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, goblin, ZoneType.Hand);
 
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
@@ -158,11 +152,9 @@ public class CastAutoTapSourcesTests
             new ICard[] { hydra }, Array.Empty<ICard>());
 
         var forest = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest);
+        facade.Place(facade.Alice, forest, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(hydra);
-        facade.Alice.Zones.Hand.AddCard(hydra);
-        hydra.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, hydra, ZoneType.Hand);
 
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
@@ -194,7 +186,6 @@ public class CastAutoTapSourcesTests
             subtypes: new[] { subtype });
         land.SetOwner(controller);
         land.ChangeController(controller);
-        land.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(land, controller);
         return land;
     }

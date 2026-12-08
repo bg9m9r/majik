@@ -1,35 +1,32 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 public class PriorityLoopCastDispatchTests
 {
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
 
     [Fact]
     public async Task CastSpellAction_RoutedToDispatcher()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var resolver = new StackResolver(_bus, zones);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var priority = new PriorityManager(new List<Player> { alice, bob }, stack, _bus, triggers);
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
+        var resolver = _game.Services.Resolver;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var priority = _game.Services.Priority;
 
-        var bolt = new Instant("Bolt", "R") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(alice, new Instant("Bolt", "R"), ZoneType.Hand);
 
         var dispatcherCalled = false;
-        var castFlow = new SpellCastFlow(stack, zones, _bus);
+        var castFlow = new SpellCastFlow(stack, zones, _game.Services.EventBus);
         Func<Player, PriorityAction.CastSpell, GameContext, Task<bool>> dispatcher = async (player, cast, ctx) =>
         {
             dispatcherCalled = true;
@@ -52,7 +49,7 @@ public class PriorityLoopCastDispatchTests
             new Dictionary<Player, IPlayerAgent>
             { [alice] = aliceAgent, [bob] = bobAgent },
             () => 1, () => StepStateType.PreCombatMain,
-            new LandDropTracker(),
+            _game.Services.LandDrops,
             castDispatcher: dispatcher);
 
         await loop.RunUntilRoundEndsAsync(alice);
@@ -64,13 +61,12 @@ public class PriorityLoopCastDispatchTests
     [Fact]
     public async Task CastSpellAction_NoDispatcher_Throws()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var resolver = new StackResolver(_bus, zones);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var priority = new PriorityManager(new List<Player> { alice, bob }, stack, _bus, triggers);
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
+        var resolver = _game.Services.Resolver;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var priority = _game.Services.Priority;
 
         var bolt = new Instant("Bolt", "R") { Owner = alice };
         var aliceAgent = new ScriptedAgent();
@@ -81,7 +77,7 @@ public class PriorityLoopCastDispatchTests
             new Dictionary<Player, IPlayerAgent>
             { [alice] = aliceAgent, [bob] = new ScriptedAgent() },
             () => 1, () => StepStateType.PreCombatMain,
-            new LandDropTracker());
+            _game.Services.LandDrops);
 
         var act = async () => await loop.RunUntilRoundEndsAsync(alice);
 

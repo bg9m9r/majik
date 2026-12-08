@@ -40,8 +40,7 @@ public partial class FactorySpellsInAGameTests
         await Play(t, alice, bob, 1, 0, new Step(true, "Plague Engineer", () => true));
 
         offered.Should().Contain(["Elf", "Human", "Bear"], "every creature type is offered (CR 205.3m)");
-        offered.Should().Contain(CreatureTypes.All.Where(n => CreatureTypes.ToSubtype(n) is null).Take(3).Select(n => n + CreatureTypeOption.NoCardMarker),
-            "a type with no enum value yet (#4128) is offered too, marked as carried by no card yet");
+        offered.Should().Contain("Mole", "a type printed only on Badgermole Cub (#4128) is offered and carried by a card");
         var engineer = t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield)!;
         engineer.Should().NotBeNull();
         t.Facade.GetStateFor(t.Bob.Id)!.Players.SelectMany(p => p.Battlefield.Cards)
@@ -81,6 +80,29 @@ public partial class FactorySpellsInAGameTests
         t.Find(t.Bob, "Elvish Mystic", ZoneType.Battlefield).Should().NotBeNull();
     }
 
+    // #4128 — Badgermole Cub is a Badger Mole: naming Mole shrinks it.
+    [Fact]
+    [Validates("Plague Engineer", 2)]
+    [Validates("Plague Engineer", 3)]
+    public async Task PlagueEngineer_AliceChoosesMole_BadgermoleCubShrinks()
+    {
+        var alice = new Seat { Hand = ["Plague Engineer"], Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp], Picks = ["Mole"] };
+        var bob = new Seat { Battlefield = ["Badgermole Cub"] };
+        var t = Build(alice, bob);
+        var cub = (Creature)t.Find(t.Bob, "Badgermole Cub", ZoneType.Battlefield)!;
+        (int, int)? whileOn = null;
+        t.Observe = p =>
+        {
+            if (whileOn is null && t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield) is not null)
+                whileOn = (cub.GetPower(), cub.GetToughness());
+        };
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Plague Engineer", () => true));
+
+        cub.Subtypes.Should().BeEquivalentTo(new[] { CardSubtype.Badger, CardSubtype.Mole });
+        whileOn.Should().Be((1, 1), "Mole was chosen and Badgermole Cub is a Mole");
+    }
+
     // While it is on the battlefield only: when it leaves, the -1/-1 ends.
     [Fact]
     [Validates("Plague Engineer", 3)]
@@ -106,11 +128,11 @@ public partial class FactorySpellsInAGameTests
 
 public partial class FactorySpellsInAGameTests
 {
-    // Unearth's return cannot ask the controller. A person's choice is never
-    // made for them: Plague Engineer has no type, nothing shrinks, and the
-    // skipped choice is reported (#3929 diagnostic).
+    // CR 614.12, 614.1c: Unearth's return now asks the controller as Plague
+    // Engineer enters (#4710, step 8.5b). Alice names Elf, so Bob's 1/1 Elf
+    // dies, the Bears is untouched, and no skipped choice is reported.
     [Fact]
-    public async Task PlagueEngineer_ReturnedByUnearth_IsNotChosenForTheController_AndTheSkipIsReported()
+    public async Task PlagueEngineer_ReturnedByUnearth_AsksTheController_AndTheChosenTypeShrinks()
     {
         var alice = new Seat { Hand = ["Unearth"], Graveyard = ["Plague Engineer"], Lands = [CardSubtype.Swamp], Picks = ["Elf"] };
         var bob = new Seat { Battlefield = ["Llanowar Elves", "Grizzly Bears"] };
@@ -122,11 +144,11 @@ public partial class FactorySpellsInAGameTests
 
         var engineer = t.Find(t.Alice, "Plague Engineer", ZoneType.Battlefield)!;
         engineer.Should().NotBeNull("Unearth returned it");
-        CreatureTypes.ChosenFor(engineer).Should().BeNull("no type is chosen for Alice without asking her");
-        t.Find(t.Bob, "Llanowar Elves", ZoneType.Battlefield).Should().NotBeNull();
+        CreatureTypes.ChosenFor(engineer).Should().Be("Elf", "Alice was asked as it entered and named Elf");
+        t.Find(t.Bob, "Llanowar Elves", ZoneType.Graveyard).Should().NotBeNull("Bob's 1/1 Elf got -1/-1");
         var bears = (Creature)t.Find(t.Bob, "Grizzly Bears", ZoneType.Battlefield)!;
         (bears.GetPower(), bears.GetToughness()).Should().Be((2, 2));
-        skipped.Should().Contain("Plague Engineer: ChooseCreatureTypeReplacement");
+        skipped.Should().NotContain("Plague Engineer: ChooseCreatureTypeReplacement");
     }
 }
 

@@ -119,7 +119,7 @@ public static class ShineshadowSnarlFactory
         {
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, _) => TryRevealPlainsOrSwamp(controller)));
+                entersUntappedIfAsync: (controller, _, ctx) => TryRevealPlainsOrSwamp(controller, ctx)));
         }
 
         return land;
@@ -135,7 +135,7 @@ public static class ShineshadowSnarlFactory
     /// <returns><c>true</c> ⇒ land enters untapped (a Plains/Swamp was
     /// revealed). <c>false</c> ⇒ enters tapped (no matching card in hand,
     /// declined, or no agent registered).</returns>
-    private static bool TryRevealPlainsOrSwamp(Player controller)
+    private static async ValueTask<bool> TryRevealPlainsOrSwamp(Player controller, ResolutionContext ctx)
     {
         // CR 701.16 — nothing to reveal ⇒ the optional can't be taken.
         // Enter tapped without prompting the agent.
@@ -143,7 +143,7 @@ public static class ShineshadowSnarlFactory
             .Any(c => c.HasSubtype(CardSubtype.Plains) || c.HasSubtype(CardSubtype.Swamp));
         if (!hasMatch) return false;
 
-        var agent = AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null)
         {
             // No agent — default to declining (enter tapped), matching the
@@ -155,11 +155,11 @@ public static class ShineshadowSnarlFactory
         {
             // Revealing a card you already hold is pure upside — classify
             // as CardAdvantage so heuristic bots reveal by default.
-            return agent.ChooseOptionalAsync(
+            return await agent.ChooseOptionalAsync(
                 question: "Reveal a Plains or Swamp card so this land enters untapped?",
                 intent: BotIntent.CardAdvantage, CardName,
-                ct: default)
-                .GetAwaiter().GetResult();
+                ct: ctx.Ct)
+                .ConfigureAwait(false);
         }
         catch
         {

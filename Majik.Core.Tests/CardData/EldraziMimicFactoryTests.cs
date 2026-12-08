@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,13 +27,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EldraziMimicFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void EldraziMimic_Identity()
     {
-        var mimic = EldraziMimicFactory.Create(_alice);
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
 
         mimic.Name.Should().Be("Eldrazi Mimic");
         mimic.ManaCost.Should().Be("{2}");
@@ -64,7 +66,7 @@ public class EldraziMimicFactoryTests
     [Fact]
     public void EldraziMimic_AttachesEtbOtherTrigger()
     {
-        var mimic = EldraziMimicFactory.Create(_alice);
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
 
         mimic.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "Eldrazi Mimic has exactly one printed triggered ability");
@@ -73,9 +75,8 @@ public class EldraziMimicFactoryTests
     [Fact]
     public void EldraziMimic_Trigger_FiresForColorlessMv4CreatureUnderControl()
     {
-        var mimic = EldraziMimicFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mimic);
-        mimic.SetZone(ZoneType.Battlefield);
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
+        _game.Place(_alice, mimic);
 
         // A 5/5 colourless mv-4 Eldrazi (Reality Smasher-shaped, but cost
         // here is the simplest colourless mv-4 — {4}).
@@ -83,7 +84,7 @@ public class EldraziMimicFactoryTests
             subtypes: new[] { CardSubtype.Eldrazi });
         other.SetOwner(_alice);
         other.SetController(_alice);
-        other.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, other);
 
         var trigger = mimic.Abilities.OfType<TriggeredAbility>().Single();
         var ev = new CardMovedEvent(other, ZoneType.Stack, ZoneType.Battlefield);
@@ -94,15 +95,14 @@ public class EldraziMimicFactoryTests
     [Fact]
     public void EldraziMimic_Trigger_RejectsColoredCreature()
     {
-        var mimic = EldraziMimicFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mimic);
-        mimic.SetZone(ZoneType.Battlefield);
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
+        _game.Place(_alice, mimic);
 
         // A coloured 5/5 mv-4 creature (Tarmogoyf-shaped at {1}{G}).
         var coloured = new Creature("Coloured Beast", "{2}{G}{G}", 5, 5);
         coloured.SetOwner(_alice);
         coloured.SetController(_alice);
-        coloured.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, coloured);
 
         var trigger = mimic.Abilities.OfType<TriggeredAbility>().Single();
         var ev = new CardMovedEvent(coloured, ZoneType.Stack, ZoneType.Battlefield);
@@ -113,15 +113,14 @@ public class EldraziMimicFactoryTests
     [Fact]
     public void EldraziMimic_Trigger_RejectsManaValue3Creature()
     {
-        var mimic = EldraziMimicFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mimic);
-        mimic.SetZone(ZoneType.Battlefield);
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
+        _game.Place(_alice, mimic);
 
         var mv3 = new Creature("Small Eldrazi", "{3}", 3, 3,
             subtypes: new[] { CardSubtype.Eldrazi });
         mv3.SetOwner(_alice);
         mv3.SetController(_alice);
-        mv3.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mv3);
 
         var trigger = mimic.Abilities.OfType<TriggeredAbility>().Single();
         var ev = new CardMovedEvent(mv3, ZoneType.Stack, ZoneType.Battlefield);
@@ -132,15 +131,14 @@ public class EldraziMimicFactoryTests
     [Fact]
     public void EldraziMimic_Trigger_RejectsOpponentControlledCreature()
     {
-        var mimic = EldraziMimicFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mimic);
-        mimic.SetZone(ZoneType.Battlefield);
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
+        _game.Place(_alice, mimic);
 
         var opp = new Creature("Opponent's Eldrazi", "{4}", 5, 5,
             subtypes: new[] { CardSubtype.Eldrazi });
         opp.SetOwner(_bob);
         opp.SetController(_bob);
-        opp.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, opp);
 
         var trigger = mimic.Abilities.OfType<TriggeredAbility>().Single();
         var ev = new CardMovedEvent(opp, ZoneType.Stack, ZoneType.Battlefield);
@@ -151,8 +149,10 @@ public class EldraziMimicFactoryTests
     [Fact]
     public void EldraziMimic_Trigger_RejectsSelfEntering()
     {
-        var mimic = EldraziMimicFactory.Create(_alice);
-        // The 'another' clause: Mimic's own ETB never triggers itself.
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
+        // The 'another' clause: Mimic's own ETB never triggers itself. It is on
+        // the battlefield, so the zone gate cannot answer for the clause.
+        _game.Place(_alice, mimic);
         var trigger = mimic.Abilities.OfType<TriggeredAbility>().Single();
 
         var ev = new CardMovedEvent(mimic, ZoneType.Stack, ZoneType.Battlefield);
@@ -161,13 +161,12 @@ public class EldraziMimicFactoryTests
     }
 
     [Fact]
-    public void EldraziMimic_Resolve_CopiesSourcePT_UntilEndOfTurn()
+    public async Task EldraziMimic_Resolve_CopiesSourcePT_UntilEndOfTurn()
     {
-        var effects = new ContinuousEffectsService();
-        var mimic = EldraziMimicFactory.Create(_alice, effects, triggers: null);
+        var effects = _game.Services.Effects;
+        var mimic = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Mimic");
         mimic.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(mimic);
-        mimic.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mimic);
 
         // A 5/5 colourless mv-4 source. Mimic should become 5/5 after the
         // trigger resolves.
@@ -175,7 +174,7 @@ public class EldraziMimicFactoryTests
             subtypes: new[] { CardSubtype.Eldrazi });
         src.SetOwner(_alice);
         src.SetController(_alice);
-        src.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, src);
 
         var trigger = mimic.Abilities.OfType<TriggeredAbility>().Single();
         var ev = new CardMovedEvent(src, ZoneType.Stack, ZoneType.Battlefield);
@@ -183,7 +182,8 @@ public class EldraziMimicFactoryTests
 
         // Resolve the effect — the predicate's closure captured 'src';
         // executing the effect should register a Layer 7b set-base P/T.
-        foreach (var e in trigger.Effects) e.Execute();
+        _game.Script(_alice).QueueYesNo(true); // "you may"
+        await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         mimic.Power.Should().Be(5,
             "Layer 7b set-base P/T copies the source's power (CR 613.7b)");
@@ -201,15 +201,16 @@ public class EldraziMimicFactoryTests
     {
         // Shape-only Create — effects null, so the resolve closure should
         // no-op cleanly rather than throw.
+        // The premise is the shape-only factory path.
         var mimic = EldraziMimicFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mimic);
-        mimic.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mimic);
+        mimic.ActiveEffects = null;
 
         var src = new Creature("Eldrazi mv-4", "{4}", 5, 5,
             subtypes: new[] { CardSubtype.Eldrazi });
         src.SetOwner(_alice);
         src.SetController(_alice);
-        src.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, src);
 
         var trigger = mimic.Abilities.OfType<TriggeredAbility>().Single();
         var ev = new CardMovedEvent(src, ZoneType.Stack, ZoneType.Battlefield);

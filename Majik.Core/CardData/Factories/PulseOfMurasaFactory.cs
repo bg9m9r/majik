@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -231,6 +232,6 @@ public static class PulseOfMurasaFactory
 
         // CR 119.3 — "You gain 6 life." Unconditional; runs whether or not the
         // return resolved (the lifegain is not gated on a legal target).
-        caster.GainLife(LifeGain);
+        Fx.GainLife(caster, LifeGain);
     }
 }

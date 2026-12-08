@@ -100,7 +100,7 @@ public static class PongifyFactory
                         $"{CardName}: destroy target creature + create 3/3 Ape token",
                         () =>
                         {
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                             // CR 608.2b — resolution-time legality check.
                             if (target.Zone != ZoneType.Battlefield) return;

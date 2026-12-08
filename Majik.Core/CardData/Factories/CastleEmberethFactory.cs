@@ -146,7 +146,7 @@ public static class CastleEmberethFactory
                 // side effects don't disturb the enumeration (same posture
                 // as ViolentOutburstFactory.ApplyPumpAndHaste / Pyroclasm).
                 var creatures = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
 
                 foreach (var creature in creatures)

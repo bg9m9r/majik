@@ -10,13 +10,16 @@ namespace Majik.Core.Rules;
 /// </summary>
 public static class SpellManaValue
 {
-    public static int Of(ICard card)
+    public static int Of(ICard card) => With(card, (card as Card)?.PendingCastX ?? 0);
+
+    /// <summary>The mana value with X taken as <paramref name="x"/>, whatever
+    /// the card still carries from an earlier cast.</summary>
+    internal static int With(ICard card, int x)
     {
         ArgumentNullException.ThrowIfNull(card);
         var cost = card is Card concrete
             ? concrete.ManaCostValue
             : Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost);
-        var x = (card as Card)?.PendingCastX ?? 0;
         return cost.TotalValue + x * cost.XSymbols;
     }
 }

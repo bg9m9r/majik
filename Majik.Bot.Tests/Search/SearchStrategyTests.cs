@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -19,8 +20,7 @@ internal static class SearchTestCtx
 {
     public static GameContext AtCombat(Player self, Player opp)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = self.Game!.Services.Stack;
         return new GameContext(
             self: self,
             allPlayers: new[] { self, opp },
@@ -37,15 +37,16 @@ public class SearchStrategyTests
     public void SearchStrategy_PicksLethalAttack_OverHoldingBack()
     {
         // Alice: 2x ready 2/2; Bob at 3 life, no blockers. Searching Alice's attack must swing.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var bears = new List<Creature>();
         foreach (var n in new[] { "A", "B" })
         {
             var c = new Creature($"Bear{n}", "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
             bears.Add(c);
         }
@@ -55,10 +56,10 @@ public class SearchStrategyTests
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = SearchTestCtx.AtCombat(alice, bob);

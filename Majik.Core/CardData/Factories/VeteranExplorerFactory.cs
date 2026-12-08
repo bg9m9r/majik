@@ -122,7 +122,7 @@ public static class VeteranExplorerFactory
         // ----------------------------------------------------------------
         var diesEffect = new Effect(
             $"{CardName}: each player may tutor up to two basic lands to battlefield, then shuffle",
-            ctx =>
+            async ctx =>
             {
                 // "Each player" — read every player from the LIVE game at
                 // resolution (ctx.Game.AllPlayers, CR 101.4 APNAP). No captured
@@ -132,11 +132,10 @@ public static class VeteranExplorerFactory
                 foreach (var player in players)
                 {
                     if (player == null) continue;
-                    TutorUpToTwoBasicsToBattlefield(player);
+                    await TutorUpToTwoBasicsToBattlefieldAsync(player).ConfigureAwait(false);
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "veteran-explorer");
                 }
 
-                return ValueTask.CompletedTask;
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -163,7 +162,7 @@ public static class VeteranExplorerFactory
     /// is taken twice — mirrors
     /// <see cref="AssassinsTrophyFactory.TutorBasicLandUntapped"/>.
     /// </summary>
-    private static void TutorUpToTwoBasicsToBattlefield(Player player)
+    private static async ValueTask TutorUpToTwoBasicsToBattlefieldAsync(Player player)
     {
         var agent = AgentRegistry.Get(player);
         for (var i = 0; i < MaxLandsPerPlayer; i++)
@@ -174,8 +173,8 @@ public static class VeteranExplorerFactory
             if (candidates.Count == 0) break;
 
             ICard? pick = agent != null
-                ? agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
-                    .GetAwaiter().GetResult()
+                ? await agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
+                    .ConfigureAwait(false)
                 : candidates[0];
             // CR 701.19a — agent declining (null) is a legal "may" no-op;
             // stop tutoring further lands for this player when declined.

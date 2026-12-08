@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -137,7 +138,7 @@ public static class UndyingMaliceFactory
     {
         // CR 700.4 — "dies" = Battlefield → Graveyard for this creature.
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.Card, source)
+            ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
@@ -153,28 +154,11 @@ public static class UndyingMaliceFactory
                 if (owner == null) return;
 
                 // Return to the battlefield under its owner's control.
-                owner.Zones.Graveyard.RemoveCard(source);
-                owner.Zones.Battlefield.AddCard(source);
-                source.SetZone(ZoneType.Battlefield);
-                source.SetController(owner);
-
-                // CR 121.2 — counters left the battlefield when the creature
-                // died. Clear the bag so the +1/+1 counter is the only one.
-                foreach (var entry in source.Counters.All.ToList())
-                {
-                    source.Counters.Remove(entry.Key, entry.Value);
-                }
+                // "tapped": the status it enters with (CR 110.5b).
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(source, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
 
                 // One +1/+1 counter (the granted ability's text).
-                source.Counters.Add(CounterType.PlusOnePlusOne, 1);
-
-                // "tapped" — return it tapped. Guard against an already-tapped
-                // state (a fresh graveyard object is untapped, but Tap() throws
-                // if already tapped, so stay defensive).
-                if (!source.IsTapped)
-                {
-                    source.Tap();
-                }
+                CountersService.Add(source, CounterType.PlusOnePlusOne, 1);
 
                 // ETB bookkeeping (re-stamp entry timestamp for the legend rule).
                 source.MarkEnteredBattlefield();

@@ -18,8 +18,8 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// lists them in <see cref="CardSnapshotDto.UnprovenKeywords"/>, never in
 /// <see cref="CardSnapshotDto.Keywords"/>, so the client can tell a working
 /// proven keyword from printed text. Cards are built the way a game builds its deck
-/// cards (<see cref="GameFacade.BuildDeckCard"/>, which also records the
-/// printed flashback, suspend and spectacle costs).
+/// cards (<see cref="GameBuilder"/>, which also records the printed
+/// flashback, suspend and spectacle costs).
 /// </summary>
 public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
 {
@@ -29,16 +29,18 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     /// it work. Shrink-only.</summary>
     private static readonly Dictionary<string, string> KnownOnValidatedDecks = new(StringComparer.Ordinal)
     {
+        // Its printed counter-unless-discard line is proved (Reality Smasher line 2); the keyword has no enforcement row yet.
+        ["Reality Smasher|Ward"] = "#3870",
     };
 
     internal static ICard BuildLive(string name)
     {
-        var owner = new Player("Alice");
-        var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
         var shell = DeckCardShellBuilder.Build(Repo.GetByName(name)
             ?? throw new InvalidOperationException($"no card named {name}"));
-        return GameFacade.BuildDeckCard(shell, owner, Repo, s.Replacements, s.Effects,
-            routeThroughNamedFactories: true, s.Triggers, s.Zones, s.EventBus, s);
+        var game = GameBuilder.Build(new GameSetup(
+            [new SeatSetup("Alice", [shell]), new SeatSetup("Bob", [])], Repo,
+            new GameOptions { RouteThroughNamedFactories = true }));
+        return game.Players[0].Zones.Library.GetCards().Single();
     }
 
     private static IReadOnlyList<string> UnprovenOf(string name)
@@ -113,6 +115,7 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     /// names the open item.</summary>
     private static readonly Dictionary<string, string> CastOptionOnASpellWithNoDefinition = new(StringComparer.Ordinal)
     {
+        ["Cabal Therapy"] = "#4795",
         ["Galvanic Iteration"] = "#4076",
         ["Light Up the Stage"] = "#3836",
         ["Memory Deluge"] = "#4076",
@@ -130,9 +133,9 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     [Fact]
     public void ACastOptionKeyword_ListedAsProven_IsOnASpellTheGameCanCast()
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-        var resolver = SpellDefinitionResolverFactory.Create(Repo, services)!;
+        var detached = GameBuilder.BuildDetached("Alice", "Bob");
+        var owner = detached.Players[0];
+        var resolver = SpellDefinitionResolverFactory.Create(Repo, detached.Services)!;
         var found = new List<string>();
         var wronglyProven = new List<string>();
         using var scope = CastingRestrictions.PushScope();

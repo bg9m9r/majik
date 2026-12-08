@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   bounced-into-graveyard-via-replacement, sacrificed from the
 ///   battlefield, etc. ("from anywhere", CR 700.4 / 614). On resolve,
 ///   adds a single +1/+1 counter to Slogurk via
-///   <see cref="Fx.PlaceCounter"/>.
+///   <see cref="Majik.Core.Services.CountersService.Add"/>.
 /// - <b>Remove-three activated ability (CR 602)</b>: cost
 ///   "Remove three +1/+1 counters from Slogurk". v1 expresses the
 ///   counter-removal as the cost work performed inside the effect
@@ -139,15 +139,15 @@ public static class SlogurkTheOverslimeFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             $"{CardName}: place a +1/+1 counter (land hit graveyard)",
-            () => Fx.PlaceCounter(card, CounterType.PlusOnePlusOne));
+            () => CountersService.Add(card, CounterType.PlusOnePlusOne));
 
         var counterTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.ToZone == ZoneType.Graveyard
-                && e.Card.HasType(CardType.Land)
-                && ReferenceEquals(e.Card.Owner, owner)),
+                && e.ArrivedCard.HasType(CardType.Land)
+                && ReferenceEquals(e.ArrivedCard.Owner, owner)),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

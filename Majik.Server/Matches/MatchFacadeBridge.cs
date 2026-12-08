@@ -173,7 +173,7 @@ public sealed class MatchFacadeBridge
         // re-created facade for the same match id.
         Detach(matchId);
 
-        var routing = new PromptRouting(facade.Alice.Id, facade.Bob.Id, creatorSub, opponentSub);
+        var routing = new PromptRouting(facade.Seats[0].Id, facade.Seats[1].Id, creatorSub, opponentSub);
 
         IDisposable eventSub = facade.SubscribeEnvelopes(env => ForwardEvent(matchId, env, routing));
         IDisposable promptSub = facade.SubscribePrompts(prompt => ForwardPrompt(matchId, prompt, routing));

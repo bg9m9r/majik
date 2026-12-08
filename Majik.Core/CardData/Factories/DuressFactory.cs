@@ -60,7 +60,7 @@ public static class DuressFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Duress: reveal → caster picks noncreature nonland → discard", () =>
+                    new Effect("Duress: reveal → caster picks noncreature nonland → discard", async _ =>
                     {
                         if (raw is not Player victim) return;
 
@@ -79,9 +79,9 @@ public static class DuressFactory
                         {
                             if (agent != null)
                             {
-                                pick = agent
+                                pick = await agent
                                     .ChooseFromHandAsync(victim, legal, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 if (pick == null
                                     || pick.Zone != ZoneType.Hand
                                     || pick.HasType(CardType.Land)

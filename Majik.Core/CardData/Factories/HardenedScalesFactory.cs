@@ -16,36 +16,22 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// CR 614 replacement effect on counter-placement. Two intent pathways
-/// are intercepted so Hardened Scales reads its printed text against
-/// both the ETB-counter route and the explicit "place counters" route:
-///
-/// 1. <see cref="ZoneMoveIntent.PlusOneCountersOnEnter"/> — ETB
-///    "this permanent enters the battlefield with N +1/+1 counters"
-///    replacements (e.g. Strangleroot Geist, Arcbound Ravager's modular
-///    inheritance). When the entering card is a Creature whose
-///    incoming controller matches Hardened Scales' controller and the
-///    intent already carries one or more +1/+1 counters, the count is
-///    bumped by 1. CR 616.1c — multiple Hardened Scales each fire once
-///    per intent, so two copies bump by +2 total.
-/// 2. <see cref="CounterAddIntent"/> — direct "add N +1/+1 counters
-///    to this creature" placements routed through
-///    <see cref="CountersService.Add"/>. The factory bumps the amount
-///    by 1 when the target is a creature controlled by Hardened
-///    Scales' controller AND the counter type is +1/+1.
+/// CR 614 replacement effect on counter-placement: one
+/// <see cref="CounterAddIntent"/> replacement. It sees every +1/+1
+/// placement, including the counters a creature enters with (CR 122.6,
+/// <see cref="Majik.Core.Services.EntryCounters"/>: Walking Ballista,
+/// modular, "enters with N +1/+1 counters"), and bumps the amount by 1 when
+/// the target is a creature its controller controls (or enters under their
+/// control, CR 614.12). CR 616.1c — multiple Hardened Scales each fire once
+/// per intent, so two copies bump by +2 total. With another counter
+/// replacement (Doubling Season) the affected permanent's controller orders
+/// them (CR 616.1, #4425).
 ///
 /// ## Caller integration
 ///
-/// Callers wanting their +1/+1 counter placement to honour Hardened
-/// Scales must route through <see cref="CountersService.Add"/> instead
-/// of mutating <see cref="Permanent.Counters"/> directly. The new
-/// helper pushes a <see cref="CounterAddIntent"/> through the supplied
-/// <see cref="ReplacementBus"/> first, then commits the final amount
-/// to the target. Existing direct <c>Counters.Add</c> call sites
-/// (Champion of the Parish, Arcbound Ravager's modular self-bump,
-/// etc.) are NOT yet routed — that retrofit is a follow-up. The ETB
-/// pathway is wired automatically because <see cref="ZoneService"/>
-/// already pumps every ETB through the bus.
+/// Counters are put with <see cref="CountersService.Add"/>, which offers them
+/// to the replacements. Direct <see cref="Permanent.Counters"/> writes that
+/// remain are listed in <c>BannedApiBaseline.tsv</c> (#4033).
 ///
 /// ## Lifecycle
 ///
@@ -55,20 +41,6 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ReplacementBus"/> is supplied; the gating predicate
 /// short-circuits while the enchantment is in any other zone, so
 /// blink / bounce / destroy don't require explicit deregistration.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Direct-add retrofit</b>: existing factories that call
-///   <c>Counters.Add(CounterType.PlusOnePlusOne, n)</c> directly
-///   (Champion of the Parish, Arcbound Ravager modular, Walking
-///   Ballista activations, etc.) won't see Hardened Scales' bump
-///   until they route through <see cref="CountersService.Add"/>.
-///   Tracked as a separate cleanup PR.
-/// - <b>Replacement ordering prompt</b>: CR 616.1 — when Hardened
-///   Scales overlaps with another counter replacement (Doubling
-///   Season, Branching Evolution, etc.) the affected player chooses
-///   the order. The bus applies in registration order today (same
-///   gap as every other replacement).
 /// </summary>
 [CardName("Hardened Scales")]
 public static class HardenedScalesFactory
@@ -97,26 +69,19 @@ public static class HardenedScalesFactory
         var bus = ctx.Services.Replacements;
         ctx.WhileOnBattlefield(card, () =>
         {
-            var entering = new HardenedScalesEtbReplacement(card);
             var adding = new HardenedScalesAddReplacement(card);
-            bus.Register<ZoneMoveIntent>(entering);
             bus.Register<CounterAddIntent>(adding);
-            return () =>
-            {
-                bus.Unregister<ZoneMoveIntent>(entering);
-                bus.Unregister<CounterAddIntent>(adding);
-            };
+            return () => bus.Unregister<CounterAddIntent>(adding);
         });
         return card;
     }
 
     /// <summary>
     /// Constructs a Hardened Scales. When <paramref name="replacements"/>
-    /// is supplied, two <see cref="HardenedScalesReplacement"/> instances
-    /// (one per intent type) are registered so the printed "+1 counter"
-    /// bump fires on every matching ETB-counter ZoneMoveIntent + every
-    /// <see cref="CounterAddIntent"/> routed via
-    /// <see cref="CountersService.Add"/>.
+    /// is supplied, a <see cref="HardenedScalesAddReplacement"/> is
+    /// registered so the printed "+1 counter" bump fires on every
+    /// <see cref="CounterAddIntent"/>: placements routed via
+    /// <see cref="CountersService.Add"/> and entry counters (CR 122.6).
     /// </summary>
     internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
@@ -132,7 +97,6 @@ public static class HardenedScalesFactory
 
         if (replacements != null)
         {
-            replacements.Register<ZoneMoveIntent>(new HardenedScalesEtbReplacement(card));
             replacements.Register<CounterAddIntent>(new HardenedScalesAddReplacement(card));
         }
 
@@ -141,69 +105,22 @@ public static class HardenedScalesFactory
 }
 
 /// <summary>
-/// CR 614 replacement: when an ETB-counter intent would put one or
-/// more +1/+1 counters on a creature entering under Hardened Scales'
-/// controller, bump the count by 1. Reads
-/// <see cref="ZoneMoveIntent.PlusOneCountersOnEnter"/>; only fires when
-/// the count is already &gt;= 1 (the printed "one or more" floor).
+/// CR 614.1a: "If one or more +1/+1 counters would be put on a creature you
+/// control, that many plus one +1/+1 counters are put on it instead."
 /// </summary>
-public sealed class HardenedScalesEtbReplacement : IReplacementEffect<ZoneMoveIntent>
-{
-    private readonly Enchantment _source;
-
-    public HardenedScalesEtbReplacement(Enchantment source)
-    {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
-    }
-
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.ToZone != ZoneType.Battlefield) return false;
-        if (intent.PlusOneCountersOnEnter < 1) return false;
-        if (intent.Card is not Creature) return false;
-
-        // "creature you control" — when intent.Controller is null, fall
-        // back to the entering card's current controller (e.g. cards
-        // routed through ZoneService without an explicit controller
-        // argument keep their existing controller).
-        var incomingController = intent.Controller ?? intent.Card.Controller;
-        return ReferenceEquals(incomingController, _source.Controller);
-    }
-
-    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
-        intent with { PlusOneCountersOnEnter = intent.PlusOneCountersOnEnter + 1 };
-}
-
-/// <summary>
-/// CR 614 replacement: when a direct +1/+1 counter placement intent
-/// would put one or more +1/+1 counters on a creature controlled by
-/// Hardened Scales' controller, bump the count by 1.
-/// </summary>
-public sealed class HardenedScalesAddReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class HardenedScalesAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
     private readonly Enchantment _source;
 
     public HardenedScalesAddReplacement(Enchantment source)
+        : base(source, CounterAmountChange.PlusOne)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _source = source;
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(CounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.Type != CounterType.PlusOnePlusOne) return false;
-        if (intent.Amount < 1) return false;
-        if (intent.Target is not Creature) return false;
-        return ReferenceEquals(intent.Target.Controller, _source.Controller);
-    }
-
-    public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = intent.Amount + 1 };
+    protected override bool Covers(CounterAddIntent intent) =>
+        intent.Type == CounterType.PlusOnePlusOne
+        && intent.Target.IsEffectivelyCreature()
+        // CR 122.6 / 614.12 — the controller it enters under, when entering.
+        && ReferenceEquals(intent.TargetController, _source.Controller);
 }

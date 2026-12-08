@@ -33,6 +33,10 @@ public class LiveCompositionTests
     {
         ["CombatFlow._attackRestrictions"] =
             "resolved at use from the per-game ambient AttackRestrictionRegistryProvider.Current",
+        ["ZoneServiceRegistry.Store.Default"] =
+            "no default on purpose: a player outside the game finds no zone service",
+        ["ControlPlayerRegistryProvider.Store.Default"] =
+            "nothing registers it yet, so take-control does nothing in a game (#4569)",
     };
 
     private static bool IsService(Type t)
@@ -73,7 +77,8 @@ public class LiveCompositionTests
                 foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
                 {
                     var value = field.GetValue(obj);
-                    var key = $"{type.Name}.{field.Name}";
+                    var owner = type.DeclaringType is { } outer ? $"{outer.Name}.{type.Name}" : type.Name;
+                    var key = $"{owner}.{field.Name}";
                     if (value is null)
                     {
                         if (IsService(field.FieldType) && !Optional.ContainsKey(key))

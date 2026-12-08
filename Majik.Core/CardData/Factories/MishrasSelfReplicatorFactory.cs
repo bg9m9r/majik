@@ -226,6 +226,8 @@ public static class MishrasSelfReplicatorFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: source.Name,
+            DefinedPowerToughness: source.CharacteristicPowerToughness,
+            OwnModifier: source.PowerToughnessModifier,
             Power: source.BasePower,
             Toughness: source.BaseToughness,
             Subtypes: source.Subtypes.ToList(),

@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
@@ -38,13 +39,13 @@ public sealed class GrantProtectionFromColorTemplate : ISpellTemplate
         var resolver = ctx.Resolver;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature you control", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.CreatureYouControl()) },
             EffectFactory: param =>
             {
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[] { new Effect("grants protection EOT", () =>
                 {
-                    if (target is Creature c && c.ActiveEffects is not null)
+                    if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects is not null)
                     {
                         c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, "protection"));
                     }

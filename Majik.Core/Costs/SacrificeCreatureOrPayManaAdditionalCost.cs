@@ -37,7 +37,7 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalC
     }
 
     /// <summary>The creature sacrificed, or null when the mana was paid.</summary>
-    public Creature? Sacrificed { get; private set; }
+    public Permanent? Sacrificed { get; private set; }
 
     /// <summary>True when the mana option was paid.</summary>
     public bool PaidMana { get; private set; }
@@ -58,7 +58,7 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalC
         caster != null && (index != 0 || Creatures(caster).Count > 0);
 
     private static IReadOnlyList<Permanent> Creatures(Player caster) =>
-        SacrificeChoice.Eligible(caster, p => p is Creature);
+        SacrificeChoice.Eligible(caster, SacrificeChoice.IsCreature);
 
     /// <summary>CR 701.21a — the creatures the caster controls, unless the mana was chosen.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
@@ -81,7 +81,7 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalC
             var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
             _chosenSacrifice = null;
             SacrificeCostHelper.Sacrifice(caster, sacPick, _eventBus);
-            Sacrificed = (Creature)sacPick;
+            Sacrificed = sacPick;
             return true;
         }
 

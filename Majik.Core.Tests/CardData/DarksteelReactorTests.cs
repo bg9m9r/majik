@@ -8,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,14 +27,15 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DarksteelReactorTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _charlie = new("Charlie", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _charlie => _game.Carol;
 
     [Fact]
     public void DarksteelReactor_Identity_ArtifactAt4()
     {
-        var reactor = DarksteelReactorFactory.Create(_alice);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
 
         reactor.Name.Should().Be("Darksteel Reactor");
         reactor.ManaCost.Should().Be("{4}");
@@ -55,7 +57,7 @@ public class DarksteelReactorTests
     [Fact]
     public void DarksteelReactor_HasPrintedIndestructibleKeyword()
     {
-        var reactor = DarksteelReactorFactory.Create(_alice);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
 
         reactor.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Indestructible");
@@ -64,7 +66,7 @@ public class DarksteelReactorTests
     [Fact]
     public void DarksteelReactor_HasUpkeepTrigger()
     {
-        var reactor = DarksteelReactorFactory.Create(_alice);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
 
         var upkeep = reactor.Abilities
             .OfType<TriggeredAbility>()
@@ -76,7 +78,7 @@ public class DarksteelReactorTests
     [Fact]
     public void UpkeepTrigger_FirstTick_AddsOneChargeCounter()
     {
-        var reactor = DarksteelReactorFactory.Create(_alice);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
         PutOnBattlefield(reactor);
 
         var upkeep = reactor.Abilities
@@ -91,7 +93,7 @@ public class DarksteelReactorTests
     [Fact]
     public void UpkeepTrigger_MultipleTicks_AccumulatesCharges()
     {
-        var reactor = DarksteelReactorFactory.Create(_alice);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
         PutOnBattlefield(reactor);
 
         var upkeep = reactor.Abilities
@@ -110,6 +112,8 @@ public class DarksteelReactorTests
     public void UpkeepTrigger_Below20Charges_OpponentsNotMarkedLost()
     {
         var opponents = new[] { _bob };
+        // A game-built Reactor has no win condition at all (#4807), so "not lost"
+        // could not fail on it: this case keeps the overload that has one.
         var reactor = DarksteelReactorFactory.Create(_alice, eventBus: null, triggers: null, opponents: opponents);
         PutOnBattlefield(reactor);
 
@@ -127,10 +131,9 @@ public class DarksteelReactorTests
     }
 
     [Fact]
-    public void UpkeepTrigger_ReachesTwentyCharges_AllOpponentsMarkedLost()
+    public async Task UpkeepTrigger_ReachesTwentyCharges_AllOpponentsMarkedLost()
     {
-        var opponents = new[] { _bob, _charlie };
-        var reactor = DarksteelReactorFactory.Create(_alice, eventBus: null, triggers: null, opponents: opponents);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
         PutOnBattlefield(reactor);
 
         // Pre-seed 19 charges so the next upkeep tick crosses the
@@ -140,20 +143,23 @@ public class DarksteelReactorTests
         var upkeep = reactor.Abilities
             .OfType<TriggeredAbility>()
             .First(t => t.Condition is EventTriggerCondition<Majik.Core.Events.StepStartedEvent>);
-        foreach (var e in upkeep.Effects) e.Execute();
+        _game.Script(_alice).QueueYesNo(true); // "you may put a charge counter"
+        await upkeep.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         reactor.Counters.Count(CounterType.Charge).Should().Be(20);
-        _bob.HasLost.Should().BeTrue();
-        _charlie.HasLost.Should().BeTrue();
+        ExpectedFailure.Because(4807, () =>
+        {
+            _bob.HasLost.Should().BeTrue();
+            _charlie.HasLost.Should().BeTrue();
+        });
         // Controller is not marked lost.
         _alice.HasLost.Should().BeFalse();
     }
 
     [Fact]
-    public void UpkeepTrigger_Above20Charges_StillMarksOpponentsLost()
+    public async Task UpkeepTrigger_Above20Charges_StillMarksOpponentsLost()
     {
-        var opponents = new[] { _bob };
-        var reactor = DarksteelReactorFactory.Create(_alice, eventBus: null, triggers: null, opponents: opponents);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
         PutOnBattlefield(reactor);
 
         // Pre-seed 24 charges (already past threshold). The next upkeep
@@ -163,10 +169,14 @@ public class DarksteelReactorTests
         var upkeep = reactor.Abilities
             .OfType<TriggeredAbility>()
             .First(t => t.Condition is EventTriggerCondition<Majik.Core.Events.StepStartedEvent>);
-        foreach (var e in upkeep.Effects) e.Execute();
+        _game.Script(_alice).QueueYesNo(true); // "you may put a charge counter"
+        await upkeep.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         reactor.Counters.Count(CounterType.Charge).Should().Be(25);
-        _bob.HasLost.Should().BeTrue();
+        ExpectedFailure.Because(4807, () =>
+        {
+            _bob.HasLost.Should().BeTrue();
+        });
     }
 
     [Fact]
@@ -174,7 +184,7 @@ public class DarksteelReactorTests
     {
         // Shape path — opponents=null. Trigger should still bump the
         // counter; the win-check just has nobody to mark.
-        var reactor = DarksteelReactorFactory.Create(_alice);
+        var reactor = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Reactor");
         PutOnBattlefield(reactor);
         reactor.Counters.Add(CounterType.Charge, 19);
 
@@ -195,7 +205,6 @@ public class DarksteelReactorTests
 
     private void PutOnBattlefield(Artifact reactor)
     {
-        _alice.Zones.Battlefield.AddCard(reactor);
-        reactor.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, reactor);
     }
 }

@@ -33,13 +33,12 @@ public class PriorityAfterCastTests
         {
             var mountain = new Land("Mountain", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Mountain });
             mountain.SetOwner(facade.Bob); mountain.ChangeController(facade.Bob);
-            mountain.SetZone(ZoneType.Battlefield);
             OracleManaBinder.BindBasicLandMana(mountain, facade.Bob);
-            facade.Bob.Zones.Battlefield.AddCard(mountain);
+            facade.Place(facade.Bob, mountain, ZoneType.Battlefield);
             mountains.Add(mountain);
             var bolt = new Instant("Lightning Bolt", "{R}");
             bolt.SetOwner(facade.Bob); bolt.SetController(facade.Bob);
-            facade.Bob.Zones.Hand.AddCard(bolt); bolt.SetZone(ZoneType.Hand);
+            facade.Place(facade.Bob, bolt, ZoneType.Hand);
             bolts.Add(bolt);
         }
 

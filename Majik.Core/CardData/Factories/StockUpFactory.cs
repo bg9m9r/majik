@@ -126,7 +126,6 @@ public static class StockUpFactory
                 foreach (var c in toBottom)
                 {
                     lib.AddCard(c);
-                    c.SetZone(ZoneType.Library);
                 }
             }),
         };

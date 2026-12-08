@@ -199,7 +199,8 @@ public static class GristFactory
                 if (!insectMilled) return;
 
                 // Put a loyalty counter on Grist, then repeat (CR 122 / CR 606).
-                grist.AddLoyalty(1);
+                Majik.Core.Services.CountersService.Add(
+                    grist, Majik.Core.Counters.CounterType.Loyalty, 1, replacements: null);
             }
         }));
 
@@ -221,18 +222,17 @@ public static class GristFactory
                 Fx.Inline("You may sacrifice a creature. When you do, destroy target creature or planeswalker.", async rc =>
                 {
                     var controller = grist.Controller ?? owner;
-                    static bool IsCreature(Permanent p) => p is Creature;
-                    if (SacrificeChoice.Eligible(controller, IsCreature).Count == 0) return;
+                    if (SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature).Count == 0) return;
                     await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
                         question: "Sacrifice a creature? When you do, destroy target creature or planeswalker (Grist, the Hunger Tide)",
                         intent: BotIntent.Removal,
-                        givesUp: () => SacrificeChoice.Eligible(controller, IsCreature),
+                        givesUp: () => SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature),
                         action: async () =>
                         {
                             // CR 701.21 — which creature is a choice (not a
                             // target); a supplied resolver decides only on the
                             // direct-resolution path, and null from it declines.
-                            var toSacrifice = await SacrificeChoice.ChooseAsync(rc, controller, IsCreature,
+                            var toSacrifice = await SacrificeChoice.ChooseAsync(rc, controller, SacrificeChoice.IsCreature,
                                 "Choose a creature to sacrifice (Grist, the Hunger Tide)",
                                 resolver: () => sacrificeResolver?.Invoke()?.FirstOrDefault()).ConfigureAwait(false);
                             if (toSacrifice is null || toSacrifice.Zone != ZoneType.Battlefield) return false;
@@ -258,7 +258,15 @@ public static class GristFactory
                             },
                             new[] { DestroyRequest() })).ConfigureAwait(false);
                 }),
-            }));
+            })
+        {
+            // #3898 — declining the sacrifice leaves only the -2 cost, so the
+            // bot activates this only when it would take the trade.
+            OptionalTrade = _ => new ReflexiveTrade(
+                grist.Controller ?? owner,
+                SacrificeChoice.Eligible(grist.Controller ?? owner, SacrificeChoice.IsCreature),
+                new[] { DestroyRequest() }),
+        });
         // -- −5: Each opponent loses life equal to the number of creature cards
         //    in your graveyard. -------------------------------------------------
         // CR 606 (loyalty) + CR 119 (life loss). Counts the creature CARDS in

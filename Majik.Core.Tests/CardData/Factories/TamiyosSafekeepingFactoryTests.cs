@@ -124,7 +124,7 @@ public class TamiyosSafekeepingFactoryTests
 
         await CastAndResolve(bear);
 
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
         TargetLegality.IsLegal(spec, bear, caster: _bob).Should().BeFalse(
             because: "Hexproof grants the printed 'can't be target of opponents' spells or abilities' clause");
 

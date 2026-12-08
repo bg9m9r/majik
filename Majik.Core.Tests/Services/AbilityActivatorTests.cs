@@ -11,6 +11,7 @@ using Majik.Core.Stack;
 using Majik.Core.ValueObjects;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -20,6 +21,7 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class AbilityActivatorTests
 {
+    private readonly TestGame _game = new();
     private readonly Mock<IEventBus> _eventBusMock;
     private readonly Majik.Core.Stack.Stack _stack;
     private readonly AbilityActivator _abilityActivator;
@@ -27,7 +29,7 @@ public class AbilityActivatorTests
     public AbilityActivatorTests()
     {
         _eventBusMock = new Mock<IEventBus>();
-        _stack = new Majik.Core.Stack.Stack(_eventBusMock.Object);
+        _stack = _game.Services.Stack;
         _abilityActivator = new AbilityActivator(_stack, _eventBusMock.Object);
     }
 
@@ -35,7 +37,7 @@ public class AbilityActivatorTests
     public void CanActivate_ValidAbility_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Staff of Fire", "") { Owner = player, Controller = player };
         var ability = new ActivatedAbility(source, player);
 
@@ -50,7 +52,7 @@ public class AbilityActivatorTests
     public void CanActivate_NullAbility_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act
         var result = _abilityActivator.CanActivate(null!, player);
@@ -63,7 +65,7 @@ public class AbilityActivatorTests
     public void CanActivate_NullPlayer_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Staff of Fire", "") { Owner = player };
         var ability = new ActivatedAbility(source, player);
 
@@ -78,7 +80,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_ValidAbility_AddsToStack()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Staff of Fire", "") { Owner = player, Controller = player };
         var ability = new ActivatedAbility(source, player);
 
@@ -94,7 +96,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_WithCosts_PaysCosts()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.AddManaToPool(ManaCost.Parse("R"));
         var source = new Artifact("Staff of Fire", "") { Owner = player, Controller = player };
         var ability = new ActivatedAbility(source, player);
@@ -118,16 +120,14 @@ public class AbilityActivatorTests
     public void ActivateAbility_SacrificeSelfCost_PublishesPermanentSacrificedEvent()
     {
         // Arrange — real bus so the cost path can publish + subscribers fire.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var activator = new AbilityActivator(stack, bus);
+        var bus = _game.Services.EventBus;
+        var activator = new AbilityActivator(_stack, bus);
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
 
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Creature("Spore Frog", "G", 1, 1) { Owner = player, Controller = player };
-        source.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-        player.Zones.Battlefield.AddCard(source);
+        _game.Place(player, source);
         var ability = new ActivatedAbility(source, player);
         var costs = new List<ICost> { new SacrificeSelfCost(source) };
 
@@ -153,16 +153,14 @@ public class AbilityActivatorTests
     public void ActivateAbility_BuslessAdditionalSacrificeCost_PublishesViaCentralSeam()
     {
         // Arrange — real bus on the activator; cost built WITHOUT a bus.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var activator = new AbilityActivator(stack, bus);
+        var bus = _game.Services.EventBus;
+        var activator = new AbilityActivator(_stack, bus);
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
 
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Creature("Mogg Fanatic", "R", 1, 1) { Owner = player, Controller = player };
-        source.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-        player.Zones.Battlefield.AddCard(source);
+        _game.Place(player, source);
         var ability = new ActivatedAbility(source, player);
         // Bus-less AdditionalCost — the class-(b) factory shape.
         var costs = new List<ICost> { AdditionalCost.Sacrifice(source) };
@@ -180,7 +178,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_PublishesEvents()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Staff of Fire", "") { Owner = player, Controller = player };
         var ability = new ActivatedAbility(source, player);
 
@@ -195,8 +193,8 @@ public class AbilityActivatorTests
     public void ActivateAbility_WithTargets_PublishesTargetsChosenEvent()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var player = _game.Alice;
+        var targetPlayer = _game.Bob;
         var source = new Artifact("Staff of Fire", "") { Owner = player, Controller = player };
         var ability = new ActivatedAbility(source, player);
         var targets = new List<Targeting.ITarget> { Targeting.Target.Player(targetPlayer) };
@@ -212,7 +210,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_NullAbility_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act & Assert
         _abilityActivator.Invoking(a => a.ActivateAbility(null!, player))
@@ -223,7 +221,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_NullPlayer_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Staff of Fire", "") { Owner = player };
         var ability = new ActivatedAbility(source, player);
 
@@ -236,7 +234,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_InsufficientMana_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Staff of Fire", "") { Owner = player, Controller = player };
         var ability = new ActivatedAbility(source, player);
         var costs = new List<ICost> { new ManaCostCost("R") };
@@ -259,7 +257,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_PushedStackObject_PreservesEffects()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Mox Diamond", "") { Owner = player, Controller = player };
         var effectA = new Effect("eff-a", () => { });
         var effectB = new Effect("eff-b", () => { });
@@ -282,7 +280,7 @@ public class AbilityActivatorTests
     public void ActivateAbility_PushedStackObject_PreservesTargetRequests_AndSorcerySpeed()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Pristine Talisman", "") { Owner = player, Controller = player };
         var request = new Majik.Core.Players.Agents.TargetRequest(
             Description: "any target",
@@ -309,7 +307,7 @@ public class AbilityActivatorTests
     public void ResolveTop_AbilityWithEffect_InvokesEffectExecute()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var source = new Artifact("Aether Vial", "") { Owner = player, Controller = player };
         var executed = false;
         var effect = new Effect("flag", () => executed = true);
@@ -320,7 +318,7 @@ public class AbilityActivatorTests
 
         _abilityActivator.ActivateAbility(ability, player);
 
-        var resolver = new StackResolver();
+        var resolver = _game.Services.Resolver;
 
         // Act
         resolver.ResolveTop(_stack);

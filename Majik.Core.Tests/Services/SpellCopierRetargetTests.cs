@@ -3,12 +3,12 @@ using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Xunit;
+using Majik.TestSupport;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Services;
@@ -31,13 +31,10 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class SpellCopierRetargetTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _carol = new("Carol", 20);
-
-    private static GameContext NewContext(Player active, params Player[] all) =>
-        new(active, all, active, 1, Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _carol => _game.Carol;
 
     /// <summary>
     /// Build a targeted instant spell that reads its target off
@@ -46,10 +43,10 @@ public class SpellCopierRetargetTests
     /// a single 1..1 target request over the candidate pool so the copier can
     /// re-prompt with the same legality (CR 707.10a).
     /// </summary>
-    private static Spell BuildRetargetableSpell(
+    private Spell BuildRetargetableSpell(
         Player controller, object initialTarget, IReadOnlyList<object> candidates, List<object> hits)
     {
-        var instant = new Instant("Bolt", "R") { Owner = controller };
+        var instant = new Instant("Bolt", "R");
         var effect = new Effect("targeted-verb", ctx =>
         {
             if (ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0)
@@ -57,7 +54,7 @@ public class SpellCopierRetargetTests
             return System.Threading.Tasks.ValueTask.CompletedTask;
         });
 
-        var spell = new Spell(instant, controller, effects: new IEffect[] { effect });
+        var spell = _game.PushSpell(controller, instant, effect);
         spell.ChosenTargets.Add(initialTarget);
         spell.RetargetRequests = new[]
         {
@@ -69,19 +66,17 @@ public class SpellCopierRetargetTests
     [Fact]
     public async Task CopyHonorsAgentChosenNewTargets()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var resolver = new StackResolver(bus);
+        var stack = _game.Services.Stack;
+        var resolver = _game.Services.Resolver;
 
         var hits = new List<object>();
         // Original targets Bob; the copier's agent retargets to Carol.
         var original = BuildRetargetableSpell(
             _alice, initialTarget: _bob, candidates: new object[] { _bob, _carol }, hits);
-        stack.Push(original);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)_carol });
-        var game = NewContext(_alice, _alice, _bob, _carol);
+        var game = _game.Context();
 
         await SpellCopier.PushCopyOfTopSpellAsync(stack, original, agent, game);
 
@@ -103,18 +98,16 @@ public class SpellCopierRetargetTests
     [Fact]
     public async Task CopyKeepsOriginalTargets_WhenAgentDeclinesRetarget()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = _game.Services.Stack;
 
         var hits = new List<object>();
         var original = BuildRetargetableSpell(
             _alice, initialTarget: _bob, candidates: new object[] { _bob, _carol }, hits);
-        stack.Push(original);
 
         // Agent returns no picks ⇒ decline retarget ⇒ keep the original's target.
         var agent = new ScriptedAgent();
         agent.QueueTargets(System.Array.Empty<object>());
-        var game = NewContext(_alice, _alice, _bob, _carol);
+        var game = _game.Context();
 
         await SpellCopier.PushCopyOfTopSpellAsync(stack, original, agent, game);
 
@@ -126,25 +119,23 @@ public class SpellCopierRetargetTests
     [Fact]
     public async Task CopyKeepsOriginalTargets_WhenNoRetargetRequests()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = _game.Services.Stack;
 
         var hits = new List<object>();
-        var instant = new Instant("Bolt", "R") { Owner = _alice };
+        var instant = new Instant("Bolt", "R");
         var effect = new Effect("v", ctx =>
         {
             if (ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0)
                 hits.Add(ctx.ChosenTargets[0][0]);
             return System.Threading.Tasks.ValueTask.CompletedTask;
         });
-        var original = new Spell(instant, _alice, effects: new IEffect[] { effect });
+        var original = _game.PushSpell(_alice, instant, effect);
         original.ChosenTargets.Add(_bob);
         // No RetargetRequests stamped (e.g. a hand-built spell) ⇒ verbatim reuse.
-        stack.Push(original);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)_carol }); // would-be retarget, ignored
-        var game = NewContext(_alice, _alice, _bob, _carol);
+        var game = _game.Context();
 
         await SpellCopier.PushCopyOfTopSpellAsync(stack, original, agent, game);
 

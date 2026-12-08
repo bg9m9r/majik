@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players;
 
@@ -21,18 +22,18 @@ namespace Majik.Core.Tests.Players;
 /// </summary>
 public class CityBlessingTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature MakeDummyPermanent(Player owner, string name = "Dummy")
+    private Creature MakeDummyPermanent(Player owner, string name = "Dummy")
     {
         var c = new Creature(name, "{0}", 1, 1)
         {
             Owner = owner,
             Controller = owner,
         };
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -73,7 +74,7 @@ public class CityBlessingTests
     [Fact]
     public void Player_TenthPermanentEntering_LatchesBlessing_AndFiresEvent()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         _alice.AttachEventBus(bus);
 
         GainedCitysBlessingEvent? fired = null;
@@ -87,9 +88,7 @@ public class CityBlessingTests
                 Owner = _alice,
                 Controller = _alice,
             };
-            c.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(c);
-            bus.Publish(new CardMovedEvent(c, ZoneType.Hand, ZoneType.Battlefield));
+            _game.Enter(_alice, c);
         }
 
         _alice.HasCitysBlessing.Should().BeFalse();
@@ -101,9 +100,7 @@ public class CityBlessingTests
             Owner = _alice,
             Controller = _alice,
         };
-        tenth.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(tenth);
-        bus.Publish(new CardMovedEvent(tenth, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, tenth);
 
         _alice.HasCitysBlessing.Should().BeTrue(
             "the 10th permanent entering the battlefield latches the " +
@@ -118,7 +115,7 @@ public class CityBlessingTests
     {
         // CR 702.131c — once gained, the city's blessing lasts the rest of
         // the game even if the player's permanent count drops back below 10.
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         _alice.AttachEventBus(bus);
 
         var perms = new List<Creature>();
@@ -129,9 +126,7 @@ public class CityBlessingTests
                 Owner = _alice,
                 Controller = _alice,
             };
-            c.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(c);
-            bus.Publish(new CardMovedEvent(c, ZoneType.Hand, ZoneType.Battlefield));
+            _game.Enter(_alice, c);
             perms.Add(c);
         }
 
@@ -140,8 +135,7 @@ public class CityBlessingTests
         // Sweep the board — the blessing stays.
         foreach (var c in perms)
         {
-            _alice.Zones.Battlefield.RemoveCard(c);
-            bus.Publish(new CardMovedEvent(c, ZoneType.Battlefield, ZoneType.Graveyard));
+            _game.Services.Zones.MoveCard(c, ZoneType.Battlefield, ZoneType.Graveyard);
         }
 
         _alice.Zones.Battlefield.Count.Should().Be(0);
@@ -153,7 +147,7 @@ public class CityBlessingTests
     [Fact]
     public void Player_GainedCitysBlessingEvent_FiresOnlyOnce()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         _alice.AttachEventBus(bus);
 
         var fireCount = 0;
@@ -167,9 +161,7 @@ public class CityBlessingTests
                 Owner = _alice,
                 Controller = _alice,
             };
-            c.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(c);
-            bus.Publish(new CardMovedEvent(c, ZoneType.Hand, ZoneType.Battlefield));
+            _game.Enter(_alice, c);
         }
 
         // Another permanent enters — should NOT re-fire.
@@ -178,9 +170,7 @@ public class CityBlessingTests
             Owner = _alice,
             Controller = _alice,
         };
-        extra.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(extra);
-        bus.Publish(new CardMovedEvent(extra, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, extra);
 
         fireCount.Should().Be(1,
             "GainedCitysBlessingEvent fires once on the latch transition; " +
@@ -192,7 +182,7 @@ public class CityBlessingTests
     {
         // The Ascend threshold is per-player; permanents another player
         // controls don't push your count toward city's blessing.
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         _alice.AttachEventBus(bus);
         _bob.AttachEventBus(bus);
 
@@ -203,9 +193,7 @@ public class CityBlessingTests
                 Owner = _bob,
                 Controller = _bob,
             };
-            c.SetZone(ZoneType.Battlefield);
-            _bob.Zones.Battlefield.AddCard(c);
-            bus.Publish(new CardMovedEvent(c, ZoneType.Hand, ZoneType.Battlefield));
+            _game.Enter(_bob, c);
         }
 
         _bob.HasCitysBlessing.Should().BeTrue();
@@ -221,12 +209,11 @@ public class CityBlessingTests
     [Fact]
     public void OcelotPride_Attack_WithoutCitysBlessing_CreatesOneCatToken()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Carol;
         alice.HasCitysBlessing.Should().BeFalse();
 
         var ocelot = OcelotPrideFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(ocelot);
-        ocelot.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, ocelot);
 
         var attack = ocelot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(new CreatureAttacksEvent(ocelot, alice)));
@@ -246,14 +233,13 @@ public class CityBlessingTests
     [Fact]
     public void OcelotPride_Attack_WithCitysBlessing_CreatesTwoCatTokens()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Carol;
         for (var i = 0; i < 10; i++) MakeDummyPermanent(alice, $"Dummy {i}");
         alice.EvaluateCitysBlessing();
         alice.HasCitysBlessing.Should().BeTrue();
 
         var ocelot = OcelotPrideFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(ocelot);
-        ocelot.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, ocelot);
 
         var attack = ocelot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(new CreatureAttacksEvent(ocelot, alice)));

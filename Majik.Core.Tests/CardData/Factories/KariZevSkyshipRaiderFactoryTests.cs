@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -27,12 +28,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    end of combat."
 ///
 /// Token rider is the Hanweir Garrison / Hero of Bladehold shape — a
-/// tapped-and-attacking token spliced into the in-progress combat via
-/// <see cref="CombatManager.AddTappedAndAttackingToken"/> (CR 508.3g) — plus a
-/// one-shot <see cref="StepStateType.EndOfCombat"/>
-/// <see cref="StepStartedEvent"/> subscription that exiles the token (CR 514 /
-/// delayed trigger; same EOT-subscription posture as
-/// <see cref="AvatarRokuFactory"/>'s "until end of combat" rider).
+/// tapped-and-attacking token put into the combat via
+/// <see cref="EntersAttacking"/> (CR 508.3g) — plus a
+/// delayed triggered ability that exiles the token at end of combat
+/// (CR 511.2, 603.7).
 /// </summary>
 [Trait("Color", "R")]
 public class KariZevSkyshipRaiderFactoryTests
@@ -122,22 +121,15 @@ public class KariZevSkyshipRaiderFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var kariZev = KariZevSkyshipRaiderFactory.Create(
             alice,
-            triggers: triggers,
-            combat: combat,
-            eventBus: eventBus);
+            triggers: triggers);
         alice.Zones.Battlefield.AddCard(kariZev);
         kariZev.SetZone(ZoneType.Battlefield);
         kariZev.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(kariZev, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, kariZev);
         eventBus.Publish(new CreatureAttacksEvent(kariZev, bob));
 
         ResolveTriggers(triggers, stack, alice);
@@ -156,14 +148,7 @@ public class KariZevSkyshipRaiderFactoryTests
         CardColors.GetColors(token).Should().Contain(ManaColor.Red, "red Monkey");
         token.IsTapped.Should().BeTrue("Ragavan enters tapped");
 
-        var attackingCreatures = combat.CurrentCombat!.Attackers
-            .Select(a => a.Creature)
-            .ToList();
-        attackingCreatures.Should().Contain(token, "Ragavan enters attacking");
-        combat.CurrentCombat.Attackers
-            .Single(a => ReferenceEquals(a.Creature, token))
-            .TargetPlayer.Should().BeSameAs(bob,
-                "Ragavan attacks the same defender as Kari Zev");
+        LiveAttack.DefenderOf(token).Should().BeSameAs(bob, "Ragavan enters attacking");
     }
 
     [Fact]
@@ -179,18 +164,12 @@ public class KariZevSkyshipRaiderFactoryTests
 
         var kariZev = KariZevSkyshipRaiderFactory.Create(
             alice,
-            triggers: triggers,
-            combat: combat,
-            eventBus: eventBus);
+            triggers: triggers);
         alice.Zones.Battlefield.AddCard(kariZev);
         kariZev.SetZone(ZoneType.Battlefield);
         kariZev.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(kariZev, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, kariZev);
         eventBus.Publish(new CreatureAttacksEvent(kariZev, bob));
         ResolveTriggers(triggers, stack, alice);
 
@@ -200,6 +179,7 @@ public class KariZevSkyshipRaiderFactoryTests
 
         // CR 514 / delayed trigger — "Exile that token at end of combat."
         eventBus.Publish(new StepStartedEvent(StepStateType.EndOfCombat, alice));
+        ResolveTriggers(triggers, stack, alice);
 
         token.Zone.Should().Be(ZoneType.Exile, "Ragavan is exiled at end of combat");
         alice.Zones.Battlefield.GetCards().Should().NotContain(token,
@@ -219,18 +199,12 @@ public class KariZevSkyshipRaiderFactoryTests
 
         var kariZev = KariZevSkyshipRaiderFactory.Create(
             alice,
-            triggers: triggers,
-            combat: combat,
-            eventBus: eventBus);
+            triggers: triggers);
         alice.Zones.Battlefield.AddCard(kariZev);
         kariZev.SetZone(ZoneType.Battlefield);
         kariZev.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(kariZev, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, kariZev);
         eventBus.Publish(new CreatureAttacksEvent(kariZev, bob));
         ResolveTriggers(triggers, stack, alice);
 
@@ -240,6 +214,7 @@ public class KariZevSkyshipRaiderFactoryTests
 
         // A non-end-of-combat step must NOT exile the token.
         eventBus.Publish(new StepStartedEvent(StepStateType.Draw, alice));
+        ResolveTriggers(triggers, stack, alice);
 
         token.Zone.Should().Be(ZoneType.Battlefield,
             "the exile rider only fires on the end-of-combat step");

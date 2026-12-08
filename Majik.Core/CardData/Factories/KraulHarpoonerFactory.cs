@@ -93,10 +93,10 @@ public static class KraulHarpoonerFactory
     /// </summary>
     private sealed class PumpUntilEndOfTurnEffect : ContinuousEffect
     {
-        private readonly Creature _target;
+        private readonly Permanent _target;
         private readonly int _p, _t;
 
-        public PumpUntilEndOfTurnEffect(Creature target, int p, int t)
+        public PumpUntilEndOfTurnEffect(Permanent target, int p, int t)
         {
             _target = target;
             Tracks(_target);
@@ -107,6 +107,8 @@ public static class KraulHarpoonerFactory
         public override Layer Layer => Layer.PT_Modify;
         public override bool ExpiresAtEndOfTurn => true;
         public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
         public override void Apply(CreatureCharacteristics chars)
         {
             chars.Power += _p;

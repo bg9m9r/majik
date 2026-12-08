@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 
@@ -123,7 +124,7 @@ public static class CourserOfKruphixFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                if (!controller.HasLost) controller.GainLife(LifeGainPerLandfall);
+                if (!controller.HasLost) Fx.GainLife(controller, LifeGainPerLandfall);
             });
 
         var landfallTrigger = new TriggeredAbility(

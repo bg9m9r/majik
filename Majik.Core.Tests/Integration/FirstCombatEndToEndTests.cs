@@ -101,7 +101,7 @@ public class FirstCombatEndToEndTests
         await combat.RunCombatAsync(
             attacker: alice, defender: bob,
             attackerAgent: attackerAgent, defenderAgent: blockerAgent,
-            attackers: new[] { bear }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: combatCtx);
 
         bob.LifeTotal.Should().Be(15);

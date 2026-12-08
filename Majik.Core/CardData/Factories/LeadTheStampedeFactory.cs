@@ -118,7 +118,6 @@ public static class LeadTheStampedeFactory
         foreach (var card in toBottom)
         {
             library.AddCard(card); // Append == bottom.
-            card.SetZone(ZoneType.Library);
         }
 
         return new StampedeResolution(

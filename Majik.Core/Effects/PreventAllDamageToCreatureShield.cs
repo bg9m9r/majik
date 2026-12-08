@@ -25,15 +25,15 @@ namespace Majik.Core.Effects;
 public sealed class PreventAllDamageToCreatureShield
     : IDamagePrevention, IEndOfTurnExpirable
 {
-    private readonly Creature _protected;
+    private readonly Permanent _protected;
 
-    public PreventAllDamageToCreatureShield(Creature protectedCreature)
+    public PreventAllDamageToCreatureShield(Permanent protectedCreature)
     {
         _protected = protectedCreature ?? throw new ArgumentNullException(nameof(protectedCreature));
     }
 
     /// <summary>The creature this shield protects. Exposed for tests.</summary>
-    public Creature Protected => _protected;
+    public Permanent Protected => _protected;
 
     public bool OneShot => false;
     public object? Tag => this;

@@ -105,7 +105,7 @@ public static class ShizoDeathsStorehouseFactory
                 if (grantAbility == null) return;
                 if (grantAbility.ChosenTargets.Count == 0) return;
                 if (grantAbility.ChosenTargets[0].Count == 0) return;
-                if (grantAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (grantAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — illegal target on resolution (left the
                 // battlefield) → no-op. Defence-in-depth zone check.

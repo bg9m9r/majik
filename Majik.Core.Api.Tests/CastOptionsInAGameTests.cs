@@ -3,6 +3,8 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Events;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Random;
@@ -19,35 +21,9 @@ namespace Majik.Core.Api.Tests;
 /// (issues 3572, 3560). Real games through <see cref="GameFacade"/>, cards
 /// built by the dispatcher from deck shells.
 /// </summary>
-public class CastOptionsInAGameTests
+public partial class CastOptionsInAGameTests
 {
-    private static readonly ICardRepository Repo = new WithForceOfWill(new EmbeddedCardRepository());
-
-    /// <summary>The embedded pool is Modern; Force of Will (implemented, and
-    /// the one pitch Force without "if it's not your turn") is added here.</summary>
-    private sealed class WithForceOfWill(ICardRepository inner) : ICardRepository
-    {
-        private static readonly CardEntity ForceOfWill = new()
-        {
-            Name = "Force of Will",
-            ManaCost = "{3}{U}{U}",
-            Cmc = 5,
-            TypeLine = "Instant",
-            OracleText = "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell.",
-            Colors = "[\"U\"]",
-            ColorIdentity = "[\"U\"]",
-            IsImplemented = true,
-        };
-
-        public CardEntity? GetByName(string name) => name == ForceOfWill.Name ? ForceOfWill : inner.GetByName(name);
-        public IReadOnlyList<CardEntity> Search(string? q, bool implementedOnly, int limit,
-            IReadOnlyList<string>? colors = null, IReadOnlyList<string>? types = null, IReadOnlyList<int>? cmcBuckets = null) =>
-            inner.Search(q, implementedOnly, limit, colors, types, cmcBuckets);
-        public IReadOnlyList<CardEntity> GetByNames(IEnumerable<string> names) =>
-            names.Select(GetByName).OfType<CardEntity>().ToList();
-        public bool IsImplemented(string name) => name == ForceOfWill.Name || inner.IsImplemented(name);
-        public void SetImplemented(string name, bool value) => inner.SetImplemented(name, value);
-    }
+    private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
     private sealed class Table
     {
@@ -77,18 +53,15 @@ public class CastOptionsInAGameTests
             foreach (var (name, zone) in cards)
             {
                 var built = p.Zones.Library.GetCards().First(c => c.Name == name && c.Zone == ZoneType.Library);
-                p.Zones.Library.RemoveCard(built);
-                p.Zones.GetZone(zone).AddCard(built);
-                built.SetZone(zone);
+                facade.Place(p, built, zone);
                 if (zone == ZoneType.Battlefield && built is Card onBattlefield) onBattlefield.ChangeController(p);
             }
             foreach (var sub in lands)
             {
                 var land = new Land(sub.ToString(), supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { sub });
                 land.SetOwner(p); land.ChangeController(p);
-                land.SetZone(ZoneType.Battlefield);
                 OracleManaBinder.BindBasicLandMana(land, p);
-                p.Zones.Battlefield.AddCard(land);
+                facade.Place(p, land, ZoneType.Battlefield);
             }
         }
         Seat(facade.Alice, alice, aliceLands);
@@ -182,29 +155,27 @@ public class CastOptionsInAGameTests
             .SelectMany(o => o!).FirstOrDefault(o => o.CardInstanceId == card.InstanceId && o.Kind == kind);
 
     [Fact]
-    public async Task FaithlessLooting_IsCastWithFlashbackFromTheGraveyard_AndIsExiled()
+    public async Task ThinkTwice_IsCastWithFlashbackFromTheGraveyard_AndIsExiled()
     {
-        var t = Build(new[] { ("Faithless Looting", ZoneType.Graveyard) },
-            new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain },
+        var t = Build(new[] { ("Think Twice", ZoneType.Graveyard) },
+            new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
             Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
-        var looting = t.Find(t.Alice, "Faithless Looting");
+        var thinkTwice = t.Find(t.Alice, "Think Twice");
 
-        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, looting, "flashback"));
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, thinkTwice, "flashback"));
 
-        var option = Offered(prompts, looting, "Flashback");
+        var option = Offered(prompts, thinkTwice, "Flashback");
         option.Should().NotBeNull("flashback is offered from the graveyard");
         option!.Zone.Should().Be("Graveyard");
-        option.ManaCost.Should().Be("{2}{R}");
-        option.Label.Should().Be("Flashback — {2}{R}");
+        option.ManaCost.Should().Be("{2}{U}");
+        option.Label.Should().Be("Flashback — {2}{U}");
         prompts.First(p => p.LegalActions?.CastOptions?.Contains(option) == true)
-            .LegalActions!.CastableCardIds.Should().Contain(looting.InstanceId);
+            .LegalActions!.CastableCardIds.Should().Contain(thinkTwice.InstanceId);
 
         // CR 702.34a — a flashback spell is exiled instead of going anywhere else.
-        looting.Zone.Should().Be(ZoneType.Exile);
-        t.Alice.Zones.Exile.GetCards().Should().Contain(looting);
-        t.Alice.Zones.Graveyard.GetCards().Should().NotContain(looting);
-        // Draw two, then discard two (the discards are the only graveyard cards).
-        t.Alice.Zones.Graveyard.GetCards().Should().HaveCount(2);
+        thinkTwice.Zone.Should().Be(ZoneType.Exile);
+        t.Alice.Zones.Exile.GetCards().Should().Contain(thinkTwice);
+        t.Alice.Zones.Graveyard.GetCards().Should().NotContain(thinkTwice);
         t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().OnlyContain(l => l.IsTapped);
     }
 
@@ -229,6 +200,30 @@ public class CastOptionsInAGameTests
         dart.Zone.Should().Be(ZoneType.Exile);
         t.Alice.Zones.Battlefield.GetCards().Where(c => c.HasSubtype(CardSubtype.Mountain)).Should().HaveCount(1);
         t.Alice.Zones.Graveyard.GetCards().Where(c => c.HasSubtype(CardSubtype.Mountain)).Should().HaveCount(1);
+    }
+
+    /// <summary>CR 601.2g-h: mana abilities come before costs are paid, so the
+    /// Mountain sacrificed for the flashback can also be one of the three tapped
+    /// for Trinisphere's {3}. It is tapped on the battlefield, then
+    /// sacrificed.</summary>
+    [Fact]
+    public async Task LavaDart_UnderTrinisphere_TapsAMountainForMana_ThenSacrificesIt()
+    {
+        var t = Build(new[] { ("Lava Dart", ZoneType.Graveyard) },
+            new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain },
+            new[] { ("Trinisphere", ZoneType.Battlefield) }, Array.Empty<CardSubtype>());
+        var dart = t.Find(t.Alice, "Lava Dart");
+        var events = new List<(string What, ICard Card)>();
+        t.Facade.EventBus.Subscribe<PermanentTappedEvent>(e => events.Add(("tapped", e.Permanent)));
+        t.Facade.EventBus.Subscribe<CardMovedEvent>(e => events.Add(($"to {e.ToZone}", e.Card)));
+
+        await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, dart, "flashback"));
+
+        t.Bob.LifeTotal.Should().Be(19, "the spell was cast and paid for");
+        dart.Zone.Should().Be(ZoneType.Exile);
+        var sacrificed = t.Alice.Zones.Graveyard.GetCards().Single(c => c.HasSubtype(CardSubtype.Mountain));
+        events.Where(e => ReferenceEquals(e.Card, sacrificed)).Select(e => e.What)
+            .Should().Equal("tapped", "to Graveyard");
     }
 
     [Fact]
@@ -549,10 +544,10 @@ public class CastOptionsInAGameTests
     [Fact]
     public async Task ACounteredFlashbackSpell_IsExiled()
     {
-        var t = Build(new[] { ("Faithless Looting", ZoneType.Graveyard) },
-            new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain },
+        var t = Build(new[] { ("Think Twice", ZoneType.Graveyard) },
+            new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
             new[] { ("Counterspell", ZoneType.Hand) }, new[] { CardSubtype.Island, CardSubtype.Island });
-        var looting = t.Find(t.Alice, "Faithless Looting");
+        var looting = t.Find(t.Alice, "Think Twice");
         var counterspell = t.Find(t.Bob, "Counterspell");
         var aliceCast = CastOnce(t, looting, "flashback");
         var countered = false;

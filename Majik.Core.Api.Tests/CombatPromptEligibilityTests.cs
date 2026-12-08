@@ -22,15 +22,11 @@ public class CombatPromptEligibilityTests
         var creature = new Creature(name, "{1}{G}", 2, 2);
         creature.SetOwner(owner);
         creature.SetController(owner);
-        owner.Zones.Battlefield.AddCard(creature);
-        creature.SetZone(ZoneType.Battlefield);
+        owner.Game!.Place(owner, creature, ZoneType.Battlefield);
         return creature;
     }
 
-    private static RemoteAgent AliceAgent(GameFacade facade) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+    private static RemoteAgent AliceAgent(GameFacade facade) => facade.AliceAgent();
 
     [Fact]
     public async Task DeclareAttackersPrompt_CarriesTheEngineSuppliedEligibleAttackers()

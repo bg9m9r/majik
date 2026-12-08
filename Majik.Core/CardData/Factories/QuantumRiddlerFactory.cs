@@ -263,8 +263,10 @@ public sealed class QuantumRiddlerDrawReplacementEffect
 /// draw instruction (CR 616.1c — the bus's per-intent dedup guarantees
 /// this, avoiding an unbounded +1 cascade).
 /// </summary>
-public sealed class QuantumRiddlerDrawCountReplacement : IReplacementEffect<DrawCountIntent>
+public sealed class QuantumRiddlerDrawCountReplacement : IReplacementEffect<DrawCountIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _source;
+
     private readonly Player _controller;
     private readonly ICard _source;
 

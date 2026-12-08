@@ -116,7 +116,7 @@ public static class WildernessReclamationFactory
                 // permanent, so each call is gated by IsTapped.
                 foreach (var land in controller.Zones.Battlefield.GetCards().OfType<Land>())
                 {
-                    if (land.IsTapped) land.Untap();
+                    Majik.Core.Primitives.Fx.Untap(land);
                 }
             });
 

@@ -51,6 +51,13 @@ public static class CardColors
             return overrideSet;
         }
 
+        // CR 712.8e — back face up, the back face's colours (its colour
+        // indicator, CR 204), never the front face's mana symbols.
+        if (card is Card { CastFace: null, UpBackFace: { } back })
+        {
+            return back.Colors.ToHashSet();
+        }
+
         // CR 702.114 — Devoid. "This card is colorless." Devoid overrides
         // any mana-cost-derived color (the printed color indicator on a
         // Devoid card is a colorless indicator that strips the colored

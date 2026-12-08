@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -18,7 +19,8 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class ActivatedAbilityConditionGateTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private ActivatedAbility GatedAbility(Func<bool> gate)
     {
@@ -73,7 +75,7 @@ public class ActivatedAbilityConditionGateTests
     [Fact]
     public void Activator_ThrowsActivation_WhenGateFalse()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var activator = new AbilityActivator(stack);
         var ab = GatedAbility(() => false);
 
@@ -92,28 +94,19 @@ public class ActivatedAbilityConditionGateTests
 
     // ── Context-aware gate (Task 3.1) ──────────────────────────────────────
 
-    private static Majik.Core.Game.GameContext Ctx(Player self, params Player[] all) =>
-        new(
-            self: self,
-            allPlayers: all,
-            activePlayer: self,
-            turnNumber: 1,
-            currentPhase: null,
-            stack: new Majik.Core.Stack.Stack());
-
     [Fact]
     public void CtxGate_Preferred_WhenContextSupplied()
     {
         // The context-aware gate reads the supplied game; here it returns true
         // iff there are any opponents.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ab = new ActivatedAbility(
             source: new Land("L"),
             controller: _alice,
             canActivateCheck: () => false, // context-less would say false
             canActivateCheckCtx: g => g.Opponents.Count > 0);
 
-        ab.CanActivateNow(Ctx(_alice, _alice, bob)).Should().BeTrue();
+        ab.CanActivateNow(_game.Context()).Should().BeTrue();
     }
 
     [Fact]
@@ -134,29 +127,29 @@ public class ActivatedAbilityConditionGateTests
     [Fact]
     public void CtxGate_ReadsLiveState()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ab = new ActivatedAbility(
             source: new Land("L"),
             controller: _alice,
             canActivateCheckCtx: g => g.Opponents.Any(o => o.LifeLostThisTurn > 0));
 
-        ab.CanActivateNow(Ctx(_alice, _alice, bob)).Should().BeFalse();
+        ab.CanActivateNow(_game.Context()).Should().BeFalse();
         bob.LoseLife(2);
-        ab.CanActivateNow(Ctx(_alice, _alice, bob)).Should().BeTrue();
+        ab.CanActivateNow(_game.Context()).Should().BeTrue();
     }
 
     [Fact]
     public void CtxGate_MirroredOntoStackCopy_ByActivator()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         bob.LoseLife(1);
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var activator = new AbilityActivator(stack);
         var ab = new ActivatedAbility(
             source: new Land("L"),
             controller: _alice,
             canActivateCheckCtx: g => g.Opponents.Any(o => o.LifeLostThisTurn > 0));
 
-        activator.CanActivate(ab, _alice, Ctx(_alice, _alice, bob)).Should().BeTrue();
+        activator.CanActivate(ab, _alice, _game.Context()).Should().BeTrue();
     }
 }

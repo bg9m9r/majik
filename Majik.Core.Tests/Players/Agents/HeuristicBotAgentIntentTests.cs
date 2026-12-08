@@ -11,6 +11,7 @@ using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Instant = Majik.Core.Cards.Instant;
 using Land = Majik.Core.Cards.Land;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -21,18 +22,18 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class HeuristicBotAgentIntentTests
 {
-    private readonly Player _self = new("Self", 20);
-    private readonly Player _opp = new("Opp", 20);
+    private readonly TestGame _game = new();
+    private Player _self => _game.Alice;
+    private Player _opp => _game.Bob;
 
     private GameContext NewCtx() =>
         new(_self, new[] { _self, _opp }, _self,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
     private Creature AddCreature(Player owner, string name, int p, int t)
     {
         var c = new Creature(name, "1G", p, t) { Owner = owner, Controller = owner };
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -51,9 +52,10 @@ public class HeuristicBotAgentIntentTests
     [Fact]
     public async Task ChooseMode_PicksHeal_WhenLifeLow()
     {
-        var lowSelf = new Player("Self", 4);
+        var lowSelf = _self;
+        lowSelf.SetLifeTotal(4);
         var ctx = new GameContext(lowSelf, new[] { lowSelf, _opp }, lowSelf,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var bot = new HeuristicBotAgent();
         var idx = await bot.ChooseModeAsync(ctx,
@@ -203,14 +205,12 @@ public class HeuristicBotAgentIntentTests
 
         // Hand: Ponder (Cantrip — not reactive) only. Expect 0 reserve.
         var ponder = new Instant("Ponder", "{U}") { Owner = _self, Controller = _self };
-        ponder.SetZone(ZoneType.Hand);
-        _self.Zones.Hand.AddCard(ponder);
+        _game.Place(_self, ponder, ZoneType.Hand);
         bot.ManaHoldReserveForTests(NewCtx()).Should().Be(0);
 
         // Add Lava Spike (Burn — reactive). Expect reserve = its CMC (1).
         var bolt = new Instant("Lava Spike", "{R}") { Owner = _self, Controller = _self };
-        bolt.SetZone(ZoneType.Hand);
-        _self.Zones.Hand.AddCard(bolt);
+        _game.Place(_self, bolt, ZoneType.Hand);
         bot.ManaHoldReserveForTests(NewCtx()).Should().Be(1);
     }
 
@@ -223,8 +223,7 @@ public class HeuristicBotAgentIntentTests
 
         var bot = new HeuristicBotAgent();
         var ponder = new Instant("Ponder", "{U}") { Owner = _self, Controller = _self };
-        ponder.SetZone(ZoneType.Hand);
-        _self.Zones.Hand.AddCard(ponder);
+        _game.Place(_self, ponder, ZoneType.Hand);
 
         bot.ManaHoldReserveForTests(NewCtx()).Should().Be(1);
     }
@@ -238,8 +237,7 @@ public class HeuristicBotAgentIntentTests
 
         var bot = new HeuristicBotAgent(altCostProbe: null, cardRepository: repo.Object);
         var bolt = new Instant("Lava Spike", "{R}") { Owner = _self, Controller = _self };
-        bolt.SetZone(ZoneType.Hand);
-        _self.Zones.Hand.AddCard(bolt);
+        _game.Place(_self, bolt, ZoneType.Hand);
 
         bot.ManaHoldReserveForTests(NewCtx()).Should().Be(0);
     }
@@ -250,8 +248,8 @@ public class HeuristicBotAgentIntentTests
     public void Sequencing_Ramp_AcceleratedWhenManaLight()
     {
         // 2 lands in play (< 4) → Ramp gets +4 bonus.
-        _self.Zones.Battlefield.AddCard(new Land("Forest") { Owner = _self, Controller = _self });
-        _self.Zones.Battlefield.AddCard(new Land("Forest") { Owner = _self, Controller = _self });
+        _game.Place(_self, new Land("Forest") { Owner = _self, Controller = _self });
+        _game.Place(_self, new Land("Forest") { Owner = _self, Controller = _self });
 
         var sorcery = new Majik.Core.Cards.Sorcery("Rampant Growth", "{1}{G}")
         { Owner = _self, Controller = _self };
@@ -269,7 +267,7 @@ public class HeuristicBotAgentIntentTests
     {
         // 4+ lands in play → Ramp bonus does NOT apply.
         for (var i = 0; i < 5; i++)
-            _self.Zones.Battlefield.AddCard(new Land($"Forest{i}") { Owner = _self, Controller = _self });
+            _game.Place(_self, new Land($"Forest{i}") { Owner = _self, Controller = _self });
 
         var sorcery = new Majik.Core.Cards.Sorcery("Rampant Growth", "{1}{G}")
         { Owner = _self, Controller = _self };
@@ -301,9 +299,10 @@ public class HeuristicBotAgentIntentTests
     [Fact]
     public void Sequencing_Heal_BoostedWhenLifeLow()
     {
-        var lowSelf = new Player("Self", 4);
+        var lowSelf = _self;
+        lowSelf.SetLifeTotal(4);
         var ctx = new GameContext(lowSelf, new[] { lowSelf, _opp }, lowSelf,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var sorcery = new Majik.Core.Cards.Sorcery("Healing Salve", "{W}")
         { Owner = lowSelf, Controller = lowSelf };

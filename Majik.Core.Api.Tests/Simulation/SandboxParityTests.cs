@@ -126,6 +126,25 @@ public sealed class SandboxParityTests
             "SandboxGame is constructed without any IO bridge by design");
     }
 
+    /// <summary>
+    /// #4508: a copy of a game in progress is composed as the game was: the
+    /// same services, wired the same way, none of them the live game's.
+    /// </summary>
+    [Fact]
+    public async Task ACopyOfAGameInProgress_HasTheSameServices_WiredTheSameWay()
+    {
+        var live = BuildBotGame(seed: 42);
+        await DriveAsync(live, maxTurns: 2);
+
+        var sandbox = SandboxGame.From([live.Alice, live.Bob], new GameRandom(seed: 7), _ => new DeterministicBotAgent());
+
+        ServiceGraph.ShouldMatch(sandbox.Game.Services, live.Services);
+        // A frozen position (the bot's search tree) is a copy of the same kind.
+        var frozen = GameStateCloner.Clone(sandbox.State.Players).Players;
+        ServiceGraph.ShouldMatch(frozen[0].Game!.Services, live.Services);
+        frozen.Should().OnlyContain(p => ReferenceEquals(p.Game, frozen[0].Game));
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>

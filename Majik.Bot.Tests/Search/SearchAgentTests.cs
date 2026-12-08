@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Stack;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -23,21 +24,15 @@ public class SearchAgentTests
     [Fact]
     public async Task SearchAgent_TcsMechanism_ProducesCorrectDecisionAndResumes()
     {
-        var player = new Player("Alice", 20);
+        var game = new TestGame();
+        var player = game.Alice;
         var agent = new SearchAgent(player);
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.ChangeOwner(player);
-        player.Zones.Battlefield.AddCard(bear);
+        game.Place(player, bear);
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: player,
-            allPlayers: new[] { player },
-            activePlayer: player,
-            turnNumber: 1,
-            currentPhase: StepStateType.DeclareAttackers,
-            stack: stack);
+        game.SetTurn(player, StepStateType.DeclareAttackers);
+        var ctx = game.Context(player);
 
         // Search side takes the decision task BEFORE the engine side runs:
         // publishing a decision swaps in a fresh pending task, so reading
@@ -76,21 +71,22 @@ public class SearchAgentTests
     [Fact]
     public async Task SearchAgent_Capture_PausesAtDeclareAttackers_ReportsLegalMoves_ThenResumes()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(bear);
+        game.Place(alice, bear);
         bear.ClearSummoningSickness();
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var aliceId = alice.Id;

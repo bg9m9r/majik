@@ -54,6 +54,13 @@ public static class ActivatedAbilityPolicy
         Player self,
         ArchetypeWeights weights)
     {
+        // CR 702.49 — ninjutsu swaps an unblocked attacker for the card in
+        // hand; the generic cost/effect split reads neither side of the swap.
+        if (Majik.Core.Keywords.Ninjutsu.IsNinjutsu(ability))
+        {
+            return NinjutsuDelta(ability, self, weights);
+        }
+
         // CR 602 + CR 701.23 — land-fetch shape special case. The generic
         // cost/effect split below mis-scores a fetchland crack: CostDelta
         // charges a FULL -ManaSources for sacrificing the land source, but
@@ -96,6 +103,34 @@ public static class ActivatedAbilityPolicy
         var costDelta = CostDelta(ability, self, weights);
         var effectDelta = EffectDelta(ability, ctx, self, weights);
         return costDelta + effectDelta;
+    }
+
+    /// <summary>
+    /// CR 702.49 — what ninjutsu changes on the board: the card comes in
+    /// tapped and attacking, unblocked, and the attacker it replaces goes back
+    /// to the hand (the one the cost offers first, which is the one the bot
+    /// returns: a card before a token, then the least power). Worth it when
+    /// the card hits harder than what it replaces, or has an ability that its
+    /// combat damage or presence pays off; a returned card costs the tempo of
+    /// casting it again, and a returned token is gone (CR 111.7).
+    /// </summary>
+    private static double NinjutsuDelta(IActivatedAbility ability, Player self, ArchetypeWeights weights)
+    {
+        var returned = ability.Costs.OfType<IChooseCardsCost>()
+            .SelectMany(c => c.EligibleCards(self)).OfType<Permanent>().FirstOrDefault();
+        if (returned is null || ability.Source is not Permanent card) return -weights.Tempo;
+
+        var (inPower, inToughness) = card is Creature c ? (Math.Max(0, c.Power), Math.Max(0, c.Toughness)) : (0, 0);
+        var (outPower, outToughness) = returned is Creature r ? (Math.Max(0, r.Power), Math.Max(0, r.Toughness)) : (0, 0);
+        var delta = weights.BoardPower * (inPower - outPower) + weights.BoardToughness * (inToughness - outToughness);
+        // The hand keeps its size when a card comes back; a token does not.
+        if (returned.IsToken) delta -= weights.HandSize;
+        else delta -= weights.Tempo * 0.5;
+        // A triggered ability (most print "deals combat damage to a player")
+        // or a planeswalker is what the swap is for.
+        if (card.Abilities.OfType<ITriggeredAbility>().Any()) delta += weights.HandSize * 0.5;
+        if (card is Planeswalker) delta += weights.KeyCardInPlay;
+        return delta;
     }
 
     /// <summary>
@@ -440,7 +475,10 @@ public static class ActivatedAbilityPolicy
             return weights.LifeDelta * amount * 0.5 + weights.Tempo * 0.25;
         }
 
-        if (Mentions(combined, "counter target") && !ctx.Stack.IsEmpty)
+        // #4299 / CR 701.5b: nothing to counter when every opposing spell can't be countered.
+        if (Mentions(combined, "counter target") && !ctx.Stack.IsEmpty
+            && ctx.Stack.GetAll().Any(o => !ReferenceEquals(o.Controller, ctx.Self)
+                && Majik.Core.Players.Agents.TargetPoolDefaults.IsCounterable(o)))
         {
             return weights.Tempo * 3 + weights.OpponentThreats * -1;
         }

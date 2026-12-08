@@ -132,7 +132,7 @@ public static class GhostlyFlickerFactory
                 {
                     new Effect(
                         $"{CardName}: exile two target permanents you control, then return them under your control",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2c — resolve each chosen target
                             // independently; an illegal-at-resolution pick
@@ -140,7 +140,7 @@ public static class GhostlyFlickerFactory
                             // is a no-op without affecting the other target.
                             foreach (var raw in rawTargets)
                             {
-                                Blink(raw, caster);
+                                await BlinkAsync(raw, caster, rc).ConfigureAwait(false);
                             }
                         }),
                 };
@@ -152,7 +152,7 @@ public static class GhostlyFlickerFactory
     /// control (CR 701.21 + CR 614). Mirrors the raw owner-routed zone moves in
     /// <see cref="EphemerateFactory.BuildSpellDefinition"/>.
     /// </summary>
-    private static void Blink(object raw, Player caster)
+    private static async ValueTask BlinkAsync(object raw, Player caster, ResolutionContext rc)
     {
         // CR 608.2b — target must still be a permanent on the battlefield that
         // the caster controls ("you control").
@@ -174,9 +174,10 @@ public static class GhostlyFlickerFactory
 
         // CR 614 — return to the battlefield "under your control" in the same
         // resolution (no delayed trigger). CR 400.7 — a new object.
-        targetOwner.Zones.Exile.RemoveCard(target);
-        caster.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
-        target.SetController(caster);   // "under your control" (CR 614)
+        // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+        // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+        // enters, choose") is asked.
+        // "Under your control" (CR 614): the caster's.
+        await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(target, caster, rc).ConfigureAwait(false);
     }
 }

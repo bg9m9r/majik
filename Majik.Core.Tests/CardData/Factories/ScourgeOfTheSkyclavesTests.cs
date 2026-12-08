@@ -123,8 +123,7 @@ public class ScourgeOfTheSkyclavesTests
         _alice.LifeTotal = 20;
         _bob.LifeTotal = 20;
 
-        var scourge = ScourgeOfTheSkyclavesFactory.Create(
-            _alice, AllPlayers, effects, bus, triggers: null);
+        var scourge = ScourgeOfTheSkyclavesFactory.Create(_alice).InGame(effects, AllPlayers().ToArray());
         scourge.ActiveEffects = effects;
         scourge.SetZone(ZoneType.Library);
         _alice.Zones.Library.AddCard(scourge);
@@ -136,7 +135,7 @@ public class ScourgeOfTheSkyclavesTests
         scourge.Toughness.Should().Be(0);
 
         // Alice drops to 5, Bob still 20 → highest 20 → still 0/0. Life loss
-        // here pokes Player.LoseLife directly (no PlayerService/event), so
+        // here pokes Player.LoseLife directly (no game, so no event), so
         // invalidate the layer-system cache explicitly via Clear() —
         // production's LifeChangedEvent would do this.
         _alice.LoseLife(15);
@@ -178,8 +177,7 @@ public class ScourgeOfTheSkyclavesTests
         _alice.LifeTotal = 20; // half = 10
         _bob.LifeTotal = 15;   // half = 7.5 → rounded up = 8
 
-        var scourge = ScourgeOfTheSkyclavesFactory.Create(
-            _alice, AllPlayers, effects: null, eventBus: bus, triggers: triggers);
+        var scourge = ScourgeOfTheSkyclavesFactory.Create(_alice, triggers: triggers);
         scourge.SetWasKicked(true); // simulate kicker-paid cast (CR 702.33).
         scourge.SetZone(ZoneType.Stack);
 
@@ -208,8 +206,7 @@ public class ScourgeOfTheSkyclavesTests
         _alice.LifeTotal = 20;
         _bob.LifeTotal = 15;
 
-        var scourge = ScourgeOfTheSkyclavesFactory.Create(
-            _alice, AllPlayers, effects: null, eventBus: bus, triggers: triggers);
+        var scourge = ScourgeOfTheSkyclavesFactory.Create(_alice, triggers: triggers);
         // WasKicked stays false — no kicker paid.
         scourge.SetZone(ZoneType.Stack);
 

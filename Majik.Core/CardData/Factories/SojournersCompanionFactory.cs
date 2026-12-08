@@ -181,19 +181,7 @@ public static class SojournersCompanionFactory
                     // Tap() on the shape-test path. Mirrors
                     // SearchSpellFactory.SearchLandToBattlefieldSpell.
                     var zones = ZoneServiceRegistry.Get(owner);
-                    if (zones != null)
-                    {
-                        zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, owner);
-                        if (pick is Permanent permRouted && !permRouted.IsTapped)
-                            permRouted.Tap();
-                    }
-                    else
-                    {
-                        owner.Zones.Library.RemoveCard(pick);
-                        owner.Zones.Battlefield.AddCard(pick);
-                        pick.SetZone(ZoneType.Battlefield);
-                        if (pick is Permanent { IsTapped: false } perm) perm.Tap();
-                    }
+                    ZoneService.PutOntoBattlefieldTapped(pick, owner, zones);
                 }
 
                 // CR 701.20a — shuffle after the search resolves.

@@ -113,7 +113,7 @@ public static class ManifoldMouseFactory
                 if (trigger == null) return;
                 if (trigger.ChosenTargets.Count == 0) return;
                 if (trigger.ChosenTargets[0].Count == 0) return;
-                if (trigger.ChosenTargets[0][0] is not Creature target) return;
+                if (trigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolve-time legality recheck: the chosen target
                 // must still be a Mouse the controller controls on the

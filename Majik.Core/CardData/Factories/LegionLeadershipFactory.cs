@@ -142,9 +142,10 @@ public static class LegionLeadershipFactory
 
     private static void Resolve(object resolved)
     {
-        // CR 608.2b — illegal target: only Creatures on the battlefield
-        // with a live continuous-effects service are affected.
-        if (resolved is not Creature target) return;
+        // CR 608.2b — illegal target: only creatures on the battlefield
+        // with a live continuous-effects service are affected. #4352 — a
+        // creature by its current types (an animated land too, CR 613.1d).
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
@@ -152,7 +153,7 @@ public static class LegionLeadershipFactory
         // creature's current power) at the moment Legion Leadership starts
         // resolving. Registers a Layer 7c +X/+0 pump via the target's own
         // ActiveEffects service (same snapshot pattern as BerserkFactory).
-        var x = target.GetPower();
+        var x = target.GetEffectivePower();
         if (x > 0)
         {
             target.ActiveEffects.Register(

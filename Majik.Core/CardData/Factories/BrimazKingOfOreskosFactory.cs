@@ -27,36 +27,15 @@ namespace Majik.Core.CardData.Factories;
 /// - 3/4 Legendary white Cat Soldier, mana cost {1}{W}{W}.
 /// - <b>Vigilance (CR 702.21)</b>: a <see cref="KeywordAbility"/> marker, read
 ///   by the combat tap path.
-/// - <b>Attack token rider (CR 508.3g)</b>: a <see cref="TriggeredAbility"/> on
+/// - <b>Attack token rider (CR 508.4)</b>: a <see cref="TriggeredAbility"/> on
 ///   <see cref="Triggers.OnAttackSelf"/> that creates a 1/1 white Cat Soldier
-///   token with vigilance and splices it into the in-progress combat via
-///   <see cref="CombatManager.AddTappedAndAttackingToken"/>. That seam taps the
-///   token (CR 508.3); the printed token has vigilance, but a creature "put
-///   onto the battlefield attacking" was never "declared as an attacker"
-///   (CR 508.3g), so the vigilance don't-tap rule (CR 508.1k) never applied —
-///   the token enters tapped via the splice regardless. Same shape as
-///   <see cref="HanweirGarrisonFactory"/> / <see cref="HeroOfBladeholdFactory"/>.
-/// - <b>Block token rider (CR 509.1h — token blocking a specific attacker)</b>:
-///   a <see cref="TriggeredAbility"/> on <see cref="Triggers.OnBlockSelf"/> that
-///   creates a 1/1 white Cat Soldier token with vigilance and splices it into
-///   the in-progress combat as a token that is already blocking the SAME
-///   attacker Brimaz blocked (the attacker travels on
-///   <see cref="CreatureBlocksEvent"/> and is captured by the trigger's
-///   condition), via the new
-///   <see cref="CombatManager.AddBlockingToken"/> seam — the block-side sibling
-///   of <see cref="CombatManager.AddTappedAndAttackingToken"/>.
-///
-/// ## No-combat fallback
-/// Same posture as <see cref="HanweirGarrisonFactory"/>: when
-/// <paramref name="combat"/> is null (shape / dispatcher tests) the tokens
-/// still enter the battlefield, just not attacking / blocking — the combat
-/// fidelity requires a live combat to splice into.
-///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only (the <see cref="NamedCardFactory"/>
-///   dispatch target). Vigilance + both riders attached; tokens enter plain.
-/// - <see cref="Create(Player, TriggerManager?, CombatManager?, ZoneService?)"/>
-///   — fully wired.
+///   token with vigilance, attacking (<see cref="EntersAttacking"/>). The card
+///   says only "attacking", so it is untapped.
+/// - <b>Block token rider (CR 509.4)</b>: a <see cref="TriggeredAbility"/> on
+///   <see cref="Triggers.OnBlockSelf"/> that creates the same token blocking the
+///   attacker Brimaz blocked (it travels on <see cref="CreatureBlocksEvent"/>
+///   and is captured by the trigger's condition),
+///   via <see cref="EntersAttacking.Block"/>.
 /// </summary>
 [CardName("Brimaz, King of Oreskos")]
 public static class BrimazKingOfOreskosFactory
@@ -79,11 +58,11 @@ public static class BrimazKingOfOreskosFactory
 
     /// <summary>
     /// Construct Brimaz with no live runtime wiring (the dispatch target).
-    /// Both attack and block riders are attached to the card shape; the token
-    /// riders create plain battlefield tokens (no combat splice).
+    /// Both attack and block riders are attached to the card shape;
+    /// outside a combat the tokens enter neither attacking nor blocking.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, triggers: null, combat: null, zones: null);
+        Create(owner, triggers: null, zones: null);
 
     /// <summary>
     /// Construct Brimaz with optional runtime services.
@@ -92,16 +71,11 @@ public static class BrimazKingOfOreskosFactory
     /// <param name="triggers">When supplied, both riders are registered so the
     /// matching <see cref="CreatureAttacksEvent"/> / <see cref="CreatureBlocksEvent"/>
     /// land them on the stack automatically.</param>
-    /// <param name="combat">When supplied, the attack token is spliced in tapped
-    /// and attacking (<see cref="CombatManager.AddTappedAndAttackingToken"/>) and
-    /// the block token is spliced in blocking the captured attacker
-    /// (<see cref="CombatManager.AddBlockingToken"/>).</param>
     /// <param name="zones">When supplied, tokens are created through the
     /// ZoneService so their ETB <see cref="CardMovedEvent"/> fires.</param>
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        CombatManager? combat,
         ZoneService? zones)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -124,17 +98,11 @@ public static class BrimazKingOfOreskosFactory
         // CR 508.3g — "Whenever Brimaz attacks, create a 1/1 white Cat Soldier
         // creature token with vigilance that's attacking."
         // ----------------------------------------------------------------
-        var attackEffect = Effect.WithContext(
+        // "attacking", not "tapped and attacking": the Cat enters untapped.
+        var attackEffect = new Effect(
             $"{CardName}: create a 1/1 white Cat Soldier (vigilance) attacking",
-            rc =>
-            {
-                var token = TokenFactory.CreateOnBattlefield(
-                    CatSoldierSpec(), card.Controller ?? owner, ResolvingGame.Zones(rc, zones));
-                // CR 508.3g — splice the token into the in-progress combat as
-                // tapped and attacking the same defender. No-combat fallback:
-                // token stays on the battlefield not attacking.
-                combat?.AddTappedAndAttackingToken(token);
-            });
+            async ctx => await EntersAttacking.CreateTokensAsync(
+                ctx, card.Controller ?? owner, CatSoldierSpec(), tapped: false).ConfigureAwait(false));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -162,14 +130,11 @@ public static class BrimazKingOfOreskosFactory
             {
                 var token = TokenFactory.CreateOnBattlefield(
                     CatSoldierSpec(), card.Controller ?? owner, ResolvingGame.Zones(ctx, zones));
-                // CR 509.1h — splice the token in as a token already blocking
-                // the same attacker Brimaz blocked. No-combat fallback (or the
-                // attacker already left combat): token stays on the battlefield
-                // not blocking.
+                // CR 509.4 — the Cat is blocking the attacker Brimaz blocked.
                 var blocked = capturedBlockedAttacker;
                 if (blocked != null)
                 {
-                    combat?.AddBlockingToken(token, blocked);
+                    EntersAttacking.Block(token, blocked);
                 }
             });
 

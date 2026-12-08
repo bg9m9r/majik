@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -106,7 +107,7 @@ public static class BottleGnomesFactory
                 // CR 119.3 — lifegain fired unconditionally per the printed
                 // "You gain 3 life". The gnomes is already gone (sacrifice
                 // was paid as a cost), so the controller still resolves it.
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
             });
 
         var ability = new ActivatedAbility(

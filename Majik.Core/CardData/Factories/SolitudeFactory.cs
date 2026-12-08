@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -103,14 +104,14 @@ public static class SolitudeFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return; // "up to one" — zero is legal
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 // "other" — cannot target Solitude itself even if somehow legal.
                 if (ReferenceEquals(target, card)) return;
                 if (target.Zone != ZoneType.Battlefield) return; // illegal at resolution
 
                 // Snapshot power BEFORE moving the creature (CR 112.7a — last
                 // known information once it leaves the battlefield).
-                var snapshotPower = target.Power;
+                var snapshotPower = target.GetEffectivePower();
                 var targetController = target.Controller ?? target.Owner;
 
                 // Exile (CR 701.21).
@@ -125,7 +126,7 @@ public static class SolitudeFactory
                 // Lifegain to the exiled creature's controller (CR 119.3).
                 if (targetController != null && snapshotPower > 0)
                 {
-                    targetController.GainLife(snapshotPower);
+                    Fx.GainLife(targetController, snapshotPower);
                 }
             });
 
@@ -152,7 +153,7 @@ public static class SolitudeFactory
                     // than self for Removal intent (HeuristicBotAgent.Score).
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !ReferenceEquals(c, card))
                         .Cast<object>()
                         .ToList()),

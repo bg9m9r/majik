@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "C")]
 public class DreamstoneHedronTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // --------------------------------------------------------------
     // Card identity + dispatch
@@ -115,14 +117,12 @@ public class DreamstoneHedronTests
         {
             var c = new Card($"Library card {i}", "");
             c.SetOwner(_alice);
-            _alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_alice, c, ZoneType.Library);
             drawn.Add(c);
         }
 
         var hedron = (Artifact)NamedCardFactory.Create("Dreamstone Hedron", _alice);
-        _alice.Zones.Battlefield.AddCard(hedron);
-        hedron.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, hedron);
 
         var draw = hedron.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -151,8 +151,7 @@ public class DreamstoneHedronTests
     public void Activate_Cantrip_EmptyLibrary_NoDraw_StillSacrifices()
     {
         var hedron = (Artifact)NamedCardFactory.Create("Dreamstone Hedron", _alice);
-        _alice.Zones.Battlefield.AddCard(hedron);
-        hedron.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, hedron);
 
         var draw = hedron.Abilities.OfType<ActivatedAbility>().Single();
 

@@ -106,7 +106,7 @@ public static class FerventChampionFactory
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
@@ -157,7 +157,7 @@ public static class FerventChampionFactory
                 if (attackTrigger == null) return;
                 if (attackTrigger.ChosenTargets.Count == 0) return;
                 if (attackTrigger.ChosenTargets[0].Count == 0) return;
-                if (attackTrigger.ChosenTargets[0][0] is not Creature knight) return;
+                if (attackTrigger.ChosenTargets[0][0] is not Permanent knight || !knight.IsEffectivelyCreature()) return;
                 // Re-validate at resolution (CR 608.2b) — still another Knight
                 // the controller controls.
                 if (ReferenceEquals(knight, card)) return;

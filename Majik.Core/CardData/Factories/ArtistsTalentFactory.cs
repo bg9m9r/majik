@@ -225,7 +225,7 @@ public static class ArtistsTalentFactory
                 && !intent.IsCombatDamage
                 && AngrathsMaraudersFactory.SourceControlledBy(intent, card.Controller)
                 && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller),
-            bonus: DamageBonus));
+            bonus: DamageBonus, source: card));
     }
 
     /// <summary>

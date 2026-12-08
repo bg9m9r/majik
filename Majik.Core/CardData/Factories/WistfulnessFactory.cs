@@ -108,12 +108,12 @@ public static class WistfulnessFactory
         // opponent controls." CR 603.4 intervening-if on SpentAtLeast(G, 2).
         // ----------------------------------------------------------------
         TriggeredAbility? ggTrigger = null;
-        var ggEffect = new Effect(
+        var ggEffect = Effect.WithContext(
             $"{CardName}: exile target artifact/enchantment an opponent controls (if GG spent)",
-            () =>
+            rc =>
             {
                 ResolveExile(card, owner, ggTrigger);
-                card.ClearPendingCastColors();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         ggTrigger = new TriggeredAbility(
@@ -121,7 +121,7 @@ public static class WistfulnessFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { ggEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Green, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Green, 2),
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
@@ -147,13 +147,13 @@ public static class WistfulnessFactory
         // UU ETB — "if {U}{U} spent, draw two cards, then discard a card."
         // CR 603.4 intervening-if on SpentAtLeast(Blue, 2).
         // ----------------------------------------------------------------
-        var uuEffect = new Effect(
+        var uuEffect = Effect.WithContext(
             $"{CardName}: draw {DrawCount} then discard {DiscardCount} (if UU spent)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 DrawThenDiscard(controller);
-                card.ClearPendingCastColors();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         var uuTrigger = new TriggeredAbility(
@@ -161,7 +161,7 @@ public static class WistfulnessFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { uuEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Blue, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Blue, 2),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(uuTrigger);

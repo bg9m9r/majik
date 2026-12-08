@@ -87,8 +87,7 @@ public sealed class BuildTimeTriggersInAGameTests
         worker.Zone.Should().Be(ZoneType.Graveyard);
         AskedOf(t, "Arcbound Worker").Should().Be(1, "its controller is asked");
         ((Permanent)thopter).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(yes ? 1 : 0);
-        ((Permanent)worker).Counters.Count(CounterType.PlusOnePlusOne).Should().Be(yes ? 0 : 1,
-            "declined, the counter stays recorded on the card");
+        ((Permanent)worker).Counters.HasAny.Should().BeFalse("a card in a graveyard has no counters (CR 400.7)");
     }
 
     /// <summary>CR 702.43a — "target artifact creature": the controller chooses,

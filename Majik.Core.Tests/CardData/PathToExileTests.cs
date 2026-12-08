@@ -212,7 +212,7 @@ public class PathToExileTests : IDisposable
         recording.LastLabel.Should().Be("basic land card");
 
         // CR 701.20a — library still shuffled despite zero pick.
-        shuffles.Should().Contain(e => e.Reason == "path-to-exile");
+        shuffles.Should().Contain(e => e.Reason == "search:Path to Exile");
     }
 
     /// <summary>

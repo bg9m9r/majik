@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -17,21 +18,16 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class CopyCharacteristicsEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Land BattlefieldLand(Player owner, string name = "Some Land")
-    {
-        var land = new Land(name);
-        land.SetOwner(owner);
-        land.SetController(owner);
-        land.Zone = Majik.Core.Zones.ZoneType.Battlefield;
-        return land;
-    }
+    private Land BattlefieldLand(Player owner, string name = "Some Land") =>
+        _game.Place(owner, new Land(name));
 
     [Fact]
     public void Copy_OfNoncreatureArtifact_CopiesTypesAndSubtypes()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
 
         // Source: an Artifact card (Equipment subtype).
@@ -51,7 +47,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OfCreature_CopiesCreatureTypeAndPT()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
 
         var goyf = new Creature("Hill Giant", "{3}{R}", 3, 3);
@@ -71,13 +67,9 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OntoCreature_SurfacesCopiedPTThroughCompute()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         // Copier is itself a creature so Compute seeds a CreatureCharacteristics.
-        var copier = new Creature("Clone", "{3}{U}", 0, 0)
-        {
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var copier = _game.Place(_game.Alice, new Creature("Clone", "{3}{U}", 0, 0));
         var original = new Creature("Bear", "{1}{G}", 2, 2);
 
         svc.Register(new CopyCharacteristicsEffect(copier, original));
@@ -89,7 +81,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_CopiesKeywordAbilities()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
 
         var flyer = new Creature("Air Elemental", "{3}{U}{U}", 4, 4) { Owner = _alice };
@@ -104,7 +96,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_ExposesCopiedNameAndManaCost()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
@@ -120,7 +112,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OfLegendarySource_SurfacesCopiedLegendarySupertype()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
 
         // Source is a Legendary creature. CR 707.2 — supertypes are copiable.
@@ -137,15 +129,9 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OntoCreature_SurfacesCopiedColorAndSupertype()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         // Copier is itself a creature so Compute seeds a CreatureCharacteristics.
-        var copier = new Creature("Clone", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var copier = _game.Place(_alice, new Creature("Clone", "{3}{U}", 0, 0));
         // Source: a mono-green Legendary bear.
         var original = new Creature("Legendary Bear", "{1}{G}", 2, 2,
             supertypes: new[] { CardSupertype.Legendary });
@@ -163,14 +149,8 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OfColorlessSource_ClearsTargetPrintedColor()
     {
-        var svc = new ContinuousEffectsService();
-        var copier = new Creature("Clone", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var copier = _game.Place(_alice, new Creature("Clone", "{3}{U}", 0, 0));
         // CR 707.2 — copying a colourless artifact creature makes the copy
         // colourless (the printed blue is overwritten, not unioned).
         var golem = new Creature("Colorless Golem", "{4}", 3, 3);
@@ -190,7 +170,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void RegisterCopy_DefaultRebind_MirrorsSourcesPrintedActivatedAbility_BoundToTarget()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
         land.ActiveEffects = svc;
 
@@ -221,7 +201,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void RegisterCopy_DefaultRebind_MirrorsSourcesPrintedTriggeredAbility_BoundToTarget()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
         land.ActiveEffects = svc;
 
@@ -244,7 +224,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void RegisterCopy_DefaultRebind_SkipsKeywordAndManaAbilities()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
         land.ActiveEffects = svc;
 
@@ -272,7 +252,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void RegisterCopy_DefaultRebind_MirroredAbilities_RevokedAtEndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
         land.ActiveEffects = svc;
 
@@ -299,14 +279,8 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OntoCreature_SurfacesCopiedNameThroughEffectiveName()
     {
-        var svc = new ContinuousEffectsService();
-        var copier = new Creature("Clone", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var copier = _game.Place(_alice, new Creature("Clone", "{3}{U}", 0, 0));
         var original = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
         svc.Register(new CopyCharacteristicsEffect(copier, original));
@@ -321,14 +295,8 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OntoCreature_SurfacesCopiedManaCostThroughEffectiveManaCost()
     {
-        var svc = new ContinuousEffectsService();
-        var copier = new Creature("Clone", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var copier = _game.Place(_alice, new Creature("Clone", "{3}{U}", 0, 0));
         var original = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
         svc.Register(new CopyCharacteristicsEffect(copier, original));
@@ -341,14 +309,8 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OntoCreature_SurfacesCopiedManaValueThroughEffectiveManaValue()
     {
-        var svc = new ContinuousEffectsService();
-        var copier = new Creature("Clone", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var copier = _game.Place(_alice, new Creature("Clone", "{3}{U}", 0, 0));
         // Source mana value 6 ({4}{W}{W}); the clone's printed mana value is 4
         // ({3}{U}). CR 202.3b / 707.2 — mana value is derived from the (copied)
         // mana cost, so the EFFECTIVE mana value must report the source's 6.
@@ -365,14 +327,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void EffectiveManaValue_WithoutCopy_FallsBackToPrintedManaValue()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var bear = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         bear.GetEffectiveManaValue().Should().Be(2);
     }
@@ -387,15 +342,9 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void ManaValueTargetFilter_ReadsCopiedManaValue_OnBattlefieldClone()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         // A printed mana value 2 creature ({1}{G}) on the battlefield.
-        var clone = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var clone = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         // Before the copy: printed mana value 2 — does NOT satisfy
         // "permanent with mana value 4 or greater".
@@ -417,14 +366,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void EffectiveName_WithoutCopy_FallsBackToPrintedName()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var bear = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         // No copy effect → effective reads fall through to the printed values.
         bear.GetEffectiveName().Should().Be("Grizzly Bears");
@@ -443,7 +385,7 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_ExpiresAtEndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var land = BattlefieldLand(_alice);
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
@@ -479,13 +421,7 @@ public class CopyCharacteristicsEffectTests
     /// value and abilities to mirror.</summary>
     private Creature FlippedEffectivePlaneswalkerSource(ContinuousEffectsService svc)
     {
-        var src = new Creature("Hero Front", "{1}{U}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var src = _game.Place(_alice, new Creature("Hero Front", "{1}{U}", 2, 2));
         src.MdfcState = new Majik.Core.CardData.MDFCs.MdfcState(
             "Hero Front",
             "Hero Walker",
@@ -508,18 +444,12 @@ public class CopyCharacteristicsEffectTests
     [Fact]
     public void Copy_OfFlippedEffectivePlaneswalker_CopierBecomesEffectivePlaneswalker()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var source = FlippedEffectivePlaneswalkerSource(svc);
         source.IsEffectivePlaneswalker().Should().BeTrue("the source is flipped to its PW back");
 
         // Copier (a Spark-Double-style 0/0 Illusion) is itself a Creature.
-        var copier = new Creature("Spark Double", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
         CopyCharacteristicsEffect.RegisterCopy(
             svc, copier, source,
@@ -534,27 +464,20 @@ public class CopyCharacteristicsEffectTests
             "copiable values overwrite — the copy is no longer a creature");
         chars.Subtypes.Should().Contain(CardSubtype.Ral);
 
-        // CR 711 / 306.5b — the copy gains a working loyalty body (Option-B
-        // transient surface) seeded from the back face's starting loyalty.
+        // CR 711 — the copy gains a working loyalty body.
         copier.IsEffectivePlaneswalker().Should().BeTrue(
             "the copy of an effective planeswalker is itself an effective planeswalker");
-        copier.GetEffectiveLoyalty().Should().Be(4,
-            "the copy enters with the back face's starting loyalty (CR 712.4)");
+        // CR 306.5b, 306.5c — it did not enter, so it has no loyalty counters.
+        copier.GetEffectiveLoyalty().Should().Be(0);
     }
 
     [Fact]
     public void Copy_OfFlippedEffectivePlaneswalker_MirrorsBackFaceLoyaltyAbilities()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var source = FlippedEffectivePlaneswalkerSource(svc);
 
-        var copier = new Creature("Spark Double", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
         CopyCharacteristicsEffect.RegisterCopy(
             svc, copier, source,
@@ -579,21 +502,9 @@ public class CopyCharacteristicsEffectTests
         // A REAL Planeswalker instance already holds authoritative loyalty;
         // the printed-type copy path covers it and the transient-body stamp
         // must stay inert (Planeswalker overrides the transient accessors).
-        var svc = new ContinuousEffectsService();
-        var pw = new Planeswalker("Jace", "{2}{U}{U}", 5)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
-        var copier = new Creature("Spark Double", "{3}{U}", 0, 0)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            ActiveEffects = svc,
-            Zone = Majik.Core.Zones.ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var pw = _game.Place(_alice, new Planeswalker("Jace", "{2}{U}{U}", 5));
+        var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
         CopyCharacteristicsEffect.RegisterCopy(
             svc, copier, pw,

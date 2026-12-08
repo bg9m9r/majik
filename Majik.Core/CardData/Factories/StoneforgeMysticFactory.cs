@@ -203,7 +203,7 @@ public static class StoneforgeMysticFactory
                 // Then attach to a creature the acting player controls
                 // (CR 701.3a). v1 picks the first creature deterministically.
                 var bearer = player.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .FirstOrDefault(c => ReferenceEquals(c.Controller, player));
                 if (bearer == null) return default; // No creature → Equipment sits unattached.
 

@@ -49,6 +49,7 @@ public class FxTests
         // loyalty. #3991: DealDamage goes through the damage funnel, which
         // applies the result for every kind of target.
         var pw = new Planeswalker("Liliana", "{1}{B}{B}", startingLoyalty: 3);
+        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         Fx.DealDamage(pw, 2);
         pw.Loyalty.Should().Be(1);
     }
@@ -57,6 +58,7 @@ public class FxTests
     public void DealDamageAny_ToPlaneswalker_RemovesLoyalty()
     {
         var pw = new Planeswalker("Liliana", "{1}{B}{B}", startingLoyalty: 3);
+        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         Fx.DealDamageAny(pw, 2);
         pw.Loyalty.Should().Be(1);
     }
@@ -496,7 +498,7 @@ public class FxTests
     public void PlaceCounter_AddsCounters()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, 3);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, 3);
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
     }
 
@@ -513,8 +515,8 @@ public class FxTests
     public void PlaceCounter_NegativeAmount_IsNoOp()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, -2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, 0);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, -2);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, 0);
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
 
@@ -526,7 +528,7 @@ public class FxTests
     public void Tap_Untap_RoundTrips()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.Tap(bear);
+        Fx.Tap(bear, null);
         bear.IsTapped.Should().BeTrue();
         Fx.Untap(bear);
         bear.IsTapped.Should().BeFalse();
@@ -609,7 +611,7 @@ public class FxTests
         p.Zones.Library.AddCard(spell);
         spell.SetZone(ZoneType.Library);
 
-        Fx.Connive(creature, 1);
+        Fx.ConniveAsync(creature, 1).Sync();
 
         creature.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
     }
@@ -622,7 +624,7 @@ public class FxTests
         creature.SetOwner(p);
         creature.SetController(p);
 
-        Fx.Connive(creature, 0);
+        Fx.ConniveAsync(creature, 0).Sync();
 
         creature.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -630,7 +632,7 @@ public class FxTests
     [Fact]
     public void Connive_NullCreature_Throws()
     {
-        Action act = () => Fx.Connive(null!, 1);
+        Action act = () => Fx.ConniveAsync(null!, 1).Sync();
         act.Should().Throw<ArgumentNullException>();
     }
 

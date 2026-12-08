@@ -9,7 +9,9 @@ public sealed class PlaneswalkerDeathCheck : IStateBasedActionCheck
 {
     public string Name => "PlaneswalkerDeath";
 
-    public bool Execute(SbaContext ctx)
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(Execute(ctx));
+
+    private static bool Execute(SbaContext ctx)
     {
         var anyExecuted = false;
         // CR 704.5j — a planeswalker with 0 loyalty dies. The loyalty body can

@@ -127,7 +127,7 @@ public static class SkullcrackFactory
 
                         // 3 damage to target player or planeswalker (CR 608.2b:
                         // no-op for creature targets — only these two types are legal).
-                        if (target is Player || target is Planeswalker)
+                        if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                         {
                             Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, target, Damage);
                         }
@@ -148,8 +148,13 @@ public static class SkullcrackFactory
     /// (CR 514.2).
     /// </summary>
     public sealed class SkullcrackLifeGainBlocker
-        : IReplacementEffect<LifeGainIntent>, IEndOfTurnExpirable
+        : IReplacementEffect<LifeGainIntent>, IEndOfTurnExpirable, IReplacementSource
     {
+        string? IReplacementSource.SourceName => "Skullcrack";
+
+        /// <summary>"Players can't gain life" (CR 614.17).</summary>
+        public bool IsProhibition => true;
+
         public bool OneShot => false;
         public object? Tag => this;
         public bool ExpiresAtEndOfTurn => true;

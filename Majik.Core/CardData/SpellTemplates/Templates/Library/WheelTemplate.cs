@@ -73,7 +73,6 @@ public sealed class WheelTemplate : ISpellTemplate
         {
             zone.RemoveCard(c);
             pl.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 

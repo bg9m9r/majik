@@ -222,7 +222,7 @@ public static class KayasGuileFactory
         IPlayerAgent? agent,
         ChosenSpellParams p,
         IEventBus? eventBus) =>
-        Effect.WithContext($"{CardName}: each opponent sacrifices a creature of their choice", rc =>
+        new Effect($"{CardName}: each opponent sacrifices a creature of their choice", async rc =>
         {
             var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
@@ -234,7 +234,7 @@ public static class KayasGuileFactory
                 if (ReferenceEquals(pl, caster)) continue;
 
                 // CR 701.21a — every creature the opponent controls, whoever owns it.
-                var candidates = SacrificeChoice.Eligible(pl, c => c.HasType(CardType.Creature))
+                var candidates = SacrificeChoice.Eligible(pl, SacrificeChoice.IsCreature)
                     .Cast<ICard>()
                     .ToList();
 
@@ -248,14 +248,14 @@ public static class KayasGuileFactory
                 ICard pick;
                 if (agent != null)
                 {
-                    var chosen = agent
+                    var chosen = await agent
                         .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Sacrifice)
-                        .GetAwaiter().GetResult();
+                        .ConfigureAwait(false);
 
                     pick = (chosen != null
                             && chosen.Zone == ZoneType.Battlefield
                             && ReferenceEquals(chosen.Controller, pl)
-                            && chosen.HasType(CardType.Creature))
+                            && CurrentTypes.IsCreature(chosen))
                         ? chosen
                         : candidates[0];
                 }
@@ -326,6 +326,6 @@ public static class KayasGuileFactory
     private static IEffect BuildGainLifeEffect(Player caster) =>
         new Effect($"{CardName}: you gain {LifeGain} life", () =>
         {
-            caster.GainLife(LifeGain);
+            Fx.GainLife(caster, LifeGain);
         });
 }

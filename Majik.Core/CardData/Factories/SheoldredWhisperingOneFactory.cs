@@ -196,7 +196,7 @@ public static class SheoldredWhisperingOneFactory
                 // victim chooses from every creature they control, whoever
                 // owns it (CR 701.21a), on their own agent (SacrificeChoice).
                 // No creature → no-op; the ability still resolves.
-                var sacrificed = await SacrificeChoice.ChooseAsync(ctx, victim, p => p is Creature,
+                var sacrificed = await SacrificeChoice.ChooseAsync(ctx, victim, SacrificeChoice.IsCreature,
                         $"Choose a creature to sacrifice ({CardName})")
                     .ConfigureAwait(false);
                 if (sacrificed is null) return;

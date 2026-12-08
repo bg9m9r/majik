@@ -104,11 +104,14 @@ public sealed partial class ManaPaymentResolver
     /// floating mana and sources count only as far as the spell may spend
     /// them (CR 106.4).
     /// </summary>
-    public bool CanAfford(Player payer, ManaCost cost, ICard spell)
-    {
-        var spend = ManaSpendContext.ForProspectiveCast(spell, payer);
-        return payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
-    }
+    public bool CanAfford(Player payer, ManaCost cost, ICard spell) =>
+        CanAfford(payer, cost, ManaSpendContext.ForProspectiveCast(spell, payer));
+
+    /// <summary><see cref="CanAfford(Player, ManaCost, ICard)"/> under
+    /// <paramref name="spend"/>, which may also withhold sources the same
+    /// cast uses another way (<see cref="ManaSpendContext.Withholds"/>).</summary>
+    public bool CanAfford(Player payer, ManaCost cost, ManaSpendContext spend) =>
+        payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
 
     /// <summary>
     /// The mana ability each source in <paramref name="payment"/> activates to
@@ -117,6 +120,32 @@ public sealed partial class ManaPaymentResolver
     /// <see cref="Pay(Player, ManaCost, ManaPayment)"/> and <see cref="ProduceFor"/>
     /// so offering, producing and paying pick the same abilities.
     /// </summary>
+    /// <summary>
+    /// CR 601.2h / 602.2b / 605.3a — the sacrifice costs the mana abilities that
+    /// would pay <paramref name="cost"/> from the sources in
+    /// <paramref name="payment"/> carry (Phyrexian Tower named to pay: "{T},
+    /// Sacrifice a creature: Add {B}{B}"). The payer chooses what each
+    /// sacrifices before any of them is activated
+    /// (<see cref="ActivationMana.ChooseSacrificesAsync"/>). Probes only: nothing
+    /// is tapped or sacrificed. Empty when the payment cannot be made.
+    /// </summary>
+    public IReadOnlyList<ISacrificeChoiceCost> SacrificeChoicesFor(
+        Player payer, ManaCost cost, ManaPayment payment, ManaSpendContext? spend = null)
+    {
+        ArgumentNullException.ThrowIfNull(payer);
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(payment);
+        List<IManaAbility>? picked;
+        try { picked = PickAbilities(payer, cost, payment with { PhyrexianLife = Array.Empty<ManaColor>() }, spend); }
+        catch (InvalidOperationException) { return Array.Empty<ISacrificeChoiceCost>(); }
+        return (picked ?? new List<IManaAbility>())
+            .OfType<ManaAbility>()
+            .Select(a => a.SacrificeChoiceCost)
+            .OfType<ISacrificeChoiceCost>()
+            .Distinct()
+            .ToList();
+    }
+
     private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, ManaPayment payment, ManaSpendContext? spend = null)
         => PickAbilities(payer, matchCost, payment, spend, out _);
 
@@ -183,12 +212,6 @@ public sealed partial class ManaPaymentResolver
         // source, choose the ability whose generated colour is still needed
         // (W, U, B, R, G in cost order); fall back to the first ability
         // when no coloured need matches.
-        var remaining = new Dictionary<char, int>
-        {
-            ['W'] = matchCost.White, ['U'] = matchCost.Blue, ['B'] = matchCost.Black,
-            ['R'] = matchCost.Red,   ['G'] = matchCost.Green, ['C'] = matchCost.Colorless,
-        };
-        var abilities = new List<IManaAbility>(payment.Sources.Count);
         var optionsPerSource = new List<IReadOnlyList<IManaAbility>>(payment.Sources.Count);
         foreach (var src in payment.Sources)
         {
@@ -214,9 +237,28 @@ public sealed partial class ManaPaymentResolver
                 .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
                 .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
             if (activatable.Count == 0) return null;
-            options = activatable;
-            optionsPerSource.Add(options);
+            optionsPerSource.Add(activatable);
+        }
 
+        var assigned = AssignAndCheck(payer, matchCost, optionsPerSource, spend);
+        // #4384 — a named source pays with its mana that affects the spell.
+        return assigned is null ? null : PreferRiderAbilities(payer, matchCost, optionsPerSource, spend, assigned);
+    }
+
+    /// <summary>One ability per source, from <paramref name="optionsPerSource"/>,
+    /// that with the floating mana pays <paramref name="matchCost"/>; null when
+    /// none does.</summary>
+    private List<IManaAbility>? AssignAndCheck(Player payer, ManaCost matchCost,
+        IReadOnlyList<IReadOnlyList<IManaAbility>> optionsPerSource, ManaSpendContext? spend)
+    {
+        var remaining = new Dictionary<char, int>
+        {
+            ['W'] = matchCost.White, ['U'] = matchCost.Blue, ['B'] = matchCost.Black,
+            ['R'] = matchCost.Red,   ['G'] = matchCost.Green, ['C'] = matchCost.Colorless,
+        };
+        var abilities = new List<IManaAbility>(optionsPerSource.Count);
+        foreach (var options in optionsPerSource)
+        {
             IManaAbility picked = options[0];
             foreach (var opt in options)
             {
@@ -249,9 +291,9 @@ public sealed partial class ManaPaymentResolver
         // The first-fit pick above can make a dual land produce the wrong
         // colour when it is listed before a basic (issue 3597); use an
         // assignment that pays when one exists.
-        if (AssignAbilities(optionsPerSource, payer.ManaPool, matchCost) is { } assigned)
+        if (AssignAbilities(optionsPerSource, payer.ManaPool, matchCost) is { } searched)
         {
-            abilities = assigned.ToList();
+            abilities = searched.ToList();
         }
 
         // Simulate adding mana into a copy of the pool to verify the cost
@@ -303,7 +345,8 @@ public sealed partial class ManaPaymentResolver
         foreach (var ability in abilities)
         {
             if (ability.ExtraCost?.Mana is not null && !SafeCanActivate(ability)) { produced = list; return false; }
-            list.Add((ability, Services.ManaAbilityActivator.Produce(ability, payer, _eventBus)));
+            if (TryProduce(ability, payer) is not { } made) { produced = list; return false; }
+            list.Add((ability, made));
         }
         produced = list;
         return true;
@@ -327,7 +370,7 @@ public sealed partial class ManaPaymentResolver
     /// spend. No spend context: every ability (the spell path checks its
     /// restrictions at payment).</summary>
     private static bool Permitted(IManaAbility ability, ManaSpendContext? spend) =>
-        spend is not { } s || s.Permits((ability as ManaAbility)?.SpendRestriction);
+        spend is not { } s || (s.Permits((ability as ManaAbility)?.SpendRestriction) && !s.Withholds(ability));
 
     /// <summary>#4075 — a mana ability whose only cost is tapping its source
     /// (no life, damage, mana, sacrifice or other cost).</summary>
@@ -358,6 +401,17 @@ public sealed partial class ManaPaymentResolver
     {
         try { return ability.CanActivate(); }
         catch (InvalidOperationException) { return false; }
+    }
+
+    /// <summary>#4492 — the mana <paramref name="ability"/> made, or null when
+    /// its activation was refused (its mana or energy cost could not be paid,
+    /// CR 602.2b, 732.1). The payment then fails like any other short payment
+    /// and the caller reverses it, instead of the throw tearing the cast
+    /// down halfway.</summary>
+    private ManaCost? TryProduce(IManaAbility ability, Player payer)
+    {
+        try { return Services.ManaAbilityActivator.Produce(ability, payer, _eventBus); }
+        catch (InvalidOperationException) { return null; }
     }
 
     public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude = null) =>
@@ -477,31 +531,70 @@ public sealed partial class ManaPaymentResolver
         // (It used to take the sources in battlefield order: Sunbaked Canyon's
         // life before a Mountain; and then any costed set: Ash Zealot's {R}{R}
         // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
-        var everyCandidate = candidates;
-        var costed = everyCandidate.Where(c => c.Abilities.Any(a => !IsFree(a)))
-            // Ranked by its cheapest COSTED ability: a source's free ability ({C}
-            // from a painland or Talisman) is already in every pass, so it says
-            // nothing about what adding the source costs.
-            .OrderBy(c => c.Abilities.Where(a => !IsFree(a)).Min(CostRank)).ToList();
-        List<ICard>? best = null;
-        for (var k = 0; k <= costed.Count && best is null; k++)
-        {
-            var added = costed.Take(k).Select(c => c.Card).ToHashSet(ReferenceEqualityComparer.Instance);
-            candidates = everyCandidate
-                .Select(c => (c.Card, Abilities: added.Contains(c.Card) ? c.Abilities
-                    : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
-                .Where(c => c.Abilities.Count > 0)
-                .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
-            foreach (var plain in cost.HybridResolutions())
-            {
-                if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
-            }
-        }
-        candidates = everyCandidate;
+        var (best, tier) = SelectByCostTier();
         best ??= SelectWithManaCosts();
         if (best == null) return false;
-        payment = new ManaPayment(best);
+        payment = new ManaPayment(PreferRiderSources(best, tier));
         return true;
+
+        // The cheapest tier of costs that pays (see above) and its selection.
+        (List<ICard>? Chosen, int Tier) SelectByCostTier()
+        {
+            var everyCandidate = candidates;
+            var costed = everyCandidate.Where(c => c.Abilities.Any(a => !IsFree(a)))
+                // Ranked by its cheapest COSTED ability: a source's free ability ({C}
+                // from a painland or Talisman) is already in every pass, so it says
+                // nothing about what adding the source costs.
+                .OrderBy(c => c.Abilities.Where(a => !IsFree(a)).Min(CostRank)).ToList();
+            List<ICard>? best = null;
+            var k = 0;
+            for (; k <= costed.Count; k++)
+            {
+                var added = costed.Take(k).Select(c => c.Card).ToHashSet(ReferenceEqualityComparer.Instance);
+                candidates = everyCandidate
+                    .Select(c => (c.Card, Abilities: added.Contains(c.Card) ? c.Abilities
+                        : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
+                    .Where(c => c.Abilities.Count > 0)
+                    .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
+                foreach (var plain in cost.HybridResolutions())
+                {
+                    if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+                }
+                if (best is not null) break;
+            }
+            candidates = everyCandidate;
+            return (best, best is null ? int.MaxValue : k);
+        }
+
+        // #4384 — CR 106.6: use the sources whose mana affects this spell when
+        // that takes no more sources and no dearer cost than the selection
+        // already made. Each is committed to that mana, and the rest of the
+        // cost is selected as if it were floating.
+        List<ICard> PreferRiderSources(List<ICard> selection, int selectionTier)
+        {
+            var everyCandidate = candidates;
+            var floating = pool;
+            var committed = new List<ICard>();
+            var committedPool = floating;
+            foreach (var source in everyCandidate)
+            {
+                foreach (var rider in source.Abilities.Where(a => GivesRider(a, spend)))
+                {
+                    candidates = everyCandidate
+                        .Where(c => !ReferenceEquals(c.Card, source.Card) && !committed.Contains(c.Card)).ToList();
+                    pool = committedPool.Add(rider.ManaGenerated);
+                    var (rest, restTier) = SelectByCostTier();
+                    if (rest is null || restTier > selectionTier || committed.Count + 1 + rest.Count > selection.Count) continue;
+                    committed.Add(source.Card);
+                    committedPool = pool;
+                    selection = committed.Concat(rest).ToList();
+                    break;
+                }
+            }
+            candidates = everyCandidate;
+            pool = floating;
+            return selection;
+        }
 
         // #3949 — the fewest sources when some abilities that cost mana are
         // used: their cost is paid by the others (CostedPlans).
@@ -1032,12 +1125,10 @@ public sealed partial class ManaPaymentResolver
 
     /// <summary>
     /// Slot-level mana-provenance overload (CR 106.4 — deferral #1). Identical
-    /// to the count-reporting overload, but additionally consumes the payer's
-    /// per-color <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> ledger by the
-    /// same per-color spent counts and fires each consumed slot's
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot.OnSpent"/> reaction with
-    /// <paramref name="spentOn"/> — the object the mana was spent on (the cast
-    /// card for a spell, or <c>null</c> for an ability-activation context).
+    /// to the count-reporting overload, but names <paramref name="spentOn"/>, the
+    /// card being cast (null: not a spell), so each tracked unit spent fires its
+    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot.OnSpent"/> reaction with it
+    /// (<see cref="Player.PayManaUnderSpendContext"/>).
     /// This is the "if THAT mana (from this specific source) is spent on THIS
     /// spell" mechanism: a card stamps its produced mana with a reaction
     /// (Arena of Glory's exert → grant haste to a creature spell), and the
@@ -1166,23 +1257,13 @@ public sealed partial class ManaPaymentResolver
             // it was made; if it still cannot be activated, the payment fails
             // here (the mana made so far stays, CR 732.1, as below).
             if (abilities[i].ExtraCost?.Mana is not null && !SafeCanActivate(abilities[i])) return false;
-            produced[i] = Services.ManaAbilityActivator.Produce(abilities[i], payer, _eventBus);
+            if (TryProduce(abilities[i], payer) is not { } made) return false;
+            produced[i] = made;
         }
 
-        // CR 106.4 — withhold the blocked restricted colored mana from the pool
-        // across the actual payment so the bucketed ManaPool.Pay (which has no
-        // per-slot view and would otherwise greedily spend a restricted unit on
-        // a generic pip) can only consume SPENDABLE mana. The withheld mana is
-        // restored afterward and stays floating, its provenance slots intact.
-        if (hasBlocked)
-        {
-            payer.WithholdColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
-        var ok = payer.PayMana(matchCost);
-        if (hasBlocked)
-        {
-            payer.RestoreColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
+        // CR 106.4, 106.6, 601.2h — which units pay, and their reactions
+        // (Arena of Glory's haste), are the pool's one policy.
+        var ok = payer.PayManaUnderSpendContext(matchCost, spend);
         // Failure AFTER production (a dynamic ability produced less, or other,
         // than its preview): nothing is spent (PayMana is all-or-nothing), the
         // sources stay tapped, their mana and the earlier floating mana stay in
@@ -1227,43 +1308,12 @@ public sealed partial class ManaPaymentResolver
         colorsSpent = spent;
         colorCounts = counts;
 
-        // CR 106.4 — slot-level provenance (deferral #1). Consume the payer's
-        // provenance ledger by exactly the per-color spent counts, firing each
-        // tagged slot's OnSpent reaction with what the mana was spent on. The
-        // pool delta is the multiplicity of mana spent of that color, so we
-        // pop that many matching slots FIFO — untagged spends pop nothing, and
-        // a slot's reaction (e.g. Arena of Glory's haste grant) fires only
-        // when one of its units actually paid.
-        if (deltaW > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.White, deltaW, spentOn);
-        if (deltaU > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Blue,  deltaU, spentOn);
-        if (deltaB > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Black, deltaB, spentOn);
-        if (deltaR > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Red,   deltaR, spentOn);
-        if (deltaG > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Green, deltaG, spentOn);
-
-        // CR 107.4c — colorless ({C}) mana now lives in its own pool bucket and
-        // its provenance slots (Karn, Legacy Reforged) track it. The colorless
-        // delta is the number of colorless-bucket units the payment consumed;
-        // pop that many Colorless slots FIFO that the spend satisfies, firing
-        // their reactions. Untagged colorless spends pop nothing (no slots). The
-        // withheld restricted colorless (blockedC) was held back across PayMana,
-        // so a nonartifact spell never consumes Karn's {C} here.
-        var availableColorless = poolBefore.Colorless + produced.Sum(p => p.Colorless);
-        var deltaC = availableColorless - poolAfter.Colorless;
-        if (deltaC > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Colorless, deltaC, spentOn);
-
         return true;
     }
 
-    /// <summary>CR 107.4f / 119.4 — pay the life for Phyrexian pips: life
-    /// loss through <see cref="Player.LoseLife"/>, published as a cost
-    /// (<see cref="Majik.Core.Events.LifePaidEvent"/>) as
-    /// <see cref="PayLifeCost"/> does.</summary>
-    private void PayPhyrexianLife(Player payer, int life)
-    {
-        if (life <= 0) return;
-        payer.LoseLife(life);
-        _eventBus?.Publish(new Majik.Core.Events.LifePaidEvent(payer, life, wasCost: true));
-    }
+    /// <summary>CR 107.4f / 119.4 — pay the life for Phyrexian pips.</summary>
+    private void PayPhyrexianLife(Player payer, int life) =>
+        Majik.Core.Primitives.Fx.PayLife(payer, life, _eventBus);
 
     /// <summary>
     /// CR 106.4 — count the units of <paramref name="color"/> that are

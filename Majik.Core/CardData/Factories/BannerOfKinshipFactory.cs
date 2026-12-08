@@ -76,15 +76,6 @@ public static class BannerOfKinshipFactory
     public const string CardName = "Banner of Kinship";
     public const string Slug = "banner-of-kinship";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // PatchworkBannerFactory. Keyed by the Artifact instance so a flicker
-    // (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Artifact, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Banner of Kinship with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the chosen-type
@@ -94,6 +85,40 @@ public static class BannerOfKinshipFactory
     /// </summary>
     public static Artifact Create(Player owner)
         => Create(owner, replacements: null, continuousEffects: null, typeChooser: null);
+
+    /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters, and it enters with a fellowship counter for
+    /// each creature that player controls of that type (CR 614.1c, counted as it
+    /// enters). While it is on the battlefield, creatures its controller controls
+    /// of that type get +1/+1 for each fellowship counter on it (CR 613.4c).
+    /// </summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        System.ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, replacements: null, continuousEffects: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card, asItEnters: (intent, chosen, chooser) =>
+        {
+            if (CreatureTypes.ToSubtype(chosen) is not { } st) return intent;
+            var n = chooser.Zones.Battlefield.GetCards().Creatures()
+                .Count(c => ReferenceEquals(c.Controller ?? c.Owner, chooser) && c.HasSubtype(st));
+            return n > 0 ? intent.WithExtraCounter(CounterType.Fellowship, n) : intent;
+        });
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var lord = new LordStaticEffect(
+                source: card,
+                matchingSubtype: chosen,
+                powerFn: () => card.Counters.Count(CounterType.Fellowship),
+                toughnessFn: () => card.Counters.Count(CounterType.Fellowship),
+                includeSelf: true);
+            s.Effects.Register(lord);
+            return () => s.Effects.Unregister(lord);
+        });
+        return card;
+    }
 
     /// <summary>
     /// Construct a fully-wired Banner of Kinship. When
@@ -115,7 +140,7 @@ public static class BannerOfKinshipFactory
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Banner of Kinship's controller. May be null —
     /// no choice is made and neither the ETB load nor the anthem activates.</param>
-    public static Artifact Create(
+    internal static Artifact Create(
         Player owner,
         ReplacementBus? replacements,
         ContinuousEffectsService? continuousEffects,
@@ -134,7 +159,7 @@ public static class BannerOfKinshipFactory
         // observationally equivalent in the current ETB pipeline (mirrors
         // Patchwork Banner / Adaptive Automaton / Cavern of Souls).
         var chosen = typeChooser(owner);
-        _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+        CreatureTypes.Write(card, chosen);
 
         // CR 614.1d / CR 122 — "This artifact enters with a fellowship counter
         // on it for each creature you control of the chosen type." Dynamic-count
@@ -174,7 +199,7 @@ public static class BannerOfKinshipFactory
         var ctrl = banner.Controller ?? banner.Owner;
         if (ctrl == null) return 0;
         return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count(c => ReferenceEquals(c.Controller, ctrl) && c.HasSubtype(type));
     }
 
@@ -186,6 +211,6 @@ public static class BannerOfKinshipFactory
     public static CardSubtype? GetChosenType(Artifact bannerOfKinship)
     {
         System.ArgumentNullException.ThrowIfNull(bannerOfKinship);
-        return _chosenType.TryGetValue(bannerOfKinship, out var box) ? box.Value : null;
+        return CreatureTypes.WrittenOn(bannerOfKinship);
     }
 }

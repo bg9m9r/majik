@@ -8,22 +8,23 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class HeuristicBotAgentTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task Priority_WithLandInHand_OwnMainPhase_PlaysLand()
     {
         var land = NamedCardFactory.Create("Mountain", _alice);
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var action = await bot.ChoosePriorityActionAsync(ctx);
 
@@ -36,7 +37,7 @@ public class HeuristicBotAgentTests
     {
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         (await bot.ChoosePriorityActionAsync(ctx)).Should().Be(PriorityAction.Pass);
     }
@@ -51,11 +52,11 @@ public class HeuristicBotAgentTests
         // (the engine's live land-drop truth) it offers no land at all.
         var l1 = NamedCardFactory.Create("Mountain", _alice);
         var l2 = NamedCardFactory.Create("Forest", _alice);
-        foreach (var l in new[] { l1, l2 }) { l.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(l); }
+        foreach (var l in new[] { l1, l2 }) { _game.Place(_alice, l, ZoneType.Hand); }
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(), landPlayAvailable: false);
+            1, StepStateType.PreCombatMain, _game.Services.Stack, landPlayAvailable: false);
 
         (await bot.ChoosePriorityActionAsync(ctx)).Should().Be(PriorityAction.Pass);
     }
@@ -64,12 +65,11 @@ public class HeuristicBotAgentTests
     public async Task Priority_OpponentTurn_Passes_EvenWithLand()
     {
         var land = NamedCardFactory.Create("Mountain", _alice);
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         (await bot.ChoosePriorityActionAsync(ctx)).Should().Be(PriorityAction.Pass);
     }
@@ -81,7 +81,7 @@ public class HeuristicBotAgentTests
         var b2 = new Creature("B2", "1G", 2, 2) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         var plan = await bot.DeclareAttackersAsync(ctx, new[] { b1, b2 });
 
@@ -101,7 +101,7 @@ public class HeuristicBotAgentTests
         var bigger = new Creature("Big", "2G", 4, 4) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { attacker }, new[] { small, safeNoKill, bigger });
 
@@ -117,7 +117,7 @@ public class HeuristicBotAgentTests
         var safeNoKill = new Creature("SafeNoKill", "1G", 1, 3) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { attacker }, new[] { safeNoKill });
 
@@ -135,7 +135,7 @@ public class HeuristicBotAgentTests
         _alice.LifeTotal = 5;
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { huge }, new[] { bear });
 
@@ -150,7 +150,7 @@ public class HeuristicBotAgentTests
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { huge }, new[] { bear });
 
@@ -173,7 +173,7 @@ public class HeuristicBotAgentTests
         var safe = new Creature("Wall", "3", 4, 5) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { atk }, new[] { dt, safe });
 
@@ -191,7 +191,7 @@ public class HeuristicBotAgentTests
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { atk }, new[] { bear });
 
@@ -208,7 +208,7 @@ public class HeuristicBotAgentTests
         var bot = new HeuristicBotAgent();
         _alice.LifeTotal = 5; // make lethal so the gang is justified
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { atk }, new[] { b1, b2 });
 
@@ -229,7 +229,7 @@ public class HeuristicBotAgentTests
         var smallBlocker = new Creature("SmallBlocker", "1W", 2, 2) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareBlockers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareBlockers, _game.Services.Stack);
 
         var plan = await bot.DeclareBlockersAsync(ctx, new[] { bigAtk, smallAtk }, new[] { bigBlocker, smallBlocker });
 
@@ -245,7 +245,7 @@ public class HeuristicBotAgentTests
         var big = new Creature("Big", "3", 4, 4) { Owner = _bob, Controller = _bob };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var req = new Majik.Core.Players.Agents.TargetRequest(
             "target creature", 1, 1, new object[] { small, big });
@@ -265,7 +265,7 @@ public class HeuristicBotAgentTests
         var ourBear = new Creature("OurBear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var req = new Majik.Core.Players.Agents.TargetRequest(
             "any target", 1, 1, new object[] { _alice, _bob, ourBear });
@@ -282,16 +282,14 @@ public class HeuristicBotAgentTests
         // Bot has an Instant + Mountain. Opponent declaring attackers —
         // instant window. Bot should cast, not pass.
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
         var bolt = new Instant("Lightning Bolt", "R");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         var action = await bot.ChoosePriorityActionAsync(ctx);
 
@@ -304,16 +302,14 @@ public class HeuristicBotAgentTests
     {
         // Untap step has no reactive opportunity. Bot should pass.
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
         var bolt = new Instant("Lightning Bolt", "R");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.Untap, new Majik.Core.Stack.Stack());
+            1, StepStateType.Untap, _game.Services.Stack);
 
         (await bot.ChoosePriorityActionAsync(ctx)).Should().Be(PriorityAction.Pass);
     }
@@ -324,16 +320,14 @@ public class HeuristicBotAgentTests
         // Sorcery is sorcery-speed — even during opp's combat phase the
         // bot can't legally cast it. Should pass.
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
         var lavaSpike = new Sorcery("Lava Spike", "R");
         lavaSpike.SetOwner(_alice);
-        lavaSpike.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(lavaSpike);
+        _game.Place(_alice, lavaSpike, ZoneType.Hand);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         (await bot.ChoosePriorityActionAsync(ctx)).Should().Be(PriorityAction.Pass);
     }
@@ -348,12 +342,11 @@ public class HeuristicBotAgentTests
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
         var spirit = new Creature("Spirit", "U", 1, 1) { Owner = _alice, Controller = _alice };
         var wall = new Creature("Wall", "3", 4, 4) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(wall);
-        wall.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, wall);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         var plan = await bot.DeclareAttackersAsync(ctx, new[] { bear, spirit });
 
@@ -367,12 +360,11 @@ public class HeuristicBotAgentTests
         // Bot should not attack unless lethal-this-turn.
         var our1_1 = new Creature("Bear", "G", 1, 1) { Owner = _alice, Controller = _alice };
         var their4_4 = new Creature("Wall", "3", 4, 4) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(their4_4);
-        their4_4.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, their4_4);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         var plan = await bot.DeclareAttackersAsync(ctx, new[] { our1_1 });
 
@@ -387,12 +379,11 @@ public class HeuristicBotAgentTests
         var ourFlier = new Creature("Flier", "1U", 2, 2) { Owner = _alice, Controller = _alice };
         ourFlier.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", ourFlier, _alice));
         var theirWall = new Creature("Wall", "3", 4, 4) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(theirWall);
-        theirWall.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, theirWall);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         var plan = await bot.DeclareAttackersAsync(ctx, new[] { ourFlier });
 
@@ -408,8 +399,7 @@ public class HeuristicBotAgentTests
         for (var i = 0; i < 10; i++)
         {
             var mtn = NamedCardFactory.Create("Mountain", _alice);
-            mtn.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(mtn);
+            _game.Place(_alice, mtn);
         }
         _bob.LifeTotal = 5;
         var devilsPlay = new Instant("Devil's Play", "RR");
@@ -417,7 +407,7 @@ public class HeuristicBotAgentTests
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var x = await bot.ChooseXAsync(ctx, devilsPlay);
         x.Should().Be(5);
@@ -431,15 +421,14 @@ public class HeuristicBotAgentTests
         for (var i = 0; i < 5; i++)
         {
             var mtn = NamedCardFactory.Create("Mountain", _alice);
-            mtn.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(mtn);
+            _game.Place(_alice, mtn);
         }
         var fireball = new Instant("Fireball", "R");
         fireball.SetOwner(_alice);
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var x = await bot.ChooseXAsync(ctx, fireball);
         x.Should().Be(4); // 5 untapped - 1 generic printed
@@ -460,12 +449,10 @@ public class HeuristicBotAgentTests
         for (var i = 0; i < 6; i++)
         {
             var mtn = NamedCardFactory.Create("Mountain", _alice);
-            mtn.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(mtn);
+            _game.Place(_alice, mtn);
         }
         var electromancer = NamedCardFactory.Create("Goblin Electromancer", _alice);
-        electromancer.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(electromancer);
+        _game.Place(_alice, electromancer);
 
         var xSpell = new Instant("Comet Storm Proxy", "2R"); // printed {X}{2}{R}
         xSpell.SetOwner(_alice);
@@ -473,7 +460,7 @@ public class HeuristicBotAgentTests
 
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var x = await bot.ChooseXAsync(ctx, xSpell);
         x.Should().Be(4); // 6 untapped - effective non-X cost {1}{R} (=2)
@@ -485,13 +472,12 @@ public class HeuristicBotAgentTests
         // Opp has a creature; modes include "Destroy target creature" vs
         // "Draw a card". Bot should pick destroy (removal).
         var bear = new Creature("Bear", "G", 2, 2) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
         var modes = new[] { "Draw a card.", "Destroy target creature." };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var idx = await bot.ChooseModeAsync(ctx, modes);
         idx.Should().Be(1);
@@ -506,7 +492,7 @@ public class HeuristicBotAgentTests
         var modes = new[] { "Counter target spell.", "Create a 2/2 creature token." };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var idx = await bot.ChooseModeAsync(ctx, modes);
         idx.Should().Be(1);
@@ -521,7 +507,7 @@ public class HeuristicBotAgentTests
         var theirBig = new Creature("TheirBig", "3G", 4, 4) { Owner = _bob, Controller = _bob };
         var bot = new HeuristicBotAgent();
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         var req = new Majik.Core.Players.Agents.TargetRequest(
             "target creature you control", 1, 1, new object[] { ourBig, theirBig });
@@ -542,11 +528,9 @@ public class HeuristicBotAgentTests
     public async Task Priority_DoesNotCastASpellWithNoLegalTarget()
     {
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
         var pierce = new Instant("Lava Dart", "{R}") { Owner = _alice, Controller = _alice };
-        pierce.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(pierce);
+        _game.Place(_alice, pierce, ZoneType.Hand);
 
         var pool = new List<object>();
         var def = new SpellDefinition(
@@ -554,7 +538,7 @@ public class HeuristicBotAgentTests
             new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>(), CandidateGatherer: _ => pool) },
             _ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack())
+            1, StepStateType.PreCombatMain, _game.Services.Stack)
         {
             SpellDefinitions = (_, _) => def,
         };
@@ -576,15 +560,13 @@ public class HeuristicBotAgentTests
     public async Task Priority_DoesNotCastAnInstantTheDispatcherCannotResolve()
     {
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
         var spell = new Instant("Unbound Instant", "{R}") { Owner = _alice, Controller = _alice };
-        spell.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Hand);
 
         SpellDefinition? def = null;
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack())
+            1, StepStateType.PreCombatMain, _game.Services.Stack)
         {
             SpellDefinitions = (_, _) => def,
         };
@@ -609,18 +591,18 @@ public class HeuristicBotAgentTests
         foreach (var _ in Enumerable.Range(0, 2))
         {
             var m = NamedCardFactory.Create("Mountain", _alice);
-            m.SetZone(ZoneType.Battlefield); _alice.Zones.Battlefield.AddCard(m);
+            _game.Place(_alice, m);
         }
         var spell = new Instant("Eldrazi Spark", "{1}{C}") { Owner = _alice, Controller = _alice };
-        spell.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Hand);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            1, StepStateType.PreCombatMain, _game.Services.Stack);
 
         (await new HeuristicBotAgent().ChoosePriorityActionAsync(ctx))
             .Should().NotBeOfType<PriorityAction.CastSpell>("Mountains make red mana, not colorless");
 
         var wastes = NamedCardFactory.Create("Wastes", _alice);
-        wastes.SetZone(ZoneType.Battlefield); _alice.Zones.Battlefield.AddCard(wastes);
+        _game.Place(_alice, wastes);
         (await new HeuristicBotAgent().ChoosePriorityActionAsync(ctx))
             .Should().BeOfType<PriorityAction.CastSpell>().Which.Card.Should().BeSameAs(spell);
     }

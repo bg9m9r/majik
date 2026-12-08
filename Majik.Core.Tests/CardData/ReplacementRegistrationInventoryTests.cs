@@ -4,10 +4,12 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -46,9 +48,13 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
         ["Fiery Temper"] = "madness: MadnessCatalog",
         ["Muck Drubb"] = "madness: MadnessCatalog",
         // Not yet on the context build.
-        ["Metallic Mimic"] = "#4111: 'as this enters, choose a creature type' is not asked in a game",
         ["Innkeeper's Talent"] = "#4112: level 3 doubling: its own counter effect still reads the factory's bus",
         ["Glasspool Mimic"] = "#4114: a modal double-faced creature: 'enter as a copy' is not on the game's build",
+        // Wired only in an overload no game calls; each is refused as not playable.
+        ["Golgari Grave-Troll"] = "#4796: dredge",
+        ["Mox Diamond"] = "#4796: the land discard as it enters",
+        ["Sulfuric Vortex"] = "#4796: life gain prevention",
+        ["Necropotence"] = "#4798: the discard-to-exile replacement",
     };
 
     public static TheoryData<string> InventoryNames()
@@ -176,9 +182,10 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
     /// counts).</summary>
     internal static IReadOnlyList<object> DirectRegistrations(string name, MethodInfo m, string[] cardArgs)
     {
-        var owner = new Player("Alice");
-        var opp = new Player("Bob");
-        var s = GameServices.Scratch(() => new[] { owner, opp });
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var opp = game.Bob;
+        var s = game.Services;
         var before = s.Replacements.All;
         var args = m.GetParameters().Select((p, i) => Arg(p, i, name, cardArgs, owner, opp, s)).ToArray();
         var card = CardOf(m.Invoke(null, args));
@@ -190,13 +197,13 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
     /// battlefield.</summary>
     internal static IReadOnlyList<object> GameRegistrations(string name)
     {
-        var owner = new Player("Alice");
-        var opp = new Player("Bob");
-        var s = GameServices.Scratch(() => new[] { owner, opp });
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var opp = game.Bob;
+        var s = game.Services;
         var before = s.Replacements.All;
         var full = DeckName(name) ?? name;
-        var card = DeckCardBuilder.Build(full, owner, Repo, s.Replacements, s.Effects,
-            s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+        var card = game.Game.CreateCard(owner, full);
         // A face that is not the front: the game builds it as it is played
         // (MdfcCastFlow, the back land face with the game's bus).
         if (full != name && !full.StartsWith(name + " // ", StringComparison.Ordinal))
@@ -211,8 +218,7 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
 
     private static void Enter(ICard card, Player owner, GameServices s)
     {
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        owner.Game!.Place(owner, card, ZoneType.Library);
         s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
     }
 

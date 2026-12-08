@@ -1,0 +1,2 @@
+# #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.
+# Regenerate with: python scripts/banned-api-baseline.py --update

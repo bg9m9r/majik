@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -157,7 +158,7 @@ public static class DarksteelReactorFactory
                 // CR 122.1 — direct placement. Charge counters aren't
                 // currently modified by any registered replacement effect
                 // (Hardened Scales / Doubling Season are +1/+1 specific).
-                reactor.Counters.Add(CounterType.Charge);
+                CountersService.Add(reactor, CounterType.Charge);
 
                 // CR 104.2a — winning the game maps to "every opponent
                 // loses". GameDriver's alive-count gate then declares the

@@ -17,18 +17,21 @@ namespace Majik.Core.Simulation;
 public static class GameStateCloner
 {
     /// <summary>All ZoneType values — used to walk every zone on each player.</summary>
-    private static readonly ZoneType[] AllZoneTypes = (ZoneType[])Enum.GetValues(typeof(ZoneType));
+    // ZoneType.None is no zone (#3933): a player has no list for it.
+    private static readonly ZoneType[] AllZoneTypes = Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None).ToArray();
 
     /// <summary>
-    /// Clone players only (Tasks 1–5 overload). Delegates to the full overload
-    /// with null stack and turn-state so existing callers are unaffected.
+    /// A copy of the players only: <see cref="Clone(IReadOnlyList{Player}, Majik.Core.Stack.Stack?, TurnState?)"/>
+    /// with no stack and no turn-state.
     /// </summary>
     public static ClonedGame Clone(IReadOnlyList<Player> players)
         => Clone(players, liveStack: null, liveTurnState: null);
 
     /// <summary>
     /// Clone players, optionally the live stack, and optionally the live
-    /// per-turn tally.
+    /// per-turn tally, into a simulated copy of their game
+    /// (<see cref="GameBuilder.BuildCopy"/>): the copied players are seated in
+    /// it and their behaviour reaches its services only.
     ///
     /// <para><b>Stack cloning scope:</b> only <see cref="Majik.Core.Spells.Spell"/>
     /// stack objects are cloned.  <see cref="Majik.Core.Abilities.ActivatedAbility"/>
@@ -46,21 +49,22 @@ public static class GameStateCloner
         IReadOnlyList<Player> players,
         Majik.Core.Stack.Stack? liveStack = null,
         TurnState? liveTurnState = null)
-        => Clone(players, liveStack, liveTurnState, services: null);
+        => GameBuilder.BuildCopy(players, liveStack, liveTurnState).State;
 
     /// <summary>
-    /// <see cref="Clone(IReadOnlyList{Player}, Majik.Core.Stack.Stack?, TurnState?)"/>
-    /// for a copy that will run: every service the copied behaviour reaches
-    /// becomes the copy's own (<paramref name="services"/>, #4148). Null
-    /// leaves services as they are (a frozen snapshot, copied again before
-    /// it runs).
+    /// The copying itself, for <see cref="GameBuilder.BuildCopy"/>: every
+    /// service the copied behaviour reaches becomes the one of
+    /// <paramref name="services"/>, the copy's own (#4148).
     /// </summary>
     internal static ClonedGame Clone(
         IReadOnlyList<Player> players,
         Majik.Core.Stack.Stack? liveStack,
         TurnState? liveTurnState,
-        SimServices? services)
+        SimServices services,
+        Majik.Core.Rules.CastingRestrictions.Store? running = null)
     {
+        ArgumentNullException.ThrowIfNull(services);
+
         // Pre-size the remap tables to the exact card count — this method runs
         // up to 3× per MCTS iteration, and growing the dictionaries from the
         // default capacity re-allocates the entry/bucket arrays ~7 times each
@@ -107,6 +111,15 @@ public static class GameStateCloner
                     var cc = src.CloneForSim();
                     cardMap[cc.InstanceId] = cc;
                     clonePlayer.Zones.GetZone(zoneType).AddCard(cc);
+                    // CR 708.9 / 712.8a — the card a face-down or back-face
+                    // object stands for is in no zone list; it is copied too,
+                    // so a move in the copy moves the copy's card.
+                    if (Services.ZoneService.StandsFor(src) is { } real)
+                    {
+                        real.MaterializeBehaviour();
+                        originalById[real.InstanceId] = real;
+                        cardMap[real.InstanceId] = real.CloneForSim();
+                    }
                 }
             }
         }
@@ -118,13 +131,15 @@ public static class GameStateCloner
         {
             var src = originalById[instanceId];
             ((Card)clonedCard).RelinkReferences(src, cardMap, playerMap);
+            // #4441 — its casting restrictions, rebound by Pass 2d.
+            ((Card)clonedCard).CarryCastingRestrictionsFrom(src);
         }
 
         // Pass 2d (#4148): every copied card and player gets its own
         // behaviour — abilities, costs, effects and the closures inside them —
         // bound to the copy's cards and players. One rebinder for the whole
         // copy so objects shared between cards stay shared within the copy.
-        // Services reached become the copy's own when the copy will run.
+        // Services reached become the copy's own.
         var rebinder = new SimRebinder(cardMap, playerMap, services);
         // A card in a library is bound when first needed (see
         // Card.RebindBehaviourWhenNeeded): most of a copy's cards are in
@@ -137,20 +152,27 @@ public static class GameStateCloner
         }
         foreach (var p in players)
             playerMap[p].RebindBehaviour(rebinder);
-        // Card-keyed side tables a simulation must see (a chosen creature type).
-        foreach (var (instanceId, clonedCard) in cardMap)
-            SimSideTables.CarryCard(originalById[instanceId], (Card)clonedCard, rebinder);
+        // #4441 — casting restrictions travel with the copy (CR 601.3), bound
+        // by the same rebinder as the cards whose registrations made them. A
+        // copy of a copy starts from the copy's own.
+        var restrictions = Majik.Core.Rules.CastingRestrictions.CopyForSimulation(
+            (players.Count > 0 ? players[0].SimCastingRestrictions : null) ?? running, rebinder);
+        foreach (var p in players)
+            playerMap[p].SimCastingRestrictions = restrictions;
+        services.Services.Registries.Casting = restrictions;
 
         // Pass 3 (optional): clone the stack (Spell objects only).
         Majik.Core.Stack.Stack? clonedStack = null;
         if (liveStack != null)
-            clonedStack = Majik.Core.Stack.Stack.CloneFrom(liveStack, cardMap, playerMap);
+            clonedStack = Majik.Core.Stack.Stack.CloneFrom(liveStack, cardMap, playerMap, live => rebinder.Rebind(live)!);
 
         // Pass 4 (optional): clone the per-turn tally, remapping Guid keys.
         TurnState? clonedTurnState = null;
         if (liveTurnState != null)
         {
-            clonedTurnState = new TurnState();
+            // Into the copy's own service: its driver and the behaviour that
+            // captured the live tally read this one (one tally per game).
+            clonedTurnState = services.Services.TurnState;
             clonedTurnState.CopyFrom(liveTurnState, cardMap, playerMap);
         }
 
@@ -166,7 +188,7 @@ public static class GameStateCloner
         //   b) If none found (no live CES), skip — every cloned permanent stays
         //      with ActiveEffects == null and returns base P/T, which is correct
         //      for boards that never had a CES wired.
-        //   c) Build a fresh ContinuousEffectsService for the sandbox.
+        //   c) Use the copy's own ContinuousEffectsService.
         //   d) For each live effect whose Source is a battlefield permanent that
         //      was cloned (InstanceId is in cardMap) AND IsActive() (gates out
         //      inactive manland / transient effects), call effect.CloneForSim(...)
@@ -197,10 +219,10 @@ public static class GameStateCloner
         var liveCes = FindLiveCes();
         if (liveCes != null)
         {
-            // A copy that runs has one continuous-effects service: its own
-            // (#4148), where its cards' layered effects and its resolving
-            // effects both register.
-            freshCes = services?.Services.Effects ?? new ContinuousEffectsService();
+            // A copy has one continuous-effects service: its own (#4148),
+            // where its cards' layered effects and its resolving effects both
+            // register.
+            freshCes = services.Services.Effects;
 
             // clonedPlayersProvider lazy lambda — available to CloneForSim overrides
             // that need a whole-roster resolver (e.g. future allPlayers-variant lords).
@@ -234,7 +256,14 @@ public static class GameStateCloner
                 // base-class default null and are silently skipped).
                 var cloned2 = liveEffect.CloneForSim(clonedSrc, ClonedPlayersProvider);
                 if (cloned2 != null)
+                {
+                    // #4757 — what the effect's own copy still shares with the
+                    // live effect (a power function, a keyword list) is the
+                    // copy's own.
+                    rebinder.RebindInPlace(cloned2);
+                    cloned2.CopyNextTurnDurationFrom(liveEffect, live => playerMap.TryGetValue(live, out var c) ? c : null);
                     freshCes.Register(cloned2);
+                }
             }
 
             // Assign the fresh CES to every cloned battlefield permanent (including
@@ -259,6 +288,7 @@ public static class GameStateCloner
             Players = clonedPlayers,
             PlayerMap = playerMap,
             CardMap = cardMap,
+            Rebinder = rebinder,
             Stack = clonedStack,
             TurnState = clonedTurnState,
             Effects = freshCes,

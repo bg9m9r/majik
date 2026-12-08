@@ -1,85 +1,90 @@
 using FluentAssertions;
-using Majik.Core.Combat;
+using Majik.Core.Cards;
 using Majik.Core.Events;
-using Majik.Core.Formats.Commander;
-using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
-using Majik.Core.StateMachine;
-using Majik.Core.Zones;
+using Majik.Core.Tests.Formats.Commander;
+using Majik.TestSupport;
 using Xunit;
-using Creature = Majik.Core.Cards.Creature;
 
+/// <summary>
+/// CR 903.10a / 704.6c — the game counts the combat damage each commander deals
+/// to each player, and 21 from one commander loses the game. Three seats: the
+/// count is per player, not "the opponent's".
+/// </summary>
 public class CommanderDamageInCombatTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 40);
-    private readonly Player _bob = new("Bob", 40);
+    private readonly TestGame _game = CommanderGameSetupTests.Table(seats: 3, library: 3);
+    private Player Alice => _game.Alice;
+    private Player Bob => _game.Bob;
 
-    public CommanderDamageInCombatTests()
+    private async Task<Permanent> AttackBobWith(Permanent attacker)
     {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
+        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(attacker, Bob)]));
+        _game.Script(Bob).QueueBlockers(BlockPlan.None);
+        await _game.RunTurnAsync(Alice);
+        return attacker;
     }
 
     [Fact]
-    public async Task CommanderUnblocked_RecordsDamage_OnDefenderState()
+    public async Task AnUnblockedCommander_HasItsCombatDamageCounted_ForThePlayerItHit()
     {
-        var cmdr = new Creature("Krenko", "3R", 5, 5)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-            HasSummoningSickness = false,
-            IsCommander = true,
-        };
-        _alice.Zones.Battlefield.AddCard(cmdr);
-        _bob.Commander = new CommanderState(_bob, cmdr); // dummy own commander not relevant
+        // Isamaru, 2/2, on the battlefield since an earlier turn.
+        var commander = (Permanent)_game.Place(Alice, _game.CommandersOf(Alice)[0]);
 
-        var flow = new CombatFlow(_bus, _sba);
-        var atk = new ScriptedAgent();
-        atk.QueueAttackers(new CombatPlan(new[]
-        { new Majik.Core.Players.Agents.AttackerDeclaration(cmdr, _bob) }));
-        var blk = new ScriptedAgent();
-        blk.QueueBlockers(BlockPlan.None);
+        await AttackBobWith(commander);
 
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
-
-        await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { cmdr }, System.Array.Empty<Creature>(), ctx);
-
-        _bob.Commander.CommanderDamageTaken[cmdr].Should().Be(5);
-        _bob.LifeTotal.Should().Be(35);
+        Bob.LifeTotal.Should().Be(38);
+        var state = _game.Game.Commanders;
+        state.CombatDamageDealt(commander.InstanceId, Bob.Id).Should().Be(2);
+        state.CombatDamageDealt(commander.InstanceId, _game.Carol.Id).Should().Be(0);
+        state.CountedPairs.Should().Equal((commander.InstanceId, Bob.Id));
+        Bob.HasLost.Should().BeFalse();
     }
 
     [Fact]
-    public async Task CommanderDealing21Total_PlayerLoses()
+    public async Task TheTwentyFirstCombatDamageFromOneCommander_LosesTheGame()
     {
-        var cmdr = new Creature("Krenko", "3R", 21, 21)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-            HasSummoningSickness = false,
-            IsCommander = true,
-        };
-        _alice.Zones.Battlefield.AddCard(cmdr);
-        _bob.Commander = new CommanderState(_bob, cmdr);
+        var commander = (Permanent)_game.Place(Alice, _game.CommandersOf(Alice)[0]);
+        _game.Game.Commanders.NoteCombatDamage(commander, Bob, 19);
 
-        var flow = new CombatFlow(_bus, _sba);
-        var atk = new ScriptedAgent();
-        atk.QueueAttackers(new CombatPlan(new[]
-        { new Majik.Core.Players.Agents.AttackerDeclaration(cmdr, _bob) }));
-        var blk = new ScriptedAgent();
-        blk.QueueBlockers(BlockPlan.None);
+        await AttackBobWith(commander);
 
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+        Bob.LifeTotal.Should().Be(38, "the loss is commander damage, not life");
+        Bob.HasLost.Should().BeTrue("CR 704.6c");
+        _game.Carol.HasLost.Should().BeFalse();
+    }
 
-        await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { cmdr }, System.Array.Empty<Creature>(), ctx);
+    [Fact]
+    public async Task CombatDamageFromACreatureThatIsNotACommander_IsNotCounted()
+    {
+        var bears = (Permanent)_game.Place(Alice, "Grizzly Bears");
 
-        _bob.HasLost.Should().BeTrue();
+        await AttackBobWith(bears);
+
+        Bob.LifeTotal.Should().Be(38);
+        _game.Game.Commanders.CountedPairs.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TwentyOneFromOneCommander_IsLostOnTheStateBasedActionCheck_TwentyIsNot()
+    {
+        var commander = _game.CommandersOf(Alice)[0];
+        var other = _game.CommandersOf(_game.Carol)[0];
+        var lost = _game.Record<PlayerLostEvent>();
+        var state = _game.Game.Commanders;
+
+        // CR 903.10a: 21 from the same commander. 20 and 20 from two is not.
+        state.NoteCombatDamage(commander, Bob, 20);
+        state.NoteCombatDamage(other, Bob, 20);
+        _game.CheckStateBasedActions();
+        Bob.HasLost.Should().BeFalse();
+
+        state.NoteCombatDamage(commander, Bob, 1);
+        Bob.HasLost.Should().BeFalse("the loss is a state-based action, not part of the damage");
+        _game.CheckStateBasedActions();
+
+        Bob.HasLost.Should().BeTrue("CR 704.6c");
+        lost.Should().ContainSingle().Which.Player.Should().BeSameAs(Bob);
     }
 }

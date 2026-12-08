@@ -131,7 +131,7 @@ public static class FrostLynxFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });
@@ -157,7 +157,7 @@ public static class FrostLynxFactory
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 701.20 / 701.26a — tap the target creature (no-op if already tapped).
-        Majik.Core.Primitives.Fx.Tap(target);
+        Majik.Core.Primitives.Fx.Tap(target, etbTrigger.Controller);
 
         // CR 502.1 — "doesn't untap during its controller's next untap step".
         var skipToken = new object();

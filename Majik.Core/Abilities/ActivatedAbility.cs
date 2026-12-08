@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Domain.ValueObjects;
 using Majik.Core.Game;
@@ -11,7 +12,7 @@ namespace Majik.Core.Abilities;
 /// <summary>
 /// Represents an activated ability on the stack.
 /// </summary>
-public class ActivatedAbility : IActivatedAbility
+public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 {
     private ResolutionState _resolutionState;
     private readonly List<ITarget> _targets = new();
@@ -54,6 +55,63 @@ public class ActivatedAbility : IActivatedAbility
     public Guid? ActivatedFromId { get; private set; }
 
     internal void SetActivatedFrom(Guid abilityId) => ActivatedFromId = abilityId;
+
+    /// <summary>
+    /// CR 613.1f / 607.2a — set when this ability is one an object has because
+    /// an effect gives it "all activated abilities of" another card (Agatha's
+    /// Soul Cauldron): the ability's text as the bearer has it, the card it
+    /// came from and the permanent that grants it. Null for an object's own
+    /// abilities. Display only; carried onto the object an activation puts on
+    /// the stack.
+    /// </summary>
+    public GrantedAbilityOrigin? GrantedFrom { get; private set; }
+
+    /// <summary>Record where this granted ability came from (see
+    /// <see cref="GrantedFrom"/>). Returns this ability.</summary>
+    public ActivatedAbility MarkGrantedFrom(GrantedAbilityOrigin origin)
+    {
+        GrantedFrom = origin ?? throw new ArgumentNullException(nameof(origin));
+        return this;
+    }
+
+    /// <summary>
+    /// The ability's printed name where it has one ("Crew 2"), for showing it to
+    /// a player. Null: described by whoever shows it. Display only.
+    /// </summary>
+    public string? Label { get; init; }
+
+    /// <summary>
+    /// CR 400.7 — for the object an activation put on the stack, the zone-change
+    /// count its source had once the costs were paid, so an effect on "this
+    /// permanent" can tell the object that activated it from a later one.
+    /// </summary>
+    public int? SourceZoneChangesWhenActivated { get; private set; }
+
+    internal void SetSourceZoneChangesWhenActivated(int? count) => SourceZoneChangesWhenActivated = count;
+
+    /// <summary>
+    /// CR 113.7a / 602.2 — the object of the source card whose ability was
+    /// activated, taken before the costs: a source sacrificed to pay for it is
+    /// still the object the ability is about, read through
+    /// <see cref="ResolutionContext.SourceView"/>.
+    /// </summary>
+    public ObjectRef? SourceObject { get; internal set; }
+
+    /// <summary>What this activation's cost sacrificed.</summary>
+    internal Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; set; }
+
+    /// <summary>The attacking creature this activation's cost returned to its
+    /// owner's hand (ninjutsu, CR 702.49c).</summary>
+    internal Majik.Core.Costs.ReturnedAttacker? CostReturn { get; set; }
+
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
+    {
+        get
+        {
+            if (SourceObject is { } source) yield return source;
+            if (CostSacrifice is { } sacrificed) yield return sacrificed.Object;
+        }
+    }
 
     public Player Controller { get; }
     public DateTime Timestamp { get; }
@@ -226,6 +284,14 @@ public class ActivatedAbility : IActivatedAbility
     public Majik.Core.Zones.ZoneType? ActivatedFrom { get; init; }
 
     /// <summary>
+    /// CR 113.6 — a second zone the ability works from, beside
+    /// <see cref="ActivatedFrom"/>: commander ninjutsu works from the hand and
+    /// from the command zone (CR 702.49d). Null: one zone only
+    /// (<see cref="ActivationZone.WorksFrom"/>).
+    /// </summary>
+    public Majik.Core.Zones.ZoneType? AlsoActivatedFrom { get; init; }
+
+    /// <summary>
     /// #3981 — what the ability's resolution acts on, for a player choosing
     /// whether to activate it: false when resolving it now would change
     /// nothing (Ugin's Labyrinth's "return the exiled card" with nothing
@@ -236,6 +302,34 @@ public class ActivatedAbility : IActivatedAbility
     /// rule, applied before choosing).
     /// </summary>
     public Func<GameContext, bool>? WouldChangeSomething { get; init; }
+
+    /// <summary>
+    /// Like <see cref="WouldChangeSomething"/>, but reads the ability's own
+    /// <see cref="Source"/> (passed in) instead of capturing a card in a
+    /// closure, so it stays true to the permanent that has the ability after
+    /// <see cref="RebindTo"/> re-homes it (Agatha's Soul Cauldron grants Adapt
+    /// to a creature that already has +1/+1 counters: the gate must read the
+    /// bearer, not the exiled card). Carried over by <see cref="RebindTo"/>.
+    /// </summary>
+    public Func<GameContext, object, bool>? WouldChangeSourceSomething { get; init; }
+
+    /// <summary>
+    /// True for the stack object of a loyalty ability whose cost raised its
+    /// planeswalker's loyalty (CR 606.4: a "+N" ability). That cost, paid as the
+    /// ability is put on the stack, is a change in itself even when the effect
+    /// does nothing (Karn's +1 with no artifact to animate), so the activation
+    /// is not a no-change one.
+    /// </summary>
+    public bool RaisedLoyaltyAsCost { get; init; }
+
+    /// <summary>
+    /// False when the ability declares (<see cref="WouldChangeSomething"/> or
+    /// <see cref="WouldChangeSourceSomething"/>) that resolving it now would
+    /// change nothing. Not a rule: activating stays legal (CR 602.2).
+    /// </summary>
+    public bool WouldChangeAnythingNow(GameContext ctx) =>
+        (WouldChangeSomething is null || WouldChangeSomething(ctx))
+        && (WouldChangeSourceSomething is null || WouldChangeSourceSomething(ctx, Source));
 
     public ActivatedAbility(
         object source,
@@ -360,7 +454,14 @@ public class ActivatedAbility : IActivatedAbility
             // CR 601.2d — a re-sourced copy still deals the same divided damage;
             // the chosen split is re-announced per activation, so only the
             // declarative SPEC carries over (not the per-activation _chosenDamageDivision).
-            damageDivision: DamageDivision);
+            damageDivision: DamageDivision)
+        {
+            Label = Label,
+            ActivatedFrom = ActivatedFrom,
+            AlsoActivatedFrom = AlsoActivatedFrom,
+            WouldChangeSourceSomething = WouldChangeSourceSomething,
+            RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
+        };
 
     /// <summary>
     /// Store the targets chosen by the activating player's agent. Called by
@@ -370,6 +471,34 @@ public class ActivatedAbility : IActivatedAbility
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen)
     {
         _chosenTargets = chosen ?? Array.Empty<IReadOnlyList<object>>();
+        // CR 400.7 — a card that changes zones is a new object: remember which
+        // object each chosen card was, for the CR 608.2b recheck (#4601).
+        _targetRefs = new Dictionary<object, ObjectRef>(ReferenceEqualityComparer.Instance);
+        foreach (var slot in _chosenTargets)
+            foreach (var t in slot)
+                if (t is Card card) _targetRefs[card] = card.Ref;
+    }
+
+    private Dictionary<object, ObjectRef> _targetRefs = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// CR 608.2b (#4601) — this ability's targets still legal as it resolves,
+    /// per slot, and whether it resolves at all: each target is judged by its
+    /// requirement's <see cref="TargetRequest.Spec"/> through
+    /// <see cref="TargetEvaluator"/>, the evaluation it was chosen from, for
+    /// this ability's controller (a card that changed zones is a new object,
+    /// CR 400.7; a rider that stopped holding or hexproof, shroud or
+    /// protection gained in response makes it illegal, CR 115.4). If it has
+    /// targets and all are illegal it does not resolve; otherwise it acts on
+    /// the legal ones only.
+    /// </summary>
+    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game)
+    {
+        if (TargetRequests.Count == 0 || _chosenTargets.Count == 0) return (_chosenTargets, true);
+        return TargetEvaluator.Recheck(
+            TargetRequests, _chosenTargets, game,
+            new TargetChooser(Controller, Source),
+            t => !(t is Card card && _targetRefs.TryGetValue(card, out var chosenAs) && card.Ref != chosenAs));
     }
 
     /// <summary>
@@ -394,15 +523,12 @@ public class ActivatedAbility : IActivatedAbility
     public void SetChosenDamageDivision(IReadOnlyList<Game.DamageAllocation>? chosen) =>
         _chosenDamageDivision = chosen;
 
-    public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
-
     /// <summary>
     /// PLAN 01 — resolve the ability's effects (CR 608) on the async path.
     /// Builds a <see cref="ResolutionContext"/> from this ability's
     /// <see cref="Controller"/> + <see cref="ChosenTargets"/> and the
     /// resolver-supplied <paramref name="agent"/> / <paramref name="game"/> /
     /// <paramref name="ct"/>, then awaits each effect in declaration order.
-    /// The synchronous <see cref="Resolve"/> is a thin shim over this.
     /// </summary>
     public async ValueTask ResolveAsync(
         IPlayerAgent? agent,
@@ -429,7 +555,21 @@ public class ActivatedAbility : IActivatedAbility
                 // ResolutionContext.DamageDivision instead of an even-split
                 // fallback. Null on a non-divided ability / no-agent path.
                 DamageDivision = _chosenDamageDivision,
+                SourceZoneChangesWhenActivated = SourceZoneChangesWhenActivated,
+                SourceObject = SourceObject,
+                CostSacrifice = CostSacrifice,
+                CostReturn = CostReturn,
             };
+
+        // CR 608.2b (#4601) — every target illegal: the ability does not
+        // resolve; otherwise its effects see only the targets still legal.
+        var recheck = RecheckTargets(game);
+        if (!recheck.Resolves)
+        {
+            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+            return;
+        }
+        if (!ReferenceEquals(recheck.Legal, _chosenTargets)) rc = rc with { ChosenTargets = recheck.Legal };
 
         // Attribute any counter performed during this ability's resolution to
         // its controller — "a spell or ability you control counters a spell"

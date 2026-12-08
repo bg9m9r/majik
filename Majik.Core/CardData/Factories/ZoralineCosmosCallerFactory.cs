@@ -159,7 +159,7 @@ public static class ZoralineCosmosCallerFactory
         // ----------------------------------------------------------------
         var batLifegainEffect = new Effect(
             $"{CardName}: you gain 1 life (a Bat you control attacked)",
-            () => owner.GainLife(1));
+            () => Fx.GainLife(owner, 1));
 
         var batAttackTrigger = new TriggeredAbility(
             source: card,

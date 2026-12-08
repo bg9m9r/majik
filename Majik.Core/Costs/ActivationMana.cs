@@ -24,11 +24,13 @@ public static class ActivationMana
     /// (<see cref="ManaCostCost.CostFor"/>: a channel land's reduction for
     /// legendary creatures, #3717), or null when it has none or more than one
     /// mana cost component (left to the pool-only path).</summary>
-    public static ManaCost? ManaPart(IEnumerable<ICost> costs, Player? payer)
+    public static ManaCost? ManaPart(IEnumerable<ICost> costs, Player? payer, ICard? source = null)
     {
         var mana = costs.OfType<ManaCostCost>().ToList();
         if (mana.Count != 1) return null;
-        var cost = mana[0].CostFor(payer);
+        // CR 609.4b — the same cost the payment reads under the ability's spend
+        // context: offer, source selection and payment agree (#3916).
+        var cost = mana[0].CostFor(payer, ManaSpendContext.ForAbilityCost(source));
         return cost.TotalValue > 0 ? cost : null;
     }
 
@@ -81,7 +83,7 @@ public static class ActivationMana
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(actor, costs, spend)) return ProducedMana.None;
-        if (ManaPart(costs, actor) is not { } mana) return ProducedMana.None;
+        if (ManaPart(costs, actor, source) is not { } mana) return ProducedMana.None;
         if (!payment.CanPayCosts(actor, NonMana(costs), spend)) return ProducedMana.None;
 
         var exclude = SourceSpentByCost(costs, source);
@@ -107,6 +109,8 @@ public static class ActivationMana
             chosen = auto;
         }
         if (exclude is not null && chosen.Sources.Any(s => ReferenceEquals(s, exclude))) return ProducedMana.None;
+        try { await ChooseSacrificesAsync(actor, mana, chosen, spend, resolver, agent, ctx, ct).ConfigureAwait(false); }
+        catch (CastCancelledException) { return null; }
         // Every permanent untapped now: a mana ability's own cost can tap one
         // that is not a source (Springleaf Drum taps a creature).
         var before = actor.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
@@ -161,6 +165,26 @@ public static class ActivationMana
         return problem is { Kind: ManaPaymentProblemKind.SourcesDoNotPay } && leftToMana
             ? ManaPaymentResolver.PhyrexianChoiceNeeded(mana, answer.PhyrexianLife!)
             : problem;
+    }
+
+    /// <summary>
+    /// CR 601.2h / 602.2b / 605.3a — the player named sources whose mana
+    /// abilities sacrifice a permanent they choose (Phyrexian Tower, Phyrexian
+    /// Altar, Gilded Goose): ask which, through the shared sacrifice choice,
+    /// before any source is activated. Auto-pay never reaches here with such a
+    /// source: it never chooses a sacrifice. Cancel throws
+    /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
+    /// </summary>
+    public static async Task ChooseSacrificesAsync(
+        Player actor, ManaCost mana, ManaPayment payment, ManaSpendContext? spend,
+        ManaPaymentResolver resolver, IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
+    {
+        if (payment.IsCancelled || payment.Sources.Count == 0) return;
+        foreach (var sacrifice in resolver.SacrificeChoicesFor(actor, mana, payment, spend))
+        {
+            await SacrificeCostPrompt.ChooseAsync(sacrifice,
+                (sacrifice as ICost)?.Description ?? "add mana", actor, null, agent, ctx, ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -253,6 +277,8 @@ public static class ActivationMana
             else if (!autoOk) return false;
             chosen = auto;
         }
+        try { await ChooseSacrificesAsync(actor, mana, chosen, spend, resolver, agent, ctx, ct).ConfigureAwait(false); }
+        catch (CastCancelledException) { return false; }
         resolver.ProduceFor(actor, mana, chosen, spend);
         return new ManaCostCost(mana).CanPay(actor);
     }
@@ -317,7 +343,7 @@ public sealed class ProducedMana
         // mana ability's own cost tapped (the creature Springleaf Drum taps).
         foreach (var perm in _untappedBefore)
         {
-            if (perm.Zone == Zones.ZoneType.Battlefield && perm.IsTapped) perm.Untap();
+            if (perm.Zone == Zones.ZoneType.Battlefield) perm.ReverseTap(); // CR 732.1: reversed, not untapped
         }
     }
 }

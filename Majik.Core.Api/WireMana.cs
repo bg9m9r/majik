@@ -31,6 +31,11 @@ internal static class WireMana
         }
     }
 
+    /// <summary>A card's mana cost as shown: a split card off the stack shows
+    /// both halves' costs (CR 709.4a).</summary>
+    public static string Cost(Majik.Core.Cards.ICard card) =>
+        Cost(card is Majik.Core.Cards.Card c ? c.DisplayManaCost : card.ManaCost);
+
     /// <summary>An amount of mana (produced, paid) in brace form.</summary>
     public static string Amount(ManaCost mana) => mana.ToBraceString();
 }

@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -45,15 +46,15 @@ public sealed class SelfFightTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
                 return new IEffect[] { new Effect("self-fight", () =>
                 {
-                    if (target is not Creature c) return;
-                    var power = c.Power;
+                    if (target is not Permanent c || !c.IsEffectivelyCreature()) return;
+                    var power = c.GetEffectivePower();
                     if (power > 0) Majik.Core.Primitives.Fx.DealDamageFrom(c, c, power);
                 }) };
             });

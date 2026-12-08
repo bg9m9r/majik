@@ -115,7 +115,7 @@ public static class OvergrownBattlementFactory
             {
                 var controller = card.Controller ?? owner;
                 int defenderCount = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Count(CombatAbilities.HasDefender);
 
                 if (defenderCount <= 0) return ManaCost.Zero;

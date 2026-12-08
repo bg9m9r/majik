@@ -148,7 +148,7 @@ public static class FromUnderTheFloorboardsFactory
                     // CR 119.3 — gain `count` life (GainLife(0) is a no-op).
                     if (safeCount > 0)
                     {
-                        caster.GainLife(safeCount);
+                        Fx.GainLife(caster, safeCount);
                     }
                 }),
         };
@@ -175,11 +175,7 @@ public static class FromUnderTheFloorboardsFactory
             // CR 111.4 — printed "2/2 black Zombie creature token".
             Colors: new[] { ManaColor.Black });
 
-        var token = TokenFactory.CreateOnBattlefield(spec, controller, zones);
-
-        // CR 110.5h — a token created "tapped" enters the battlefield tapped.
-        token.Tap();
-
-        return token;
+        // CR 110.5b — a token created "tapped" enters the battlefield tapped.
+        return TokenFactory.CreateOnBattlefield(spec, controller, zones, entersTapped: true);
     }
 }

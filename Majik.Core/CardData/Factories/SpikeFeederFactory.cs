@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -140,7 +141,7 @@ public static class SpikeFeederFactory
             {
                 if (ctx.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
                 if (ctx.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
-                if (ctx.ChosenTargets[0][0] is not Creature target) return ValueTask.CompletedTask;
+                if (ctx.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return ValueTask.CompletedTask;
                 // CR 608.2b — resolution recheck: target still on battlefield.
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 CountersService.Add(target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), eventBus: null);
@@ -188,7 +189,7 @@ public static class SpikeFeederFactory
             $"{CardName}: gain {LifeGained} life",
             ctx =>
             {
-                ctx.Controller.GainLife(LifeGained);
+                Fx.GainLife(ctx.Controller, LifeGained);
                 return ValueTask.CompletedTask;
             });
 
@@ -212,7 +213,7 @@ public static class SpikeFeederFactory
     private static IReadOnlyList<object> GatherCreatures(Majik.Core.Game.GameContext ctx)
     {
         return ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Creature>())
+            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures())
             .Distinct()
             .Cast<object>()
             .ToList();
@@ -228,6 +229,6 @@ public static class SpikeFeederFactory
     public static void MarkEntersWithCounters(Permanent feeder)
     {
         ArgumentNullException.ThrowIfNull(feeder);
-        feeder.Counters.Add(CounterType.PlusOnePlusOne, EntersWithCounters);
+        CountersService.Add(feeder, CounterType.PlusOnePlusOne, EntersWithCounters);
     }
 }

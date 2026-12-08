@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -144,11 +145,11 @@ public static class CauldronFamiliarFactory
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 119.3 — life loss is a discrete event.
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
                 // CR 119.3 — lifegain is a separate discrete event and fires
                 // unconditionally per the printed "and you gain 1 life".
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 

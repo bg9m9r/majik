@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Decks;
 
@@ -29,9 +30,10 @@ public class DeckBindingAuditTests
     public void Audit_PrintsBindingsPerDeck()
     {
         var repo = new EmbeddedCardRepository();
-        var synth = new Player("Synth", 20);
+        var game = new TestGame();
+        var synth = game.Alice;
 
-        foreach (var archetype in BotDeckCatalog.Archetypes.OrderBy(a => a))
+        foreach (var archetype in BotDeckCatalog.AllArchetypes.OrderBy(a => a))
         {
             _out.WriteLine($"=== {archetype} ===");
             var unique = BotDeckCatalog.Get(archetype).Distinct(StringComparer.Ordinal).OrderBy(n => n);
@@ -62,7 +64,7 @@ public class DeckBindingAuditTests
             _out.WriteLine("");
         }
 
-        var missing = BotDeckCatalog.Archetypes
+        var missing = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Distinct())
             .Where(n => repo.GetByName(n) is null)
             .Distinct()
@@ -84,7 +86,7 @@ public class DeckBindingAuditTests
     {
         var repo = new EmbeddedCardRepository();
 
-        var missing = BotDeckCatalog.Archetypes
+        var missing = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.GetSideboard(a).Distinct(StringComparer.Ordinal))
             .Where(n => repo.GetByName(n) is null)
             .Distinct(StringComparer.Ordinal)
