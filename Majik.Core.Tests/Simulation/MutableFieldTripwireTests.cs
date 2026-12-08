@@ -65,6 +65,7 @@ public sealed class MutableFieldTripwireTests
             "_supertypes",                          // COPIED (AddRange — definition)
             "_zone",                                // COPIED (_zone = src._zone)
             "ZoneChangeCount",                      // COPIED (ZoneChangeCount = src.ZoneChangeCount)
+            "Timestamp",                            // COPIED (Timestamp = src.Timestamp; CR 613.7, replaced on every zone change)
 
             // ── auto-property backing fields (normalized to PropName) ────────
             "AdventureSpec",                        // COPIED (definition ref — AdventureSpec = src.AdventureSpec)
@@ -120,7 +121,6 @@ public sealed class MutableFieldTripwireTests
             "DealtDeathtouchDamage",    // COPIED
             "WasDealtDamageThisTurn",   // COPIED
             "HasSummoningSickness",     // COPIED
-            "EnteredBattlefieldTimestamp", // COPIED
             "RegenerationShields",      // COPIED
             "LoyaltyAbilityActivatedThisTurn", // COPIED
             "LoyaltyBody",              // COPIED

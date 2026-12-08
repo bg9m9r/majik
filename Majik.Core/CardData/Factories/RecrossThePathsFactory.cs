@@ -174,7 +174,6 @@ public static class RecrossThePathsFactory
                 caster.Zones.Battlefield.AddCard(land);
                 land.SetZone(ZoneType.Battlefield);
                 land.SetController(caster);
-                if (land is Permanent perm) perm.MarkEnteredBattlefield();
             }
         }
 
