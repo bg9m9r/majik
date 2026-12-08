@@ -32,7 +32,7 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
         "Forest", "Island", "Swamp", "Plains", "Swamp", "Forest", "Plains",
     ];
 
-    private sealed record Result(LiveTable Table, ICard Spell, bool Offered, PromptDto? XPrompt)
+    private sealed record Result(LiveTable Table, ICard Spell, bool Offered, PromptDto? XPrompt, bool RefusedUnlisted)
     {
         public int Tapped => Table.Bob.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.IsTapped);
         public int PlusOneCounters => ((Permanent)Spell).Counters.Count(CounterType.PlusOnePlusOne);
@@ -40,7 +40,8 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
 
     /// <summary>Alice casts <paramref name="piece"/>; in Bob's main phase he is
     /// asked what he is offered and, with <paramref name="x"/>, casts
-    /// <paramref name="name"/> announcing it.</summary>
+    /// <paramref name="name"/> announcing it. A cast the prompt does not list is
+    /// sent all the same, to see it refused (#4940).</summary>
     private static async Task<Result> BobCasts(
         string[] pieces, string name, int? x = null, string? choice = null, int lands = 7)
     {
@@ -53,6 +54,7 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
         bool? offered = null;
         PromptDto? xPrompt = null;
         var sent = false;
+        var refused = false;
         t.Observe = p =>
         {
             if (p.PlayerId == t.Bob.Id && p.ExpectedKinds.Contains(nameof(ChooseXCommand))) xPrompt = p;
@@ -66,13 +68,17 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
                 sent = true;
                 offered = p.LegalActions!.CastableCardIds.Contains(spell.InstanceId)
                     || (p.LegalActions.CastOptions ?? []).Any(o => o.CardInstanceId == spell.InstanceId);
-                return x is { } value ? LiveTable.Cast(spell, value) : null;
+                if (x is not { } value) return null;
+                var cast = LiveTable.Cast(spell, value);
+                if (offered == true) return cast;
+                refused = t.Facade.SubmitAsync(cast with { PlayerId = t.Bob.Id }).IsFaulted;
+                return null;
             }, maxTurns: 2);
 
         t.Problems.Should().BeEmpty();
         cards.Should().OnlyContain(c => c.Zone == ZoneType.Battlefield, "Alice cast the restriction");
         offered.Should().NotBeNull("Bob got a main phase");
-        return new Result(t, spell, offered!.Value, xPrompt);
+        return new Result(t, spell, offered!.Value, xPrompt, refused);
     }
 
     // ── Void Winnower: the parity an X can change ───────────────────────
@@ -106,6 +112,8 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
         r.XPrompt.Should().NotBeNull("the X was announced");
         r.Spell.Zone.Should().Be(ZoneType.Hand, "the cast is reversed (CR 601.2e)");
         r.Tapped.Should().Be(0, "nothing is paid");
+        r.Table.Prompts.Should().Contain(p => p.PlayerId == r.Table.Bob.Id && p.Notice != null,
+            "the player is told why the cast was reversed");
     }
 
     [Theory]
@@ -206,6 +214,7 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
         var r = await BobCasts(["Void Winnower", "Meddling Mage"], name, x, choice: name);
 
         r.Offered.Should().BeFalse();
+        r.RefusedUnlisted.Should().BeTrue("the engine takes only what it offers");
         r.XPrompt.Should().BeNull("a spell that can't be begun asks for nothing (CR 601.3)");
         r.Spell.Zone.Should().Be(ZoneType.Hand);
         r.Tapped.Should().Be(0);

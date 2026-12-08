@@ -39,7 +39,7 @@ public static class OfferedPriorityActions
         if (dto.PlayableLandIds.Count > 0)
         {
             var landsById = self.Zones.Hand.GetCards()
-                .Concat(self.Zones.Exile.GetCards())
+                .Concat(ctx.AllPlayers.SelectMany(p => p.Zones.Exile.GetCards()))
                 .GroupBy(c => c.InstanceId).ToDictionary(g => g.Key, g => g.First());
             foreach (var id in dto.PlayableLandIds)
                 if (landsById.TryGetValue(id, out var land)) result.Add(new PriorityAction.PlayLand(land));

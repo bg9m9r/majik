@@ -50,23 +50,21 @@ public sealed class RestrictedManaAndCostedSourcesInAGameTests(ITestOutputHelper
     [Theory]
     [InlineData("Cavern of Souls,Fire-Lit Thicket")]
     [InlineData("Cavern of Souls,Fire-Lit Thicket,Island")]
-    public async Task CavernAndThicket_NamedForTheTusker_AreRefused_AndNotListed(string battlefield)
+    public async Task CavernAndThicket_NamedForTheTusker_CannotPayForIt_SoTheCastIsRefused(string battlefield)
     {
+        // No set of these sources pays {G}{G}: the Thicket's cost cannot be paid
+        // with Cavern's creature-only mana, so the cast is neither offered nor taken.
         var t = LiveTable.Create(new Seat(Hand: new[] { "Kalonian Tusker" }, Battlefield: battlefield.Split(',')), new Seat());
         var tusker = t.In(t.Alice, ZoneType.Hand, "Kalonian Tusker");
         var cavern = t.In(t.Alice, ZoneType.Battlefield, "Cavern of Souls");
         var thicket = t.In(t.Alice, ZoneType.Battlefield, "Fire-Lit Thicket");
-        t.ManaAnswer = _ => new ChooseManaCommand(new[] { cavern.InstanceId, thicket.InstanceId });
 
         await t.RunAsync(t.InMain(() => LiveTable.Cast(tusker)), maxTurns: 1);
 
-        var view = ManaPrompt(t);
-        view.PayableSources.Should().BeEmpty("no set of these sources pays {G}{G}");
-        view.AutoPayAvailable.Should().BeFalse();
-        t.Problems.Should().Contain(p => p.StartsWith("ChooseManaCommand rejected"),
-            "the Thicket's cost cannot be paid with Cavern's creature-only mana");
+        t.Problems.Should().ContainSingle().Which.Should()
+            .StartWith("CastSpellCommand rejected").And.Contain("not offered");
         tusker.Zone.Should().Be(ZoneType.Hand);
-        ((Permanent)cavern).IsTapped.Should().BeFalse("a refused payment taps nothing");
+        ((Permanent)cavern).IsTapped.Should().BeFalse("a refused cast taps nothing");
         ((Permanent)thicket).IsTapped.Should().BeFalse();
     }
 

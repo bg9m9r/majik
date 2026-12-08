@@ -58,9 +58,6 @@ public class CastPromptDeadEndTests
         return c;
     }
 
-    /// <summary>Runs Alice's first main phase: casts <paramref name="card"/>
-    /// once, pays with every land, and hands each other Alice prompt to
-    /// <paramref name="onCastPrompt"/> (null answer = pass/decline as usual).</summary>
     /// <summary>The card's zone at Alice's first priority prompt after the
     /// cast attempt (before cleanup can discard it).</summary>
     private ZoneType? _zoneAfterCast;
@@ -70,7 +67,13 @@ public class CastPromptDeadEndTests
 
     private readonly List<string> _refusals = new();
 
-    private async Task<List<PromptDto>> Drive(GameFacade facade, Card card, Func<PromptDto, GameCommand?> onCastPrompt)
+    /// <summary>Runs Alice's first main phase: casts <paramref name="card"/>
+    /// once (a refused cast is recorded and passed), pays with
+    /// <paramref name="payWith"/> (every land by default), and hands each other
+    /// Alice prompt to <paramref name="onCastPrompt"/> (null answer =
+    /// pass/decline as usual).</summary>
+    private async Task<List<PromptDto>> Drive(GameFacade facade, Card card, Func<PromptDto, GameCommand?> onCastPrompt,
+        IReadOnlyList<Guid>? payWith = null)
     {
         var seen = new List<PromptDto>();
         var cast = false;
@@ -87,7 +90,8 @@ public class CastPromptDeadEndTests
             {
                 lock (seen) seen.Add(p);
                 if (p.ExpectedKinds.Contains(nameof(ChooseManaCommand)))
-                    answer = new ChooseManaCommand(facade.Alice.Zones.Battlefield.GetCards().OfType<Land>().Select(l => l.InstanceId).ToList());
+                    answer = new ChooseManaCommand(payWith
+                        ?? facade.Alice.Zones.Battlefield.GetCards().OfType<Land>().Select(l => l.InstanceId).ToList());
                 else if (!cast && p.ExpectedKinds.Contains(nameof(CastSpellCommand)))
                 {
                     cast = true;
@@ -111,6 +115,16 @@ public class CastPromptDeadEndTests
                     _ = facade.SubmitAsync(new CancelCastCommand { PlayerId = player });
                 }, TaskContinuationOptions.OnlyOnFaulted);
             }
+            else if (answer is CastSpellCommand)
+            {
+                var player = p.PlayerId;
+                _ = facade.SubmitAsync(answer with { PlayerId = player }).ContinueWith(r =>
+                {
+                    lock (_refusals) _refusals.Add(r.Exception!.GetBaseException().Message);
+                    _zoneAfterCast ??= card.Zone;
+                    _ = facade.SubmitAsync(new PassPriorityCommand { PlayerId = player });
+                }, TaskContinuationOptions.OnlyOnFaulted);
+            }
             else if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
@@ -119,7 +133,7 @@ public class CastPromptDeadEndTests
     }
 
     [Fact]
-    public async Task DrownInTheLoch_WithNoSpellAndNoCreature_IsNotOffered_AndAForcedCastRewindsWithoutAModePrompt()
+    public async Task DrownInTheLoch_WithNoSpellAndNoCreature_IsNotOffered_AndAForcedCastIsRefusedWithoutAModePrompt()
     {
         var (facade, _) = Game(("Island", CardSubtype.Island), ("Swamp", CardSubtype.Swamp));
         var drown = InHand(facade, new Instant("Drown in the Loch", "{U}{B}"));
@@ -129,10 +143,10 @@ public class CastPromptDeadEndTests
         prompts.First(p => p.LegalActions != null).LegalActions!.CastableCardIds
             .Should().NotContain(drown.InstanceId, "CR 601.2c / 700.2 — no mode has a legal target");
         prompts.Should().NotContain(p => p.ModeOptions != null,
-            "a cast whose modes can't be chosen is rewound, not prompted");
-        _zoneAfterCast.Should().Be(ZoneType.Hand, "CR 732.1 — the illegal cast is reversed");
-        prompts.Should().Contain(p => p.Notice != null && p.Notice.Contains("Drown in the Loch"),
-            "the player is told why the cast was reversed");
+            "a cast whose modes can't be chosen is refused, not prompted");
+        _zoneAfterCast.Should().Be(ZoneType.Hand);
+        lock (_refusals) _refusals.Should().ContainSingle(r => r.Contains("Drown in the Loch") && r.Contains("not offered"),
+            "the player is told why the cast was refused");
     }
 
     [Fact]
@@ -223,9 +237,9 @@ public class CastPromptDeadEndTests
         // answer is refused with the reason and the mana prompt stays open
         // (#3708); she cancels and keeps priority, instead of losing it to a
         // forced pass.
-        var (facade, _) = Game(("Mountain", CardSubtype.Mountain));
+        var (facade, lands) = Game(("Mountain", CardSubtype.Mountain), ("Island", CardSubtype.Island));
         var opt = InHand(facade, new Instant("Opt", "{U}"));
-        var prompts = await Drive(facade, opt, _ => null);
+        await Drive(facade, opt, _ => null, payWith: new[] { lands["Mountain0"].InstanceId });
 
         _zoneAfterCast.Should().Be(ZoneType.Hand);
         var after = _order.SkipWhile(o => !o.Kinds.Contains(nameof(ChooseManaCommand))).Skip(1).First();

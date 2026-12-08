@@ -258,28 +258,32 @@ public sealed class RemoteAgent : IPlayerAgent
                 // #4156 — CR 305.1: a land the engine does not implement is
                 // not played; refused with the reason (a modal double-faced
                 // card plays its land face).
-                if (!Majik.Core.CardData.CardImplementation.IsLandPlayable(land, out var landNotPlayable))
+                if (MayName(land)
+                    && !Majik.Core.CardData.CardImplementation.IsLandPlayable(land, out var landNotPlayable))
                 {
                     throw new InvalidOperationException(landNotPlayable);
+                }
+                // #4940 — CR 305.1 / 305.2: only a land this prompt lists.
+                if (_pendingPayload?.LegalActions?.PlayableLandIds.Contains(land.InstanceId) != true)
+                {
+                    throw NotOffered("Playing", land, "CR 305.1");
                 }
                 complete = Done<PriorityAction>(tcs, new PriorityAction.PlayLand(land));
                 break;
             case CastSpellCommand cs:
-                // Resolve the card from any zone (hand is the typical case;
-                // graveyard for flashback etc.). TargetInstanceIds / XValue /
-                // ModeIndex carried in the priority command are NOT consumed
-                // by the engine here — SpellCastFlow prompts the agent for
-                // those choices via ChooseTargetsAsync / ChooseXAsync /
-                // ChooseModeAsync as a separate envelope (CR 601.2b/c/d).
-                // Surface them as PriorityAction.CastSpell.Targets anyway so
-                // a future opt-in path that pre-resolves targets (kept for
-                // bot agents that already build full plans) can use the
-                // metadata if needed.
+                // TargetInstanceIds / XValue / ModeIndex carried in the
+                // priority command are NOT consumed by the engine here —
+                // SpellCastFlow prompts the agent for those choices via
+                // ChooseTargetsAsync / ChooseXAsync / ChooseModeAsync as a
+                // separate envelope (CR 601.2b/c/d). Surface them as
+                // PriorityAction.CastSpell.Targets anyway so a future opt-in
+                // path that pre-resolves targets (kept for bot agents that
+                // already build full plans) can use the metadata if needed.
                 var card = ResolveCard(cs.CardInstanceId);
                 // CR 608.2 — an instant or sorcery the cast dispatcher has no
                 // definition for would do nothing; the cast is refused with
                 // the reason instead of being accepted and dropped.
-                if (_pendingPriorityContext is { } castCtx
+                if (MayName(card) && _pendingPriorityContext is { } castCtx
                     && SpellSupport.IsUnsupported(card, _player, castCtx.SpellDefinitions))
                 {
                     throw new InvalidOperationException(SpellSupport.NotSupportedMessage(card));
@@ -287,32 +291,32 @@ public sealed class RemoteAgent : IPlayerAgent
                 // #4156 — a card the engine does not implement is not cast:
                 // refused with the reason. A named cast option was offered,
                 // so it already passed the same check.
-                if (cs.CastOptionId is null
+                if (cs.CastOptionId is null && MayName(card)
                     && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out var castNotPlayable))
                 {
                     throw new InvalidOperationException(castNotPlayable);
                 }
+                // #4940 — CR 601.3 / 601.2b: the cast must be one this prompt
+                // lists for this card, never coerced to another cost. Without
+                // an option id it is the plain cast: a listed way that pays no
+                // alternative or additional cost.
+                var option = _pendingCastOptions?.FirstOrDefault(o =>
+                    o.Card.InstanceId == cs.CardInstanceId
+                    && (cs.CastOptionId is null
+                        ? o.Alternative is null && o.Additional is null
+                        : o.Id == cs.CastOptionId))
+                    ?? throw CastNotOffered(card, cs.CastOptionId);
                 var resolvedTargets = cs.TargetInstanceIds.Count == 0
                     ? (IReadOnlyList<object>)Array.Empty<object>()
                     : cs.TargetInstanceIds.Select(id => (object)ResolveCard(id)).ToList();
-                if (cs.CastOptionId is null)
-                {
-                    complete = Done<PriorityAction>(tcs,
-                        new PriorityAction.CastSpell(card, resolvedTargets));
-                    break;
-                }
-                // CR 601.2b — the way to cast named by the client must be one
-                // offered on this prompt for this card; never coerced to
-                // another cost.
-                var option = _pendingCastOptions?.FirstOrDefault(o =>
-                    o.Id == cs.CastOptionId && o.Card.InstanceId == cs.CardInstanceId)
-                    ?? throw new InvalidOperationException(
-                        $"Cast option '{cs.CastOptionId}' is not offered for {card.Name} on this prompt.");
-                complete = Done<PriorityAction>(tcs, new PriorityAction.CastSpell(
-                    option.Card, resolvedTargets,
-                    AlternativeCost: option.Alternative,
-                    AdditionalCosts: option.Additional,
-                    MdfcBackFace: option.BackFace));
+                complete = Done<PriorityAction>(tcs, cs.CastOptionId is null
+                    // A modal double-faced card's face is asked next.
+                    ? new PriorityAction.CastSpell(option.Card, resolvedTargets)
+                    : new PriorityAction.CastSpell(
+                        option.Card, resolvedTargets,
+                        AlternativeCost: option.Alternative,
+                        AdditionalCosts: option.Additional,
+                        MdfcBackFace: option.BackFace));
                 break;
             case MulliganCommand m:
                 complete = Done<MulliganDecision>(tcs, 
@@ -434,29 +438,13 @@ public sealed class RemoteAgent : IPlayerAgent
             case ActivateManaAbilityCommand ama:
             {
                 // CR 605 — translate the wire command into the engine's
-                // PriorityAction.ActivateManaAbility. The source must be a
-                // Permanent the caller controls; we resolve it via the
-                // lookup, pick the matching IManaAbility by colour, and
-                // surface a clear InvalidOperationException on any mismatch
-                // (no source, not a permanent, wrong controller, no mana
-                // ability, ambiguous when Color is empty, no colour match).
+                // PriorityAction.ActivateManaAbility. The prompt lists each
+                // permanent whose mana ability can be activated now (#4940);
+                // the colour picks among that permanent's mana abilities.
                 var source = ResolveCard(ama.PermanentInstanceId);
-                if (source is not Permanent permanent)
-                {
-                    throw new InvalidOperationException(
-                        $"ActivateManaAbilityCommand source {ama.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
-                }
-                if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
-                {
-                    throw new InvalidOperationException(
-                        $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                }
+                RequireOfferedAbility(source, Guid.Empty, PriorityLegalActions.ManaKind);
+                var permanent = (Permanent)source;
                 var manaAbilities = permanent.Abilities.OfType<IManaAbility>().ToList();
-                if (manaAbilities.Count == 0)
-                {
-                    throw new InvalidOperationException(
-                        $"Permanent {permanent.Name} has no mana abilities.");
-                }
                 var chosen = PickManaAbility(permanent, manaAbilities, ama.Color);
                 complete = Done<PriorityAction>(tcs, 
                     new PriorityAction.ActivateManaAbility(permanent, chosen));
@@ -464,60 +452,14 @@ public sealed class RemoteAgent : IPlayerAgent
             }
             case ActivateAbilityCommand aac:
             {
-                // CR 602 — translate the wire command into the engine's
-                // PriorityAction.ActivateAbility. Validate locally only the
-                // bits that gate command-routing (source exists, is a
-                // permanent the caller controls, has the named activated
-                // ability). Cost-payability, zone gates, sorcery-speed
-                // riders, target legality, etc. are all engine concerns
-                // and are validated by AbilityActivator / ActionValidator
-                // when GameFacade.DispatchActivate runs the activation.
+                // CR 602 — only an ability this prompt lists (#4940): who
+                // controls or owns the source, the zone the ability works
+                // from, timing, costs and targets are all in that list.
                 var source = ResolveCard(aac.PermanentInstanceId);
-                IActivatedAbility? ability;
-                if (source.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard
-                    or Majik.Core.Zones.ZoneType.Command)
-                {
-                    // CR 113.6 / 602.1 — a card in its owner's hand or
-                    // graveyard: only an ability whose cost names that zone
-                    // (cycling, channel, "Exile this card from your
-                    // graveyard") can be activated, by the card's owner.
-                    if (!ReferenceEquals(source.Owner, _player))
-                    {
-                        throw new InvalidOperationException(
-                            $"Player {_player.Id} does not own {source.Name} in {source.Zone}.");
-                    }
-                    ability = source.Abilities
-                        .OfType<IActivatedAbility>()
-                        .Where(a => a is not IManaAbility && Majik.Core.Abilities.ActivationZone.WorksFrom(a, source.Zone))
-                        .FirstOrDefault(a => a.Id == aac.AbilityId);
-                    if (ability == null)
-                    {
-                        throw new InvalidOperationException(
-                            $"{source.Name} has no activated ability with id {aac.AbilityId} that works from the {source.Zone}.");
-                    }
-                }
-                else
-                {
-                    if (source is not Permanent permanent)
-                    {
-                        throw new InvalidOperationException(
-                            $"ActivateAbilityCommand source {aac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
-                    }
-                    if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
-                    {
-                        throw new InvalidOperationException(
-                            $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                    }
-                    ability = permanent.Abilities
-                        .OfType<IActivatedAbility>()
-                        .Where(a => a is not IManaAbility)
-                        .FirstOrDefault(a => a.Id == aac.AbilityId);
-                    if (ability == null)
-                    {
-                        throw new InvalidOperationException(
-                            $"Permanent {permanent.Name} has no non-mana activated ability with id {aac.AbilityId}.");
-                    }
-                }
+                RequireOfferedAbility(source, aac.AbilityId, PriorityLegalActions.ActivatedKind);
+                var ability = source.Abilities
+                    .OfType<IActivatedAbility>()
+                    .First(a => a is not IManaAbility && a.Id == aac.AbilityId);
                 // Targets are not pre-resolved here — the activation flow
                 // re-prompts via ChooseTargetsAsync (mirrors the
                 // CastSpellCommand posture above; CR 602.1b chooses targets
@@ -528,32 +470,12 @@ public sealed class RemoteAgent : IPlayerAgent
             }
             case ActivateLoyaltyAbilityCommand lac:
             {
-                // CR 606 — translate the wire command into the engine's
-                // PriorityAction.ActivateLoyaltyAbility. Validate locally only
-                // the bits that gate command-routing (source exists, is a
-                // permanent the caller controls, carries the named loyalty
-                // ability). Sorcery-speed timing, once-per-turn, and loyalty-
-                // cost payability are engine concerns and are re-verified by
-                // TurnDriver.DispatchLoyalty when the activation runs.
+                // CR 606 — only a loyalty ability this prompt lists (#4940).
                 var source = ResolveCard(lac.PermanentInstanceId);
-                if (source is not Permanent permanent)
-                {
-                    throw new InvalidOperationException(
-                        $"ActivateLoyaltyAbilityCommand source {lac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
-                }
-                if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
-                {
-                    throw new InvalidOperationException(
-                        $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                }
-                var loyaltyAbility = permanent.Abilities
+                RequireOfferedAbility(source, lac.LoyaltyAbilityId, PriorityLegalActions.LoyaltyKind);
+                var loyaltyAbility = source.Abilities
                     .OfType<LoyaltyAbility>()
-                    .FirstOrDefault(a => a.Id == lac.LoyaltyAbilityId);
-                if (loyaltyAbility == null)
-                {
-                    throw new InvalidOperationException(
-                        $"Permanent {permanent.Name} has no loyalty ability with id {lac.LoyaltyAbilityId}.");
-                }
+                    .First(a => a.Id == lac.LoyaltyAbilityId);
                 // Targets are not pre-resolved here — DispatchLoyalty re-prompts
                 // via ChooseTargetsAsync (CR 602.2b; mirrors ActivateAbilityCommand).
                 complete = Done<PriorityAction>(tcs, 
@@ -862,6 +784,13 @@ public sealed class RemoteAgent : IPlayerAgent
                         throw new InvalidOperationException(
                             $"ChooseCardsToBottomCommand card {id} is not in the player's hand.");
                     }
+                    // CR 103.5 — N different cards: a card named twice would
+                    // meet the count and put fewer cards on the bottom.
+                    if (chosen.Any(c => ReferenceEquals(c, resolved)))
+                    {
+                        throw new InvalidOperationException(
+                            $"ChooseCardsToBottomCommand listed card {id} more than once (CR 103.5).");
+                    }
                     chosen.Add(resolved);
                 }
                 complete = Done<IReadOnlyList<ICard>>(tcs, chosen);
@@ -1108,6 +1037,63 @@ public sealed class RemoteAgent : IPlayerAgent
             ?? throw new InvalidOperationException($"No card found for instance {id}.");
     }
 
+    /// <summary>Whether a refusal may say which card was named: one of the
+    /// player's own cards that they can see. A command can carry any id, so a
+    /// card in a library or in another player's hand is never named back.</summary>
+    private bool MayName(ICard card) =>
+        card.Zone == Majik.Core.Zones.ZoneType.Battlefield
+            ? ReferenceEquals(card.Controller, _player)
+            : ReferenceEquals(card.Owner, _player)
+                && card.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard;
+
+    // #4940 — CR 601.3 / 305.1 / 602.2: the engine does not trust a command
+    // that names a card. What may be done now is the list this prompt was
+    // built from (PromptDto.LegalActions); nothing else is accepted.
+    private InvalidOperationException NotOffered(string what, ICard card, string rule, string? why = null) =>
+        new($"{what} {(MayName(card) ? card.Name : "that card")} is not offered on this prompt ({rule})"
+            + (why is null ? "." : $": {why}."));
+
+    private InvalidOperationException CastNotOffered(ICard card, string? optionId)
+    {
+        var listed = _pendingCastOptions?.Where(o => o.Card.InstanceId == card.InstanceId)
+            .Select(o => $"'{o.Id}'").ToList();
+        return NotOffered(
+            optionId is null ? "Casting" : $"Cast option '{optionId}' for", card, "CR 601.3",
+            listed is { Count: > 0 } ? $"its listed cast options are {string.Join(", ", listed)}" : null);
+    }
+
+    private void RequireOfferedAbility(ICard source, Guid abilityId, string kind)
+    {
+        var legal = _pendingPayload?.LegalActions;
+        if (legal?.ActivatableAbilities.Any(a => a.PermanentInstanceId == source.InstanceId
+                && a.AbilityId == abilityId && a.Kind == kind) == true)
+        {
+            return;
+        }
+        var why = MayName(source)
+            ? legal?.UnavailableAbilities?.FirstOrDefault(u =>
+                u.PermanentInstanceId == source.InstanceId && u.AbilityId == abilityId)?.Reason
+            : null;
+        throw NotOffered($"That {kind.ToLowerInvariant()} ability of", source, "CR 602.2, 605.3a, 606.3", why);
+    }
+
+    /// <summary>The command kinds that answer a listed action.</summary>
+    private static IEnumerable<Type> KindsListed(LegalActionsDto? legal)
+    {
+        if (legal is null) yield break;
+        if (legal.PlayableLandIds.Count > 0) yield return typeof(PlayLandCommand);
+        if (legal.CastableCardIds.Count > 0) yield return typeof(CastSpellCommand);
+        foreach (var kind in legal.ActivatableAbilities.Select(a => a.Kind).Distinct())
+        {
+            yield return kind switch
+            {
+                PriorityLegalActions.ManaKind => typeof(ActivateManaAbilityCommand),
+                PriorityLegalActions.LoyaltyKind => typeof(ActivateLoyaltyAbilityCommand),
+                _ => typeof(ActivateAbilityCommand),
+            };
+        }
+    }
+
     /// <summary>
     /// Layer service used by <see cref="PriorityLegalActions"/> to discover
     /// layer-granted / retyped mana abilities (CR 305.6). Set by
@@ -1128,16 +1114,12 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
-        _pendingPayload = new PromptPayload(LegalActions: BuildLegalActionsHint(ctx));
+        _pendingPayload = new PromptPayload(LegalActions: BuildLegalActions(ctx));
         _pendingPriorityContext = ctx;
-        var kinds = PriorityKinds.Build(ctx);
-        // CR 601.2 — a cast offered from another zone (flashback, exile) or
-        // only through an alternative cost is a cast the player may submit
-        // even when nothing in hand is castable for its printed cost.
-        if (_pendingCastOptions is { Count: > 0 } && !kinds.Contains(typeof(CastSpellCommand)))
-        {
-            kinds = kinds.Append(typeof(CastSpellCommand)).ToArray();
-        }
+        // CR 117.1 — every listed action can be submitted, also when the
+        // coarse kinds miss it (a cast from the graveyard, a land from exile).
+        var kinds = PriorityKinds.Build(ctx)
+            .Union(KindsListed(_pendingPayload.LegalActions)).ToArray();
         try
         {
             return Prompt<PriorityAction>(ct, kinds);
@@ -1151,10 +1133,11 @@ public sealed class RemoteAgent : IPlayerAgent
         }
     }
 
-    /// <summary>The legal actions are a hint: a fault building them (beyond the
-    /// per-card containment inside <see cref="PriorityLegalActions.Build"/>)
-    /// ships the prompt without the list instead of faulting the game.</summary>
-    private LegalActionsDto? BuildLegalActionsHint(GameContext ctx)
+    /// <summary>A fault building the legal actions (beyond the per-card
+    /// containment inside <see cref="PriorityLegalActions.Build"/>) ships the
+    /// prompt without the list instead of faulting the game; with no list only
+    /// passing is accepted (#4940).</summary>
+    private LegalActionsDto? BuildLegalActions(GameContext ctx)
     {
         _pendingCastOptions = null;
         try

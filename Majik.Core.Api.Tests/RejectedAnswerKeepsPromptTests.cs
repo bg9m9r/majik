@@ -101,6 +101,8 @@ public class RejectedAnswerKeepsPromptTests
     public async Task CastSpell_UnknownCardOrTarget_Rejected_ThenValid()
     {
         var bolt = Put(new Instant("Lightning Bolt", "{R}"), _alice, ZoneType.Hand);
+        var mountain = Put(new Land("Mountain"), _alice, ZoneType.Battlefield); // so the prompt offers the cast
+        mountain.AddAbility(new ManaAbility(mountain, _alice, ManaCost.Parse("R")));
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
@@ -146,7 +148,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
-            Cmd(new ActivateAbilityCommand(pinger.InstanceId, Guid.NewGuid())), "*no non-mana activated ability with id*",
+            Cmd(new ActivateAbilityCommand(pinger.InstanceId, Guid.NewGuid())), "*not offered*",
             Cmd(new ActivateAbilityCommand(pinger.InstanceId, ping.Id)));
 
         action.Should().BeOfType<PriorityAction.ActivateAbility>();
@@ -164,7 +166,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
-            Cmd(new ActivateLoyaltyAbilityCommand(theirs.InstanceId, theirPlus.Id)), "*does not control permanent*",
+            Cmd(new ActivateLoyaltyAbilityCommand(theirs.InstanceId, theirPlus.Id)), "*not offered*",
             Cmd(new ActivateLoyaltyAbilityCommand(mine.InstanceId, plus.Id)));
 
         action.Should().BeOfType<PriorityAction.ActivateLoyaltyAbility>();
@@ -282,6 +284,22 @@ public class RejectedAnswerKeepsPromptTests
             Cmd(new ChooseCardsToBottomCommand(new[] { b.InstanceId })));
 
         bottomed.Should().Equal(b);
+    }
+
+    [Fact]
+    public async Task ChooseCardsToBottom_TheSameCardTwice_Rejected_ThenValid()
+    {
+        // CR 103.5 — N different cards: one card named twice would meet the
+        // count and put only one card on the bottom (#4940).
+        var a = Put(new Land("Forest"), _alice, ZoneType.Hand);
+        var b = Put(new Land("Island"), _alice, ZoneType.Hand);
+        var task = _agent.ChooseCardsToBottomAsync(Ctx(), new ICard[] { a, b }, countToBottom: 2);
+
+        var bottomed = await RejectThenAccept(task,
+            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, a.InstanceId })), "*more than once*",
+            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, b.InstanceId })));
+
+        bottomed.Should().Equal(a, b);
     }
 
     [Fact]

@@ -230,21 +230,23 @@ public static class ExilePlayPermission
     }
 
     /// <summary>
-    /// CR 305.2 — the cards in <paramref name="player"/>'s Exile zone that carry
-    /// a runtime land-play grant (<see cref="Card.RuntimeExileLandPlayAllowedPlayer"/>)
-    /// nominating <paramref name="player"/> and are lands — i.e. lands the
-    /// player may PLAY from exile this turn (Harnfel, Horn of Bounty). The agent
-    /// land-drop enumeration consults this so an exiled land surfaces as a legal
-    /// land drop, parallel to
+    /// CR 305.2 — the cards in exile that carry a runtime land-play grant
+    /// (<see cref="Card.RuntimeExileLandPlayAllowedPlayer"/>) nominating
+    /// <paramref name="player"/> and are lands — i.e. lands the player may
+    /// PLAY from exile this turn (Harnfel, Horn of Bounty). The land-drop
+    /// enumeration consults this so an exiled land surfaces as a legal land
+    /// drop, parallel to
     /// <see cref="Rules.LibraryTopPlayPermissions.PlayableLandFromTop"/> on the
     /// library-top side. Playing one still consumes the normal land drop
     /// (enforced by <see cref="Game.LandDropTracker"/>); this is only the
-    /// zone-source-legality surface.
+    /// zone-source-legality surface. The permission names a player, not a
+    /// zone: <paramref name="exiles"/> are the players whose exile is read
+    /// (the player's own when not given).
     /// </summary>
-    public static IEnumerable<Card> PlayableLandsFromExile(Player player)
+    public static IEnumerable<Card> PlayableLandsFromExile(Player player, IEnumerable<Player>? exiles = null)
     {
         if (player == null) yield break;
-        foreach (var c in player.Zones.Exile.GetCards())
+        foreach (var c in (exiles ?? new[] { player }).SelectMany(p => p.Zones.Exile.GetCards()))
         {
             if (c is Card concrete
                 && ReferenceEquals(concrete.RuntimeExileLandPlayAllowedPlayer, player)
