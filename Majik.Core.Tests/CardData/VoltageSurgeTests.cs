@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -119,7 +120,7 @@ public class VoltageSurgeTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         // Base damage (2) — cost.Sacrificed is null.
@@ -155,7 +156,7 @@ public class VoltageSurgeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

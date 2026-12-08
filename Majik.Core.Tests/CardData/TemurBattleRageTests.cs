@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -197,7 +198,7 @@ public class TemurBattleRageTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { nonCreature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // CR 608.2b — non-Creature target → effect resolves as no-op. Contract:
         // must not throw, and cleanup must not throw either.
@@ -271,7 +272,7 @@ public class TemurBattleRageTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

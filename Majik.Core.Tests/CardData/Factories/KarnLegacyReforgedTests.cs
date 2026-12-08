@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -146,7 +147,7 @@ public class KarnLegacyReforgedTests
         var instant = new Instant("Shock", "{1}");
         var payInstant = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(System.Array.Empty<ICard>()),
+            System.Array.Empty<ICard>(),
             spentOn: instant, out _, out _);
         payInstant.Should().BeFalse("Karn's {C} can't be spent to cast a nonartifact spell");
         _alice.ManaPool.Colorless.Should().Be(2, "rejected payment leaves the mana floating");
@@ -155,7 +156,7 @@ public class KarnLegacyReforgedTests
         var artifactSpell = new Artifact("Ornithopter-ish", "{1}");
         var payArtifact = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(System.Array.Empty<ICard>()),
+            System.Array.Empty<ICard>(),
             spentOn: artifactSpell, out _, out _);
         payArtifact.Should().BeTrue("Karn's {C} pays an artifact spell");
         _alice.ManaPool.Colorless.Should().Be(1, "one colorless unit consumed");

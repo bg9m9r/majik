@@ -3,4 +3,4 @@ Cranial Plating	hash	3e34e2bbd3a86774
 Cranial Plating	0	-	{2} Artifact — Equipment
 Cranial Plating	1	-	Equipped creature gets +1/+0 for each artifact you control.
 Cranial Plating	2	-	{B}{B}: Attach this Equipment to target creature you control.
-Cranial Plating	3	-	Equip {1}
+Cranial Plating	3	family:equip({1})	Equip {1}

@@ -99,7 +99,9 @@ public class TriggerManager
     /// <summary>Add to the registered set, marking the snapshot dirty if membership changed.</summary>
     private void AddAbility(ITriggeredAbility ability)
     {
-        if (_abilities.Add(ability)) _abilitiesDirty = true;
+        if (!_abilities.Add(ability)) return;
+        _abilitiesDirty = true;
+        if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering++;
     }
 
     /// <summary>Remove from the registered set, marking the snapshot dirty if membership changed.</summary>
@@ -108,6 +110,7 @@ public class TriggerManager
         if (_abilities.Remove(ability))
         {
             _abilitiesDirty = true;
+            if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering--;
             return true;
         }
         return false;
@@ -227,6 +230,26 @@ public class TriggerManager
         return true;
     }
 
+    /// <summary>
+    /// CR 800.4a / 800.4d — <paramref name="player"/> has left the game: a
+    /// triggered ability they would control is not put on the stack. The ones
+    /// that have triggered and are waiting are dropped, and so are their
+    /// delayed triggered abilities, which could only ever trigger for them.
+    /// (The abilities of their cards are unbound as the cards leave.)
+    /// </summary>
+    internal void PlayerLeft(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        _pending.RemoveAll(t => ReferenceEquals(t.Controller, player));
+        // Not _atOnceAfterResolution: the end of an "until" duration (CR 610.3)
+        // is not an ability put on the stack, and it ends whoever has left.
+        foreach (var delayed in _abilities.OfType<DelayedTriggeredAbility>()
+                     .Where(a => ReferenceEquals(a.Controller, player)).ToList())
+        {
+            RemoveAbility(delayed);
+        }
+    }
+
     /// <summary>The abilities that have triggered and are not on the stack yet,
     /// and the delayed ones still to trigger.</summary>
     internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
@@ -302,8 +325,49 @@ public class TriggerManager
         // marks the snapshot dirty for the next event but does not affect this
         // iteration (matches the old `_abilities.ToList()` per-call copy).
         var snapshot = AbilitiesSnapshot();
+        var anotherTriggering = gameEvent as TriggeredAbilityTriggeredEvent;
+        if (anotherTriggering is not null && ++_triggeringDepth > MaxTriggeringDepth)
+        {
+            _triggeringDepth = 0;
+            throw new InvalidOperationException(
+                $"Abilities that trigger on another ability triggering have triggered on each other {MaxTriggeringDepth} "
+                + "times over for one event: a loop no player can end (CR 732.4).");
+        }
+        try
+        {
+            EvaluateTriggers(gameEvent, snapshot, anotherTriggering);
+        }
+        finally
+        {
+            if (anotherTriggering is not null && _triggeringDepth > 0) _triggeringDepth--;
+        }
+    }
+
+    // CR 603.3b — registered abilities whose trigger condition is another
+    // ability triggering: while there are none, an ability triggering is
+    // evaluated against nothing.
+    private int _onAnotherTriggering;
+    private int _triggeringDepth;
+    private const int MaxTriggeringDepth = 64;
+
+    private void EvaluateTriggers(
+        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering)
+    {
         foreach (var ability in snapshot)
         {
+            if (anotherTriggering is not null)
+            {
+                // CR 603.3b — "another ability triggering": only an ability
+                // with such a condition, and never for its own triggering.
+                if (ability.Condition is not IAbilityTriggeredCondition) continue;
+                if (ReferenceEquals(anotherTriggering.Ability, ability)
+                    || (anotherTriggering.Ability is TriggeredAbility fired && ability is TriggeredAbility watcher
+                        && fired.IsFiringOf(watcher)))
+                {
+                    continue;
+                }
+            }
+
             // #4130 — an ability that triggers again while an earlier firing
             // is still pending or on the stack goes on the stack as its own
             // object (CR 603.3, 113.7a), so the earlier firing keeps its
@@ -393,9 +457,44 @@ public class TriggerManager
         || _stack.GetAll().Any(o => ReferenceEquals(o, ability));
 
     /// <summary>
-    /// Drain pending triggers onto the stack in APNAP order (Rule 603.3b).
-    /// Push order ensures the last pushed ends up on top, so within a player
-    /// the earliest-fired trigger resolves first.
+    /// CR 101.4 — the game's players in turn order: what the abilities waiting
+    /// here are put on the stack by (<see cref="ApnapOrdering.Triggers"/>).
+    /// The game that owns this manager sets it as it seats its players. Null
+    /// (a manager built by hand, with no game): the active player first, then
+    /// the other controllers in the order their abilities triggered.
+    /// </summary>
+    public IReadOnlyList<Player>? TurnOrder { get; set; }
+
+    /// <summary>
+    /// CR 603.3b — the abilities waiting here, grouped as they go on the stack:
+    /// each player's in APNAP order, and after all of those each player's
+    /// abilities that triggered on another ability triggering, again in APNAP
+    /// order. The one order both drains use.
+    /// </summary>
+    private IReadOnlyList<TriggerGroup> PendingInStackOrder(Player activePlayer, IReadOnlyList<Player>? turnOrder)
+    {
+        // CR 800.4d — an ability a player who has left the game would control
+        // is not put on the stack.
+        _pending.RemoveAll(t => t.Controller is { HasLost: true });
+        var order = TurnOrder ?? turnOrder;
+        if (order is null)
+        {
+            var controllers = new List<Player> { activePlayer };
+            foreach (var ability in _pending)
+            {
+                if (ability.Controller is { } controller && !controllers.Contains(controller)) controllers.Add(controller);
+            }
+            order = controllers;
+        }
+        return ApnapOrdering.Triggers(_pending, order, activePlayer);
+    }
+
+    /// <summary>
+    /// Drain pending triggers onto the stack in APNAP order (Rule 603.3b):
+    /// each player's in turn order from the active player, then the abilities
+    /// that triggered on another ability triggering in the same order. Push
+    /// order ensures the last pushed ends up on top, so within a player the
+    /// earliest-fired trigger resolves last.
     /// </summary>
     public void PutPendingTriggersOnStack(Player activePlayer)
     {
@@ -409,12 +508,15 @@ public class TriggerManager
             return;
         }
 
-        var ordered = ApnapOrdering.Order(_pending, activePlayer);
+        var groups = PendingInStackOrder(activePlayer, turnOrder: null);
         _pending.Clear();
 
-        foreach (var ability in ordered)
+        foreach (var group in groups)
         {
-            _stack.Push(ability);
+            foreach (var ability in group.InTimestampOrder())
+            {
+                _stack.Push(ability);
+            }
         }
     }
 
@@ -452,10 +554,13 @@ public class TriggerManager
         }
     }
 
+    private static IReadOnlyList<Player>? SeatsOf(GameContext? ctx) => ctx?.AllPlayers;
+
     /// <summary>
     /// Async variant of <see cref="PutPendingTriggersOnStack"/>. Within each
     /// controller's group, the player's agent decides order (Rule 603.3b);
-    /// across controllers, APNAP order is preserved. For triggers that declare
+    /// the groups go on in APNAP order, in the rule's two parts
+    /// (<see cref="ApnapOrdering.Triggers"/>). For triggers that declare
     /// <see cref="TriggeredAbility.TargetRequests"/>, the controller's agent is
     /// prompted for targets before the ability is pushed (Rule 603.3).
     /// </summary>
@@ -473,25 +578,19 @@ public class TriggerManager
             return;
         }
 
-        var snapshot = _pending.ToList();
+        // CR 603.3b — each player in APNAP order, then the abilities that
+        // triggered on another ability triggering, each player in APNAP order
+        // again. The seats are the context's when no game gave them.
+        var groups = PendingInStackOrder(activePlayer, SeatsOf(ctx));
         _pending.Clear();
 
-        // Group by controller, preserve APNAP across groups.
-        var byController = snapshot
-            .GroupBy(t => t.Controller)
-            .OrderBy(g => ReferenceEquals(g.Key, activePlayer) ? 0 : 1)
-            .ToList();
-
-        foreach (var group in byController)
+        foreach (var group in groups)
         {
-            var mine = group.ToList();
-            agents.TryGetValue(group.Key, out var agent);
-            if (agent == null)
-            {
-                // No agent registered for this controller — fall back to timestamp.
-                mine = mine.OrderBy(t => t.Timestamp).ToList();
-            }
-            else if (mine.Count > 1)
+            // In the order they triggered, unless their controller orders
+            // them; with nobody to answer for the controller, by timestamp.
+            agents.TryGetValue(group.Controller, out var agent);
+            var mine = (agent is null ? group.InTimestampOrder() : group.Abilities).ToList();
+            if (agent != null && mine.Count > 1)
             {
                 // CR 603.3b — a player orders triggers ONLY when two or more of
                 // their triggered abilities are put on the stack at the same
@@ -710,6 +809,7 @@ public class TriggerManager
     {
         if (_abilities.Count > 0) _abilitiesDirty = true;
         _abilities.Clear();
+        _onAnotherTriggering = 0;
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
         _atOnceAfterResolution.Clear();
@@ -718,9 +818,11 @@ public class TriggerManager
 
     private void OnAnyEvent(GameEvent e)
     {
-        // Self-published trigger events would cause infinite recursion.
+        // CR 603.3b — an ability triggering is an event only for the abilities
+        // whose trigger condition is another ability triggering.
         if (e is TriggeredAbilityTriggeredEvent)
         {
+            if (_onAnotherTriggering > 0) EvaluateTriggers(e);
             return;
         }
 

@@ -183,54 +183,6 @@ public sealed class DecisionChannel : IDecisions
     private int NextSequence() => Interlocked.Increment(ref _asked) - 1;
 }
 
-/// <summary>A player and the answer they gave.</summary>
-public readonly record struct Answered<TAnswer>(Player Player, TAnswer Answer);
-
-/// <summary>CR 101.4 — the same choice put to several players.</summary>
-public static class ApnapDecisions
-{
-    /// <summary>
-    /// CR 101.4 — when several players choose at the same time, the active
-    /// player chooses first, then each other player in turn order; then what
-    /// they chose happens together. Asks one decision of each player of
-    /// <paramref name="turnOrder"/> still in the game, in that order, and
-    /// returns the answers in the order given.
-    ///
-    /// <para><paramref name="decisionFor"/> builds a player's decision from the
-    /// answers already given (a later player knows what an earlier one chose,
-    /// CR 101.4), and returns null for a player who has nothing to choose. The
-    /// decision it builds must be for that player.</para>
-    ///
-    /// <para>CR 101.4d (a later choice that gives an earlier player a new
-    /// choice restarts the order) is the caller's until the multiplayer
-    /// choices item (<c>Majik-Gaming/majik#4780</c>): ask again with what is
-    /// outstanding.</para>
-    /// </summary>
-    public static async Task<IReadOnlyList<Answered<TAnswer>>> AskInApnapOrder<TAnswer>(
-        this IDecisions decisions,
-        IReadOnlyList<Player> turnOrder,
-        Player active,
-        Func<Player, IReadOnlyList<Answered<TAnswer>>, Decision<TAnswer>?> decisionFor,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(decisions);
-        ArgumentNullException.ThrowIfNull(decisionFor);
-
-        var answers = new List<Answered<TAnswer>>();
-        foreach (var player in ApnapOrdering.Players(turnOrder, active))
-        {
-            // CR 800.4a — a player who has left the game chooses nothing.
-            if (player.HasLost) continue;
-            if (decisionFor(player, answers) is not { } decision) continue;
-            if (!ReferenceEquals(decision.For, player))
-                throw new InvalidOperationException(
-                    $"The decision built for {player.Name} is for {decision.For.Name}: each player answers their own (CR 101.4).");
-            answers.Add(new Answered<TAnswer>(player, await decisions.Ask(decision, ct).ConfigureAwait(false)));
-        }
-        return answers;
-    }
-}
-
 /// <summary>
 /// A seat-to-agent map seen through a game's <see cref="DecisionChannel"/>:
 /// each lookup gives the seat's agent as one that asks through the channel.

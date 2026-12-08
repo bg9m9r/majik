@@ -1,5 +1,5 @@
 card	line	proved by	text
 Blighted Agent	hash	7a314540238528b5	
 Blighted Agent	0	-	{1}{U} Creature — Phyrexian Human Rogue 1/1
-Blighted Agent	1	-	Infect
+Blighted Agent	1	family:infect(this)	Infect
 Blighted Agent	2	-	This creature can't be blocked.

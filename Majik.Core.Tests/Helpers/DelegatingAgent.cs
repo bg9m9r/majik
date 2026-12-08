@@ -5,6 +5,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Helpers;
 
@@ -47,8 +48,8 @@ public abstract class DelegatingAgent : IPlayerAgent
     public virtual Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult(mine);
 
-    public virtual Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => Unexpected<ManaPayment>(nameof(ChooseManaSourcesAsync));
+    public virtual Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
+        => Unexpected<PaymentAnswer>(nameof(ChoosePaymentAsync));
 
     public virtual Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => Task.FromResult(CombatPlan.None);

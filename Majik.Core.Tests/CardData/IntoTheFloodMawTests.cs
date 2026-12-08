@@ -14,6 +14,7 @@ using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -99,7 +100,7 @@ public class IntoTheFloodMawTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -130,7 +131,7 @@ public class IntoTheFloodMawTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)mountain });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         // CR 601.2c: the target is already illegal when the spell is cast, so
@@ -165,7 +166,7 @@ public class IntoTheFloodMawTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)fish });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

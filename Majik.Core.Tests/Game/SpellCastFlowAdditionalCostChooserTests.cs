@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Game;
@@ -58,7 +59,7 @@ public class SpellCastFlowAdditionalCostChooserTests
         var sacCost = new SacrificeAnArtifactOrCreatureAdditionalCost(_bus);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Sacrifice chooser: pick the SECOND eligible permanent (bear2).
         agent.QueueChoice(candidates => candidates.Where(c => ReferenceEquals(c, bear2)).ToList());
 
@@ -93,7 +94,7 @@ public class SpellCastFlowAdditionalCostChooserTests
         var chooserConsulted = false;
         var agent = new ScriptedAgent();
         agent.QueueTargets(System.Array.Empty<object>()); // no legal target → throws at 601.2c
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         agent.QueueChoice(candidates => { chooserConsulted = true; return candidates; });
 
         var def = new SpellDefinition(
@@ -132,7 +133,7 @@ public class SpellCastFlowAdditionalCostChooserTests
         var discardCost = new DiscardXCardsAdditionalCost();
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Discard chooser: nominate exactly { discardA, discardB }, keep `keep`.
         agent.QueueChoice(candidates =>
             candidates.Where(c => ReferenceEquals(c, discardA) || ReferenceEquals(c, discardB)).ToList());

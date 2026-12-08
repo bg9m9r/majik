@@ -15,6 +15,7 @@ namespace Majik.Core.Layers;
 public sealed class BoardState
 {
     private readonly Dictionary<ObjectRef, int> _index;
+    private int[][]? _byZone;
 
     public BoardState(IEnumerable<BoardObject> objects, IEnumerable<BoardPlayer> players)
     {
@@ -49,6 +50,29 @@ public sealed class BoardState
     }
 
     internal int IndexOf(ObjectRef reference) => _index.TryGetValue(reference, out var i) ? i : -1;
+
+    /// <summary>The places in <see cref="Objects"/> of the objects in <paramref name="zone"/>,
+    /// in board order. Worked out once, on first use.</summary>
+    internal int[] IndexesIn(ZoneType zone)
+    {
+        var byZone = _byZone;
+        if (byZone is null)
+        {
+            var lists = new Dictionary<ZoneType, List<int>>();
+            for (var i = 0; i < Objects.Length; i++)
+            {
+                if (!lists.TryGetValue(Objects[i].Zone, out var list)) lists.Add(Objects[i].Zone, list = new List<int>());
+                list.Add(i);
+            }
+            var last = lists.Count == 0 ? -1 : lists.Keys.Max(z => (int)z);
+            byZone = new int[last + 1][];
+            foreach (var (key, list) in lists) byZone[(int)key] = list.ToArray();
+            // Two threads may both work it out; they get the same answer.
+            _byZone = byZone;
+        }
+        var at = (int)zone;
+        return at >= 0 && at < byZone.Length && byZone[at] is { } found ? found : [];
+    }
 }
 
 /// <summary>A player, as far as characteristics depend on one.</summary>

@@ -7,6 +7,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -78,7 +79,7 @@ public class ScriptedAgentTests
         var agent = new ScriptedAgent();
         agent.QueueX(3);
         agent.QueueMode(1);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         agent.QueueTriggerOrder(Array.Empty<Majik.Core.Abilities.ITriggeredAbility>());
 
         var ctx = NewContext();
@@ -86,7 +87,7 @@ public class ScriptedAgentTests
 
         (await agent.ChooseXAsync(ctx, bolt)).Should().Be(3);
         (await agent.ChooseModeAsync(ctx, new[] { "a", "b" })).Should().Be(1);
-        (await agent.ChooseManaSourcesAsync(ctx, ManaCost.Parse("R"))).Should().Be(ManaPayment.Empty);
+        (await agent.ChoosePaymentAsync(ctx, TestPayments.Request(_alice, "R"))).Should().Be(PaymentAnswer.Proposed);
         (await agent.OrderTriggersAsync(ctx, Array.Empty<Majik.Core.Abilities.ITriggeredAbility>()))
             .Should().BeEmpty();
     }

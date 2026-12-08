@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -74,7 +75,7 @@ public class TurnDriverCastManaRefundTests
                 : null;
 
         var inner = new ScriptedAgent();
-        inner.QueueMana(new ManaPayment(new[] { (ICard)mountain }));
+        inner.QueueManaFrom(new[] { (ICard)mountain });
         inner.QueueTargets(Array.Empty<object>()); // no legal target to pick
         var aliceAgent = new MainPhaseCastAgent(inner, bolt, alice);
 
@@ -183,10 +184,10 @@ public class TurnDriverCastManaRefundTests
             },
             EffectFactory: _ => Array.Empty<IEffect>());
 
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
         await flow.CastAsync(
             alice, bolt, def, agent, ctx,
-            preChosenMana: ManaPayment.Empty,
-            payManaCost: _ => { events.Add("pay"); return true; });
+            payment: CastPayment.InFlow(PaymentContext.For(alice), _ => events.Add("pay")));
 
         events.Should().Equal(new[] { "targets", "pay" },
             "CR 601.2c (targets) precedes CR 601.2h (payment)");
@@ -221,20 +222,21 @@ public class TurnDriverCastManaRefundTests
             },
             EffectFactory: _ => Array.Empty<IEffect>());
 
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
         var act = async () => await flow.CastAsync(
             alice, bolt, def, agent, ctx,
-            preChosenMana: ManaPayment.Empty,
-            payManaCost: _ => { paid = true; return true; });
+            payment: CastPayment.InFlow(PaymentContext.For(alice), _ => paid = true));
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         paid.Should().BeFalse(
             "an illegal cast must abort before the payment step (CR 732.1)");
+        alice.ManaPool.Red.Should().Be(1, "nothing was paid");
         bolt.Zone.Should().Be(ZoneType.Hand);
         stack.Count.Should().Be(0);
     }
 
     /// <summary>
-    /// CR 601.2h — a payment callback returning false makes the cast illegal:
+    /// CR 601.2h — a payment that cannot be made makes the cast illegal:
     /// CastAsync throws and the card never reaches the stack.
     /// </summary>
     [Fact]
@@ -259,8 +261,7 @@ public class TurnDriverCastManaRefundTests
 
         var act = async () => await flow.CastAsync(
             alice, bolt, def, agent, ctx,
-            preChosenMana: ManaPayment.Empty,
-            payManaCost: _ => false);
+            payment: CastPayment.InFlow(PaymentContext.For(alice)));
 
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*mana payment failed*");
@@ -314,8 +315,8 @@ public class TurnDriverCastManaRefundTests
             => Task.FromResult(0);
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default)
             => Task.FromResult(0);
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> abilities, CancellationToken ct = default)
             => Task.FromResult(abilities);
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligible, CancellationToken ct = default)
@@ -331,7 +332,7 @@ public class TurnDriverCastManaRefundTests
     /// <summary>
     /// Wraps <see cref="MainPhaseCastAgent"/> but floats {R} into the pool
     /// immediately before proposing the cast, so the auto-pay-from-pool
-    /// short-circuit (no ChooseManaSourcesAsync prompt) is exercised. The
+    /// short-circuit (no ChoosePaymentAsync prompt) is exercised. The
     /// float happens here — not in test arrange — because the turn's untap/
     /// upkeep/draw steps empty mana pools before the main phase.
     /// </summary>
@@ -384,8 +385,8 @@ public class TurnDriverCastManaRefundTests
             => _innerCastAgent.ChooseXAsync(ctx, source, ct);
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default)
             => _innerCastAgent.ChooseModeAsync(ctx, modes, modeIntents, ct);
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => _innerCastAgent.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => _innerCastAgent.ChoosePaymentAsync(ctx, cost, ct);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> abilities, CancellationToken ct = default)
             => _innerCastAgent.OrderTriggersAsync(ctx, abilities, ct);
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligible, CancellationToken ct = default)

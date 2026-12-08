@@ -1,6 +1,6 @@
 card	line	proved by	text
 Gingerbrute	hash	7259cc5c65e5677e	
 Gingerbrute	0	-	{1} Artifact Creature — Food Golem 1/1
-Gingerbrute	1	-	Haste
+Gingerbrute	1	family:combat-keyword(haste)	Haste
 Gingerbrute	2	-	{1}: This creature can't be blocked this turn except by creatures with haste.
 Gingerbrute	3	-	{2}, {T}, Sacrifice this creature: You gain 3 life.

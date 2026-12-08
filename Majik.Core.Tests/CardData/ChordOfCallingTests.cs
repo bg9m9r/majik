@@ -15,6 +15,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -42,7 +43,7 @@ public class ChordOfCallingTests
     private static ChosenSpellParams Choose(int? x) =>
         new(ModeIndex: null, X: x,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell, int? x)
     {

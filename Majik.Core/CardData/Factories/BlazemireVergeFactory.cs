@@ -97,7 +97,7 @@ public static class BlazemireVergeFactory
                 // at least one permanent with subtype Swamp or Mountain.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Swamp or Mountain subtype qualifies.
-                return owner.Zones.Battlefield.GetCards()
+                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Swamp)
                            || c.HasSubtype(CardSubtype.Mountain));
             }));

@@ -205,6 +205,6 @@ public static class IdyllicGrangeFactory
     /// after retype effects, snow-covered Plains, etc.).
     /// </summary>
     private static int CountOtherPlains(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Plains));
 }

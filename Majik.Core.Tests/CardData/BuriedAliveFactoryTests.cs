@@ -11,6 +11,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,7 +30,7 @@ public class BuriedAliveFactoryTests
     private static ChosenSpellParams Choose() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell)
     {

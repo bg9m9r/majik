@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -158,7 +159,7 @@ public class MadnessPaidResolutionFlagTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bigBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 
@@ -182,7 +183,7 @@ public class MadnessPaidResolutionFlagTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)smallBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 
@@ -204,7 +205,7 @@ public class MadnessPaidResolutionFlagTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)goneBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 
@@ -226,7 +227,7 @@ public class MadnessPaidResolutionFlagTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bigBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 

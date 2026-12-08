@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -96,7 +97,7 @@ public class NourishingShoalFactoryTests
             ModeIndex: null,
             X: 5,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -114,7 +115,7 @@ public class NourishingShoalFactoryTests
             ModeIndex: null,
             X: 0,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -270,7 +271,7 @@ public class NourishingShoalFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueX(x);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -304,7 +305,7 @@ public class NourishingShoalFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueX(x);
         // Pay X + {G}{G} = 3 generic + 2 green = {3}{G}{G}.
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);

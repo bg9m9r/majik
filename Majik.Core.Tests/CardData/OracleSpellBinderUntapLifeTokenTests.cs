@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 public class OracleSpellBinderUntapLifeTokenTests
@@ -52,7 +53,7 @@ public class OracleSpellBinderUntapLifeTokenTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
         _alice.LifeTotal.Should().Be(23);
     }
@@ -66,7 +67,7 @@ public class OracleSpellBinderUntapLifeTokenTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         var tokens = _alice.Zones.Battlefield.GetCards()
@@ -84,7 +85,7 @@ public class OracleSpellBinderUntapLifeTokenTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         var tokens = _alice.Zones.Battlefield.GetCards()
@@ -98,7 +99,7 @@ public class OracleSpellBinderUntapLifeTokenTests
     {
         var chosen = new ChosenSpellParams(null, null,
             new[] { new object[] { target } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

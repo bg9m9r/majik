@@ -74,14 +74,12 @@ public sealed class CommanderReturnCheck : IStateBasedActionCheck
         }
 
         if (found.Count < 2) return found;
-        var active = CastingRestrictions.ActivePlayerId is { } id ? players.FirstOrDefault(p => p.Id == id) : null;
-        // Before the first turn nobody is the active player: seat order.
-        var apnap = (active is null ? players : ApnapOrdering.Players(players, active)).ToList();
+        // Each owner's in the order their commanders are listed; then the
+        // owners in APNAP order (before the first turn nobody is the active
+        // player: seat order).
         var listed = commanders.Commanders.Select(c => c.Card).ToList();
-        return found
-            .OrderBy(a => apnap.FindIndex(p => ReferenceEquals(p, a.Owner)))
-            .ThenBy(a => listed.IndexOf(a.Commander.Ref.CardId))
-            .ToList();
+        var inListedOrder = found.OrderBy(a => listed.IndexOf(a.Commander.Ref.CardId)).ToList();
+        return ApnapOrdering.By(inListedOrder, static a => a.Owner, players, ApnapOrdering.ActiveAmong(players)).ToList();
 
         void Look(IZone zone)
         {

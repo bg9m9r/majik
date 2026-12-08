@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -126,7 +127,7 @@ public class SlagstormFactoryTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[] { SlagstormFactory.ModeEachPlayer });
 
@@ -143,7 +144,7 @@ public class SlagstormFactoryTests
             ModeIndex: mode,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
     private static Creature SeedCreature(string name, string cost, Player owner, int power, int toughness)

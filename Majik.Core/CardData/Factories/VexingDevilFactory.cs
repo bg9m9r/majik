@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Decisions;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -165,19 +166,30 @@ public static class VexingDevilFactory
                 // build and made the ETB body INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
                 var controller = card.Controller ?? owner;
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
-                {
-                    // "any opponent may have it deal 4 damage to them" — CR
-                    // 601-style "may" choice made by the opponent. Downside
-                    // for the chooser (lose 4 life), so the default heuristic
-                    // agent declines (BotIntent.LoseLife | CostToDecline).
-                    var agent = ctx.AgentFor(opp);
-                    var accepts = agent is not null && await agent
-                        .ChooseOptionalAsync(
-                            $"Have {CardName} deal {EtbDamageAmount} damage to you?",
-                            BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
-                        .ConfigureAwait(false); // No agent → decline (keep the 4/3).
+                // "any opponent may have it deal 4 damage to them" — each
+                // opponent says in APNAP order (CR 101.4), knowing what the
+                // opponents before said; once one does, the others have
+                // nothing left to choose. Downside for the chooser (lose 4
+                // life), so the default heuristic agent declines
+                // (BotIntent.LoseLife | CostToDecline). No seat → decline
+                // (keep the 4/3).
+                var answers = await EachPlayer.ChooseAsync<bool>(
+                    ctx,
+                    ContextOpponents.Of(ctx, controller),
+                    (opponent, earlier) => earlier.Any(static said => said.Answer)
+                        ? null
+                        : new YesNo(
+                            opponent,
+                            new DecisionContext(
+                                DecisionReason.May, $"Have {CardName} deal {EtbDamageAmount} damage to you?")
+                            {
+                                View = ctx.Game?.AsSeenBy(opponent),
+                                Intent = BotIntent.LoseLife | BotIntent.CostToDecline,
+                                SourceName = CardName,
+                            })).ConfigureAwait(false);
 
+                foreach (var (opp, accepts) in answers)
+                {
                     if (!accepts) continue;
 
                     // CR 119 — "it deals 4 damage to them".

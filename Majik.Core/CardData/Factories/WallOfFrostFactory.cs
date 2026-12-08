@@ -134,7 +134,10 @@ public static class WallOfFrostFactory
         // instance, so concurrent cards each get their own independent
         // capture.
         // --------------------------------------------------------------------
-        var capturedCombat = new Majik.Core.Combat.Combat?[] { null };
+        // The creatures it blocked, as declared: "that creature" is fixed
+        // when the ability triggers (CR 603.10a is not needed; the Wall may be
+        // gone when it resolves).
+        var blocked = new IReadOnlyList<Permanent>?[] { null };
 
         var blocksTrigger = new TriggeredAbility(
             source: card,
@@ -142,13 +145,8 @@ public static class WallOfFrostFactory
             condition: new EventTriggerCondition<BlockersDeclaredEvent>((e, _) =>
             {
                 // CR 509.1g — fires when Wall of Frost is a declared blocker.
-                var isBlocker = e.Combat.GetAllBlockers()
-                    .Any(b => ReferenceEquals(b.Creature, card));
-                if (isBlocker)
-                {
-                    // Capture the combat so the effect can look up the attacker.
-                    capturedCombat[0] = e.Combat;
-                }
+                var isBlocker = e.Combat.IsBlocking(card);
+                if (isBlocker) blocked[0] = e.Combat.AttackersBlockedBy(card);
                 return isBlocker;
             }),
             effects: new IEffect[]
@@ -157,9 +155,9 @@ public static class WallOfFrostFactory
                     $"{CardName}: blocked creature(s) skip their controller's next untap step",
                     rc =>
                     {
-                        var combat = capturedCombat[0];
-                        capturedCombat[0] = null; // consume
-                        ResolveBlocksTrigger(combat, card, ResolvingGame.EventBus(rc, eventBus));
+                        var attackers = blocked[0];
+                        blocked[0] = null; // consume
+                        ResolveBlocksTrigger(attackers, ResolvingGame.EventBus(rc, eventBus));
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });
@@ -173,18 +171,15 @@ public static class WallOfFrostFactory
     // --- Block-trigger body (CR 502.1 / 611.2b) ----------------------------
 
     private static void ResolveBlocksTrigger(
-        Majik.Core.Combat.Combat? combat,
-        Creature card,
+        IReadOnlyList<Permanent>? attackers,
         IEventBus? eventBus)
     {
-        if (combat == null) return;
+        if (attackers == null) return;
 
         // For each attacker that Wall of Frost was blocking, register a
         // skip-untap restriction (CR 502.1).
-        foreach (var blocker in combat.GetAllBlockers()
-                     .Where(b => ReferenceEquals(b.Creature, card)))
+        foreach (var attacked in attackers)
         {
-            var attacked = blocker.BlockedAttacker.Creature;
             if (attacked.Zone != ZoneType.Battlefield) continue;
 
             var skipToken = new object();

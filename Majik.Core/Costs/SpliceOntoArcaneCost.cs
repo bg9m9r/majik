@@ -43,7 +43,7 @@ namespace Majik.Core.Costs;
 /// multiple splice riders stack in announcement order).
 /// </para>
 /// </summary>
-public sealed class SpliceOntoArcaneCost : IAdditionalCost
+public sealed class SpliceOntoArcaneCost : IAddsManaToTotalCost
 {
     private readonly ICard _arcaneTarget;
     private readonly ICard _splicedCard;
@@ -91,35 +91,28 @@ public sealed class SpliceOntoArcaneCost : IAdditionalCost
 
     public string Description => $"Splice onto Arcane {_spliceCost}";
 
+    /// <summary>CR 601.2f / 702.47a — the splice mana joins the total.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) => _spliceCost;
+
     /// <summary>
-    /// CR 702.46 — Splice is legal when (a) the target spell is Arcane,
-    /// (b) the spliced card is in the caster's hand to reveal, and
-    /// (c) the caster can produce the splice mana. Pure check — does
-    /// not mutate the pool.
+    /// CR 702.46 — Splice is legal when (a) the target spell is Arcane and
+    /// (b) the spliced card is in the caster's hand to reveal. Its mana is
+    /// part of the total cost, so whether it can be paid is the payment's
+    /// question.
     /// </summary>
     public bool CanPay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (!CurrentTypes.HasSubtype(_arcaneTarget, CardSubtype.Arcane)) return false;
-        if (_splicedCard.Zone != ZoneType.Hand) return false;
-        return caster.ManaPool.CanPay(_spliceCost);
+        return _splicedCard.Zone == ZoneType.Hand;
     }
 
     /// <summary>
-    /// CR 702.46 / CR 601.2f — pay the splice mana. Returns true on
-    /// success. Re-checks the Arcane / hand-residence gate; a splice
-    /// can't legally pay if the rider lost legality between announce
-    /// and pay (mirrors Escape's "exile N other graveyard cards" gate
-    /// short-circuit). The spliced card is NOT moved out of hand
-    /// (CR 702.46a — "the card stays in your hand").
+    /// CR 702.46a — the spliced card is revealed and stays in hand; nothing
+    /// else is done here. False when the splice lost its legality between
+    /// announcing and paying.
     /// </summary>
-    public bool Pay(Player caster)
-    {
-        if (caster == null) throw new ArgumentNullException(nameof(caster));
-        if (!CurrentTypes.HasSubtype(_arcaneTarget, CardSubtype.Arcane)) return false;
-        if (_splicedCard.Zone != ZoneType.Hand) return false;
-        return caster.PayMana(_spliceCost);
-    }
+    public bool Pay(Player caster) => CanPay(caster);
 
     /// <summary>
     /// CR 702.46 — produce the spliced card's effect list. Consumed by

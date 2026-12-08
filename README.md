@@ -61,7 +61,7 @@ CI (`.github/workflows/ci.yml`) runs the test assemblies one after another in Re
 
 ## Architecture
 
-- **Entry point.** `GameFacade` (`Majik.Core.Api`) builds a game and a `GameDriver`, which drives turns through `TurnDriver`. It composes the players, the state machine, the stack, `PriorityManager`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `StateBasedActions`, the `ZoneService` and the `EventBus`. Clients send commands and answer prompts; they never touch engine objects directly.
+- **Entry point.** `GameFacade` (`Majik.Core.Api`) builds a game and a `GameDriver`, which drives turns through `TurnDriver`. It composes the players, the state machine, the stack, `PriorityManager`, `StackResolver`, `CombatFlow`, `ContinuousEffectsService`, `StateBasedActions`, the `ZoneService` and the `EventBus`. Clients send commands and answer prompts; they never touch engine objects directly.
 - **State machine and turns** (`Majik.Core/StateMachine/`, `Majik.Core/Game/`). `GameStateMachine` has four states: Initializing, Mulligan, Playing, GameOver. Phase and step flow is driven directly by `TurnDriver`, which publishes `PhaseStateChangedEvent` and `StepStartedEvent`. Phases are pluggable, so extra turns, phases and steps can be inserted (Rule 500.7-9).
 - **Stack, priority and state-based actions.** `Stack`, `PriorityManager`, `StackResolver` and `StateBasedActions` (Rule 704, checked before any player gets priority). `ActionValidator` and `RulesEngine` decide what is legal.
 - **Event bus.** `IEventBus` / `EventBus` (`Majik.Core/Events/`) carries the public `GameEvent` types that clients subscribe to. In DEBUG builds a throwing event handler fails fast; release builds contain the error.

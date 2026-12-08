@@ -2053,7 +2053,7 @@ public static class OracleActivatedAbilityBinder
                 // control change carries the ability), exactly the way the
                 // declarative lose_life_each_opponent verb enumerates it. Each
                 // drain routes through the shared Fx.LoseLife primitive.
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, you)) continue;
                     Fx.LoseLife(player, amount);
@@ -2561,7 +2561,7 @@ public static class OracleActivatedAbilityBinder
                 if (rc.Game is null) return ValueTask.CompletedTask;
 
                 var targetName = target.GetEffectiveName();
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     foreach (var card in player.Zones.Battlefield.GetCards())
                     {
@@ -2820,16 +2820,16 @@ public static class OracleActivatedAbilityBinder
                             // CR 603.7 / 701.16 — only act on the token if it is
                             // still a battlefield permanent its controller controls.
                             if (token.Zone != ZoneType.Battlefield) return;
-                            var owner = token.Controller ?? liveController;
-                            if (!owner.Zones.Battlefield.GetCards().Contains(token)) return;
-                            var sacZones = ZoneServiceRegistry.Get(owner);
+                            var holder = token.Controller ?? liveController;
+                            if (!holder.Zones.Battlefield.GetCards().Contains(token)) return;
+                            var sacZones = ZoneServiceRegistry.Get(holder);
                             if (sacZones != null)
                             {
-                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, owner);
+                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, holder);
                             }
                             else
                             {
-                                owner.Zones.Battlefield.RemoveCard(token);
+                                holder.Zones.Battlefield.RemoveCard(token);
                                 token.SetZone(ZoneType.Graveyard);
                             }
                         });

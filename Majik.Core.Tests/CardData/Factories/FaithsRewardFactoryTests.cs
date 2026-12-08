@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -64,7 +65,7 @@ public class FaithsRewardFactoryTests
 
         var def = FaithsRewardFactory.BuildSpellDefinition(_alice, () => null);
         var picks = new ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
 
         foreach (var e in effects) e.Execute();
@@ -89,7 +90,7 @@ public class FaithsRewardFactoryTests
 
         var def = FaithsRewardFactory.BuildSpellDefinition(_alice, () => ts);
         var picks = new ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
 
         foreach (var e in effects) e.Execute();
@@ -120,7 +121,7 @@ public class FaithsRewardFactoryTests
 
         var def = FaithsRewardFactory.BuildSpellDefinition(_alice, () => ts);
         var picks = new ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
 
         foreach (var e in effects) e.Execute();
@@ -143,7 +144,7 @@ public class FaithsRewardFactoryTests
 
         var def = FaithsRewardFactory.BuildSpellDefinition(_alice, () => ts);
         var picks = new ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
 
         foreach (var e in effects) e.Execute();

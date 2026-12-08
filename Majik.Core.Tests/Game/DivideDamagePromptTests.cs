@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -60,7 +61,7 @@ public class DivideDamagePromptTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
         agent.QueueDamageDivision(1, 2); // Bob 1, Carol 2
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
         var carolL = _carol.LifeTotal;
@@ -81,7 +82,7 @@ public class DivideDamagePromptTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
         var carolL = _carol.LifeTotal;
@@ -101,7 +102,7 @@ public class DivideDamagePromptTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
         // Even split of 3 among 1 → [3]; no need to queue a custom division.
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
 
@@ -122,7 +123,7 @@ public class DivideDamagePromptTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
         agent.QueueDamageDivision(5, 5);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
         var carolL = _carol.LifeTotal;
@@ -158,7 +159,7 @@ public class DivideDamagePromptTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
         agent.QueueDamageDivision(1, 2);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, spell, def, agent, Ctx());
 

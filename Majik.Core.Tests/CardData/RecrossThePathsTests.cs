@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -112,7 +113,7 @@ public class RecrossThePathsTests : IDisposable
 
         // Bob loses the clash trivially (empty library) — irrelevant here.
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, recross,
             RecrossThePathsFactory.BuildSpellDefinition(_alice, recross), agent, Ctx());
@@ -148,7 +149,7 @@ public class RecrossThePathsTests : IDisposable
         _bob.Zones.Library.AddCard(new Instant("Tiny", "{U}") { Owner = _bob }); // mv 1
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         AgentRegistry.Set(_bob, new ScriptedAgent());
 
         var spell = await _flow.CastAsync(_alice, recross,
@@ -174,7 +175,7 @@ public class RecrossThePathsTests : IDisposable
         _bob.Zones.Library.AddCard(new Instant("Huge", "{6}{U}") { Owner = _bob });  // mv 7
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         AgentRegistry.Set(_bob, new ScriptedAgent());
 
         var spell = await _flow.CastAsync(_alice, recross,

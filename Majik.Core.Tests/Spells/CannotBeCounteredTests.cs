@@ -13,6 +13,7 @@ using Majik.Core.Stack;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Spells;
 
@@ -134,7 +135,7 @@ public class CannotBeCounteredTests
         card.AddAbility(new KeywordAbility("Uncounterable", card, _alice));
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var cast = await _flow.CastAsync(
             _alice, card,
@@ -150,7 +151,7 @@ public class CannotBeCounteredTests
     {
         var card = _game.Place(_alice, new Instant("Bolt", "{R}") { Owner = _alice }, ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var cast = await _flow.CastAsync(
             _alice, card,

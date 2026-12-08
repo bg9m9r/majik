@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 using Instant = Majik.Core.Cards.Instant;
 using Land = Majik.Core.Cards.Land;
@@ -28,7 +29,7 @@ public class OracleSpellBinderReanimateDiscardTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Hand);
@@ -49,7 +50,7 @@ public class OracleSpellBinderReanimateDiscardTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { instant } }, ManaPayment.Empty);
+            new[] { new object[] { instant } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
         instant.Zone.Should().Be(ZoneType.Hand);
     }
@@ -70,7 +71,7 @@ public class OracleSpellBinderReanimateDiscardTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _bob.Zones.Hand.GetCards().Should().BeEmpty();
@@ -93,7 +94,7 @@ public class OracleSpellBinderReanimateDiscardTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
@@ -114,7 +115,7 @@ public class OracleSpellBinderReanimateDiscardTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { giant } }, ManaPayment.Empty);
+            new[] { new object[] { giant } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         giant.Zone.Should().Be(ZoneType.Battlefield);  // CMC 4 > 2, survives
@@ -139,7 +140,7 @@ public class OracleSpellBinderReanimateDiscardTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // Bolt is discarded; Forest remains in hand.

@@ -709,10 +709,13 @@ public static class Fx
 
     /// <summary>
     /// CR 701.20 — bounce <paramref name="permanent"/> from the
-    /// battlefield to its owner's hand. Routes through
-    /// <see cref="ZoneService.MoveCard"/> when <paramref name="zones"/>
-    /// is supplied so LTB / ETB events fire and replacement effects can
-    /// rewrite the move; otherwise uses raw-zone fallback.
+    /// battlefield to its owner's hand. The move is the zone service's
+    /// (<see cref="ZoneService.MoveCard"/>), so replacement effects can
+    /// rewrite it and it is announced once with last-known information
+    /// (CR 614, 603.10a): <paramref name="zones"/> when supplied, else the
+    /// service of the game the owner is seated in (#4999: a caller that
+    /// passed none moved the card with no event, so nothing saw it leave).
+    /// Only a card in no game is moved by hand.
     /// </summary>
     public static void BounceToHand(ICard permanent, ZoneService? zones = null)
     {
@@ -720,6 +723,7 @@ public static class Fx
         var owner = permanent.Owner;
         if (owner is null) return;
 
+        zones ??= ZoneServiceRegistry.Get(owner);
         if (zones is not null)
         {
             zones.MoveCard(permanent, permanent.Zone, ZoneType.Hand, owner);
@@ -1068,6 +1072,25 @@ public static class Fx
     // resolve body as `new Effect("...", () => Effects.DealDamageAny(t, 3))`
     // without having to import the Abilities namespace just for `Effect`.
     // ------------------------------------------------------------------
+
+    /// <summary>
+    /// "Draw N cards" in an ability or spell of <paramref name="source"/>: its
+    /// controller as it resolves draws (CR 603.3a, 109.5, 121.1), never a
+    /// player kept from when the card was built, so a permanent controlled by
+    /// a player who does not own it draws for that player (#5000).
+    /// <paramref name="whenNoneIsKnown"/> is for an effect run by hand, with a
+    /// context that has no controller, against a card that has none either.
+    /// </summary>
+    public static IEffect ControllerDraws(ICard source, int count, string description, Player? whenNoneIsKnown = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Effect(description, async ctx =>
+        {
+            var you = (Player?)ctx.Controller ?? source.Controller ?? source.Owner ?? whenNoneIsKnown
+                ?? throw new InvalidOperationException($"{source.Name} has no controller or owner");
+            await DrawCardsAsync(you, count, ctx).ConfigureAwait(false);
+        });
+    }
 
     /// <summary>
     /// Build a one-shot <see cref="IEffect"/> wrapping

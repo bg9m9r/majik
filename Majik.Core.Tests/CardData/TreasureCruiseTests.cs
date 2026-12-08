@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -87,7 +88,7 @@ public class TreasureCruiseTests
         var delve = new DelveCost(cruise, fodder);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _stack);
@@ -125,7 +126,7 @@ public class TreasureCruiseTests
         SeedLibrary(_alice, 5);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _stack);

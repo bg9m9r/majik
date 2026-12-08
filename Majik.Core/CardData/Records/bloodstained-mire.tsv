@@ -1,4 +1,4 @@
 card	line	proved by	text
 Bloodstained Mire	hash	ffa95eb654017e1b	
 Bloodstained Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Bloodstained Mire	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.
+Bloodstained Mire	1	DeckLandLinesInAGameTests.AFetchLand_DoesNotFindALandOfAnotherType, DeckLandLinesInAGameTests.AFetchLand_PaysOneLife_SacrificesItself_AndPutsALandOfItsTypesOntoTheBattlefieldUntapped, family:fetch-land(Swamp or Mountain)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.

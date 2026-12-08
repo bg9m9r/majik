@@ -1,7 +1,7 @@
 card	line	proved by	text
 Restless Vents	hash	cc3e22cadbf259dc	
 Restless Vents	0	-	(no mana cost) Land
-Restless Vents	1	-	This land enters tapped.
-Restless Vents	2	-	{T}: Add {B} or {R}.
+Restless Vents	1	family:enters-tapped(this)	This land enters tapped.
+Restless Vents	2	family:tap-for-mana(B or R)	{T}: Add {B} or {R}.
 Restless Vents	3	-	{1}{B}{R}: Until end of turn, this land becomes a 2/3 black and red Insect creature with menace. It's still a land.
 Restless Vents	4	-	Whenever this land attacks, you may discard a card. If you do, draw a card.

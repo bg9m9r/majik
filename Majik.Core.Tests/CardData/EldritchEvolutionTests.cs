@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -52,7 +53,7 @@ public class EldritchEvolutionTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: null,
             ModeIndexes: null,
             AdditionalCostPayments: new IAdditionalCost[] { paidCost });
@@ -232,7 +233,7 @@ public class EldritchEvolutionTests
         _game.Place(alice, libCreature, ZoneType.Library);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(
             alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);

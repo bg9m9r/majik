@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -105,7 +106,7 @@ public class LightOfHopeFactoryTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -139,7 +140,7 @@ public class LightOfHopeFactoryTests
                 new object[] { aura },   // mode 1 — enchantment target
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -172,7 +173,7 @@ public class LightOfHopeFactoryTests
                 new object[] { bear },   // raw-target a creature — should no-op
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -210,7 +211,7 @@ public class LightOfHopeFactoryTests
                 Array.Empty<object>(),
                 new object[] { bear },   // mode 2 — creature target
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -244,7 +245,7 @@ public class LightOfHopeFactoryTests
                 Array.Empty<object>(),
                 new object[] { aura },   // raw-target an enchantment — should no-op
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);

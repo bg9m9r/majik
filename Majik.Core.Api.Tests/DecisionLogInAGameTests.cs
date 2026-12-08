@@ -76,7 +76,7 @@ public partial class FactorySpellsInAGameTests
         targets.Describe().Should().EndWith("-> [seat 0]");
         var payment = ofTheCast.Single(e => e.Decision is Pay);
         payment.Decision.For.Should().BeSameAs(t.Bob);
-        ((Pay)payment.Decision).Cost.ToBraceString().Should().Be("{R}");
+        ((Pay)payment.Decision).Request.Mana.ToBraceString().Should().Be("{R}");
         // The log shows the order the game asks in. Today the mana is asked for
         // before the targets (Majik-Gaming/majik#3556), so no order is held here.
 

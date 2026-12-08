@@ -159,7 +159,7 @@ public static class YorionSkyNomadFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile any number of other nonland permanents you own & control; return at next end step (CR 603.7)",
-            rc => ResolveEtb(card, owner, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
+            rc => ResolveEtb(card, card.Controller ?? owner, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
 
         var etb = new TriggeredAbility(
             source: card,
@@ -273,14 +273,14 @@ public static class YorionSkyNomadFactory
     /// pick): every non-Yorion nonland permanent on the controller's
     /// battlefield that the controller also owns.
     /// </summary>
-    private static IReadOnlyList<Permanent> DefaultPicker(Player owner, Creature yorion) =>
-        owner.Zones.Battlefield.GetCards()
+    private static IReadOnlyList<Permanent> DefaultPicker(Player you, Creature yorion) =>
+        you.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p =>
                 !ReferenceEquals(p, yorion)
                 && !p.HasType(CardType.Land)
-                && ReferenceEquals(p.Owner, owner)
-                && ReferenceEquals(p.Controller, owner))
+                && ReferenceEquals(p.Owner, you)
+                && ReferenceEquals(p.Controller, you))
             .ToList();
 }
 

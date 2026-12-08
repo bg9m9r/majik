@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -83,7 +84,7 @@ public class WildfireHowlTests
         // pick — no target is collected (CR 601.2c — base Wildfire Howl is
         // untargeted).
         agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -128,7 +129,7 @@ public class WildfireHowlTests
         // Gift mode upgrades the spell to also deal 1 to any target — aim at
         // Bob's face (CR 115.3 — a player is a legal "any target").
         agent.QueueTargets(new[] { (object)_bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(

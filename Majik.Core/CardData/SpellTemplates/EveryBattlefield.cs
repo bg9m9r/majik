@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates;
 
@@ -25,12 +26,16 @@ namespace Majik.Core.CardData.SpellTemplates;
 public static class EveryBattlefield
 {
     /// <summary>Every player whose part of the battlefield an "all"/"each"
-    /// effect sweeps, in turn order as the game lists them.</summary>
+    /// effect sweeps, in APNAP order (CR 101.4).</summary>
     public static IReadOnlyList<Player> Players(Player caster, ChosenSpellParams? chosen)
     {
         ArgumentNullException.ThrowIfNull(caster);
-        if (chosen?.AllPlayers is { Count: > 0 } stamped) return stamped;
-        if (GamePlayersRegistry.AllPlayers is { Count: > 0 } seated) return seated;
+        // CR 101.4, 616.1 — in APNAP order: where what happens to one
+        // player's permanents is theirs to choose about (two replacement
+        // effects, a commander going to its owner's hand), the players choose
+        // active player first, then in turn order.
+        if (chosen?.AllPlayers is { Count: > 0 } stamped) return ApnapOrdering.PlayersThisTurn(stamped);
+        if (GamePlayersRegistry.AllPlayers is { Count: > 0 } seated) return ApnapOrdering.PlayersThisTurn(seated);
         return new[] { caster };
     }
 

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Mortify	hash	79e72c3caad15513	
-Mortify	0	-	{1}{W}{B} Instant
-Mortify	1	-	Destroy target creature or enchantment.
+Mortify	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{B} Instant
+Mortify	1	family:destroy-target(creature or enchantment)	Destroy target creature or enchantment.

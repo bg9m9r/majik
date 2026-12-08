@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -63,7 +64,7 @@ public class MalevolentRumbleTests : IDisposable
     };
 
     private static readonly ChosenSpellParams NoTargets =
-        new(null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+        new(null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
 
     private static SpellDefinition Bind(Player caster) =>
         OracleSpellBinder.Bind(RumbleEntity, caster, x => x, null)

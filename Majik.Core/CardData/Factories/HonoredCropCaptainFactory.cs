@@ -87,8 +87,8 @@ public static class HonoredCropCaptainFactory
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         // Base shape from the embedded JSON definition (name, Creature, Human
         // Warrior, {R}{W}, 3/2). The JSON carries no abilities — the attack

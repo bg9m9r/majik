@@ -14,6 +14,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -142,7 +143,7 @@ public class RedirectTemplateTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new[] { (object)boltSpell } },
-            Mana: new ManaPayment(Array.Empty<ICard>()),
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { alice, bob });
         var effects = def!.EffectFactory(chosen);
 

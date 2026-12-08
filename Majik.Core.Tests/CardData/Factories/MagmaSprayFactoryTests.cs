@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -89,7 +90,7 @@ public class MagmaSprayFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { target },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var e in effects) e.Execute();
@@ -116,7 +117,7 @@ public class MagmaSprayFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { target },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var e in effects) e.Execute();
@@ -153,7 +154,7 @@ public class MagmaSprayFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { target },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var e in effects) e.Execute();

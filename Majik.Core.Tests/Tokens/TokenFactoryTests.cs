@@ -235,8 +235,7 @@ public class TokenFactoryTests
             var spell = new Creature("Big", "{G}", 3, 3);
             _game.Place(_alice, spell, ZoneType.Library);
 
-            var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-            _zones.MoveCardTo(target, ZoneType.Battlefield, _alice);
+            var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
             var map = TokenFactory.CreateMap(_alice, _zones);
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
@@ -267,8 +266,7 @@ public class TokenFactoryTests
             var land = new Land("Forest") { Owner = _alice };
             _game.Place(_alice, land, ZoneType.Library);
 
-            var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-            _zones.MoveCardTo(target, ZoneType.Battlefield, _alice);
+            var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
             var map = TokenFactory.CreateMap(_alice, _zones);
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
@@ -529,8 +527,7 @@ public class TokenFactoryTests
             var spell = new Creature("Big", "{G}", 3, 3);
             _game.Place(_alice, spell, ZoneType.Library);
 
-            var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-            _zones.MoveCardTo(target, ZoneType.Battlefield, _alice);
+            var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
             var map = TokenFactory.CreateMap(_alice, _zones);
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();

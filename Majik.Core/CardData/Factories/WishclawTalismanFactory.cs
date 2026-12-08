@@ -149,9 +149,7 @@ public static class WishclawTalismanFactory
                 if (newController == null) return;
                 if (ReferenceEquals(newController, card.Controller)) return;
 
-                // CR 613.2 — Layer 2 control-changing effect. Permanent.Controller
-                // is left untouched; ContinuousEffectsService.EffectiveController
-                // returns the new controller while the effect is active.
+                // CR 613.1b — the layer 2 control-changing effect.
                 effectsInPlay.Register(new ControlChangeEffect(card, newController));
             });
 

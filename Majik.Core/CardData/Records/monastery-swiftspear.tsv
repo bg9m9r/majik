@@ -1,5 +1,5 @@
 card	line	proved by	text
 Monastery Swiftspear	hash	2f17cc29b8783c3c	
 Monastery Swiftspear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Human Monk 1/2
-Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_AttacksTheTurnItIsCast	Haste
+Monastery Swiftspear	1	FactorySpellsInAGameTests.MonasterySwiftspear_Haste_AttacksTheTurnItIsCast, family:combat-keyword(haste)	Haste
 Monastery Swiftspear	2	FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_ANoncreatureSpellPumps_ACreatureSpellDoesNot, FactorySpellsInAGameTests.MonasterySwiftspear_Prowess_AnOpponentsNoncreatureSpell_DoesNotPump	Prowess

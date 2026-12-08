@@ -198,27 +198,29 @@ public class TriggeredAbilityTests
         // never in the registered ability's collections.
         var registered = NewAbility(AlwaysFires());
         var source = (Card)registered.Source!;
+        registered.NameSourceObject(null);
         registered.NoteSourceWhenTriggered(waitsForTheStack: true);
-        var first = source.ZoneChangeCount;
+        var first = source.Ref;
 
         _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Exile); // flickered: a new object
         _game.Services.Zones.MoveCard(source, ZoneType.Exile, ZoneType.Battlefield);
         var firing = registered.NewFiring();
+        firing.NameSourceObject(null);
         firing.NoteSourceWhenTriggered(waitsForTheStack: true);
-        var second = source.ZoneChangeCount;
+        var second = source.Ref;
         second.Should().NotBe(first);
 
         // The new object's firing goes on the stack first, then resolves.
         var firingEntry = Guid.NewGuid();
         firing.OnPutOnStack(firingEntry);
         firing.OnTakenFromStack(firingEntry);
-        firing.SourceZoneChangesWhenTriggered.Should().Be(second,
+        firing.SourceObject.Should().Be(second,
             "the firing holds its own stamp, not the registered ability's earlier one");
 
         var entry = Guid.NewGuid();
         registered.OnPutOnStack(entry);
         registered.OnTakenFromStack(entry);
-        registered.SourceZoneChangesWhenTriggered.Should().Be(first);
+        registered.SourceObject.Should().Be(first);
     }
 
     [Fact]

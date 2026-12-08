@@ -1,4 +1,4 @@
 card	line	proved by	text
 Tidings	hash	bb8ac79ba024f28f	
-Tidings	0	-	{3}{U}{U} Sorcery
-Tidings	1	-	Draw four cards.
+Tidings	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{U} Sorcery
+Tidings	1	family:draw-cards(4)	Draw four cards.

@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -137,7 +138,7 @@ public static class OnduInversionFactory
         {
             new Effect($"{CardName}: destroy all nonland permanents.", () =>
             {
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     // Snapshot — MoveToGraveyard mutates the source
                     // battlefield in place.

@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Misc;
 
@@ -61,7 +62,7 @@ public class EdictSacrificeTemplateBusTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in spell.EffectFactory(chosen)) fx.Execute();
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
@@ -93,7 +94,7 @@ public class EdictSacrificeTemplateBusTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { alice, bob, carol });
         foreach (var fx in spell.EffectFactory(chosen)) fx.Execute();
 
@@ -121,7 +122,7 @@ public class EdictSacrificeTemplateBusTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in spell.EffectFactory(chosen)) fx.Execute();
 
         bear.Zone.Should().Be(ZoneType.Graveyard);

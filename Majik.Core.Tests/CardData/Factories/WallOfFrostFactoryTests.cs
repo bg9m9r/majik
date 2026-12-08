@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -44,8 +45,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "U")]
 public class WallOfFrostFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly EventBus _bus = new();
 
     public void Dispose()
@@ -133,23 +135,18 @@ public class WallOfFrostFactoryTests : IDisposable
         var zones = new ZoneService(_bus);
 
         var wall = WallOfFrostFactory.Create(_alice, triggers);
-        wall.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(wall);
+        wall.Owner!.Game!.Place(wall.Owner!, wall, ZoneType.Battlefield);
 
         var attacker = new Creature("Goblin Guide", "{R}", 2, 2);
         attacker.SetOwner(_bob);
         attacker.SetController(_bob);
-        attacker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(attacker);
+        attacker.Owner!.Game!.Place(attacker.Owner!, attacker, ZoneType.Battlefield);
 
         // Simulate a combat in which Wall of Frost blocks the attacker.
         // BlockersDeclaredEvent is the engine hook for "whenever ~ blocks".
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        var attackerObj = new Majik.Core.Combat.Attacker(attacker, _alice);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        attackerObj.AddBlocker(new Majik.Core.Combat.Blocker(wall, attackerObj));
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, attacker);
+        LiveAttack.Block(wall, attacker);
 
         _bus.Publish(new BlockersDeclaredEvent(combat));
 
@@ -169,24 +166,19 @@ public class WallOfFrostFactoryTests : IDisposable
         var zones = new ZoneService(_bus);
 
         var wall = WallOfFrostFactory.Create(_alice, triggers);
-        wall.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(wall);
+        wall.Owner!.Game!.Place(wall.Owner!, wall, ZoneType.Battlefield);
 
         var attacker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         attacker.SetOwner(_bob);
         attacker.SetController(_bob);
-        attacker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(attacker);
+        attacker.Owner!.Game!.Place(attacker.Owner!, attacker, ZoneType.Battlefield);
         // attacker was already tapped by attacking; untap to check wall does NOT re-tap
         // The Wall's ability does NOT tap — only marks skip-untap.
         // Leave untapped to verify no tap side-effect.
 
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        var attackerObj = new Majik.Core.Combat.Attacker(attacker, _alice);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        attackerObj.AddBlocker(new Majik.Core.Combat.Blocker(wall, attackerObj));
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, attacker);
+        LiveAttack.Block(wall, attacker);
 
         _bus.Publish(new BlockersDeclaredEvent(combat));
 
@@ -204,28 +196,22 @@ public class WallOfFrostFactoryTests : IDisposable
         var triggers = new TriggerManager(stack, _bus);
 
         var wall = WallOfFrostFactory.Create(_alice, triggers);
-        wall.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(wall);
+        wall.Owner!.Game!.Place(wall.Owner!, wall, ZoneType.Battlefield);
 
         var otherBlocker = new Creature("Staunch Defenders", "{3}{W}", 2, 6);
         otherBlocker.SetOwner(_alice);
         otherBlocker.SetController(_alice);
-        otherBlocker.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(otherBlocker);
+        otherBlocker.Owner!.Game!.Place(otherBlocker.Owner!, otherBlocker, ZoneType.Battlefield);
 
         var attacker = new Creature("Goblin Guide", "{R}", 2, 2);
         attacker.SetOwner(_bob);
         attacker.SetController(_bob);
-        attacker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(attacker);
+        attacker.Owner!.Game!.Place(attacker.Owner!, attacker, ZoneType.Battlefield);
 
         // Wall of Frost is NOT in this combat — only the other blocker is.
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        var attackerObj = new Majik.Core.Combat.Attacker(attacker, _alice);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        attackerObj.AddBlocker(new Majik.Core.Combat.Blocker(otherBlocker, attackerObj));
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, attacker);
+        LiveAttack.Block(otherBlocker, attacker);
 
         _bus.Publish(new BlockersDeclaredEvent(combat));
 
@@ -246,21 +232,16 @@ public class WallOfFrostFactoryTests : IDisposable
         var triggers = new TriggerManager(stack, _bus);
 
         var wall = WallOfFrostFactory.Create(_alice, triggers, _bus);
-        wall.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(wall);
+        wall.Owner!.Game!.Place(wall.Owner!, wall, ZoneType.Battlefield);
 
         var attacker = new Creature("Goblin Guide", "{R}", 2, 2);
         attacker.SetOwner(_bob);
         attacker.SetController(_bob);
-        attacker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(attacker);
+        attacker.Owner!.Game!.Place(attacker.Owner!, attacker, ZoneType.Battlefield);
 
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        var attackerObj = new Majik.Core.Combat.Attacker(attacker, _alice);
-        combat.AddAttacker(attackerObj);
-        combat.TransitionToDeclaringBlockers();
-        attackerObj.AddBlocker(new Majik.Core.Combat.Blocker(wall, attackerObj));
-        combat.TransitionToAssigningDamage();
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, attacker);
+        LiveAttack.Block(wall, attacker);
 
         _bus.Publish(new BlockersDeclaredEvent(combat));
         triggers.PutPendingTriggersOnStack(_alice);
@@ -269,13 +250,14 @@ public class WallOfFrostFactoryTests : IDisposable
         UntapStepRestrictions.ShouldSkipUntap(attacker, _bob).Should().BeTrue(
             "skip is registered after trigger resolves");
 
+        // The cleanup listens on the game's bus (the resolving game's).
         // Simulate Alice's untap step — should NOT clear the skip (wrong player).
-        _bus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Untap, _alice));
+        _game.Services.EventBus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Untap, _alice));
         UntapStepRestrictions.ShouldSkipUntap(attacker, _bob).Should().BeTrue(
             "Alice's untap step does not clear Bob's skip-untap restriction");
 
         // Simulate Bob's (the attacker's controller) untap step — clears the skip.
-        _bus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Untap, _bob));
+        _game.Services.EventBus.Publish(new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Untap, _bob));
         UntapStepRestrictions.ShouldSkipUntap(attacker, _bob).Should().BeFalse(
             "Bob's next untap step removes the skip-untap restriction (CR 611.2b — one-shot)");
     }

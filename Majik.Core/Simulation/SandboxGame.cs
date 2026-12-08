@@ -176,10 +176,10 @@ public sealed class SandboxGame
     /// <para><paramref name="activePlayer"/> must be one of the CLONED players
     /// (e.g. obtained via <c>State.PlayerFor(original)</c>).</para>
     ///
-    /// <para><paramref name="combatResume"/> (root block search): the LIVE
-    /// game's already-declared attack, rebound into the clone at combat entry
-    /// so the resumed turn enters combat PAST the declaration (CR 509, the
-    /// blocker ask). Null = today's behavior.</para>
+    /// <para><paramref name="attackersDeclared"/> (root block search): the
+    /// copy was made in the declare blockers step and has the source game's
+    /// combat, so the resumed turn enters combat PAST the declaration (CR 509,
+    /// the blocker ask). False runs the combat phase from its beginning.</para>
     /// </summary>
     public Task<GameDriver.GameResult> ResumeAsync(
         PhaseStateType resumePhase,
@@ -187,6 +187,6 @@ public sealed class SandboxGame
         int turnNumber,
         int maxTurns,
         CancellationToken ct = default,
-        CombatResumeState? combatResume = null)
-        => Driver.ResumeGameAsync(resumePhase, activePlayer, turnNumber, maxTurns, ct, combatResume);
+        bool attackersDeclared = false)
+        => Driver.ResumeGameAsync(resumePhase, activePlayer, turnNumber, maxTurns, ct, attackersDeclared);
 }

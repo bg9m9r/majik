@@ -12,6 +12,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -158,7 +159,7 @@ public class BrazenBorrowerTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -186,7 +187,7 @@ public class BrazenBorrowerTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { land } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

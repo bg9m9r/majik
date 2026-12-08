@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -70,7 +71,7 @@ public class TarfireFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { _bob },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var effect in effects) effect.Execute();
@@ -98,7 +99,7 @@ public class TarfireFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { bear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var effect in effects) effect.Execute();

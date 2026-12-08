@@ -1,4 +1,4 @@
 card	line	proved by	text
 Typhoid Rats	hash	93332df85c7dc799	
-Typhoid Rats	0	-	{B} Creature — Rat 1/1
-Typhoid Rats	1	-	Deathtouch
+Typhoid Rats	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Rat 1/1
+Typhoid Rats	1	family:combat-keyword(deathtouch)	Deathtouch

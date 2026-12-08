@@ -3,6 +3,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Effects;
@@ -152,7 +153,6 @@ public class BonnyPallClearcutterFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
         var effects = _game.Services.Effects;
 
         var card = (Creature)_game.Game.CreateCard(_alice, "Bonny Pall, Clearcutter");
@@ -170,11 +170,7 @@ public class BonnyPallClearcutterFactoryTests
         _game.Place(_alice, forest, ZoneType.Hand);
 
         _game.Script(_alice).QueueYesNo(true);
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(card, targetPlayer: _bob),
-        });
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_alice, _bob, card)));
 
         var attack = card.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent>);
@@ -195,7 +191,6 @@ public class BonnyPallClearcutterFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
         var effects = _game.Services.Effects;
 
         var card = (Creature)_game.Game.CreateCard(_alice, "Bonny Pall, Clearcutter");
@@ -212,11 +207,7 @@ public class BonnyPallClearcutterFactoryTests
         _game.Place(_alice, island, ZoneType.Graveyard);
 
         _game.Script(_alice).QueueYesNo(true);
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(card, targetPlayer: _bob),
-        });
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_alice, _bob, card)));
 
         var attack = card.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent>);
@@ -232,7 +223,6 @@ public class BonnyPallClearcutterFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
         var effects = _game.Services.Effects;
 
         var card = (Creature)_game.Game.CreateCard(_alice, "Bonny Pall, Clearcutter");
@@ -247,11 +237,7 @@ public class BonnyPallClearcutterFactoryTests
         // ETB has already been registered; clear nothing — just measure attack.
         var before = triggers.PendingCount;
 
-        combat.StartCombat(_bob);
-        combat.DeclareAttackers(_bob, new[]
-        {
-            new AttackerDeclaration(bobBear, targetPlayer: _alice),
-        });
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_bob, _alice, bobBear)));
 
         triggers.PendingCount.Should().Be(before,
             "'Whenever you attack' only fires when Bonny Pall's controller is the attacker");

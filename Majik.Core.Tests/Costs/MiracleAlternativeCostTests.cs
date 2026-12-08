@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -129,7 +130,7 @@ public class MiracleAlternativeCostTests
             EffectFactory: _ => TerminusFactory.BuildResolveEffect(new[] { alice, bob }));
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty); // {W} payment stubbed by the test harness
+        agent.QueueMana(PaymentAnswer.Proposed); // {W} payment stubbed by the test harness
 
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1,
             StepStateType.PreCombatMain, stack);

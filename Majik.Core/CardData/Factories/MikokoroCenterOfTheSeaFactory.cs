@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -96,13 +97,13 @@ public static class MikokoroCenterOfTheSeaFactory
                 // resolution (ctx.Game.AllPlayers). No captured resolver, so
                 // correct on the routed prod build. When no live game is wired
                 // (shape-only / legacy sync path) the controller is the only
-                // player affected. APNAP order (CR 101.4) follows the live
-                // player list.
+                // player affected. Drawn in APNAP order
+                // (CR 101.4, 121.2c).
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { land.Controller ?? owner };
 
                 // CR 121.1 — each player draws one card.
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (p == null) continue;
                     Fx.DrawCards(p, DrawCount);

@@ -51,10 +51,10 @@ public class BoastAbilityTests
         return c;
     }
 
-    private Core.Combat.Combat DeclareAttack(Creature attacker)
+    private Majik.Core.Combat.CombatState DeclareAttack(Creature attacker)
     {
-        var combat = new Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Attacker(attacker, targetPlayer: _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, attacker);
         return combat;
     }
 

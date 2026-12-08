@@ -9,6 +9,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -29,8 +30,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class ChannelLandCycleTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Cycle membership — all 3 lands dispatch through NamedCardFactory
@@ -169,8 +171,7 @@ public class ChannelLandCycleTests
 
         // CR 508 — Eiganjo targets only an attacking/blocking creature; mark it
         // as a live combat attacker so it is a legal target.
-        using var scope = CombatMembershipRegistryProvider.PushScope();
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
+        LiveAttack.Declare(_bob, _alice, attacker);
 
         var channel = eiganjo.Abilities.OfType<ActivatedAbility>().Single();
         channel.SetChosenTargets(new[] { new object[] { attacker } });
@@ -193,8 +194,7 @@ public class ChannelLandCycleTests
         idle.SetController(_bob);
         _bob.Zones.Battlefield.AddCard(idle);
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
-        // no RecordAttacker / RecordBlocker — the creature is at home
+        // no combat — the creature is at home
 
         var channel = eiganjo.Abilities.OfType<ActivatedAbility>().Single();
         channel.SetChosenTargets(new[] { new object[] { idle } });

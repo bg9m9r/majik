@@ -10,5 +10,6 @@
   </ItemGroup>
 
   <Import Project="..\Majik.Core.Analyzers\BannedApi.GameConstruction.props" />
+  <Import Project="..\Majik.Core.Analyzers\BannedApi.Payment.props" />
 
 </Project>

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Bygone Bishop	hash	4233759690e563f9	
 Bygone Bishop	0	-	{2}{W} Creature — Spirit Cleric 2/3
-Bygone Bishop	1	-	Flying
+Bygone Bishop	1	family:combat-keyword(flying)	Flying
 Bygone Bishop	2	-	Whenever you cast a creature spell with mana value 3 or less, investigate.

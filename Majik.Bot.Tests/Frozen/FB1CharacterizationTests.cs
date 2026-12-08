@@ -142,7 +142,7 @@ public class FB1CharacterizationTests
 
         var payment = Fb1().PickMana(s.Context, s.Self, ManaCost.Parse("{1}{R}"));
 
-        payment.Sources.Should().BeEmpty("pinned FB1 decision (measured 2026-06-12)");
+        payment.Should().BeEmpty("pinned FB1 decision (measured 2026-06-12)");
     }
 
     [Fact]

@@ -3,4 +3,4 @@ Eldrazi Obligator	hash	d02139ad8e4b74e0
 Eldrazi Obligator	0	-	{2}{R} Creature — Eldrazi 3/1
 Eldrazi Obligator	1	-	Devoid
 Eldrazi Obligator	2	-	When you cast this spell, you may pay {1}{C}. If you do, gain control of target creature until end of turn, untap that creature, and it gains haste until end of turn.
-Eldrazi Obligator	3	-	Haste
+Eldrazi Obligator	3	family:combat-keyword(haste)	Haste

@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -134,7 +135,7 @@ public static class EarthquakeFactory
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
                 var seen = new HashSet<Permanent>();
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {
@@ -151,7 +152,7 @@ public static class EarthquakeFactory
 
                 // CR 119.3 — "each player" takes X damage (life loss). The
                 // burn is symmetric, so the caster is included.
-                foreach (var pl in allPlayers.ToList())
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers).ToList())
                 {
                     Fx.DealDamageAny(pl, x);
                 }

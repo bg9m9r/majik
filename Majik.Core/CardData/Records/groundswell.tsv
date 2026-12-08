@@ -1,5 +1,5 @@
 card	line	proved by	text
 Groundswell	hash	2611c9c74c383a76	
 Groundswell	0	-	{G} Instant
-Groundswell	1	-	Target creature gets +2/+2 until end of turn.
+Groundswell	1	family:target-creature-gets(+2/+2)	Target creature gets +2/+2 until end of turn.
 Groundswell	2	-	Landfall — If you had a land enter the battlefield under your control this turn, that creature gets +4/+4 until end of turn instead.

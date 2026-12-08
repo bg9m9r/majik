@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 public class OracleSpellBinderLongTailTests
@@ -88,7 +89,7 @@ public class OracleSpellBinderLongTailTests
     {
         var chosen = new ChosenSpellParams(null, null,
             new[] { new object[] { target } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

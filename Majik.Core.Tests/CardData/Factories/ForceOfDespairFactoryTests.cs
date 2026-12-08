@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -86,7 +87,7 @@ public class ForceOfDespairFactoryTests
         _bob.Zones.Battlefield.AddCard(bobBear);
 
         var def = ForceOfDespairFactory.BuildSpellDefinition(() => null);
-        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
 
         foreach (var e in effects) e.Execute();
@@ -128,7 +129,7 @@ public class ForceOfDespairFactoryTests
         turnState.RecordPermanentEnteredBattlefield(bobLand);
 
         var def = ForceOfDespairFactory.BuildSpellDefinition(() => turnState);
-        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 
@@ -157,7 +158,7 @@ public class ForceOfDespairFactoryTests
 
         var pitchCost = new PitchAlternativeCost(ManaColor.Black, pitchFuel, lifeCost: 0);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

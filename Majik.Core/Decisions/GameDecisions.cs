@@ -1,3 +1,4 @@
+using Majik.Core.Payments;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -75,27 +76,26 @@ public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRe
 }
 
 /// <summary>
-/// CR 601.2g-h — the mana sources that pay <paramref name="Cost"/>. Becomes a
-/// payment plan with step 7.2.
+/// CR 601.2g-h — how a cost is paid: answered with the engine's proposal, the
+/// player's own plan, or a cancel.
 /// </summary>
-/// <param name="Subject">What the mana pays for, and how an answer is judged; null where the asking code does not say.</param>
-public sealed record Pay(Player For, DecisionContext Context, ManaCost Cost, ManaPaymentSubject? Subject = null)
-    : Decision<ManaPayment>(For, Context)
+/// <param name="Request">The cost, what it is for and the proposal; it judges an answer (<see cref="PaymentRequest.Check"/>).</param>
+public sealed record Pay(Player For, DecisionContext Context, PaymentRequest Request)
+    : Decision<PaymentAnswer>(For, Context)
 {
-    public override DecisionCheck Check(ManaPayment answer)
+    public override DecisionCheck Check(PaymentAnswer answer)
     {
         if (answer is null) return DecisionCheck.Illegal("no answer");
-        if (answer.IsCancelled) return DecisionCheck.Legal;
-        return Subject?.Refusal?.Invoke(answer) is { } problem
+        return Request.Check(answer) is { } problem
             ? DecisionCheck.Illegal(problem.Text)
             : DecisionCheck.Legal;
     }
 
-    /// <summary>The payment the engine makes itself where that pays the cost;
-    /// otherwise backing out, which is always allowed (CR 601.2, 732.1; a cost
-    /// asked for while resolving is then not paid, CR 118.3).</summary>
-    public override ManaPayment Fallback =>
-        Subject is { AutoPayAvailable: true } ? ManaPayment.Empty : ManaPayment.Cancelled;
+    /// <summary>The engine's proposal where it has one; otherwise backing
+    /// out, which is always allowed (CR 601.2, 732.1; a cost asked for while
+    /// resolving is then not paid, CR 118.3).</summary>
+    public override PaymentAnswer Fallback =>
+        Request.AutoPayAvailable ? PaymentAnswer.Proposed : PaymentAnswer.Cancelled;
 }
 
 /// <summary>

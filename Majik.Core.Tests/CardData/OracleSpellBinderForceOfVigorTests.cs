@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -95,7 +96,7 @@ public class OracleSpellBinderForceOfVigorTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { Array.Empty<object>() },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         var act = () => { foreach (var e in def.EffectFactory(chosen)) e.Execute(); };
         act.Should().NotThrow();
@@ -137,7 +138,7 @@ public class OracleSpellBinderForceOfVigorTests
         var chosen = new ChosenSpellParams(
             null, null,
             new[] { targetList },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

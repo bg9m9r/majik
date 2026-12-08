@@ -111,17 +111,17 @@ public static class SunpearlKirinFactory
             Intent: BotIntent.Bounce,
             // CR 109.5 / CR 305 / CR 608.2b — controller-scoped gather,
             // "other" drops the Kirin itself, nonland filter drops lands.
-            CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
+            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
                 .OfType<Permanent>()
                 .Where(p => !ReferenceEquals(p, card))
                 .Where(p => !p.HasType(CardType.Land))
-                .Where(p => ReferenceEquals(p.Controller, owner))
+                .Where(p => ReferenceEquals(p.Controller, card.Controller ?? owner))
                 .Cast<object>()
                 .ToList());
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — return up to one other target nonland permanent you control to its owner's hand; if it was a token, draw a card",
-            rc => ResolveBounceTrigger(etbTrigger, card, owner, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveBounceTrigger(etbTrigger, card, card.Controller ?? owner, ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

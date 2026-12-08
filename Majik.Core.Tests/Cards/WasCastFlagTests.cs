@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -89,7 +90,7 @@ public class WasCastFlagTests
         bear.WasCast.Should().BeFalse("not yet cast");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(
             _alice, bear,
@@ -108,7 +109,7 @@ public class WasCastFlagTests
         _game.Place(_alice, bear, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(
             _alice, bear,
@@ -384,8 +385,8 @@ public class WasCastFlagTests
         _game.Place(_alice, bear, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, bear,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),

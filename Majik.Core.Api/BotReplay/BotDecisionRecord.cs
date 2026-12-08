@@ -170,7 +170,25 @@ public sealed record ModePayload(int ModeIndex) : BotDecisionPayload;
 /// against the presented list at replay time).</summary>
 public sealed record TriggerOrderPayload(IReadOnlyList<Guid> AbilityIds) : BotDecisionPayload;
 
-public sealed record ManaSourcesPayload(IReadOnlyList<Guid> SourceIds, bool IsCancelled) : BotDecisionPayload;
+/// <summary>The answer to a payment prompt. A log written before payments
+/// were plans has only <paramref name="SourceIds"/>: it is read as the plan
+/// those sources stand for (none: the engine's proposal).</summary>
+/// <param name="Plan">The plan answered with; null: the sources alone.</param>
+public sealed record ManaSourcesPayload(IReadOnlyList<Guid> SourceIds, bool IsCancelled, RecordedPlan? Plan = null)
+    : BotDecisionPayload;
+
+/// <summary>A <see cref="Majik.Core.Payments.PaymentPlan"/> as recorded.</summary>
+public sealed record RecordedPlan(
+    IReadOnlyList<RecordedActivation> Activations,
+    IReadOnlyList<RecordedUnit> Units,
+    IReadOnlyList<string> LifePips);
+
+/// <summary>A mana ability of a recorded plan.</summary>
+public sealed record RecordedActivation(Guid SourceId, int Incarnation, int Ability);
+
+/// <summary>A unit of a recorded plan: its type, the object that made it,
+/// whether it carries a restriction or a rider, and the symbol it pays.</summary>
+public sealed record RecordedUnit(string Mana, Guid SourceId, int Incarnation, bool Restricted, bool Rider, string Pays);
 
 public sealed record AttackerPair(Guid AttackerId, RefTag Defender);
 

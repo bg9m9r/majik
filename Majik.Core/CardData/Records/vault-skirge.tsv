@@ -1,5 +1,5 @@
 card	line	proved by	text
 Vault Skirge	hash	44bd06681367e89d	
-Vault Skirge	0	-	{1}{B/P} Artifact Creature — Phyrexian Imp 1/1
-Vault Skirge	1	-	Flying
-Vault Skirge	2	-	Lifelink
+Vault Skirge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B/P} Artifact Creature — Phyrexian Imp 1/1
+Vault Skirge	1	family:combat-keyword(flying)	Flying
+Vault Skirge	2	family:combat-keyword(lifelink)	Lifelink

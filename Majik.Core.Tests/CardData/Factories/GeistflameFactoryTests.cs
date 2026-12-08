@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -84,7 +85,7 @@ public class GeistflameFactoryTests
             ModeIndex: null,
             X:         null,
             Targets:   new[] { (IReadOnlyList<object>)new object[] { _bob } },
-            Mana:      ManaPayment.Empty);
+            Mana:      PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -106,7 +107,7 @@ public class GeistflameFactoryTests
             ModeIndex: null,
             X:         null,
             Targets:   new[] { (IReadOnlyList<object>)new object[] { wall } },
-            Mana:      ManaPayment.Empty);
+            Mana:      PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -148,7 +149,7 @@ public class GeistflameFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, stack);

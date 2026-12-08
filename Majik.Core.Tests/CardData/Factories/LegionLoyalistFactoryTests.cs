@@ -11,9 +11,9 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 using CombatAbilities = Majik.Core.Combat.CombatAbilities;
-using MtgCombat = Majik.Core.Combat.Combat;
 using Attacker = Majik.Core.Combat.Attacker;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -30,15 +30,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class LegionLoyalistFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature Vanilla(Player owner, string name, bool token = false)
     {
         var c = new Creature(name, "{1}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         c.ActiveEffects = new ContinuousEffectsService();
         if (token) c.MarkAsToken();
         return c;
@@ -105,13 +106,13 @@ public class LegionLoyalistFactoryTests
     public void Battalion_Triggers_WhenLoyalistAndTwoOthersAttack()
     {
         var loyalist = LegionLoyalistFactory.Create(_alice);
-        loyalist.SetZone(ZoneType.Battlefield);
+        loyalist.Owner!.Game!.Place(loyalist.Owner!, loyalist, ZoneType.Battlefield);
         var trigger = GetBattalionTrigger(loyalist);
 
-        var combat = new MtgCombat(_alice, _bob);
-        combat.AddAttacker(new Attacker(loyalist, _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally One"), _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally Two"), _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, loyalist);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, Vanilla(_alice, "Ally One"));
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, Vanilla(_alice, "Ally Two"));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeTrue(
             "this creature plus two others (≥3 attackers) satisfies Battalion");
@@ -121,12 +122,12 @@ public class LegionLoyalistFactoryTests
     public void Battalion_DoesNotTrigger_WithOnlyTwoAttackers()
     {
         var loyalist = LegionLoyalistFactory.Create(_alice);
-        loyalist.SetZone(ZoneType.Battlefield);
+        loyalist.Owner!.Game!.Place(loyalist.Owner!, loyalist, ZoneType.Battlefield);
         var trigger = GetBattalionTrigger(loyalist);
 
-        var combat = new MtgCombat(_alice, _bob);
-        combat.AddAttacker(new Attacker(loyalist, _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally One"), _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, loyalist);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, Vanilla(_alice, "Ally One"));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "Battalion needs this creature plus at least TWO others (≥3 total)");
@@ -136,14 +137,14 @@ public class LegionLoyalistFactoryTests
     public void Battalion_DoesNotTrigger_WhenLoyalistNotAmongAttackers()
     {
         var loyalist = LegionLoyalistFactory.Create(_alice);
-        loyalist.SetZone(ZoneType.Battlefield);
+        loyalist.Owner!.Game!.Place(loyalist.Owner!, loyalist, ZoneType.Battlefield);
         var trigger = GetBattalionTrigger(loyalist);
 
         // Three others attack, but NOT the Loyalist — "this creature ... attack".
-        var combat = new MtgCombat(_alice, _bob);
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally One"), _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally Two"), _bob));
-        combat.AddAttacker(new Attacker(Vanilla(_alice, "Ally Three"), _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, Vanilla(_alice, "Ally One"));
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, Vanilla(_alice, "Ally Two"));
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, Vanilla(_alice, "Ally Three"));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "Battalion requires the Loyalist itself to be among the attackers");
@@ -153,14 +154,14 @@ public class LegionLoyalistFactoryTests
     public void Battalion_DoesNotTrigger_OnOpponentAttacks()
     {
         var loyalist = LegionLoyalistFactory.Create(_alice);
-        loyalist.SetZone(ZoneType.Battlefield);
+        loyalist.Owner!.Game!.Place(loyalist.Owner!, loyalist, ZoneType.Battlefield);
         var trigger = GetBattalionTrigger(loyalist);
 
         // Bob attacks with three creatures; Alice's Loyalist isn't attacking.
-        var combat = new MtgCombat(_bob, _alice);
-        combat.AddAttacker(new Attacker(Vanilla(_bob, "Goblin A"), _alice));
-        combat.AddAttacker(new Attacker(Vanilla(_bob, "Goblin B"), _alice));
-        combat.AddAttacker(new Attacker(Vanilla(_bob, "Goblin C"), _alice));
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, Vanilla(_bob, "Goblin A"));
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, Vanilla(_bob, "Goblin B"));
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, Vanilla(_bob, "Goblin C"));
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "CR 109.5 — 'this creature ... attack' keys on the controller's attack");
@@ -172,7 +173,7 @@ public class LegionLoyalistFactoryTests
     public void Battalion_GrantsFirstStrikeAndTrample_ToCreaturesYouControl()
     {
         var loyalist = LegionLoyalistFactory.Create(_alice);
-        loyalist.SetZone(ZoneType.Battlefield);
+        loyalist.Owner!.Game!.Place(loyalist.Owner!, loyalist, ZoneType.Battlefield);
         loyalist.ActiveEffects = new ContinuousEffectsService();
         _alice.Zones.Battlefield.AddCard(loyalist);
 
@@ -199,7 +200,7 @@ public class LegionLoyalistFactoryTests
     public void Battalion_GrantsTokenBlockRestriction_ToCreaturesYouControl()
     {
         var loyalist = LegionLoyalistFactory.Create(_alice);
-        loyalist.SetZone(ZoneType.Battlefield);
+        loyalist.Owner!.Game!.Place(loyalist.Owner!, loyalist, ZoneType.Battlefield);
         loyalist.ActiveEffects = new ContinuousEffectsService();
         _alice.Zones.Battlefield.AddCard(loyalist);
 
@@ -232,7 +233,7 @@ public class LegionLoyalistFactoryTests
         // Shape-only construction: the trigger body must not throw when the
         // controller has no creatures with a live ContinuousEffectsService.
         var loyalist = LegionLoyalistFactory.Create(_alice);
-        loyalist.SetZone(ZoneType.Battlefield);
+        loyalist.Owner!.Game!.Place(loyalist.Owner!, loyalist, ZoneType.Battlefield);
 
         var trigger = GetBattalionTrigger(loyalist);
         var act = () => { foreach (var e in trigger.Effects) e.Execute(); };

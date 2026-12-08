@@ -17,6 +17,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -146,7 +147,7 @@ public class BerserkFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { nonCreature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // CR 608.2b — non-Creature resolver result → effect resolves as no-op.
         // Contract: must not throw.
@@ -287,7 +288,7 @@ public class BerserkFactoryTests
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _alice, 1, StepStateType.DeclareBlockers, stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await flow.CastAsync(_alice, berserk,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -310,7 +311,7 @@ public class BerserkFactoryTests
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _alice, 1, StepStateType.CombatDamage, stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await flow.CastAsync(_alice, berserk,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -337,7 +338,7 @@ public class BerserkFactoryTests
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _alice, 1, StepStateType.PostCombatMain, stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await flow.CastAsync(_alice, berserk,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -395,7 +396,7 @@ public class BerserkFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 

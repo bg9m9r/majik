@@ -9,13 +9,14 @@ namespace Majik.Core.Costs;
 /// CR 702.27 — Buyback. Optional additional cost. If paid, the spell
 /// returns to its owner's hand instead of going to the graveyard as it
 /// resolves (CR 702.27c). Implemented as an <see cref="IAdditionalCost"/>
-/// that pays mana on activation + queues a return-to-hand on resolve.
+/// whose mana is part of the total cost (CR 601.2f) and that queues a
+/// return-to-hand on resolve.
 ///
 /// To use: caller adds a buyback cost via SpellCastFlow.additionalCosts,
 /// then chains a "return to hand" cleanup as a final effect on the spell
 /// (using a small wrapper effect that calls <see cref="ReturnOnResolve"/>).
 /// </summary>
-public sealed class BuybackAdditionalCost : IAdditionalCost
+public sealed class BuybackAdditionalCost : IAddsManaToTotalCost
 {
     private readonly ICard _card;
     private readonly ManaCost _cost;
@@ -28,10 +29,14 @@ public sealed class BuybackAdditionalCost : IAdditionalCost
 
     public string Description => $"Buyback {_cost}";
 
-    public bool CanPay(Player caster) =>
-        caster.ManaPool.CanPay(_cost);
+    /// <summary>CR 601.2f / 702.27a — the buyback mana joins the total.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) => _cost;
 
-    public bool Pay(Player caster) => caster.PayMana(_cost);
+    /// <summary>Whether the mana can be paid is the payment's question; the
+    /// cost has no other part.</summary>
+    public bool CanPay(Player caster) => true;
+
+    public bool Pay(Player caster) => true;
 
     /// <summary>Cleanup effect to chain onto the spell: returns card from
     /// stack to caster's hand on resolution.</summary>
