@@ -7,7 +7,6 @@
 # #4887 (owner decision #4885): convoke and strive spells the wrapper template bound "in full" whatever the template under the keyword line dropped ("up to two", a second sentence, a mode), or with no effect at all; none is implemented.
 # #4887 (owner decisions #4884, #4885; seen in #4839): spells bound through the stub template for "gains protection from the color of your choice", which asked for no color and granted a protection that protected from nothing (CR 702.16); the template is removed and none is implemented.
 Abuelo's Awakening
-Abzan Advantage
 Academic Dispute
 Acolyte's Reward
 Acquire
@@ -146,7 +145,6 @@ Bury in Books
 By Invitation Only
 Cabal Ritual
 Cabal Therapy
-Cached Defenses
 Calamitous Cave-In
 Calamity's Wake
 Call Damage Control
@@ -320,7 +318,6 @@ Dream Salvage
 Dreams of Steel and Oil
 Drill Bit
 Driven // Despair
-Dromoka's Gift
 Drown in Filth
 Dual Shot
 Dual Strike

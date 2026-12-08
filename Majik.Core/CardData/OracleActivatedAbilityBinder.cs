@@ -1118,9 +1118,9 @@ public static class OracleActivatedAbilityBinder
     // A single tap symbol inside a cost list.
     private static readonly Regex TapTokenRegex = new(@"^\{T\}$", RegexOptions.IgnoreCase);
 
-    // "{2}{G}: Adapt 2." / "{2}{G}{W}: Populate." / "{1}{G}{W}, {T}: Populate."
+    // "{2}{G}: Adapt 2." / "{2}{G}{W}: Populate." / "{1}{G}{W}, {T}: Populate." / "{2}{W}: Bolster 1."
     private static readonly Regex KeywordActionAbilityRegex = new(
-        @"^(?<cost>(?:\{[0-9WUBRGC]+\})+(?:, \{T\})?): (?:Adapt (?<n>[1-9]\d?)|Populate)\.$",
+        @"^(?<cost>(?:\{[0-9WUBRGC]+\})+(?:, \{T\})?): (?:Adapt (?<n>[1-9]\d?)|Populate|Bolster (?<bolster>[1-9]\d?))\.$",
         RegexOptions.CultureInvariant);
 
     // Trailing parenthetical reminder text on an oracle line, e.g.
@@ -1459,10 +1459,12 @@ public static class OracleActivatedAbilityBinder
     }
 
     /// <summary>
-    /// "{cost}: Adapt N." (CR 701.46a) or "{cost}: Populate." (CR 701.36) as
-    /// the whole of <paramref name="line"/> (reminder text left out): the
-    /// ability whose one effect is the family's (<see cref="Majik.Core.Keywords.AdaptEffect"/>,
-    /// <see cref="Majik.Core.Keywords.PopulateEffect"/>). Null for any other line.
+    /// "{cost}: Adapt N." (CR 701.46a), "{cost}: Populate." (CR 701.36) or
+    /// "{cost}: Bolster N." (CR 701.39a) as the whole of
+    /// <paramref name="line"/> (reminder text left out): the ability whose one
+    /// effect is the family's (<see cref="Majik.Core.Keywords.AdaptEffect"/>,
+    /// <see cref="Majik.Core.Keywords.PopulateEffect"/>,
+    /// <see cref="Majik.Core.Keywords.BolsterEffect"/>). Null for any other line.
     /// </summary>
     internal static ActivatedAbility? TryBuildKeywordActionAbility(string line, Permanent bearer, Player controller)
     {
@@ -1472,7 +1474,9 @@ public static class OracleActivatedAbilityBinder
         if (costs == null) return null; // unsound cost token
         IEffect effect = m.Groups["n"].Success
             ? new Majik.Core.Keywords.AdaptEffect(int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture))
-            : new Majik.Core.Keywords.PopulateEffect(controller);
+            : m.Groups["bolster"].Success
+                ? new Majik.Core.Keywords.BolsterEffect(int.Parse(m.Groups["bolster"].Value, System.Globalization.CultureInfo.InvariantCulture), controller)
+                : new Majik.Core.Keywords.PopulateEffect(controller);
         return new ActivatedAbility(
             source: bearer, controller: controller, costs: costs, effects: new[] { effect },
             rebindSafe: true);

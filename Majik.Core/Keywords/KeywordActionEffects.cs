@@ -45,6 +45,25 @@ public sealed class PopulateEffect(Player? controllerAsBuilt = null) : IEffect
 }
 
 /// <summary>
+/// CR 701.39a — "bolster N" as the effect of a spell or ability: the player
+/// who controls it as it resolves bolsters, through the one
+/// <see cref="BolsterAction.BolsterAsync"/>.
+/// </summary>
+public sealed class BolsterEffect(int count, Player? controllerAsBuilt = null) : IEffect
+{
+    public int Count { get; } = count;
+
+    public string Description => $"bolster {Count}";
+
+    public async ValueTask ExecuteAsync(ResolutionContext ctx)
+    {
+        var you = KeywordActionEffects.You(ctx, controllerAsBuilt);
+        if (you is null) return;
+        await BolsterAction.BolsterAsync(you, Count, ctx.AgentFor(you), ctx.Ct).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
 /// CR 701.46a — "adapt N" as the effect of the permanent's own ability: "this
 /// permanent" is the ability's source as it resolves, through the one
 /// <see cref="AdaptAction.Adapt"/>.
@@ -64,7 +83,7 @@ public sealed class AdaptEffect(int count) : IEffect
 
 /// <summary>
 /// The text routes' reader of an effect that is exactly one of these keyword
-/// actions: "amass Orcs 2", "populate". The whole effect text must be the
+/// actions: "amass Orcs 2", "populate", "bolster 2". The whole effect text must be the
 /// action; an action joined to something else is read by nobody here.
 /// </summary>
 public static partial class KeywordActionEffects
@@ -75,6 +94,9 @@ public static partial class KeywordActionEffects
     [GeneratedRegex(@"^populate\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PopulateText();
 
+    [GeneratedRegex(@"^bolster (?<n>[1-9]\d?)\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BolsterText();
+
     /// <summary>The effect <paramref name="effectText"/> is, or null.</summary>
     public static IEffect? Read(string? effectText, Player? controllerAsBuilt = null)
     {
@@ -82,7 +104,17 @@ public static partial class KeywordActionEffects
         if (string.IsNullOrEmpty(text)) return null;
         if (TryReadAmass(text, out var subtype, out var count)) return new AmassEffect(subtype, count, controllerAsBuilt);
         if (PopulateText().IsMatch(text)) return new PopulateEffect(controllerAsBuilt);
+        if (TryReadBolster(text, out var bolster)) return new BolsterEffect(bolster, controllerAsBuilt);
         return null;
+    }
+
+    /// <summary>"bolster 2" (CR 701.39a): N.</summary>
+    public static bool TryReadBolster(string text, out int count)
+    {
+        count = 0;
+        var m = BolsterText().Match(text);
+        return m.Success
+            && int.TryParse(m.Groups["n"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out count);
     }
 
     /// <summary>"amass Orcs 2" (CR 701.47a): the creature type and N.</summary>

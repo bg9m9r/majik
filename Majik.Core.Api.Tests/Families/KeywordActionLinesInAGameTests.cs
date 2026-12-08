@@ -40,7 +40,9 @@ public sealed class KeywordActionLinesInAGameTests
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
             // Amass, adapt, populate and exert are played by ArmyTokenAndExertLinesInAGameTests (#4927).
+            // Bolster and discover by BolsterAndDiscoverLinesInAGameTests (#4928).
             .Select(l => KeywordActionFamilies.Read(l.Text) is { } action && !ArmyTokenAndExertLinesInAGameTests.Covers(action.Family)
+                    && !BolsterAndDiscoverLinesInAGameTests.Covers(action.Family)
                 ? new FamilyLine(row.Name, l.Line, action) : null)
             .OfType<FamilyLine>())
         .OrderBy(f => f.Card, StringComparer.Ordinal).ThenBy(f => f.Line)

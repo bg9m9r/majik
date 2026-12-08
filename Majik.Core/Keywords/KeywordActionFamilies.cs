@@ -94,6 +94,7 @@ public static class KeywordActionFamilies
     public const string Adapt = "adapt";
     public const string Populate = "populate";
     public const string Exert = "exert";
+    public const string Bolster = "bolster";
 
     /// <summary>The actions the engine implements. The numbers a proved
     /// family's proof covers run from 1 to <see cref="KeywordActionFamily.MaxAmount"/>:
@@ -113,13 +114,14 @@ public static class KeywordActionFamilies
         new(Adapt, "CR 701.46", "AdaptAction.Adapt", "Adapt", Proved: true, MaxAmount: 5),
         new(Populate, "CR 701.36", "PopulateAction.PopulateAsync", "Populate", Proved: true),
         new(Exert, "CR 701.43", "ExertAction.Exert", "Exert", Proved: true),
+        // #4928.
+        new(Bolster, "CR 701.39", "BolsterAction.BolsterAsync", "Bolster", Proved: true, MaxAmount: 5),
     ];
 
     /// <summary>Keyword actions of the card data that the engine does not
     /// implement, each with its rule. A card that prints one stays refused.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotImplemented = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Bolster"] = "CR 701.39",
         ["Discover"] = "CR 701.57",
     };
 
@@ -161,6 +163,9 @@ public static class KeywordActionFamilies
         (Populate, Whole(This + @"populate\.")),
         (Populate, Whole(ManaCost + @": Populate\.")),
         (Exert, Whole(@"You may exert this creature (?<as>as it attacks)\.")),
+        (Bolster, Whole(@"Bolster (?<n>\d+)\.")),
+        (Bolster, Whole(This + @"bolster (?<n>\d+)\.")),
+        (Bolster, Whole(ManaCost + @": Bolster (?<n>\d+)\.")),
     ];
 
     // "Orcs 2": the printed creature type, then N (CR 701.47a).

@@ -38,6 +38,8 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
         [(F.Populate, P.ThreeSeats)] = "a family line's populate is \"you\"; no other player is named",
         [(F.Exert, P.Replacement)] = "an exertion moves no object and puts no counter: no replacement effect in the engine applies to it",
         [(F.Exert, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell exerts",
+        // #4928.
+        [(F.Bolster, P.ThreeSeats)] = "a family line's bolster is \"you\"; no other player is named",
     };
 
     private static List<(string Test, ProvesKeywordActionAttribute Proof)> Proofs() =>
@@ -93,6 +95,10 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("{2}{G}{W}: Populate.", "family:populate(you;1;cost {2}{G}{W})")]
     [InlineData("{1}{G}{W}, {T}: Populate.", "family:populate(you;1;cost {1}{G}{W} + {T})")]
     [InlineData("You may exert this creature as it attacks.", "family:exert(you;1;as it attacks)")]
+    [InlineData("Bolster 3.", "family:bolster(you;3)")]
+    [InlineData("When this creature enters, bolster 5.", "family:bolster(you;5;this enters)")]
+    [InlineData("When this creature dies, bolster 2.", "family:bolster(you;2;this dies)")]
+    [InlineData("{2}{W}: Bolster 1.", "family:bolster(you;1;cost {2}{W})")]
     public void TheReader_TakesAWholeLine(string line, string citation) =>
         F.Read(line)!.Citation.Should().Be(citation).And.NotContain(",");
 
@@ -115,6 +121,11 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("When Gothmog enters, amass Orcs 1.")]
     [InlineData("At the beginning of your upkeep, populate.")]
     [InlineData("You may exert this creature as it attacks. When you do, it gets +2/+2 until end of turn.")]
+    [InlineData("Bolster X, where X is the number of cards in your hand.")]
+    [InlineData("Bolster 6.")] // more than the proof covers
+    [InlineData("You gain 4 life. Bolster 2.")]
+    [InlineData("Bolster 1, then put a +1/+1 counter on each creature you control with a +1/+1 counter on it.")]
+    [InlineData("Whenever this creature attacks, bolster 1.")]
     [InlineData("Choose one —")]
     public void TheReader_LeavesAnythingElse(string line) => F.Read(line).Should().BeNull();
 
@@ -124,7 +135,8 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     {
         var pool = EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue).ToList();
         var defined = CardRecords.CardsWithADefinition().Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
-        var claimed = KeywordActionLinesInAGameTests.All.Concat(ArmyTokenAndExertLinesInAGameTests.All).ToLookup(l => l.Action.Family.ScryfallKeyword);
+        var claimed = KeywordActionLinesInAGameTests.All.Concat(ArmyTokenAndExertLinesInAGameTests.All)
+            .Concat(BolsterAndDiscoverLinesInAGameTests.All).ToLookup(l => l.Action.Family.ScryfallKeyword);
         var rows = F.All.Select(f => (f.ScryfallKeyword, State: f.Proved ? "proved" : "no proof yet"))
             .Concat(F.NotImplemented.Keys.Select(k => (k, "not implemented")))
             .Concat(F.NoSharedAction.Keys.Select(k => (k, "no shared action")));
