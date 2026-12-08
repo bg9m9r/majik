@@ -13,7 +13,10 @@
 #
 # The tables and their generators are listed in scripts/generated-tables.tsv. A
 # regeneration is committed only when no row got worse and the guard tests of the
-# tables pass.
+# tables pass. It costs less when nothing drifted: the guards run first and the
+# generators only when one fails (not for a conflicted table or --regenerate),
+# and nothing is built when one side of a clean merge changed only documents,
+# workflows or tools/.
 #
 # One summary line per pull request on stdout (progress goes to stderr):
 #   REFRESHED <PR>               main merged and pushed
@@ -187,6 +190,30 @@ check_tables() {
     done
 }
 
+# Files no table is made from: a merge in which one side changed only these has
+# the inputs, and so the tables, of the other side.
+no_table_input() { # no_table_input <paths, one a line>
+    local path
+    while IFS= read -r path; do
+        case $path in
+            '' | *.md | LICENSE | docs/* | .github/* | tools/*) ;;
+            *) return 1 ;;
+        esac
+    done <<<"$1"
+}
+
+# inputs_from_one_side <worktree> <main commit> — whether that holds for HEAD
+# and main. Non-zero when git cannot say.
+inputs_from_one_side() {
+    local base side changed
+    base=$(git -C "$1" merge-base HEAD "$2") || return 1
+    for side in HEAD "$2"; do
+        changed=$(git -C "$1" -c core.quotePath=false diff --name-only --no-renames "$base" "$side") || return 1
+        ! no_table_input "$changed" || return 0
+    done
+    return 1
+}
+
 # regenerate <worktree> <main commit> <name>... — rewrites those tables from the
 # tree, stages them and proves the result. Sets REGEN_FILES to what changed;
 # non-zero with REGEN_PROBLEM when a generator or guard fails or a row got worse.
@@ -208,8 +235,21 @@ regenerate() {
         (cd "$wt" && "$PYTHON" scripts/banned-api-baseline.py --update) </dev/null >>"$LOG" 2>&1 ||
             { status=1; REGEN_PROBLEM="regeneration failed: the banned-API baseline would grow, or the build broke"; }
     fi
-    [[ $status != 0 ]] || write_tables "$wt" "$main" 1 "$wanted" || status=1
-    [[ $status != 0 ]] || write_tables "$wt" "$main" 2 "$wanted" || status=1
+    # The guards compare each table with what the tree gives, so when they pass
+    # there is nothing to write: half the test runs of a refresh without drift.
+    local current=0
+    if [[ $status == 0 && ${CHECK_FIRST:-0} == 1 ]]; then
+        if check_tables "$wt" "$main" "$wanted"; then
+            current=1
+        else
+            say "a table is not current: regenerating"
+            REGEN_PROBLEM=''
+        fi
+    fi
+    if [[ $current == 0 ]]; then
+        [[ $status != 0 ]] || write_tables "$wt" "$main" 1 "$wanted" || status=1
+        [[ $status != 0 ]] || write_tables "$wt" "$main" 2 "$wanted" || status=1
+    fi
     [[ -z $rsp ]] || rm -f "$rsp"
 
     # Stage the tables only: nothing else a run leaves behind is committed.
@@ -231,7 +271,7 @@ regenerate() {
             REGEN_PROBLEM="regeneration shows a regression: $(head -4 <<<"$worse" | tr '\t' ' ' | paste -sd';' -)"
         }
     fi
-    if [[ $status == 0 ]]; then
+    if [[ $status == 0 && $current == 0 ]]; then
         # Majik.Core embeds some tables, so the guards run on a fresh build.
         check_tables "$wt" "$main" "$wanted" || status=1
     fi
@@ -517,7 +557,15 @@ merge_main() {
         fi
     fi
 
-    [[ $mode == off ]] || generators=($(all_generators))
+    # A generated file that conflicted took main's side, so it has to be written;
+    # otherwise the guards are asked first. A forced run always writes.
+    CHECK_FIRST=0
+    [[ $mode != on || ${#generators[@]} != 0 ]] || CHECK_FIRST=1
+    if [[ $mode == on && $clean == 1 ]] && inputs_from_one_side "$wt" "$main"; then
+        say "one side changed no input of a table: nothing to regenerate"
+    elif [[ $mode != off ]]; then
+        generators=($(all_generators))
+    fi
     if ((${#generators[@]})); then
         if ! regenerate "$wt" "$main" "${generators[@]}"; then
             MERGE=conflict MERGE_WHAT+="${MERGE_WHAT:+ }($REGEN_PROBLEM)"

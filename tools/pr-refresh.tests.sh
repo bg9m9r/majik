@@ -85,7 +85,8 @@ check "every generator names tests, a switch and files that exist" generators_ex
 cat >"$T/bin/dotnet" <<'EOF'
 #!/usr/bin/env bash
 # FAKE_DOTNET: fail | nomatch | checkfail (the run with no switch fails) | (a
-# generator writes what $FAKE_GH/drift/<switch>/ holds, as the real test would)
+# generator writes what $FAKE_GH/drift/<switch>/ holds, as the real test would,
+# and a run with no switch fails until the tree holds it, as the guard would)
 [[ $1 == test ]] || exit 0
 switches=$(compgen -e | grep '^MAJIK_UPDATE_' | sort | tr '\n' ' ')
 echo "${switches:-check }$*" >>"$FAKE_GH/dotnet-calls"
@@ -94,6 +95,12 @@ case ${FAKE_DOTNET:-} in
     nomatch) echo "No test matches the given testcase filter"; exit 0 ;;
     checkfail) [[ -n $switches ]] || { echo "  Failed A.ThreeSeatTableTests.TheUnprovedCount_OnlyFalls [1 ms]"; echo "Failed!  - Failed:     1, Passed:     3"; exit 1; } ;;
 esac
+if [[ -z $switches && -d $FAKE_GH/drift ]]; then
+    while IFS= read -r file; do
+        diff -q --strip-trailing-cr "$FAKE_GH/drift/$file" "${file#*/}" >/dev/null 2>&1 ||
+            { echo "  Failed A.ZoneFunnelScanTests.IsStale [1 ms]"; echo "Failed!  - Failed:     1, Passed:     3"; exit 1; }
+    done < <(cd "$FAKE_GH/drift" && find . -type f | sed 's|^\./||')
+fi
 for switch in $switches; do
     [[ ! -d $FAKE_GH/drift/$switch ]] || cp -r "$FAKE_GH/drift/$switch/." .
 done
@@ -160,6 +167,7 @@ branch pr-nomatch 'record theirs-pr'
 branch pr-dry 'record theirs-pr'
 branch pr-auto 'echo y >auto.txt'
 branch pr-broken 'echo z >broken.txt'
+branch pr-docs 'mkdir docs && echo notes >docs/notes.md'
 for name in drift raise worse checkfail current none opt-out; do branch "pr-$name" "echo $name >$name.txt"; done
 
 record from-main
@@ -225,6 +233,13 @@ check "the branch is untouched" untouched pr-checkfail
 no_drift
 run --branch pr-none
 check "nothing drifted: a plain refresh" line "REFRESHED pr-none*"
+check "the guards were asked" grep -q '^check .*LayerShadowTests' "$FAKE_GH/dotnet-calls"
+check "and no generator ran" test -z "$(ran_switches)"
+
+no_drift
+run --branch pr-docs
+check "a branch of documents only is merged" line "REFRESHED pr-docs*"
+check "with nothing built or tested" test ! -f "$FAKE_GH/dotnet-calls" -a ! -f "$FAKE_GH/banned-calls"
 
 no_drift
 run --no-regenerate --branch pr-opt-out

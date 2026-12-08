@@ -333,6 +333,9 @@ def self_test():
     assert judged("2!present", verdicts, ["card\tverdict", "A\tpresent", "B\tpresent"], columns=1) == []
     assert judged("2!present", verdicts, ["card\tverdict", "A\tabsent", "B\tcannot tell"], columns=1) == ["A\tabsent"]
     assert judged("-", verdicts, ["card\tverdict", "A\tabsent"], columns=1) == []
+    kept = ["# card\tverdict", "A\tkept", "B\tkept"]
+    assert judged("2=differs,unmeasured", kept,
+                  ["# card\tverdict", "A\tunmeasured", "B\tduration", "C\tdiffers"], columns=1) == ["A\tunmeasured"]
     # .gitattributes and TABLES name the same files, and each names a file that exists
     # (a table renamed in one place only would silently fall back to git's text merge).
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

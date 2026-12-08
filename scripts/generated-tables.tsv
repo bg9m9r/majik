@@ -7,7 +7,7 @@
 # path     the file, as a glob from the repository root
 # key      how many leading columns name a row (0: the whole line), for the row merge
 # judge    what a regeneration may not do: "count" no count above the merge's; "total" a count
-#          table whose own generator refuses a rise; "N=v" column N may not turn into v;
+#          table whose own generator refuses a rise; "N=a,b" column N may not turn into a or b;
 #          "N!a,b" column N may not turn into anything but a or b; "manual" never run by
 #          pr-refresh; "-" the check tests judge it
 # switch   the variable (or script) that writes it; "-" kept by hand: checked, never written
@@ -32,10 +32,10 @@ refusals	Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv	1	-	MAJIK_U
 coverage	Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv	3	5!works	MAJIK_UPDATE_DECK_COVERAGE	Majik.Core.Api.Tests	BuiltInDeckCoverageTests.EveryBuiltInDeckCard_InARealGame	BuiltInDeckCoverageTests	-	2
 coverage	Majik.Core.Api.Tests/DeckCoverage/card-lines.tsv	2	4!present,judged by the cast	MAJIK_UPDATE_DECK_COVERAGE	Majik.Core.Api.Tests	-	-	-	2
 validation	Majik.Core.Api.Tests/DeckValidation/*-validation.tsv	2	3=-	MAJIK_UPDATE_DECK_VALIDATION	Majik.Core.Api.Tests	DeckValidationTableTests.TheDecksValidationTable_IsCurrent	DeckValidationTableTests	Majik.Core.Api.Tests/DeckValidation/UnprovedLines.cs	2
-enters	Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv	1	-	MAJIK_UPDATE_ENTERS_INVENTORY	Majik.Core.Api.Tests	EntersTriggerLookBackInventoryTests.EveryEntersAbility	EntersTriggerLookBackInventoryTests	-	2
-handchoice	Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv	1	-	MAJIK_UPDATE_HAND_CHOICE_INVENTORY	Majik.Core.Api.Tests	HandChoiceInventoryTests.EveryYouChooseACard	HandChoiceInventoryTests	-	2
-sweepers	Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv	1	-	MAJIK_UPDATE_SWEEPER_INVENTORY	Majik.Core.Api.Tests	SweeperInventoryInAGameTests.EveryUnqualifiedSweeper	SweeperInventoryInAGameTests	-	2
-maytriggers	Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv	1	-	MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY	Majik.Core.Api.Tests	TriggeredMayInventoryTests.EveryTriggeredYouMay	TriggeredMayInventoryTests	-	2
+enters	Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv	1	2=differs,no-effect,unmeasured	MAJIK_UPDATE_ENTERS_INVENTORY	Majik.Core.Api.Tests	EntersTriggerLookBackInventoryTests.EveryEntersAbility	EntersTriggerLookBackInventoryTests	-	2
+handchoice	Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv	1	2=unmeasured	MAJIK_UPDATE_HAND_CHOICE_INVENTORY	Majik.Core.Api.Tests	HandChoiceInventoryTests.EveryYouChooseACard	HandChoiceInventoryTests	-	2
+sweepers	Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv	1	2=none	MAJIK_UPDATE_SWEEPER_INVENTORY	Majik.Core.Api.Tests	SweeperInventoryInAGameTests.EveryUnqualifiedSweeper	SweeperInventoryInAGameTests	-	2
+maytriggers	Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv	1	2=not-asked,unmeasured	MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY	Majik.Core.Api.Tests	TriggeredMayInventoryTests.EveryTriggeredYouMay	TriggeredMayInventoryTests	-	2
 funnels	*/BannedApiFunnels.tsv	2	-	-	-	-	-	-	2
 sourcezones	Majik.Core.Tests/Abilities/source-zone-checks.tsv	1	-	-	Majik.Core.Tests	-	EntersEffectSourceGuardTests	-	2
 notcastable	Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt	0	-	-	Majik.Core.Tests	-	PartialTemplateBindsTests	-	2
