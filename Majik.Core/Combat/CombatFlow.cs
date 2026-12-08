@@ -114,8 +114,6 @@ public sealed class CombatFlow
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
         Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
-        var game = GameOf(attacker);
-
         // CR 508.1 — the declaration, until it is legal and its costs are
         // paid. Nothing is attacking yet: the game has no combat.
         var declared = await attackerAgent.DeclareAttackersAsync(ctx, attackers, ct);
@@ -165,6 +163,14 @@ public sealed class CombatFlow
             }
         }
 
+        // CR 508.8 — no creature is declared: nothing attacks, and there are
+        // no declare blockers and combat damage steps.
+        if (declared.Attackers.Count == 0)
+        {
+            attacker.Game?.EndCombat();
+            return;
+        }
+
         // CR 508.1k / 506.5 — the declaration is committed: every declared
         // attacker is an attacking creature before any "attacks" trigger is
         // checked, so a trigger that reads the whole declaration (exalted's
@@ -172,6 +178,7 @@ public sealed class CombatFlow
         // all of it from the first event on, and "target attacking creature"
         // (Quicksand) can be used in this step's priority round. From here the
         // game's combat is the only record of who attacks what.
+        var game = GameOf(attacker);
         var combat = game.BeginCombat(attacker);
         combat.DeclareAttackers(declared.Attackers);
 
@@ -185,12 +192,6 @@ public sealed class CombatFlow
             // ("Whenever ~ attacks, …") can fire on declaration.
             _bus.Publish(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(
                 decl.Attacker, decl.DefendingPlayerOrPlaneswalker));
-        }
-
-        if (declared.Attackers.Count == 0)
-        {
-            game.EndCombat();
-            return;
         }
 
         // CR 508.4 — the declare-attackers step grants priority AFTER attackers
@@ -244,8 +245,7 @@ public sealed class CombatFlow
         IPlayerAgent? attackerAgent = null,
         Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
-        var game = GameOf(attacker);
-        if (game.Combat is not { } combat) return;
+        if (attacker.Game is not { Combat: { } combat } game) return;
 
         // CR 509.1 — declaring blockers is the first thing the declare blockers
         // step does, from the creatures as they are then: the candidates, and

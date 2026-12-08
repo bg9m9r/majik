@@ -35,6 +35,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class DragonbackLancerFactoryTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------------
     // Identity
     // -----------------------------------------------------------------------
@@ -68,8 +70,8 @@ public class DragonbackLancerFactoryTests
     [Fact]
     public void Mobilize_OnAttack_CreatesOneTappedAndAttackingRedWarriorToken()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
@@ -111,8 +113,8 @@ public class DragonbackLancerFactoryTests
     [Fact]
     public void Mobilize_Token_IsSacrificed_AtNextEndStep()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
