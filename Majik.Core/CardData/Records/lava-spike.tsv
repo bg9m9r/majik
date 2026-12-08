@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lava Spike	hash	8f3067144f5cfd47	
+Lava Spike	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery — Arcane
+Lava Spike	1	FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlaneswalker, FactorySpellsInAGameTests.LavaSpike_DealsThreeToAPlayer_NotACreature	Lava Spike deals 3 damage to target player or planeswalker.

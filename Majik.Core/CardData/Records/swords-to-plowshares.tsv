@@ -1,0 +1,4 @@
+card	line	proved by	text
+Swords to Plowshares	hash	b61be466432ebc23	
+Swords to Plowshares	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Instant
+Swords to Plowshares	1	PoolWideningCardsInAGameTests.SwordsToPlowshares_ExilesAndItsControllerGainsItsPower	Exile target creature. Its controller gains life equal to its power.

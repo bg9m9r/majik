@@ -1,0 +1,5 @@
+card	line	proved by	text
+Ratchet Bomb	hash	8ec8cb3c334f37e0	
+Ratchet Bomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Ratchet Bomb	1	EldraziTronSideboardArtifactsInAGameTests.RatchetBomb_Tap_PutsAChargeCounterOnIt	{T}: Put a charge counter on this artifact.
+Ratchet Bomb	2	EldraziTronSideboardArtifactsInAGameTests.RatchetBomb_AtZeroCounters_DestroysTheManaValueZeroNonlandPermanents_ButNoLand, EldraziTronSideboardArtifactsInAGameTests.RatchetBomb_TapAndSacrifice_DestroysEachNonlandPermanentWithManaValueEqualToItsCounters_OnlyThose	{T}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.

@@ -225,7 +225,11 @@ public class UnimplementedCardsTests
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .Distinct(StringComparer.Ordinal).ToList();
         var notPlayable = CardPlayability.NotPlayableIn(names, Repo);
-        var all = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+        // #4886 — a card refused only because a printed line is not proved in a
+        // real game is listed by its done record, with the open lines as data:
+        // it needs no entry here.
+        var all = notPlayable.Where(r => r.Reason != CardImplementation.NotProved(r.Name)?.Reason)
+            .ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
         // A card an earlier rule refuses (Desperate Ritual: no rules for the
         // spell, and it prints splice) keeps that rule's reason and its entry
         // above; the others are refused for the way to cast, with its item.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Flare of Cultivation	hash	d58e8ed4934f1307	
+Flare of Cultivation	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Sorcery
+Flare of Cultivation	1	CastOptionsInAGameTests.FlareOfCultivation_IsCastBySacrificingANontokenGreenCreature	You may sacrifice a nontoken green creature rather than pay this spell's mana cost.
+Flare of Cultivation	2	-	Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.

@@ -23,12 +23,19 @@ public class PerFormatLegalityTests
 
     private static readonly DeckListEntry[] RumbleDeck = [new("Forest", 56), new(Rumble, 4)];
 
+    // What the format says of the deck. Whether its cards are proved in a real
+    // game (#4884) is another problem of the same check, not asked here.
+    private static List<DeckProblem> LegalityProblems(GameFormat format) =>
+        DeckCheck.Problems(RumbleDeck, [], format, Cards)
+            .Where(p => !(p.Kind == DeckProblemKind.NotPlayable && p.Message.Contains("is not proved in a game yet", StringComparison.Ordinal)))
+            .ToList();
+
     [Fact]
     public void AModernGame_RefusesADeckWithACardBannedInModern()
     {
         using var game = new TestGame();
 
-        var problems = DeckCheck.Problems(RumbleDeck, [], game.Game.Options.Format, Cards);
+        var problems = LegalityProblems(game.Game.Options.Format);
 
         problems.Should().Equal(new DeckProblem(DeckProblemKind.Banned, Rumble, "Malevolent Rumble: banned in Modern"));
     }
@@ -38,7 +45,7 @@ public class PerFormatLegalityTests
     {
         using var game = new TestGame(format: GameFormat.Legacy);
 
-        DeckCheck.Problems(RumbleDeck, [], game.Game.Options.Format, Cards).Should().BeEmpty();
+        LegalityProblems(game.Game.Options.Format).Should().BeEmpty();
 
         var rumble = game.Place(game.Alice, Rumble, ZoneType.Hand);
         game.AddMana(game.Alice, "1G");

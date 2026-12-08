@@ -22,7 +22,9 @@ public static class RefusedCard
     public static async Task WhileRefusedAsync(string cardName, Func<Task> test)
     {
         ArgumentNullException.ThrowIfNull(test);
-        if (CardImplementation.IsPlayable(cardName, out var refusal))
+        // A harness game plays a card that is only unproved (#4884): the marker is
+        // for a card another rule refuses.
+        if (CardImplementation.IsImplementedInFull(cardName, out var refusal))
         {
             await test();
             return;

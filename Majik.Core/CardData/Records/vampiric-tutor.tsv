@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vampiric Tutor	hash	5bed0e645323f79c	
+Vampiric Tutor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Instant
+Vampiric Tutor	1	PoolWideningCardsInAGameTests.ATutor_PutsTheCardTheControllerPicksOnTop	Search your library for a card, then shuffle and put that card on top. You lose 2 life.

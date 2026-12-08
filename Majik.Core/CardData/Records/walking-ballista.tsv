@@ -1,0 +1,6 @@
+card	line	proved by	text
+Walking Ballista	hash	bd9a6c558997577c	
+Walking Ballista	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{X} Artifact Creature — Construct 0/0
+Walking Ballista	1	EldraziTronCreaturesInAGameTests.WalkingBallista_CastForX_EntersWithXCounters_AndIsAnXByXCreature, EldraziTronCreaturesInAGameTests.WalkingBallista_CastForZero_EntersWithNoCounters_AndDiesAsAZeroZero	This creature enters with X +1/+1 counters on it.
+Walking Ballista	2	EldraziTronCreaturesInAGameTests.WalkingBallista_FourMana_PutsACounterOnIt_OnlyWhenFourCanBePaid	{4}: Put a +1/+1 counter on this creature.
+Walking Ballista	3	EldraziTronCreaturesInAGameTests.WalkingBallista_RemovingACounter_DealsOneDamageToAnyTarget_AndAtZeroCountersItDies	Remove a +1/+1 counter from this creature: It deals 1 damage to any target.

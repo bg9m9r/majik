@@ -1,0 +1,5 @@
+card	line	proved by	text
+Chalice of the Void	hash	87a70514958787c4	
+Chalice of the Void	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X}{X} Artifact
+Chalice of the Void	1	EldraziTronArtifactsInAGameTests.ChaliceAtOne_NoPlayerCanRespondToItWithoutItsCounter_OpponentsBoltInResponseIsCountered, EldraziTronArtifactsInAGameTests.Chalice_CastForX_EntersWithXChargeCounters	This artifact enters with X charge counters on it.
+Chalice of the Void	2	EldraziTronArtifactsInAGameTests.ChaliceAtOne_CountersAnOpponentsManaValueOneSpell, EldraziTronArtifactsInAGameTests.ChaliceAtOne_CountersItsOwnersManaValueOneSpell_ButNotManaValueZeroOrFour_AndNotALandPlay, EldraziTronArtifactsInAGameTests.ChaliceAtZero_CountersAManaValueZeroSpell_ButNotManaValueOne	Whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell.

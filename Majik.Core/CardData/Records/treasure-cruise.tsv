@@ -1,0 +1,5 @@
+card	line	proved by	text
+Treasure Cruise	hash	0152538da3ef3fa3	
+Treasure Cruise	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{7}{U} Sorcery
+Treasure Cruise	1	PoolWideningCardsInAGameTests.TreasureCruise_Delve_PaysSevenOfItsCostAndDrawsThree	Delve
+Treasure Cruise	2	PoolWideningCardsInAGameTests.TreasureCruise_Delve_PaysSevenOfItsCostAndDrawsThree	Draw three cards.

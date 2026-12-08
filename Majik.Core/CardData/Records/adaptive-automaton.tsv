@@ -1,0 +1,6 @@
+card	line	proved by	text
+Adaptive Automaton	hash	ff26748349f8d8ce	
+Adaptive Automaton	0	-	{3} Artifact Creature — Construct 2/2
+Adaptive Automaton	1	-	As this creature enters, choose a creature type.
+Adaptive Automaton	2	-	This creature is the chosen type in addition to its other types.
+Adaptive Automaton	3	-	Other creatures you control of the chosen type get +1/+1.
