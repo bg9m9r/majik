@@ -1,4 +1,4 @@
 card	line	proved by	text
 Pitiless Gorgon	hash	326a29e7514b6d22	
-Pitiless Gorgon	0	-	{1}{B/G}{B/G} Creature — Gorgon 2/2
-Pitiless Gorgon	1	-	Deathtouch
+Pitiless Gorgon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B/G}{B/G} Creature — Gorgon 2/2
+Pitiless Gorgon	1	family:combat-keyword(deathtouch)	Deathtouch

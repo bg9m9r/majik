@@ -11,6 +11,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -34,8 +35,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class MarshalOfTheLostFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature NewCreature(Player controller, string name, int p = 1, int t = 1)
     {
@@ -45,12 +47,12 @@ public class MarshalOfTheLostFactoryTests
         return creature;
     }
 
-    private static Majik.Core.Combat.Combat AttackWith(
+    private static Majik.Core.Combat.CombatState AttackWith(
         Player attacker, Player defender, params Creature[] creatures)
     {
-        var combat = new Majik.Core.Combat.Combat(attacker, defender);
+        var combat = LiveAttack.Begin(attacker);
         foreach (var c in creatures)
-            combat.AddAttacker(new Attacker(c, defender));
+            LiveAttack.Declare(combat.AttackingPlayer, defender, c);
         return combat;
     }
 
@@ -93,11 +95,10 @@ public class MarshalOfTheLostFactoryTests
             _alice, effects, triggers,
             targetResolver: combat => _target!);
         marshal.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(marshal);
-        marshal.SetZone(ZoneType.Battlefield);
+        marshal.Owner!.Game!.Place(marshal.Owner!, marshal, ZoneType.Battlefield);
 
-        var atk2 = NewCreature(_alice, "Goblin", 1, 1);
-        var atk3 = NewCreature(_alice, "Wolf", 2, 2);
+        var atk2 = _game.Place(_alice, NewCreature(_alice, "Goblin", 1, 1));
+        var atk3 = _game.Place(_alice, NewCreature(_alice, "Wolf", 2, 2));
         _target = NewCreature(_alice, "TargetBear", 2, 2);
         _target.ActiveEffects = effects;
 
@@ -128,8 +129,7 @@ public class MarshalOfTheLostFactoryTests
         var effects = new ContinuousEffectsService();
 
         var marshal = MarshalOfTheLostFactory.Create(_alice, effects, triggers);
-        _alice.Zones.Battlefield.AddCard(marshal);
-        marshal.SetZone(ZoneType.Battlefield);
+        marshal.Owner!.Game!.Place(marshal.Owner!, marshal, ZoneType.Battlefield);
 
         var bobBear = NewCreature(_bob, "BobBear", 2, 2);
         var combat = AttackWith(_bob, _alice, bobBear);

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Holdout Settlement	hash	f6583d5fdc6aae9d	
 Holdout Settlement	0	-	(no mana cost) Land
-Holdout Settlement	1	-	{T}: Add {C}.
+Holdout Settlement	1	family:tap-for-mana(C)	{T}: Add {C}.
 Holdout Settlement	2	-	{T}, Tap an untapped creature you control: Add one mana of any color.

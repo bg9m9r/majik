@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -48,13 +49,9 @@ namespace Majik.Core.CardData.Factories;
 ///   can't sacrifice does nothing (CR 701.8c — discard nothing if no cards).
 ///
 /// ## Sequencing (CR 608.2 / APNAP 101.4)
-/// Each player resolves their own sacrifice-or-discard as the iteration
-/// reaches them. The "can't" check is evaluated per player against the board
-/// state at the moment that player acts, which matches a single-instruction
-/// resolution where each player makes the choice in APNAP order; no observable
-/// difference arises because the sacrifices are independent across players
-/// (no shared targets). The <paramref name="playerResolver"/> is expected to
-/// yield players in APNAP order (CR 101.4) when supplied by the runtime.
+/// Each player chooses in APNAP order (CR 101.4, <see cref="EachPlayer.ChooseAsync"/>):
+/// a creature or planeswalker to sacrifice or, controlling none, a card to
+/// discard. Then what they chose happens together.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Sacrifice / discard prompt UI</b>: the affected player's agent
@@ -126,7 +123,7 @@ public static class PlaguecrafterFactory
             $"{CardName}: each player sacrifices a creature or planeswalker of their choice; each who can't discards a card",
             async ctx =>
             {
-                await ResolveAsync(ctx.Game?.AllPlayers, agent, ResolvingGame.EventBus(ctx, eventBus)).ConfigureAwait(false);
+                await ResolveAsync(ctx, agent, ResolvingGame.EventBus(ctx, eventBus)).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -148,116 +145,47 @@ public static class PlaguecrafterFactory
     // they control none ("can't"), discard a card instead.
     // -----------------------------------------------------------------------
     private static async ValueTask ResolveAsync(
-        IReadOnlyList<Player>? players,
+        ResolutionContext rc,
         IPlayerAgent? agentOverride,
         IEventBus? eventBus)
     {
-        if (players == null) return; // shape path — no live game.
+        if (rc.Game is null) return; // shape path — no live game.
 
-        foreach (var pl in players)
-        {
-            if (pl == null) continue;
-
-            // The affected player's own agent drives "of their choice": the
-            // explicit test override first, otherwise the live per-seat agent
-            // registered in AgentRegistry (mirrors Priest of Forgotten Gods).
-            var agent = agentOverride ?? AgentRegistry.Get(pl);
-
-            // Eligible permanents = creatures OR planeswalkers this player
-            // controls on the battlefield (CR 701.16 — "of their choice").
-            // CR 701.21a — whoever owns them.
-            var eligible = SacrificeChoice.Eligible(pl,
-                    SacrificeChoice.IsCreatureOrPlaneswalker)
-                .Cast<ICard>()
-                .ToList();
-
-            if (eligible.Count > 0)
-            {
-                await SacrificeOfTheirChoiceAsync(pl, eligible, agent, eventBus).ConfigureAwait(false);
-            }
-            else
-            {
+        // CR 101.4 — each player chooses in APNAP order: a creature or
+        // planeswalker they control to sacrifice (CR 701.21a — whoever owns
+        // it), or, controlling none ("can't"), a card to discard. Then what
+        // they chose happens together.
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            rc,
+            EachPlayer.Of(rc),
+            (player, _) => (Decision<ICard?>?)EachPlayer.SacrificeDecision(
+                    rc,
+                    player,
+                    SacrificeChoice.Eligible(player, SacrificeChoice.IsCreatureOrPlaneswalker).Cast<ICard>().ToList(),
+                    "Choose a creature or planeswalker to sacrifice")
                 // CR 701.8 — "Each player who can't discards a card."
-                await DiscardOfTheirChoiceAsync(pl, agent).ConfigureAwait(false);
+                ?? EachPlayer.DiscardDecision(rc, player),
+            agentOverride is null ? null : _ => agentOverride).ConfigureAwait(false);
+
+        foreach (var (player, pick) in chosen)
+        {
+            if (pick is null) continue;
+            if (pick.Zone == ZoneType.Battlefield)
+            {
+                // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
+                // CR 701.16a — the affected player (the permanent's controller)
+                // is the sacrificing player. Publish a PermanentSacrificedEvent
+                // when a bus is supplied so aristocrat payoffs (Mayhem Devil,
+                // It That Betrays) fire; else the bare publish-nothing overload.
+                if (eventBus != null) Fx.Sacrifice(pick, player, eventBus);
+                else Fx.Sacrifice(pick);
+            }
+            else if (pick.Zone == ZoneType.Hand)
+            {
+                player.Zones.Hand.RemoveCard(pick);
+                player.Zones.Graveyard.AddCard(pick);
+                pick.SetZone(ZoneType.Graveyard);
             }
         }
-    }
-
-    /// <summary>
-    /// CR 701.16 — <paramref name="player"/> sacrifices a creature or
-    /// planeswalker of their choice from <paramref name="eligible"/>. The
-    /// affected player's agent drives the pick; an invalid / absent pick
-    /// falls back deterministically to the first eligible permanent in
-    /// battlefield order.
-    /// </summary>
-    private static async ValueTask SacrificeOfTheirChoiceAsync(
-        Player player,
-        IReadOnlyList<ICard> eligible,
-        IPlayerAgent? agent,
-        IEventBus? eventBus)
-    {
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = await agent
-                .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
-                .ConfigureAwait(false);
-
-            // Validate: must still be on this player's battlefield and be a
-            // creature/planeswalker. Invalid → deterministic fallback.
-            pick = (chosen != null
-                    && chosen.Zone == ZoneType.Battlefield
-                    && ReferenceEquals(chosen.Controller, player)
-                    && (CurrentTypes.IsCreature(chosen)
-                        || CurrentTypes.IsPlaneswalkerOnBattlefield(chosen)))
-                ? chosen
-                : eligible[0];
-        }
-        else
-        {
-            pick = eligible[0];
-        }
-
-        // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
-        // CR 701.16a — the affected player (the permanent's controller) is the
-        // sacrificing player. Publish a PermanentSacrificedEvent when a bus is
-        // supplied so aristocrat payoffs (Mayhem Devil, It That Betrays) fire;
-        // else the bare publish-nothing overload (legacy posture).
-        if (eventBus != null)
-        {
-            Fx.Sacrifice(pick, player, eventBus);
-        }
-        else
-        {
-            Fx.Sacrifice(pick);
-        }
-    }
-
-    /// <summary>
-    /// CR 701.8 — <paramref name="player"/> discards a card of their choice.
-    /// An empty hand → no discard (CR 701.8c). The discarding player chooses
-    /// (agent-driven, deterministic first-card fallback).
-    /// </summary>
-    private static async ValueTask DiscardOfTheirChoiceAsync(Player player, IPlayerAgent? agent)
-    {
-        var hand = player.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return; // can't sacrifice AND can't discard.
-
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = await agent
-                .ChooseFromHandAsync(player, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .ConfigureAwait(false);
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
-
-        player.Zones.Hand.RemoveCard(pick);
-        player.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
     }
 }

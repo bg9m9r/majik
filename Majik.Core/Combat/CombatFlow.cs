@@ -81,6 +81,12 @@ public sealed class CombatFlow
             new IllegalCombatDeclarationException(reason),
             $"{player.Name}: the engine's correction of illegal {kind} is still illegal");
 
+    /// <summary>The game <paramref name="attacker"/> fights the combat in:
+    /// its <see cref="Majik.Core.Game.Game.Combat"/> is the combat.</summary>
+    private static Majik.Core.Game.Game GameOf(Player attacker) =>
+        attacker.Game ?? throw new InvalidOperationException(
+            $"{attacker.Name} is seated in no game, and a combat is a game's (Game.Combat): build the game with GameBuilder.");
+
     /// <param name="grantStepPriority">
     /// CR 508.4 / 509.4 — invoked at the end of the declare-attackers step
     /// (after attackers are declared and each <see cref="CreatureAttacksEvent"/>
@@ -108,7 +114,9 @@ public sealed class CombatFlow
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
         Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
-        var attackPlan = await attackerAgent.DeclareAttackersAsync(ctx, attackers, ct);
+        // CR 508.1 — the declaration, until it is legal and its costs are
+        // paid. Nothing is attacking yet: the game has no combat.
+        var declared = await attackerAgent.DeclareAttackersAsync(ctx, attackers, ct);
 
         // CR 508.1 — every seat's declaration obeys the restrictions and as
         // many requirements as they allow ("attacks each combat if able",
@@ -118,13 +126,13 @@ public sealed class CombatFlow
         var restrictions = _attackRestrictions ?? AttackRestrictionRegistryProvider.Current;
         var players = ctx.AllPlayers.Count > 0 ? ctx.AllPlayers : new[] { attacker, defender };
         if (CombatDeclarationRules.ValidateAttacks(
-                attackPlan, attackers, attacker, defender, players, _effects, restrictions) is { } badAttack)
+                declared, attackers, attacker, defender, players, _effects, restrictions) is { } badAttack)
         {
             ReportIllegalDeclaration(attacker, "attackers", badAttack);
-            attackPlan = CombatDeclarationRules.RepairAttacks(
-                attackPlan, attackers, attacker, defender, players, _effects, restrictions);
+            declared = CombatDeclarationRules.RepairAttacks(
+                declared, attackers, attacker, defender, players, _effects, restrictions);
             if (CombatDeclarationRules.ValidateAttacks(
-                    attackPlan, attackers, attacker, defender, players, _effects, restrictions) is { } stillBad)
+                    declared, attackers, attacker, defender, players, _effects, restrictions) is { } stillBad)
             {
                 ReportIllegalCorrection(attacker, "attackers", stillBad);
             }
@@ -135,38 +143,46 @@ public sealed class CombatFlow
         // is part of declaring the attacker; a creature whose tax goes unpaid
         // was never legally declared, so it is removed from the attack before
         // it taps or fires its "attacks" trigger.
-        var beforeTaxes = attackPlan;
-        attackPlan = await ChargeAttackTaxesAsync(attacker, attackerAgent, attackPlan, ctx, ct);
+        var beforeTaxes = declared;
+        declared = await ChargeAttackTaxesAsync(attacker, attackerAgent, declared, ctx, ct);
 
         // CR 506.5 / 508.1g — an attacker dropped for an unpaid tax can leave
         // the rest breaking a restriction (a creature that can't attack alone,
         // now alone). Check what is left and correct it; this is the rules
         // working, not a seat's mistake, so it is not reported.
-        if (!ReferenceEquals(attackPlan, beforeTaxes)
+        if (!ReferenceEquals(declared, beforeTaxes)
             && CombatDeclarationRules.ValidateAttacks(
-                attackPlan, attackers, attacker, defender, players, _effects, restrictions) is not null)
+                declared, attackers, attacker, defender, players, _effects, restrictions) is not null)
         {
-            attackPlan = CombatDeclarationRules.RepairAttacks(
-                attackPlan, attackers, attacker, defender, players, _effects, restrictions);
+            declared = CombatDeclarationRules.RepairAttacks(
+                declared, attackers, attacker, defender, players, _effects, restrictions);
             if (CombatDeclarationRules.ValidateAttacks(
-                    attackPlan, attackers, attacker, defender, players, _effects, restrictions) is { } stillBad)
+                    declared, attackers, attacker, defender, players, _effects, restrictions) is { } stillBad)
             {
                 ReportIllegalCorrection(attacker, "attackers after attack taxes", stillBad);
             }
         }
 
-        CombatMembershipRegistryProvider.Current.BeginCombat(attacker, defender, players);
-
-        // CR 508.1k / 506.5 — every declared attacker is an attacking creature
-        // before any "attacks" trigger is checked, so a trigger that reads the
-        // whole declaration (exalted's "attacks alone", battle cry's "each
-        // other attacking creature") sees all of it from the first event on.
-        foreach (var decl in attackPlan.Attackers)
+        // CR 508.8 — no creature is declared: nothing attacks, and there are
+        // no declare blockers and combat damage steps.
+        if (declared.Attackers.Count == 0)
         {
-            CombatMembershipRegistryProvider.Current.RecordAttacker(decl);
+            attacker.Game?.EndCombat();
+            return;
         }
 
-        foreach (var decl in attackPlan.Attackers)
+        // CR 508.1k / 506.5 — the declaration is committed: every declared
+        // attacker is an attacking creature before any "attacks" trigger is
+        // checked, so a trigger that reads the whole declaration (exalted's
+        // "attacks alone", battle cry's "each other attacking creature") sees
+        // all of it from the first event on, and "target attacking creature"
+        // (Quicksand) can be used in this step's priority round. From here the
+        // game's combat is the only record of who attacks what.
+        var game = GameOf(attacker);
+        var combat = game.BeginCombat(attacker);
+        combat.DeclareAttackers(declared.Attackers);
+
+        foreach (var decl in declared.Attackers)
         {
             if (!CombatAbilities.HasVigilance(decl.Attacker))
             {
@@ -178,11 +194,9 @@ public sealed class CombatFlow
                 decl.Attacker, decl.DefendingPlayerOrPlaneswalker));
         }
 
-        if (attackPlan.Attackers.Count == 0)
-        {
-            CombatMembershipRegistryProvider.Current.Clear();
-            return;
-        }
+        // CR 508.1m, 508.3 — the declaration as a whole, once: "whenever you
+        // attack" and "whenever you attack with ..." trigger on it.
+        _bus.Publish(new Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent(combat));
 
         // CR 508.4 — the declare-attackers step grants priority AFTER attackers
         // are declared and their "whenever ~ attacks" triggers (CR 508.1f) have
@@ -191,130 +205,93 @@ public sealed class CombatFlow
         // stack resolves, and both players may respond — all BEFORE blockers are
         // declared. Without this, attack triggers (Goblin Guide, etc.) sat
         // pending and only drained after combat damage, far too late.
-        // CR 508.1k — the declared attackers were recorded above, so "target
-        // attacking creature" (Quicksand) can be used in this step's priority
-        // round. The registry is a set; the final record below re-records the
-        // narrowed plan.
         if (grantStepPriority != null)
         {
             await grantStepPriority(Majik.Core.StateMachine.StepStateType.DeclareAttackers, ct);
         }
 
-        // CR 506.4 — an attacker that left the battlefield or was removed from
-        // combat during the declare-attackers priority round no longer deals
-        // or receives combat damage, even one that is back as a new object
-        // (CR 400.7, a flickered creature).
-        if (grantStepPriority != null
-            && attackPlan.Attackers.Any(a => !StillInCombat(a.Attacker)))
+        // CR 508.8 — with no attacking creature left there are no declare
+        // blockers and combat damage steps. An attacker that left the
+        // battlefield or was removed from combat in the priority round is not
+        // attacking (CR 506.4), even one that is back as a new object (CR
+        // 400.7, a flickered creature); a creature put onto the battlefield
+        // attacking in this step is (CR 508.4), even when every declared
+        // attacker is gone.
+        if (combat.AttackingCreatures().Count == 0)
         {
-            attackPlan = new CombatPlan(attackPlan.Attackers.Where(a => StillInCombat(a.Attacker)).ToList());
-        }
-
-        // CR 508.4, 508.8 — creatures put onto the battlefield attacking in
-        // this step (an attack trigger's tokens) are attacking too, even when
-        // every declared attacker is gone.
-        attackPlan = WithPutAttacking(attackPlan);
-        if (attackPlan.Attackers.Count == 0)
-        {
-            CombatMembershipRegistryProvider.Current.Clear();
+            EndCombat(game, _bus);
             return;
         }
 
-        // CR 508 — record the finalized attacker set (after tax pruning and
-        // left-battlefield narrowing) into the live combat-membership registry
-        // BEFORE the declare-blockers half runs, so an ability activated in a
-        // combat priority window reads a faithful "is attacking" membership
-        // (Eiganjo's "target attacking or blocking creature" gate). Recorded
-        // here rather than in the declare loop above so an un-declared (unpaid
-        // tax) or removed attacker is never counted.
-        var membership = CombatMembershipRegistryProvider.Current;
-        foreach (var decl in attackPlan.Attackers)
-        {
-            membership.RecordAttacker(decl);
-        }
-
         await RunCombatFromBlocksAsync(
-            attacker, defender, defenderAgent, attackPlan, ctx, ct, grantStepPriority, attackerAgent, enterStep);
+            attacker, defender, defenderAgent, ctx, ct, grantStepPriority, attackerAgent, enterStep);
     }
 
     /// <summary>
     /// CR 509+ — the post-declaration half of combat: blocker declaration,
     /// block triggers (CR 509.1h), the declare-blockers priority window
-    /// (CR 509.4), and the damage steps (CR 510). Called by
-    /// <see cref="RunCombatAsync"/> on the normal path and directly by the
-    /// sim combat-state resume (root block search) with a rebound attack plan
-    /// whose declaration ALREADY happened live (attackers tapped, attack
-    /// triggers fired) — re-running the declaration half there would
-    /// double-fire CR 508.1f triggers.
+    /// (CR 509.4), and the damage steps (CR 510), for the attack the game's
+    /// combat records (<see cref="Majik.Core.Game.Game.Combat"/>). Called by
+    /// <see cref="RunCombatAsync"/> on the normal path and directly for a
+    /// simulated copy made in the declare blockers step (root block search):
+    /// the copy has the live game's combat, whose declaration ALREADY happened
+    /// live (attackers tapped, attack triggers fired) — re-running the
+    /// declaration half there would double-fire CR 508.1f triggers. With no
+    /// combat, nothing happens.
     /// </summary>
     public async Task RunCombatFromBlocksAsync(
         Player attacker,
         Player defender,
         IPlayerAgent defenderAgent,
-        CombatPlan attackPlan,
         GameContext ctx,
         CancellationToken ct = default,
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
         IPlayerAgent? attackerAgent = null,
         Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
-        // CR 508 — the sim-resume entry calls this method directly with an
-        // attack plan whose declaration already happened live; (re)record the
-        // attackers so the membership registry is populated on BOTH entry paths
-        // (idempotent — the registry is a set).
-        var membership = CombatMembershipRegistryProvider.Current;
-        if (membership.Parties is null)
-        {
-            membership.BeginCombat(
-                attacker, defender, ctx.AllPlayers.Count > 0 ? ctx.AllPlayers : new[] { attacker, defender });
-        }
-        foreach (var decl in attackPlan.Attackers)
-        {
-            membership.RecordAttacker(decl);
-        }
+        if (attacker.Game is not { Combat: { } combat } game) return;
 
         // CR 509.1 — declaring blockers is the first thing the declare blockers
         // step does, from the creatures as they are then: the candidates, and
         // with them every restriction and requirement checked below.
         enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.DeclareBlockers);
         var blockers = CombatDeclarationRules.EligibleBlockers(defender, _effects);
-        var attacking = attackPlan.Attackers.Select(a => a.Attacker).ToList();
-        var blockPlan = await defenderAgent.DeclareBlockersAsync(
+        var attacking = combat.AttackingCreatures();
+        var declared = await defenderAgent.DeclareBlockersAsync(
             ctx.AtStep(Majik.Core.StateMachine.StepStateType.DeclareBlockers), attacking, blockers, ct);
 
         // CR 509.1 — every seat's declaration obeys the restrictions and
         // requirements (a remote seat's was checked before it got here).
-        if (CombatDeclarationRules.ValidateBlocks(blockPlan, attacking, blockers, _effects) is { } badBlock)
+        if (CombatDeclarationRules.ValidateBlocks(declared, attacking, blockers, _effects) is { } badBlock)
         {
             ReportIllegalDeclaration(defender, "blockers", badBlock);
-            blockPlan = CombatDeclarationRules.RepairBlocks(blockPlan, attacking, blockers, _effects);
-            if (CombatDeclarationRules.ValidateBlocks(blockPlan, attacking, blockers, _effects) is { } stillBad)
+            declared = CombatDeclarationRules.RepairBlocks(declared, attacking, blockers, _effects);
+            if (CombatDeclarationRules.ValidateBlocks(declared, attacking, blockers, _effects) is { } stillBad)
             {
                 ReportIllegalCorrection(defender, "blockers", stillBad);
             }
         }
 
-        // CR 509 — record declared blockers into the live combat-membership
-        // registry BEFORE the declare-blockers priority window runs, so an
-        // ability activated in response reads a faithful "is blocking"
-        // membership (Eiganjo's "target attacking or blocking creature" gate).
-        foreach (var b in blockPlan.Blockers)
-        {
-            membership.RecordBlock(b);
-        }
-        // CR 509.1h — from here each attacker is blocked or unblocked, which
-        // an ability used in this step reads (ninjutsu, CR 702.49).
-        membership.MarkBlockersDeclared();
+        // CR 509.1g, 509.1h — the declaration is committed BEFORE the
+        // declare-blockers priority window runs: each declared creature is a
+        // blocking creature, its attacker is blocked and every other attacker
+        // unblocked, which an ability used in this step reads (Eiganjo's
+        // "target attacking or blocking creature"; ninjutsu, CR 702.49).
+        combat.DeclareBlockers(declared.Blockers);
 
         // CR 509.1h — per-blocker "blocks" event so "Whenever ~ blocks a
         // creature, …" triggers (Brimaz, King of Oreskos) can fire on
         // declaration. One event per blocker→attacker pairing, naming the
         // blocked attacker so the trigger can act on that specific creature.
-        foreach (var b in blockPlan.Blockers)
+        foreach (var b in declared.Blockers)
         {
             _bus.Publish(new Majik.Core.Domain.DomainEvents.CreatureBlocksEvent(
                 b.Blocker, b.Attacker));
         }
+
+        // CR 509.1h, 509.3c — the declaration as a whole, once, also when no
+        // creature blocks: "whenever ~ becomes blocked" triggers on it.
+        _bus.Publish(new Majik.Core.Domain.DomainEvents.BlockersDeclaredEvent(combat));
 
         // CR 509.4 — the declare-blockers step grants priority AFTER blockers
         // are declared and their "whenever ~ blocks / becomes blocked" triggers
@@ -326,44 +303,51 @@ public sealed class CombatFlow
             await grantStepPriority(Majik.Core.StateMachine.StepStateType.DeclareBlockers, ct);
         }
 
-        // CR 508.4, 509.4 — and those put onto the battlefield attacking or
-        // blocking since: an attacker that arrives now is unblocked.
-        attackPlan = WithPutAttacking(attackPlan);
-        blockPlan = new BlockPlan(blockPlan.Blockers.Concat(membership.PutBlocking()).ToList());
-
         // CR 510.1 — the combat damage step begins; its first action is to
-        // assign and deal the damage.
+        // assign and deal the damage. Who deals and receives it is read from
+        // the combat as it is now: a creature put onto the battlefield
+        // attacking or blocking since is in (CR 508.4, 509.4; one that arrived
+        // attacking after blockers were declared is unblocked), one that left
+        // is out (CR 506.4).
         enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.CombatDamage);
 
-        var blockersByAttacker = blockPlan.Blockers
-            .GroupBy(b => b.Attacker)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        var hasFirstOrDoubleStrike = attackPlan.Attackers.Any(a =>
-                CombatAbilities.HasFirstStrike(a.Attacker) || CombatAbilities.HasDoubleStrike(a.Attacker))
-            || blockPlan.Blockers.Any(b =>
-                CombatAbilities.HasFirstStrike(b.Blocker) || CombatAbilities.HasDoubleStrike(b.Blocker));
+        // CR 510.4 — two combat damage steps when an attacking or blocking
+        // creature has first strike or double strike as the first one begins.
+        var hasFirstOrDoubleStrike = combat.AttackingOrBlocking().Any(c =>
+            CombatAbilities.HasFirstStrike(c) || CombatAbilities.HasDoubleStrike(c));
 
         if (hasFirstOrDoubleStrike)
         {
-            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.FirstStrike, attackerAgent, defenderAgent, ctx, ct);
+            await AssignAndDealDamage(combat, DamageStep.FirstStrike, attackerAgent, defenderAgent, ctx, ct);
             await CleanupAfterDamageAsync(attacker, defender);
-            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.Regular, attackerAgent, defenderAgent, ctx, ct);
+            await AssignAndDealDamage(combat, DamageStep.Regular, attackerAgent, defenderAgent, ctx, ct);
             await CleanupAfterDamageAsync(attacker, defender);
         }
         else
         {
-            await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
+            await AssignAndDealDamage(combat, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
             await CleanupAfterDamageAsync(attacker, defender);
         }
 
-        membership.MarkCombatDamageDealt();
+        combat.MarkCombatDamageDealt();
 
-        // CR 511.3 — combat is over: drop the combat-state membership so a
-        // creature that was attacking / blocking this combat is no longer
-        // reported as such in the post-combat main phase (or a later combat).
-        // A turn with its own end of combat step does it as that step ends.
-        if (!TurnEndsCombat) membership.Clear();
+        // CR 511.3 — combat is over: every creature is removed from combat, so
+        // one that was attacking or blocking is no longer reported as such in
+        // the post-combat main phase (or a later combat). A turn with its own
+        // end of combat step does it as that step ends.
+        if (!TurnEndsCombat) EndCombat(game, _bus);
+    }
+
+    /// <summary>
+    /// CR 511.3 — the game's combat ends: <see cref="Majik.Core.Domain.DomainEvents.CombatEndedEvent"/>
+    /// while it is still as it was, then every creature is removed from
+    /// combat. Nothing happens in a game that is in no combat.
+    /// </summary>
+    internal static void EndCombat(Majik.Core.Game.Game game, IEventBus? events)
+    {
+        if (game.Combat is not { } combat) return;
+        events?.Publish(new Majik.Core.Domain.DomainEvents.CombatEndedEvent(combat));
+        game.EndCombat();
     }
 
     /// <summary>
@@ -481,17 +465,6 @@ public sealed class CombatFlow
         return anyDropped ? new CombatPlan(kept) : plan;
     }
 
-    /// <summary>#4431 — <paramref name="plan"/> with every creature put onto
-    /// the battlefield attacking (<see cref="EntersAttacking"/>) added.</summary>
-    private static CombatPlan WithPutAttacking(CombatPlan plan)
-    {
-        var added = CombatMembershipRegistryProvider.Current.PutAttacking()
-            .Where(a => a.Attacker.Zone == ZoneType.Battlefield
-                && plan.Attackers.All(d => !ReferenceEquals(d.Attacker, a.Attacker)))
-            .ToList();
-        return added.Count == 0 ? plan : new CombatPlan(plan.Attackers.Concat(added).ToList());
-    }
-
     private enum DamageStep { SingleStep, FirstStrike, Regular }
 
     /// <summary>
@@ -501,28 +474,23 @@ public sealed class CombatFlow
     /// dealt, each through the damage funnel.
     /// </summary>
     private async Task AssignAndDealDamage(
-        CombatPlan attackPlan,
-        Dictionary<Permanent, List<Majik.Core.Players.Agents.BlockerDeclaration>> blockersByAttacker,
-        Player defender,
+        CombatState combat,
         DamageStep step,
         IPlayerAgent? attackerAgent,
         IPlayerAgent defenderAgent,
         GameContext ctx,
         CancellationToken ct)
     {
-        // CR 506.4 — a creature removed from combat neither deals nor receives
-        // combat damage; the attacker it was blocking stays blocked (CR 509.1h).
-        var attackers = attackPlan.Attackers
-            .Where(decl => StillInCombat(decl.Attacker))
-            .Select(decl =>
-            {
-                var blocked = blockersByAttacker.TryGetValue(decl.Attacker, out var blocks) && blocks.Count > 0;
-                return new CombatDamageAssignment.AttackingCreature(
-                    decl.Attacker,
-                    decl.DefendingPlayerOrPlaneswalker,
-                    blocked ? blocks!.Select(b => b.Blocker).Where(StillInCombat).ToList() : Array.Empty<Permanent>(),
-                    blocked);
-            })
+        // CR 506.4 — only the creatures in combat now deal and receive combat
+        // damage. An attacker that became blocked stays blocked when every
+        // creature blocking it has left combat (CR 509.1h), and one attacking
+        // a planeswalker that has left attacks nothing (CR 506.4c).
+        var attackers = combat.AttackingCreatures()
+            .Select(attacker => new CombatDamageAssignment.AttackingCreature(
+                attacker,
+                combat.DefenderOf(attacker),
+                combat.BlockersOf(attacker),
+                combat.IsBlocked(attacker)))
             .ToList();
 
         // CR 510.1c-d — a division among two or more creatures (or a
@@ -553,11 +521,6 @@ public sealed class CombatFlow
             }
         }
     }
-
-    /// <summary>CR 506.4 — on the battlefield and not removed from combat.</summary>
-    private static bool StillInCombat(Permanent creature) =>
-        creature.Zone == ZoneType.Battlefield
-        && !CombatMembershipRegistryProvider.Current.WasRemovedFromCombat(creature);
 
     private static bool CreatureDealsDamageThisStep(Permanent c, DamageStep step) => step switch
     {

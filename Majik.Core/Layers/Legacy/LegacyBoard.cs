@@ -39,9 +39,11 @@ internal sealed record LegacyCapture(BoardState Board, IReadOnlyList<ActiveEffec
 ///   is a static ability <b>of that object</b>, so the engine finds it in the view
 ///   and an effect that removes the object's abilities stops it (CR 613.6); any
 ///   other effect is one a spell or ability created (CR 611.2);</item>
-///   <item><see cref="LoseAllAbilitiesEffect"/> and the two control-change classes
-///   are data (<see cref="AbilityChange.RemoveAll"/>, <see cref="LayerPart.Control"/>):
-///   the legacy pipeline special-cases exactly these, outside their <c>Apply</c>;</item>
+///   <item><see cref="LoseAllAbilitiesEffect"/>, the two control-change classes and
+///   a <see cref="SetSubtypesEffect"/> that sets basic land types are data
+///   (<see cref="AbilityChange.RemoveAll"/>, <see cref="LayerPart.Control"/>,
+///   <see cref="TypeChange.SetLandTypes"/>): the legacy pipeline special-cases
+///   exactly these, outside their <c>Apply</c>;</item>
 ///   <item>every other class is an <see cref="LayerPart.Opaque"/> part: the set of
 ///   objects it affects is its own <see cref="ContinuousEffect.AppliesTo(Permanent)"/>,
 ///   asked when the part first applies, and what it does is its own
@@ -92,7 +94,8 @@ internal static class LegacyBoard
         foreach (var effect in layers.RegisteredEffects)
         {
             if (!effect.IsLive()) continue;
-            var stamp = StampOf(effect.Timestamp);
+            // CR 613.7b: when the game's timestamp authority stamped its creation.
+            var stamp = effect.CreatedAt;
 
             if (ControlChange(effect) is var (target, controller))
             {
@@ -112,6 +115,14 @@ internal static class LegacyBoard
             {
                 part = new LayerPart.Abilities(AbilityChange.RemoveAll);
             }
+            else if (effect is SetSubtypesEffect landTypes && SetsBasicLandTypes(landTypes))
+            {
+                // CR 305.7: the land also loses the abilities of its rules text, which
+                // the legacy pipeline does beside this class's Apply
+                // (ContinuousEffectsService.LosesRulesTextAbilities). As data the loss is
+                // in the view, where another effect of layer 4 can depend on it (CR 613.8a).
+                part = new LayerPart.Type(TypeChange.SetLandTypes(landTypes.NewSubtypes.Order().ToArray()));
+            }
             else
             {
                 opaque++;
@@ -121,14 +132,14 @@ internal static class LegacyBoard
             }
             var def = new ContinuousEffectDef(new AffectedByLegacyEffect(effect, permanents), [part], DurationDef.Indefinite);
 
-            var source = effect is StaticAbilityEffect ofStatic ? ofStatic.StaticSource : null;
-            if (source is { Zone: ZoneType.Battlefield }
-                && !effect.ExpiresAtEndOfTurn && !effect.ExpiresAtControllersNextTurn
-                && byRef.TryGetValue(source.Ref, out var bearer))
+            if (effect.StaticAbilityOf is { } source && byRef.TryGetValue(source.Ref, out var bearer))
             {
-                // CR 611.3: the effect of a static ability of an object. It has
-                // the later of the object's stamp and its own (CR 613.7a).
-                bearer.Abilities.Add(AbilityInstance.Copied(new AbilityDef.Static(def), stamp));
+                // CR 611.3: the effect of a static ability of an object, one of
+                // its own, so it has the object's stamp (CR 613.7a). When the
+                // legacy effect object was made says nothing: a card registers
+                // it as the deck is built, as it enters, and again on a change
+                // of control.
+                bearer.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(def)));
             }
             else
             {
@@ -151,6 +162,14 @@ internal static class LegacyBoard
         _ => null,
     };
 
+    /// <summary>CR 305.7 — the effect sets land types to basic land types ("nonbasic lands are
+    /// Mountains", "enchanted land is an Island"): the test the legacy pipeline applies.</summary>
+    private static bool SetsBasicLandTypes(SetSubtypesEffect effect) =>
+        effect.Category.SetEquals(LandSubtypes.All)
+        && effect.NewSubtypes.Count > 0
+        && effect.NewSubtypes.All(type => type is CardSubtype.Plains or CardSubtype.Island or CardSubtype.Swamp
+            or CardSubtype.Mountain or CardSubtype.Forest or CardSubtype.Wastes);
+
     private static Sublayer SublayerOf(Layer layer) => layer switch
     {
         Layer.Copy => Sublayer.Copy,
@@ -167,10 +186,6 @@ internal static class LegacyBoard
         // of the object, captured below.
         _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "No registered effect applies in this layer (CR 613.1, 613.4a)."),
     };
-
-    /// <summary>CR 613.7 — the game's clock counts from <see cref="LogicalClock.Epoch"/>.</summary>
-    private static Timestamp StampOf(DateTime? at) =>
-        at is { } time ? new Timestamp(time.Ticks - LogicalClock.Epoch.Ticks) : default;
 
     /// <summary>
     /// One legacy effect applied to one row: the row as the legacy working set,
@@ -304,17 +319,17 @@ internal static class LegacyBoard
         {
             var permanent = Permanent;
             var onBattlefield = permanent is not null && Zone == ZoneType.Battlefield;
-            var stamp = onBattlefield ? StampOf(permanent!.EnteredBattlefieldTimestamp) : default;
             var printed = Abilities.Count == Printed.Abilities.Length
                 ? Printed
                 : Printed with { Abilities = Abilities.ToImmutableArray() };
-            return new BoardObject(Card.Ref, Owner, Zone, printed, stamp)
+            // CR 613.7d-g: the stamp the game's authority gave the object, in every zone.
+            return new BoardObject(Card.Ref, Owner, Zone, printed, Card.Timestamp)
             {
-                // The game keeps no stamp for a counter (CR 613.7c): it has its object's.
+                // CR 613.7c: each kind of counter with the stamp it was last put on with.
                 Counters = permanent is null
                     ? ImmutableArray<CounterOnObject>.Empty
                     : permanent.Counters.All.Where(c => c.Value > 0)
-                        .Select(c => new CounterOnObject(c.Key, c.Value, stamp)).ToImmutableArray(),
+                        .Select(c => new CounterOnObject(c.Key, c.Value, permanent.Counters.Since(c.Key))).ToImmutableArray(),
                 AttachedTo = onBattlefield ? permanent!.AttachedTo?.Ref : null,
                 Tapped = onBattlefield && permanent!.IsTapped,
             };
@@ -324,6 +339,9 @@ internal static class LegacyBoard
     /// <summary>The objects a legacy effect says it applies to, asked of the effect itself.</summary>
     private sealed record AffectedByLegacyEffect(ContinuousEffect Effect, IReadOnlyList<Captured> Candidates) : ViewSelector
     {
+        /// <summary>It asks the live game, never the view.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
         public override IReadOnlyList<ObjectRef> Select(EffectScope scope)
         {
             List<ObjectRef>? affected = null;
@@ -342,5 +360,8 @@ internal static class LegacyBoard
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>
             CharacteristicContext.For(Bearer, Layers) is { } context ? Value(context) : 0;
+
+        /// <summary>It asks the live game, never the view.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 }

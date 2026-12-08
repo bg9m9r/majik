@@ -424,10 +424,23 @@ public partial class Card : ICard
     public bool MayLookAtFaceDownExile(Player? viewer) =>
         !IsExiledFaceDown || viewer is null || System.Array.Exists(Lookers, p => ReferenceEquals(p, viewer));
 
+    /// <summary>
+    /// CR 708.2 / 708.5 / 406.3 — the id this face-down object is known by to a
+    /// player who may not look at it; null for a face-up card. A card keeps
+    /// <see cref="InstanceId"/> in every zone, so showing that id would say
+    /// which card this is. The id here is made as the object turns face down
+    /// and lasts as long as it stays face down (a face-down spell and the
+    /// permanent it becomes share it). Only for the views players are given;
+    /// the rules go by <see cref="InstanceId"/>.
+    /// </summary>
+    internal Guid? FaceDownId =>
+        IsExiledFaceDown ? _object!.Exile!.FaceDownId : _object?.Permanent?.FaceDownId;
+
     /// <summary>Stamp the face-down state on a card just put into exile.</summary>
     internal void MarkExiledFaceDown(IEnumerable<Player> mayLook)
     {
         ExileWrite.ExiledFaceDown = true;
+        ExileWrite.FaceDownId ??= Majik.Core.Game.DeterministicIdScope.NewId();
         ExileWrite.FaceDownLookers = mayLook.Distinct().ToArray();
     }
 
@@ -448,6 +461,33 @@ public partial class Card : ICard
     /// holds once it is turned face up (CR 708.8).
     /// </summary>
     public ObjectRef Ref => new(Identity.InstanceId, Identity.ZoneChangeCount);
+
+    /// <summary>
+    /// CR 613.7 — this object's timestamp, given by the game's
+    /// <see cref="Majik.Core.Game.TimestampAuthority"/>: when it entered the zone
+    /// it is in (CR 613.7d) or, for a permanent, when it last became attached
+    /// (CR 613.7e), was turned face up or face down (CR 613.7f) or transformed
+    /// (CR 613.7g). A card that changes zones is a new object with a new stamp
+    /// (CR 400.7). A card of a deck starts the game in its library without entering
+    /// it, so the game stamps it as it is set up (<see cref="StampAsSetUp"/>); a
+    /// card in no game has no stamp. That, the Zone setter and the permanent's own
+    /// status changes are the only writers.
+    /// </summary>
+    public Majik.Core.Layers.Timestamp Timestamp { get; private set; }
+
+    /// <summary>The authority gives this object <paramref name="stamp"/>: its
+    /// place among objects that entered at once (CR 613.7m). Called by
+    /// <see cref="Majik.Core.Game.TimestampAuthority"/> only.</summary>
+    internal void TakeStamp(Majik.Core.Layers.Timestamp stamp) => Timestamp = stamp;
+
+    /// <summary>CR 613.7d — this card is in the zone it starts the game in: a
+    /// card is made as a library card, so the Zone setter saw no entry.
+    /// <paramref name="by"/>, its game's authority, stamps it. For the set-up of
+    /// a game and of a starting position only.</summary>
+    internal void StampAsSetUp(Majik.Core.Game.TimestampAuthority by) => Timestamp = by.ForAnObjectEntering(this);
+
+    /// <summary>CR 613.7e-g — this permanent is stamped again.</summary>
+    private protected void StampAgain(Majik.Core.Layers.Timestamp stamp) => Timestamp = stamp;
 
     /// <summary>The card whose object this is: itself, except for a face-down
     /// permanent (<see cref="ManifestedCreature"/>).</summary>
@@ -492,6 +532,9 @@ public partial class Card : ICard
             {
                 var departed = Ref;
                 ZoneChangeCount++;
+                // CR 613.7d — an object receives a timestamp as it enters a
+                // zone: here, so no move can enter one without it.
+                Timestamp = Majik.Core.Game.TimestampAuthority.For(this).ForAnObjectEntering(this);
                 if (ZoneChangeCount > 1)
                 {
                     var was = _object?.Permanent;
@@ -570,11 +613,12 @@ public partial class Card : ICard
     /// <summary>CR 732.1 — what a reversed attempt to cast or play the card
     /// gives back.</summary>
     internal sealed record BeforeCast(
-        CastPermissions? Permissions, ExileStatus? Exile, ObjectSnapshot? LatestCast, ObjectRef Object);
+        CastPermissions? Permissions, ExileStatus? Exile, ObjectSnapshot? LatestCast, ObjectRef Object,
+        Majik.Core.Layers.Timestamp Stamp);
 
     /// <summary>What the card has before an attempt to cast it begins.</summary>
     internal BeforeCast RememberBeforeCast() =>
-        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), Memory?.LatestCast(InstanceId), Ref);
+        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), Memory?.LatestCast(InstanceId), Ref, Timestamp);
 
     /// <summary>
     /// CR 732.1 — the attempt is reversed: nothing it announced or paid stays on
@@ -590,6 +634,8 @@ public partial class Card : ICard
         if (before.Object.CardId == InstanceId)
         {
             ZoneChangeCount = before.Object.Incarnation;
+            // CR 613.7d — the object it was there entered when that one did.
+            Timestamp = before.Stamp;
             Memory?.ForgetFrom(before.Object);
         }
 
@@ -2237,6 +2283,12 @@ public partial class Card : ICard
             {
                 value.OnFaceChanged = () =>
                 {
+                    // CR 613.7g — a double-faced permanent receives a new
+                    // timestamp each time it transforms or converts. (The face
+                    // a card enters with, or has again once it has left, is no
+                    // transformation of a permanent: CR 712.8a, 712.14a.)
+                    if (perm.Zone == ZoneType.Battlefield)
+                        perm.StampAgain(Majik.Core.Game.TimestampAuthority.For(perm).ForATransformedPermanent());
                     perm.ActiveEffects?.BumpGeneration();
                     SyncTransientLoyalty(perm, value);
                 };
@@ -2502,6 +2554,7 @@ public partial class Card : ICard
         // -- scalar runtime state --
         _zone = src._zone;
         ZoneChangeCount = src.ZoneChangeCount;
+        Timestamp = src.Timestamp;
         // Owner / Controller re-linked later via PlayerMap pass.
         _controller = null;
 

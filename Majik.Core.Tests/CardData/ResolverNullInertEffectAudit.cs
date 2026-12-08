@@ -137,14 +137,14 @@ internal static class ResolverNullInertEffectAudit
     }
 
     /// <summary>#4218 — a resolver replaced when absent by a read of the game's
-    /// current combat (<c>source ??= LiveCombat.AttackingCreatures</c>) is never
-    /// null on the routed build, so its effect body is live.</summary>
+    /// current combat (<c>source ??= CombatStatus.AttackingCreaturesOf(owner)</c>)
+    /// is never null on the routed build, so its effect body is live.</summary>
     private static IEnumerable<string> ParamsDefaultedToLiveCombat(SyntaxNode root) =>
         root.DescendantNodes()
             .OfType<AssignmentExpressionSyntax>()
             .Where(a => a.IsKind(SyntaxKind.CoalesceAssignmentExpression)
-                && a.Right is MemberAccessExpressionSyntax live
-                && live.Expression.ToString().Split('.')[^1] == "LiveCombat")
+                && a.Right is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax live }
+                && live.Expression.ToString().Split('.')[^1] == "CombatStatus")
             .Select(a => a.Left.ToString());
 
     /// <summary>(a) — Func&lt;Collection&lt;Player | …Permanent…&gt;&gt;.</summary>

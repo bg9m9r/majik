@@ -13,12 +13,25 @@ namespace Majik.Core.Layers;
 public sealed class CharacteristicsView
 {
     private readonly ObjectCharacteristics[] _rows;
+    private readonly bool _countsReads;
 
-    internal CharacteristicsView(BoardState board, ObjectCharacteristics[] rows)
+    /// <param name="countsReads">For the view the engine is building: it asks whether working
+    /// something out read any row (<see cref="Reads"/>). A view that was returned counts nothing.</param>
+    internal CharacteristicsView(BoardState board, ObjectCharacteristics[] rows, bool countsReads = false)
     {
         Board = board;
         _rows = rows;
+        _countsReads = countsReads;
     }
+
+    /// <summary>
+    /// How often a row has been read from this view, while it is being built.
+    /// <see cref="LayerEngine"/> compares the count before and after it evaluates
+    /// a selector or a part: one that read no row gives the same answer whatever
+    /// another part changes, so it cannot depend on that part (CR 613.8a) and
+    /// need not be tried. <see cref="Board"/> is not counted: no part changes it.
+    /// </summary>
+    internal int Reads { get; private set; }
 
     /// <summary>The board the view was computed from.</summary>
     public BoardState Board { get; }
@@ -27,13 +40,13 @@ public sealed class CharacteristicsView
     /// <exception cref="KeyNotFoundException">No such object on the board.</exception>
     public ObjectCharacteristics this[ObjectRef obj] =>
         Board.IndexOf(obj) is var i and >= 0
-            ? _rows[i]
+            ? Row(i)
             : throw new KeyNotFoundException($"{obj} is not an object of this board (CR 400.7).");
 
     public bool TryGet(ObjectRef obj, out ObjectCharacteristics characteristics)
     {
         var i = Board.IndexOf(obj);
-        characteristics = i >= 0 ? _rows[i] : ObjectCharacteristics.Blank;
+        characteristics = i >= 0 ? Row(i) : ObjectCharacteristics.Blank;
         return i >= 0;
     }
 
@@ -42,11 +55,15 @@ public sealed class CharacteristicsView
     {
         get
         {
-            for (var i = 0; i < _rows.Length; i++) yield return (Board.Objects[i], _rows[i]);
+            for (var i = 0; i < _rows.Length; i++) yield return (Board.Objects[i], Row(i));
         }
     }
 
-    internal ObjectCharacteristics Row(int index) => _rows[index];
+    internal ObjectCharacteristics Row(int index)
+    {
+        if (_countsReads) Reads++;
+        return _rows[index];
+    }
 }
 
 /// <summary>

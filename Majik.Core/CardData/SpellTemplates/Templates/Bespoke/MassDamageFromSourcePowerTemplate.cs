@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -91,7 +92,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                     // the caster's own battlefield view.
                     var players = allPlayers ?? new[] { caster };
                     var seen = new HashSet<Permanent>();
-                    foreach (var pl in players)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {
@@ -102,7 +103,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
 
                     if (hitsOpponents && allPlayers is not null)
                     {
-                        foreach (var pl in allPlayers)
+                        foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                         {
                             if (ReferenceEquals(pl, caster)) continue;
                             Majik.Core.Primitives.Fx.DealDamageFrom(sc, pl, power);

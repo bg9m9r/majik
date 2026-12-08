@@ -1,5 +1,5 @@
 card	line	proved by	text
 Shivan Oasis	hash	156cdb0ddf593628	
-Shivan Oasis	0	-	(no mana cost) Land
-Shivan Oasis	1	-	This land enters tapped.
-Shivan Oasis	2	-	{T}: Add {R} or {G}.
+Shivan Oasis	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Shivan Oasis	1	family:enters-tapped(this)	This land enters tapped.
+Shivan Oasis	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.

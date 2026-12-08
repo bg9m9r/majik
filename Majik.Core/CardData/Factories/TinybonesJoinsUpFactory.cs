@@ -121,14 +121,14 @@ public static class TinybonesJoinsUpFactory
         TriggeredAbility? etbTrigger = null;
         var etbEffect = new Effect(
             $"{CardName}: each chosen target player discards a card",
-            () =>
+            async rc =>
             {
                 if (etbTrigger == null || etbTrigger.ChosenTargets.Count == 0) return;
-                foreach (var raw in etbTrigger.ChosenTargets[0])
-                {
-                    if (raw is not Player victim) continue; // CR 608.2b illegal-target filter
-                    Fx.Discard(victim, 1);                  // CR 701.8 (empty hand → no-op)
-                }
+                // CR 608.2b illegal-target filter. CR 701.8, 101.4 — each
+                // chooses their own card in APNAP order, then the cards are
+                // discarded together; an empty hand discards nothing.
+                await EachPlayer.DiscardAsync(rc, etbTrigger.ChosenTargets[0].OfType<Player>().ToList())
+                    .ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

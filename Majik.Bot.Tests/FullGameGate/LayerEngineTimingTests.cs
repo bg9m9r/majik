@@ -27,6 +27,11 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// that no board failed to compute: the differences are the starting point of
 /// the shadow baseline of structural step 6.5 (#4587).</para>
 ///
+/// <para>#4586: it also reports what finding the order of the effects cost on each
+/// board (CR 613.8): the pairs of parts the engine asked about, the trial
+/// applications it needed, and the dependencies and loops it found.
+/// <see cref="LayerDependencyCeilingTests"/> holds the ceiling in CI.</para>
+///
 /// <para>MAJIK_LAYER_TIMING_SUMMARY names the summary file (default
 /// layer-timing-summary.txt in the test's working directory).</para>
 /// </summary>
@@ -42,7 +47,8 @@ public sealed class LayerEngineTimingTests
     private static string? Env(string name) => Environment.GetEnvironmentVariable(name);
 
     private sealed record Board(
-        int Objects, int Battlefield, int Created, int Statics, int Opaque, double CaptureMicros, double ComputeMicros, double LegacyMicros);
+        int Objects, int Battlefield, int Created, int Statics, int Opaque, double CaptureMicros, double ComputeMicros, double LegacyMicros,
+        LayerEngine.Work Work);
 
     [Fact]
     [ExpectsContainedFault]
@@ -68,7 +74,7 @@ public sealed class LayerEngineTimingTests
                 var start = Stopwatch.GetTimestamp();
                 var capture = LegacyBoard.Capture(game);
                 var captured = Stopwatch.GetTimestamp();
-                var view = capture.Compute();
+                var view = LayerEngine.Compute(capture.Board, capture.Effects, out var work);
                 var computed = Stopwatch.GetTimestamp();
                 var battlefield = 0;
                 foreach (var player in game.Players)
@@ -91,7 +97,7 @@ public sealed class LayerEngineTimingTests
 
                 boards.Add(new Board(
                     capture.Board.Objects.Length, battlefield, capture.Effects.Count, statics, capture.OpaqueParts,
-                    Micros(start, captured), Micros(captured, computed), Micros(computed, legacy)));
+                    Micros(start, captured), Micros(captured, computed), Micros(computed, legacy), work));
 
                 var found = LayerViewAgainstLegacy.Compare(game, view);
                 if (found.Count > 0) boardsThatDiffer++;
@@ -137,6 +143,12 @@ public sealed class LayerEngineTimingTests
         foreach (var bucket in boards.GroupBy(b => b.Battlefield switch { <= 5 => "0-5", <= 10 => "6-10", <= 20 => "11-20", <= 30 => "21-30", _ => "31+" })
                      .OrderBy(g => g.Min(b => b.Battlefield)))
             Line($"  {bucket.Key,5} permanents: {bucket.Count(),6} boards  {Stats(bucket.Select(b => b.ComputeMicros))}");
+        Line("finding the order (CR 613.8), per Compute: median / mean / p95 / max, and the sum over all boards");
+        Line($"  pairs of parts asked about:            {Counts(boards.Select(b => b.Work.Pairs))}");
+        Line($"  trial applications:                    {Counts(boards.Select(b => b.Work.TrialApplications))}");
+        Line($"  dependencies found:                    {Counts(boards.Select(b => b.Work.Dependencies))}");
+        Line($"  parts taken from a loop (613.8b):      {Counts(boards.Select(b => b.Work.Loops))}");
+        Line($"  boards with a trial application: {boards.Count(b => b.Work.TrialApplications > 0)}, with a dependency: {boards.Count(b => b.Work.Dependencies > 0)}, with a loop: {boards.Count(b => b.Work.Loops > 0)}");
         Line($"opaque legacy parts by class ({opaqueClasses.Count} classes seen):");
         foreach (var (name, count) in opaqueClasses.OrderByDescending(c => c.Value).ThenBy(c => c.Key, StringComparer.Ordinal).Take(25))
             Line($"  {count,7}  {name}");
@@ -164,6 +176,13 @@ public sealed class LayerEngineTimingTests
 
     private static double Percentile(List<double> sorted, double p) =>
         sorted.Count == 0 ? 0 : sorted[Math.Min(sorted.Count - 1, (int)(p * sorted.Count))];
+
+    private static string Counts(IEnumerable<int> values)
+    {
+        var sorted = values.Select(v => (double)v).Order().ToList();
+        if (sorted.Count == 0) return "none";
+        return $"{Percentile(sorted, 0.5),8:F0} / {sorted.Average(),8:F2} / {Percentile(sorted, 0.95),8:F0} / {sorted[^1],9:F0}   sum {sorted.Sum():F0}";
+    }
 
     private static string Stats(IEnumerable<double> values)
     {

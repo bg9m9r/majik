@@ -453,9 +453,8 @@ public sealed class GameDriver
     {
         var mulligan = new MulliganController();
         var startingPlayer = _players[startingIndex];
-        for (var i = 0; i < _players.Count; i++)
+        foreach (var p in ApnapOrdering.Players(_players, startingPlayer))
         {
-            var p = _players[(startingIndex + i) % _players.Count];
             var ctx = new GameContext(
                 p, _players, startingPlayer, 0, StepStateType.Untap,
                 new Majik.Core.Stack.Stack());
@@ -480,9 +479,8 @@ public sealed class GameDriver
         var revealAddMana = new OpeningHandRevealAddManaTrigger(_agents, _triggerManager);
         revealAddMana.Attach(_eventBus!);
 
-        for (var i = 0; i < _players.Count; i++)
+        foreach (var seat in ApnapOrdering.Players(_players, _players[startingIndex]))
         {
-            var seat = _players[(startingIndex + i) % _players.Count];
             var snapshot = seat.Zones.Hand.GetCards().ToList();
             await _eventBus!.PublishAsync(
                 new Majik.Core.Events.OpeningHandCheckEvent(seat, snapshot));
@@ -581,19 +579,20 @@ public sealed class GameDriver
     ///   <see cref="RunGameAsync"/>). Must be &gt; <paramref name="turnNumber"/>
     ///   for any subsequent turns to run.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <param name="combatResume">Optional (root block search): the LIVE
-    ///   game's already-declared attack, rebound into this game's players at
-    ///   combat entry. Only meaningful when <paramref name="resumePhase"/> is
+    /// <param name="attackersDeclared">Root block search: this game is a copy
+    ///   made in the declare blockers step, and its combat
+    ///   (<see cref="Game.Combat"/>) is the source game's declared attack.
+    ///   Only meaningful when <paramref name="resumePhase"/> is
     ///   <see cref="PhaseStateType.Combat"/> — the partial turn then enters
-    ///   combat PAST the declaration (CR 509, the blocker ask). Null =
-    ///   today's behavior, byte-identical.</param>
+    ///   combat PAST the declaration (CR 509, the blocker ask). False runs
+    ///   the combat phase from its beginning.</param>
     public async Task<GameResult> ResumeGameAsync(
         PhaseStateType resumePhase,
         Player activePlayer,
         int turnNumber,
         int maxTurns,
         CancellationToken ct = default,
-        Majik.Core.Combat.CombatResumeState? combatResume = null)
+        bool attackersDeclared = false)
     {
         // The same scope RunGameAsync enters, so every trigger / effect / id /
         // registry call inside this sandbox run resolves against THIS game's
@@ -608,7 +607,7 @@ public sealed class GameDriver
             return early;
 
         // Resume the partial turn at the requested phase (no untap/upkeep/draw).
-        await _turnDriver.RunTurnFromPhaseAsync(activePlayer, turnNumber, resumePhase, ct, combatResume);
+        await _turnDriver.RunTurnFromPhaseAsync(activePlayer, turnNumber, resumePhase, ct, attackersDeclared);
 
         // After the resumed partial turn, check terminal again.
         if (TryFinalizeOnSurvivorCount(turnNumber, activePlayer) is { } afterPartial)

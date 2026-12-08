@@ -1,5 +1,5 @@
 card	line	proved by	text
 Brushland	hash	f6caefae1506ef4e	
-Brushland	0	-	(no mana cost) Land
-Brushland	1	-	{T}: Add {C}.
-Brushland	2	-	{T}: Add {G} or {W}. This land deals 1 damage to you.
+Brushland	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Brushland	1	family:tap-for-mana(C)	{T}: Add {C}.
+Brushland	2	family:tap-for-mana-and-damage(G or W;1)	{T}: Add {G} or {W}. This land deals 1 damage to you.

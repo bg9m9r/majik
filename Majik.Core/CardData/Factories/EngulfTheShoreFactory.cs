@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -117,7 +118,7 @@ public static class EngulfTheShoreFactory
                     // scanned regardless of shroud/hexproof. Snapshot first so
                     // a bounce (a zone move) doesn't disturb enumeration
                     // (mirrors the Echoing Truth / Boil snapshot pattern).
-                    var toBounce = allPlayers
+                    var toBounce = ApnapOrdering.PlayersThisTurn(allPlayers)
                         .SelectMany(pl => pl.Zones.Battlefield.GetCards())
                         .OfType<Creature>()
                         // Inclusive boundary — "less than OR equal to".

@@ -86,17 +86,14 @@ public class AnimPakalThousandthMoonFactoryTests
     {
         var alice = _game.Alice;
         var bob = _game.Bob;
-        var combat = new CombatManager(_game.Services.EventBus);
 
         var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
         _game.Place(alice, anim);
         anim.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[] { new AttackerDeclaration(anim, targetPlayer: bob) });
-        LiveAttack.Declare(alice, bob, anim);
+        _game.Services.EventBus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(alice, bob, anim)));
 
-        AnimPakalThousandthMoonFactory.AttackIncludesNonGnomeCreature(combat.CurrentCombat!)
+        AnimPakalThousandthMoonFactory.AttackIncludesNonGnomeCreature(_game.Game.Combat!)
             .Should().BeTrue("Anim Pakal herself is a non-Gnome creature attacker");
     }
 
@@ -105,7 +102,6 @@ public class AnimPakalThousandthMoonFactoryTests
     {
         var alice = _game.Alice;
         var bob = _game.Bob;
-        var combat = new CombatManager(_game.Services.EventBus);
 
         var gnomeOnly = new Creature("Gnome", "", 1, 1, subtypes: new[] { CardSubtype.Gnome });
         gnomeOnly.SetOwner(alice);
@@ -113,11 +109,9 @@ public class AnimPakalThousandthMoonFactoryTests
         _game.Place(alice, gnomeOnly);
         gnomeOnly.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[] { new AttackerDeclaration(gnomeOnly, targetPlayer: bob) });
-        LiveAttack.Declare(alice, bob, gnomeOnly);
+        _game.Services.EventBus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(alice, bob, gnomeOnly)));
 
-        AnimPakalThousandthMoonFactory.AttackIncludesNonGnomeCreature(combat.CurrentCombat!)
+        AnimPakalThousandthMoonFactory.AttackIncludesNonGnomeCreature(_game.Game.Combat!)
             .Should().BeFalse("an all-Gnome attack does not satisfy the non-Gnome gate");
     }
 
@@ -134,13 +128,12 @@ public class AnimPakalThousandthMoonFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
 
         var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
         _game.Place(alice, anim);
         anim.ClearSummoningSickness();
 
-        AttackWith(combat, triggers, stack, alice, bob, anim);
+        AttackWith(triggers, stack, alice, bob, anim);
 
         // "put a +1/+1 counter on Anim Pakal" — count is now 1.
         anim.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
@@ -173,19 +166,18 @@ public class AnimPakalThousandthMoonFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
 
         var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
         _game.Place(alice, anim);
         anim.ClearSummoningSickness();
 
         // First attack: +1 counter -> 1 Gnome.
-        AttackWith(combat, triggers, stack, alice, bob, anim);
+        AttackWith(triggers, stack, alice, bob, anim);
         anim.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
         Gnomes(alice).Should().HaveCount(1);
 
         // Second attack: +1 counter (now 2) -> 2 more Gnomes (total 3 on the field).
-        AttackWith(combat, triggers, stack, alice, bob, anim);
+        AttackWith(triggers, stack, alice, bob, anim);
         anim.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2, "a second attack adds another +1/+1 counter");
         Gnomes(alice).Should().HaveCount(3, "X = 2 on the second attack, added to the 1 from the first");
     }
@@ -199,7 +191,6 @@ public class AnimPakalThousandthMoonFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var combat = new CombatManager(bus);
 
         var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
         _game.Place(alice, anim);
@@ -211,7 +202,7 @@ public class AnimPakalThousandthMoonFactoryTests
         _game.Place(alice, gnome);
         gnome.ClearSummoningSickness();
 
-        AttackWith(combat, triggers, stack, alice, bob, gnome);
+        AttackWith(triggers, stack, alice, bob, gnome);
 
         anim.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "an all-Gnome attack does not satisfy the non-Gnome gate");
@@ -232,23 +223,18 @@ public class AnimPakalThousandthMoonFactoryTests
             .ToList();
 
     private static void AttackWith(
-        CombatManager combat, TriggerManager triggers, Majik.Core.Stack.Stack stack,
+        TriggerManager triggers, Majik.Core.Stack.Stack stack,
         Player active, Player defender, Creature attacker)
     {
         // Fresh combat each call (the prior one, if any, is ended first); untap
         // the attacker so a repeat declaration is legal (CR 508.1a — an attacker
         // taps unless it has vigilance, which Anim Pakal lacks).
-        if (combat.CurrentCombat is { IsEnded: false }) combat.EndCombat();
+        LiveAttack.End(active);
         if (attacker.IsTapped) attacker.Untap();
 
-        combat.StartCombat(active);
-        // DeclareAttackers publishes AttackersDeclaredEvent itself, landing the
-        // whole-combat "Whenever you attack" trigger as pending.
-        combat.DeclareAttackers(active, new[]
-        {
-            new AttackerDeclaration(attacker, targetPlayer: defender),
-        });
-        LiveAttack.Declare(active, defender, attacker);
+        // The declaration's event lands the whole-combat "Whenever you attack"
+        // trigger as pending.
+        LiveAttack.Announce(LiveAttack.Declare(active, defender, attacker));
         ResolveTriggers(triggers, stack, active);
         // Combat is left live so callers can inspect the attacking tokens.
     }

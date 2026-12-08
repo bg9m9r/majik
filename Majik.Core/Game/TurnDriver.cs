@@ -312,7 +312,7 @@ public sealed class TurnDriver
         // by dynamic-X "number of attacking creatures" effects (Raffine,
         // Scheming Seer's connive X). Mirrors how CreaturesDiedThisTurn is fed
         // off CardMovedEvent — event-driven, not polled.
-        TurnState.RecordAttackersDeclared(e.Combat.Attackers.Count);
+        TurnState.RecordAttackersDeclared(e.Combat.Attacks.Count);
     }
 
     private void OnSpellCast(Majik.Core.Domain.DomainEvents.SpellCastEvent e)
@@ -444,7 +444,7 @@ public sealed class TurnDriver
     /// as RunTurnAsync would. Used by the bot search simulator to re-enter a cloned
     /// mid-game position. NOTE: does not run untap/upkeep/draw or reset turn trackers.
     /// </summary>
-    internal async Task RunTurnFromPhaseAsync(Player activePlayer, int turnNumber, PhaseStateType resumePhase, CancellationToken ct = default, Majik.Core.Combat.CombatResumeState? combatResume = null)
+    internal async Task RunTurnFromPhaseAsync(Player activePlayer, int turnNumber, PhaseStateType resumePhase, CancellationToken ct = default, bool attackersDeclared = false)
     {
         _currentTurnNumber = turnNumber;
         _turnCancellation = ct;
@@ -453,6 +453,11 @@ public sealed class TurnDriver
         var defender = _players.First(p => !ReferenceEquals(p, activePlayer));
 
         var resume = NormalizeResumePhase(resumePhase);
+        // A copy has its source game's combat (Game.Combat). It goes on with
+        // it only when it resumes past the declaration; resumed anywhere else
+        // it runs its combat phases from their beginning, with no creature
+        // attacking until one is declared (CR 506.1, 508.1).
+        if (!(attackersDeclared && resume == ResumePoint.Combat)) activePlayer.Game?.EndCombat();
         // CR 104.1 / 104.2a — same between-phase game-over halt as
         // RunTurnAsync (this is the bot-search resume path; a cloned position
         // can end mid-turn too).
@@ -460,8 +465,8 @@ public sealed class TurnDriver
         if (GameIsOver()) return;
         if (resume <= ResumePoint.Combat)
         {
-            if (combatResume != null && resume == ResumePoint.Combat)
-                await RunCombatPhaseFromBlocksAsync(activePlayer, defender, combatResume, ct);
+            if (attackersDeclared && resume == ResumePoint.Combat)
+                await RunCombatPhaseFromBlocksAsync(activePlayer, defender, ct);
             else
                 await RunCombatPhaseAsync(activePlayer, defender, ct);
         }
@@ -631,24 +636,25 @@ public sealed class TurnDriver
         SetPhase(StepStateType.EndOfCombat);
         if (_triggerManager.PendingCount > 0 && !GameIsOver()) await PriorityRound(activePlayer, ct);
         // CR 511.3 — as the step ends, every creature is removed from combat.
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.Clear();
+        if (activePlayer.Game is { } game) Majik.Core.Combat.CombatFlow.EndCombat(game, _eventBus);
     }
 
     /// <summary>
-    /// Sim-only (root block search): enter combat PAST the declaration with a
-    /// rebound attack plan. The declaration half already ran LIVE before the
-    /// clone (attackers tapped, CR 508.1f triggers fired, the declare-attackers
+    /// Sim-only (root block search): enter combat PAST the declaration, in the
+    /// combat this copy has from its source game (<see cref="Game.Combat"/>).
+    /// The declaration half already ran LIVE before the copy was made
+    /// (attackers tapped, CR 508.1f triggers fired, the declare-attackers
     /// priority round completed, the declare blockers step entered), so this
     /// method must not re-publish those step events or re-run that half — it
     /// assigns the backing phase fields directly instead of
     /// <see cref="SetTurnState"/>/<see cref="SetPhase"/> (which publish), then
-    /// hands the plan to <see cref="CombatFlow.RunCombatFromBlocksAsync"/> with
-    /// the same priority and step callbacks <see cref="RunCombat"/> uses.
+    /// runs <see cref="CombatFlow.RunCombatFromBlocksAsync"/> with the same
+    /// priority and step callbacks <see cref="RunCombat"/> uses.
     /// No additional-combat drain: extra-combat grants belong to the live
     /// game's queue, not the resumed clone.
     /// </summary>
     private async Task RunCombatPhaseFromBlocksAsync(
-        Player activePlayer, Player defender, Majik.Core.Combat.CombatResumeState combatResume, CancellationToken ct)
+        Player activePlayer, Player defender, CancellationToken ct)
     {
         // SetTurnState/SetPhase field writes WITHOUT their event publications:
         // the live game already emitted PhaseStateChangedEvent(Combat) and the
@@ -657,14 +663,14 @@ public sealed class TurnDriver
         _currentPhase = StepStateType.DeclareBlockers;
         _stepInProgress = true;
 
-        var plan = combatResume.Rebind(_players);
-        if (plan is null) return; // no attacker survived the clone — combat fizzles
+        // No creature is attacking in the copy: there is no combat to resume.
+        if (activePlayer.Game?.Combat is not { } combat || combat.AttackingCreatures().Count == 0) return;
 
         var ctx = new GameContext(
             activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatFromBlocksAsync(
-            activePlayer, defender, _agents[defender], plan, ctx, ct,
+            activePlayer, defender, _agents[defender], ctx, ct,
             // CR 509.4 — same in-step priority machinery RunCombat supplies.
             grantStepPriority: (_, roundCt) => PriorityRound(activePlayer, roundCt),
             attackerAgent: _agents[activePlayer],

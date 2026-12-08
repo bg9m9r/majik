@@ -1,6 +1,6 @@
 card	line	proved by	text
 Lonely Sandbar	hash	aecf7cd76a9e7daa	
 Lonely Sandbar	0	-	(no mana cost) Land
-Lonely Sandbar	1	-	This land enters tapped.
-Lonely Sandbar	2	-	{T}: Add {U}.
+Lonely Sandbar	1	family:enters-tapped(this)	This land enters tapped.
+Lonely Sandbar	2	family:tap-for-mana(U)	{T}: Add {U}.
 Lonely Sandbar	3	-	Cycling {U}

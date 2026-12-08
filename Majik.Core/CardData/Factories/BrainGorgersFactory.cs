@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Decisions;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -38,8 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the spell being cast resolves before the spell does, while the spell is
 ///   still on the stack). On resolution:
 ///   1. <b>"any player may sacrifice a creature of their choice"</b>: each
-///      player (the controller first, then opponents — a simple APNAP-ish
-///      order, CR 603.3b) with at least one creature is given an explicit "may"
+///      player, in APNAP order (CR 101.4), with at least one creature is given an explicit "may"
 ///      gate via <see cref="IPlayerAgent.ChooseYesNoAsync(string,BotIntent,System.Threading.CancellationToken)"/>
 ///      classified <see cref="BotIntent.CostToDecline"/> (the default heuristic
 ///      agent declines — sacrificing your own creature is a cost). On accept the
@@ -130,60 +130,41 @@ public static class BrainGorgersFactory
                 var game = rc.Game;
                 if (game == null) return; // no live game → structural no-op.
 
-                // CR 603.3b — order the optional sacrifice prompts controller-
-                // first, then the other players (a simple APNAP-ish order;
-                // only whether ANY player sacrifices matters for the counter).
-                var players = new List<Player> { controller };
-                foreach (var p in game.AllPlayers)
-                {
-                    if (!ReferenceEquals(p, controller)) players.Add(p);
-                }
+                // CR 101.4 — "any player may": each player says whether they
+                // sacrifice, in APNAP order, each knowing what the players
+                // before said. Only a player who controls a creature has the
+                // choice (CR 701.21a — whoever owns it). An explicit may gate
+                // (BotIntent.CostToDecline: sacrificing one of your own
+                // creatures to counter the spell is a cost, so the default
+                // heuristic agent declines), asked apart from the creature
+                // pick so that nobody is made to sacrifice by having one.
+                var willing = await EachPlayer.ChooseAsync<bool>(
+                    rc,
+                    EachPlayer.Of(rc),
+                    (player, _) => SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature).Count == 0
+                        ? null
+                        : new YesNo(
+                            player,
+                            new DecisionContext(DecisionReason.May, $"Sacrifice a creature to counter {CardName}?")
+                            {
+                                View = game.AsSeenBy(player),
+                                Intent = BotIntent.CostToDecline,
+                                SourceName = CardName,
+                            })).ConfigureAwait(false);
+
+                // "… a creature of their choice", for each player who does;
+                // then the creatures are sacrificed together (CR 701.16 — the
+                // sacrificing player is the permanent's controller).
+                var sacrificed = await EachPlayer.ChooseAsync<ICard?>(
+                    rc,
+                    willing.Where(static w => w.Answer).Select(static w => w.Player).ToList(),
+                    (player, _) => SacrificeChoice.Decision(
+                        rc, player, SacrificeChoice.IsCreature, "Choose a creature to sacrifice")).ConfigureAwait(false);
 
                 var anyoneSacrificed = false;
-
-                foreach (var player in players)
+                foreach (var (_, pick) in sacrificed)
                 {
-                    if (player.HasLost) continue;
-
-                    // "a creature of their choice" — only creatures the
-                    // prompted player controls on the battlefield are legal.
-                    // CR 701.21a — every creature the player controls, whoever owns it.
-                    var creatures = SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature);
-
-                    if (creatures.Count == 0) continue;
-
-                    var agent = AgentRegistry.Get(player);
-                    if (agent == null) continue; // no agent → declines the "may".
-
-                    // "any player MAY sacrifice …" — an explicit may gate
-                    // (CR 117.x). Classified BotIntent.CostToDecline: sacrificing
-                    // one of your own creatures to counter the spell is a cost,
-                    // so the default heuristic agent declines (Brain Gorgers
-                    // resolves; the controller keeps the 4/2 — the printed-
-                    // favourable, opponent-neutral default). The may gate is
-                    // SEPARATE from the creature pick because
-                    // ChooseFromBattlefieldAsync is NOT optional (its production
-                    // shim always returns the first candidate when one exists),
-                    // so folding "whether" into the pick would force every player
-                    // with a creature to always sacrifice.
-                    var accepts = await agent
-                        .ChooseOptionalAsync(
-                            $"Sacrifice a creature to counter {CardName}?",
-                            BotIntent.CostToDecline, CardName,
-                            rc.Ct)
-                        .ConfigureAwait(false);
-                    if (!accepts) continue;
-
-                    // "… a creature of their choice."
-                    // The shared sacrifice choice validates the pick; a null
-                    // answer falls back to the first eligible creature.
-                    var pick = await SacrificeChoice.ChooseAsync(
-                        rc, player, SacrificeChoice.IsCreature,
-                        "Choose a creature to sacrifice").ConfigureAwait(false)
-                        ?? creatures[0];
-
-                    // CR 701.16 — sacrifice. The sacrificing player is the
-                    // permanent's controller (the prompted player).
+                    if (pick is null || pick.Zone != ZoneType.Battlefield) continue;
                     Fx.Sacrifice(pick);
                     anyoneSacrificed = true;
                 }

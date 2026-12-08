@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -138,7 +139,7 @@ public static class VandalblastFactory
                         () =>
                         {
                             var seen = new HashSet<Permanent>();
-                            foreach (var pl in players)
+                            foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                             {
                                 if (ReferenceEquals(pl, controller)) continue;
                                 foreach (var p in pl.Zones.Battlefield.GetCards()

@@ -325,9 +325,27 @@ public sealed class ScriptedAgent : IPlayerAgent
         return Task.FromResult(true);
     }
 
+    private readonly Queue<Func<IReadOnlyList<ICard>, ICard?>> _libraryPicks = new();
+
+    /// <summary>Every library search this agent was asked about, in order:
+    /// the cards offered and the prompt's label (CR 701.19).</summary>
+    public List<(IReadOnlyList<ICard> Candidates, string KindLabel)> LibraryPicksSeen { get; } = new();
+
+    /// <summary>The answer to the next library search: a card of the ones
+    /// offered, or null to find nothing (CR 701.19b). With nothing queued the
+    /// first card offered is found.</summary>
+    public void QueueLibraryPick(Func<IReadOnlyList<ICard>, ICard?> chooser) => _libraryPicks.Enqueue(chooser);
+
     public Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
-        => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
+    {
+        LibraryPicksSeen.Add((candidates.ToList(), kindLabel));
+        if (_libraryPicks.Count == 0) return Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
+        var pick = _libraryPicks.Dequeue()(candidates);
+        if (pick is not null && !candidates.Any(c => ReferenceEquals(c, pick)))
+            throw new InvalidOperationException($"ScriptedAgent: the queued library pick {pick.Name} was not offered ({kindLabel}).");
+        return Task.FromResult(pick);
+    }
 
     private readonly Queue<int> _replacementOrders = new();
 

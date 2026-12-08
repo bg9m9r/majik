@@ -1,4 +1,4 @@
 card	line	proved by	text
 Reach Through Mists	hash	f60ccc38b7efffaf	
-Reach Through Mists	0	-	{U} Instant — Arcane
-Reach Through Mists	1	-	Draw a card.
+Reach Through Mists	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant — Arcane
+Reach Through Mists	1	family:draw-cards(1)	Draw a card.

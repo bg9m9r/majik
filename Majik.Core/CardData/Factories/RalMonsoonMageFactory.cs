@@ -143,7 +143,7 @@ public static class RalMonsoonMageFactory
                     Fx.DealDamageFrom(card, you, 1);
                     return;
                 }
-                if (!rc.SourceIsTheObjectThatTriggered(card)) return;
+                if (!rc.SourceIsStillThatPermanent(card)) return;
                 if (rc.AgentFor(you) is { } agent
                     && !await agent.ChooseOptionalAsync(
                         "You won the flip. Exile Ral, then return him to the battlefield transformed?",

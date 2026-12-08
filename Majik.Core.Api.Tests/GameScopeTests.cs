@@ -36,11 +36,11 @@ public class GameScopeTests
         var facade = Empty();
         var game = facade.Game;
 
-        RegistryStores.All.Should().HaveCount(19, "a new registry needs a store on GameRegistries");
-        StoresOf(game).Should().HaveCount(19);
+        RegistryStores.All.Should().HaveCount(18, "a new registry needs a store on GameRegistries");
+        StoresOf(game).Should().HaveCount(18);
         using (game.EnterScope())
         {
-            CurrentStores().Distinct(ReferenceEqualityComparer.Instance).Should().HaveCount(19);
+            CurrentStores().Distinct(ReferenceEqualityComparer.Instance).Should().HaveCount(18);
             foreach (var (name, ambient) in RegistryStores.All)
                 StoresOf(game).Should().Contain(s => ReferenceEquals(s, RegistryStores.Current(ambient)),
                     $"{name} resolves the game's own store");

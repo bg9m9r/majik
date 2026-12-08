@@ -55,7 +55,6 @@ public sealed class GameRegistries
     /// (#3728): combat reads it, and the game's cards register on it.</summary>
     internal AttackRestrictionRegistry AttackRestrictions { get; }
 
-    internal CombatMembershipRegistry CombatMembership { get; } = new();
     internal AdditionalCombatQueue AdditionalCombats { get; } = new();
 
     /// <summary>
@@ -81,7 +80,6 @@ public sealed class GameRegistries
         ContinuousEffectsServiceProvider.PushScope(ContinuousEffects),
         TriggerManagerRegistry.PushScope(Triggers),
         AttackRestrictionRegistryProvider.PushScope(AttackRestrictions),
-        CombatMembershipRegistryProvider.PushScope(CombatMembership),
         AdditionalCombatRegistryProvider.PushScope(AdditionalCombats));
 
     /// <summary>

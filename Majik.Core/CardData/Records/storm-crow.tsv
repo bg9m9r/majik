@@ -1,4 +1,4 @@
 card	line	proved by	text
 Storm Crow	hash	bc75f38d227d2b9e	
-Storm Crow	0	-	{1}{U} Creature — Bird 1/2
-Storm Crow	1	-	Flying
+Storm Crow	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Bird 1/2
+Storm Crow	1	family:combat-keyword(flying)	Flying

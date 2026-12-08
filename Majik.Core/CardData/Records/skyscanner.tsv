@@ -1,5 +1,5 @@
 card	line	proved by	text
 Skyscanner	hash	84caf283cdef2f72	
 Skyscanner	0	-	{3} Artifact Creature — Thopter 1/1
-Skyscanner	1	-	Flying
+Skyscanner	1	family:combat-keyword(flying)	Flying
 Skyscanner	2	-	When this creature enters, draw a card.

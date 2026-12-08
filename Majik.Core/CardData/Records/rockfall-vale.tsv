@@ -2,4 +2,4 @@ card	line	proved by	text
 Rockfall Vale	hash	fe7631a3615011ba	
 Rockfall Vale	0	-	(no mana cost) Land
 Rockfall Vale	1	-	This land enters tapped unless you control two or more other lands.
-Rockfall Vale	2	-	{T}: Add {R} or {G}.
+Rockfall Vale	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.

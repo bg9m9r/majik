@@ -1,5 +1,5 @@
 card	line	proved by	text
 Kitchen Imp	hash	709399360fd7bc54	
 Kitchen Imp	0	-	{3}{B} Creature — Imp 2/2
-Kitchen Imp	1	-	Flying, haste
+Kitchen Imp	1	family:combat-keyword(flying;haste)	Flying, haste
 Kitchen Imp	2	-	Madness {B}

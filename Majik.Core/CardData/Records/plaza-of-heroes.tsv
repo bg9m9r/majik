@@ -1,7 +1,7 @@
 card	line	proved by	text
 Plaza of Heroes	hash	2cca21157f5c9ce9	
 Plaza of Heroes	0	-	(no mana cost) Land
-Plaza of Heroes	1	-	{T}: Add {C}.
+Plaza of Heroes	1	family:tap-for-mana(C)	{T}: Add {C}.
 Plaza of Heroes	2	-	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.
 Plaza of Heroes	3	-	{T}: Add one mana of any color among legendary permanents you control.
 Plaza of Heroes	4	-	{3}, {T}, Exile this land: Target legendary creature gains hexproof and indestructible until end of turn.

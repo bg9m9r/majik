@@ -1911,7 +1911,7 @@ public static class CardDefRuntime
                 var controller = (ctx.Source ?? card as Permanent)?.Controller ?? ctx.Controller;
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     Fx.LoseLife(player, amount);
@@ -1938,7 +1938,7 @@ public static class CardDefRuntime
                 if (controller == null || ctx.Game == null) return ValueTask.CompletedTask;
 
                 var source = ctx.Source ?? card as Permanent;
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     Fx.DealDamageAny(player, amount, source);
@@ -3088,7 +3088,7 @@ public static class CardDefRuntime
 
                 // Step 1 — snapshot the set (opponents' battlefield flyers).
                 var flyers = new List<Permanent>();
-                foreach (var player in ctx.Game.AllPlayers)
+                foreach (var player in Majik.Core.Services.ApnapOrdering.PlayersThisTurn(ctx.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, controller)) continue;
                     var battlefield = player.Zones?.Battlefield;

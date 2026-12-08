@@ -1,6 +1,6 @@
 card	line	proved by	text
 Boromir, Warden of the Tower	hash	6b798fb0467306dc	
 Boromir, Warden of the Tower	0	-	{2}{W} Legendary Creature — Human Soldier 3/3
-Boromir, Warden of the Tower	1	-	Vigilance
+Boromir, Warden of the Tower	1	family:combat-keyword(vigilance)	Vigilance
 Boromir, Warden of the Tower	2	-	Whenever an opponent casts a spell, if no mana was spent to cast it, counter that spell.
 Boromir, Warden of the Tower	3	-	Sacrifice Boromir: Creatures you control gain indestructible until end of turn. The Ring tempts you.

@@ -22,6 +22,12 @@ public abstract record ObjectFilter
     /// <param name="now">Its characteristics in the view.</param>
     public abstract bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now);
 
+    /// <summary>The characteristics of <c>now</c> the answer depends on: with every one of
+    /// them the same, the answer is the same. <see cref="LayerEngine"/> uses it to know that
+    /// an effect which changes none of them cannot change what this filter picks (CR 613.8a).
+    /// The source and "you" are not characteristics of the object asked about.</summary>
+    internal abstract CharacteristicSet Reads { get; }
+
     /// <summary>Every object.</summary>
     public static ObjectFilter Any { get; } = new AnyObject();
 
@@ -54,57 +60,68 @@ public abstract record ObjectFilter
     private sealed record AnyObject : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => true;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
     private sealed record HasCardType(CardType Type) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Types.Contains(Type);
+        internal override CharacteristicSet Reads => CharacteristicSet.Types;
     }
 
     private sealed record HasCardSubtype(CardSubtype Subtype) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Subtypes.Contains(Subtype);
+        internal override CharacteristicSet Reads => CharacteristicSet.Subtypes;
     }
 
     private sealed record HasCardSupertype(CardSupertype Supertype) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Supertypes.Contains(Supertype);
+        internal override CharacteristicSet Reads => CharacteristicSet.Supertypes;
     }
 
     private sealed record HasColor(ManaColor Color) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Colors.Contains(Color);
+        internal override CharacteristicSet Reads => CharacteristicSet.Colors;
     }
 
     private sealed record WithKeyword(string Keyword) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.HasKeyword(Keyword);
+        internal override CharacteristicSet Reads => CharacteristicSet.Abilities;
     }
 
     private sealed record ControlledByYou : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Controller == scope.You;
+        internal override CharacteristicSet Reads => CharacteristicSet.Controller;
     }
 
     private sealed record NotTheSource : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Ref != scope.Source;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
     private sealed record And(ObjectFilter A, ObjectFilter B) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
             A.Matches(scope, obj, now) && B.Matches(scope, obj, now);
+        internal override CharacteristicSet Reads => A.Reads | B.Reads;
     }
 
     private sealed record Or(ObjectFilter A, ObjectFilter B) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
             A.Matches(scope, obj, now) || B.Matches(scope, obj, now);
+        internal override CharacteristicSet Reads => A.Reads | B.Reads;
     }
 
     private sealed record Not(ObjectFilter A) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => !A.Matches(scope, obj, now);
+        internal override CharacteristicSet Reads => A.Reads;
     }
 }

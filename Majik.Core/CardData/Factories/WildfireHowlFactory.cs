@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
 using Majik.Core.Targeting;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -262,7 +263,7 @@ public static class WildfireHowlFactory
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
                 var seen = new HashSet<Permanent>();
-                foreach (var pl in players)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                 {
                     foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {

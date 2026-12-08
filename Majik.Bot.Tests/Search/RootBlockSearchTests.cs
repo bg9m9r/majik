@@ -45,6 +45,7 @@ public class RootBlockSearchTests
         game.Place(alice, attacker);
         attacker.ClearSummoningSickness();
         attacker.Tap(); // declared live
+        LiveAttack.Declare(alice, bob, attacker);
 
         var blocker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         blocker.ChangeOwner(bob);

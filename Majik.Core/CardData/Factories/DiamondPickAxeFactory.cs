@@ -183,9 +183,9 @@ public static class DiamondPickAxeFactory
             {
                 var equipped = card.AttachedTo;
                 if (equipped == null) return false;
-                foreach (var atk in e.Combat.Attackers)
+                foreach (var atk in e.Combat.AttackingCreatures())
                 {
-                    if (atk?.Creature != null && ReferenceEquals(atk.Creature, equipped))
+                    if (atk != null && ReferenceEquals(atk, equipped))
                         return true;
                 }
                 return false;

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Glint-Horn Buccaneer	hash	26697207b3ce8b24	
 Glint-Horn Buccaneer	0	-	{1}{R}{R} Creature — Minotaur Pirate 2/4
-Glint-Horn Buccaneer	1	-	Haste
+Glint-Horn Buccaneer	1	family:combat-keyword(haste)	Haste
 Glint-Horn Buccaneer	2	-	Whenever you discard a card, this creature deals 1 damage to each opponent.
 Glint-Horn Buccaneer	3	-	{1}{R}, Discard a card: Draw a card. Activate only if this creature is attacking.

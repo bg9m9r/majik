@@ -54,6 +54,12 @@ public class CardMovedEvent : GameEvent
     /// cards to hand) must not reveal it to players who could not look.</summary>
     public bool LeftFaceDownExile { get; }
 
+    /// <summary>CR 708.9 / 406.3 — set when the object that moved was face down
+    /// (the card is <see cref="Card"/>, whose state is already the new
+    /// object's): the id it was known by and who could look at it. A player who
+    /// could not still knows it by that id only.</summary>
+    internal FaceDownDeparture? LeftFaceDown { get; init; }
+
     /// <summary>CR 708.9 / 712.8a — set when an object standing in for a card
     /// left: a face-down permanent leaving the battlefield, or a back-face
     /// spell or permanent leaving for another zone. The card it stood for,
@@ -142,3 +148,7 @@ public class CardMovedEvent : GameEvent
         LeftFaceDownExile = leftFaceDownExile;
     }
 }
+
+/// <summary>CR 708.5 / 406.3 — a face-down object that moved: its
+/// <see cref="Card.FaceDownId"/> and the players who could look at it.</summary>
+internal sealed record FaceDownDeparture(Guid Id, IReadOnlyList<Player> Lookers);

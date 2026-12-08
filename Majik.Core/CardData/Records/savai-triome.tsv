@@ -1,5 +1,5 @@
 card	line	proved by	text
 Savai Triome	hash	5e61d769e5743f26	
 Savai Triome	0	-	(no mana cost) Land — Mountain Plains Swamp
-Savai Triome	1	-	This land enters tapped.
+Savai Triome	1	family:enters-tapped(this)	This land enters tapped.
 Savai Triome	2	-	Cycling {3}
