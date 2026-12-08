@@ -31,16 +31,23 @@ public static class OracleManaBinder
     private static IReadOnlyDictionary<CardSubtype, string> BasicLandColors
         => BasicLandManaColors.Map;
 
-    // A quoted ability is one the card gives to something else (CR 113.3,
-    // 613.1f): "Equipped creature has \"{T}: Add …\"" (Paradise Mantle),
-    // "Enchanted land has …", "Lands you control have …", a token it creates
-    // ("a Powerstone token. (It's an artifact with \"{T}: Add {C}. …\")"). Only
-    // a reminder about the card itself quotes the card's own ability: "(This
-    // land isn't a spell, … and it has \"{T}: Add {G}.\")" (Dryad Arbor).
+    // A quoted ability is one an effect gives to an object (CR 113.3, 613.1f),
+    // mostly to something else: "Equipped creature has \"{T}: Add …\"" (Paradise
+    // Mantle), "Enchanted land has …", "Lands you control have …", a token it
+    // creates ("a Powerstone token. (It's an artifact with \"{T}: Add {C}. …\")").
+    // The card's own only when the words before it give it to the card itself.
     private static readonly Regex QuotedAbilityRegex = new("\"[^\"]*\"", RegexOptions.CultureInvariant);
 
-    private static readonly Regex ReminderAboutThisCardRegex = new(
-        @"\(This land isn't a spell[^()]*\)", RegexOptions.CultureInvariant);
+    // "This Saga gains" (Urza's Saga), "this creature has", "As long as this
+    // creature is modified, it has", "(This land isn't a spell, … it has"
+    // (Dryad Arbor), "this artifact enter as a copy …, it has". Those gained
+    // under a condition are bound without it (#5039).
+    private static readonly Regex GivenToThisCardRegex = new(
+        @"(?:\bthis (?:Saga|creature|land|artifact|enchantment) (?:gains|has)"
+        + @"|\bthis creature is \w+, it has"
+        + @"|\bThis land isn't a spell[^""()]*\bit has"
+        + @"|\bthis \w+ enter as a copy [^""]*\bit has)(?: \w+ and)?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // #3949 — a mana ability whose cost is mana and {T}: "{R/G}, {T}: Add
     // {R}{R}, {R}{G}, or {G}{G}." (the filter lands), "{1}, {T}: Add one mana
@@ -844,18 +851,15 @@ public static class OracleManaBinder
 
     /// <summary>
     /// <paramref name="oracleText"/> without the text of the abilities the
-    /// card gives to something else (every quoted run but one in a reminder
-    /// about the card itself), so a mana clause is read only from the card's
-    /// own abilities. The quotation marks are left, so no clause is spliced
-    /// across a removal.
+    /// card gives to something else, so a mana clause is read only from the
+    /// card's own abilities. The quotation marks are left, so no clause is
+    /// spliced across a removal.
     /// </summary>
-    private static string StripQuotedGrants(string oracleText)
-    {
-        if (!oracleText.Contains('"')) return oracleText;
-        var own = ReminderAboutThisCardRegex.Matches(oracleText);
-        return QuotedAbilityRegex.Replace(oracleText, quoted =>
-            own.Any(r => quoted.Index > r.Index && quoted.Index < r.Index + r.Length) ? quoted.Value : "\"\"");
-    }
+    private static string StripQuotedGrants(string oracleText) =>
+        !oracleText.Contains('"')
+            ? oracleText
+            : QuotedAbilityRegex.Replace(oracleText, quoted =>
+                GivenToThisCardRegex.IsMatch(oracleText[..quoted.Index]) ? quoted.Value : "\"\"");
 
 
     /// <summary>

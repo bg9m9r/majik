@@ -2,4 +2,4 @@ card	line	proved by	text
 Street Wraith	hash	4514771476c0aeeb	
 Street Wraith	0	-	{3}{B}{B} Creature — Wraith 3/4
 Street Wraith	1	-	Swampwalk
-Street Wraith	2	-	Cycling—Pay 2 life.
+Street Wraith	2	family:cycling(pay 2 life)	Cycling—Pay 2 life.

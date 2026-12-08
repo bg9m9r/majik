@@ -1513,7 +1513,7 @@ public static class CardDefRuntime
             DealDamageEffectDef damage => BuildDealDamageEffect(damage, card, targetRequestIndex),
             DealDamageToTriggeringPlayerEffectDef trigDamage =>
                 BuildDealDamageToTriggeringPlayerEffect(trigDamage, card),
-            DrawCardEffectDef draw => BuildDrawCardEffect(draw, card),
+            DrawCardEffectDef draw => BuildDrawCardEffect(draw, card, controller),
             SurveilSelfEffectDef surveil => BuildSurveilSelfEffect(surveil, card, controller),
             MillSelfEffectDef mill => BuildMillSelfEffect(mill, card, controller),
             ScrySelfEffectDef scry => BuildScrySelfEffect(scry, card, controller),
@@ -3213,11 +3213,11 @@ public static class CardDefRuntime
             () => Fx.Mill(controller, amount));
     }
 
-    private static IEffect BuildDrawCardEffect(DrawCardEffectDef def, ICard card) =>
+    private static IEffect BuildDrawCardEffect(DrawCardEffectDef def, ICard card, Player controller) =>
         // CR 121.1 — through Fx.DrawCards, so a draw replacement (CR 614) gets
         // each draw and a draw from an empty library is flagged (CR 704.5b);
         // drawn by the controller as it resolves.
-        Fx.ControllerDraws(card, def.Amount, $"{card.Name}: draw {def.Amount} card(s)");
+        Fx.ControllerDraws(card, def.Amount, $"{card.Name}: draw {def.Amount} card(s)", controller);
 
     private static IEffect BuildPutCounterEffect(
         PutCounterEffectDef def, ICard card, ReplacementBus? replacements, int targetRequestIndex)

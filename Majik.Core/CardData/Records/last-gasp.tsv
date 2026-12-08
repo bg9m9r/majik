@@ -1,4 +1,4 @@
 card	line	proved by	text
 Last Gasp	hash	4dd7db37d60b7f41	
-Last Gasp	0	-	{1}{B} Instant
-Last Gasp	1	-	Target creature gets -3/-3 until end of turn.
+Last Gasp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Instant
+Last Gasp	1	family:target-creature-gets(-3/-3)	Target creature gets -3/-3 until end of turn.

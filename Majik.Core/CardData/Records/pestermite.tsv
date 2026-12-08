@@ -1,6 +1,6 @@
 card	line	proved by	text
 Pestermite	hash	5256521a2cf014dd	
 Pestermite	0	-	{2}{U} Creature — Faerie Rogue 2/1
-Pestermite	1	-	Flash
+Pestermite	1	family:flash(this)	Flash
 Pestermite	2	family:combat-keyword(flying)	Flying
 Pestermite	3	-	When this creature enters, you may tap or untap target permanent.

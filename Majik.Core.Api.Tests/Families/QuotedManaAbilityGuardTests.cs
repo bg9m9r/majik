@@ -10,11 +10,12 @@ using Xunit.Abstractions;
 namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
-/// #5000 — a quoted ability is one the card gives to something else (CR
-/// 113.3, 613.1f): the card itself does not have it. Found by the equip
+/// #5000 — a quoted ability a card gives to something else (CR 113.3,
+/// 613.1f) is not an ability of that card. Found by the equip
 /// family: Paradise Mantle ("Equipped creature has "{T}: Add one mana of any
 /// color."") was built with that mana ability on the Equipment, which could
-/// tap itself for mana. The class is every card whose only "Add" is quoted.
+/// tap itself for mana. The class is every card whose only "Add" is quoted,
+/// but the ones whose text gives the ability to the card itself.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class QuotedManaAbilityGuardTests(ITestOutputHelper output)
@@ -23,9 +24,14 @@ public sealed class QuotedManaAbilityGuardTests(ITestOutputHelper output)
 
     private static readonly Regex QuotedMana = new("\"[^\"]*\\{T\\}[^\"]*: Add [^\"]*\"", RegexOptions.CultureInvariant);
 
-    /// <summary>Cards whose own mana ability is quoted: a reminder about the
-    /// card itself.</summary>
-    private static readonly string[] QuotesItsOwn = ["Dryad Arbor"];
+    /// <summary>Cards whose text gives the quoted mana ability to the card
+    /// itself, and keep it. All but Dryad Arbor gain it under a condition the
+    /// engine does not hold them to (#5039).</summary>
+    private static readonly string[] QuotesItsOwn =
+    [
+        "Dryad Arbor", "Honored Hierarch", "Machine God's Effigy",
+        "Orochi Merge-Keeper", "Urza's Saga",
+    ];
 
     private static IReadOnlyList<string> TheClass() => EmbeddedCardRepository.Shared
         .Search(null, implementedOnly: false, limit: int.MaxValue)
@@ -33,7 +39,7 @@ public sealed class QuotedManaAbilityGuardTests(ITestOutputHelper output)
             && QuotedMana.IsMatch(text)
             && !Quoted.Replace(text, "").Contains("Add ", StringComparison.Ordinal))
         .Select(row => row.Name)
-        .Except(QuotesItsOwn)
+        .Except(QuotesItsOwn, StringComparer.Ordinal)
         .OrderBy(n => n, StringComparer.Ordinal)
         .ToList();
 

@@ -2,4 +2,4 @@ card	line	proved by	text
 Paradise Mantle	hash	60e30ee299b6554c	
 Paradise Mantle	0	-	{0} Artifact — Equipment
 Paradise Mantle	1	-	Equipped creature has "{T}: Add one mana of any color."
-Paradise Mantle	2	-	Equip {1}
+Paradise Mantle	2	family:equip({1})	Equip {1}
