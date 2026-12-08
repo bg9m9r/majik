@@ -24,7 +24,7 @@ namespace Majik.Core.CardData;
 /// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
-/// <item>an Aura that is not on <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
+/// <item>an Aura that is not among the <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
 /// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all;</item>
@@ -61,7 +61,9 @@ public static class CardImplementation
         ArgumentNullException.ThrowIfNull(card);
         if (!IsPlayable(card.Name, row: null, out reason)) return false;
         // #4895 — an Aura is playable once every printed line is proved in a
-        // real game (owner decision, 2026-12-07); the others are refused.
+        // real game (owner decision, 2026-12-07); the others are refused, in
+        // every game and with or without a definition. The proof is the
+        // Aura's done record (#4886).
         if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)
             && !UnimplementedCards.ProvedAuras.Contains(card.Name))
         {

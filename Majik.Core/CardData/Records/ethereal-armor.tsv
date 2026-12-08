@@ -1,5 +1,5 @@
 card	line	proved by	text
 Ethereal Armor	hash	a921a2dfb5be4b5b	
-Ethereal Armor	0	-	{W} Enchantment — Aura
-Ethereal Armor	1	-	Enchant creature
-Ethereal Armor	2	-	Enchanted creature gets +1/+1 for each enchantment you control and has first strike.
+Ethereal Armor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Enchantment — Aura
+Ethereal Armor	1	AuraSpellsInAGameTests.EtherealArmor_PumpsPerEnchantment_AndGrantsFirstStrike	Enchant creature
+Ethereal Armor	2	AuraSpellsInAGameTests.EtherealArmor_FirstStrike_KillsTheBlockerBeforeItDealsDamage, AuraSpellsInAGameTests.EtherealArmor_PumpsPerEnchantment_AndGrantsFirstStrike	Enchanted creature gets +1/+1 for each enchantment you control and has first strike.

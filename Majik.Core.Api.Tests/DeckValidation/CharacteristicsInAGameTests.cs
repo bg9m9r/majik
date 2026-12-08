@@ -368,7 +368,7 @@ public sealed class CharacteristicsInAGameTests
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.
             new Seat(Hand: new[] { printed.Faces?[0].Name ?? printed.Name }, Battlefield: lands.ToArray()),
-            new Seat(Battlefield: new[] { "Grizzly Bears", "Memnite" }.Concat(bobAlso).ToArray()));
+            new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(bobAlso).ToArray()));
         t.PreferTargets.Add(t.Bob.Id);
         return t;
     }

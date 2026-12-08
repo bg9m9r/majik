@@ -1,5 +1,5 @@
 card	line	proved by	text
 Dead Weight	hash	3b9011707ead744b	
-Dead Weight	0	-	{B} Enchantment — Aura
-Dead Weight	1	-	Enchant creature
-Dead Weight	2	-	Enchanted creature gets -2/-2.
+Dead Weight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Enchantment — Aura
+Dead Weight	1	AuraSpellsInAGameTests.DeadWeight_KillsATwoTwo	Enchant creature
+Dead Weight	2	AuraSpellsInAGameTests.DeadWeight_KillsATwoTwo	Enchanted creature gets -2/-2.
