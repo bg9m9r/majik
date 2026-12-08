@@ -30,7 +30,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     // "X or Y" counter filters, composer riders) are refused, not kept bound
     // by an exemption (+45 here, +1 implemented: Life from the Loam). The one
     // rise the owner decided; from here the counts only go down again.
-    private const int UnimplementedCount = 2342;
+    // #4927: six two-sentence spells whose second sentence is "Amass [subtype] N."
+    // are bound fully now that the sentence has its template (-6).
+    private const int UnimplementedCount = 2336;
     // #4006: Elspeth's Smite, Lava Coil, Magma Spray, Pillar of Flame,
     // Scorching Dragonfire and Torch the Tower declare their definition (their
     // exile rider on the game's bus); their damage takes #3991's funnel (-6).

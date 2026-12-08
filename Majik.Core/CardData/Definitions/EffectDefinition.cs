@@ -1268,11 +1268,11 @@ public sealed class ConniveTargetEffectDef : EffectDefinition
 }
 
 /// <summary>
-/// "Amass [tribe] N" resolved for the source's controller (CR 701.49).
-/// If the controller has no Army on the battlefield, creates a 0/0
-/// black [tribe] Army creature token. Then puts N +1/+1 counters on
-/// an Army the controller controls (v1 auto-picks the first Army found
-/// on the battlefield). <see cref="Tribe"/> is the secondary creature
+/// "Amass [tribe] N" resolved for the source's controller (CR 701.47a),
+/// through <see cref="Majik.Core.Keywords.AmassAction.AmassAsync"/>: a 0/0
+/// black [tribe] Army creature token if the controller controls no Army,
+/// then N +1/+1 counters on an Army the controller chooses, which becomes a
+/// [tribe] as well. <see cref="Tribe"/> is the creature
 /// subtype on the printed Amass card (e.g. "Zombie", "Orc", "Goblin").
 /// When the value resolves to <see cref="Majik.Core.Cards.Types.CardSubtype.Army"/>
 /// the created token has only the Army subtype.

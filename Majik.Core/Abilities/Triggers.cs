@@ -102,6 +102,21 @@ public static class Triggers
     }
 
     /// <summary>
+    /// CR 701.43, 603.2 — "Whenever you exert a creature": the one exert
+    /// (<see cref="Majik.Core.Keywords.ExertAction"/>) announced a creature
+    /// exerted by <paramref name="source"/>'s controller, this one or another.
+    /// An exerted land (Arena of Glory) is not a creature.
+    /// </summary>
+    public static ITriggerCondition OnYouExertACreature(Permanent source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new EventTriggerCondition<Majik.Core.Events.KeywordActionEvent>((e, _) =>
+            e.Action == Majik.Core.Keywords.KeywordActionFamilies.Exert
+            && ReferenceEquals(e.Player, source.Controller)
+            && e.Objects.OfType<Permanent>().Any(p => CurrentTypes.HasType(p, CardType.Creature)));
+    }
+
+    /// <summary>
     /// CR 603.7c / 603.10a — "when that creature dies", for a delayed triggered
     /// ability: one of the objects <paramref name="about"/> names is put into a
     /// graveyard from the battlefield. The same card back on the battlefield is

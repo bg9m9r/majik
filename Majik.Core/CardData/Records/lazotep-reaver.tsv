@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lazotep Reaver	hash	13d9da15a4783d67	
+Lazotep Reaver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Zombie Beast 1/2
+Lazotep Reaver	1	family:amass(you;1 Zombies;this enters)	When this creature enters, amass Zombies 1.

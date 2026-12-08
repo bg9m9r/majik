@@ -1,0 +1,4 @@
+card	line	proved by	text
+Skitter Eel	hash	850e57bfbff3de97	
+Skitter Eel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Fish Crab 3/3
+Skitter Eel	1	family:adapt(it;2;cost {2}{U})	{2}{U}: Adapt 2.

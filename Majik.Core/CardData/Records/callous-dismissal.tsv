@@ -1,0 +1,5 @@
+card	line	proved by	text
+Callous Dismissal	hash	57a1ec8988d21865	
+Callous Dismissal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Sorcery
+Callous Dismissal	1	LinesBesideArmyTokenAndExertInAGameTests.CallousDismissal_ReturnsTargetNonlandPermanentToItsOwnersHand	Return target nonland permanent to its owner's hand.
+Callous Dismissal	2	family:amass(you;1 Zombies)	Amass Zombies 1.

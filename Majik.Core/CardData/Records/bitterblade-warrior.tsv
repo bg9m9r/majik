@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bitterblade Warrior	hash	15c464acdcf42dc3	
+Bitterblade Warrior	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Jackal Warrior 2/2
+Bitterblade Warrior	1	LinesBesideArmyTokenAndExertInAGameTests.ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn	You may exert this creature as it attacks. When you do, it gets +1/+0 and gains deathtouch until end of turn.
