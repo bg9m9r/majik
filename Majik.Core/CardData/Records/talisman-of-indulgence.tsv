@@ -1,5 +1,5 @@
 card	line	proved by	text
 Talisman of Indulgence	hash	022ab8da27fbd62e	
-Talisman of Indulgence	0	-	{2} Artifact
-Talisman of Indulgence	1	-	{T}: Add {C}.
-Talisman of Indulgence	2	-	{T}: Add {B} or {R}. This artifact deals 1 damage to you.
+Talisman of Indulgence	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Indulgence	1	family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Indulgence	2	family:tap-for-mana-and-damage(B or R;1)	{T}: Add {B} or {R}. This artifact deals 1 damage to you.

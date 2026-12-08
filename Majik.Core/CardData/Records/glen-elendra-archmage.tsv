@@ -1,6 +1,6 @@
 card	line	proved by	text
 Glen Elendra Archmage	hash	af8d7c34caef4b42	
 Glen Elendra Archmage	0	-	{3}{U} Creature — Faerie Wizard 2/2
-Glen Elendra Archmage	1	-	Flying
+Glen Elendra Archmage	1	family:combat-keyword(flying)	Flying
 Glen Elendra Archmage	2	-	{U}, Sacrifice this creature: Counter target noncreature spell.
 Glen Elendra Archmage	3	-	Persist

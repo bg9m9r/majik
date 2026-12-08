@@ -1,6 +1,6 @@
 card	line	proved by	text
 Barren Moor	hash	c0084cb16345fffc	
 Barren Moor	0	-	(no mana cost) Land
-Barren Moor	1	-	This land enters tapped.
-Barren Moor	2	-	{T}: Add {B}.
+Barren Moor	1	family:enters-tapped(this)	This land enters tapped.
+Barren Moor	2	family:tap-for-mana(B)	{T}: Add {B}.
 Barren Moor	3	-	Cycling {B}

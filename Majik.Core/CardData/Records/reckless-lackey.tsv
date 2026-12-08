@@ -1,5 +1,5 @@
 card	line	proved by	text
 Reckless Lackey	hash	05c6fe12decfb972	
 Reckless Lackey	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin Pirate 1/2
-Reckless Lackey	1	PredefinedTokenCardsInAGameTests.RecklessLackey_AttacksTheTurnItEnters_AndStrikesFirst	First strike, haste
+Reckless Lackey	1	PredefinedTokenCardsInAGameTests.RecklessLackey_AttacksTheTurnItEnters_AndStrikesFirst, family:combat-keyword(first strike;haste)	First strike, haste
 Reckless Lackey	2	PredefinedTokenCardsInAGameTests.RecklessLackey_Sacrificed_DrawsACardAndCreatesATreasure	{2}{R}, Sacrifice this creature: Draw a card and create a Treasure token.

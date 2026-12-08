@@ -1,6 +1,6 @@
 card	line	proved by	text
 Desert of the True	hash	27b702e7d464b5d5	
 Desert of the True	0	-	(no mana cost) Land — Desert
-Desert of the True	1	-	This land enters tapped.
-Desert of the True	2	-	{T}: Add {W}.
+Desert of the True	1	family:enters-tapped(this)	This land enters tapped.
+Desert of the True	2	family:tap-for-mana(W)	{T}: Add {W}.
 Desert of the True	3	-	Cycling {1}{W}

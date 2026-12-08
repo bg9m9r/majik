@@ -2,4 +2,4 @@ card	line	proved by	text
 Secluded Glen	hash	9b55d90af1a445c2	
 Secluded Glen	0	-	(no mana cost) Land
 Secluded Glen	1	-	As this land enters, you may reveal a Faerie card from your hand. If you don't, this land enters tapped.
-Secluded Glen	2	-	{T}: Add {U} or {B}.
+Secluded Glen	2	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

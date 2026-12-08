@@ -1,5 +1,5 @@
 card	line	proved by	text
 Mind Stone	hash	023be8c7d45844a8	
 Mind Stone	0	-	{2} Artifact
-Mind Stone	1	-	{T}: Add {C}.
+Mind Stone	1	family:tap-for-mana(C)	{T}: Add {C}.
 Mind Stone	2	-	{1}, {T}, Sacrifice this artifact: Draw a card.

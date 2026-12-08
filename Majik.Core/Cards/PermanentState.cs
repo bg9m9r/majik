@@ -22,8 +22,12 @@ public sealed class PermanentState
 
     // CR 613 — counter mutations gate layered effects; invalidate the
     // memoization cache whenever the bag changes.
-    private void BelongsTo(Permanent? owner) =>
+    private void BelongsTo(Permanent? owner)
+    {
         Counters.OnMutated = () => owner?.ActiveEffects?.BumpGeneration();
+        // CR 613.7c — its counters are stamped by its game's authority.
+        Counters.Stamps = () => Majik.Core.Game.TimestampAuthority.For(owner);
+    }
 
     /// <summary>CR 708.8 — this state was <paramref name="from"/>'s and is
     /// <paramref name="to"/>'s now, one permanent: what is attached to it and
@@ -106,8 +110,6 @@ public sealed class PermanentState
     public bool WasDealtDamageThisTurn { get; internal set; }
 
     internal bool HasSummoningSickness { get; set; } = true;
-
-    internal DateTime? EnteredBattlefieldTimestamp { get; set; }
 
     internal int RegenerationShields { get; set; }
 

@@ -10,12 +10,12 @@ namespace Majik.Core.Effects;
 /// While the <see cref="Source"/> permanent is on the battlefield, every
 /// creature that is (a) controlled by the source's controller and (b)
 /// currently declared as an attacker (per the live
-/// <see cref="CombatMembershipRegistry"/>) gains the granted keyword. The
+/// <see cref="CombatState"/>) gains the granted keyword. The
 /// canonical caller is Stensia Masquerade — "Attacking creatures you control
 /// have first strike." — but the surface is generic over the keyword string.
 ///
 /// <para>The attacking-membership gate is read from
-/// <see cref="CombatMembershipRegistryProvider.Current"/> at compute time, the
+/// <see cref="Majik.Core.Game.Game.Combat"/> at compute time, the
 /// same ambient surface a target-gated ability's effect closure consults — the
 /// live <see cref="CombatFlow"/> writes that registry when attackers are
 /// declared and clears it when combat ends, so the grant naturally applies only
@@ -53,8 +53,8 @@ public sealed class AttackingControlledKeywordStaticEffect : StaticAbilityEffect
         if (!IsCreatureForLaterLayer(creature)) return false;
         // "you control" — CR 109.4. Read the LIVE controller of the source.
         if (!ReferenceEquals(creature.Controller, _source.Controller)) return false;
-        // "attacking creatures" — CR 508.1. Consult the live combat membership.
-        return CombatMembershipRegistryProvider.Current.IsAttacking(creature);
+        // "attacking creatures" — CR 508.1. Read from the game's combat.
+        return creature.IsAttacking();
     }
 
     public override void Apply(CreatureCharacteristics chars)

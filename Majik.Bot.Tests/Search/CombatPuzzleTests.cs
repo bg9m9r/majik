@@ -183,6 +183,7 @@ public class CombatPuzzleTests
         var blocker23 = AddReadyCreature(bot, "Blocker23", 2, 3);
 
         PadLibraries(bot, opp);
+        LiveAttack.Declare(opp, bot, attacker22);
 
         var ctx = BlockSearchTestCtx.AtBlock(defender: bot, attacker: opp);
         var strat = MctsStrategy();
@@ -229,6 +230,7 @@ public class CombatPuzzleTests
         var chump11 = AddReadyCreature(bot, "Chump11", 1, 1);
 
         PadLibraries(bot, opp);
+        LiveAttack.Declare(opp, bot, bigAtt);
 
         var ctx = BlockSearchTestCtx.AtBlock(defender: bot, attacker: opp);
         var strat = MctsStrategy();
@@ -282,6 +284,7 @@ public class CombatPuzzleTests
         var chump11 = AddReadyCreature(bot, "Weenie11", 1, 1);
 
         PadLibraries(bot, opp);
+        LiveAttack.Declare(opp, bot, attacker22);
 
         var ctx = BlockSearchTestCtx.AtBlock(defender: bot, attacker: opp);
         var strat = MctsStrategy();

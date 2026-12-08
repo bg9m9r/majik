@@ -1,7 +1,7 @@
 card	line	proved by	text
 Restless Reef	hash	f122570d4d95db1e	
 Restless Reef	0	-	(no mana cost) Land
-Restless Reef	1	-	This land enters tapped.
-Restless Reef	2	-	{T}: Add {U} or {B}.
+Restless Reef	1	family:enters-tapped(this)	This land enters tapped.
+Restless Reef	2	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.
 Restless Reef	3	-	{2}{U}{B}: Until end of turn, this land becomes a 4/4 blue and black Shark creature with deathtouch. It's still a land.
 Restless Reef	4	-	Whenever this land attacks, target player mills four cards.

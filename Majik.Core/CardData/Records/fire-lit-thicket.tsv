@@ -1,5 +1,5 @@
 card	line	proved by	text
 Fire-Lit Thicket	hash	ec06e56923484586	
 Fire-Lit Thicket	0	-	(no mana cost) Land
-Fire-Lit Thicket	1	-	{T}: Add {C}.
+Fire-Lit Thicket	1	family:tap-for-mana(C)	{T}: Add {C}.
 Fire-Lit Thicket	2	-	{R/G}, {T}: Add {R}{R}, {R}{G}, or {G}{G}.

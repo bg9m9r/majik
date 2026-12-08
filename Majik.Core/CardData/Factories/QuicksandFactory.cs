@@ -148,14 +148,13 @@ public static class QuicksandFactory
                     // combat (CR 506.2) that do NOT have flying. Injected by
                     // the caller so the factory stays testable without a live
                     // game loop.
-                    CandidateGatherer: _ =>
+                    CandidateGatherer: ctx =>
                     {
-                        // #4131 review — in a game, the live combat registry
-                        // names the attackers (CR 506.2); without one, nothing
-                        // is attacking and nothing can be targeted.
-                        var registry = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
+                        // #4131 review — in a game, its combat names the
+                        // attackers (CR 506.2); without one, nothing is
+                        // attacking and nothing can be targeted.
                         var pool = attackerLookup?.Invoke()
-                            ?? registry.AttackingOrBlocking().OfType<Creature>().Where(registry.IsAttacking).ToList();
+                            ?? Majik.Core.Combat.CombatStatus.AttackingCreatures(ctx.Self).OfType<Creature>().ToList();
                         return pool
                             .Where(c => !c.HasEffectiveKeyword("Flying"))
                             .Cast<object>()

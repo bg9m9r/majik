@@ -31,7 +31,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// The attacking-creature set is injected via the factory's
 /// <c>attackerLookup</c> parameter (same combat-state injection posture as
 /// Condemn / Settle the Wreckage); production wires the default lookup that
-/// reads the live combat-membership registry.
+/// reads the game's combat.
 /// </summary>
 [Trait("Color", "U")]
 public class AetherizeFactoryTests

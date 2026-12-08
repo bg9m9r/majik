@@ -68,7 +68,7 @@ public static class ElspethsSmiteFactory
 
     /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, () => Majik.Core.Combat.CombatMembershipRegistryProvider.Current.AttackingOrBlocking().OfType<Creature>().ToList(), ctx.Replacements);
+        BuildSpellDefinition(ctx.Resolver, () => Majik.Core.Combat.CombatStatus.AttackingOrBlocking(ctx.Caster).OfType<Creature>().ToList(), ctx.Replacements);
 
     /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/>. Single 1..1

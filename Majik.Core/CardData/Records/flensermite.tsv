@@ -2,4 +2,4 @@ card	line	proved by	text
 Flensermite	hash	45b912ea6ff6f484	
 Flensermite	0	-	{1}{B} Creature — Phyrexian Gremlin 1/1
 Flensermite	1	-	Infect
-Flensermite	2	-	Lifelink
+Flensermite	2	family:combat-keyword(lifelink)	Lifelink

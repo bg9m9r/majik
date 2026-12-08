@@ -145,7 +145,7 @@ public static class GameBuilder
         // the same cards are its commanders; the record and its counts are
         // the copy's own, made by the rebinder like everything else (#4757).
         var commanders = source is null ? new CommanderState() : (CommanderState)state.Rebinder.Rebind(source.Commanders)!;
-        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders);
+        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source?.Combat);
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
             game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap);
@@ -296,6 +296,8 @@ public static class GameBuilder
             else
             {
                 owner.Zones.GetZone(ZoneType.Library).AddCard(card);
+                // CR 613.7d: a card is made as a library card, so no zone change stamps it.
+                ((Card)card).StampAsSetUp(game.Timestamps);
             }
         }
     }

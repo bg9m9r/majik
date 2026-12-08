@@ -1,4 +1,4 @@
 card	line	proved by	text
 Akroma, Angel of Wrath	hash	fb511d685581bd36	
-Akroma, Angel of Wrath	0	-	{5}{W}{W}{W} Legendary Creature — Angel 6/6
-Akroma, Angel of Wrath	1	-	Flying, first strike, vigilance, trample, haste, protection from black and from red
+Akroma, Angel of Wrath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{W}{W}{W} Legendary Creature — Angel 6/6
+Akroma, Angel of Wrath	1	CommanderDeckCardsInAGameTests.Akroma_HasEachCombatKeywordOfHerLine, CommanderDeckCardsInAGameTests.Akroma_HasProtectionFromBlackAndFromRed	Flying, first strike, vigilance, trample, haste, protection from black and from red

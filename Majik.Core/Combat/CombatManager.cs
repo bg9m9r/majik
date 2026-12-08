@@ -293,7 +293,7 @@ public class CombatManager
             throw new InvalidGameStateException("No combat in progress");
         }
 
-        if (_currentCombat.State != CombatState.DeclaringBlockers)
+        if (_currentCombat.State != LegacyCombatStage.DeclaringBlockers)
         {
             throw new InvalidGameStateException($"Cannot declare blockers in state {_currentCombat.State}");
         }
@@ -348,7 +348,7 @@ public class CombatManager
             throw new InvalidGameStateException("No combat in progress");
         }
 
-        if (_currentCombat.State != CombatState.AssigningDamage)
+        if (_currentCombat.State != LegacyCombatStage.AssigningDamage)
         {
             throw new InvalidGameStateException($"Cannot assign damage in state {_currentCombat.State}");
         }

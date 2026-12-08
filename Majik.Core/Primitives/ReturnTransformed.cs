@@ -29,7 +29,7 @@ public static class ReturnTransformed
     {
         ArgumentNullException.ThrowIfNull(rc);
         ArgumentNullException.ThrowIfNull(card);
-        if (!rc.SourceIsTheObjectThatTriggered(card)) return false;
+        if (!rc.SourceIsStillThatPermanent(card)) return false;
         var zones = ResolvingGame.Zones(rc, built);
         if (zones is null || card.Owner is not { } owner) return false;
 

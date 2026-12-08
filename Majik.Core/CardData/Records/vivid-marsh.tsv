@@ -2,5 +2,5 @@ card	line	proved by	text
 Vivid Marsh	hash	d0c88e824f6de4df	
 Vivid Marsh	0	-	(no mana cost) Land
 Vivid Marsh	1	-	This land enters tapped with two charge counters on it.
-Vivid Marsh	2	-	{T}: Add {B}.
+Vivid Marsh	2	family:tap-for-mana(B)	{T}: Add {B}.
 Vivid Marsh	3	-	{T}, Remove a charge counter from this land: Add one mana of any color.

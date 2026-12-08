@@ -1,6 +1,6 @@
 card	line	proved by	text
 Temple of Malady	hash	1b41289c4bf2b7e0	
-Temple of Malady	0	-	(no mana cost) Land
-Temple of Malady	1	-	This land enters tapped.
+Temple of Malady	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Temple of Malady	1	family:enters-tapped(this)	This land enters tapped.
 Temple of Malady	2	family:scry(you;1;this enters)	When this land enters, scry 1.
-Temple of Malady	3	-	{T}: Add {B} or {G}.
+Temple of Malady	3	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

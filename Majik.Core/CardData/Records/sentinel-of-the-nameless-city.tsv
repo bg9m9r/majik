@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sentinel of the Nameless City	hash	946cd755a112cfac	
 Sentinel of the Nameless City	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Merfolk Warrior Scout 3/4
-Sentinel of the Nameless City	1	PredefinedTokenCardsInAGameTests.SentinelOfTheNamelessCity_MakesAMapEnteringAndAttacking_AndAttacksWithoutTapping	Vigilance
+Sentinel of the Nameless City	1	PredefinedTokenCardsInAGameTests.SentinelOfTheNamelessCity_MakesAMapEnteringAndAttacking_AndAttacksWithoutTapping, family:combat-keyword(vigilance)	Vigilance
 Sentinel of the Nameless City	2	PredefinedTokenCardsInAGameTests.SentinelOfTheNamelessCity_MakesAMapEnteringAndAttacking_AndAttacksWithoutTapping	Whenever this creature enters or attacks, create a Map token.

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Counsel of the Soratami	hash	387c4dcdca882f80	
-Counsel of the Soratami	0	-	{2}{U} Sorcery
-Counsel of the Soratami	1	-	Draw two cards.
+Counsel of the Soratami	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Sorcery
+Counsel of the Soratami	1	family:draw-cards(2)	Draw two cards.
