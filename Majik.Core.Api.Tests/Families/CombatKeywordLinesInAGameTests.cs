@@ -51,6 +51,7 @@ public sealed class CombatKeywordLinesInAGameTests
         ["Bristlebud Farmer"] = "#4964 another line of the card asks a yes/no",
         ["Cabal Therapist"] = "#4964 another line of the card asks a yes/no",
         ["Drakuseth, Maw of Flames"] = "#4964 another line of the card asks for targets",
+        ["Earthshaker Khenra"] = "#4964 another line of the card asks for targets",
         ["Falkenrath Noble"] = "#4964 another line of the card asks for targets",
         ["Fear of Falling"] = "#4964 another line of the card asks for targets",
         ["Felothar, Dawn of the Abzan"] = "#4964 another line of the card asks a yes/no",

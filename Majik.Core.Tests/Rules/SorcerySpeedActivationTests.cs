@@ -40,7 +40,7 @@ public class SorcerySpeedActivationTests
     [Fact]
     public void WalkingBallista_PutCounterAbility_HasNoTimingRestriction()
     {
-        var ballista = WalkingBallistaFactory.Create(_alice);
+        var ballista = _game.Place(_alice, WalkingBallistaFactory.Create(_alice));
         var putCounter = ballista.Abilities.OfType<IActivatedAbility>()
             .First(a => a.Costs.OfType<Majik.Core.Costs.ManaCostCost>().Any());
 
@@ -54,7 +54,7 @@ public class SorcerySpeedActivationTests
     [Fact]
     public void WishclawTalisman_Tutor_LegalAtSorcerySpeed()
     {
-        var talisman = WishclawTalismanFactory.Create(_alice);
+        var talisman = _game.Place(_alice, WishclawTalismanFactory.Create(_alice));
         var ability = GetActivated(talisman);
 
         ability.IsSorcerySpeed.Should().BeTrue(
@@ -69,7 +69,7 @@ public class SorcerySpeedActivationTests
     [Fact]
     public void WishclawTalisman_Tutor_RejectedAtInstantSpeed()
     {
-        var talisman = WishclawTalismanFactory.Create(_alice);
+        var talisman = _game.Place(_alice, WishclawTalismanFactory.Create(_alice));
         var ability = GetActivated(talisman);
 
         var result = new ActionValidator().ValidateAction(
@@ -85,7 +85,7 @@ public class SorcerySpeedActivationTests
     [Fact]
     public void Tasigur_Activation_IsLegalAtInstantSpeed()
     {
-        var tasigur = TasigurTheGoldenFangFactory.Create(_alice);
+        var tasigur = _game.Place(_alice, TasigurTheGoldenFangFactory.Create(_alice));
         var ability = GetActivated(tasigur);
 
         ability.IsSorcerySpeed.Should().BeFalse(
@@ -108,6 +108,7 @@ public class SorcerySpeedActivationTests
         // bypass the gate entirely.
         var card = new Creature("Stub", "", 1, 1) { Owner = _alice };
         card.SetController(_alice);
+        _game.Place(_alice, card);
         var ability = new ActivatedAbility(source: card, controller: _alice);
 
         ability.IsSorcerySpeed.Should().BeFalse();
@@ -127,6 +128,7 @@ public class SorcerySpeedActivationTests
         // backward-compat contract is locked in.
         var card = new Creature("Stub2", "", 1, 1) { Owner = _alice };
         card.SetController(_alice);
+        _game.Place(_alice, card);
         var ability = new ActivatedAbility(source: card, controller: _alice, sorcerySpeed: true);
         var action = new ActivateAbilityAction(ability, _alice);
 
@@ -135,6 +137,7 @@ public class SorcerySpeedActivationTests
     }
 
     // ----------- helpers -----------
+
 
     private static IActivatedAbility GetActivated(ICard card)
     {

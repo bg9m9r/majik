@@ -1,6 +1,6 @@
 card	line	proved by	text
 Earthshaker Khenra	hash	9f7044bbadbe7d62	
 Earthshaker Khenra	0	-	{1}{R} Creature — Jackal Warrior 2/1
-Earthshaker Khenra	1	family:combat-keyword(haste)	Haste
+Earthshaker Khenra	1	-	Haste
 Earthshaker Khenra	2	-	When this creature enters, target creature with power less than or equal to this creature's power can't block this turn.
 Earthshaker Khenra	3	family:eternalize({4}{R}{R})	Eternalize {4}{R}{R}
