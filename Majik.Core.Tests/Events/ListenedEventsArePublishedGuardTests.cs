@@ -28,10 +28,16 @@ public sealed class ListenedEventsArePublishedGuardTests
             .Where(f => !InBuildOutput(Path.GetRelativePath(root, f)))
             .Select(f => (File: Path.GetRelativePath(root, f).Replace('\\', '/'), Code: WithoutLineComments(File.ReadAllText(f))))
             .ToList();
-        var listens = new Regex(@"\b(?:EventTriggerCondition|Subscribe)<\s*(?:[\w.]+\.)?(\w+Event)\s*>");
+        // A listener names its event as a type argument (EventTriggerCondition<T>,
+        // Subscribe<T>) or, in a hand-written ITriggerCondition, by type test
+        // (typeof(T), `case T`, `is T`: Smuggler's Copter's attack-or-block).
+        var listens = new Regex(
+            @"(?:\b(?:EventTriggerCondition|Subscribe)<\s*|\btypeof\(\s*|\bcase\s+|\bis\s+(?:not\s+)?)(?:[\w.]+\.)?(\w+Event)\b");
         var listened = code
             .SelectMany(c => listens.Matches(c.Code).Select(m => (Event: m.Groups[1].Value, c.File)))
             .Where(l => !NotOneEvent.Contains(l.Event, StringComparer.Ordinal))
+            // An interface (IReplaceableEvent) is a kind of event, not one.
+            .Where(l => !Regex.IsMatch(l.Event, "^I[A-Z]"))
             .GroupBy(l => l.Event, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(l => l.File).Distinct().OrderBy(f => f, StringComparer.Ordinal).ToList());
         var all = string.Join("\n", code.Select(c => c.Code));
