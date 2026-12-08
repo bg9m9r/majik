@@ -27,7 +27,6 @@ delay	Majik.Core.Tests/TestSupport/TestGameTests.cs	1
 delay	Majik.Server.Tests/Matches/BotMatchSchedulerGuardTests.cs	3
 delay	Majik.Server.Tests/Matches/LayerAgreementInvariantTests.cs	1
 delay	Majik.Server.Tests/Matches/MatchFacadeBridgeTests.cs	9
-delay	Majik.Server.Tests/Matches/MatchTimeoutSchedulerTests.cs	3
 sleep	Majik.Bot.Tests/Search/SearchBudgetTests.cs	1
 sleep	Majik.Core.Api.Tests/ActionLogTests.cs	1
 sleep	Majik.Core.Tests/CardData/Factories/BerserkFactoryTests.cs	3
