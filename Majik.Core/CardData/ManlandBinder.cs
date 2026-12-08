@@ -1033,7 +1033,8 @@ public static class ManlandBinder
             targetRequests: new[]
             {
                 Majik.Core.Players.Agents.TargetRequest.For(
-                    TargetSpec.Target("up to one other target creature", min: 0, max: 1),
+                    // "other" excludes the land, as "another" does (CR 115.1).
+                    TargetSpec.Target("up to one other target creature", min: 0, max: 1).Another(),
                     BotIntent.Buff,
                     bringsItsPool: true),
             });

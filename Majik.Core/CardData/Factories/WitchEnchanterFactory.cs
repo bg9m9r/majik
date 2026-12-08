@@ -140,9 +140,9 @@ public static class WitchEnchanterFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact or enchantment an opponent controls",
-            () => ResolveDestroy(card, owner, opponentList, etb));
+            rc => ResolveDestroy(rc.You(card), opponentList, etb));
 
         etb = new TriggeredAbility(
             source: card,
@@ -198,8 +198,7 @@ public static class WitchEnchanterFactory
     /// (CR 701.7).
     /// </summary>
     private static void ResolveDestroy(
-        Creature enchanter,
-        Player owner,
+        Player you,
         IReadOnlyList<Player> opponents,
         TriggeredAbility? etb)
     {
@@ -226,7 +225,7 @@ public static class WitchEnchanterFactory
               || picked.HasType(CardType.Enchantment))) return;
         // CR 109.5 — "an opponent controls": the controller's own permanent
         // is never a legal target.
-        if (ReferenceEquals(picked.Controller, enchanter.Controller)) return;
+        if (ReferenceEquals(picked.Controller, you)) return;
 
         // CR 701.7 — destroy. Indestructible (CR 702.12) cancels; active
         // regeneration shield (CR 701.15) is consumed.

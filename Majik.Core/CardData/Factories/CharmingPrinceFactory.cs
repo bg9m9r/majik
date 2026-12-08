@@ -166,7 +166,8 @@ public static class CharmingPrinceFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a — "you" is the ability's controller, as in the target spec.
+                var controller = ctx.You(card);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
