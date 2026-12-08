@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Abilities;
 using Majik.Core.Game;
@@ -180,6 +181,79 @@ public sealed class PaymentTests
         receipt.Spent.Should().Equal(spendTheRiderMana ? withRider : plain);
         Alice.ManaPool.Units.Should().Equal(spendTheRiderMana ? plain : withRider);
         instant.PendingCastUncounterable.Should().Be(spendTheRiderMana);
+    }
+
+    public static TheoryData<string> ManaBearingAdditionalCosts => new()
+    {
+        "kicker", "offspring", "buyback", "multikicker", "splice",
+    };
+
+    private IAdditionalCost ManaBearing(string kind, ICard spell) => kind switch
+    {
+        "kicker" => new KickerAdditionalCost(spell, ManaCost.Parse("{2}")),
+        "offspring" => new OffspringAdditionalCost(spell, ManaCost.Parse("{2}")),
+        "buyback" => new BuybackAdditionalCost(spell, ManaCost.Parse("{2}")),
+        "multikicker" => new MultikickerAdditionalCost(spell, ManaCost.Parse("{1}"), times: 2),
+        _ => new SpliceOntoArcaneCost(spell, _game.Place(Alice, "Desperate Ritual", ZoneType.Hand),
+            ManaCost.Parse("{2}"), _ => Array.Empty<IEffect>()),
+    };
+
+    [Theory]
+    [MemberData(nameof(ManaBearingAdditionalCosts))]
+    public void AnAdditionalCostsMana_IsInTheTotal_AndTheCostPaysNoneOfItItself(string kind)
+    {
+        // CR 601.2f, 118.8 — the total is the mana cost plus the additional
+        // costs; paying it is one payment (601.2h), so the cost that added
+        // the mana does not also take it from the pool.
+        var spell = _game.Place(Alice, new Instant("Test Arcane", "{R}"), ZoneType.Hand);
+        ((Card)spell).AddSubtype(CardSubtype.Arcane);
+        var extra = ManaBearing(kind, spell);
+
+        var cost = TotalCost.ForCast(spell, Alice, [Alice, Bob], additional: [extra]);
+
+        cost.Mana.ToBraceString().Should().Be("{2}{R}");
+        extra.CanPay(Alice).Should().BeTrue("whether the mana can be paid is the payment's question");
+        Alice.AddManaToPool(ManaCost.Parse("{2}"));
+        extra.Pay(Alice).Should().BeTrue();
+        Alice.ManaPool.Total.Should().Be(2, "the cost paid no mana itself");
+    }
+
+    [Fact]
+    public async Task ACastWithAnAdditionalManaCost_PaysItFromLands_InOnePayment()
+    {
+        // CR 601.2f-h — the kicker's mana comes from the same payment as the
+        // mana cost, so untapped lands pay it (601.2g); it need not float.
+        var lands = new[] { Land("Mountain"), Land("Mountain"), Land("Mountain") };
+        var spell = _game.Place(Alice, new Sorcery("Test Kicked", "{R}"), ZoneType.Hand);
+        var flow = new SpellCastFlow(_game.Services.Stack, _game.Services.Zones, _game.Services.EventBus);
+        var ctx = new GameContext(Alice, new[] { Alice, Bob }, Alice, 1, StepStateType.PreCombatMain, _game.Services.Stack);
+
+        await flow.CastAsync(Alice, spell, SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()), new ScriptedAgent(), ctx,
+            additionalCosts: [new KickerAdditionalCost(spell, ManaCost.Parse("{2}"))],
+            payment: CastPayment.InFlow(Context));
+
+        spell.Zone.Should().Be(ZoneType.Stack);
+        lands.Should().OnlyContain(l => l.IsTapped);
+        Alice.ManaPool.Total.Should().Be(0);
+        ((Card)spell).WasKicked.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AKickedSpellCastAtPriority_PaysTheOneTotalFromLands()
+    {
+        // The game's own dispatch, the way a player or the bot casts: {R} and
+        // the kicker {4} are one payment from untapped lands (CR 601.2f-h).
+        var lands = Enumerable.Range(0, 5).Select(_ => Land("Mountain")).ToList();
+        var spell = (Card)_game.Place(Alice,
+            new Creature("Test Kicked", manaCost: "{R}", power: 1, toughness: 1), ZoneType.Hand);
+
+        var cast = await _game.ActAsync(Alice, new PriorityAction.CastSpell(
+            spell, [], AdditionalCosts: [new KickerAdditionalCost(spell, ManaCost.Parse("{4}"))]));
+
+        cast.Should().BeTrue(string.Join(" | ", _game.Script(Alice).ActionsReversed));
+        lands.Should().OnlyContain(l => l.IsTapped);
+        Alice.ManaPool.Total.Should().Be(0);
+        spell.WasKicked.Should().BeTrue();
     }
 
     [Fact]

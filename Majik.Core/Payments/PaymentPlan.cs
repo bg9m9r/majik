@@ -63,7 +63,6 @@ public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
         _ => new(CostSymbolKind.Colored, color),
     };
 
-    /// <summary>CR 107.4 — whether mana of <paramref name="type"/> pays this symbol.</summary>
     /// <summary>The symbol <paramref name="text"/> writes (<c>{W}</c>,
     /// <c>{C}</c>, <c>{1}</c> for a generic mana); false when it is none.</summary>
     public static bool TryParse(string? text, out CostSymbol symbol)
@@ -82,6 +81,7 @@ public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
         return known;
     }
 
+    /// <summary>CR 107.4 — whether mana of <paramref name="type"/> pays this symbol.</summary>
     public bool IsPaidBy(ManaColor type) => Kind switch
     {
         CostSymbolKind.Generic => true,

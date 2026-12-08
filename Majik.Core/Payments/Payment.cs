@@ -324,7 +324,7 @@ public static class Payment
                     $"{source.Name} is tapped or sacrificed by {cost.What}'s own cost, so it cannot also pay its mana (CR 602.2b).");
             if (uses.Any(u => ReferenceEquals(u.Source, source)))
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source },
-                    $"{source.Name} is named twice; it is tapped for mana once (CR 605.3a).");
+                    $"{source.Name} is named twice; a payment activates each source once. Activate it before casting to float more mana (CR 605.3a).");
             var abilities = AbilitiesOf(source, context.Layers);
             if (abilities.Count == 0)
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, $"{source.Name} has no mana ability.");
@@ -377,10 +377,8 @@ public static class Payment
     {
         if (cost.Spell is { } spell && cost.Alternative is { } alternative && !alternative.CanPayAtCast(spell, payer))
             return $"Cannot cast {spell.Name}: {alternative.Description} can no longer be paid (CR 601.2h).";
-        using var spending = payer.PayingFor(ComponentSpend(cost, payer));
         foreach (var component in cost.Additional)
         {
-            if (component is EscalateManaAdditionalCost) continue;
             if (!component.CanPay(payer)) return $"Cannot pay additional cost: {component.Description}";
         }
         return null;
@@ -390,26 +388,19 @@ public static class Payment
     /// <paramref name="dueNow"/>: all checked, then all paid.</summary>
     private static void PayComponents(TotalCost cost, Player payer, Func<IAdditionalCost, bool> dueNow)
     {
-        // CR 106.4, 601.2h — a mana part of these costs (buyback, offspring)
-        // is paid for this spell.
-        using var spending = payer.PayingFor(ComponentSpend(cost, payer));
-        // Escalate's mana is its own payment, made once the modes are chosen.
         foreach (var component in cost.Additional)
         {
-            if (component is EscalateManaAdditionalCost || !dueNow(component)) continue;
+            if (!dueNow(component)) continue;
             if (!component.CanPay(payer))
                 throw new InvalidOperationException($"Cannot pay additional cost: {component.Description}");
         }
         foreach (var component in cost.Additional)
         {
-            if (component is EscalateManaAdditionalCost || !dueNow(component)) continue;
+            if (!dueNow(component)) continue;
             if (!component.Pay(payer))
                 throw new InvalidOperationException($"Failed to pay additional cost: {component.Description}");
         }
     }
-
-    private static ManaSpendContext ComponentSpend(TotalCost cost, Player payer) =>
-        cost.Spell is { } spell ? ManaSpendContext.ForProspectiveCast(spell, payer) : cost.Spend;
 
     private static string ManaFailure(TotalCost cost) => $"Cannot cast {cost.What}: mana payment failed (CR 601.2h).";
 

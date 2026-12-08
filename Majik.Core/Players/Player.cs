@@ -775,32 +775,13 @@ public class Player
         _manaPool = _manaPool.Remove(units);
     }
 
-    /// <summary>The spend <see cref="PayMana"/> pays under while a cost is
-    /// being paid (<see cref="PayingFor"/>); null otherwise.</summary>
-    private Mana.ManaSpendContext? _costSpend;
-
-    /// <summary>Until disposed, <see cref="PayMana"/> pays for
-    /// <paramref name="spend"/>: the additional costs of a spell being cast
-    /// (CR 601.2h).</summary>
-    internal IDisposable PayingFor(Mana.ManaSpendContext spend)
-    {
-        var previous = _costSpend;
-        _costSpend = spend;
-        return new RestoreCostSpend(this, previous);
-    }
-
-    private sealed class RestoreCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
-    {
-        public void Dispose() => player._costSpend = previous;
-    }
-
     /// <summary>
-    /// Pay mana from the player's mana pool, for the spend of the cost being
-    /// paid (<see cref="PayingFor"/>). Outside one it pays for neither a spell
-    /// nor an ability, so restricted mana does not pay it (CR 106.4, 106.6).
+    /// Pay mana from the player's mana pool for neither a spell nor an
+    /// ability, so restricted mana does not pay it (CR 106.4, 106.6). A
+    /// spell's cost is paid by <see cref="Payments.Payment.Execute"/>.
     /// </summary>
     public bool PayMana(ValueObjects.ManaCost cost) =>
-        PayManaUnderSpendContext(cost, _costSpend ?? Mana.ManaSpendContext.None);
+        PayManaUnderSpendContext(cost, Mana.ManaSpendContext.None);
 
     /// <summary>
     /// CR 106.6 — whether <paramref name="cost"/> can be paid from this player's

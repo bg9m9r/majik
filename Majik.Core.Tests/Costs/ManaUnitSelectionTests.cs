@@ -184,7 +184,8 @@ public class ManaUnitSelectionTests
 
         await flow.CastAsync(_alice, creature,
             Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
-            agent, ctx, additionalCosts: [new OffspringAdditionalCost(creature, ManaCost.Parse("RR"))]);
+            agent, ctx, additionalCosts: [new OffspringAdditionalCost(creature, ManaCost.Parse("RR"))],
+            payment: Majik.Core.Game.CastPayment.InFlow(PaymentContext.For(_alice)));
 
         _alice.ManaPool.Total.Should().Be(0);
     }

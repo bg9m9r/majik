@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Costs;
 using Majik.Core.Mana;
 using Majik.Core.Payments;
 using Majik.Core.Players;
@@ -25,6 +26,24 @@ public static class TestPayments
     /// <inheritdoc cref="Request(Player, ManaCost, ICard?, Guid?)"/>
     public static PaymentRequest Request(Player payer, string cost, ICard? source = null, Guid? stackEntryId = null) =>
         Request(payer, ManaCost.Parse(cost), source, stackEntryId);
+
+    /// <summary>CR 601.2f — the total cost of <paramref name="payer"/> casting
+    /// <paramref name="spell"/> with <paramref name="additional"/>.</summary>
+    public static TotalCost CastTotal(Player payer, ICard spell, params IAdditionalCost[] additional) =>
+        TotalCost.ForCast(spell, payer, [payer], additional: additional);
+
+    /// <summary>CR 601.2g — whether the mana of <see cref="CastTotal"/> can be paid.</summary>
+    public static bool CanPayCast(Player payer, ICard spell, params IAdditionalCost[] additional) =>
+        Payment.IsPayable(CastTotal(payer, spell, additional), PaymentContext.For(payer));
+
+    /// <summary>CR 601.2h — pay <see cref="CastTotal"/> as the engine proposes,
+    /// the way a cast does; nothing is paid when it cannot be.</summary>
+    public static PaymentReceipt PayCast(Player payer, ICard spell, params IAdditionalCost[] additional)
+    {
+        var total = CastTotal(payer, spell, additional);
+        var context = PaymentContext.For(payer);
+        return Payment.Execute(total, Payment.Propose(total, context) ?? PaymentPlan.Empty, context);
+    }
 
     /// <summary>The permanents whose mana abilities <paramref name="answer"/>'s
     /// plan activates, each once, in the plan's order; none when the answer is

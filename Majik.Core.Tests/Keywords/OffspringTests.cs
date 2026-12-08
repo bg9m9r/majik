@@ -52,28 +52,30 @@ public class OffspringTests
     public void OffspringCost_Pay_DrainsMana_AndStampsSentinel()
     {
         var mouse = ManifoldMouseFactory.Create(_alice);
+        _alice.AddManaToPool(mouse.ManaCostValue);
         _alice.AddManaToPool(ManaCost.Parse("{2}"));
 
         var cost = ManifoldMouseFactory.BuildOffspringCost(mouse);
-        cost.CanPay(_alice).Should().BeTrue();
-        cost.Pay(_alice).Should().BeTrue();
+        TestPayments.PayCast(_alice, mouse, cost).Paid.Should().BeTrue();
 
         mouse.WasOffspringPaid.Should().BeTrue("CR 702.169a — paying stamps the sentinel");
-        _alice.ManaPool.IsEmpty.Should().BeTrue("the {2} additional cost drained the pool");
+        _alice.ManaPool.IsEmpty.Should().BeTrue("CR 601.2f: the printed cost and the {2} additional cost, one total");
     }
 
     [Fact]
     public void OffspringCost_CannotPay_WhenShortMana()
     {
         var mouse = ManifoldMouseFactory.Create(_alice);
+        _alice.AddManaToPool(mouse.ManaCostValue);
         _alice.AddManaToPool(ManaCost.Parse("{1}")); // only 1, needs 2
+        var floating = _alice.ManaPool.Total;
 
         var cost = ManifoldMouseFactory.BuildOffspringCost(mouse);
-        cost.CanPay(_alice).Should().BeFalse();
-        cost.Pay(_alice).Should().BeFalse();
+        TestPayments.CanPayCast(_alice, mouse, cost).Should().BeFalse();
+        TestPayments.PayCast(_alice, mouse, cost).Paid.Should().BeFalse();
 
         mouse.WasOffspringPaid.Should().BeFalse();
-        _alice.ManaPool.IsEmpty.Should().BeFalse("no partial payment — pool untouched (CR 601.2g)");
+        _alice.ManaPool.Total.Should().Be(floating, "no partial payment: pool untouched (CR 601.2h)");
     }
 
     [Fact]

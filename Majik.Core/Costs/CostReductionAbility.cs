@@ -437,9 +437,9 @@ public static class CostReduction
         // Each {X} symbol is paid with X (CR 107.3): WithXPaid charges X per
         // symbol the cost counts ({X}{X} with X = 2 adds four).
         if (xValue is { } x && (start.HasX || alternative is null or IFaceCastCost)) start = start.WithXPaid(Math.Max(0, x));
-        start = KickerAdditionalCost.AddManaPaidWithSpell(start, additional);
-        // CR 601.2f — an "or pay {N}" additional cost paid with mana adds it
-        // to the total, which the mana payment pays (lands included).
+        // CR 601.2f, 118.8 — each additional cost's mana (a kicker, an "or
+        // pay {N}" paid with mana) joins the total, which the one mana
+        // payment pays (lands included).
         if (additional != null)
             foreach (var orMana in additional.OfType<IAddsManaToTotalCost>())
                 if (orMana.ManaAddedToTotal(caster, card) is { } mana) start = start.Combine(mana);

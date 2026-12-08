@@ -43,9 +43,8 @@ public sealed partial class ManaPaymentResolver
     /// untapped mana sources <paramref name="payer"/> controls so that —
     /// combined with the player's current floating pool — the
     /// <paramref name="cost"/> can be paid, and returns them packaged as a
-    /// <see cref="SourceChoice"/> (no source is tapped here; the caller pays
-    /// via <see cref="Pay(Player, ManaCost, SourceChoice)"/>, which simulates
-    /// before committing).
+    /// <see cref="SourceChoice"/> (no source is tapped here:
+    /// <see cref="Majik.Core.Payments.Payment"/> plans and pays).
     ///
     /// <para>A hybrid pip (CR 107.4e) is paid by one of its halves: every
     /// plain resolution of the cost is tried and the fewest sources win.
@@ -55,8 +54,7 @@ public sealed partial class ManaPaymentResolver
     /// sources still can't cover the cost.</para>
     ///
     /// <para>Mana abilities are derived via
-    /// <see cref="EffectiveManaAbilities.For"/> (the same path
-    /// <see cref="Pay(Player, ManaCost, SourceChoice, out IReadOnlyList{ValueObjects.ManaColor})"/>
+    /// <see cref="EffectiveManaAbilities.For"/> (the same path a payment
     /// uses) so CR 305.6 retyping (Blood Moon, Spreading Seas) and
     /// summoning-sickness gating (CR 605.3a — creature mana sources) are
     /// honoured. Lands aren't summoning-sick, so their abilities activate
@@ -95,39 +93,10 @@ public sealed partial class ManaPaymentResolver
     public bool CanAfford(Player payer, ManaCost cost, ManaSpendContext spend) =>
         payer.SpendablePool(spend).CanPay(cost) || TryAutoSelectSources(payer, cost, out _, exclude: null, spend);
 
-    /// <summary>
-    /// The mana ability each source in <paramref name="payment"/> activates to
-    /// pay <paramref name="matchCost"/>, or null when the sources cannot pay it
-    /// together with the floating pool (nothing is tapped). Shared by
-    /// <see cref="Pay(Player, ManaCost, SourceChoice)"/> and <see cref="ProduceFor"/>
-    /// so offering, producing and paying pick the same abilities.
-    /// </summary>
-    /// <summary>
-    /// CR 601.2h / 602.2b / 605.3a — the sacrifice costs the mana abilities that
-    /// would pay <paramref name="cost"/> from the sources in
-    /// <paramref name="payment"/> carry (Phyrexian Tower named to pay: "{T},
-    /// Sacrifice a creature: Add {B}{B}"). The payer chooses what each
-    /// sacrifices before any of them is activated
-    /// (<see cref="ActivationMana.ChooseSacrificesAsync"/>). Probes only: nothing
-    /// is tapped or sacrificed. Empty when the payment cannot be made.
-    /// </summary>
-    internal IReadOnlyList<ISacrificeChoiceCost> SacrificeChoicesFor(
-        Player payer, ManaCost cost, SourceChoice payment, ManaSpendContext? spend = null)
-    {
-        ArgumentNullException.ThrowIfNull(payer);
-        ArgumentNullException.ThrowIfNull(cost);
-        ArgumentNullException.ThrowIfNull(payment);
-        List<IManaAbility>? picked;
-        try { picked = PickAbilities(payer, cost, payment with { PhyrexianLife = Array.Empty<ManaColor>() }, spend); }
-        catch (InvalidOperationException) { return Array.Empty<ISacrificeChoiceCost>(); }
-        return (picked ?? new List<IManaAbility>())
-            .OfType<ManaAbility>()
-            .Select(a => a.SacrificeChoiceCost)
-            .OfType<ISacrificeChoiceCost>()
-            .Distinct()
-            .ToList();
-    }
-
+    /// <summary>The mana ability each source in <paramref name="payment"/>
+    /// activates to pay <paramref name="matchCost"/>, or null when the sources
+    /// cannot pay it together with the floating pool (nothing is tapped), so
+    /// offering, planning and producing pick the same abilities.</summary>
     private List<IManaAbility>? PickAbilities(Player payer, ManaCost matchCost, SourceChoice payment, ManaSpendContext? spend = null)
         => PickAbilities(payer, matchCost, payment, spend, out _);
 

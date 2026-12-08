@@ -108,7 +108,7 @@ public class SpliceOntoArcaneTests
             "CR 205.3k — Through the Breach prints as Instant — Arcane");
     }
 
-    // ── CanPay / Pay primitives ──────────────────────────────────────
+    // ── Legality, and its mana in the total (CR 601.2f-h) ────────────
 
     [Fact]
     public void CanPay_HappyPath_TargetIsArcane_SplicedInHand_ManaAvailable()
@@ -157,17 +157,18 @@ public class SpliceOntoArcaneTests
     }
 
     [Fact]
-    public void CanPay_InsufficientMana_ReturnsFalse()
+    public void TheSplicedTotal_IsNotPayable_ShortOfTheSpliceMana()
     {
         var goryos = GoryosVengeanceFactory.Create(_alice);
         var dr = DesperateRitualFactory.Create(_alice);
         _game.Place(_alice, dr, ZoneType.Hand);
-        // No mana in pool.
+        _alice.AddManaToPool(ManaCost.Parse("{1}{B}"));
 
         var cost = DesperateRitualFactory.BuildSpliceCost(goryos, dr);
 
-        cost.CanPay(_alice).Should().BeFalse(
-            "CR 702.46 — splice cost must be payable to splice");
+        TestPayments.CanPayCast(_alice, goryos).Should().BeTrue();
+        TestPayments.CanPayCast(_alice, goryos, cost).Should().BeFalse(
+            "CR 702.46a, 601.2f — the splice cost is added to the spell's total");
     }
 
     [Fact]
@@ -176,13 +177,13 @@ public class SpliceOntoArcaneTests
         var goryos = GoryosVengeanceFactory.Create(_alice);
         var dr = DesperateRitualFactory.Create(_alice);
         _game.Place(_alice, dr, ZoneType.Hand);
-        _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
+        _alice.AddManaToPool(ManaCost.Parse("{2}{B}{R}"));
 
         var cost = DesperateRitualFactory.BuildSpliceCost(goryos, dr);
 
-        cost.Pay(_alice).Should().BeTrue();
+        TestPayments.PayCast(_alice, goryos, cost).Paid.Should().BeTrue();
 
-        _alice.ManaPool.IsEmpty.Should().BeTrue("splice mana fully drained");
+        _alice.ManaPool.IsEmpty.Should().BeTrue("{1}{B} and the splice {1}{R}, one total");
         dr.Zone.Should().Be(ZoneType.Hand,
             "CR 702.46a — the spliced card stays in the caster's hand");
         _alice.Zones.Hand.GetCards().Should().Contain(dr);
@@ -219,18 +220,15 @@ public class SpliceOntoArcaneTests
     [Fact]
     public async Task Cast_GoryosVengeance_WithSplicedDesperateRitual_PaysBothCostsAndFiresBothEffects()
     {
-        // Caster has {1}{B} for Goryo + {1}{R} for splice = pool gets
-        // {2}{B}{R}. We pre-load the splice mana into the pool (the
-        // additional-cost loop drains it) and pre-chose ManaPayment for
-        // the printed cost so the test doesn't need real mana sources.
+        // CR 601.2f — {1}{B} for Goryo's Vengeance and the splice {1}{R} are
+        // one total, paid from the floating mana.
         var goryos = GoryosVengeanceFactory.Create(_alice);
         _game.Place(_alice, goryos, ZoneType.Hand);
 
         var dr = DesperateRitualFactory.Create(_alice);
         _game.Place(_alice, dr, ZoneType.Hand);
 
-        // Splice mana — {1}{R}. Drained by SpliceOntoArcaneCost.Pay.
-        _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
+        _alice.AddManaToPool(ManaCost.Parse("{2}{B}{R}"));
 
         var agent = new ScriptedAgent();
         agent.QueueMana(PaymentAnswer.Proposed);
@@ -253,11 +251,12 @@ public class SpliceOntoArcaneTests
 
         var spell = await _flow.CastAsync(
             _alice, goryos, goryosDef, agent, ctx,
-            additionalCosts: new IAdditionalCost[] { splice });
+            additionalCosts: new IAdditionalCost[] { splice },
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
-        // Splice mana drained at cast announcement.
+        // The whole total was paid as the spell was cast.
         _alice.ManaPool.IsEmpty.Should().BeTrue(
-            "splice cost {1}{R} drained from the pool during announcement");
+            "{2}{B}{R} was paid for the spell and its splice");
 
         // Goryo is on the stack; Desperate Ritual stays in hand.
         goryos.Zone.Should().Be(ZoneType.Stack);

@@ -19,7 +19,7 @@ public static class PrintedCastCosts
     /// </summary>
     public static KickerAdditionalCost? Kicker(ICard card) =>
         card is Card { PrintedKickerCost: { } kicker }
-            ? new KickerAdditionalCost(card, kicker, paidWithManaCost: true)
+            ? new KickerAdditionalCost(card, kicker)
             : null;
 
     /// <summary>
