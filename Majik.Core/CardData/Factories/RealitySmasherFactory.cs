@@ -208,9 +208,7 @@ public static class RealitySmasherFactory
 
                 // CR 608.2b — the targeting spell must still be on the stack
                 // at resolution. If it already left, nothing to counter.
-                var source = liveStack?.GetAll().OfType<Majik.Core.Spells.ISpell>()
-                    .SingleOrDefault(s => ReferenceEquals(s.Card, ctx.TriggeringObject?.Card));
-                if (source == null || liveStack == null) return;
+                if (liveStack == null || ResolvingGame.TriggeringSpell(ctx, liveStack) is not { } source) return;
                 if (source.Controller == null) return;
 
                 // "Unless its controller discards a card": asked through the

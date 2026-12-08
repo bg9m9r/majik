@@ -10,7 +10,7 @@ Card.Subtypes	Cards/Permanent.cs	GetEffectiveSubtypes with no layer service
 CounterCollection.Add(CounterType, int)	Cards/Permanent.cs	status carried to a simulation copy or the face-up card (CR 708.8)
 CounterCollection.Clear()	Cards/Permanent.cs	new object on a zone change and turning face up (CR 400.7, 708.8)
 Permanent.Tap(Player?)	Cards/Permanent.cs	Permanent.Tap() calls Tap(causedBy)
-Permanent.ReverseTap()	Costs/ActivationMana.cs	a reversed mana payment is not an untap (CR 732.1)
+Permanent.ReverseTap()	Payments/ProducedMana.cs	a reversed mana payment is not an untap (CR 732.1)
 Permanent.MarkDamage(int)	Cards/Planeswalker.cs	Planeswalker.MarkDamage override calls its base
 Card.CardTypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
 Card.Subtypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
@@ -99,6 +99,8 @@ IAdditionalCost.Pay(Player)	Costs/PrintedAdditionalCosts.cs	the cost's ICost fac
 IAdditionalCost.Pay(Player)	Costs/SacrificeAnArtifactOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
 IAdditionalCost.Pay(Player)	Costs/SacrificeCreatureOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
 IAdditionalCost.Pay(Player)	Payments/Payment.cs	Payment.Execute pays the components of a TotalCost, once the whole plan is validated (CR 601.2h)
+IBusAwareCost.Pay(Player, IEventBus)	Payments/Payment.cs	Payment.Execute pays the parts of a TotalCost, on the game's bus (CR 602.2b, 701.21)
+ICost.Pay(Player)	Payments/Payment.cs	Payment.Execute pays the parts of a TotalCost, once the whole plan is validated (CR 602.2b, 601.2h)
 IAlternativeCost.PayAtCast(ICard, Player)	Payments/Payment.cs	Payment.Execute pays the alternative cost (CR 118.9)
 ManaPool.Remove(IEnumerable<ManaUnit>)	Payments/Payment.cs	Payment works out on a copy of the pool which units pay a plan
 Player.SpendFor(ManaCost, ManaSpendContext)	Payments/Payment.cs	Payment.Execute spends the mana of the plan (CR 601.2h)

@@ -102,15 +102,13 @@ public static class CounterbalanceFactory
         // Asymmetric (CR 109.5): fires only when the spell's controller is
         // an opponent of Counterbalance's controller — NOT on the
         // controller's own casts (contrast Chalice of the Void, which is
-        // symmetric). The condition predicate snapshots each opponent spell
-        // into a per-card queue so the effect (which runs later, when the
-        // trigger resolves) knows which spell to test + counter. The reveal
+        // symmetric). Each firing names its own spell's card (CR 603.2c), so
+        // a response by another opponent does not change which spell the
+        // earlier trigger tests and counters. The reveal
         // + MV comparison happens at resolution, per the printed "If you
         // do, counter that spell if …" wording.
         // ----------------------------------------------------------------
-        var pendingSpells = new Queue<ISpell>();
-
-        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             // "an opponent casts a spell" — CR 109.5: the spell's
             // controller must not be Counterbalance's controller.
@@ -120,7 +118,7 @@ public static class CounterbalanceFactory
                 return false;
             }
 
-            pendingSpells.Enqueue(e.Spell);
+            if (e.Spell.Card is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -128,8 +126,9 @@ public static class CounterbalanceFactory
             "Counterbalance — reveal top card; counter the spell on MV match (CR 701.5)",
             ctx =>
             {
-                if (pendingSpells.Count == 0) return;
-                var spell = pendingSpells.Dequeue();
+                // A spell that already left the stack cannot be countered.
+                var liveStack = OracleSpellBinder.LiveStack(ResolvingGame.Stack(ctx, stack), ctx, CardName);
+                if (liveStack == null || ResolvingGame.TriggeringSpell(ctx, liveStack) is not { } spell) return;
 
                 // CR 116.2b — "you may reveal": v1 auto-reveals (see class
                 // xmldoc). CR 701.16 — revealing only looks at the top card;
@@ -151,12 +150,10 @@ public static class CounterbalanceFactory
                 }
 
                 // CR 701.5 — counter: remove from the stack, then put the
-                // card into its owner's graveyard (the shared counter path;
-                // a spell that already left the stack is left alone). The
-                // dispatcher builds this card without a stack, so the live
+                // card into its owner's graveyard (the shared counter path).
+                // The dispatcher builds this card without a stack, so the live
                 // game's comes off the resolution context (issue 3585).
-                var liveStack = OracleSpellBinder.LiveStack(ResolvingGame.Stack(ctx, stack), ctx, CardName);
-                if (liveStack != null) OracleSpellBinder.CounterSpell(liveStack, spell);
+                OracleSpellBinder.CounterSpell(liveStack, spell);
             });
 
         var castTrigger = new TriggeredAbility(

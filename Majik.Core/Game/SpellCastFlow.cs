@@ -65,7 +65,10 @@ public sealed class SpellCastFlow
     /// <item>The card is currently in the player's sideboard zone.</item>
     /// <item>It is the player's own turn, in a main phase, with an empty
     ///       stack (CR 702.139c — "any time you could cast a sorcery").</item>
-    /// <item>The controller can pay the {3} tax from their mana pool.</item>
+    /// <item>The controller can pay the {3}, from their mana pool and untapped
+    ///       mana sources (CR 605.3a), through <see cref="Payment"/>. With
+    ///       <paramref name="agent"/> they choose how; without one, as the
+    ///       engine proposes.</item>
     /// </list>
     ///
     /// On success: the {3} is deducted, the card is moved sideboard → hand,
@@ -76,11 +79,12 @@ public sealed class SpellCastFlow
     /// <exception cref="InvalidOperationException">
     /// Thrown when any precondition fails.
     /// </exception>
-    public Task CastCompanionAsync(
+    public async Task CastCompanionAsync(
         Player caster,
         ICard card,
         GameContext ctx,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IPlayerAgent? agent = null)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -123,7 +127,14 @@ public sealed class SpellCastFlow
 
         // CR 702.139c — pay the {3} tax. Atomic — if the pool can't cover
         // it, refuse the move entirely.
-        if (!caster.PayMana(ValueObjects.ManaCost.Parse("{3}")))
+        // A special action's cost is no spell's and no ability's (CR 116.2g),
+        // so mana with a spend restriction does not pay it (CR 106.6).
+        var tax = TotalCost.OfMana(ValueObjects.ManaCost.Parse("{3}"), Mana.ManaSpendContext.None, what: card.Name);
+        var taxContext = PaymentContextFor(caster, _eventBus);
+        var receipt = agent is null
+            ? Payment.Propose(tax, taxContext) is { } proposed ? Payment.Execute(tax, proposed, taxContext) : null
+            : await Payment.PayAsync(tax, taxContext, card, agent, ctx, ct).ConfigureAwait(false);
+        if (receipt is not { Paid: true })
         {
             throw new InvalidOperationException(
                 $"Cannot move companion {card.Name} from sideboard: "
@@ -133,8 +144,6 @@ public sealed class SpellCastFlow
         // Move sideboard → hand, then latch the once-per-game ledger.
         _zoneService.MoveCard(card, ZoneType.Sideboard, ZoneType.Hand, controller: caster);
         caster.MarkCompanionUsed();
-
-        return Task.CompletedTask;
     }
 
     public async Task<Spells.Spell> CastAsync(
@@ -362,8 +371,8 @@ public sealed class SpellCastFlow
 
         // CR 601.2b — which option of each "or" cost is paid, when the caller
         // (TurnDriver) has not already asked it.
-        var optionResolver = new ManaPaymentResolver(
-            Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(caster), Majik.Core.Events.EventBusRegistry.Get(caster));
+        var optionResolver = new PaymentContext(caster,
+            Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(caster), Majik.Core.Events.EventBusRegistry.Get(caster)).Search;
         await SacrificeCostPrompt.ChooseCostOptionsAsync(
             mergedAdditional, caster, card, agent, ctx, reask: false,
             () => optionResolver.CanPayWithAnySource(caster,
@@ -512,7 +521,7 @@ public sealed class SpellCastFlow
         // cost increase is all that is left) is paid as the engine proposes,
         // and the player is asked when it has no proposal. With no payment
         // given, a harness's cast: the prompt is asked and no mana is charged.
-        var paymentContext = payment?.Context ?? ManaResolverFor(caster, _eventBus).Context(caster);
+        var paymentContext = payment?.Context ?? PaymentContextFor(caster, _eventBus);
         TotalCost cost;
         PaymentPlan plan;
         if (payment is { Cost: { } lockedIn, Plan: { } chosenPlan })
@@ -1202,7 +1211,10 @@ public sealed class SpellCastFlow
     }
 
     private static Majik.Core.Costs.ManaPaymentResolver ManaResolverFor(Player caster, IEventBus? bus) =>
-        new(caster.Zones.Battlefield.GetCards().OfType<Permanent>()
+        PaymentContextFor(caster, bus).Search;
+
+    private static PaymentContext PaymentContextFor(Player caster, IEventBus? bus) =>
+        new(caster, caster.Zones.Battlefield.GetCards().OfType<Permanent>()
                 .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null),
             bus);
 
@@ -1221,8 +1233,8 @@ public sealed class SpellCastFlow
 
         // CR 601.2f — part of this spell's total cost, so the mana is spent on it.
         var escalate = TotalCost.OfMana(total, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster), card);
-        var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(
-            escalate, ManaResolverFor(caster, _eventBus).Context(caster), card, agent, ctx, ct).ConfigureAwait(false) is not null;
+        var paid = await Payment.PayAsProposedAsync(
+            escalate, PaymentContextFor(caster, _eventBus), card, agent, ctx, ct).ConfigureAwait(false) is not null;
         if (!paid)
         {
             throw new InvalidOperationException(

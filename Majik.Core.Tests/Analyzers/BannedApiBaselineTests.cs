@@ -157,6 +157,53 @@ public sealed class BannedApiBaselineTests
         }
     }
 
+    /// <summary>#4600 — every cost of the game is paid through
+    /// <c>Payment</c> (CR 601.2h, 602.2b, 605.3a, 508.1j, 118.3): no use of a
+    /// payment ban is baselined, in the engine, its API or the bot. A new
+    /// bypass is not a row to add; it is a TotalCost to pay.</summary>
+    [Theory]
+    [InlineData("Majik.Core")]
+    [InlineData("Majik.Core.Api")]
+    [InlineData("Majik.Bot")]
+    public void NoPaymentBypass_IsBaselined(string project)
+    {
+        var banned = PaymentBans();
+
+        Rows(project, "BannedApiBaseline.tsv")
+            .Where(r => banned.Any(b => r[0].StartsWith(b, StringComparison.Ordinal)))
+            .Select(r => $"{r[0]} in {r[1]}")
+            .Should().BeEmpty("pay it through Payment (a TotalCost and a PaymentPlan)");
+    }
+
+    /// <summary>#4600 — the ways through the payment bans are Payment itself,
+    /// the player's own pool, and a cost whose two faces call each other; and
+    /// the source search is constructed in one place.</summary>
+    [Fact]
+    public void ThePaymentBans_AreOpenOnlyToPayment()
+    {
+        var banned = PaymentBans();
+        var open = new[] { "Majik.Core", "Majik.Core.Api" }
+            .SelectMany(project => Rows(project, "BannedApiFunnels.tsv").Select(r => (Project: project, Symbol: r[0], File: r[1])))
+            .Where(r => banned.Any(b => r.Symbol.StartsWith(b, StringComparison.Ordinal)))
+            .ToList();
+
+        open.Should().OnlyContain(r => r.Project == "Majik.Core" && (r.File.StartsWith("Payments/", StringComparison.Ordinal)
+            || r.File == "Players/Player.cs"
+            || (r.Symbol == "IAdditionalCost.Pay(Player)" && r.File.StartsWith("Costs/", StringComparison.Ordinal))));
+        open.Where(r => r.Symbol == "new ManaPaymentResolver").Select(r => r.File)
+            .Should().Equal("Payments/PaymentContext.cs");
+    }
+
+    /// <summary>The names a baseline row starts with for each member of
+    /// CountedBans.Payment.txt.</summary>
+    private static List<string> PaymentBans() =>
+        Entries("CountedBans.Payment.txt").Select(e =>
+        {
+            var member = e.Id[2..e.Id.IndexOf('(')];
+            var parts = member.Split('.');
+            return parts[^1] == "#ctor" ? $"new {parts[^2]}" : $"{parts[^2]}.{parts[^1]}(";
+        }).ToList();
+
     /// <summary>#4512 — an overload added to a banned type or method must be
     /// banned with it.</summary>
     [Fact]

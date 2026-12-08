@@ -268,42 +268,6 @@ public sealed partial class ManaPaymentResolver
     }
 
     /// <summary>
-    /// CR 601.2g / 605.3a — activate the mana abilities of the sources in
-    /// <paramref name="payment"/> that pay <paramref name="cost"/>, adding their
-    /// mana to the pool without spending it. An activated ability's cost is then
-    /// paid from the pool by <see cref="CostPayment"/> under the ability's own
-    /// spend context (CR 106.4), which a spell-oriented <c>Pay</c> cannot apply.
-    /// Returns false, tapping nothing, when the sources cannot pay the cost.
-    /// </summary>
-    internal bool ProduceFor(Player payer, ManaCost cost, SourceChoice payment, ManaSpendContext? spend = null) =>
-        ProduceFor(payer, cost, payment, spend, out _);
-
-    /// <summary><see cref="ProduceFor(Player, ManaCost, SourceChoice, ManaSpendContext?)"/>,
-    /// reporting each activated ability and the mana it added, so an
-    /// activation that then fails can reverse them (CR 732.1).</summary>
-    internal bool ProduceFor(Player payer, ManaCost cost, SourceChoice payment, ManaSpendContext? spend,
-        out IReadOnlyList<(IManaAbility Ability, ManaCost Produced)> produced)
-    {
-        ArgumentNullException.ThrowIfNull(payer);
-        ArgumentNullException.ThrowIfNull(cost);
-        ArgumentNullException.ThrowIfNull(payment);
-        produced = Array.Empty<(IManaAbility, ManaCost)>();
-        // The mana goes to the pool, which pays a Phyrexian pip with mana of
-        // its colour (CR 107.4f): produce for every pip, none paid with life.
-        var abilities = PickAbilities(payer, cost, payment with { PhyrexianLife = Array.Empty<ManaColor>() }, spend);
-        if (abilities is null) return false;
-        var list = new List<(IManaAbility, ManaCost)>(abilities.Count);
-        foreach (var ability in abilities)
-        {
-            if (ability.ExtraCost?.Mana is not null && !SafeCanActivate(ability)) { produced = list; return false; }
-            if (TryProduce(ability, payer) is not { } made) { produced = list; return false; }
-            list.Add((ability, made));
-        }
-        produced = list;
-        return true;
-    }
-
-    /// <summary>
     /// Whether the sources in <paramref name="payment"/>, with the floating
     /// pool, can pay <paramref name="cost"/> under <paramref name="spend"/>.
     /// Probes only: nothing is tapped.
@@ -1035,10 +999,10 @@ public sealed partial class ManaPaymentResolver
             return total >= _need.Sum() + _generic;
         }
     }
-    /// <summary>The payment context of this search's game, for
-    /// <paramref name="payer"/>.</summary>
-    public Majik.Core.Payments.PaymentContext Context(Player payer, ICard? exclude = null) =>
-        new(payer, _layers, _eventBus) { Exclude = exclude };
+
+    /// <summary>The payment context of this search's game, for a test that
+    /// holds a search and pays with it.</summary>
+    internal Majik.Core.Payments.PaymentContext Context(Player payer) => new(payer, _layers, _eventBus);
 
     /// <summary>
     /// Whether the engine would select sources that pay <paramref name="cost"/>

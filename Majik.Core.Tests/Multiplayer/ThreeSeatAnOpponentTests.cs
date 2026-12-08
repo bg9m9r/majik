@@ -837,20 +837,36 @@ public class ThreeSeatAnOpponentTests
     }
 
     [Fact]
+    public async Task Counterbalance_WhenOneOpponentRespondsToTheOther_CountersBothSpells()
+    {
+        _game.Place(Alice, "Counterbalance");
+        _game.Place(Alice, "Lightning Bolt", ZoneType.Library);
+        _game.Script(Alice).QueueYesNo(true);
+        _game.Script(Alice).QueueYesNo(true);
+
+        await CastBoltInResponseAsync(Bob, Alice);
+        await CastBoltInResponseAsync(Carol, Alice);
+        await _game.ResolveAsync();
+
+        Alice.LifeTotal.Should().Be(20, "each trigger counters the spell that set it off");
+    }
+
+    [Fact]
     public async Task Boromir_WhenOneOpponentRespondsToTheOther_CountersBothFreeSpells()
     {
         _game.Place(Alice, "Boromir, Warden of the Tower");
         _game.SetTurn(Bob, StepStateType.PreCombatMain, 2);
         var memnite = _game.Place(Bob, "Memnite", ZoneType.Hand);
         (await _game.CastAsync(Bob, memnite)).Should().BeTrue();
-        var pact = _game.Place(Carol, "Pact of Negation", ZoneType.Hand);
-        var bobsSpell = _game.Services.Stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
-        (await _game.CastAsync(Carol, pact, bobsSpell)).Should().BeTrue();
+        // The response makes a token if it resolves, so each counter shows.
+        var pact = _game.Place(Carol, "Pact of the Titan", ZoneType.Hand);
+        (await _game.CastAsync(Carol, pact)).Should().BeTrue();
 
         await _game.ResolveAsync();
 
         memnite.Zone.Should().Be(ZoneType.Graveyard);
         pact.Zone.Should().Be(ZoneType.Graveyard);
+        Carol.Zones.Battlefield.Count.Should().Be(0, "the Pact was countered, so it made no Giant");
     }
 
     [Fact]

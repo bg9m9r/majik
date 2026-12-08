@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -37,7 +38,12 @@ public sealed class CyclingAbility : IAbility
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         if (Source.Zone != ZoneType.Hand) return false;
 
-        if (!controller.PayMana(Cost)) return false;
+        if (!Payment.PayFromPool(
+                TotalCost.OfMana(Cost, Mana.ManaSpendContext.ForAbilityCost(Source)),
+                PaymentContext.For(controller)).Paid)
+        {
+            return false;
+        }
 
         // Discard self.
         controller.Zones.Hand.RemoveCard(Source);
