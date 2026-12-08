@@ -15,8 +15,8 @@ namespace Majik.Core.Tests.Effects;
 /// effective colour is computed by seeding the printed/static colour
 /// (mana cost pips + colour indicator + token override + Devoid) and then
 /// applying any active Layer-5 SET or ADD colour effects in timestamp
-/// order. <see cref="SetColorsEffect"/> overwrites the colour set;
-/// <see cref="AddColorsEffect"/> unions onto it.
+/// order. <see cref="ColorEffects.SetColors"/> overwrites the colour set;
+/// <see cref="ColorEffects.AddColors"/> unions onto it.
 /// </summary>
 public class Layer5ColorEffectTests
 {

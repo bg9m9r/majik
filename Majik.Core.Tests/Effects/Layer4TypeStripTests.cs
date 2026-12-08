@@ -12,7 +12,7 @@ using Majik.TestSupport;
 namespace Majik.Core.Tests.Effects;
 
 /// <summary>
-/// Tests for <see cref="Layer4TypeStripEffect"/> — the CR 205.2 / 613.1d
+/// Tests for <see cref="TypeEffects.NotACreatureWhile"/> — the CR 205.2 / 613.1d
 /// Layer 4 (type-changing) continuous effect that conditionally strips
 /// <see cref="CardType.Creature"/> from a permanent while a
 /// controller-supplied predicate evaluates true.

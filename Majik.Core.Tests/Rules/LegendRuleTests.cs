@@ -180,7 +180,7 @@ public class LegendRuleTests
     }
 
     // -----------------------------------------------------------------------
-    // Deferral #4 — GrantSupertypeEffect (Layer-4 "is legendary") interacts
+    // Deferral #4 — TypeEffects.GrantSupertype (Layer-4 "is legendary") interacts
     // with the legend rule via the EFFECTIVE supertype set (CR 205.4 / 704.5k).
     // -----------------------------------------------------------------------
 
@@ -188,7 +188,7 @@ public class LegendRuleTests
     public void CheckLegendRule_SecondPermanentGrantedLegendary_TriggersLegendRule()
     {
         // Arrange — two same-name permanents that are NOT printed legendary.
-        // The second is granted Legendary by an active GrantSupertypeEffect
+        // The second is granted Legendary by an active TypeEffects.GrantSupertype
         // (the Ring-bearer "is legendary" shape). The legend rule reads the
         // effective supertype set, so BOTH now count as legendary → one dies.
         var effects = _game.Services.Effects;

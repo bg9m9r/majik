@@ -21,7 +21,7 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// Validates the four-PR stack:
 ///   PR #150 — permanent-level layer system / characteristics aggregation.
-///   PR #151 — <see cref="SetSubtypesEffect"/> Layer 4 subtype rewriting.
+///   PR #151 — <see cref="TypeEffects.SetLandTypes"/> Layer 4 subtype rewriting.
 ///   PR #155 — <see cref="EffectiveManaAbilities"/> CR 305.6 mana-ability
 ///             derivation.
 ///   PR #1xx (this one) — <see cref="BloodMoonFactory"/> +
@@ -103,7 +103,7 @@ public class BloodMoonTests
 
         // Bring Blood Moon onto the battlefield — fully wired so its
         // RetypeLandsStaticEffect attaches to the bus and registers the
-        // SetSubtypesEffect when Blood Moon's CardMovedEvent fires.
+        // TypeEffects.SetLandTypes when Blood Moon's CardMovedEvent fires.
         var bloodMoon = (Enchantment)_game.Game.CreateCard(_alice, "Blood Moon");
         _zones.MoveCard(bloodMoon, ZoneType.Library, ZoneType.Battlefield, _alice);
 

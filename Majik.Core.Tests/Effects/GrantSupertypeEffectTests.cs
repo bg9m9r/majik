@@ -11,7 +11,7 @@ namespace Majik.Core.Tests.Effects;
 /// <summary>
 /// CR 205.4 / CR 613.1d — Layer 4 supertype-grant effect (Deferral #4). The
 /// supertype analogue of the Layer-5 colour-grant family: the printed
-/// supertype set is seeded, then <see cref="GrantSupertypeEffect"/> unions a
+/// supertype set is seeded, then <see cref="TypeEffects.GrantSupertype"/> unions a
 /// supertype onto it. <see cref="ContinuousEffectsService.EffectiveSupertypes"/>
 /// (and <see cref="Permanent.HasEffectiveSupertype"/>) read the result, and
 /// the legend-rule SBA consults that effective set.

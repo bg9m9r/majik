@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// The {1}, sac: draw mode is the shared spellbomb cantrip (see
 /// <see cref="AetherSpellbombFactory"/> / <see cref="NecrogenSpellbombFactory"/>);
 /// the UNIQUE behaviour exercised here is the {G}, sac: animate-target-land
-/// mode, which registers the generic <see cref="AnimateLandEffect"/> primitive
+/// mode, which registers the generic <see cref="TypeEffects.Animation"/> primitive
 /// (Layer 4 Creature grant + Layer 7b 3/3 set-base, until EOT) on the chosen
 /// target land while it stays a land (CR 701.59a).
 /// </summary>

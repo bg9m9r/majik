@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -45,6 +46,9 @@ public sealed class TypeAndColorEffectsInAGameTests : IDisposable
         CurrentTypes.HasSubtype(arbor, CardSubtype.Mountain).Should().BeTrue();
         CurrentTypes.HasSubtype(arbor, CardSubtype.Forest).Should().BeFalse();
         CurrentTypes.HasSubtype(arbor, CardSubtype.Dryad).Should().BeTrue("a creature type is not a land type");
+        var mana = EffectiveManaAbilities.For(arbor, _game.Services.Effects).Should().ContainSingle().Subject;
+        mana.ManaGenerated.Red.Should().Be(1, "CR 305.6: it taps for the Mountain's mana");
+        mana.ManaGenerated.Green.Should().Be(0);
     }
 
     /// <summary>CR 105.3, 613.1e — "each nonland permanent": a land creature is a land.</summary>

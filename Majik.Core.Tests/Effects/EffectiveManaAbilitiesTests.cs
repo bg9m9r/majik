@@ -52,7 +52,7 @@ public class EffectiveManaAbilitiesTests
 
     /// <summary>
     /// Blood Moon analogue: a printed Forest is in scope of a
-    /// <see cref="SetSubtypesEffect"/> rewriting its land subtypes to
+    /// <see cref="TypeEffects.SetLandTypes"/> rewriting its land subtypes to
     /// {Mountain}. CR 305.6 — the printed {G} ability is replaced by
     /// the Mountain's {R} ability. Confirms the override fully filters
     /// the printed ability out (no leakage of both colours).
