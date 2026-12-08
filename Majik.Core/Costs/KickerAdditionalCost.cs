@@ -95,7 +95,7 @@ public sealed class KickerAdditionalCost : IAdditionalCost
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (PaidWithManaCost) return true; // paid with the mana cost (CR 601.2f)
-        return caster.ManaPool.Pay(_kickerCost).Success;
+        return caster.ManaPool.CanPay(_kickerCost);
     }
 
     /// <summary>

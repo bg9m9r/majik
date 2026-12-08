@@ -34,7 +34,7 @@ public sealed record TargetChooser(Player Controller, object? Source = null, boo
 ///   <item>whether it can be cast or activated at all, as far as its targets go
 ///   (the dry run, <see cref="TargetFeasibility"/>);</item>
 ///   <item>whether a chosen target is still legal as the spell or ability
-///   resolves (CR 608.2b): <see cref="StillLegal"/>, used by every spell and
+///   resolves (CR 608.2b): <see cref="StillLegal(TargetSpec, HeldTarget, GameContext?, TargetChooser)"/>, used by every spell and
 ///   every activated, loyalty and triggered ability on the stack.</item>
 /// </list>
 /// <para>A candidate is an object the spec's <see cref="TargetSpec.Filter"/>
@@ -113,19 +113,30 @@ public static class TargetEvaluator
     }
 
     /// <summary>
-    /// CR 608.2b — whether a target chosen for <paramref name="spec"/> is still
-    /// legal as its spell or ability resolves: it is the same object it was
-    /// when chosen (CR 400.7: a card that changed zones is a new object;
-    /// <paramref name="sameObject"/> is the caller's record of that) and it is
-    /// still a candidate (<see cref="IsCandidate"/>), judged now for the
-    /// spell's or ability's controller. With no game to judge in (a direct
-    /// resolution outside a game) only the per-object half applies.
+    /// CR 608.2b — whether <paramref name="target"/>, chosen for
+    /// <paramref name="spec"/>, is still legal as its spell or ability
+    /// resolves: it is still the object that was chosen (CR 400.7,
+    /// <see cref="HeldTarget.Current"/>) and that object is still a candidate
+    /// (<see cref="IsCandidate"/>), judged now for the spell's or ability's
+    /// controller.
     /// </summary>
-    public static bool StillLegal(TargetSpec spec, object target, GameContext? game, TargetChooser chooser, bool sameObject = true)
+    public static bool StillLegal(TargetSpec spec, HeldTarget target, GameContext? game, TargetChooser chooser)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return target.Current is { } now && StillLegal(spec, now, game, chooser);
+    }
+
+    /// <summary>
+    /// The second half of <see cref="StillLegal(TargetSpec, HeldTarget, GameContext?, TargetChooser)"/>,
+    /// for an object a spell or ability has already resolved its target to (what
+    /// its effects are handed) and for a prospective new target (CR 115.7):
+    /// still a candidate. With no game to judge in (a direct resolution outside
+    /// a game) only the per-object half applies.
+    /// </summary>
+    public static bool StillLegal(TargetSpec spec, object target, GameContext? game, TargetChooser chooser)
     {
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(target);
-        if (!sameObject) return false;
         if (target is Majik.Core.Spells.IllegalTarget) return false;
         return game is null ? Admits(spec, target, chooser) : IsCandidate(spec, target, game, chooser);
     }
@@ -138,21 +149,66 @@ public static class TargetEvaluator
         spec.Min <= 0 || Candidates(spec, game, chooser).Count >= spec.Min;
 
     /// <summary>
-    /// CR 608.2b for a spell's or ability's targets as it resolves, by
-    /// requirement: each slot's targets that are still legal, and whether the
-    /// spell or ability resolves at all. It does not when it has targets and
+    /// CR 608.2b for an ability's targets as it resolves, by requirement: each
+    /// slot's targets that are still legal, as the objects they are now, and
+    /// whether the ability resolves at all. It does not when it has targets and
     /// every one of them is illegal; "up to" with none chosen still resolves.
+    /// A target is illegal once it is no longer the object that was chosen
+    /// (CR 400.7), whether or not a requirement was recorded for its slot.
     /// </summary>
-    /// <param name="requests">The spell's or ability's requirements, one per slot.</param>
-    /// <param name="chosen">The chosen targets, one list per slot.</param>
-    /// <param name="sameObject">Per target, whether it is still the object that
-    /// was chosen (CR 400.7); null treats every target as the same object.</param>
+    /// <param name="requests">The ability's requirements, one per slot.</param>
+    /// <param name="chosen">The targets it holds.</param>
+    public static (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) Recheck(
+        IReadOnlyList<TargetRequest> requests,
+        HeldTargets chosen,
+        GameContext? game,
+        TargetChooser chooser)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+        ArgumentNullException.ThrowIfNull(chosen);
+        var slots = chosen.Slots;
+        var legal = new IReadOnlyList<object>[slots.Count];
+        var anyChosen = false;
+        var anyLegal = false;
+        var changed = false;
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            if (slot.Count > 0) anyChosen = true;
+            var kept = new List<object>(slot.Count);
+            foreach (var target in slot)
+            {
+                // The object it is now (CR 708.8: a card other than the one
+                // chosen, for a permanent turned face up), if still legal.
+                if (target.Current is not { } now) continue;
+                // A slot with no requirement recorded has nothing else to be judged by.
+                if (i < requests.Count && !StillLegal(requests[i].Spec, now, game, chooser)) continue;
+                kept.Add(now);
+            }
+            anyLegal |= kept.Count > 0;
+            var asChosen = chosen.Chosen[i];
+            if (kept.Count == slot.Count && kept.Count == asChosen.Count
+                && kept.Zip(asChosen).All(p => ReferenceEquals(p.First, p.Second)))
+            {
+                legal[i] = asChosen;
+                continue;
+            }
+            changed = true;
+            legal[i] = kept;
+        }
+        return (changed ? legal : chosen.Chosen, !anyChosen || anyLegal);
+    }
+
+    /// <summary>
+    /// As <see cref="Recheck(IReadOnlyList{TargetRequest}, HeldTargets, GameContext?, TargetChooser)"/>,
+    /// for targets a resolving ability has already resolved to objects (the
+    /// ones its effects were handed): each is judged by its requirement alone.
+    /// </summary>
     public static (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) Recheck(
         IReadOnlyList<TargetRequest> requests,
         IReadOnlyList<IReadOnlyList<object>> chosen,
         GameContext? game,
-        TargetChooser chooser,
-        Func<object, bool>? sameObject = null)
+        TargetChooser chooser)
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(chosen);
@@ -172,8 +228,7 @@ public static class TargetEvaluator
                 continue;
             }
             var spec = requests[i].Spec;
-            var kept = slot.Where(t => t is not null
-                && StillLegal(spec, t, game, chooser, sameObject?.Invoke(t) ?? true)).ToList();
+            var kept = slot.Where(t => t is not null && StillLegal(spec, t, game, chooser)).ToList();
             if (kept.Count != slot.Count) changed = true;
             anyLegal |= kept.Count > 0;
             legal[i] = kept.Count == slot.Count ? slot : kept;

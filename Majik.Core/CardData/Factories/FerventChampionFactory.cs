@@ -110,8 +110,8 @@ public static class FerventChampionFactory
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = new Creature(
             name: CardName,

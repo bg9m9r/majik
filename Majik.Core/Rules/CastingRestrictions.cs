@@ -236,6 +236,17 @@ public static class CastingRestrictions
         ClearNonartifactSpellsCastThisTurn();
     }
 
+    /// <summary>Whose turn it is, as the turn driver last said; null before
+    /// the first turn.</summary>
+    internal static Guid? ActivePlayerId
+    {
+        get
+        {
+            var store = Current;
+            lock (store.Gate) return store.ActivePlayerId;
+        }
+    }
+
     /// <summary>Whose turn it is, without resetting any count (a turn resumed
     /// part-way).</summary>
     public static void SetActivePlayer(Player activePlayer)

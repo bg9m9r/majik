@@ -1,4 +1,4 @@
 card	line	proved by	text
 Cancel	hash	a8cf5c2b5c3b6c76	
-Cancel	0	-	{1}{U}{U} Instant
-Cancel	1	-	Counter target spell.
+Cancel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U}{U} Instant
+Cancel	1	family:counter-target-spell(any)	Counter target spell.

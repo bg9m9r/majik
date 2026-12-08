@@ -70,8 +70,8 @@ public class PhyrexianPaymentTests
     [Fact]
     public void ThePool_PaysAnUnsplitPip_OnlyWithManaOfItsColour()
     {
-        var red = ManaPool.Empty.Add(ManaCost.Parse("{R}"));
-        var green = ManaPool.Empty.Add(ManaCost.Parse("{G}"));
+        var red = ManaCounts.None.Add(ManaCost.Parse("{R}"));
+        var green = ManaCounts.None.Add(ManaCost.Parse("{G}"));
 
         red.CanPay(ManaCost.Parse("{R/P}")).Should().BeTrue();
         red.Pay(ManaCost.Parse("{R/P}")).Success.Should().BeTrue();

@@ -220,7 +220,7 @@ public static class KlothysGodOfDestinyFactory
                 {
                     // CR 106 — add {R} or {G}. Deferred binary choice: read
                     // LandManaColor (default {R}).
-                    Fx.AddMana(controller, LandManaColor);
+                    Fx.AddMana(controller, LandManaColor, ctx.ManaSource(card));
                 }
                 else
                 {

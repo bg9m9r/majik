@@ -28,6 +28,17 @@ public sealed class ReplacementBus
     /// </summary>
     public Func<Majik.Core.Players.Player, IReadOnlyList<string>, int>? OrderChooser { get; set; }
 
+    /// <summary>
+    /// CR 903.9b — how a replacement applied by synchronous code puts a
+    /// question that no move may leave unasked
+    /// (<see cref="IReplacementEffect{TIntent}.AsksOnEveryPath"/>): the game
+    /// runs the question and its thread waits for the answer, as for
+    /// <see cref="OrderChooser"/>. The game running this bus sets it. Null (no
+    /// game is running): nobody can be asked, and such a replacement is not
+    /// applied.
+    /// </summary>
+    public Func<Func<CancellationToken, Task<bool>>, bool>? AskNow { get; set; }
+
     /// <summary>CR 615.12 — register a "damage can't be prevented" effect.
     /// While it covers a damage event, prevention effects are skipped for it.</summary>
     public void RegisterSuppressor(IDamagePreventionSuppressor suppressor)
@@ -228,7 +239,7 @@ public sealed class ReplacementBus
             var applicable = ApplicableNow(current, history);
             if (applicable.Count == 0) break;
             var eff = Next(order, applicable);
-            if (skipChoices && eff.RequiresChoice)
+            if (skipChoices && eff.RequiresChoice && !eff.AsksOnEveryPath)
             {
                 // Not asked: the "if you don't" branch where the text has one
                 // (CR 614.1c), otherwise not applied; reported either way.
@@ -274,13 +285,25 @@ public sealed class ReplacementBus
         foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
         {
             if (raw is not IReplacementEffect<TIntent> eff) continue;
-            if (history.Contains((object?)eff.Tag ?? eff)) continue;
+            if (AlreadyApplied(eff, history)) continue;
             if (unpreventable && eff is IDamagePrevention) continue;
             if (!eff.Applies(intent, history)) continue;
             result.Add(eff);
         }
 
         return result.Any(e => e.IsProhibition) ? result.Where(e => e.IsProhibition).ToList() : result;
+    }
+
+    /// <summary>CR 614.5 — whether <paramref name="eff"/> has had its turn
+    /// with this event. One that may apply more than once (CR 903.9b) has had
+    /// it only while it is the last one applied: once another replacement has
+    /// changed the event, it is looked at again.</summary>
+    private static bool AlreadyApplied<TIntent>(IReplacementEffect<TIntent> eff, IReadOnlyList<object> history)
+        where TIntent : class
+    {
+        var key = (object?)eff.Tag ?? eff;
+        if (!history.Contains(key)) return false;
+        return !eff.MayApplyMoreThanOnce || Equals(history[^1], key);
     }
 
     /// <summary>
@@ -347,8 +370,9 @@ public sealed class ReplacementBus
     /// replacements used continue identically, so only the first is followed
     /// (#4428): every distinct result is still listed, however many
     /// replacements apply. At most <paramref name="maxOrders"/> are listed.
-    /// Empty when a replacement that asks a player applies on the way: what it
-    /// does cannot be known before it asks.
+    /// Empty when a replacement that asks a player applies to the event as it
+    /// starts: what it does cannot be known before it asks. One that comes to
+    /// apply only after others ends that order where it would ask (#4768).
     /// </summary>
     public IReadOnlyList<ReplacementOrder<TIntent>> Orders<TIntent>(TIntent intent, int maxOrders = 120)
         where TIntent : class
@@ -381,7 +405,22 @@ public sealed class ReplacementBus
 
             if (applicable.Any(e => e.RequiresChoice))
             {
-                asks = true;
+                // What it does is not known before it asks. At the start that
+                // leaves nothing to order. Further on, the order ends here
+                // with the event as it then is: the replacements applied on
+                // the way are still the affected player's to order, and the
+                // asking one is applied in its turn (CR 616.1f).
+                if (path.Count == 0)
+                {
+                    asks = true;
+                    return;
+                }
+
+                var then = applicable.Where(e => e.RequiresChoice).Select(e => e.Instead(current))
+                    .FirstOrDefault(words => words != null);
+                if (then != null) besides.Add(then);
+                Add(current);
+                if (then != null) besides.RemoveAt(besides.Count - 1);
                 return;
             }
 

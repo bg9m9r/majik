@@ -11,7 +11,7 @@ namespace Majik.Core.Costs;
 /// its owner's hand." The creature is the player's choice
 /// (<see cref="IChooseCardsCost"/>, asked before anything is paid, CR 602.2b)
 /// among their attacking creatures that are unblocked
-/// (<see cref="CombatMembershipRegistry.IsUnblocked"/>), so the cost cannot
+/// (<see cref="CombatState.IsUnblocked"/>), so the cost cannot
 /// be paid before blockers are declared (CR 509.1h) or with a blocked
 /// attacker. Paying it removes the creature from combat (CR 506.4) and
 /// records what it was attacking (<see cref="Record"/>), which the ability
@@ -45,11 +45,9 @@ public sealed class ReturnUnblockedAttackerCost : ICost, IChooseCardsCost, IRemo
     public IReadOnlyList<ICard> EligibleCards(Player player)
     {
         if (player == null) return Array.Empty<ICard>();
-        var combat = CombatMembershipRegistryProvider.Current;
-        return combat.Attacking()
-            .Where(p => p.Zone == ZoneType.Battlefield
-                && ReferenceEquals(p.Controller, player)
-                && combat.IsUnblocked(p))
+        if (CombatStatus.Of(player) is not { } combat) return Array.Empty<ICard>();
+        return combat.AttackingCreatures()
+            .Where(p => ReferenceEquals(p.Controller, player) && combat.IsUnblocked(p))
             .OrderBy(p => p.IsToken)
             .ThenBy(p => p.GetEffectivePower())
             .ThenBy(p => p.InstanceId)
@@ -75,7 +73,7 @@ public sealed class ReturnUnblockedAttackerCost : ICost, IChooseCardsCost, IRemo
         // chosen among two or more: the cost never chooses for the player).
         var returned = (Permanent)Majik.Core.Costs.ChosenCards.Resolve(this, player)[0];
         ChosenCards = null;
-        Record = new ReturnedAttacker(returned, returned.Ref, CombatMembershipRegistryProvider.Current.AttackedBy(returned));
+        Record = new ReturnedAttacker(returned, returned.Ref, CombatStatus.Of(player)?.DefenderOf(returned));
 
         Majik.Core.Events.EventBusRegistry.Get(player)?.Publish(
             new Majik.Core.Events.CardRevealedEvent(_revealed, player, _revealed.Zone, "ninjutsu"));

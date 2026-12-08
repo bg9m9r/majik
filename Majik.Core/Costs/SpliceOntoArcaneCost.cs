@@ -102,7 +102,7 @@ public sealed class SpliceOntoArcaneCost : IAdditionalCost
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (!CurrentTypes.HasSubtype(_arcaneTarget, CardSubtype.Arcane)) return false;
         if (_splicedCard.Zone != ZoneType.Hand) return false;
-        return caster.ManaPool.Pay(_spliceCost).Success;
+        return caster.ManaPool.CanPay(_spliceCost);
     }
 
     /// <summary>

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Dimir Aqueduct	hash	e7477e6960f81517	
 Dimir Aqueduct	0	-	(no mana cost) Land
-Dimir Aqueduct	1	-	This land enters tapped.
+Dimir Aqueduct	1	family:enters-tapped(this)	This land enters tapped.
 Dimir Aqueduct	2	-	When this land enters, return a land you control to its owner's hand.
-Dimir Aqueduct	3	-	{T}: Add {U}{B}.
+Dimir Aqueduct	3	family:tap-for-mana(UB)	{T}: Add {U}{B}.

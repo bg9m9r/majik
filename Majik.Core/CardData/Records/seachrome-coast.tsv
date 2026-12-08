@@ -2,4 +2,4 @@ card	line	proved by	text
 Seachrome Coast	hash	3fd0c09c16a43611	
 Seachrome Coast	0	-	(no mana cost) Land
 Seachrome Coast	1	-	This land enters tapped unless you control two or fewer other lands.
-Seachrome Coast	2	-	{T}: Add {W} or {U}.
+Seachrome Coast	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

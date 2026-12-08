@@ -2,5 +2,5 @@ card	line	proved by	text
 Hive of the Eye Tyrant	hash	9143672a71ec37a4	
 Hive of the Eye Tyrant	0	-	(no mana cost) Land
 Hive of the Eye Tyrant	1	-	If you control two or more other lands, this land enters tapped.
-Hive of the Eye Tyrant	2	-	{T}: Add {B}.
+Hive of the Eye Tyrant	2	family:tap-for-mana(B)	{T}: Add {B}.
 Hive of the Eye Tyrant	3	-	{3}{B}: Until end of turn, this land becomes a 3/3 black Beholder creature with menace and "Whenever this creature attacks, exile target card from defending player's graveyard." It's still a land.

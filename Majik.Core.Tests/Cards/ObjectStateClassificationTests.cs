@@ -41,7 +41,7 @@ public class ObjectStateClassificationTests
         "Card._castTimingRestriction", "Card._restrictedCastZones", "Card.IsVanillaShell",
         "Card.SelfManagesEntersWithCounters", "Card.PrintedEvoke", "Card.PrintedFlashback",
         "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedDiscardedThisTurnCost", "Card.PrintedAlternativeCost", "Card.UnreadAlternativeCost", "Card.PrintedSuspend", "Card.PrintedEscape", "Card.MiracleCost",
-        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.ZoneChanged", "Card.HeldBy",
+        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.Timestamp", "Card.ZoneChanged", "Card.HeldBy",
         "Card._commitDepth", "Card._keepsIdentity",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
@@ -68,14 +68,12 @@ public class ObjectStateClassificationTests
         "ContinuousEffectsService.ReportedReentry",
         // trigger scratch: the life amount a trigger saw, until it resolves
         // wiring: the card's graveyard-cast permission registration
-        "FestivalOfEmbersFactory._gates",
         // wiring: which cards already have their graveyard-exile ability bound
         "GraveyardExileBinder.Bound",
         // wiring: a hand's reveal list, kept per player
         "HandReveals.Lists",
         // trigger scratch: the damage amount a trigger saw, until it resolves
         // wiring: the card's graveyard-cast permission registration
-        "LurrusOfTheDreamDenFactory._gates",
         // cache: the cost declaration of a mana ability object
         "ManaAbilityCosts.Declarations",
         // wiring: which services a prowess ability is already subscribed to

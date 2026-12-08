@@ -56,35 +56,37 @@ public class ColorlessPipManaTests
         ManaCost.Parse("{C}").Should().Be(ManaCost.Parse("{C}"));
     }
 
-    // --- Pool: colorless mana lives in its own bucket ------------------------
+    // --- Mana: colorless is a type; there is no generic mana (CR 106.1b) -----
 
     [Fact]
-    public void Pool_Add_TracksColorlessSubsetOfGeneric()
+    public void ManaWrittenAsANumber_IsColorlessMana()
     {
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("{1}{C}"));
+        // Step 7.1 (#4598): an amount of mana has six counts, one per type. A
+        // producer that writes "{1}" makes one colorless mana, as "{C}" does.
+        var mana = ManaCounts.None.Add(ManaCost.Parse("{1}{C}"));
 
-        pool.Colorless.Should().Be(1, "the {C} mana is colorless-typed");
-        pool.Generic.Should().Be(2, "colorless mana also counts toward generic (CR 106.1c)");
-        pool.Total.Should().Be(2);
+        mana.Colorless.Should().Be(2, "mana with no colour is colorless mana (CR 106.1b)");
+        mana.Total.Should().Be(2);
     }
 
     // --- Payment: the {C} pip demands colorless mana (CR 107.4c) -------------
 
     [Fact]
-    public void GenericManaCannotPayColorlessPip()
+    public void ManaWrittenAsANumber_PaysAColorlessPip()
     {
-        // Two generic mana floating; cost is {1}{C}. The {1} is covered, but
-        // the {C} pip cannot be paid from generic mana.
-        var pool = ManaPool.Empty.AddGeneric(2);
+        // Step 7.1 (#4598), a named fix: the pool used to keep "generic mana"
+        // that could not pay {C}. Mana has no such type (CR 106.1b): two mana
+        // of no colour are two colorless mana, and they pay {1}{C} (CR 107.4c).
+        var mana = ManaCounts.None.Add(ManaCost.Parse("2"));
 
-        pool.CanPay(ManaCost.Parse("{1}{C}")).Should().BeFalse(
-            "generic mana cannot satisfy a {C} colorless pip (CR 107.4c)");
+        mana.CanPay(ManaCost.Parse("{1}{C}")).Should().BeTrue(
+            "mana with no colour is colorless mana, which pays a {C} pip (CR 106.1b, 107.4c)");
     }
 
     [Fact]
     public void ColoredManaCannotPayColorlessPip()
     {
-        var pool = ManaPool.Empty.AddColored(red: 1, blue: 1);
+        var pool = ManaCounts.None.AddColored(red: 1, blue: 1);
 
         pool.CanPay(ManaCost.Parse("{C}")).Should().BeFalse(
             "colored mana cannot satisfy a {C} colorless pip (CR 107.4c)");
@@ -93,7 +95,7 @@ public class ColorlessPipManaTests
     [Fact]
     public void ColorlessManaPaysColorlessPip()
     {
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("{1}{C}"));
+        var pool = ManaCounts.None.Add(ManaCost.Parse("{1}{C}"));
 
         pool.CanPay(ManaCost.Parse("{1}{C}")).Should().BeTrue();
         var (after, ok) = pool.Pay(ManaCost.Parse("{1}{C}"));
@@ -105,7 +107,7 @@ public class ColorlessPipManaTests
     public void ColorlessManaCanPayGenericRequirement()
     {
         // CR 106.1c — colorless mana is fine for generic costs.
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("{C}{C}"));
+        var pool = ManaCounts.None.Add(ManaCost.Parse("{C}{C}"));
 
         pool.CanPay(ManaCost.Parse("2")).Should().BeTrue(
             "colorless mana satisfies a generic {N} pip");
@@ -119,7 +121,7 @@ public class ColorlessPipManaTests
     {
         // {C}{C} floating; cost {1}{C}. One colorless pays the {C} pip; the
         // remaining colorless covers the {1} generic. Nothing left over.
-        var pool = ManaPool.Empty.Add(ManaCost.Parse("{C}{C}"));
+        var pool = ManaCounts.None.Add(ManaCost.Parse("{C}{C}"));
 
         var (after, ok) = pool.Pay(ManaCost.Parse("{1}{C}"));
         ok.Should().BeTrue();
@@ -131,7 +133,7 @@ public class ColorlessPipManaTests
     {
         // One colorless + one red. Cost {1}{C}: the {C} pip needs the lone
         // colorless, leaving the {1} to the red — payable.
-        var pool = ManaPool.Empty.AddColored(red: 1).Add(ManaCost.Parse("{C}"));
+        var pool = ManaCounts.None.AddColored(red: 1).Add(ManaCost.Parse("{C}"));
 
         pool.CanPay(ManaCost.Parse("{1}{C}")).Should().BeTrue();
 

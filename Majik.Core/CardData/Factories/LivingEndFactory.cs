@@ -185,7 +185,10 @@ public static class LivingEndFactory
                 // the player who exiled it (CR 110.2 — "their battlefield").
                 // ZoneService routing here is what makes ETB triggers fire
                 // (mirrors PR #165 / #174 wiring).
+                // CR 613.7m — they all enter at once, so their timestamps are
+                // in APNAP order whatever order this loop puts them in.
                 // ---------------------------------------------------------
+                using var atOnce = Majik.Core.Game.TimestampAuthority.Of(p.Caster).Together();
                 foreach (var player in p.AllPlayers)
                 {
                     if (!exiledByPlayer.TryGetValue(player, out var cards)) continue;

@@ -144,8 +144,11 @@ public class PerFormatLegalityTests
         problems.Should().ContainSingle().Which.Kind.Should().Be(DeckProblemKind.TooManyCopies);
     }
 
-    /// <summary>Every built-in deck is legal in Modern (#4699). A seed refresh
-    /// that bans a card of one of them fails here, naming the deck and card.</summary>
+    /// <summary>Every built-in deck is legal in Modern, main deck and sideboard
+    /// together (#4699, #4982): sizes, copy limits (CR 100.2a, 100.4a) and each
+    /// card's legality. A seed refresh that bans a card of one of them fails
+    /// here, naming the deck and card. A card the engine cannot play yet is no
+    /// matter of legality; <see cref="BotDeckAvailability"/> answers that.</summary>
     [Fact]
     public void BuiltInDecks_AreAllLegalInModern()
     {
@@ -153,11 +156,12 @@ public class PerFormatLegalityTests
             from archetype in BotDeckCatalog.AllArchetypes
             let main = Entries(BotDeckCatalog.Get(archetype))
             let side = Entries(BotDeckCatalog.GetSideboard(archetype))
-            from problem in DeckValidator.Check(main, side, GameFormat.Modern, Cards)
-            where problem.Kind is DeckProblemKind.Banned or DeckProblemKind.NotLegal
+            from problem in DeckCheck.Problems(main, side, GameFormat.Modern, Cards)
+            where problem.Kind is not (DeckProblemKind.NotImplemented or DeckProblemKind.NotPlayable)
             select $"{archetype}: {problem.Message}";
 
-        illegal.Should().BeEmpty();
+        // As one string, so a failure names every deck and card, not the first ten.
+        string.Join('\n', illegal).Should().BeEmpty();
 
         static DeckListEntry[] Entries(IReadOnlyList<string> names) =>
             names.GroupBy(n => n, StringComparer.Ordinal).Select(g => new DeckListEntry(g.Key, g.Count())).ToArray();

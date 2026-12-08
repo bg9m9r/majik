@@ -1,4 +1,4 @@
 card	line	proved by	text
 Quick Study	hash	f395f613b6f1ffc7	
-Quick Study	0	-	{2}{U} Instant
-Quick Study	1	-	Draw two cards.
+Quick Study	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Instant
+Quick Study	1	family:draw-cards(2)	Draw two cards.

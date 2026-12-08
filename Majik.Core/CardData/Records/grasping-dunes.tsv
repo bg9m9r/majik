@@ -1,5 +1,5 @@
 card	line	proved by	text
 Grasping Dunes	hash	64271bea1e0db048	
 Grasping Dunes	0	-	(no mana cost) Land — Desert
-Grasping Dunes	1	-	{T}: Add {C}.
+Grasping Dunes	1	family:tap-for-mana(C)	{T}: Add {C}.
 Grasping Dunes	2	-	{1}, {T}, Sacrifice this land: Put a -1/-1 counter on target creature. Activate only as a sorcery.

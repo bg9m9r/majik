@@ -59,6 +59,9 @@ public static class GameBuilder
         foreach (var observer in setup.Options.Observers) observer.Attach(game);
 
         for (var i = 0; i < players.Length; i++) AddDeck(game, players[i], seats[i]);
+        // CR 903.9b — each commander's return to the command zone, on the
+        // game's bus with every other replacement effect.
+        CommanderReturnReplacement.Register(game);
         for (var i = 0; i < players.Length; i++)
         {
             if (seats[i].Sideboard is { } sideboard) AddToSideboard(game, players[i], sideboard);
@@ -142,7 +145,7 @@ public static class GameBuilder
         // the same cards are its commanders; the record and its counts are
         // the copy's own, made by the rebinder like everything else (#4757).
         var commanders = source is null ? new CommanderState() : (CommanderState)state.Rebinder.Rebind(source.Commanders)!;
-        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders);
+        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source?.Combat);
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
             game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap);
@@ -150,6 +153,8 @@ public static class GameBuilder
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
         CarryLifeReplacements(players, services.Replacements, state.Rebinder);
+        // CR 903.9b — the copy's own, over its own Commander state.
+        CommanderReturnReplacement.Register(game);
         return (game, state);
     }
 
@@ -291,6 +296,8 @@ public static class GameBuilder
             else
             {
                 owner.Zones.GetZone(ZoneType.Library).AddCard(card);
+                // CR 613.7d: a card is made as a library card, so no zone change stamps it.
+                ((Card)card).StampAsSetUp(game.Timestamps);
             }
         }
     }

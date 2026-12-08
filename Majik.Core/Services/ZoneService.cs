@@ -73,6 +73,20 @@ public class ZoneService
     }
 
     /// <summary>
+    /// CR 732.1 — put back a card that a reversed action had moved (a cast
+    /// that was backed out of or could not be completed). The action is undone,
+    /// so the way back is not an event: no replacement effect applies to it
+    /// (CR 614.1), whatever replaces a move between those zones (a commander's
+    /// owner is not asked, CR 903.9b; "exile it instead" does not exile it).
+    /// It is committed and announced like any other move.
+    /// </summary>
+    internal void PutBackReversed(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null)
+    {
+        card = Revealed(card);
+        CommitMove(card, fromZone, BuildIntent(card, fromZone, toZone, controller));
+    }
+
+    /// <summary>
     /// CR 406.3 — exile <paramref name="card"/> face down: only
     /// <paramref name="mayLook"/> may look at it (empty for "you can't look at
     /// it"). Same replacement / event path as <see cref="MoveCard"/>; the flag
@@ -379,12 +393,15 @@ public class ZoneService
         try
         {
             card.HeldBy?.RemoveCard(card);
+            var madeThere = card.Zone == destination.Type;
             // Controller first, so what it registers as it arrives reads it.
             TakeController(card, destination.Type, destination.Player);
             destination.Place(card, index: null);
+            // CR 613.7d: stamped by the zone change itself (Card.Zone), except a
+            // card placed in the zone it was made in (a library), which changes none.
+            if (madeThere) card.StampAsSetUp(Majik.Core.Game.TimestampAuthority.For(card));
             if (destination.Type == ZoneType.Battlefield && card is Permanent permanent)
             {
-                permanent.MarkEnteredBattlefield();         // CR 613.7d
                 EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b
                 permanent.ClearSummoningSickness();         // CR 302.6
             }
@@ -406,7 +423,7 @@ public class ZoneService
         }
         else if (zone is ZoneType.Hand or ZoneType.Library
                  or ZoneType.Graveyard or ZoneType.Exile
-                 or ZoneType.Sideboard)
+                 or ZoneType.Sideboard or ZoneType.Command)
         {
             card.SetController(card.Owner);
         }
@@ -689,7 +706,7 @@ public class ZoneService
 
         if (finalToZone == ZoneType.Battlefield && card is Permanent permanent)
         {
-            permanent.MarkEnteredBattlefield();
+            // CR 613.7d — it was stamped as its zone changed (Card.Zone).
             // CR 614.1c — enters with the tapped status; not a tap (no event).
             if (intent.EntersTapped && !permanent.IsTapped)
             {

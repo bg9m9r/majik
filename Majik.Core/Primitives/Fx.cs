@@ -284,6 +284,9 @@ public static class Fx
         player.Zones.Library.RemoveCard(card);
         player.Zones.Hand.AddCard(card);
         card.SetZone(ZoneType.Hand);
+        // CR 614.6 / 903.9b — a commander its owner put into the command zone
+        // instead was not put into a hand: no card was drawn.
+        if (card.Zone != ZoneType.Hand) return;
         (eventBus ?? EventBusRegistry.Get(player))?.Publish(new CardDrawnEvent(card, player));
     }
 
@@ -1030,14 +1033,14 @@ public static class Fx
     /// <summary>
     /// CR 106.4 — add the mana parsed from <paramref name="manaShortForm"/>
     /// (e.g. <c>"BBB"</c>, <c>"{R}{R}"</c>) to <paramref name="player"/>'s
-    /// mana pool. Empty / whitespace adds nothing. Backs the DSL
-    /// <c>AddMana</c> resolve-kind (ritual-shaped spells).
+    /// mana pool, as mana <paramref name="source"/> produced (CR 106.3) that
+    /// empties with the step. Empty / whitespace adds nothing.
     /// </summary>
-    public static void AddMana(Player player, string manaShortForm)
+    public static void AddMana(Player player, string manaShortForm, ObjectRef source)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (string.IsNullOrWhiteSpace(manaShortForm)) return;
-        player.AddManaToPool(ManaCost.Parse(manaShortForm));
+        player.AddManaToPool(ManaCost.Parse(manaShortForm), source, Majik.Core.Mana.ManaDuration.Step);
     }
 
     // ------------------------------------------------------------------

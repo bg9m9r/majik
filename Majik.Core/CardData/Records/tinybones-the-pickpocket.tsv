@@ -1,5 +1,5 @@
 card	line	proved by	text
 Tinybones, the Pickpocket	hash	4b25d7561c00fbe2	
 Tinybones, the Pickpocket	0	-	{B} Legendary Creature — Skeleton Rogue 1/1
-Tinybones, the Pickpocket	1	-	Deathtouch
+Tinybones, the Pickpocket	1	family:combat-keyword(deathtouch)	Deathtouch
 Tinybones, the Pickpocket	2	-	Whenever Tinybones deals combat damage to a player, you may cast target nonland permanent card from that player's graveyard, and mana of any type can be spent to cast that spell.

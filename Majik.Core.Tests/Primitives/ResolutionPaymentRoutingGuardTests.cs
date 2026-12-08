@@ -100,6 +100,10 @@ public sealed class ResolutionPaymentRoutingGuardTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(f => Regex.IsMatch(StripComments(File.ReadAllText(f)), @"\.ChooseToPayAsync\("))
             .Select(f => Path.GetFileName(f))
+            // #4609 — the adapter that hands the payer's agent the question
+            // asked of its front on the decisions channel (ChannelAgent). It
+            // asks nothing itself: whoever asked is found where they asked.
+            .Where(f => f != "AgentDecider.cs")
             .ToList();
         callers.Should().BeEquivalentTo(new[] { "ResolutionPayment.cs" });
     }

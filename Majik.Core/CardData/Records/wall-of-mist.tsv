@@ -1,4 +1,4 @@
 card	line	proved by	text
 Wall of Mist	hash	4df4654926e2caff	
-Wall of Mist	0	-	{1}{U} Creature — Wall 0/5
-Wall of Mist	1	-	Defender
+Wall of Mist	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Wall 0/5
+Wall of Mist	1	family:combat-keyword(defender)	Defender

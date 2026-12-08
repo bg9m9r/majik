@@ -1,6 +1,6 @@
 card	line	proved by	text
 Sedgemoor Witch	hash	983bb01067f4db87	
 Sedgemoor Witch	0	-	{2}{B} Creature — Human Warlock 3/2
-Sedgemoor Witch	1	-	Menace
+Sedgemoor Witch	1	family:combat-keyword(menace)	Menace
 Sedgemoor Witch	2	-	Ward—Pay 3 life.
 Sedgemoor Witch	3	-	Magecraft — Whenever you cast or copy an instant or sorcery spell, create a 1/1 black and green Pest creature token with "When this token dies, you gain 1 life."

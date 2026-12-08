@@ -1,6 +1,6 @@
 card	line	proved by	text
 Suburban Sanctuary	hash	cb056b38795a04a1	
 Suburban Sanctuary	0	-	(no mana cost) Land
-Suburban Sanctuary	1	-	This land enters tapped.
-Suburban Sanctuary	2	-	{T}: Add {G} or {W}.
+Suburban Sanctuary	1	family:enters-tapped(this)	This land enters tapped.
+Suburban Sanctuary	2	family:tap-for-mana(G or W)	{T}: Add {G} or {W}.
 Suburban Sanctuary	3	-	{4}, {T}: Surveil 1.

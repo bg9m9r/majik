@@ -1,5 +1,5 @@
 card	line	proved by	text
 Yavimaya Coast	hash	316082b0c6ff0f8c	
-Yavimaya Coast	0	-	(no mana cost) Land
-Yavimaya Coast	1	-	{T}: Add {C}.
-Yavimaya Coast	2	-	{T}: Add {G} or {U}. This land deals 1 damage to you.
+Yavimaya Coast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Yavimaya Coast	1	family:tap-for-mana(C)	{T}: Add {C}.
+Yavimaya Coast	2	family:tap-for-mana-and-damage(G or U;1)	{T}: Add {G} or {U}. This land deals 1 damage to you.

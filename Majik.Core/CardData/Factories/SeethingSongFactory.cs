@@ -62,9 +62,9 @@ public static class SeethingSongFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Seething Song: add {R}{R}{R}{R}{R}.", () =>
+            Effect.WithContext("Seething Song: add {R}{R}{R}{R}{R}.", rc =>
             {
-                controller.AddManaToPool(ManaCost.Parse(ManaProduced));
+                controller.AddManaToPool(ManaCost.Parse(ManaProduced), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }),
         };
     }

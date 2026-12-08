@@ -1,6 +1,6 @@
 card	line	proved by	text
 Piranha Marsh	hash	70f4c0d3ad4fd199	
 Piranha Marsh	0	-	(no mana cost) Land
-Piranha Marsh	1	-	This land enters tapped.
+Piranha Marsh	1	family:enters-tapped(this)	This land enters tapped.
 Piranha Marsh	2	-	When this land enters, target player loses 1 life.
-Piranha Marsh	3	-	{T}: Add {B}.
+Piranha Marsh	3	family:tap-for-mana(B)	{T}: Add {B}.

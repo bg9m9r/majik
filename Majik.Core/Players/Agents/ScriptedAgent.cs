@@ -325,13 +325,54 @@ public sealed class ScriptedAgent : IPlayerAgent
         return Task.FromResult(true);
     }
 
+    private readonly Queue<Func<IReadOnlyList<ICard>, ICard?>> _libraryPicks = new();
+
+    /// <summary>Every library search this agent was asked about, in order:
+    /// the cards offered and the prompt's label (CR 701.19).</summary>
+    public List<(IReadOnlyList<ICard> Candidates, string KindLabel)> LibraryPicksSeen { get; } = new();
+
+    /// <summary>The answer to the next library search: a card of the ones
+    /// offered, or null to find nothing (CR 701.19b). With nothing queued the
+    /// first card offered is found.</summary>
+    public void QueueLibraryPick(Func<IReadOnlyList<ICard>, ICard?> chooser) => _libraryPicks.Enqueue(chooser);
+
     public Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
-        => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
+    {
+        LibraryPicksSeen.Add((candidates.ToList(), kindLabel));
+        if (_libraryPicks.Count == 0) return Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
+        var pick = _libraryPicks.Dequeue()(candidates);
+        if (pick is not null && !candidates.Any(c => ReferenceEquals(c, pick)))
+            throw new InvalidOperationException($"ScriptedAgent: the queued library pick {pick.Name} was not offered ({kindLabel}).");
+        return Task.FromResult(pick);
+    }
+
+    private readonly Queue<int> _replacementOrders = new();
+
+    /// <summary>CR 616.1 — queue the index of the order to pick the next time
+    /// this seat orders replacement effects. Unqueued: the first order.</summary>
+    public void QueueReplacementOrder(int index) => _replacementOrders.Enqueue(index);
+
+    /// <summary>CR 616.1 — the orders this seat was offered, each time it was
+    /// asked to order replacement effects.</summary>
+    public List<IReadOnlyList<string>> ReplacementOrdersAsked { get; } = new();
+
+    public Task<int> ChooseReplacementOrderAsync(
+        GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default)
+    {
+        ReplacementOrdersAsked.Add(orders);
+        return Task.FromResult(_replacementOrders.Count > 0 ? _replacementOrders.Dequeue() : 0);
+    }
+
+    /// <summary>The yes/no questions this seat was asked, in order.</summary>
+    public List<string> YesNoAsked { get; } = new();
 
     public Task<bool> ChooseYesNoAsync(
         string question, BotIntent intent, CancellationToken ct = default)
-        => Task.FromResult(Pop(_yesNoAnswers, "yes/no"));
+    {
+        YesNoAsked.Add(question);
+        return Task.FromResult(Pop(_yesNoAnswers, $"yes/no ({question})"));
+    }
 
     /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No dequeues a queued

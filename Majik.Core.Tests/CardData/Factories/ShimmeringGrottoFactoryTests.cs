@@ -148,7 +148,7 @@ public class ShimmeringGrottoFactoryTests
         var activator = new ManaAbilityActivator();
         activator.ActivateManaAbility(colorless, alice);
 
-        alice.ManaPool.Generic.Should().Be(1, "Add {C}");
+        alice.ManaPool.Colorless.Should().Be(1, "Add {C}");
         land.IsTapped.Should().BeTrue();
     }
 
@@ -198,7 +198,7 @@ public class ShimmeringGrottoFactoryTests
         alice.ManaPool.Black.Should().Be(expected.Black);
         alice.ManaPool.Red.Should().Be(expected.Red);
         alice.ManaPool.Green.Should().Be(expected.Green);
-        alice.ManaPool.Generic.Should().Be(0,
+        alice.ManaPool.Colorless.Should().Be(0,
             "the seed {1} was spent on the any-colour cost");
         land.IsTapped.Should().BeTrue();
     }

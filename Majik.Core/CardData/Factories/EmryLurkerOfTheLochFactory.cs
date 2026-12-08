@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Rules;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -43,15 +44,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AdditionalCost.Tap"/> cost. The resolution effect picks
 ///   the first artifact card in the controller's graveyard (deterministic
 ///   v1 — same posture as Stoneforge Mystic's "first Equipment in hand"
-///   picker), then stamps a runtime grave-cast grant on that card via
-///   <see cref="Card.GrantRuntimeGraveyardCast"/> with the card's own
-///   printed mana cost. Mirrors Yawgmoth's Will / Lurrus of the Dream-
-///   Den's grant shape — the existing
-///   <see cref="GraveyardCastAlternativeCost"/> machinery handles the
-///   zone-restriction lift, alternative-cost-replaces-printed-cost mana
-///   payment, and default post-resolution destination (battlefield for
-///   permanent cards) for free.
-///
+///   picker), which the controller may then cast for its own cost until end of
+///   turn (<see cref="ZonePlayPermissions.CardFromGraveyardUntilEndOfTurn"/>);
+///   the priority offer lists it.
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>Target prompt for the activated ability</b>: oracle says "choose
@@ -60,11 +55,6 @@ namespace Majik.Core.CardData.Factories;
 ///   requires threading <see cref="Players.Agents.TargetRequest"/>
 ///   through <see cref="ActivatedAbility.TargetRequests"/>; same gap as
 ///   Stoneforge Mystic's "attach to a creature you control".
-/// - <b>Until-end-of-turn grant clearing</b>: the
-///   <see cref="Card.RuntimeGraveyardCastCost"/> stamp is not cleared at
-///   end of turn. Same posture as Yawgmoth's Will — the stamp is benign
-///   past EOT for the same reasons. A bus-aware overload could subscribe
-///   to <c>TurnEndedEvent</c> and clear the stamp; deferred.
 /// - <b>"Timing rules still apply" gate</b>: the reminder text says
 ///   sorceries from the graveyard are still sorcery-speed. The shared
 ///   <see cref="GraveyardCastAlternativeCost"/> defers timing checks to
@@ -153,12 +143,8 @@ public static class EmryLurkerOfTheLochFactory
         // You may cast that card this turn." (CR 118.9).
         //
         // On resolution: pick the first artifact card in the controller's
-        // graveyard (deterministic v1 — see class xmldoc), then stamp a
-        // runtime grave-cast grant on it via Card.GrantRuntimeGraveyardCast
-        // with the card's own printed mana cost. Mirrors Yawgmoth's Will
-        // / Lurrus of the Dream-Den's grant shape — callers cast the
-        // stamped card by composing a GraveyardCastAlternativeCost from
-        // the stamped cost.
+        // graveyard (deterministic v1 — see class xmldoc), which they may cast
+        // for its own cost until end of turn.
         // ----------------------------------------------------------------
         var activatedEffect = new Effect(
             $"{CardName}: grant grave-cast on first artifact in graveyard",
@@ -166,7 +152,7 @@ public static class EmryLurkerOfTheLochFactory
             {
                 var pick = FindArtifactCardInGraveyard(owner);
                 if (pick == null) return;
-                pick.GrantRuntimeGraveyardCast(pick.ManaCostValue);
+                ZonePlayPermissions.CardFromGraveyardUntilEndOfTurn(pick, owner);
             });
 
         var activatedAbility = new ActivatedAbility(

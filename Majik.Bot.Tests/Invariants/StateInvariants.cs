@@ -119,6 +119,34 @@ public sealed class CommanderInvariant : IInvariant
 }
 
 /// <summary>
+/// CR 704.6d / 903.9a — when a player has priority, no commander is in a
+/// graveyard or in exile without its owner having been asked: each one there is
+/// the object its owner left there. A commander whose owner has left the game
+/// is nobody's to move.
+/// </summary>
+public sealed class CommanderLeftBehindInvariant : IInvariant
+{
+    public string Rule => "704.6d";
+    public string Description => "A commander is in a graveyard or in exile only if its owner left it there";
+    public CheckPoint When => CheckPoint.Priority;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        if (game.Commanders is not { } state) return findings;
+        foreach (var (_, zone, card) in game.CardsInZones())
+        {
+            if (zone is not (ZoneType.Graveyard or ZoneType.Exile)) continue;
+            if (!state.IsCommander(card) || card.Owner is not { HasLost: false }) continue;
+            if (!state.OwnerLeftItThere(card))
+                findings.Add(new("commander-owner-not-asked", $"{card.InstanceId}",
+                    $"{card.Name} is in {zone} and its owner was not asked about it"));
+        }
+        return findings;
+    }
+}
+
+/// <summary>
 /// CR 704.3 / 704.5 — when a player has priority no state-based action is
 /// pending. The conditions are restated here from the rules on purpose, so the
 /// check does not agree with the engine by construction.
@@ -245,7 +273,7 @@ public sealed class CombatStateInvariant : IInvariant
         var findings = new List<Finding>();
         var inCombatPhase = game.Step is StepStateType.BeginningOfCombat or StepStateType.DeclareAttackers
             or StepStateType.DeclareBlockers or StepStateType.CombatDamage or StepStateType.EndOfCombat;
-        foreach (var p in CombatMembershipRegistryProvider.Current.AttackingOrBlocking())
+        foreach (var p in CombatStatus.AttackingOrBlocking(game.Players.FirstOrDefault()))
         {
             if (!inCombatPhase)
                 findings.Add(new("outside-combat", $"{p.InstanceId}:{game.Turn}", $"{p.Name} is still attacking or blocking in {game.Step}"));
@@ -270,9 +298,28 @@ public sealed class ManaPoolEmptiesInvariant : IInvariant
     {
         foreach (var p in game.Players)
         {
-            var left = p.ManaPool.Total - p.ManaProvenance.Count(s => s.DoesNotEmpty);
+            var left = p.ManaPool.Units.Count(u => u.Lasts == Majik.Core.Mana.ManaDuration.Step);
             if (left <= 0) continue;
             yield return new("floating-mana", $"{p.Name}:{game.Where}", $"{p.Name} keeps {left} mana after the {game.Step} step");
+        }
+    }
+}
+
+/// <summary>CR 106.3 — mana is produced by an object: every unit in a pool
+/// names the object that made it (#4598).</summary>
+public sealed class ManaUnitSourceInvariant : IInvariant
+{
+    public string Rule => "106.3";
+    public string Description => "Every unit of mana in a pool names the object that made it";
+    public CheckPoint When => CheckPoint.Priority | CheckPoint.StepEnd;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        foreach (var p in game.Players)
+        {
+            var unsourced = p.ManaPool.Units.Count(u => u.Source == default);
+            if (unsourced <= 0) continue;
+            yield return new("mana-without-source", $"{p.Name}:{game.Where}", $"{p.Name} has {unsourced} mana no object made");
         }
     }
 }

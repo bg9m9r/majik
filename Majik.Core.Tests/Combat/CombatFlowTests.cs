@@ -129,9 +129,9 @@ public class CombatFlowTests
     [Fact]
     public async Task RunCombatFromBlocks_DealsDamage_WithoutRedeclaringAttack()
     {
-        // Combat entered with a pre-built attack plan (declaration happened
-        // "live": attacker already tapped) must run blocks + damage WITHOUT
-        // re-declaring or re-firing CR 508.1f attack events.
+        // Combat entered past the declaration (it happened "live": the game's
+        // combat has the attacker, already tapped) must run blocks + damage
+        // WITHOUT re-declaring or re-firing CR 508.1f attack events.
         var atk = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
         atk.SetOwner(_alice); atk.SetController(_alice);
         _game.Place(_alice, atk);
@@ -148,12 +148,11 @@ public class CombatFlowTests
         var flow = _game.Services.Combat;
         var bobAgent = new ScriptedAgent();
         bobAgent.QueueBlockers(BlockPlan.None);
-        var attackPlan = new CombatPlan(new[] {
-            new Majik.Core.Players.Agents.AttackerDeclaration(atk, _bob) });
+        LiveAttack.Declare(_alice, _bob, atk);
 
         await flow.RunCombatFromBlocksAsync(
             _alice, _bob, bobAgent,
-            attackPlan, NewContext());
+            NewContext());
 
         attacksFired.Should().Be(0, "the declaration half already ran live");
         _bob.LifeTotal.Should().BeLessThan(20, "the damage half ran (no-block agent)");

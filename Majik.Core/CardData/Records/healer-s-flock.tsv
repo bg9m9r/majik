@@ -1,4 +1,4 @@
 card	line	proved by	text
 Healer's Flock	hash	228506592c8fc6b2	
-Healer's Flock	0	-	{W}{W}{W} Creature — Bird 3/3
-Healer's Flock	1	-	Flying, lifelink
+Healer's Flock	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W}{W} Creature — Bird 3/3
+Healer's Flock	1	family:combat-keyword(flying;lifelink)	Flying, lifelink

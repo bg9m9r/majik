@@ -2,4 +2,4 @@ card	line	proved by	text
 Sundown Pass	hash	e60b432c7df6f053	
 Sundown Pass	0	-	(no mana cost) Land
 Sundown Pass	1	-	This land enters tapped unless you control two or more other lands.
-Sundown Pass	2	-	{T}: Add {R} or {W}.
+Sundown Pass	2	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.

@@ -76,8 +76,18 @@ public static class OracleManaBinder
 
     // {T}: Add one mana of any color.  — Mox Opal, City of Brass, etc.
     // Bind as five separate ManaAbility options (one per WUBRG).
+    // Not "... of any color in your commander's color identity": that clause
+    // is CommanderIdentityManaRegex's, and never five free colours.
     private static readonly Regex TapForAnyColorRegex = new(
-        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color",
+        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color(?!\s+in\s+your\s+commander)",
+        RegexOptions.IgnoreCase);
+
+    // {T}: Add one mana of any color in your commander's color identity.
+    // — Command Tower, Arcane Signet, Commander's Sphere, Path of Ancestry,
+    // Hidden Hideout (CR 903.4, 106.5). Bound by CommanderIdentityMana: only
+    // the colours of the controller's commanders' identity, none without one.
+    private static readonly Regex CommanderIdentityManaRegex = new(
+        @"(?<!,\s*)\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color\s+in\s+your\s+commander's\s+color\s+identity\.?",
         RegexOptions.IgnoreCase);
 
     // {T}, Pay 1 life: Add {U} or {R}.  — Modern Horizons "Horizon Canopy"
@@ -155,7 +165,7 @@ public static class OracleManaBinder
     // Kamigawa). A {C}-producing mana ability with an additional "lose 2 life"
     // activation cost (CR 605.1a / 119.4). The "spent on an instant/sorcery →
     // can't be countered" rider (CR 701.5b / 106.4) is wired via the produced
-    // {C}'s ManaAbility.ProvenanceReaction (per-slot mana provenance →
+    // {C}'s ManaAbility.Rider (per-slot mana provenance →
     // PendingCastUncounterable → Spell.CannotBeCountered), in lock-step with
     // BoseijuWhoSheltersAllFactory. The pay-life cost prefix is
     // "{T}, Pay 2 life:" (NOT a bare {T}), so the bare tap-for-mana regexes
@@ -339,7 +349,7 @@ public static class OracleManaBinder
             foreach (var ability in added)
             {
                 ability.RestrictSpending(restriction);
-                if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+                if (printed?.Rider is { } rider) ability.Rider = rider;
             }
         }
         return string.Join('\n', kept);
@@ -404,7 +414,7 @@ public static class OracleManaBinder
             // (CR 605.1a / 119.4) PLUS the pay-time uncounterable rider
             // (CR 701.5b / 106.4). Lands are never routed through their
             // [CardName] factory, so this binder is the only LIVE path — it must
-            // wire the same ManaAbility.ProvenanceReaction
+            // wire the same ManaAbility.Rider
             // BoseijuWhoSheltersAllFactory does: the produced {C} slot fires the
             // reaction when ManaPaymentResolver consumes it, and if the object it
             // paid for is an instant/sorcery card, stamps PendingCastUncounterable
@@ -424,9 +434,11 @@ public static class OracleManaBinder
                         return Majik.Core.Rules.LifePayment.CanPay(c, 2);
                     },
                     additionalCostPayer: ManaAbilityCosts.PayLife(2));
-                boseiju.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
-                boseiju.ProvenanceAppliesTo = spell => CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Instant)
-                    || CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Sorcery);
+                boseiju.Rider = new Mana.ManaRider(
+                    "if that mana is spent on an instant or sorcery spell, that spell can't be countered",
+                    MarkUncounterableIfInstantOrSorcery,
+                    static spell => CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Instant)
+                        || CurrentTypes.HasType(spell, Majik.Core.Cards.Types.CardType.Sorcery));
                 payLifeLand.AddAbility(boseiju);
                 return;
             }
@@ -488,6 +500,15 @@ public static class OracleManaBinder
                 BindGemstoneMine(payLifeLand, text, controller);
                 return;
             }
+        }
+
+        // CR 903.4, 106.5 — "{T}: Add one mana of any color in your commander's
+        // color identity." is bound for every card that prints it by the one
+        // mechanism for the clause, then removed so nothing below reads it.
+        if (card is Permanent identityMana && CommanderIdentityManaRegex.IsMatch(text))
+        {
+            CommanderIdentityMana.AddTo(identityMana, controller);
+            text = CommanderIdentityManaRegex.Replace(text, string.Empty);
         }
 
         // Single source of truth for the bare-{T} mana clauses: ParseTapManaCosts
