@@ -58,9 +58,8 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="TriggeredAbility"/> firing on the controller's precombat main
 /// step (<see cref="Triggers.OnStepBegin"/> with
 /// <see cref="Majik.Core.StateMachine.StepStateType.PreCombatMain"/>; the
-/// "first" qualifier degrades to the precombat main, the standard posture
-/// <see cref="CabalTherapistFactory"/> takes — in a 1v1 game with no
-/// additional-main-phase effects the precombat main IS the first main phase).
+/// precombat main is the turn's first main phase and later ones are
+/// postcombat, CR 505.1a).
 /// The effect reads the charge-counter count, removes them all (CR 122),
 /// then adds that many mana of a single chosen color to the controller's pool
 /// (CR 106.6 — "mana of any color" lets the controller choose the color).

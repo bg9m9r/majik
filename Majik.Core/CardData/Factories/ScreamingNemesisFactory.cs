@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasHaste"/>.
 /// - <b>Damage-received trigger</b> (CR 603.1) over
 ///   <see cref="DamageDealtEvent"/> filtered to <c>TargetCard == this</c>.
-///   The amount of damage is captured off the event and forwarded by the
+///   "That much" is the firing's own TriggeringAmount, forwarded by the
 ///   resolved effect to the configured redirect target via
 ///   <see cref="Fx.DealDamageAny"/> (any target: player / creature /
 ///   planeswalker). When an <see cref="IEventBus"/> is supplied the effect
@@ -116,16 +116,14 @@ public static class ScreamingNemesisFactory
         //    damage to any other target. If a player is dealt damage this
         //    way, they can't gain life for the rest of the game."
         // Matches DamageDealtEvent (and its CombatDamageDealtEvent subclass)
-        // where TargetCard is this card. The amount is captured in a closure
-        // shared with the resolved effect.
+        // where TargetCard is this card. "That much" is the firing's own
+        // TriggeringAmount.
         // ----------------------------------------------------------------
-        int capturedAmount = 0;
-
         var effect = Effect.WithContext(
-            "Screaming Nemesis: deal captured damage to redirect target; lock life gain if a player",
+            "Screaming Nemesis: deal that much damage to redirect target; lock life gain if a player",
             rc =>
             {
-                if (capturedAmount <= 0) return;
+                if (rc.TriggeringAmount is not (> 0 and var amount)) return;
 
                 var trig = card.Abilities.OfType<ScreamingNemesisTrigger>().FirstOrDefault();
                 var target = trig?.RedirectTarget;
@@ -134,9 +132,6 @@ public static class ScreamingNemesisFactory
                 // "any OTHER target" — defensively refuse to redirect onto
                 // Screaming Nemesis itself (CR 115.4 — "other" exclusion).
                 if (ReferenceEquals(target, card)) return;
-
-                int amount = capturedAmount;
-                capturedAmount = 0; // clear so a future fire doesn't reuse it
 
                 // CR 119.2c — non-combat damage from a triggered ability.
                 Player? targetPlayer = target as Player;
@@ -162,12 +157,12 @@ public static class ScreamingNemesisFactory
         var trigger = new ScreamingNemesisTrigger(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<DamageDealtEvent>((e, _) =>
+            condition: new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
             {
                 if (e.TargetCard is not Creature recv) return false;
                 if (!ReferenceEquals(recv, card)) return false;
                 if (e.Amount <= 0) return false;
-                capturedAmount = e.Amount;
+                (ability as TriggeredAbility)?.SetTriggeringAmount(e.Amount);
                 return true;
             }),
             effects: new IEffect[] { effect });

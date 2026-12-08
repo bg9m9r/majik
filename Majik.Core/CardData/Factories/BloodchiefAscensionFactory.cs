@@ -59,20 +59,6 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="Create(Player, TriggerManager?)"/> overload registers
 /// both triggers so bus-driven firing works.
 ///
-/// ## Deferred
-///
-/// - <b>Agent "may" prompts</b>: both triggers' "you may …" choice is
-///   stubbed to "always yes" in v1. Real prompting depends on the
-///   <see cref="Players.Agents.IPlayerAgent"/> surface used by the rest
-///   of the optional-cost family (Bloodghast / Crawling Barrens) —
-///   same posture, same deferral.
-/// - <b>Multi-opponent "an opponent lost 2 or more life this turn"</b>:
-///   in 1v1 this collapses to "the lone opponent's
-///   <see cref="Player.LifeLostThisTurn"/>". v1 reads the triggering
-///   end-step opponent's tracker directly via the StepStartedEvent
-///   payload; in a true multiplayer game the predicate would also
-///   need to scan the controller's full opponent set, which the engine
-///   doesn't currently expose statically.
 /// </summary>
 [CardName("Bloodchief Ascension")]
 public static class BloodchiefAscensionFactory

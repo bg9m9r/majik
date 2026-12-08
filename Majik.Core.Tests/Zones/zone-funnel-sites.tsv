@@ -406,7 +406,6 @@ set-after-add	CardData/Factories/SanctifierEnVecFactory.cs	1
 set-after-add	CardData/Factories/SanctumOfUginFactory.cs	1
 set-after-add	CardData/Factories/ScapeshiftFactory.cs	2
 set-after-add	CardData/Factories/ScavengerGroundsFactory.cs	1
-set-after-add	CardData/Factories/ScavengingOozeFactory.cs	1
 set-after-add	CardData/Factories/ScrapworkMuttFactory.cs	1
 set-after-add	CardData/Factories/SealOfCleansingFactory.cs	1
 set-after-add	CardData/Factories/SealOfFireFactory.cs	1
@@ -448,7 +447,6 @@ set-after-add	CardData/Factories/SwordsToPlowsharesFactory.cs	1
 set-after-add	CardData/Factories/TaintedIndulgenceFactory.cs	1
 set-after-add	CardData/Factories/TearAsunderFactory.cs	1
 set-after-add	CardData/Factories/TectonicEdgeFactory.cs	1
-set-after-add	CardData/Factories/TeferiHeroOfDominariaFactory.cs	1
 set-after-add	CardData/Factories/TerramorphicExpanseFactory.cs	1
 set-after-add	CardData/Factories/TerrarionFactory.cs	1
 set-after-add	CardData/Factories/TersaLightshatterFactory.cs	2
@@ -501,13 +499,12 @@ set-after-add	CardData/Factories/WoodElvesFactory.cs	1
 set-after-add	CardData/Factories/WorldBreakerFactory.cs	2
 set-after-add	CardData/Factories/WrennAndRealmbreakerFactory.cs	1
 set-after-add	CardData/Factories/WrennAndSevenFactory.cs	1
-set-after-add	CardData/Factories/WrennsResolveFactory.cs	1
 set-after-add	CardData/Factories/YorionSkyNomadFactory.cs	2
 set-after-add	CardData/LandActivatedAbilityBinder.cs	1
 set-after-add	CardData/OracleLandActivatedAbilityBinder.cs	3
 set-after-add	CardData/OracleLoyaltyAbilityBinder.cs	1
 set-after-add	CardData/OracleSpellBinder.cs	2
-set-after-add	CardData/OracleTriggeredAbilityBinder.cs	6
+set-after-add	CardData/OracleTriggeredAbilityBinder.cs	5
 set-after-add	CardData/SagaBinder.cs	9
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/RevealUntilArtifactToBattlefieldTemplate.cs	1

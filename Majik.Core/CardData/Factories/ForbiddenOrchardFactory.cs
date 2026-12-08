@@ -65,13 +65,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Events.CardMovedEvent"/> fires (mirrors Doomed
 ///   Traveler / Manabarbs wiring posture).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Target-opponent selection in multiplayer</b>: "target opponent"
-///   limits the trigger to exactly one chosen opponent. In a 2-player game
-///   that opponent is unambiguous; the controller's agent picks in
-///   multiplayer (same posture as <see cref="ArchonOfCrueltyFactory"/>). The
-///   target is set via <see cref="TriggeredAbility.SetChosenTargets"/> before
-///   resolution. No target chosen → the resolution body is a no-op.
+/// The controller chooses the target opponent as the trigger is put on the
+/// stack (CR 603.3d). No target chosen → the resolution body is a no-op.
 /// </summary>
 [CardName("Forbidden Orchard")]
 public static class ForbiddenOrchardFactory

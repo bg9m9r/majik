@@ -2131,7 +2131,7 @@ public static class CardDefRuntime
                     // CR 701.19a — capture the destroyed permanent's controller
                     // BEFORE it leaves the battlefield; the "that player may
                     // search" rider (Boseiju, Who Endures) is offered to that
-                    // player, who is the OTHER player when an opponent's
+                    // player, not the ability's controller when an opponent's
                     // permanent is destroyed.
                     var affected = permanent.Controller;
 
@@ -2864,9 +2864,8 @@ public static class CardDefRuntime
     /// player's battlefield, controller-agnostic. Prefers the live
     /// <see cref="Majik.Core.Game.GameContext.AllPlayers"/> set when the
     /// resolution context carries a game; otherwise falls back to the
-    /// source/controller/target owners (the standard two-player shape the
-    /// pure-shape test path exercises — same posture as the legacy
-    /// DetentionSphere factory's closed-over fallback).
+    /// source/controller/target owners (the pure-shape test path, which has
+    /// no game and so no player list).
     /// </summary>
     private static IReadOnlyList<Permanent> CollectSameNamePermanents(
         Majik.Core.Abilities.ResolutionContext ctx,

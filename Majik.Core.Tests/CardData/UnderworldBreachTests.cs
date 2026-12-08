@@ -200,7 +200,7 @@ public class UnderworldBreachTests
     }
 
     [Fact]
-    public void Breach_EndStepOnOpponentsTurn_DoesNotSacrifice()
+    public void Breach_EndStepTrigger_FiresOnAnOpponentsEndStep_NotOnAnUpkeep()
     {
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
@@ -210,12 +210,11 @@ public class UnderworldBreachTests
         ub.SetZone(ZoneType.Library);
         _zones.MoveCard(ub, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
         _bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _alice));
+        triggers.PendingCount.Should().Be(0, "an upkeep is not the end step");
 
-        triggers.PendingCount.Should().Be(0,
-            "the trigger only fires on the controller's End step");
-        ub.Zone.Should().Be(ZoneType.Battlefield);
+        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
+        triggers.PendingCount.Should().Be(1, "\"the end step\" is every player's (CR 513.1a)");
     }
 
     [Fact]

@@ -38,9 +38,8 @@ namespace Majik.Core.CardData.Factories;
 /// <c>AbilityDefinition</c> schema does not express.
 ///
 /// ## Target request
-/// One target — "target opponent" (min 1 / max 1, CR 601.2c). The spell
-/// always has a legal target in a two-player game (it does not say "may"),
-/// so the target is chosen on cast even though the draw is conditional
+/// One target — "target opponent" (min 1 / max 1, CR 601.2c). It does not
+/// say "may", so the target is chosen on cast even though the draw is conditional
 /// (CR 608.2g — the draw is gated behind "if that player doesn't").
 ///
 /// ## Resolution (CR 608.2)

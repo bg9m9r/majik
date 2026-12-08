@@ -9,6 +9,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -122,7 +123,10 @@ public class QuestingBeastTests
         // Questing Beast deals 4 combat damage to Bob.
         bus.Publish(new CombatDamageDealtEvent(qb, _bob, 4));
         triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        // The target the controller chose as the trigger was put on the stack.
+        qb.Abilities.OfType<TriggeredAbility>().Single(a => a.TargetRequests.Count > 0)
+            .SetChosenTargets([[walker]]);
+        ContextResolve.ResolveStackTop(stack, _alice, _alice, _bob);
 
         // CR 510 / 120.3 — that much damage redirected to Bob's planeswalker.
         walker.Loyalty.Should().Be(1, "4 combat damage removes 4 loyalty from 5");

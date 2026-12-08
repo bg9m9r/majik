@@ -14,25 +14,14 @@ namespace Majik.Core.CardData.Factories;
 /// {3}{G}).
 ///
 /// Enchantment. Oracle text:
-///   "At the beginning of each end step, untap all lands you control."
+///   "At the beginning of your end step, untap all lands you control."
 ///
 /// ## Implemented (v1)
 ///
 /// - Enchantment shape, mana cost {3}{G}.
-/// - <b>"At the beginning of each end step" trigger (CR 603.1 /
-///   CR 500.7)</b> — wired via a raw
-///   <see cref="EventTriggerCondition{T}"/> over
-///   <see cref="StepStartedEvent"/> filtered to
-///   <c>StepType == End</c>. <b>No active-player filter</b> — printed
-///   text reads "each end step", meaning the trigger fires on every
-///   player's end step (CR 500.7 "each player"). This is intentionally
-///   different from <see cref="Abilities.Triggers.OnStepBegin"/>'s
-///   controller-only gating; Wilderness Reclamation is the classic
-///   abuse case for the difference (untaps lands for both your end step
-///   and your opponent's end step — though only your own end-step untap
-///   actually matters since you only need mana on your own turns; the
-///   opponent's end-step untap is wasted but does fire by the printed
-///   rules).
+/// - <b>"At the beginning of your end step" trigger (CR 603.2b)</b>: fires
+///   on <see cref="StepStartedEvent"/> for the end step of its controller's
+///   own turn, whatever the number of players.
 /// - On resolution: untap every <see cref="Land"/> the enchantment's
 ///   controller controls on the battlefield (CR 701.20 — untap a
 ///   permanent). Each <see cref="Permanent.Untap"/> call is guarded by
@@ -53,15 +42,6 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="TriggerManager"/>; tests fire it manually via
 /// <see cref="TriggeredAbility.IsTriggered"/> or by executing the effect
 /// directly. The two-arg overload registers it for bus-driven firing.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Multiplayer "each player"</b>: in two-player Modern, "each end
-///   step" = (active player's end step) + (opponent's end step) per
-///   turn. v1's predicate matches both correctly because there's no
-///   active-player filter. When multiplayer ships, the same predicate
-///   fires once per player's end step with no change — the printed
-///   "each" already aligns with the multi-player semantics.
 /// </summary>
 [CardName("Wilderness Reclamation")]
 public static class WildernessReclamationFactory
@@ -96,9 +76,8 @@ public static class WildernessReclamationFactory
         card.SetController(owner);
 
         // ----------------------------------------------------------------
-        // "At the beginning of each end step, untap all lands you
-        // control." CR 603.1 / CR 500.7. No active-player filter — the
-        // printed "each" fires on every player's end step.
+        // "At the beginning of your end step, untap all lands you
+        // control." CR 603.2b — the controller's own end step only.
         // ----------------------------------------------------------------
         var untapEffect = new Effect(
             $"{CardName}: untap all lands the controller controls",
@@ -124,7 +103,8 @@ public static class WildernessReclamationFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<StepStartedEvent>(
-                (e, _) => e.StepType == StepStateType.End),
+                static (e, ability) => e.StepType == StepStateType.End
+                    && ReferenceEquals(e.Player, ability.Controller)),
             effects: new IEffect[] { untapEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

@@ -203,11 +203,8 @@ public static class CrypticCommandFactory
     private static IEffect BuildTapOpponentsEffect(Player caster, ChosenSpellParams p) =>
         new Effect("Cryptic Command — tap all creatures your opponents control", () =>
         {
-            // Iterate every player and tap creatures controlled by anyone
-            // who isn't the caster. AllPlayers covers multiplayer; falls
-            // back to a single-opponent search via caster's view if absent
-            // (lossy — without AllPlayers we can't reach opponents in
-            // n-player; v1 best-effort).
+            // Every creature a player other than the caster controls. Without
+            // AllPlayers there is no player list to read.
             var players = p.AllPlayers;
             if (players == null) return;
             foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
