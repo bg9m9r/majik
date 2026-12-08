@@ -19,9 +19,10 @@ namespace Majik.Core.Api.Tests.Families;
 /// the cost is paid, the ability uses the stack and the Equipment becomes
 /// attached to the creature targeted; activated again at another creature,
 /// it moves there and is attached to one creature only (CR 301.5c). With the
-/// creature targeted gone as it resolves, nothing moves (CR 608.2b). It is
-/// refused at an opponent's creature and at a permanent that is no creature
-/// (CR 702.6a, 301.5) and with the cost one mana short. "Activate only as a
+/// creature targeted gone as it resolves, nothing moves (CR 608.2b). The
+/// targets the game offers are its controller's creatures and nothing else,
+/// no opponent's creature and no permanent that is no creature (CR 702.6a,
+/// 301.5). It is refused with the cost one mana short. "Activate only as a
 /// sorcery": the game offers the ability in its controller's main phase
 /// with the stack empty, and at no time a sorcery could not be cast (in its
 /// controller's upkeep, on an opponent's turn, with a spell on the stack),
@@ -124,17 +125,19 @@ public sealed class EquipLinesInAGameTests
             third.Zone.Should().Be(ZoneType.Battlefield);
         }
 
-        // "Target creature you control": not an opponent's creature, and not a permanent that is no creature.
-        foreach (var theirs in new[] { true, false })
+        // "Target creature you control": its controller's creatures and nothing
+        // else; not an opponent's creature, and not a permanent that is no
+        // creature (CR 702.6a, 301.5).
+        using (var game = new TestGame())
         {
-            using var game = new TestGame();
-            var (card, _, _, bobs) = Arrange(game, name);
-            var target = theirs ? bobs : (Permanent)game.Place(game.Alice, "Forest");
+            var (card, first, second, bobs) = Arrange(game, name);
+            var land = game.Place(game.Alice, "Forest");
             KeywordLines.Give(game, game.Alice, mana);
-            (await game.ActivateAsync(game.Alice, Equip(card, line.Parameters), target)).Should().BeFalse(
-                theirs ? $"{name} equips only a creature its controller controls (CR 702.6a)" : $"{name} equips only a creature (CR 301.5)");
-            await game.ResolveAsync();
-            card.AttachedTo.Should().BeNull();
+            var offered = await KeywordLines.TargetsOffered(
+                game, () => game.ActivateAsync(game.Alice, Equip(card, line.Parameters), first));
+            offered.Should().HaveCount(2, $"{name} equips only a creature its controller controls (CR 702.6a)")
+                .And.Contain(first).And.Contain(second)
+                .And.NotContain(bobs).And.NotContain(land);
         }
 
         // One mana short (CR 602.2b).
