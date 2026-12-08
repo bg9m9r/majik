@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -292,7 +293,7 @@ public class StubbornDenialTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

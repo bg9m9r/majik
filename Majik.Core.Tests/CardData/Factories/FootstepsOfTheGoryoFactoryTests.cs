@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -84,7 +85,7 @@ public class FootstepsOfTheGoryoFactoryTests
 
         var def = FootstepsOfTheGoryoFactory.BuildSpellDefinition(alice, o => o);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { bears } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { bears } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();
@@ -112,7 +113,7 @@ public class FootstepsOfTheGoryoFactoryTests
 
         var def = FootstepsOfTheGoryoFactory.BuildSpellDefinition(alice, o => o);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { bolt } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { bolt } }, Mana: PaymentPlan.Empty);
         var act = () =>
         {
             foreach (var effect in def.EffectFactory(chosen))
@@ -142,7 +143,7 @@ public class FootstepsOfTheGoryoFactoryTests
 
         var def = FootstepsOfTheGoryoFactory.BuildSpellDefinition(alice, o => o);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { giant } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { giant } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();
@@ -170,7 +171,7 @@ public class FootstepsOfTheGoryoFactoryTests
 
         var def = FootstepsOfTheGoryoFactory.BuildSpellDefinition(alice, o => o, zoneService: zones);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { bear } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { bear } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();
@@ -198,7 +199,7 @@ public class FootstepsOfTheGoryoFactoryTests
         var def = FootstepsOfTheGoryoFactory.BuildSpellDefinition(
             _alice, o => o, zoneService: _zones, triggers: triggers);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { bears } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { bears } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();
@@ -234,7 +235,7 @@ public class FootstepsOfTheGoryoFactoryTests
         var def = FootstepsOfTheGoryoFactory.BuildSpellDefinition(
             _alice, o => o, zoneService: _zones, triggers: null);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { bears } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { bears } }, Mana: PaymentPlan.Empty);
         var act = () =>
         {
             foreach (var effect in def.EffectFactory(chosen))

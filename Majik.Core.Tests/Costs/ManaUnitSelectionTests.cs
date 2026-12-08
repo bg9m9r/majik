@@ -15,6 +15,7 @@ using Majik.Core.Zones;
 using Xunit;
 using ManaCost = Majik.Core.ValueObjects.ManaCost;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -68,9 +69,9 @@ public class ManaUnitSelectionTests
         switch (how)
         {
             case EntryPoint.Resolver:
-                return new ManaPaymentResolver().Pay(_alice, cost, ManaPayment.Empty, spentOn: Instant(), out _, out _);
+                return new ManaPaymentResolver().Pay(_alice, cost, Array.Empty<ICard>(), spentOn: Instant(), out _, out _);
             case EntryPoint.ResolverNotForASpell:
-                return new ManaPaymentResolver().Pay(_alice, cost, ManaPayment.Empty);
+                return new ManaPaymentResolver().Pay(_alice, cost, Array.Empty<ICard>());
             case EntryPoint.PlayerPayMana:
                 return _alice.PayMana(cost);
             case EntryPoint.AbilitySpend:
@@ -159,7 +160,7 @@ public class ManaUnitSelectionTests
         Activate(boseiju, _ => true);
         var instant = new Instant("Test Instant", manaCost: "1");
 
-        new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("1"), ManaPayment.Empty, spentOn: instant, out _, out _)
+        new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("1"), Array.Empty<ICard>(), spentOn: instant, out _, out _)
             .Should().BeTrue();
 
         instant.PendingCastUncounterable.Should().BeTrue();
@@ -177,7 +178,7 @@ public class ManaUnitSelectionTests
         _alice.AddManaToPool(ManaCost.Parse("RR"),
             restriction: new SpendRestriction("creature spells", s => s.Card.HasType(CardType.Creature)));
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new Majik.Core.Game.GameContext(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 
@@ -215,7 +216,7 @@ public class ManaUnitSelectionTests
         var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
         Activate(boseiju, _ => true);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new Majik.Core.Game.GameContext(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 

@@ -9,6 +9,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -90,7 +91,7 @@ public class DeadGoneFactoryTests
         def.TargetRequests[0].MaxTargets.Should().Be(1);
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { creature } }, ManaPayment.Empty);
+            new[] { new object[] { creature } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         creature.Damage.Should().Be(2, "Dead deals 2 damage to the target creature");
@@ -107,7 +108,7 @@ public class DeadGoneFactoryTests
 
         var def = DeadGoneFactory.BuildDeadDefinition(resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { creature } }, ManaPayment.Empty);
+            new[] { new object[] { creature } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         creature.Damage.Should().Be(0, "an off-battlefield creature is an illegal target (CR 608.2b)");
@@ -129,7 +130,7 @@ public class DeadGoneFactoryTests
         def.TargetRequests[0].MaxTargets.Should().Be(1);
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { creature } }, ManaPayment.Empty);
+            new[] { new object[] { creature } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _bob.Zones.Hand.GetCards().Should().Contain(creature,
@@ -150,7 +151,7 @@ public class DeadGoneFactoryTests
 
         var def = DeadGoneFactory.BuildGoneDefinition(_alice, resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { own } }, ManaPayment.Empty);
+            new[] { new object[] { own } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Battlefield.GetCards().Should().Contain(own,

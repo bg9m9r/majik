@@ -116,13 +116,13 @@ public class RejectedAnswerKeepsPromptTests
     public async Task ChooseMana_UnknownSource_Rejected_ThenValid()
     {
         var forest = Put(new Land("Forest"), _alice, ZoneType.Battlefield);
-        var task = _agent.ChooseManaSourcesAsync(Ctx(), ManaCost.Parse("{G}"));
+        var task = _agent.ChoosePaymentAsync(Ctx(), Majik.TestSupport.TestPayments.Request(_alice, "{G}"));
 
         var payment = await RejectThenAccept(task,
             Cmd(new ChooseManaCommand(new[] { forest.InstanceId, Guid.NewGuid() })), "No card found for instance*",
             Cmd(new ChooseManaCommand(new[] { forest.InstanceId })));
 
-        payment.Sources.Should().ContainSingle();
+        Majik.TestSupport.TestPayments.SourcesOf(payment, _alice).Should().ContainSingle();
     }
 
     [Fact]

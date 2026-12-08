@@ -9,6 +9,7 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -253,7 +254,7 @@ public class LilianasTriumphFactoryTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: AllPlayers());
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }

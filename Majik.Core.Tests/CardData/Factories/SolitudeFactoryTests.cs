@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -88,7 +89,7 @@ public class SolitudeFactoryTests
             ManaCost.Zero, ManaColor.White, pitchCard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -146,10 +147,10 @@ public class SolitudeFactoryTests
         _bob.Zones.Battlefield.AddCard(grizzly);
 
         // Cast Solitude normally (no alternative cost). Mana payment is faked
-        // (ScriptedAgent returns ManaPayment.Empty; we don't model {3}{W}{W}
+        // (ScriptedAgent returns PaymentPlan.Empty; we don't model {3}{W}{W}
         // resolution in this test).
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -205,7 +206,7 @@ public class SolitudeFactoryTests
             ManaCost.Zero, ManaColor.White, pitchCard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

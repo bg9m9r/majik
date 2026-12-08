@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -96,7 +97,7 @@ public class CrypticCommandTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CrypticCommandFactory.ModeBounce, CrypticCommandFactory.ModeDraw);
         agent.QueueTargets(System.Array.Empty<object>()); // no legal permanent to bounce
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -124,7 +125,7 @@ public class CrypticCommandTests
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CrypticCommandFactory.ModeTapOpponents, CrypticCommandFactory.ModeDraw);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -153,7 +154,7 @@ public class CrypticCommandTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CrypticCommandFactory.ModeBounce, CrypticCommandFactory.ModeDraw);
         agent.QueueTargets(new object[] { bobEnch }); // bounce target
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -230,7 +231,7 @@ public class CrypticCommandTests
             ModeIndex: CrypticCommandFactory.ModeCounter,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -281,7 +282,7 @@ public class CrypticCommandTests
             ModeIndex: CrypticCommandFactory.ModeBounce,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -324,7 +325,7 @@ public class CrypticCommandTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             // All four modes requested — only the first two should fire.
             ModeIndexes: new[]
@@ -365,7 +366,7 @@ public class CrypticCommandTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -398,7 +399,7 @@ public class CrypticCommandTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -79,10 +80,10 @@ public class AgentPromptYesNoFromHandTests
             CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>>(mine.ToList());
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            Majik.Core.Game.GameContext ctx, Majik.Core.ValueObjects.ManaCost cost,
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            Majik.Core.Game.GameContext ctx, PaymentRequest cost,
             CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+            => Task.FromResult(PaymentAnswer.Proposed);
 
         public Task<Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(
             Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers,
@@ -517,7 +518,7 @@ public class AgentPromptYesNoFromHandTests
             ModeIndex: 0,
             X: 0,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         var effects = def.EffectFactory(bound);
         foreach (var ef in effects) ef.Execute();
 
@@ -616,10 +617,10 @@ public class AgentPromptYesNoFromHandTests
             Majik.Core.Game.GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine,
             CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>>(mine.ToList());
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            Majik.Core.Game.GameContext ctx, Majik.Core.ValueObjects.ManaCost cost,
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            Majik.Core.Game.GameContext ctx, PaymentRequest cost,
             CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+            => Task.FromResult(PaymentAnswer.Proposed);
         public Task<Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(
             Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers,
             CancellationToken ct = default)

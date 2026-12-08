@@ -13,6 +13,7 @@ using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -65,7 +66,7 @@ public class SeaGateRestorationFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     /// <summary>Fill the player's library with vanilla cards to draw from.</summary>
     private static void FillLibrary(Player owner, int count)

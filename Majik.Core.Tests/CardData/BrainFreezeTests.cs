@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -128,7 +129,7 @@ public class BrainFreezeTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -160,7 +161,7 @@ public class BrainFreezeTests
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             bf, _alice, targets: null, costs: null, effects: spellEffects);
         _game.Place(_alice, bf, ZoneType.Stack);
@@ -222,7 +223,7 @@ public class BrainFreezeTests
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             bf, _alice, targets: null, costs: null, effects: spellEffects);
         _game.Place(_alice, bf, ZoneType.Stack);

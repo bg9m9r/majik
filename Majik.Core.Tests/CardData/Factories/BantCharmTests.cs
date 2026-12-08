@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -98,7 +99,7 @@ public class BantCharmTests
             ModeIndex: BantCharmFactory.ModeDestroyArtifact,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -128,7 +129,7 @@ public class BantCharmTests
             ModeIndex: BantCharmFactory.ModeDestroyArtifact,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -165,7 +166,7 @@ public class BantCharmTests
             ModeIndex: BantCharmFactory.ModeBottomCreature,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -204,7 +205,7 @@ public class BantCharmTests
             ModeIndex: BantCharmFactory.ModeBottomCreature,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -238,7 +239,7 @@ public class BantCharmTests
             ModeIndex: BantCharmFactory.ModeCounterInstant,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -271,7 +272,7 @@ public class BantCharmTests
             ModeIndex: BantCharmFactory.ModeCounterInstant,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -301,7 +302,7 @@ public class BantCharmTests
             ModeIndex: BantCharmFactory.ModeDestroyArtifact,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

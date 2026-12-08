@@ -19,6 +19,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Game;
@@ -50,7 +51,7 @@ public class SpellCastFlowCostIncreaseRiderTests
 
     /// <summary>
     /// Agent that snapshots the <see cref="ManaCost"/> handed to
-    /// <see cref="IPlayerAgent.ChooseManaSourcesAsync"/>. SpellCastFlow's
+    /// <see cref="IPlayerAgent.ChoosePaymentAsync"/>. SpellCastFlow's
     /// printed-cost branch passes the post-reduction / post-rider cost in;
     /// asserting against the captured value is how we confirm the three-arg
     /// overload actually fired. Wraps a <see cref="ScriptedAgent"/> by
@@ -62,7 +63,7 @@ public class SpellCastFlowCostIncreaseRiderTests
         private readonly ScriptedAgent _inner = new();
         public ManaCost? CapturedManaCost { get; private set; }
 
-        public void QueueMana(ManaPayment payment) => _inner.QueueMana(payment);
+        public void QueueMana(PaymentAnswer payment) => _inner.QueueMana(payment);
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
             => _inner.ChoosePriorityActionAsync(ctx, ct);
@@ -78,10 +79,10 @@ public class SpellCastFlowCostIncreaseRiderTests
             => _inner.ChooseModeAsync(ctx, modes, modeIntents, ct);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => _inner.OrderTriggersAsync(ctx, mine, ct);
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            CapturedManaCost = cost;
-            return _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+            CapturedManaCost = request.Mana;
+            return _inner.ChoosePaymentAsync(ctx, request, ct);
         }
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => _inner.DeclareAttackersAsync(ctx, eligibleAttackers, ct);
@@ -136,7 +137,7 @@ public class SpellCastFlowCostIncreaseRiderTests
         var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -165,7 +166,7 @@ public class SpellCastFlowCostIncreaseRiderTests
         var ponder = _game.Place(_alice, new Instant("Ponder", "{U}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -195,7 +196,7 @@ public class SpellCastFlowCostIncreaseRiderTests
         var goblin = _game.Place(_alice, new Creature("Goblin Guide", "{R}", 2, 2), ZoneType.Hand);
 
         var agent = new CapturingAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -219,7 +220,7 @@ public class SpellCastFlowCostIncreaseRiderTests
         var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -247,7 +248,7 @@ public class SpellCastFlowCostIncreaseRiderTests
         var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 

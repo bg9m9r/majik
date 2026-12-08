@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -93,7 +94,7 @@ public class WarpingWailTests
         };
         var chosen = new ChosenSpellParams(
             ModeIndex: WarpingWailFactory.ModeExileCreature, X: null, Targets: targets,
-            Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob });
+            Mana: PaymentPlan.Empty, AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
         effects.Should().HaveCount(1);
@@ -119,7 +120,7 @@ public class WarpingWailTests
         };
         var chosen = new ChosenSpellParams(
             ModeIndex: WarpingWailFactory.ModeExileCreature, X: null, Targets: targets,
-            Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob });
+            Mana: PaymentPlan.Empty, AllPlayers: new[] { _alice, _bob });
 
         // #4403 — CR 608.2b: the spell's resolution recheck judges the rider
         // against the pool the request reads from its description.
@@ -148,7 +149,7 @@ public class WarpingWailTests
         };
         var chosen = new ChosenSpellParams(
             ModeIndex: WarpingWailFactory.ModeCounterSorcery, X: null, Targets: targets,
-            Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob });
+            Mana: PaymentPlan.Empty, AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
         effects.Should().HaveCount(1);
@@ -175,7 +176,7 @@ public class WarpingWailTests
         };
         var chosen = new ChosenSpellParams(
             ModeIndex: WarpingWailFactory.ModeCounterSorcery, X: null, Targets: targets,
-            Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob });
+            Mana: PaymentPlan.Empty, AllPlayers: new[] { _alice, _bob });
 
         Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
                 def.TargetRequests[WarpingWailFactory.ModeCounterSorcery], bobSpell, Ctx(), _alice, null)
@@ -198,7 +199,7 @@ public class WarpingWailTests
         };
         var chosen = new ChosenSpellParams(
             ModeIndex: WarpingWailFactory.ModeCreateScion, X: null, Targets: targets,
-            Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob });
+            Mana: PaymentPlan.Empty, AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
         effects.Should().HaveCount(1);
@@ -234,7 +235,7 @@ public class WarpingWailTests
         };
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: targets,
-            Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob },
+            Mana: PaymentPlan.Empty, AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
                 WarpingWailFactory.ModeCreateScion,

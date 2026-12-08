@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -86,7 +87,7 @@ public class PawpatchFormationTests : IDisposable
             Targets: Enumerable.Range(0, 3)
                 .Select(i => i == index ? (IReadOnlyList<object>)target : Array.Empty<object>())
                 .ToArray(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     // -----------------------------------------------------------------------
     // Identity

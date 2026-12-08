@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -56,7 +57,7 @@ public class AlternativeCostPaidAtCastTests
         var target = BobsBolt();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, fon, ForceOfNegationFactory.BuildDefinition(o => o, _stack), agent, OnBobsTurn(),
             alternativeCost: new PitchAlternativeCost(ManaColor.Blue, opt));
@@ -74,7 +75,7 @@ public class AlternativeCostPaidAtCastTests
         var target = BobsBolt();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var cost = new UnpayableAtCast(new PitchAlternativeCost(ManaColor.Blue, opt));
 
         var cast = () => _flow.CastAsync(_alice, fon, ForceOfNegationFactory.BuildDefinition(o => o, _stack), agent,
@@ -97,7 +98,7 @@ public class AlternativeCostPaidAtCastTests
         _stack.Push(target);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ownTurn = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(_alice, fow, ForceOfWillFactory.BuildDefinition(o => o, _stack), agent, ownTurn,
@@ -128,7 +129,7 @@ public class AlternativeCostPaidAtCastTests
     private async Task CastWith(Instant spell, IAlternativeCost cost)
     {
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         await _flow.CastAsync(_alice, spell, SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
             agent, ctx, alternativeCost: cost);

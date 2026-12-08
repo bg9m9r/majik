@@ -12,6 +12,7 @@ using Majik.Core.Zones;
 using Moq;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Api.Tests.BotReplay;
@@ -236,14 +237,15 @@ public class BotDecisionCodecTests
         var (self, opp) = BuildPlayers();
         var forest = SeedLand(self, "Forest");
 
-        var payload = BotDecisionCodec.EncodeManaSources(new ManaPayment(new ICard[] { forest }));
+        var request = Majik.TestSupport.TestPayments.Request(self, "{G}");
+        var payload = BotDecisionCodec.EncodePayment(request.AnswerFrom(new ICard[] { forest }));
         AssertIdLevelOnly(payload);
-        var decoded = BotDecisionCodec.DecodeManaSources(payload, Ctx(self, opp));
+        var decoded = BotDecisionCodec.DecodePayment(payload, Ctx(self, opp), request);
         decoded.IsCancelled.Should().BeFalse();
-        decoded.Sources.Should().ContainSingle().Which.InstanceId.Should().Be(forest.InstanceId);
+        Majik.TestSupport.TestPayments.SourcesOf(decoded, self).Should().ContainSingle().Which.InstanceId.Should().Be(forest.InstanceId);
 
-        var cancelled = BotDecisionCodec.DecodeManaSources(
-            BotDecisionCodec.EncodeManaSources(ManaPayment.Cancelled), Ctx(self, opp));
+        var cancelled = BotDecisionCodec.DecodePayment(
+            BotDecisionCodec.EncodePayment(PaymentAnswer.Cancelled), Ctx(self, opp), request);
         cancelled.IsCancelled.Should().BeTrue();
     }
 

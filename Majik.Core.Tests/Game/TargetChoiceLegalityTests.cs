@@ -16,6 +16,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -76,7 +77,7 @@ public class TargetChoiceLegalityTests
         var counterspell = InAlicesHand(CounterspellFactory.Create(_alice));
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { trigger });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var cast = () => _flow.CastAsync(_alice, counterspell,
             CounterspellFactory.BuildSpellDefinition(o => o, _stack), agent, Ctx(_alice));
@@ -151,7 +152,7 @@ public class TargetChoiceLegalityTests
         _bus.Subscribe<TargetsChosenEvent>(announced.Add);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { trigger });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, consign,
             ConsignToMemoryFactory.BuildSpellDefinition(o => o, _stack), agent, Ctx(_alice));

@@ -16,6 +16,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players;
 
@@ -221,7 +222,7 @@ public class SideboardCompanionTests
 
         // Step 2 — cast normally with printed {W}{B}.
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Build a battlefield-landing SpellDefinition. Lurrus's vanilla
         // resolve effect is "permanent enters the battlefield" which is

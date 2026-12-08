@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -206,7 +207,7 @@ public class RobberOfTheRichTests
         var paid = resolver.Pay(
             _alice,
             pilfered.RuntimeExileCastCost!,
-            new ManaPayment(new[] { mountain }),
+            new[] { mountain },
             spendAsAnyColor: pilfered.RuntimeExileCastSpendAsAnyColor);
 
         paid.Should().BeTrue(

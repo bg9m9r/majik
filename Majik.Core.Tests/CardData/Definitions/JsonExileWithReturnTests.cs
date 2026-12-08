@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -102,7 +103,7 @@ public class JsonExileWithReturnTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob }));
         foreach (var e in effects) e.Execute();
     }

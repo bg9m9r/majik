@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 public class OracleSpellBinderExtraTests
 {
@@ -93,7 +94,7 @@ public class OracleSpellBinderExtraTests
         var targets = target == null
             ? System.Array.Empty<IReadOnlyList<object>>()
             : new IReadOnlyList<object>[] { new[] { target } };
-        var chosen = new ChosenSpellParams(null, null, targets, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, targets, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -125,7 +126,7 @@ public class MizzixsMasteryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bolt } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(p);
         foreach (var e in effects) e.Execute();
@@ -160,7 +161,7 @@ public class MizzixsMasteryTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(p);
         foreach (var e in effects) e.Execute();
@@ -184,7 +185,7 @@ public class MizzixsMasteryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { divination } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(p);
         foreach (var e in effects) e.Execute();
@@ -219,7 +220,7 @@ public class MizzixsMasteryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bobCard } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(p);
         foreach (var e in effects) e.Execute();

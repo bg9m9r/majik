@@ -94,8 +94,14 @@ public sealed class ScriptedAgent : IPlayerAgent
 
     /// <summary><see cref="QueueManaFrom(ICard[])"/>, naming the Phyrexian
     /// symbols paid with life (CR 107.4f).</summary>
-    public void QueueManaFrom(IReadOnlyList<ICard> sources, IReadOnlyList<ManaColor>? phyrexianLife) =>
+    public void QueueManaFrom(IReadOnlyList<ICard> sources, IReadOnlyList<ManaColor>? phyrexianLife = null) =>
         _manaPayments.Enqueue(request => request.AnswerFrom(sources, phyrexianLife));
+
+    /// <summary>Every payment prompt asked so far, in order: what each was
+    /// to pay (CR 601.2f-g).</summary>
+    public IReadOnlyList<Majik.Core.Payments.PaymentRequest> PaymentsAsked => _paymentsAsked;
+
+    private readonly List<Majik.Core.Payments.PaymentRequest> _paymentsAsked = new();
     public void QueueAttackers(CombatPlan p) => _attackPlans.Enqueue(p);
     public void QueueBlockers(BlockPlan p) => _blockPlans.Enqueue(p);
     /// <summary>Pre-queue a Scry decision; falls back to all-bottom when queue is empty.</summary>
@@ -288,7 +294,10 @@ public sealed class ScriptedAgent : IPlayerAgent
 
     public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
         GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
-        => Task.FromResult(PopOr(_manaPayments, "mana", () => _ => Majik.Core.Payments.PaymentAnswer.Proposed)(request));
+    {
+        _paymentsAsked.Add(request);
+        return Task.FromResult(PopOr(_manaPayments, "mana", () => _ => Majik.Core.Payments.PaymentAnswer.Proposed)(request));
+    }
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => Task.FromResult(PopOr(_attackPlans, "attackers", () => CombatPlan.None));

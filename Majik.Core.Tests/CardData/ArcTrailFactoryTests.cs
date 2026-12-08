@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -150,5 +151,5 @@ public class ArcTrailFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { first, second },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 }

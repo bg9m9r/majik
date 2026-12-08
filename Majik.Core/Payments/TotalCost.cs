@@ -144,12 +144,16 @@ public sealed record TotalCost
     /// paying its mana cost), or a cost that is no spell's.
     /// </summary>
     /// <param name="spell">The spell it is part of the cost of; null: none.</param>
-    public static TotalCost OfMana(ManaCost mana, ManaSpendContext spend, ICard? spell = null, string? what = null) =>
+    /// <param name="spendAsAnyColor">CR 609.4b — the payer may spend mana
+    /// as though it were mana of any colour on it.</param>
+    public static TotalCost OfMana(ManaCost mana, ManaSpendContext spend, ICard? spell = null, string? what = null,
+        bool spendAsAnyColor = false) =>
         new()
         {
             Mana = mana ?? throw new ArgumentNullException(nameof(mana)),
             ManaToPay = mana,
             Spend = spend,
+            SpendAsAnyColor = spendAsAnyColor,
             Spell = spell,
             What = what ?? spell?.Name ?? "this",
         };

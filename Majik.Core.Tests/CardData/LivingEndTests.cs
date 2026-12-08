@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -176,7 +177,7 @@ public class LivingEndTests
     private static ChosenSpellParams Chosen(params Player[] all) =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: all);
 
     [Fact]

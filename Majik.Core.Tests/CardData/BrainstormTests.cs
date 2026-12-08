@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -88,7 +89,7 @@ public class BrainstormTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         // 5 + 3 drawn - 2 returned = 6.
@@ -125,7 +126,7 @@ public class BrainstormTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         // After drawing l0, l1, l2 into hand, hand (in add order) is:
@@ -153,7 +154,7 @@ public class BrainstormTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         var act = () => { foreach (var e in effects) e.Execute(); };
         act.Should().NotThrow("an empty library short-circuits the draw loop");
@@ -186,7 +187,7 @@ public class BrainstormTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         // 1 + 3 drawn - 1 returned (only one card remaining when picker

@@ -50,7 +50,7 @@ public class ManaSpendRestrictionGateTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { ziggurat }),
+            new ICard[] { ziggurat },
             spentOn: bolt,
             out _, out _);
 
@@ -71,7 +71,7 @@ public class ManaSpendRestrictionGateTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { ziggurat }),
+            new ICard[] { ziggurat },
             spentOn: bear,
             out _, out _);
 
@@ -92,7 +92,7 @@ public class ManaSpendRestrictionGateTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { ziggurat }),
+            new ICard[] { ziggurat },
             spentOn: null,
             out _, out _);
 
@@ -119,7 +119,7 @@ public class ManaSpendRestrictionGateTests
         var twoGreen = resolver.Pay(
             _alice,
             ManaCost.Parse("GG"),
-            new ManaPayment(new ICard[] { forest, ziggurat }),
+            new ICard[] { forest, ziggurat },
             spentOn: instant,
             out _, out _);
         twoGreen.Should().BeFalse("only the Forest's green is spendable on an instant");
@@ -130,7 +130,7 @@ public class ManaSpendRestrictionGateTests
         var oneGreen = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { forest }),
+            new ICard[] { forest },
             spentOn: instant,
             out _, out _);
         oneGreen.Should().BeTrue("unrestricted Forest green pays the instant");
@@ -157,7 +157,7 @@ public class ManaSpendRestrictionGateTests
         // Goblin: wrong chosen type → rejected, land stays untapped.
         var goblinPay = resolver.Pay(
             _alice, ManaCost.Parse("U"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: goblin, out _, out _);
         goblinPay.Should().BeFalse("Cavern named Merfolk can't pay a Goblin spell");
         ((Permanent)cavern).IsTapped.Should().BeFalse();
@@ -165,7 +165,7 @@ public class ManaSpendRestrictionGateTests
         // Merfolk: chosen type matches → succeeds.
         var merfolkPay = resolver.Pay(
             _alice, ManaCost.Parse("U"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: merfolk, out _, out _);
         merfolkPay.Should().BeTrue("Cavern named Merfolk pays a Merfolk spell");
         ((Permanent)cavern).IsTapped.Should().BeTrue();
