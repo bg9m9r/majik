@@ -60,8 +60,9 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
 
     public static TheoryData<OpponentWordings> ListedWordings() => new(UnprovedThreeSeatLines.Listed.Keys);
 
-    /// <summary>"Each opponent" (#4812) and "target opponent" (#4813): every
-    /// line is proved or names the open issue that says why not.</summary>
+    /// <summary>"Each opponent" (#4812), "target opponent" (#4813) and "each
+    /// player" (#4814): every line is proved or names the open issue that
+    /// says why not.</summary>
     [Theory]
     [MemberData(nameof(ListedWordings))]
     public void EveryLineOfAListedWording_IsProved_OrListedWithAnIssue(OpponentWordings wording)
@@ -84,8 +85,8 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
 
     /// <summary>#4869 — the unproved rows per wording, read from the table
     /// here and on main: the number only falls, and no number is checked in.
-    /// "Each opponent" and "target opponent" have their own lists, with an
-    /// issue per line.</summary>
+    /// "Each opponent", "target opponent" and "each player" have their own
+    /// lists, with an issue per line.</summary>
     [Fact]
     public void TheUnprovedCount_OnlyFalls()
     {
