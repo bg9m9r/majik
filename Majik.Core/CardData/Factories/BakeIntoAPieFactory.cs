@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   behaviour is layered on here via <see cref="BuildDefinition"/>).
 /// - <b>Destroy target creature</b> — <see cref="BuildDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target creature"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding cards with
 ///   <see cref="CardType.Creature"/>. The bot's
 ///   <see cref="BotIntent.Removal"/> ranker pushes opponent permanents up.

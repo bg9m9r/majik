@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   does not yet express the same-name sweep, so the resolve behaviour is
 ///   layered on here via <see cref="BuildDefinition"/>).
 /// - <b>Target creature</b> — a single 1..1 "target creature"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>. The live target filter walks every
 ///   player's battlefield, yielding creatures.
 /// - <b>...and all other creatures with the same name</b> — on resolution,
 ///   after a CR 608.2b re-check that the target is still a creature on the

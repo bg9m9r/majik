@@ -63,6 +63,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         "target Assembly-Worker creature",
         "target 1/1 creature",
         "target legendary creature",
+        "target attacking creature",
     };
 
     public enum LineKind { Mana, Activated, Triggered, AsItEnters, Keyword, Static }
@@ -154,8 +155,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
             missing.Add($"{triggered} triggered abilities, prints {trig} (a duplicate)");
         var gathering = activated.OfType<ActivatedAbility>()
             .SelectMany(a => a.TargetRequests)
-            .Count(r => r.CandidateGatherer is not null || r.RebindableGatherer is not null
-                || r.Filter is Majik.Core.Targeting.CustomSelector);
+            .Count(r => r.Filter is Majik.Core.Targeting.CustomSelector);
         var restricted = lines.Where(l => KindOf(l) == LineKind.Activated).SelectMany(RestrictedTargets)
             .Where(r => !RestrictionsReadFromTheDescription.Contains(r)).ToList();
         if (restricted.Count > gathering)
@@ -576,8 +576,8 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
 
         var gathered = Mutant();
         gathered.AddAbility(new ManaAbility(gathered, gathered.Owner!, Majik.Core.ValueObjects.ManaCost.Parse("C")));
-        gathered.AddAbility(SacDraw(gathered, new TargetRequest("target attacking creature without flying", 1, 1, Array.Empty<object>(),
-            CandidateGatherer: _ => Array.Empty<object>())));
+        gathered.AddAbility(SacDraw(gathered, TargetRequest.For(Majik.Core.Targeting.TargetSpec.Matching(
+            "target attacking creature without flying", static _ => Array.Empty<object>()))));
         Missing(gathered, text).Should().BeEmpty();
     }
 

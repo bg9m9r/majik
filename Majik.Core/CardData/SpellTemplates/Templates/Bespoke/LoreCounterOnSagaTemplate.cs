@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -44,10 +45,11 @@ public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
     {
         var put = @params.TryGetValue("verb", out var v) && v == "put";
         var caster = ctx.Caster;
-        var request = TargetRequest.ControllerScoped(
-            "target Saga you control", 1, 1, caster,
-            (controller, _) => controller.Zones.Battlefield.GetCards()
-                .OfType<Permanent>().Where(p => p.SagaState != null).Cast<object>().ToList());
+        var request = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target Saga you control",
+                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                        .OfType<Permanent>().Where(p => p.SagaState != null).Cast<object>().ToList()));
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: new[] { request },

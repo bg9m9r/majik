@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB triggered ability (CR 603.6a)</b> fired by
 ///   <see cref="CardMovedEvent"/> into <see cref="ZoneType.Battlefield"/>.
 ///   - 1..1 TargetRequest "target red or green creature an opponent controls"
-///     (mandatory — no printed "may"). CandidateGatherer enumerates creatures
+///     (mandatory — no printed "may"). target filter enumerates creatures
 ///     controlled by an opponent (CR 109.5) whose colour set
 ///     (<see cref="CardColors.GetColors"/>) contains Red or Green (CR 105).
 ///   - On resolution (CR 608.2b legality re-check): if the target is still a

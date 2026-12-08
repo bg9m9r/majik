@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Abilities;
 
@@ -38,7 +39,7 @@ namespace Majik.Core.Abilities;
 ///   — exposed via <see cref="TargetCreature"/>. Min/Max = 1; legal
 ///   candidates are scanned live from the activating player's battlefield
 ///   at agent-prompt time via the request's
-///   <see cref="TargetRequest.CandidateGatherer"/>. v1 falls back to the
+///   target filter. v1 falls back to the
 ///   deterministic-first-creature picker when an agent doesn't supply
 ///   <see cref="ActivatedAbility.ChosenTargets"/> (so existing
 ///   <c>activated.Resolve()</c> shape-tests don't need refactoring).</description></item>
@@ -146,35 +147,29 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         Func<Permanent, bool>? attachRestriction)
     {
         var controller = source.Controller ?? source.Owner;
-        return new TargetRequest(
-            Description: "Attach to target creature you control",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ =>
-            {
-                // CR 702.6b — legal targets are creatures the Equipment's
-                // controller controls. Read live from the equipment's
-                // CURRENT controller (so a controller-change still
-                // enumerates correctly).
-                var ctrl = source.Controller ?? controller;
-                if (ctrl == null) return Array.Empty<object>();
-                // CR 301.5c — an Equipment that is also a creature can't equip a creature.
-                if (source.IsEffectivelyCreature()) return Array.Empty<object>();
-                // #4352 — a creature by its current types (CR 205.1b, 613.1d):
-                // a land animated into a creature can be equipped (CR 301.5c).
-                return ctrl.Zones.Battlefield.GetCards()
-                    .Creatures()
-                    .Where(c => ReferenceEquals(c.Controller, ctrl))
-                    // CR 301.5c — an Equipment can't equip itself.
-                    .Where(c => !ReferenceEquals(c, source))
-                    // CR 702.6e — an equip restriction ("can be attached only
-                    // to a creature with power 3 or greater") narrows the
-                    // legal targets. Null = no restriction.
-                    .Where(c => attachRestriction == null || attachRestriction(c))
-                    .Cast<object>()
-                    .ToList();
-            });
+        return TargetRequest.For(
+                TargetSpec.Matching(
+                    "Attach to target creature you control",
+                    attachRestriction,
+                    static (view, restriction) =>
+                    {
+                        // CR 702.6b — creatures the Equipment's controller controls ("you" is
+                        // the activating player, so a stolen Equipment equips its new
+                        // controller's creatures).
+                        var self = view.SourceCard as Permanent;
+                        // CR 301.5c — an Equipment that is also a creature can't equip a creature.
+                        if (self?.IsEffectivelyCreature() == true) return Array.Empty<object>();
+                        // #4352 — a creature by its current types (CR 205.1b, 613.1d):
+                        // a land animated into a creature can be equipped (CR 301.5c).
+                        return view.Viewer.Zones.Battlefield.GetCards()
+                            .Creatures()
+                            .Where(c => ReferenceEquals(c.Controller, view.Viewer))
+                            // CR 301.5c — an Equipment can't equip itself.
+                            .Where(c => !ReferenceEquals(c, self))
+                            .Where(c => restriction == null || restriction(c))
+                            .Cast<object>()
+                            .ToList();
+                    }));
     }
 
     private static IEffect[] BuildEffects(

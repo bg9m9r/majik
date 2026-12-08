@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Game;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Players.Agents;
 
@@ -45,12 +46,7 @@ public static class PlayerAgentTargetingExtensions
         if (candidates == null || candidates.Count == 0) return null;
         if (agent == null) return candidates[0];
 
-        var req = new TargetRequest(
-            Description: description,
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: candidates,
-            Intent: intent);
+        var req = TargetRequest.For(TargetSpec.Among(description, candidates), intent);
         var picked = await agent.ChooseTargetsAsync(ctx, req, ct).ConfigureAwait(false);
         if (picked == null || picked.Count == 0) return candidates[0];
         return picked[0];
@@ -75,12 +71,7 @@ public static class PlayerAgentTargetingExtensions
         var take = Math.Min(count, candidates.Count);
         if (agent == null) return candidates.Take(take).ToList();
 
-        var req = new TargetRequest(
-            Description: description,
-            MinTargets: take,
-            MaxTargets: take,
-            LegalCandidates: candidates,
-            Intent: intent);
+        var req = TargetRequest.For(TargetSpec.Among(description, candidates, min: take, max: take), intent);
         var picked = await agent.ChooseTargetsAsync(ctx, req, ct).ConfigureAwait(false);
         if (picked == null || picked.Count == 0) return candidates.Take(take).ToList();
         return picked.Take(take).ToList();

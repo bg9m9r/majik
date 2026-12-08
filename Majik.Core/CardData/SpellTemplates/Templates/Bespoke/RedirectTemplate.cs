@@ -105,9 +105,9 @@ public sealed class RedirectTemplate : ISpellTemplate
                         var pool = spell.CandidatesForTarget(0, rc.Game);
                         var legal = pool.Where(c => spell.IsLegalNewTarget(0, c, rc.Game)).ToList();
                         if (legal.Count == 0) return;
-                        var request = new TargetRequest(
-                            $"new target for {spell.Card.Name}", 1, 1, legal,
-                            BotIntent.Protection | BotIntent.Removal);
+                        var request = TargetRequest.For(
+                                TargetSpec.Among($"new target for {spell.Card.Name}", legal),
+                                BotIntent.Protection | BotIntent.Removal);
                         var chosen = await rc.Agent.ChooseTargetsAsync(rc.Game, request, rc.Ct).ConfigureAwait(false);
                         if (chosen.Count > 0) spell.TryRedirectTarget(0, chosen[0], rc.Game);
                     }),

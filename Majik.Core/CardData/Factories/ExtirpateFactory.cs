@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -82,10 +83,13 @@ public static class ExtirpateFactory
         return def with
         {
             TargetRequests = def.TargetRequests
-                .Select(r => r with
-                {
-                    CandidateGatherer = g => BuildDefinition(Graveyards(g.AllPlayers)).TargetRequests[0].LegalCandidates,
-                })
+                .Select(r => TargetRequest.For(TargetSpec.Matching(
+                    r.Description,
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Graveyard.GetCards())
+                        .Where(c => !IsBasicLand(c))
+                        .Cast<object>()
+                        .ToList())))
                 .ToList(),
         };
     }
@@ -103,14 +107,13 @@ public static class ExtirpateFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target card in a graveyard other than a basic land card",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: allGraveyardCards
-                        .Where(c => c.Zone == ZoneType.Graveyard
-                                    && !IsBasicLand(c))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Among(
+                        "target card in a graveyard other than a basic land card",
+                        allGraveyardCards
+                            .Where(c => c.Zone == ZoneType.Graveyard && !IsBasicLand(c))
+                            .Cast<object>()
+                            .ToList())),
             },
             EffectFactory: p =>
             {

@@ -266,7 +266,7 @@ public static class KaitoBaneOfNightmaresFactory
         // TAP target is a real target chosen by the activating player's agent:
         // the ability declares a TargetRequest (gathering every battlefield
         // creature — "target creature" is unrestricted, CR 115.4), the loyalty
-        // dispatch path (TurnDriver.DispatchLoyalty → CandidateGatherer →
+        // dispatch path (TurnDriver.DispatchLoyalty → target filter →
         // agent.ChooseTargetsAsync → SetChosenTargets) prompts for it, and the
         // effect taps the CHOSEN permanent read off the ResolutionContext
         // (CR 602.2b / 608.2g). The captured tapTargetResolver is the legacy

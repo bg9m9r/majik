@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -236,7 +237,7 @@ public class MuckDrubbFactoryTests
         _stack.Push(boltSpell);
 
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         candidates.Should().NotContain(boltSpell,
             because: "a spell targeting a non-creature is not a legal target");
@@ -257,7 +258,7 @@ public class MuckDrubbFactoryTests
         _stack.Push(spell);
 
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         candidates.Should().NotContain(spell,
             because: "the spell must target ONLY a single creature (two targets disqualifies)");
@@ -277,7 +278,7 @@ public class MuckDrubbFactoryTests
         _stack.Push(boltSpell);
 
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         candidates.Should().Contain(boltSpell);
     }

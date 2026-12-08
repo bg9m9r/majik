@@ -138,18 +138,10 @@ public static class LoranOfTheThirdPathFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target artifact or enchantment",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherDestroyTargets(owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target artifact or enchantment", min: 0),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -183,17 +175,6 @@ public static class LoranOfTheThirdPathFactory
 
         return card;
     }
-
-    /// <summary>
-    /// Snapshot the controller-visible legal-target set for the ETB destroy at
-    /// trigger-creation time. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
-    /// </summary>
-    private static IReadOnlyList<ICard> GatherDestroyTargets(Player you) =>
-        you.Zones.Battlefield.GetCards()
-            .Where(c => c.HasType(CardType.Artifact)
-                     || c.HasType(CardType.Enchantment))
-            .ToList();
 
     /// <summary>
     /// Resolve the ETB destroy. "Up to one" — zero chosen targets is a clean

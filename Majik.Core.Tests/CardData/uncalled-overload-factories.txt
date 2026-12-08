@@ -715,7 +715,6 @@ PyriteSpellbombFactory
 PyromancerAscensionFactory
 QuantumRiddlerFactory
 QuestingBeastFactory
-QuicksandFactory
 QuietusSpikeFactory
 QuirionBeastcallerFactory
 QuirionRangerFactory

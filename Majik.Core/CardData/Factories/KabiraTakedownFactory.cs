@@ -69,7 +69,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## References
 ///
 /// - <see cref="BitterTriumphFactory"/> — "target creature or planeswalker"
-///   single-target request shape with the same live CandidateGatherer.
+///   single-target request shape with the same live target filter.
 /// - <see cref="EmeriasCallFactory"/> — companion ZNR MDFC front face
 ///   (JSON identity + MdfcState + code-attached resolve body).
 /// </summary>

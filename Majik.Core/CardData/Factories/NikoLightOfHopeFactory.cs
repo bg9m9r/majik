@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Targeting (CR 115.1)
 /// "target nonlegendary creature you control" — a 1..1
-/// <see cref="TargetRequest"/> whose live <c>CandidateGatherer</c> scopes to
+/// <see cref="TargetRequest"/> whose live target filter scopes to
 /// the activating player's battlefield creatures that are NOT legendary
 /// (<see cref="Permanent.HasEffectiveSupertype"/> so a granted Legendary is
 /// respected; CR 205.4) and are not Niko itself in the rare case Niko were

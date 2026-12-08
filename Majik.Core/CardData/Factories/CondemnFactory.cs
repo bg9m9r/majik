@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -21,20 +22,8 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant {W} (white) card shape with owner / controller wired.
 /// - <b>Target ATTACKING creature</b> — single 1..1
 ///   <see cref="TargetRequest"/> (Intent: <see cref="BotIntent.Removal"/>).
-///   The candidate gatherer is supplied by the caller via
-///   <paramref name="attackerLookup"/>, exactly as
-///   <see cref="RazorgrassAmbushFactory"/> / <see cref="SettleTheWreckageFactory"/>
-///   inject combat state:
-///     <list type="bullet">
-///       <item>Production callers wire a delegate reading the game's
-///         combat (<see cref="CombatStatus.AttackingCreatures"/>; CR 506.2 —
-///         attacking creatures are those declared as attackers this combat
-///         that haven't been removed from combat).</item>
-///       <item>Test callers inject the list directly — no global registry
-///         to mock.</item>
-///       <item>A null lookup (or one returning null / empty) means no legal
-///         candidates — the shape-only / dispatcher path with no live combat.</item>
-///     </list>
+///   Its candidates are the game's attacking creatures, read from the
+///   printed phrase (CR 506.2, 508.1k).
 /// - <b>Resolve — bottom of owner's library + lifegain by toughness</b>
 ///   (<see cref="Resolve"/>):
 ///     <list type="number">
@@ -54,8 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///     </list>
 ///
 /// ## References
-/// - Combat-creature injection + attacking-only targeting:
-///   <see cref="RazorgrassAmbushFactory"/> / <see cref="SettleTheWreckageFactory"/>.
+/// - Attacking-only targeting: <see cref="RazorgrassAmbushFactory"/>.
 /// - Single-target white relocation + lifegain (power-vs-toughness aside):
 ///   <see cref="SwordsToPlowsharesFactory"/>.
 /// </summary>
@@ -80,14 +68,8 @@ public static class CondemnFactory
     /// <param name="targetResolver">Maps the agent-supplied raw target token
     /// to the live engine object. Pass <c>o =&gt; o</c> for tests that hand
     /// creatures directly.</param>
-    /// <param name="attackerLookup">Returns the attacking creatures currently
-    /// in combat. Production callers wire this from the game's combat
-    /// (<see cref="CombatStatus"/>); test callers inject a list directly. Null (or a delegate returning
-    /// null / empty) is legal — the shape-only path with no live combat
-    /// reports no candidates.</param>
     public static SpellDefinition BuildDefinition(
-        Func<object, object> targetResolver,
-        Func<IReadOnlyList<Creature>>? attackerLookup = null)
+        Func<object, object> targetResolver)
     {
         ArgumentNullException.ThrowIfNull(targetResolver);
 
@@ -96,23 +78,10 @@ public static class CondemnFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: only attacking creatures from the current
-                    // combat (CR 506.2). Injected by the caller so the factory
-                    // stays testable without a live game loop.
-                    CandidateGatherer: _ =>
-                    {
-                        if (attackerLookup == null)
-                            return Array.Empty<object>();
-
-                        var pool = attackerLookup() ?? Array.Empty<Creature>();
-                        return pool.Cast<object>().ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target attacking creature"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

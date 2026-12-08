@@ -214,13 +214,8 @@ public static class CodexShredderFactory
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target card in your graveyard")),
             });
 
         card.AddAbility(ability);

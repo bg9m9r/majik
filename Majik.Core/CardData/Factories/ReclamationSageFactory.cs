@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -121,18 +122,10 @@ public static class ReclamationSageFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherTargets(owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact or enchantment"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -144,12 +137,12 @@ public static class ReclamationSageFactory
     /// <summary>
     /// Snapshot the controller-visible legal-target set at trigger-creation
     /// time. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
+    /// target filter at resolution.
     /// </summary>
     private static IReadOnlyList<ICard> GatherTargets(Player you)
     {
         // Conservatively scan the controller's battlefield only — additional
-        // opponents become visible once a game-scoped CandidateGatherer
+        // opponents become visible once a game-scoped target filter
         // context is supplied. Keeps this overload safe for shape tests
         // where no game context exists.
         return you.Zones.Battlefield.GetCards()

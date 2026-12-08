@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -67,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///   except 0/0 (CR 707.2 / CR 613.2)</b> — an <see cref="ActivatedAbility"/>
 ///   (CR 602, uses the stack) whose target is "a creature card exiled with
 ///   this permanent". The candidate pool is gathered live via
-///   <see cref="TargetRequest.CandidateGatherer"/>: the creature cards in
+///   target filter: the creature cards in
 ///   <see cref="Permanent.CardsExiledWithThis"/>. Resolution
 ///   registers a permanent <see cref="CopyCharacteristicsEffect"/>
 ///   (<c>expiresAtEndOfTurn: false</c> — the copy lasts while Mimeoplasm stays
@@ -221,13 +222,11 @@ public static class MimeoplasmReveredOneFactory
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card exiled with this permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    CandidateGatherer: _ => ExiledWithThis(card)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature card exiled with this permanent",
+                        static view => view.SourceCard is Permanent mimeoplasm ? ExiledWithThis(mimeoplasm) : Array.Empty<object>()),
+                    BotIntent.None),
             });
 
         card.AddAbility(copyAbility);
@@ -335,7 +334,7 @@ public static class MimeoplasmReveredOneFactory
     /// CR 607.2a — the creature cards currently exiled with this Mimeoplasm.
     /// Exposed for the copy ability's target-candidate gatherer and tests.
     /// </summary>
-    public static IReadOnlyList<object> ExiledWithThis(Creature mimeoplasm)
+    public static IReadOnlyList<object> ExiledWithThis(Permanent mimeoplasm)
     {
         ArgumentNullException.ThrowIfNull(mimeoplasm);
         return mimeoplasm.CardsExiledWithThis.OfType<Creature>().Cast<object>().ToList();

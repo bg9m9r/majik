@@ -109,14 +109,10 @@ public static class WailOfWarFactory
                 printedMinTargets: 1),
 
             // Mode 1 — up to two creature cards in your graveyard (CR 601.2c).
-            new TargetRequest(
-                Description: "up to two target creature cards in your graveyard",
-                MinTargets: 0,
-                MaxTargets: 2,
-                LegalCandidates: caster.Zones.Graveyard.GetCards()
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>().ToList(),
-                Intent: BotIntent.Reanimate),
+            TargetRequest.For(
+                TargetSpec.Target("up to two target creature cards in your graveyard", min: 0, max: 2),
+                BotIntent.Reanimate,
+                bringsItsPool: true),
         };
 
         return new SpellDefinition(

@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -130,13 +131,9 @@ public static class MizzixsMasteryFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: caster.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery))
-                        .Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target instant or sorcery card in your graveyard"),
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {

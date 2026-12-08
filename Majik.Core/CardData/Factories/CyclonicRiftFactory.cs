@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Return target nonland permanent you don't control</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target nonland permanent you don't control"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding permanents whose card-type set
 ///   does NOT include <see cref="CardType.Land"/> (CR 305 — Land is a card
 ///   type) and that the spell's controller does NOT control (CR 109.5).

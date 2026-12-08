@@ -9,6 +9,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -125,19 +126,10 @@ public static class WistfulnessFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherOpponentTargets(card, owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact or enchantment an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(ggTrigger);
@@ -168,18 +160,6 @@ public static class WistfulnessFactory
         triggers?.RegisterTriggeredAbility(uuTrigger);
 
         return card;
-    }
-
-    /// <summary>Snapshot the controller-visible opponent-controlled
-    /// artifact/enchantment set at trigger-creation time. Production callers
-    /// refresh via the <see cref="TargetRequest.CandidateGatherer"/> against
-    /// a live game context (which can see every opponent's battlefield).</summary>
-    private static IReadOnlyList<ICard> GatherOpponentTargets(Creature card, Player owner)
-    {
-        // No game context here — the controller can't see opponents' zones
-        // through this overload, so the snapshot is conservatively empty.
-        // The live gatherer (above) populates the real set at resolution.
-        return Array.Empty<ICard>();
     }
 
     /// <summary>

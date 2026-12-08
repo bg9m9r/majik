@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -51,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 /// attack while it is the animated 3/4 creature (CR 508.1a), so the trigger
 /// is unreachable until the controller activates {2}{R}{G} the same turn.
 /// "Another target attacking creature" is a mandatory 1..1
-/// <see cref="TargetRequest"/> (CR 601.2c) whose candidate gatherer excludes
+/// <see cref="TargetRequest"/> (CR 601.2c) whose target spec excludes
 /// the source land itself (the "other" rider). On resolution it
 ///   - registers a <see cref="PumpUntilEndOfTurnEffect"/> (+2/+0, Layer 7c,
 ///     ExpiresAtEndOfTurn — CR 613.7c / CR 514.2), and
@@ -62,12 +63,9 @@ namespace Majik.Core.CardData.Factories;
 ///     doing nothing observable when there is nothing to untap.
 ///
 /// ## v1 posture (shared with the manland cycle)
-/// - <b>"attacking" candidate restriction</b> — attacking is the game's
-///   combat (<see cref="Majik.Core.Combat.CombatState"/>), which this
-///   factory does not ask yet. The candidate gatherer narrows to OTHER
-///   battlefield creatures; the "attacking" qualifier is recorded in the
-///   request description (same v1 narrowing as the cycle's colour/combat
-///   gaps). Resolution honours whatever target the controller/agent supplied.
+/// - <b>"attacking"</b> — the target spec reads the phrase: every other
+///   attacking creature, any player's, from the game's combat (CR 506.2,
+///   508.1k).
 /// - <b>Red/green colour identity of the animated form</b> — no Layer-5
 ///   colour-set primitive yet (same gap as Raging Ravine / Needle Spires).
 ///   Recorded only in the effect-name string; the Dinosaur subtype + 3/4
@@ -183,7 +181,7 @@ public static class RestlessRidgelineFactory
         //    gets +2/+0 until end of turn. Untap that creature."
         //
         // Mandatory 1..1 "another target attacking creature" (CR 601.2c). The
-        // candidate gatherer excludes the source land ("other"). On resolution
+        // target spec excludes the source land ("other"). On resolution
         // it registers a +2/+0 PumpUntilEndOfTurnEffect (CR 613.7c, expires
         // EOT) on the chosen creature and untaps it (CR 701.21) — the untap is
         // gated on IsTapped because Permanent.Untap throws when already
@@ -191,13 +189,9 @@ public static class RestlessRidgelineFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "another target attacking creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Buff,
-            CandidateGatherer: _ => GatherOtherCreatures(land));
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Target("another target attacking creature"),
+                BotIntent.Buff);
 
         var pumpEffect = Effect.WithContext(
             $"{CardName}: another target attacking creature gets +{PumpPower}/+{PumpToughness} until EOT; untap it",
@@ -233,31 +227,12 @@ public static class RestlessRidgelineFactory
     }
 
     /// <summary>
-    /// CR 601.2c — candidate pool for "another target attacking creature":
-    /// every battlefield <see cref="Creature"/> except the source land itself
-    /// (the land can be a creature while animated, but the oracle says
-    /// "another"). The "attacking" qualifier is a documented v1 narrowing —
-    /// the engine has no per-creature attacking flag reachable here — so all
-    /// other creatures are offered. Scans both players' battlefields.
-    /// </summary>
-    private static IReadOnlyList<object> GatherOtherCreatures(Land self)
-    {
-        return new[] { self.Owner, self.Controller }
-            .Where(p => p != null)
-            .SelectMany(p => p!.Zones.Battlefield.GetCards().Creatures())
-            .Where(c => !ReferenceEquals(c, self))
-            .Distinct()
-            .Cast<object>()
-            .ToList();
-    }
-
-    /// <summary>
     /// CR 608.2c — read the chosen "another target attacking creature" from
     /// the trigger's <see cref="TriggeredAbility.ChosenTargets"/>. Returns
     /// null when no target was chosen or the chosen object is the source land
     /// itself (defensive — "another").
     /// </summary>
-    private static Creature? ResolveTargetCreature(TriggeredAbility? trigger, Land self)
+    private static Permanent? ResolveTargetCreature(TriggeredAbility? trigger, Land self)
     {
         if (trigger is null
             || trigger.ChosenTargets.Count == 0
@@ -266,8 +241,10 @@ public static class RestlessRidgelineFactory
             return null;
         }
 
-        var chosen = trigger.ChosenTargets[0][0] as Creature;
-        if (chosen == null || ReferenceEquals(chosen, self)) return null;
+        // CR 205.1b — a creature by its current types (an animated land too).
+        if (trigger.ChosenTargets[0][0] is not Permanent chosen
+            || !CurrentTypes.HasType(chosen, CardType.Creature)
+            || ReferenceEquals(chosen, self)) return null;
         return chosen;
     }
 }

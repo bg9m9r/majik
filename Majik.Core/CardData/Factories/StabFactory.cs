@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - <b>Instant shape</b> at printed cost {B}, owner / controller — from JSON.
 /// - <b>Target creature</b> — a single 1..1 "target creature"
-///   <see cref="TargetRequest"/>; the live <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>; the live target filter walks every
 ///   player's battlefield, yielding creatures.
 /// - <b>-2/-2 until end of turn</b> — on resolution, after a CR 608.2b re-check
 ///   that the target is still a creature on the battlefield, registers a

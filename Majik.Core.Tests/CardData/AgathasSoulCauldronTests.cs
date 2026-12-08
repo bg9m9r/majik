@@ -2680,7 +2680,7 @@ public class AgathasSoulCauldronTests
             turnNumber: 1,
             currentPhase: null,
             stack: _game.Services.Stack);
-        var candidates = req.CandidateGatherer!(ctx);
+        var candidates = req.CandidatesIn(ctx);
         candidates.Should().Contain(aura,
             "the matching enchantment in the BEARER's controller's graveyard is a candidate");
         candidates.Should().NotContain(enemyAura,
@@ -2988,7 +2988,7 @@ public class AgathasSoulCauldronTests
 
         // The crux: the re-homed "target creature you control" gatherer reads
         // ALICE's board (the bearer's controller), not Bob's (the exiled owner).
-        var candidates = grant.TargetRequests.Single().CandidateGatherer!(null!);
+        var candidates = grant.TargetRequests.Single().CandidatesIn(_game.Context(alice), bearer);
         candidates.Should().Contain(bearer,
             "the bearer is a creature its controller (Alice) controls");
         candidates.Should().Contain(aliceAlly,
@@ -3061,11 +3061,8 @@ public class AgathasSoulCauldronTests
 
         // The crux: the re-homed "another creature you control" gatherer reads
         // ALICE's board (the bearer's controller), not Bob's (the exiled owner).
-        // (The "another" exclusion of the source itself is enforced at
-        // resolution via the ctx.Source gate — mirroring Mother of Runes, whose
-        // controller-parametric gatherer likewise lists every controller
-        // creature; see the resolution test below.)
-        var candidates = grant.TargetRequests.Single().CandidateGatherer!(null!);
+        // The spec's "another" also leaves out the new source (CR 115.1).
+        var candidates = grant.TargetRequests.Single().CandidatesIn(_game.Context(alice), bearer);
         candidates.Should().Contain(aliceAlly,
             "the re-homed gatherer reads the BEARER controller's (Alice's) board");
         candidates.Should().NotContain(bobAlly,
@@ -7786,7 +7783,7 @@ public class AgathasSoulCauldronTests
         // Agatha re-homes the reconstructed ability onto the Bob-controlled bearer.
         var rebound = authored.RebindTo(bearer, bob);
 
-        var candidates = rebound.TargetRequests.Single().CandidateGatherer!(null!);
+        var candidates = rebound.TargetRequests.Single().CandidatesIn(_game.Context(bob), bearer);
 
         candidates.Should().Contain(bobCreature,
             "the re-homed 'target creature you control' gathers the NEW "

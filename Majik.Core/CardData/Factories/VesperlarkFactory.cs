@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -173,11 +174,8 @@ public static class VesperlarkFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card with power 1 or less in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: LegalTargets(owner).Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card with power 1 or less in your graveyard")),
             });
 
         card.AddAbility(ltb);

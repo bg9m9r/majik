@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -79,14 +80,14 @@ public static class FerventChampionFactory
 
     /// <summary>
     /// Construct Fervent Champion with no live runtime wiring. Keyword markers
-    /// + the attack trigger are attached to the card shape (the pump is a
-    /// no-op without an attackers source); the equip-cost-reduction binder is
+    /// + the attack trigger are attached to the card shape (the targets
+    /// are the game's attackers, CR 508.1); the equip-cost-reduction binder is
     /// constructed and attached unconditionally so manual battlefield setup in
     /// shape tests flips the reducer on. This is the overload
     /// <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
     public static Creature Create(Player owner)
-        => Create(owner, eventBus: null, triggers: null, attackingCreaturesSource: null);
+        => Create(owner, eventBus: null, triggers: null);
 
     /// <summary>
     /// Construct Fervent Champion with optional runtime services.
@@ -98,20 +99,12 @@ public static class FerventChampionFactory
     /// <param name="triggers">When supplied, the attack trigger is registered
     /// so a <see cref="CreatureAttacksEvent"/> for Fervent Champion lands it
     /// on the stack automatically.</param>
-    /// <param name="attackingCreaturesSource">Closure returning the current
-    /// attacker creature list, called at trigger resolution to gather legal
-    /// "attacking Knight you control" targets. May be null — the pump is then
-    /// a no-op.</param>
     public static Creature Create(
         Player owner,
         IEventBus? eventBus,
-        TriggerManager? triggers,
-        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
+        TriggerManager? triggers)
     {
-        // #4218 — attackers are read from the game's combat as the trigger
-        // resolves (CR 508.1); the dispatcher builds the card with no source.
         ArgumentNullException.ThrowIfNull(owner);
-        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = new Creature(
             name: CardName,
@@ -134,22 +127,6 @@ public static class FerventChampionFactory
         // --------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        // "another target attacking Knight you control" — legal candidates are
-        // attacking Knights the controller controls, excluding Fervent
-        // Champion itself. Read live from the attackers closure at prompt time.
-        IReadOnlyList<object> GatherKnights()
-        {
-            if (attackingCreaturesSource == null) return Array.Empty<object>();
-            var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
-            return attackers
-                .Where(c => c != null)
-                .Where(c => !ReferenceEquals(c, card))                 // "another"
-                .Where(c => c.HasSubtype(CardSubtype.Knight))          // "Knight"
-                .Where(c => ReferenceEquals(c.Controller, owner))      // "you control"
-                .Cast<object>()
-                .ToList();
-        }
-
         var pumpEffect = new Effect(
             $"{CardName}: another target attacking Knight you control gets +1/+0 EOT",
             () =>
@@ -162,7 +139,7 @@ public static class FerventChampionFactory
                 // the controller controls.
                 if (ReferenceEquals(knight, card)) return;
                 if (!knight.HasSubtype(CardSubtype.Knight)) return;
-                if (!ReferenceEquals(knight.Controller, owner)) return;
+                if (!ReferenceEquals(knight.Controller, attackTrigger.Controller)) return; // CR 109.5
                 if (knight.ActiveEffects == null) return;
                 knight.ActiveEffects.Register(
                     new PumpUntilEndOfTurnEffect(knight, PumpPower, PumpToughness));
@@ -176,12 +153,14 @@ public static class FerventChampionFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target attacking Knight you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: _ => GatherKnights()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target attacking Knight you control",
+                        static view => Majik.Core.Combat.CombatStatus.AttackingCreatures(view.Viewer)
+                            .Where(c => c.HasSubtype(CardSubtype.Knight))          // "Knight"
+                            .Where(c => ReferenceEquals(c.Controller, view.Viewer)) // "you control"
+                            .Cast<object>()
+                            .ToList())),
             });
 
         card.AddAbility(attackTrigger);

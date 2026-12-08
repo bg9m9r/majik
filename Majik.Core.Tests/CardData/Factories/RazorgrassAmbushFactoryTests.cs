@@ -16,6 +16,7 @@ using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport.Blocking;
 using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -124,39 +125,18 @@ public class RazorgrassAmbushFactoryTests : IDisposable
     [Fact]
     public void RazorgrassAmbush_CandidateGatherer_OnlyAttackingAndBlockingCreatures()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-
-        // Attacker — legal target.
-        var attacker = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = bob, Controller = bob };
-        attacker.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(attacker);
-
-        // Blocker — legal target.
-        var blocker = new Creature("Llanowar Elves", "{G}", 1, 1) { Owner = bob, Controller = bob };
-        blocker.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(blocker);
-
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var attacker = game.Place(bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var blocker = game.Place(alice, new Creature("Blocker", "{1}{W}", 2, 2));
         // Bystander — NOT in combat, must NOT be a legal target.
-        var bystander = new Creature("Savannah Lions", "{W}", 2, 1) { Owner = alice, Controller = alice };
-        bystander.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bystander);
+        var bystander = game.Place(alice, new Creature("Savannah Lions", "{W}", 2, 1));
+        LiveAttack.Declare(bob, alice, attacker);
+        LiveAttack.Block(blocker, attacker);
 
-        // Inject the combat lookup returning only attacker + blocker.
-        IReadOnlyList<Creature> CombatLookup() => new[] { attacker, blocker };
-
-        var def = RazorgrassAmbushFactory.BuildDefinition(alice, o => o, CombatLookup);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: bob,
-            turnNumber: 1,
-            currentPhase: Majik.Core.StateMachine.StepStateType.DeclareBlockers,
-            stack: stack);
-
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var def = RazorgrassAmbushFactory.BuildDefinition(alice, o => o);
+        var candidates = def.TargetRequests[0].CandidatesIn(game.Context(alice));
 
         candidates.Should().Contain(attacker, "attacking creatures are legal targets");
         candidates.Should().Contain(blocker, "blocking creatures are legal targets");
@@ -165,24 +145,14 @@ public class RazorgrassAmbushFactoryTests : IDisposable
     }
 
     [Fact]
-    public void RazorgrassAmbush_CandidateGatherer_NullLookup_ReturnsEmpty()
+    public void RazorgrassAmbush_Candidates_OutsideCombat_AreEmpty()
     {
-        // Shape-only / dispatcher path: no combatCreatureLookup supplied.
-        var alice = new Player("Alice", 20);
-        var def = RazorgrassAmbushFactory.BuildDefinition(alice, o => o, combatCreatureLookup: null);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice },
-            activePlayer: alice,
-            turnNumber: 1,
-            currentPhase: Majik.Core.StateMachine.StepStateType.DeclareBlockers,
-            stack: stack);
+        var game = new TestGame();
+        game.Place(game.Bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var def = RazorgrassAmbushFactory.BuildDefinition(game.Alice, o => o);
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
-        candidates.Should().BeEmpty(
-            "when no combat lookup is wired the gatherer reports no candidates");
+        def.TargetRequests[0].CandidatesIn(game.Context(game.Alice))
+            .Should().BeEmpty("no creature is attacking or blocking");
     }
 
     // =========================================================================

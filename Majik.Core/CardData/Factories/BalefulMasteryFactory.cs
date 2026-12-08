@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Resolve-time <see cref="SpellDefinition"/> (via
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1
 ///   "target creature or planeswalker" request. The live
-///   <c>CandidateGatherer</c> walks every player's battlefield yielding
+///   target filter walks every player's battlefield yielding
 ///   permanents whose card-type set includes Creature or Planeswalker
 ///   (mirrors <see cref="BedevilFactory"/>'s gather, narrowed to the two
 ///   exilable types). On resolution the target is exiled (CR 701.21) via

@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -30,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> exposes a single 1..1 "target spell"
 ///   request whose live candidate pool flips between "creature spell"
 ///   (base) and "any spell" (gift-promised) via a
-///   <see cref="TargetRequest.CandidateGatherer"/> that reads
+///   target filter that reads
 ///   <see cref="Card.HasGiftPromised"/> off the source card. The gatherer
 ///   only fires when the cast pipeline supplies a live
 ///   <see cref="GameContext"/> with a <c>Stack</c>.
@@ -104,7 +105,7 @@ public static class LongRiversPullFactory
     ///         the stack — CR 701.5 + CR 701.59 upgrade).</item>
     /// </list>
     /// The flip is implemented by a
-    /// <see cref="TargetRequest.CandidateGatherer"/> closure that reads
+    /// target filter closure that reads
     /// <see cref="Card.HasGiftPromised"/> off the supplied
     /// <paramref name="card"/> at prompt time.
     /// </summary>
@@ -127,14 +128,15 @@ public static class LongRiversPullFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    BotIntent.Counter,
-                    CandidateGatherer: card == null ? null : ctx =>
-                        GatherTargets(ctx, card)),
+                TargetRequest.For(
+                    card == null
+                        ? TargetSpec.Target("target creature spell")
+                        : TargetSpec.Matching(
+                            "target creature spell",
+                            static view => view.SourceCard is Card spell
+                                ? GatherTargets(view.AsViewer, spell)
+                                : Array.Empty<object>()),
+                    BotIntent.Counter),
             },
             EffectFactory: p =>
             {

@@ -16,6 +16,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -257,7 +258,7 @@ public class WildwoodMentorFactoryTests
 
         var attackTrigger = mentor.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Any());
-        var pool = attackTrigger.TargetRequests.Single().CandidateGatherer!(null!)
+        var pool = attackTrigger.TargetRequests.Single().CandidatesIn(ContextResolve.Game(_alice, _alice, _bob), mentor)
             .Cast<Creature>().ToList();
 
         pool.Should().Contain(attacker, "an OTHER attacking creature is a legal target");

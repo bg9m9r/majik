@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target land</b> — <see cref="BuildDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target land"
 ///   <see cref="TargetRequest"/> (Intent: <see cref="BotIntent.Removal"/>)
-///   whose live <c>CandidateGatherer</c> enumerates every land permanent on
+///   whose live target filter enumerates every land permanent on
 ///   every player's battlefield (CR 305).
 /// - On resolution (CR 608.2b illegal-target re-check): if the target is still
 ///   a land permanent on the battlefield it is destroyed (CR 701.7); otherwise

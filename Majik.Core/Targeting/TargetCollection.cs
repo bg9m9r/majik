@@ -8,7 +8,7 @@ namespace Majik.Core.Targeting;
 /// PLAN 01 (Slice E) — the single target-collection pipeline shared by the
 /// spell-cast, activated-ability, and triggered-ability paths (CR 601.2c /
 /// 602.2b / 603.3). For each <see cref="TargetRequest"/> in declaration order
-/// it: resolves any lazy <see cref="TargetRequest.CandidateGatherer"/> against
+/// it: evaluates each request's <see cref="TargetRequest.Spec"/> against
 /// the live <see cref="GameContext"/>, swaps the merged pool in via
 /// <see cref="TargetRequest.WithCandidates"/>, prompts the agent through
 /// <see cref="IPlayerAgent.ChooseTargetsAsync"/>, and (optionally) enforces the
@@ -102,6 +102,7 @@ public static class TargetCollection
         List<int>? legalCounts = null,
         int requirementOffset = 0,
         int? requirementTotal = null,
+        Majik.Core.Players.Player? thatPlayer = null,
         Func<object, bool>? payable = null)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
@@ -135,10 +136,10 @@ public static class TargetCollection
             var spec = req.Spec;
             var who = new TargetChooser(
                 chooser ?? ctx.Self, card ?? labelSource,
-                SourceIsSpell: throwOnInsufficient && verb == "cast" && card != null);
+                SourceIsSpell: throwOnInsufficient && verb == "cast" && card != null) { ThatPlayer = thatPlayer };
             var live = TargetEvaluator.Candidates(spec, ctx, who);
             var ownPoolEmpty = req.Filter is null
-                ? req.ResolveCandidates(ctx).Count == 0
+                ? req.LegalCandidates.Count == 0
                 : req.ReadsItsPhrase;
 
             // CR 601.2c — "any other target": the earlier request's picks are
@@ -186,9 +187,9 @@ public static class TargetCollection
             }
 
             // #3982 — the prompt offers exactly the filtered pool.
-            var promptReq = ReferenceEquals(live, req.LegalCandidates) && req.CandidateGatherer is null
+            var promptReq = ReferenceEquals(live, req.LegalCandidates)
                 ? req
-                : req.OfferOnly(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
+                : req.WithCandidates(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
             if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
             // #4349 — which requirement this prompt is, of how many (the
             // prompt's count shape; the minimum and maximum are the request's).
@@ -357,16 +358,10 @@ public static class TargetCollection
         _ => o.GetType().Name,
     };
     /// <summary>
-    /// CR 115 — resolve the live candidate pool for a single request. First
-    /// resolves the request's own <see cref="Players.Agents.TargetRequest.CandidateGatherer"/>
-    /// (bespoke "you control" / color / power filters always win). ONLY when
-    /// that yields an EMPTY pool does it fall back to the central
-    /// <see cref="TargetCandidateService.GatherCandidates"/> for the
-    /// description's category — giving "any target"-style requests that ship no
-    /// gatherer a complete legal pool (creatures, players, planeswalkers,
-    /// permanents, stack spells, graveyard cards). No behaviour change when a
-    /// card already supplies candidates. The central fallback is applied only
-    /// when <paramref name="synthesizeWhenEmpty"/> is true; the collection
+    /// CR 115 — resolve the live candidate pool for a single request: what its
+    /// spec's filter picks out. A request that reads its phrase
+    /// (<see cref="Players.Agents.TargetRequest.ReadsItsPhrase"/>) is read
+    /// from the game only when <paramref name="synthesizeWhenEmpty"/> is true; the collection
     /// pipeline always asks for it, marking the pool
     /// <see cref="TargetRequest.CandidatesSynthesized"/> so a bot keeps its
     /// label defaults within it (#3667).
@@ -383,12 +378,11 @@ public static class TargetCollection
     internal static IReadOnlyList<object> ResolveLivePool(
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true, object? source = null)
     {
-        // #4601 — the request's filter (TargetRequest.Spec): its own pool united
-        // with its gatherer's, else its own pool, else the engine's reading of
-        // its phrase. #4131 review — a request that brings its own gatherer
-        // says what it can target: an empty gather is "nothing", not "anything
-        // the description's category names" (Quicksand's "target attacking
-        // creature without flying" with no creature attacking).
+        // #4601 — the request's filter (TargetRequest.Spec). #4131 review — a
+        // request with its own filter says what it can target: nothing picked
+        // is "nothing", not "anything the description's category names"
+        // (Quicksand's "target attacking creature without flying" with no
+        // creature attacking).
         if (!synthesizeWhenEmpty && req.ReadsItsPhrase) return req.LegalCandidates;
         return TargetEvaluator.Pool(req.Spec, ctx, new TargetChooser(ctx.Self, source));
     }

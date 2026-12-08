@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Definitions;
 ///
 /// <para>
 /// Each request carries a 1..1 cardinality and a
-/// <see cref="TargetRequest.CandidateGatherer"/> that enumerates the live
+/// target filter that enumerates the live
 /// legal candidates against the resolving <see cref="GameContext"/> — exactly
 /// what a hand-written factory supplies. The gatherer's predicate IS the
 /// resolution-time legality the effect re-checks (CR 608.2b), so the agent is
@@ -53,13 +53,17 @@ public static class TargetFilters
         // "creature" — control is locked at announcement (CR 601.2c) and not
         // re-checked unless the printed effect says so.
         var controlScope = ControlScopeOf(normalized);
-        return new TargetRequest(
-            Description: description,
-            MinTargets: optional ? 0 : 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: intent,
-            CandidateGatherer: ctx => Gather(ctx, o => predicate(o) && MatchesControl(controlScope, o, ctx)));
+        return TargetRequest.For(
+                TargetSpec.Matching(
+                    description,
+                    (predicate, controlScope),
+                    static (view, filter) =>
+                    {
+                        var game = view.AsViewer;
+                        return Gather(game, o => filter.predicate(o) && MatchesControl(filter.controlScope, o, game));
+                    },
+                    min: optional ? 0 : 1),
+                intent);
     }
 
     private enum ControlScope { Any, YouControl, YouDontControl, OpponentPlayer }
@@ -369,13 +373,12 @@ public static class TargetFilters
     public static TargetRequest SpellOnStackRequest(bool noncreature, bool creature)
     {
         var qualifier = noncreature ? "noncreature " : creature ? "creature " : "";
-        return new TargetRequest(
-            Description: $"counter target {qualifier}spell",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Counter,
-            CandidateGatherer: ctx => GatherSpellsOnStack(ctx, noncreature, creature));
+        return TargetRequest.For(
+                TargetSpec.Matching(
+                    $"counter target {qualifier}spell",
+                    (noncreature, creature),
+                    static (view, rider) => GatherSpellsOnStack(view.AsViewer, rider.noncreature, rider.creature)),
+                BotIntent.Counter);
     }
 
     private static IReadOnlyList<object> GatherSpellsOnStack(
@@ -404,19 +407,6 @@ public static class TargetFilters
     public static TargetRequest InstantOrSorcerySpellOnStackRequest() =>
         TargetRequest.For(TargetSpec.Target("target instant or sorcery spell"), BotIntent.Buff, bringsItsPool: true);
 
-    private static IReadOnlyList<object> GatherInstantOrSorcerySpellsOnStack(GameContext ctx)
-    {
-        var result = new List<object>();
-        foreach (var obj in ctx.Stack.GetAll())
-        {
-            if (obj is Majik.Core.Spells.ISpell spell && InstantOrSorcerySpellMatches(spell))
-            {
-                result.Add(spell);
-            }
-        }
-        return result;
-    }
-
     /// <summary>
     /// CR 608.2b — does <paramref name="target"/> still satisfy "instant or
     /// sorcery spell" at resolution? A non-spell (the chosen object left the
@@ -441,13 +431,11 @@ public static class TargetFilters
     /// double-gates the CR 608.2b resolution re-check.
     /// </summary>
     public static TargetRequest SpellTargetingSingleCreatureRequest() =>
-        new TargetRequest(
-            Description: "target spell that targets only a single creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Counter,
-            CandidateGatherer: GatherSpellsTargetingSingleCreature);
+        TargetRequest.For(
+            TargetSpec.Matching(
+                "target spell that targets only a single creature",
+                static view => GatherSpellsTargetingSingleCreature(view.AsViewer)),
+            BotIntent.Counter);
 
     private static IReadOnlyList<object> GatherSpellsTargetingSingleCreature(GameContext ctx)
     {

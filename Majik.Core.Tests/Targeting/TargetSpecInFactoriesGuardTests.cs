@@ -13,18 +13,12 @@ namespace Majik.Core.Tests.TargetingGuards;
 /// #4602 (structural step 7.5) — a card says what it targets with one
 /// <see cref="TargetSpec"/> (<c>TargetRequest.For</c>): the candidates
 /// (CR 601.2c, 602.2b, 603.3d), the dry run and the CR 608.2b recheck are read
-/// from it. The shapes that came before are counted per file of
-/// <c>Majik.Core</c> against the checked-in list
-/// <c>Targeting/target-pool-sites.tsv</c>, and their totals only fall
+/// from it. <c>Majik.Core</c> builds no request any other way
+/// (<see cref="OnlyTheSpecFactory_BuildsARequest"/>). What a spec still needs
+/// beyond its phrase is counted per file against the checked-in list
+/// <c>Targeting/target-pool-sites.tsv</c>, and the totals only fall
 /// (<see cref="Ratchet"/>):
 /// <list type="bullet">
-///   <item><c>request</c>: a request built from the legacy fields
-///   (<c>new TargetRequest(…)</c>, <c>TargetRequest.ControllerScoped(…)</c>):
-///   a pool or a gatherer written by hand, or a phrase with no spec. When the
-///   last one goes, <c>CandidateGatherer</c> and the legacy predicate go with
-///   it.</item>
-///   <item><c>gatherer</c>: a candidate function passed to a request,
-///   however the request is written (a target-typed <c>new(…)</c> too).</item>
 ///   <item><c>own-pool</c>: a converted request that keeps the standing of a
 ///   request with its own pool (<c>bringsItsPool: true</c>,
 ///   <see cref="Majik.Core.Players.Agents.TargetRequest.BringsItsPool"/>).</item>
@@ -42,11 +36,25 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
 
     private static readonly (string Kind, Regex Shape, string DefinedIn)[] Kinds =
     {
-        ("request", new Regex(@"\bnew TargetRequest\(|\bTargetRequest\.ControllerScoped\("), "Players/Agents/TargetRequest.cs"),
         ("own-pool", new Regex(@"\bbringsItsPool:\s*true\b"), "Players/Agents/TargetRequest.cs"),
-        ("gatherer", new Regex(@"\bCandidateGatherer:"), "Players/Agents/TargetRequest.cs"),
-        ("custom", new Regex(@"\bSelector\.Custom\(|\bTargetSpec\.Matching\("), "Targeting/Selector.cs Targeting/TargetSpec.cs"),
+        ("custom", new Regex(@"\bSelector\.Custom(?:<[\w<>\[\], ]+>)?\(|\bTargetSpec\.Matching(?:<[\w<>\[\], ]+>)?\("), "Targeting/Selector.cs Targeting/TargetSpec.cs"),
     };
+
+    /// <summary>A request names a pool only through its spec: nothing but
+    /// <c>TargetRequest.For</c> writes <c>new TargetRequest(…)</c>, and no
+    /// candidate function hangs off a request.</summary>
+    [Fact]
+    public void OnlyTheSpecFactory_BuildsARequest()
+    {
+        var direct = new Regex(@"\bnew (?:[\w]+\.)*TargetRequest\s*\(|\bTargetRequest\??\s+\w+\s*=\s*new\s*\(");
+        var core = Path.Combine(Root(), "Majik.Core");
+
+        Sources(core)
+            .Where(f => f.Rel != "Players/Agents/TargetRequest.cs")
+            .Where(f => f.Code.Any(direct.IsMatch))
+            .Select(f => f.Rel)
+            .Should().BeEmpty("a card declares its targets with a spec: TargetRequest.For(TargetSpec.Target(\"target …\")) (#4602)");
+    }
 
     [Fact]
     public void NoNewHandWrittenTargetPool()
@@ -101,6 +109,25 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
 
         Selector.Custom(static view => view.Viewer.Zones.Battlefield.GetCards().Cast<object>().ToList())
             .Should().NotBeNull();
+
+        var capturingWithArgument = () => Selector.Custom(1, (_, _) => captured);
+        capturingWithArgument.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>The parameter of a custom filter is a constant of the card
+    /// (a number, a subtype, a delegate of the definition), never a player, a
+    /// card or the game: those come from the view, so a copied game reads its
+    /// own.</summary>
+    [Fact]
+    public void ACustomFiltersArgument_IsNoGameObject()
+    {
+        using var game = new TestGame();
+        var bears = game.Place(game.Alice, "Grizzly Bears");
+        static IReadOnlyList<object> None<T>(SelectorView view, T argument) => Array.Empty<object>();
+
+        ((Action)(() => Selector.Custom(game.Alice, None))).Should().Throw<ArgumentException>();
+        ((Action)(() => Selector.Custom(bears, None))).Should().Throw<ArgumentException>();
+        Selector.Custom(3, None).Should().NotBeNull();
     }
 
     /// <summary>What a custom filter is given: the game, the chooser as
@@ -129,11 +156,8 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
     {
         var core = Path.Combine(Root(), "Majik.Core");
         var found = new Dictionary<(string Kind, string File), int>();
-        foreach (var path in Directory.EnumerateFiles(core, "*.cs", SearchOption.AllDirectories))
+        foreach (var (rel, code) in Sources(core))
         {
-            var rel = Path.GetRelativePath(core, path).Replace('\\', '/');
-            if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
-            var code = File.ReadLines(path).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)).ToList();
             foreach (var (kind, shape, definedIn) in Kinds)
             {
                 if (definedIn.Split(' ').Contains(rel)) continue;
@@ -142,6 +166,18 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
             }
         }
         return found;
+    }
+
+    /// <summary>Every source file of the engine with its comment lines
+    /// dropped.</summary>
+    private static IEnumerable<(string Rel, List<string> Code)> Sources(string core)
+    {
+        foreach (var path in Directory.EnumerateFiles(core, "*.cs", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(core, path).Replace('\\', '/');
+            if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
+            yield return (rel, File.ReadLines(path).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)).ToList());
+        }
     }
 
     private static string Root([CallerFilePath] string path = "") =>

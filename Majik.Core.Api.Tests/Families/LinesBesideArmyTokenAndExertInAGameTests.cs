@@ -345,7 +345,7 @@ public sealed class LinesBesideArmyTokenAndExertInAGameTests
             {
                 var asked = game.Script(game.Alice).TargetRequestsSeen.Should().ContainSingle().Subject;
                 using var scope = game.Game.EnterScope();
-                (asked.CandidateGatherer?.Invoke(game.Context(game.Alice)) ?? asked.LegalCandidates).Should().Equal(
+                asked.CandidatesIn(game.Context(game.Alice)).Should().Equal(
                     [theirs], "\"non-Dragon creature an opponent controls\": not her Giant, not their Dragon");
             }
             _ = (hers, theirDragon);
@@ -465,7 +465,7 @@ public sealed class LinesBesideArmyTokenAndExertInAGameTests
             {
                 var asked = game.Script(game.Alice).TargetRequestsSeen.Should().ContainSingle().Subject;
                 using var scope = game.Game.EnterScope();
-                (asked.CandidateGatherer?.Invoke(game.Context(game.Alice)) ?? asked.LegalCandidates).Should().Equal([theirs], "\"an opponent controls\"");
+                asked.CandidatesIn(game.Context(game.Alice)).Should().Equal([theirs], "\"an opponent controls\"");
             }
         }
     }

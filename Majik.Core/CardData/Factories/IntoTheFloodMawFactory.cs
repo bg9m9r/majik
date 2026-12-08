@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -9,6 +10,7 @@ using Majik.Core.Spells;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -33,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> exposes a single 1..1 target request
 ///   whose live candidate pool flips between "creature an opponent
 ///   controls" (base) and "nonland permanent an opponent controls"
-///   (gift-promised) via a <see cref="TargetRequest.CandidateGatherer"/>
+///   (gift-promised) via a target filter
 ///   that reads <see cref="Card.HasGiftPromised"/> off the source card.
 ///   The base mode keeps its static <see cref="TargetRequest.LegalCandidates"/>
 ///   list for shape-only tests; the gatherer only fires when the cast
@@ -103,10 +105,9 @@ public static class IntoTheFloodMawFactory
     ///   <item>Gift mode (gift PROMISED) — "target nonland permanent an
     ///         opponent controls" (CR 701.20 + CR 701.59 upgrade).</item>
     /// </list>
-    /// The flip is implemented by a
-    /// <see cref="TargetRequest.CandidateGatherer"/> closure that reads
-    /// <see cref="Card.HasGiftPromised"/> off the supplied
-    /// <paramref name="card"/> at prompt time.
+    /// The flip is implemented by a target filter that reads
+    /// <see cref="Card.HasGiftPromised"/> off the spell's card at prompt
+    /// time.
     /// </summary>
     /// <param name="caster">The player casting Into the Flood Maw. Used
     /// at resolve time to verify "an opponent controls" (CR 109.1 —
@@ -116,9 +117,9 @@ public static class IntoTheFloodMawFactory
     /// bus-aware zone moves. When null, raw zone manipulation is used
     /// (shape tests / dispatcher path).</param>
     /// <param name="card">Optional source card; required for the
-    /// gift-aware target gatherer (the gatherer reads
-    /// <see cref="Card.HasGiftPromised"/> off this reference). When
-    /// null, the request keeps the static base-mode candidate pool
+    /// gift-aware target filter (it reads
+    /// <see cref="Card.HasGiftPromised"/> off the spell's card). When
+    /// null, the request reads the base-mode phrase
     /// (shape-only path — back-compat with pre-Gift call sites).</param>
     public static SpellDefinition BuildDefinition(
         Player? caster = null,
@@ -129,14 +130,15 @@ public static class IntoTheFloodMawFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    BotIntent.Bounce,
-                    CandidateGatherer: card == null ? null : ctx =>
-                        GatherTargets(ctx, caster, card)),
+                TargetRequest.For(
+                    card == null
+                        ? TargetSpec.Target("target creature an opponent controls")
+                        : TargetSpec.Matching(
+                            "target creature an opponent controls",
+                            static view => view.SourceCard is Card spell
+                                ? GatherTargets(view.AsViewer, view.Viewer, spell)
+                                : Array.Empty<object>()),
+                    BotIntent.Bounce),
             },
             EffectFactory: p =>
             {
@@ -175,7 +177,8 @@ public static class IntoTheFloodMawFactory
                 }
                 else
                 {
-                    if (asCard is Creature) pool.Add(asCard);
+                    // A creature by its current types (CR 205.1b).
+                    if (CurrentTypes.HasType(asCard, CardType.Creature)) pool.Add(asCard);
                 }
             }
         }
@@ -200,7 +203,7 @@ public static class IntoTheFloodMawFactory
         else
         {
             // Base mode: must still be a creature.
-            if (!target.HasType(CardType.Creature)) return;
+            if (!CurrentTypes.HasType(target, CardType.Creature)) return;
         }
 
         var targetOwner = target.Owner;

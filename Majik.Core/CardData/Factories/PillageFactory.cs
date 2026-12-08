@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target artifact or land</b> — <see cref="BuildDefinition"/>
 ///   returns a <see cref="SpellDefinition"/> with a single 1..1
 ///   "target artifact or land" <see cref="TargetRequest"/>. The live
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   permanents that have type Artifact or Land (CR 301 / CR 305). Mirrors
 ///   <see cref="NaturalizeFactory"/> ("destroy target artifact or
 ///   enchantment"), swapping the enchantment slot for land.

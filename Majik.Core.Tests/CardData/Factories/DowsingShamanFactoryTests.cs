@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -154,7 +155,7 @@ public class DowsingShamanFactoryTests
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack());
 
-        var candidates = ability.TargetRequests.Single().CandidateGatherer!(ctx);
+        var candidates = ability.TargetRequests.Single().CandidatesIn(ctx);
 
         candidates.Should().Contain(aura, "the controller's graveyard enchantment is a candidate");
         candidates.Should().NotContain((object)enemyAura, "'your graveyard' excludes the opponent's");
@@ -207,7 +208,7 @@ public class DowsingShamanFactoryTests
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack());
 
-        var candidates = rehomed.TargetRequests.Single().CandidateGatherer!(ctx);
+        var candidates = rehomed.TargetRequests.Single().CandidatesIn(ctx);
 
         candidates.Should().Contain(bobAura,
             "the re-homed gatherer scopes to the BEARER's controller's graveyard (Bob's)");

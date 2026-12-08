@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.CardData.Factories;
@@ -182,20 +183,14 @@ public static class SigilOfDistinctionFactory
                 card.AttachTo(bearer);
             });
 
-        var equipTargetRequest = new TargetRequest(
-            Description: "Attach to target creature you control",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ =>
-            {
-                var ctrl = card.Controller ?? card.Owner ?? owner;
-                return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .Where(c => ReferenceEquals(c.Controller, ctrl))
-                    .Cast<object>()
-                    .ToList();
-            });
+        var equipTargetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "Attach to target creature you control",
+                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                        .OfType<Creature>()
+                        .Where(c => ReferenceEquals(c.Controller, view.Viewer))
+                        .Cast<object>()
+                        .ToList()));
 
         equipAbility = new ActivatedAbility(
             source: card,

@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// Unlike Counterspell / Shatter, the "blue" constraint here lives on the
 /// TARGET ("target blue spell" / "target blue permanent"), not as a
 /// resolve-time rider. The restriction is enforced at gather time (the
-/// per-mode <see cref="TargetRequest.CandidateGatherer"/> only offers blue
+/// per-mode target filter only offers blue
 /// objects) and re-checked at resolution (CR 608.2b) — a non-blue object that
 /// slips through (or loses blue after targeting) makes the spell a clean
 /// no-op rather than countering/destroying it.

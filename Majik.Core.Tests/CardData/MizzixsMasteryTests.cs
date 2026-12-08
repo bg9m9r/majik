@@ -12,6 +12,8 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -86,9 +88,9 @@ public class MizzixsMasteryTests
         var tr = def.TargetRequests[0];
         tr.MinTargets.Should().Be(1);
         tr.MaxTargets.Should().Be(1);
-        tr.LegalCandidates.Should().Contain(bolt, "Bolt is an instant in Alice's graveyard");
-        tr.LegalCandidates.Should().Contain(divination, "Divination is a sorcery in Alice's graveyard");
-        tr.LegalCandidates.Should().NotContain(bears, "creatures aren't valid targets");
+        tr.CandidatesIn(ContextResolve.Game(_alice, _alice, _bob)).Should().Contain(bolt, "Bolt is an instant in Alice's graveyard");
+        tr.CandidatesIn(ContextResolve.Game(_alice, _alice, _bob)).Should().Contain(divination, "Divination is a sorcery in Alice's graveyard");
+        tr.CandidatesIn(ContextResolve.Game(_alice, _alice, _bob)).Should().NotContain(bears, "creatures aren't valid targets");
     }
 
     // ------------------------------------------------------------------

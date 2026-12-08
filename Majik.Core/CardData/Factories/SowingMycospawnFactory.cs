@@ -12,6 +12,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -212,16 +213,10 @@ public static class SowingMycospawnFactory
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 305 — any Land permanent is a legal target
-                    // (basic or nonbasic; the printed text is plain
-                    // "target land", not "target nonbasic land").
-                    CandidateGatherer: GatherLands),
+                TargetRequest.For(
+                    TargetSpec.Target("target land"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(exileTrigger);
@@ -251,19 +246,6 @@ public static class SowingMycospawnFactory
     // -------------------------------------------------------------------
     // Resolution helpers
     // -------------------------------------------------------------------
-
-    private static List<object> GatherLands(GameContext ctx)
-    {
-        var pool = new List<object>();
-        foreach (var p in ctx.AllPlayers)
-        {
-            foreach (var c in p.Zones.Battlefield.GetCards())
-            {
-                if (c.HasType(CardType.Land)) pool.Add(c);
-            }
-        }
-        return pool;
-    }
 
     private static async ValueTask ResolveLandTutorAsync(Player owner)
     {
