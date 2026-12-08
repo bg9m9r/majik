@@ -31,6 +31,27 @@ public static partial class TargetCandidateService
         return o => category(o) && MeetsCharacteristicRiders(o, description);
     }
 
+    /// <summary>
+    /// #4191 — CR 303.4c, 704.5m: whether <paramref name="o"/> is an object
+    /// <paramref name="description"/> describes as things are now, with
+    /// <paramref name="you"/> as the "you" of its controller words: the
+    /// category, the controller qualifier and the characteristic and state
+    /// riders that <see cref="GatherCandidates(string?, Majik.Core.Game.GameContext, Player)"/>
+    /// applies, without the question of whether it can be targeted (hexproof,
+    /// shroud: CR 702.11, 702.18).
+    /// What an Aura's enchant ability asks of the object it is attached to.
+    /// </summary>
+    public static bool MatchesPhrase(object o, string? description, Player you)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        ArgumentNullException.ThrowIfNull(you);
+        if (CategoryPredicate(description) is not { } category || !category(o)) return false;
+        var controlledBy = ControllerQualifier(d0: description);
+        if (controlledBy != 0 && o is Permanent perm
+            && (controlledBy > 0) != ReferenceEquals(perm.Controller, you)) return false;
+        return MeetsCharacteristicRiders(o, description);
+    }
+
     // CR 205.1b / 613.1d — a target's types are its current ones: an animated
     // land is still a legal "target creature" as the spell resolves, a
     // permanent whose creature type was removed is not (#4348).

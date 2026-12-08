@@ -24,7 +24,8 @@ namespace Majik.Core.CardData;
 /// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
-/// <item>an Aura (#4191: not attached when cast);</item>
+/// <item>an Aura that is not on <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
+/// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
 /// </list>
@@ -40,8 +41,14 @@ public static class CardImplementation
     {
         ArgumentNullException.ThrowIfNull(card);
         if (!IsPlayable(card.Name, out reason)) return false;
-        // #4191 — the Aura rule is this one line; #4214 (Auras attach when cast) deletes it.
-        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
+        // #4895 — an Aura is playable once every printed line is proved in a
+        // real game (owner decision, 2026-12-07); the others are refused.
+        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)
+            && !UnimplementedCards.ProvedAuras.Contains(card.Name))
+        {
+            reason = $"{card.Name} is not implemented in full: its text as an Aura is not proved in a real game (#{UnimplementedCards.AurasNotProved}).";
+            return false;
+        }
         if (card.IsVanillaShell && !ImplementedCardNames.Contains(card.Name))
         {
             reason = $"{card.Name} is not implemented: the engine does not run its rules text.";
@@ -196,7 +203,7 @@ public static class CardImplementation
         foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
         foreach (var (keyword, issue) in UnimplementedCards.CastWayKeywords) Add(issue, $"UnimplementedCards.CastWayKeywords: {keyword}");
         foreach (var (keyword, issue) in UnimplementedCards.AbilityKeywords) Add(issue, $"UnimplementedCards.AbilityKeywords: {keyword}");
-        Add(UnimplementedCards.AurasAreNotAttached, "the Aura rule");
+        Add(UnimplementedCards.AurasNotProved, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
         Add(AlternativeCostNotRead, "alternative cost not read");

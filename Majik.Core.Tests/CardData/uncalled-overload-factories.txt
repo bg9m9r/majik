@@ -190,7 +190,6 @@ CryptcallerChariotFactory
 CrypticCoatFactory
 CultivatorColossusFactory
 CuratorOfMysteriesFactory
-CuriosityFactory
 CuriousCadaverFactory
 CursecatcherFactory
 CynicalLonerFactory

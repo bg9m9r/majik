@@ -325,7 +325,7 @@ EldraziRamp	main	Stomping Ground	1	works
 EldraziRamp	main	Talisman of Impulse	4	works	
 EldraziRamp	main	Ugin's Labyrinth	4	missing ability	line 3 {T}: Return the exiled card to its owner's hand.
 EldraziRamp	main	Ugin, Eye of the Storms	1	works	
-EldraziRamp	main	Utopia Sprawl	4	cannot be cast	not playable: Utopia Sprawl is not implemented in full: an Aura cast is not attached to its target (#4191).
+EldraziRamp	main	Utopia Sprawl	4	cannot be cast	not playable: Utopia Sprawl is not implemented in full: its text as an Aura is not proved in a real game (#4895).
 EldraziRamp	main	Verdant Catacombs	2	works	
 EldraziRamp	main	Wooded Foothills	3	works	
 EldraziRamp	main	World Breaker	2	cannot be cast	not playable: World Breaker is not implemented in full: "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand." is not run (#4021).
