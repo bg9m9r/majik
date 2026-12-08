@@ -164,6 +164,7 @@ public sealed class OpeningHandRevealAddManaTrigger
         delayed = new DelayedTriggeredAbility(
             source: sourceCard,
             controller: revealer,
+            about: About.NoObject,
             condition: condition,
             effects: new IEffect[] { effect });
 

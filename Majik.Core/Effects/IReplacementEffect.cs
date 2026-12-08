@@ -64,6 +64,27 @@ public interface IReplacementEffect<TIntent>
     /// </summary>
     TIntent? IfNotAsked(TIntent intent, IReadOnlyList<object> history) => intent;
 
+    /// <summary>
+    /// CR 903.9b — true for a choice that no move may leave unasked: there is
+    /// no "if you don't" to fall back on and no answer the game may give for
+    /// the player. <see cref="Replace"/> then asks the player itself, through
+    /// <see cref="ReplacementBus.AskNow"/>, so a move with no context to ask
+    /// through (the synchronous move, a direct add,
+    /// <see cref="ReplacementBus.ApplyWithoutChoices{TIntent}"/>) applies it
+    /// like any other and <see cref="IfNotAsked"/> is never used. The engine's
+    /// thread waits there, as it does for the order of CR 616.1.
+    /// </summary>
+    bool AsksOnEveryPath => false;
+
+    /// <summary>
+    /// CR 614.5 — a replacement effect applies to an event once. True for the
+    /// stated exception (CR 903.9b, a commander's return to the command zone):
+    /// after another replacement has changed the event, this one is looked at
+    /// again. It is not looked at twice in a row: nothing has changed since
+    /// the player answered.
+    /// </summary>
+    bool MayApplyMoreThanOnce => false;
+
     /// <summary>CR 614.17 — this is a "can't" ("can't gain life", "can't
     /// enter the battlefield"): it holds before anything else applies and is
     /// never part of the affected player's choice.</summary>

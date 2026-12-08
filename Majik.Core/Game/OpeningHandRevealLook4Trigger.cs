@@ -183,6 +183,7 @@ public sealed class OpeningHandRevealLook4Trigger
         delayed = new DelayedTriggeredAbility(
             source: sourceCard,
             controller: revealer,
+            about: About.NoObject,
             condition: condition,
             effects: new IEffect[] { effect });
 

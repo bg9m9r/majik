@@ -52,6 +52,9 @@ public class StateBasedActions
     {
         yield return new PlayerLifeCheck();
         yield return new CommanderDamageCheck();
+        // CR 704.6d — a commander put into a graveyard or exile by an earlier
+        // check of this loop is its owner's to move at the next one.
+        yield return new CommanderReturnCheck();
         yield return new CounterCancellationCheck();
         yield return new TokensCeaseToExistCheck();
         yield return new AttachmentLegalityCheck();

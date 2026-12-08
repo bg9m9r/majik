@@ -286,7 +286,9 @@ public class ManaUnitSelectionTests
     [Fact]
     public void OnlyThePlayer_SpendsThroughThePolicy()
     {
-        EngineFilesWith(new Regex(@"ManaUnitSelection\.Select\(")).Should().Equal("Players/Player.cs");
+        // The payment proposes the units with the policy (Payment.Propose,
+        // CR 601.2g) and the player spends them; nothing else chooses units.
+        EngineFilesWith(new Regex(@"ManaUnitSelection\.Select\(")).Should().Equal("Payments/Payment.cs", "Players/Player.cs");
         EngineFilesWith(new Regex(@"\b_manaPool\.Pay\(")).Should().BeEmpty("a second way to spend would skip the policy");
     }
 

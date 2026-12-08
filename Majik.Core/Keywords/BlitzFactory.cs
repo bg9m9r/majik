@@ -144,6 +144,7 @@ public static class BlitzFactory
             source: creature,
             controller: creature.Controller ?? creature.Owner
                 ?? throw new InvalidOperationException("Blitz source must have a controller or owner"),
+            about: About.Objects(creature),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

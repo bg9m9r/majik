@@ -55,16 +55,22 @@ public class ManaPaymentResolverTests
     }
 
     [Fact]
-    public void Pay_NonManaSource_Throws()
+    public void Pay_NonManaSource_IsRefused_WithTheReason()
     {
+        // CR 605.3a — a plan that names a permanent with no mana ability is
+        // refused before anything is paid, saying so.
         var bear = NamedCardFactory.Create("Grizzly Bears", _alice);
+        OnBattlefield(bear);
         var resolver = new ManaPaymentResolver();
+        var cost = TotalCost.OfMana(ManaCost.Parse("R"), Majik.Core.Mana.ManaSpendContext.None);
+        var context = resolver.Context(_alice);
 
-        var act = () => resolver.Pay(_alice, ManaCost.Parse("R"),
-            new[] { bear });
+        var check = Payment.Validate(cost, Payment.PlanFrom(cost, context, new[] { bear }), context);
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*mana ability*");
+        check.IsValid.Should().BeFalse();
+        check.Text.Should().Match("*mana ability*");
+        resolver.Pay(_alice, ManaCost.Parse("R"), new[] { bear }).Should().BeFalse();
+        ((Permanent)bear).IsTapped.Should().BeFalse();
     }
 
     // -----------------------------------------------------------------------
@@ -311,7 +317,7 @@ public class ManaPaymentResolverTests
         var ok = resolver.TryAutoSelectSources(_alice, ManaCost.Parse("GG"), out var payment);
 
         ok.Should().BeFalse();
-        payment.Should().BeSameAs(PaymentPlan.Empty);
+        payment.Should().BeSameAs(SourceChoice.Empty);
         ((Permanent)forest).IsTapped.Should().BeFalse("selection-only — nothing tapped.");
     }
 
@@ -327,7 +333,7 @@ public class ManaPaymentResolverTests
         var ok = resolver.TryAutoSelectSources(_alice, ManaCost.Parse("G"), out var payment);
 
         ok.Should().BeFalse();
-        payment.Should().BeSameAs(PaymentPlan.Empty);
+        payment.Should().BeSameAs(SourceChoice.Empty);
     }
 
     [Fact]

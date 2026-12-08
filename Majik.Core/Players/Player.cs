@@ -26,6 +26,9 @@ public class Player
     /// </summary>
     public Guid Id { get; internal set; } = Majik.Core.Game.DeterministicIdScope.NewId();
 
+    /// <summary>This player, named by value (<see cref="PlayerRef"/>).</summary>
+    public PlayerRef Ref => new(Id);
+
     /// <summary>
     /// The player's name.
     /// </summary>

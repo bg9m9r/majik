@@ -88,6 +88,7 @@ public static class BotLifePolicy
         PayLifeIfControlSwampAlternativeCost s => s.LifeAmount,
         PrintedAlternativeCost printed => printed.Spec.Life,
         PayLifeEqualToManaValueAlternativeCost => PayLifeEqualToManaValueAlternativeCost.LifeAmountFor(c.Card),
+        GraveyardCastAlternativeCost g => g.LifeCost,
         _ => 0,
     };
 }

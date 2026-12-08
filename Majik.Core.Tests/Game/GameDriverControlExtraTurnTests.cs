@@ -61,3 +61,39 @@ public class GameDriverControlExtraTurnTests
         game.Game.Drive(game.Players.ToDictionary<Player, Player, Majik.Core.Players.Agents.IPlayerAgent>(
             p => p, p => new Majik.Core.Players.Agents.DeterministicBotAgent()));
 }
+
+/// <summary>
+/// CR 720.1 with #4609 — the driver applies control first and the decisions
+/// channel second, so a question asked of a controlled player through the
+/// driver is a decision for that player, answered by the controller's agent.
+/// </summary>
+public class GameDriverControlledDecisionTests
+{
+    [Fact]
+    public async Task AControlledPlayersQuestion_ThroughTheDriver_IsTheirDecision_AnsweredByTheController()
+    {
+        var game = new TestGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var agents = game.Players.ToDictionary<Player, Player, Majik.Core.Players.Agents.IPlayerAgent>(
+            p => p, p => new Majik.Core.Players.Agents.DeterministicBotAgent());
+        var driver = game.Game.Drive(agents);
+        var entries = new List<Majik.Core.Decisions.DecisionLogEntry>();
+        game.Game.Services.Decisions.Decided += entries.Add;
+
+        driver.ControlPlayers.GrantControl(controller: alice, controlled: bob);
+        driver.ControlPlayers.ConsumeControlFor(bob, out _).Should().BeTrue();
+
+        var asked = driver.AgentFor(bob);
+        var through = asked.Should().BeOfType<Majik.Core.Decisions.ChannelAgent>().Subject;
+        through.Agent.Should().BeSameAs(agents[alice], "the controller answers (CR 720.1)");
+        through.Seat.Should().BeSameAs(bob);
+
+        await asked.ChooseOptionalAsync("Draw a card?", Majik.Core.Cards.BotIntent.None, "Test");
+
+        entries.Should().ContainSingle().Which.Decision.For.Should().BeSameAs(bob, "the decision is still Bob's");
+
+        driver.ControlPlayers.ClearActiveControl();
+        driver.AgentFor(bob).Should().BeOfType<Majik.Core.Decisions.ChannelAgent>()
+            .Which.Agent.Should().BeSameAs(agents[bob]);
+    }
+}

@@ -353,9 +353,32 @@ public sealed class ScriptedAgent : IPlayerAgent
         GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
         => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
 
+    private readonly Queue<int> _replacementOrders = new();
+
+    /// <summary>CR 616.1 — queue the index of the order to pick the next time
+    /// this seat orders replacement effects. Unqueued: the first order.</summary>
+    public void QueueReplacementOrder(int index) => _replacementOrders.Enqueue(index);
+
+    /// <summary>CR 616.1 — the orders this seat was offered, each time it was
+    /// asked to order replacement effects.</summary>
+    public List<IReadOnlyList<string>> ReplacementOrdersAsked { get; } = new();
+
+    public Task<int> ChooseReplacementOrderAsync(
+        GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default)
+    {
+        ReplacementOrdersAsked.Add(orders);
+        return Task.FromResult(_replacementOrders.Count > 0 ? _replacementOrders.Dequeue() : 0);
+    }
+
+    /// <summary>The yes/no questions this seat was asked, in order.</summary>
+    public List<string> YesNoAsked { get; } = new();
+
     public Task<bool> ChooseYesNoAsync(
         string question, BotIntent intent, CancellationToken ct = default)
-        => Task.FromResult(Pop(_yesNoAnswers, "yes/no"));
+    {
+        YesNoAsked.Add(question);
+        return Task.FromResult(Pop(_yesNoAnswers, $"yes/no ({question})"));
+    }
 
     /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No dequeues a queued
