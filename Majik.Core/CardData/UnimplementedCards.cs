@@ -12,9 +12,25 @@ public static class UnimplementedCards
     /// <summary>A printed line the engine does not run, and the item that fixes it.</summary>
     public sealed record Gap(int Issue, string Text);
 
-    /// <summary>#4191 (was #3851) — an Aura cast in a real game gets no target and is not
-    /// attached (CR 303.4a, 601.2c), so every Aura is refused until it is.</summary>
-    public const int AurasAreNotAttached = 4191;
+    /// <summary>#4895 — an Aura spell targets what its enchant ability allows and
+    /// enters attached (#4191; CR 303.4a, 608.3), but each Aura's own text is
+    /// proved one by one: an Aura not on <see cref="ProvedAuras"/> is refused.</summary>
+    public const int AurasNotProved = 4895;
+
+    /// <summary>
+    /// The Auras that are playable: every printed line of each is proved in a
+    /// real game (<c>AuraSpellsInAGameTests</c>; the guard
+    /// <c>ProvedAurasGuardTests</c> names the test of each). Grows one proved
+    /// Aura at a time.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ProvedAuras = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "All That Glitters",
+        "Curiosity",
+        "Dead Weight",
+        "Ethereal Armor",
+        "Madcap Skills",
+    };
 
     /// <summary>
     /// Cards that are not playable: a printed line has no engine object, or
