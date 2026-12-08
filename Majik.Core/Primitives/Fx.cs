@@ -284,6 +284,9 @@ public static class Fx
         player.Zones.Library.RemoveCard(card);
         player.Zones.Hand.AddCard(card);
         card.SetZone(ZoneType.Hand);
+        // CR 614.6 / 903.9b — a commander its owner put into the command zone
+        // instead was not put into a hand: no card was drawn.
+        if (card.Zone != ZoneType.Hand) return;
         (eventBus ?? EventBusRegistry.Get(player))?.Publish(new CardDrawnEvent(card, player));
     }
 

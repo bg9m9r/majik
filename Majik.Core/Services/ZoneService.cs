@@ -406,7 +406,7 @@ public class ZoneService
         }
         else if (zone is ZoneType.Hand or ZoneType.Library
                  or ZoneType.Graveyard or ZoneType.Exile
-                 or ZoneType.Sideboard)
+                 or ZoneType.Sideboard or ZoneType.Command)
         {
             card.SetController(card.Owner);
         }
