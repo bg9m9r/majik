@@ -36,12 +36,6 @@ namespace Majik.Core.CardData.Factories;
 /// through any registered <see cref="LifeGainIntent"/> replacements (Boon
 /// Reflection, Beacon of Immortality), preserving stacking semantics.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Multiple opponents</b>: 2HG / multiplayer formats — the printed
-///   trigger reads "an opponent" which fires per-opponent. The condition
-///   correctly matches any non-controller player; the gain is applied once
-///   per matching event. For 1v1 (the engine's Modern target) this is
-///   exact.
 /// </summary>
 [CardName("Exquisite Blood")]
 public static class ExquisiteBloodFactory

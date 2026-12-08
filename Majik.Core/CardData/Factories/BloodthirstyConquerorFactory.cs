@@ -48,12 +48,6 @@ namespace Majik.Core.CardData.Factories;
 ///   (N = PreviousLife − NewLife). No targets — the gain is auto-applied to
 ///   the controller. Active only on the battlefield (CR 113.6).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Multiple opponents</b>: 2HG / multiplayer formats — the printed
-///   trigger reads "an opponent" which fires per-opponent. The condition
-///   correctly matches any non-controller player; the gain is applied once
-///   per matching event. For 1v1 (the engine's Modern target) this is exact.
-///   Same posture as <see cref="ExquisiteBloodFactory"/>.
 /// </summary>
 [CardName("Bloodthirsty Conqueror")]
 public static class BloodthirstyConquerorFactory

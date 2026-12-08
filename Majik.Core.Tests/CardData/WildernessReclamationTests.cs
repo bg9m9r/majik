@@ -20,8 +20,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (name, type, mana cost, owner/controller).
 /// - NamedCardFactory dispatch + Enchantment shape.
 /// - End-step trigger gates on <see cref="StepStateType.End"/> only.
-/// - "Each end step" — fires on both controller's AND opponent's end step
-///   (no active-player filter).
+/// - "Your end step" — fires on the controller's end step only.
 /// - Resolution: untaps every Land the enchantment's controller controls;
 ///   leaves non-land permanents tapped; leaves opponent lands tapped.
 /// </summary>
@@ -71,7 +70,7 @@ public class WildernessReclamationTests
         var trigger = rec.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.IsTriggered(new StepStartedEvent(StepStateType.End, _alice))
-            .Should().BeTrue("printed trigger reads 'at the beginning of each end step'");
+            .Should().BeTrue("printed trigger reads 'at the beginning of your end step'");
         trigger.IsTriggered(new StepStartedEvent(StepStateType.Upkeep, _alice))
             .Should().BeFalse("upkeep is not the end step");
         trigger.IsTriggered(new StepStartedEvent(StepStateType.Draw, _alice))
@@ -79,10 +78,8 @@ public class WildernessReclamationTests
     }
 
     [Fact]
-    public void WildernessReclamation_Trigger_FiresOnEachPlayersEndStep()
+    public void WildernessReclamation_Trigger_FiresOnlyOnItsControllersEndStep()
     {
-        // Printed "each end step" has no active-player filter — fires on
-        // both the controller's AND the opponent's end step.
         var rec = WildernessReclamationFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(rec);
         rec.SetZone(ZoneType.Battlefield);
@@ -92,7 +89,7 @@ public class WildernessReclamationTests
         trigger.IsTriggered(new StepStartedEvent(StepStateType.End, _alice))
             .Should().BeTrue("controller's own end step fires the trigger");
         trigger.IsTriggered(new StepStartedEvent(StepStateType.End, _bob))
-            .Should().BeTrue("opponent's end step also fires the trigger ('each')");
+            .Should().BeFalse("it says your end step");
     }
 
     // -----------------------------------------------------------------------

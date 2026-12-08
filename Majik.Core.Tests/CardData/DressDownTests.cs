@@ -293,13 +293,9 @@ public class DressDownTests
             "the ETB cantrip drew the top of the controller's library");
     }
 
-    /// <summary>
-    /// End step on the OPPONENT's turn must not fire the trigger
-    /// (Triggers.OnStepBegin filters on controller). Other steps on the
-    /// controller's turn must also not fire.
-    /// </summary>
+    /// <summary>"The end step" is every player's; no other step fires the trigger.</summary>
     [Fact]
-    public void DressDown_EndStepOnOpponentsTurn_DoesNotSacrifice()
+    public void DressDown_EndStepTrigger_FiresOnAnyPlayersEndStep_AndOnNoOtherStep()
     {
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
@@ -309,20 +305,16 @@ public class DressDownTests
         _zones.MoveCard(dd, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         // Drain the ETB cantrip trigger that fires on entry so this test
-        // isolates the (non-firing) end-step path.
+        // isolates the end-step path.
         triggers.PutPendingTriggersOnStack(_alice);
         while (stack.Count > 0) stack.Pop()!.Resolve();
 
-        // Opponent's end step + controller's non-end steps — none of these
-        // should fire the trigger.
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
         _bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _alice));
         _bus.Publish(new StepStartedEvent(StepStateType.PreCombatMain, _alice));
         _bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
+        triggers.PendingCount.Should().Be(0, "none of these is the end step");
 
-        triggers.PendingCount.Should().Be(0,
-            "the trigger only fires on the controller's End step");
-        dd.Zone.Should().Be(ZoneType.Battlefield,
-            "Dress Down remains on the battlefield until its end-step trigger fires");
+        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
+        triggers.PendingCount.Should().Be(1, "an opponent's end step is an end step");
     }
 }

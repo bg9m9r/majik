@@ -40,8 +40,8 @@ namespace Majik.Core.CardData.Factories;
 ///   single-arg <c>Create(owner)</c> wires no resolver, so the damage side
 ///   is a no-op in shape/dispatcher tests). Damage to a player routes
 ///   through <see cref="Fx.DealDamage"/> → <see cref="Player.LoseLife"/>
-///   (CR 119.3 / 119.8). In a 2-player game this is 1 opponent; in
-///   multiplayer it scales (CR 102.4 — "opponent" = every other player).
+///   (CR 119.3 / 119.8). Every opponent is
+///   dealt the damage (CR 102.2, 806).
 ///
 /// ## Deferred (v1 gaps)
 /// - None at this layer. Damage source attribution (the creature is the

@@ -76,7 +76,7 @@ public static class BaselineAnswers
     {
         var pool = candidates ?? Array.Empty<Player>();
         if (pool.Count == 0) return null;
-        // Single legal player (the two-player engine target) — no decision.
+        // Single legal player — no decision.
         if (pool.Count == 1) return pool[0];
 
         var req = new ChoiceRequest(

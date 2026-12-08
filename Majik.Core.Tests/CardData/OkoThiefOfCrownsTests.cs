@@ -204,6 +204,8 @@ public class OkoThiefOfCrownsTests
         var minus5 = oko.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -5);
 
+        game.Script(alice).QueueTargets([splitter]);
+        game.Script(alice).QueueTargets([lions]);
         await game.ActAsync(alice, new PriorityAction.ActivateLoyaltyAbility(minus5, []));
         await game.ResolveAsync();
 

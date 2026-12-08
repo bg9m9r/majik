@@ -84,9 +84,7 @@ public sealed class TextOnlyTargetRestrictionGuardTests(ITestOutputHelper output
         var spells = SpellDefinitionResolverFactory.Create(Repo);
         return cards.Values
             .SelectMany(c => RequestsOf(c, caster, spells).Select(r => (Card: c.Name, Request: r)))
-            .Where(x => x.Request.LegalCandidates.Count == 0
-                && x.Request.CandidateGatherer is null && x.Request.RebindableGatherer is null
-                && x.Request.MaxTargets > 0)
+            .Where(x => x.Request.ReadsItsPhrase && x.Request.MaxTargets > 0)
             .Select(x => (x.Card, x.Request.Description ?? string.Empty))
             .Distinct()
             .OrderBy(x => x.Card, StringComparer.Ordinal)

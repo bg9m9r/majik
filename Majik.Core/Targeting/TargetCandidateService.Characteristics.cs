@@ -239,7 +239,7 @@ public static partial class TargetCandidateService
     }
 
     private static readonly Regex PowerToughnessWith = new(
-        @"\b(?:creatures?|creature\s+cards?)\s+with\s+(power\s+or\s+toughness|power\s+and\s+toughness|power|toughness)\s+(\d+)\s+or\s+(less|greater|more)\b",
+        @"\b(?:creatures?|creature\s+cards?)(?:\s+(?:an\s+opponent\s+controls|you\s+control|you\s+don't\s+control))?\s+with\s+(power\s+or\s+toughness|power\s+and\s+toughness|power|toughness)\s+(\d+)\s+or\s+(less|greater|more)\b",
         RegexOptions.CultureInvariant);
     private static readonly Regex PowerSlashToughness = new(
         @"\btarget\s+(\d+)/(\d+)\s+creatures?\b", RegexOptions.CultureInvariant);

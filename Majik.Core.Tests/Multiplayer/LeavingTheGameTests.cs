@@ -187,6 +187,8 @@ public sealed class LeavingTheGameTests
         var oko = (Planeswalker)_game.Place(Bob, "Oko, Thief of Crowns");
         oko.AddLoyalty(1);
         var minusFive = oko.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -5);
+        _game.Script(Bob).QueueTargets([bears]);
+        _game.Script(Bob).QueueTargets([lions]);
         await _game.ActAsync(Bob, new PriorityAction.ActivateLoyaltyAbility(minusFive, []));
         await _game.ResolveAsync();
         lions.Controller.Should().BeSameAs(Bob);

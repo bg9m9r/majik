@@ -22,10 +22,9 @@ namespace Majik.Core.Tests.CardData;
 /// - Activated ability shape: single mana cost {G}, no tap cost.
 /// - Resolution: target creature in graveyard → exiled, +1/+1 counter on
 ///   the Ooze, controller gains 1 life.
-/// - No-op when there are no creature cards in any graveyard (no counter
-///   added, no life gained).
+/// - A noncreature target is exiled with no counter and no life.
 /// - Stacking: two activations stack to +2/+2 with 2 life gained.
-/// - Cross-player graveyard reach via allPlayersResolver overload.
+/// - A target in an opponent's graveyard.
 /// </summary>
 public class ScavengingOozeTests
 {
@@ -97,7 +96,8 @@ public class ScavengingOozeTests
         ooze.SetZone(ZoneType.Battlefield);
 
         var ability = ooze.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var effect in ability.Effects) effect.Execute();
+        ability.SetChosenTargets([[deadBear]]);
+        ContextResolve.Resolve(ability, alice, alice);
 
         alice.Zones.Exile.GetCards().Should().Contain(deadBear,
             "the exile effect moves the creature card to exile");
@@ -115,11 +115,10 @@ public class ScavengingOozeTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void ScavengingOoze_Activate_NoCreatureCardAnywhere_IsNoOp()
+    public void ScavengingOoze_Activate_NonCreatureCard_IsExiled_WithNoCounterOrLife()
     {
         var alice = new Player("Alice", 20);
 
-        // Graveyard has only a non-creature card.
         var instant = new Instant("Shock", "R");
         instant.SetOwner(alice);
         alice.Zones.Graveyard.AddCard(instant);
@@ -128,16 +127,12 @@ public class ScavengingOozeTests
         var ooze = ScavengingOozeFactory.Create(alice);
         var ability = ooze.Abilities.OfType<ActivatedAbility>().Single();
 
-        var act = () => { foreach (var effect in ability.Effects) effect.Execute(); };
+        ability.SetChosenTargets([[instant]]);
+        ContextResolve.Resolve(ability, alice, alice);
 
-        act.Should().NotThrow("no creature card → no-op");
-
-        alice.Zones.Exile.GetCards().Should().BeEmpty("nothing was exiled");
-        alice.Zones.Graveyard.GetCards().Should().Contain(instant,
-            "the non-creature card is untouched");
-        ooze.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
-            "no exile → 'If you do' rider is skipped → no counter");
-        alice.LifeTotal.Should().Be(20, "no exile → no life gain");
+        instant.Zone.Should().Be(ZoneType.Exile, "any card is a legal target");
+        ooze.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0, "it was not a creature card");
+        alice.LifeTotal.Should().Be(20);
     }
 
     [Fact]
@@ -182,9 +177,11 @@ public class ScavengingOozeTests
         var ability = ooze.Abilities.OfType<ActivatedAbility>().Single();
 
         // First activation.
-        foreach (var effect in ability.Effects) effect.Execute();
+        ability.SetChosenTargets([[bear1]]);
+        ContextResolve.Resolve(ability, alice, alice);
         // Second activation.
-        foreach (var effect in ability.Effects) effect.Execute();
+        ability.SetChosenTargets([[bear2]]);
+        ContextResolve.Resolve(ability, alice, alice);
 
         alice.Zones.Exile.GetCards().Should().Contain(new ICard[] { bear1, bear2 },
             "both bears were exiled across the two activations");
@@ -202,7 +199,7 @@ public class ScavengingOozeTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void ScavengingOoze_Activate_WithAllPlayersResolver_ExilesFromOpponentGraveyard()
+    public void ScavengingOoze_Activate_ExilesTheTargetFromAnOpponentsGraveyard()
     {
         var alice = new Player("Alice", 20);
         var bob = new Player("Bob", 20);
@@ -217,9 +214,9 @@ public class ScavengingOozeTests
         alice.Zones.Battlefield.AddCard(ooze);
         ooze.SetZone(ZoneType.Battlefield);
 
-        // Resolve through a live GameContext so the graveyard scan reads
-        // ctx.Game.AllPlayers (the production path) — every player's graveyard.
+        // Any player's graveyard card is a legal target.
         var ability = ooze.Abilities.OfType<ActivatedAbility>().Single();
+        ability.SetChosenTargets([[bobBear]]);
         ContextResolve.Resolve(ability, alice, alice, bob);
 
         bob.Zones.Graveyard.GetCards().Should().NotContain(bobBear,
@@ -287,6 +284,7 @@ public class ScavengingOozeTests
         rebound.RebindSafe.Should().BeTrue("RebindTo preserves the provenance flag");
 
         // Resolve through the live game path so ResolutionContext.Source = bearer.
+        rebound.SetChosenTargets([[deadBear]]);
         ContextResolve.Resolve(rebound, alice, alice);
 
         alice.Zones.Exile.GetCards().Should().Contain(deadBear,

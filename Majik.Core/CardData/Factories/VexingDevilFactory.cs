@@ -53,9 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "If a player does" fires once — the first opponent to accept resolves
 ///   the damage and the sacrifice; once the Devil is sacrificed the loop
 ///   stops (it has already left the battlefield, and the printed clause is a
-///   single sacrifice regardless of how many opponents accept). In practice
-///   the printed card is only ever cast into a single-opponent game in
-///   Modern; the multi-opponent loop is a defensive generalisation.
+///   single sacrifice regardless of how many opponents accept). 
 ///
 /// ## Bot intent
 /// For the Devil's controller this is a "free" aggressive 4/3 that the

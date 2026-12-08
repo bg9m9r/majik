@@ -374,17 +374,13 @@ public class TriggerManager
             // targets and triggering player.
             var busy = ability is TriggeredAbility registered && IsUnresolved(registered)
                 ? (TriggeredAbility)ability : null;
-            var earlierPlayer = busy?.TriggeringPlayer;
-            var earlierObject = busy?.TriggeringObject;
-            var earlierAmount = busy?.TriggeringAmount;
+            var earlierFiring = busy?.Firing ?? default;
             var earlierSource = busy?.SourceObject;
             // The earlier firing's "that player" / "it" / source object, put back
             // when this event does not become a firing of the registered object.
             void RestoreEarlier()
             {
-                busy?.SetTriggeringPlayer(earlierPlayer);
-                busy?.RestoreTriggeringObject(earlierObject);
-                busy?.SetTriggeringAmount(earlierAmount);
+                busy?.RestoreFiring(earlierFiring);
                 busy?.RestoreSourceObject(earlierSource);
             }
             if (!ability.IsTriggered(gameEvent))
