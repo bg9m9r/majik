@@ -116,6 +116,7 @@ public class RejectedAnswerKeepsPromptTests
     public async Task ChooseMana_UnknownSource_Rejected_ThenValid()
     {
         var forest = Put(new Land("Forest"), _alice, ZoneType.Battlefield);
+        forest.AddAbility(new ManaAbility(forest, _alice, ManaCost.Parse("G")));
         var task = _agent.ChoosePaymentAsync(Ctx(), Majik.TestSupport.TestPayments.Request(_alice, "{G}"));
 
         var payment = await RejectThenAccept(task,

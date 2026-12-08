@@ -250,6 +250,49 @@ public class BotDecisionCodecTests
     }
 
     [Fact]
+    public void Payment_RoundTripsThePlan_WithItsAbilitiesAndUnits_ThroughJson()
+    {
+        // #4599 — a recorded answer is the plan: each ability and each unit.
+        var (self, opp) = BuildPlayers();
+        _game.Place(self, "Forest");
+        _game.Place(self, "Mountain");
+        var request = TestPayments.Request(self, "{1}{G}");
+        var answer = PaymentAnswer.Of(request.Proposal!);
+        answer.Plan!.Activations.Should().HaveCount(2);
+        answer.Plan.Assignments.Should().HaveCount(2);
+
+        var payload = BotDecisionCodec.EncodePayment(answer);
+        AssertIdLevelOnly(payload);
+        var json = System.Text.Json.JsonSerializer.Serialize(payload);
+        var back = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(json)!;
+        var decoded = BotDecisionCodec.DecodePayment(back, Ctx(self, opp), request);
+
+        decoded.Plan.Should().Be(answer.Plan);
+        request.Check(decoded).Should().BeNull("the decoded plan pays");
+    }
+
+    [Fact]
+    public void Payment_ALogWrittenBeforePlans_IsReadAsThePlanItsSourcesStandFor()
+    {
+        // #4599 — an old log has only the sources named; none meant auto-pay.
+        var (self, opp) = BuildPlayers();
+        var forest = _game.Place(self, "Forest");
+        var request = TestPayments.Request(self, "{G}");
+        var old = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(
+            $$"""{"$type":"mana-sources","SourceIds":["{{forest.InstanceId}}"],"IsCancelled":false}""")!;
+
+        var decoded = BotDecisionCodec.DecodePayment(old, Ctx(self, opp), request);
+
+        decoded.Plan.Should().Be(request.PlanFrom(new ICard[] { forest }));
+        decoded.Plan!.Assignments.Should().ContainSingle("the adapter fills in the unit the Forest makes");
+        request.Check(decoded).Should().BeNull();
+
+        var autoPay = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(
+            """{"$type":"mana-sources","SourceIds":[],"IsCancelled":false}""")!;
+        BotDecisionCodec.DecodePayment(autoPay, Ctx(self, opp), request).Should().BeSameAs(PaymentAnswer.Proposed);
+    }
+
+    [Fact]
     public void Attackers_RoundTrips_PlayerAndPlaneswalkerDefenders()
     {
         var (self, opp) = BuildPlayers();

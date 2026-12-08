@@ -126,19 +126,7 @@ public static class Payment
     /// player makes their own plan, or the cost cannot be paid.
     /// </summary>
     public static PaymentPlan? Propose(TotalCost cost, PaymentContext context) =>
-        TryPlan(cost, context, SourceChoice.Empty, alsoAllow: null, out var plan) ? plan : null;
-
-    /// <summary>
-    /// <see cref="Propose"/>, also using a mana ability whose cost sacrifices
-    /// or discards, or costs the last life, when <paramref name="alsoAllow"/>
-    /// accepts it. Not the engine's proposal: an agent that asks for this
-    /// answers with it (a bot choosing to spend a Treasure).
-    /// </summary>
-    public static PaymentPlan? ProposeAllowing(TotalCost cost, PaymentContext context, Func<IManaAbility, bool> alsoAllow)
-    {
-        ArgumentNullException.ThrowIfNull(alsoAllow);
-        return TryPlan(cost, context, SourceChoice.Empty, alsoAllow, out var plan) ? plan : null;
-    }
+        TryPlan(cost, context, SourceChoice.Empty, out var plan) ? plan : null;
 
     /// <summary>
     /// The plan a list of sources stands for: each makes the mana the cost
@@ -155,7 +143,7 @@ public static class Payment
         IReadOnlyList<ManaColor>? phyrexianLife = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
-        TryPlan(cost, context, new SourceChoice(sources) { PhyrexianLife = phyrexianLife }, alsoAllow: null, out var plan);
+        TryPlan(cost, context, new SourceChoice(sources) { PhyrexianLife = phyrexianLife }, out var plan);
         return plan;
     }
 
@@ -431,8 +419,7 @@ public static class Payment
 
     /// <summary>The plan <paramref name="choice"/> stands for. False, with a
     /// plan that names the sources and assigns nothing, when it cannot pay.</summary>
-    private static bool TryPlan(TotalCost cost, PaymentContext context, SourceChoice choice,
-        Func<IManaAbility, bool>? alsoAllow, out PaymentPlan plan)
+    private static bool TryPlan(TotalCost cost, PaymentContext context, SourceChoice choice, out PaymentPlan plan)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
@@ -446,11 +433,8 @@ public static class Payment
         // the search selects (CR 601.2g).
         if (choice.Sources.Count == 0 && !payer.SpendablePool(cost.Spend).CanPay(cost.Match))
         {
-            SourceChoice selected;
-            var found = alsoAllow is null
-                ? search.TryAutoSelectSources(payer, cost.Match, choice, out selected, context.Exclude, cost.Spend)
-                : search.TrySelectSourcesAllowing(payer, cost.Match, alsoAllow, out selected, context.Exclude, cost.Spend);
-            if (found) choice = selected;
+            if (search.TryAutoSelectSources(payer, cost.Match, choice, out var selected, context.Exclude, cost.Spend))
+                choice = selected;
         }
 
         List<IManaAbility>? abilities;
