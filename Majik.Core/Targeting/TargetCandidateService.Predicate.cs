@@ -22,10 +22,12 @@ public static partial class TargetCandidateService
     {
         var category = CategoryPredicate(description);
         if (category == null) return null;
+        // #4908 — a list of permanents: each alternative carries its own riders.
+        if (Classify(description) == TargetCategory.PermanentTypes) return category;
         // CR 105.2 / 202.3 / 205 — the target's colour, type and mana value
         // words still hold as it resolves ("nonblack creature").
         if (CharacteristicRider(description) == null && CardManaValueRider(description) == null
-            && KeywordAbilityRider(description) == null) return category;
+            && KeywordAbilityRider(description) == null && SubtypeRider(description) == null) return category;
         return o => category(o) && MeetsCharacteristicRiders(o, description);
     }
 
@@ -34,6 +36,12 @@ public static partial class TargetCandidateService
     // permanent whose creature type was removed is not (#4348).
     private static bool IsCreature(object o) => CurrentTypes.IsCreature(o);
     private static bool IsPlaneswalker(object o) => o is Permanent p && p.IsEffectivePlaneswalker();
+
+    private static Func<object, bool> AnyAlternative(IReadOnlyList<string> alternatives)
+    {
+        var each = alternatives.Select(BuildLegalityPredicate).OfType<Func<object, bool>>().ToList();
+        return o => each.Any(p => p(o));
+    }
 
     private static Func<object, bool>? CategoryPredicate(string? description)
     {
@@ -61,7 +69,7 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureSpell => o => o is Majik.Core.Spells.ISpell s && SpellIsCreature(s),
             TargetCategory.GraveyardCard => o => o is ICard,
             TargetCategory.StackObject => o => IsStackKind(o, description),
-            TargetCategory.PermanentTypes => o => HasAnyPermanentType(o, PermanentTypes(description)!),
+            TargetCategory.PermanentTypes => AnyAlternative(PermanentAlternatives(description)!),
             TargetCategory.SpellOrPermanent => o => o is Majik.Core.Spells.ISpell
                 || (BuildLegalityPredicate(PermanentHalfOfSpellOrPermanent(description)) is { } half && half(o)),
             _ => null,

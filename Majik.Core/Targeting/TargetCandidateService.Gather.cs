@@ -38,6 +38,13 @@ public static partial class TargetCandidateService
 
         var cat = Classify(description);
         if (cat == TargetCategory.None) return Array.Empty<object>();
+        // #4908 — a list of permanents: what any one alternative offers. Each
+        // alternative applies its own words, controller and riders.
+        if (cat == TargetCategory.PermanentTypes)
+            return PermanentAlternatives(description)!
+                .SelectMany(a => GatherCandidates(a, ctx, caster, announcedX))
+                .Distinct(ReferenceEqualityComparer.Instance)
+                .ToList();
 
         IEnumerable<Permanent> AllPermanents() =>
             ctx.AllPlayers
@@ -83,7 +90,6 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
             TargetCategory.StackObject => ctx.Stack.TargetableEntries().Where(o => IsStackKind(o, description)),
             TargetCategory.GraveyardCard => GraveyardCards(description, ctx, caster),
-            TargetCategory.PermanentTypes => AllPermanents().Where(p => HasAnyPermanentType(p, PermanentTypes(description)!)),
             _ => Array.Empty<object>(),
         };
 

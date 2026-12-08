@@ -719,7 +719,6 @@ public static class LandActivatedAbilityBinder
                 {
                     if (FirstChosen(ability) is not ICard target) return;
                     if (target.Zone != ZoneType.Battlefield) return;
-                    if (target.HasType(CardType.Land)) return; // nonland gate
                     Fx.BounceToHand(target, ZoneServiceRegistry.Get(land.Controller ?? controller));
                 });
             targets = new[]
@@ -728,8 +727,9 @@ public static class LandActivatedAbilityBinder
                     Description: "target artifact, creature, enchantment, or planeswalker",
                     MinTargets: 1, MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    CandidateGatherer: ctx => GatherOtawaraTargets(ctx)),
+                    // #4908 — read from the printed words: an artifact land or a
+                    // land creature is one of the four (CR 205.2, 115.1).
+                    Intent: BotIntent.Bounce),
             };
         }
         // --- Eiganjo — deal 4 damage to target attacking/blocking creature --
@@ -850,15 +850,6 @@ public static class LandActivatedAbilityBinder
     private static bool IsBoseijuTarget(ICard c) =>
         CurrentTypes.HasType(c, CardType.Artifact) || CurrentTypes.HasType(c, CardType.Enchantment)
         || (CurrentTypes.HasType(c, CardType.Land) && !c.HasSupertype(CardSupertype.Basic));
-
-    private static IReadOnlyList<object> GatherOtawaraTargets(GameContext ctx)
-    {
-        var result = new List<object>();
-        foreach (var p in ctx.AllPlayers)
-            foreach (var c in p.Zones.Battlefield.GetCards())
-                if (!c.HasType(CardType.Land)) result.Add(c);
-        return result;
-    }
 
     private static bool BindLine(
         Land land, Player controller, ContinuousEffectsService effects,
@@ -1263,7 +1254,7 @@ public static class LandActivatedAbilityBinder
             rc =>
             {
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
-                if (FirstChosen(ability) is not Land target) return;
+                if (FirstChosen(ability) is not Permanent target) return;
                 // CR 608.2b — resolve-time legality recheck: the chosen land must
                 // still be on the battlefield and still controlled by the
                 // activator ("target land you control").
@@ -1297,8 +1288,8 @@ public static class LandActivatedAbilityBinder
                     Description: "target land you control",
                     MinTargets: 1, MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: _ => GatherControllerLands(land, controller)),
+                    // #4908 — read from the words: a land creature is a land (CR 205.2a).
+                    Intent: BotIntent.Buff),
             },
             sorcerySpeed: sorcerySpeed);
 
@@ -2142,15 +2133,6 @@ public static class LandActivatedAbilityBinder
     /// <summary>CR 701.59 / 601.2c — the lands <paramref name="controller"/>
     /// controls on the battlefield ("target land you control"). The source land
     /// (Ba Sing Se) is itself a legal Earthbend target, so it is NOT excluded.</summary>
-    private static IReadOnlyList<object> GatherControllerLands(Land land, Player controller)
-    {
-        var ctrl = land.Controller ?? controller;
-        return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Land>()
-            .Cast<object>()
-            .ToList();
-    }
-
     private static IReadOnlyList<object> GatherAnyDamageTargets(GameContext ctx)
     {
         var result = new List<object>();

@@ -176,7 +176,7 @@ public static class CursecatcherFactory
             targetRequests: new[]
             {
                 new TargetRequest(
-                    Description: "target spell",
+                    Description: "target instant or sorcery spell",
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),

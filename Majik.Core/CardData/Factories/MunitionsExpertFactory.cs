@@ -139,7 +139,7 @@ public static class MunitionsExpertFactory
             targetRequests: new[]
             {
                 new TargetRequest(
-                    Description: "any target",
+                    Description: "target creature or planeswalker",
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
