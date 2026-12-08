@@ -185,7 +185,7 @@ public sealed class TargetTypesMatchPrintedTextGuardTests(ITestOutputHelper outp
         var repo = EmbeddedCardRepository.Shared;
         var findings = new List<Finding>();
         var names = repo.Search(null, implementedOnly: false, int.MaxValue).Select(e => e.Name)
-            .Where(n => CardImplementation.IsPlayable(n, out _) && Builds(repo.GetByName(n)!))
+            .Where(n => NotRefusedForItsText(n) && Builds(repo.GetByName(n)!))
             .OrderBy(n => n, StringComparer.Ordinal).ToList();
         foreach (var chunk in names.Chunk(1500))
         {
@@ -245,6 +245,13 @@ public sealed class TargetTypesMatchPrintedTextGuardTests(ITestOutputHelper outp
         }
         return findings;
     }
+
+    /// <summary>A card with no refusal but "not yet proved in a game" (#4884):
+    /// it is judged here before anyone proves it, so a proof starts from a
+    /// card whose targets are the printed ones.</summary>
+    private static bool NotRefusedForItsText(string name) =>
+        CardImplementation.RefusalOf(name) is not { } refusal
+        || refusal == CardImplementation.NotProved(name)?.Refusal;
 
     /// <summary>Everything the card prints: its own text and each face's.</summary>
     private static string PrintedText(CardEntity row) =>
