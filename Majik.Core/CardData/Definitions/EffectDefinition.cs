@@ -115,7 +115,7 @@ public abstract class EffectDefinition
     /// PLAN 01 (Slice F) — the targeting declaration this effect needs, or
     /// <c>null</c> for an untargeted effect. Targeted effects translate their
     /// <c>TargetFilter</c> string into a <see cref="Majik.Core.Players.Agents.TargetRequest"/>
-    /// (cardinality + a <see cref="Majik.Core.Players.Agents.TargetRequest.CandidateGatherer"/>
+    /// (cardinality + a target filter
     /// over the right zone/predicate) which the runtime attaches to the
     /// owning ability's <c>TargetRequests</c>. The shared
     /// <see cref="Majik.Core.Targeting.TargetCollection"/> pipeline then prompts
@@ -533,7 +533,7 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
 
     /// <inheritdoc />
     public override Majik.Core.Players.Agents.TargetRequest? ToTargetRequest() =>
-        // CR 603.3 — the request carries a lazy CandidateGatherer so the shared
+        // CR 603.3 — the request carries a live target filter so the shared
         // targeting pipeline (TargetCollection.CollectAsync) gathers the live
         // legal ETB targets against the resolving GameContext and prompts the
         // controller's agent. Without it the live trigger drain offers an empty
@@ -542,20 +542,19 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
         // the context-visible riders ("an opponent controls" via ctx.Self, the
         // mana-value cap); "another" (excludeSelf) + the same-name sweep are
         // enforced by the runtime's resolution-time legality re-check (CR 608.2b).
-        new Majik.Core.Players.Agents.TargetRequest(
-            Description: BuildDescription(),
-            // CR 115.1b — "exile up to one … target" (Optional) declares the slot
-            // with MinTargets: 0 so the controller's agent may decline; the
-            // mandatory "exile target …" shape keeps MinTargets: 1. MaxTargets is
-            // 1 either way (the verb exiles a single permanent). Canonical
+        Majik.Core.Players.Agents.TargetRequest.For(
+            // CR 115.1b — "exile up to one … target" (Optional) has a minimum
+            // of 0 so the controller's agent may decline; "exile target …"
+            // needs one. The verb exiles a single permanent. Canonical
             // optional case: Werefox Bodyguard — "exile up to one other target
             // non-Fox creature until this creature leaves the battlefield."
-            MinTargets: Optional ? 0 : 1,
-            MaxTargets: 1,
-            LegalCandidates: System.Array.Empty<object>(),
-            Intent: Majik.Core.Cards.BotIntent.Removal,
-            CandidateGatherer: TargetFilters.ExileUntilLeavesCandidates(
-                TargetFilter, OpponentControlsOnly, MaxManaValue));
+            Majik.Core.Targeting.TargetSpec.Matching(
+                BuildDescription(),
+                (TargetFilter, OpponentControlsOnly, MaxManaValue),
+                static (view, filter) => TargetFilters.ExileUntilLeavesCandidates(
+                    filter.TargetFilter, filter.OpponentControlsOnly, filter.MaxManaValue)(view.AsViewer),
+                min: Optional ? 0 : 1),
+            Majik.Core.Cards.BotIntent.Removal);
 
     private string BuildDescription()
     {
@@ -1624,7 +1623,7 @@ public sealed class DamageAndTapEachFlyerOpponentsControlEffectDef : EffectDefin
 /// <para>
 /// Unlike the battlefield-targeted verbs, the target lives on the STACK, so the
 /// verb declares a 1..1 <see cref="TargetRequest"/> whose
-/// <see cref="Majik.Core.Players.Agents.TargetRequest.CandidateGatherer"/> scans
+/// target filter scans
 /// <see cref="Majik.Core.Game.GameContext.Stack"/> for the legal
 /// <see cref="Majik.Core.Spells.ISpell"/>s (matching any type rider below), and
 /// at resolution reaches the live stack off

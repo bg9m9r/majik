@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Destroy target creature or planeswalker</b> — single 1..1 target
 ///   request, exactly the shape of <see cref="HerosDownfallFactory"/>. The
-///   <c>CandidateGatherer</c> walks every player's battlefield for cards with
+///   target filter walks every player's battlefield for cards with
 ///   <see cref="CardType.Creature"/> or <see cref="CardType.Planeswalker"/>
 ///   (CR 700.4 — a permanent may have multiple card types).
 ///

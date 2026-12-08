@@ -3036,21 +3036,15 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Recurring a card from the graveyard is card advantage.
-                    Intent: BotIntent.Draw,
-                    // CR 602.1c / 109.5 — "your graveyard": the candidates are
-                    // exactly the BEARER's controller's graveyard cards matching
-                    // the printed type (re-sourced to the controller, never the
-                    // exiled imprinted card's graveyard).
-                    CandidateGatherer: _ => controller.Zones.Graveyard.GetCards()
-                        .Where(predicate)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        description,
+                        predicate,
+                        static (view, named) => view.Viewer.Zones.Graveyard.GetCards()
+                            .Where(named)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Draw),
             });
 
         return ability;
@@ -3327,19 +3321,12 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Destroy / exile of a chosen permanent is removal.
-                    Intent: BotIntent.Removal,
-                    // CR 602.1c — the open type form's candidates are every
-                    // battlefield permanent of the matching type on ANY player's
-                    // battlefield (re-sourced to the live game's roster), never
-                    // the exiled card. The gatherer reads every player's
-                    // battlefield off the live context.
-                    CandidateGatherer: ctx => GatherPermanents(ctx, controller, predicate)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        description,
+                        predicate,
+                        static (view, named) => GatherPermanents(view.AsViewer, view.Viewer, named)),
+                    BotIntent.Removal),
             });
 
         return ability;
@@ -3454,16 +3441,14 @@ public static class OracleActivatedAbilityBinder
                 // The `select` projection takes the controller as its argument and
                 // captures nothing, so the same projection re-reads the rebound
                 // controller's creatures with no behavioural drift.
-                TargetRequest.ControllerScoped(
-                    description: "target creature you control",
-                    minTargets: 1,
-                    maxTargets: 1,
-                    controller: controller,
-                    select: (you, _) => you.Zones.Battlefield.GetCards()
-                        .Where(c => CurrentTypes.HasType(c, CardType.Creature))
-                        .Cast<object>()
-                        .ToList(),
-                    intent: BotIntent.Protection),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => view.Viewer.Zones.Battlefield.GetCards()
+                            .Where(c => CurrentTypes.HasType(c, CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection),
             },
             // RebindSafe — every part of this ability re-homes soundly under
             // ActivatedAbility.RebindTo: the COST taps the bearer (re-homed via

@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Flash + Flying keyword markers (CR 702.8 / CR 702.9).
 /// - <b>ETB triggered ability</b> (CR 603.6a): single 0..1
 ///   <see cref="TargetRequest"/> "another target non-Angel creature you
-///   control" with a live <c>CandidateGatherer</c> that walks the
+///   control" with a live target filter that walks the
 ///   controller's battlefield for Creature permanents other than
 ///   Restoration Angel itself, filtering out anything with the Angel
 ///   subtype. <see cref="BotIntent.Protection"/> — the dominant use of

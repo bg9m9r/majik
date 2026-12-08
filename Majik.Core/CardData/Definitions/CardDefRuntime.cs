@@ -639,9 +639,11 @@ public static class CardDefRuntime
     /// </summary>
     private static TargetRequest BuildTargetRequest(TargetKind kind) => kind switch
     {
-        TargetKind.AnyTarget => new TargetRequest(
-            "any target", 1, 1, Array.Empty<object>(), BotIntent.Burn,
-            CandidateGatherer: AnyTargetCandidates),
+        TargetKind.AnyTarget => TargetRequest.For(
+                TargetSpec.Matching(
+                    "any target",
+                    static view => AnyTargetCandidates(view.AsViewer)),
+                BotIntent.Burn),
 
         TargetKind.Creature => TargetRequest.For(
             TargetSpec.Matching(

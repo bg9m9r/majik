@@ -53,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   - Unlike <see cref="KorSkyfisherFactory"/> (returns "a permanent you
 ///     control", mandatory), Glint Hawk restricts the bounce to an ARTIFACT
 ///     you control and the return is OPTIONAL with a self-sacrifice fallback.
-///     The CandidateGatherer therefore enumerates only the controller's own
+///     The target filter therefore enumerates only the controller's own
 ///     battlefield <i>artifacts</i> (Glint Hawk itself is NOT an artifact, so
 ///     it is never a return candidate).
 ///

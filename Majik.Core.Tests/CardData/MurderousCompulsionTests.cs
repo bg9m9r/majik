@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -64,7 +65,7 @@ public class MurderousCompulsionTests
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, stack);
 
-        var candidates = request.CandidateGatherer!(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         // Any controller — both tapped creatures are offered, the untapped one is not.
         candidates.Should().Contain(aliceTapped);
@@ -142,8 +143,8 @@ public class MurderousCompulsionTests
         def.Should().NotBeNull();
         def!.TargetRequests.Should().HaveCount(1);
         def.TargetRequests[0].Description.Should().Contain("tapped creature");
-        def.TargetRequests[0].CandidateGatherer.Should().NotBeNull(
-            "the tapped-filtered request carries a live candidate gatherer");
+        def.TargetRequests[0].Filter.Should().NotBeNull(
+            "the tapped-filtered request carries a live filter");
     }
 
     // -----------------------------------------------------------------------

@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Flash keyword marker (CR 702.8).
 /// - <b>ETB triggered ability</b> (CR 603.6a): single 0..1
 ///   <see cref="TargetRequest"/> "another target permanent you control"
-///   with a live <c>CandidateGatherer</c> that walks the controller's
+///   with a live target filter that walks the controller's
 ///   battlefield for any <see cref="Permanent"/> other than Felidar
 ///   Guardian itself. <see cref="BotIntent.Protection"/>.
 ///   On resolve: re-checks the target is still a controller-side

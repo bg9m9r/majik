@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target artifact you don't control</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target artifact you don't control"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding permanents that have type Artifact
 ///   (CR 301) and that the spell's controller does NOT control (CR 109.5 —
 ///   "you" = the spell's controller).

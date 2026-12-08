@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant shape, mana cost {W}.
 /// - <b>Cast body</b>: single 1..1 "target creature you control"
 ///   <see cref="TargetRequest"/> via <see cref="BuildSpellDefinition"/>.
-///   Live <c>CandidateGatherer</c> walks the casting controller's
+///   Live target filter walks the casting controller's
 ///   battlefield for Creature permanents (controller-scoped — CR 109.5
 ///   "you control" reads <see cref="Permanent.Controller"/>).
 /// - <b>Resolve</b>: re-checks the target is still a controller-side

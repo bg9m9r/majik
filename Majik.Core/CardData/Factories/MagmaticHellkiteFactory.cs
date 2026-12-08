@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   searches their library for a basic land card, puts it onto the battlefield
 ///   tapped with a stun counter on it, then shuffles."
 ///   - 1..1 TargetRequest "target nonbasic land an opponent controls"
-///     (mandatory — no printed "may"). The CandidateGatherer enumerates lands
+///     (mandatory — no printed "may"). The target filter enumerates lands
 ///     that are NOT Basic (CR 305.6 — Basic supertype) controlled by an
 ///     opponent (CR 109.5), mirroring <see cref="FieldOfRuinFactory"/>'s
 ///     destroy-half scoping.

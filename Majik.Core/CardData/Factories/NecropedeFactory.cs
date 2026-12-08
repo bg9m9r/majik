@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Battlefield → Graveyard transition (via
 ///   <see cref="Triggers.OnDies"/>). Declares a 1..1
 ///   <see cref="TargetRequest"/> for "target creature" with a
-///   <see cref="TargetRequest.CandidateGatherer"/> enumerating every
+///   target filter enumerating every
 ///   creature on every player's battlefield at resolution. On resolution
 ///   the "you may" is consulted via <see cref="IPlayerAgent.ChooseYesNoAsync"/>
 ///   when an agent is supplied (auto-accepts otherwise — same legacy

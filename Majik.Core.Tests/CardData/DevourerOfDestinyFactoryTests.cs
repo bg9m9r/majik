@@ -343,7 +343,7 @@ public class DevourerOfDestinyFactoryTests
             currentPhase: StepStateType.PreCombatMain,
             stack: _game.Services.Stack);
 
-        var pool = castTrigger.TargetRequests[0].ResolveCandidates(ctx);
+        var pool = castTrigger.TargetRequests[0].CandidatesIn(ctx);
 
         pool.Should().Contain(coloredCreature,
             "Grizzly Bears has {G} — colored");

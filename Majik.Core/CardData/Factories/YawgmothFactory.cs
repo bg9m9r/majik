@@ -238,7 +238,7 @@ public static class YawgmothFactory
             targetRequests: new[]
             {
                 // CR 115.1b — "up to one target creature": MinTargets 0 (the
-                // controller may decline) / MaxTargets 1. The CandidateGatherer
+                // controller may decline) / MaxTargets 1. The target filter
                 // enumerates every creature on the battlefield (either player's)
                 // so the prompt ships the legal pool the portal renders, and
                 // declining (zero picks) is honoured.

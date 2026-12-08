@@ -41,22 +41,20 @@ public class TargetSpecGuardTests(ITestOutputHelper output)
     /// <summary>Uses outside the evaluator today, with the reason. Counts only fall.</summary>
     private static readonly Dictionary<string, int> Baseline = new(StringComparer.Ordinal)
     {
-        // Reads the pool of a prompt the engine already built (OfferOnly): the highlight, not a judgement.
-        ["Majik.Core.Api/RemoteAgent.cs"] = 2,
+        // Reads the pool of a ChoiceRequest the engine built: the highlight, not a judgement.
+        ["Majik.Core.Api/RemoteAgent.cs"] = 1,
         ["Majik.Core/Players/Agents/ChoiceRequest.cs"] = 1,
         ["Majik.Core/Players/Agents/TargetPoolDefaults.cs"] = 2,
         // A card's own prompt over a hand-made pool (step 7.5, #4602).
         ["Majik.Core/CardData/Factories/BloodthirstyAdversaryFactory.cs"] = 1,
         // The legacy declared-target gate (CastSpellAction.TargetSpec).
         ["Majik.Core/Rules/ActionValidator.cs"] = 1,
-        // The legacy predicate of a spell built without the cast pipeline, copied to its copy.
-        ["Majik.Core/Services/SpellCopier.cs"] = 2,
-        // The legacy predicate (declaration and use), a slot with no requirement
-        // recorded, and the retarget pool shown before the evaluator filters a pick.
-        ["Majik.Core/Spells/Spell.cs"] = 5,
-        // TargetableOnly (public, for the factory above), the legacy pool read
+        // A slot with no requirement recorded, and the retarget pool shown before
+        // the evaluator filters a pick.
+        ["Majik.Core/Spells/Spell.cs"] = 3,
+        // TargetableOnly (public, for the factory above), the pool read
         // (ResolveLivePool) and the "synthesized" mark on the prompt.
-        ["Majik.Core/Targeting/TargetCollection.cs"] = 6,
+        ["Majik.Core/Targeting/TargetCollection.cs"] = 4,
     };
 
     /// <summary>The sites that answer a target question; each reads the evaluator.</summary>

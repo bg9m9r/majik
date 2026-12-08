@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Payments;
+using Majik.TestSupport;
 using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
 using BlockerDeclaration = Majik.Core.Players.Agents.BlockerDeclaration;
 
@@ -96,7 +97,7 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
 
     public Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
     {
-        var pool = request.ResolveCandidates(ctx);
+        var pool = request.CandidatesIn(ctx);
         return Task.FromResult<IReadOnlyList<object>>(Some(pool, request.MinTargets, request.MaxTargets));
     }
 

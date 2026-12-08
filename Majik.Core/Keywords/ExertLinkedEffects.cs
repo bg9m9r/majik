@@ -4,6 +4,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Keywords;
 
@@ -167,18 +168,16 @@ public static partial class ExertLinkedEffects
     public static IReadOnlyList<Players.Agents.TargetRequest>? TargetsOf(string effectText) =>
         effectText.Trim() != TapTheirs ? null :
         [
-            new Players.Agents.TargetRequest(
-                TapTheirs,
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                BotIntent.Removal,
-                CandidateGatherer: static game => game.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Creatures()
-                    .Where(c => !ReferenceEquals(c.Controller, game.Self))
-                    .Cast<object>()
-                    .ToList()),
+            Majik.Core.Players.Agents.TargetRequest.For(
+                TargetSpec.Matching(
+                    TapTheirs,
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Creatures()
+                        .Where(c => !ReferenceEquals(c.Controller, view.Viewer))
+                        .Cast<object>()
+                        .ToList()),
+                BotIntent.Removal),
         ];
 
     /// <summary><see cref="TargetsOf"/> in the shape the linked ability of

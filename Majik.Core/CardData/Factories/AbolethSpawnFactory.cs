@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB triggered ability (CR 603.6a)</b>: declares a 1..1 "target
 ///   creature an opponent controls" <see cref="TargetRequest"/>
 ///   (<see cref="BotIntent.Removal"/> — same intent the bot uses for any
-///   "steal-and-attack" effect). <see cref="TargetRequest.CandidateGatherer"/>
+///   "steal-and-attack" effect). target filter
 ///   enumerates every battlefield creature whose controller is not the
 ///   Spawn's controller (CR 109.1 — "opponent" = any other player).
 ///   Resolution-time legality re-checks zone + opponent control

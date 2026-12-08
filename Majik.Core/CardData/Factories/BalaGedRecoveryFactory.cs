@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -140,13 +141,10 @@ public static class BalaGedRecoveryFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Cast<object>().ToList(),
-                    Intent: BotIntent.CardAdvantage),
+                TargetRequest.For(
+                    TargetSpec.Target("target card in your graveyard"),
+                    BotIntent.CardAdvantage,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {

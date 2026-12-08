@@ -70,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Same posture as <see cref="WhirlerVirtuosoFactory.Create(Player)"/>.
 /// - <b>"Target artifact creature" / "target creature" choose-time legality</b>:
 ///   the <see cref="TargetRequest.LegalCandidates"/> list is left empty (the
-///   <see cref="TargetRequest.CandidateGatherer"/> supplies the live legal pool
+///   target filter supplies the live legal pool
 ///   for the agent prompt). The resolution closures re-validate legality
 ///   (CR 608.2b), so a target that stops being a legal artifact creature
 ///   between choose and resolve fizzles cleanly. Same posture as Earthshaker

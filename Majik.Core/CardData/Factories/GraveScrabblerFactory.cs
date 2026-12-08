@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -134,17 +135,10 @@ public static class GraveScrabblerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card in a graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherTargets(owner).ToList(),
-                    Intent: BotIntent.Reanimate,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card in a graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -152,12 +146,6 @@ public static class GraveScrabblerFactory
 
         return card;
     }
-
-    /// <summary>Snapshot the creature-card-in-any-graveyard target set at
-    /// trigger-creation time (production refreshes via the
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution).</summary>
-    private static IEnumerable<object> GatherTargets(Player owner) =>
-        owner.Zones.Graveyard.GetCards().OfType<Creature>().Cast<object>();
 
     /// <summary>
     /// Resolve the ETB. CR 603.4 — re-check the intervening-if (madness cost

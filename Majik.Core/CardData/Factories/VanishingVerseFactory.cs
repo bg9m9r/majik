@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Exile target monocolored permanent</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target monocolored permanent"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding permanents whose colour set has
 ///   exactly one colour (CR 105 — monocolored means exactly one colour;
 ///   colourless = 0 colours and multicolour = ≥2 colours are NOT legal),

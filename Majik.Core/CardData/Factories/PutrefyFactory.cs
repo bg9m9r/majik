@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target artifact or creature</b> — <see cref="BuildDefinition"/>
 ///   returns a <see cref="SpellDefinition"/> with a single 1..1
 ///   "target artifact or creature" <see cref="TargetRequest"/>. The live
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   permanents that have type Artifact or type Creature (CR 301 / CR 302).
 ///   This widens <see cref="AncientGrudgeFactory"/>'s artifact-only predicate
 ///   to the artifact-or-creature predicate (also covers artifact creatures,

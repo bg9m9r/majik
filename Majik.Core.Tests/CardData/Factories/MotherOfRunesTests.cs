@@ -11,6 +11,8 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -158,7 +160,7 @@ public class MotherOfRunesTests
 
         var ability = mother.Abilities.OfType<ActivatedAbility>().Single();
         var candidates = ability.TargetRequests.Single()
-            .CandidateGatherer!(null!);
+            .CandidatesIn(ContextResolve.Game(_alice, _alice), mother);
 
         candidates.Should().Contain(mother,
             "'target creature you control' includes Mother of Runes itself");
@@ -169,9 +171,8 @@ public class MotherOfRunesTests
     // when Mother of Runes' "target creature YOU control" ability is re-homed
     // onto a new bearer controlled by a DIFFERENT player (Agatha's Soul
     // Cauldron grant, CR 707.2 / 613.1f), the candidate gatherer must read the
-    // NEW controller's battlefield, not the exiled card's owner's. Before the
-    // IRebindableGatherer seam the gatherer captured `owner` and gathered the
-    // wrong player's board.
+    // NEW controller's battlefield, not the exiled card's owner's: "you" is
+    // whoever is choosing (CR 109.5).
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -204,7 +205,7 @@ public class MotherOfRunesTests
         // Re-home onto the Bob-controlled bearer (what Agatha's grant does).
         var rebound = realAbility.RebindTo(bearer, bob);
 
-        var candidates = rebound.TargetRequests.Single().CandidateGatherer!(null!);
+        var candidates = rebound.TargetRequests.Single().CandidatesIn(ContextResolve.Game(bob, bob, alice), bearer);
 
         candidates.Should().Contain(bobCreature,
             "the re-homed 'target creature you control' gathers the NEW controller's board");

@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## v1 posture (shared with the CannotBlock family)
 /// - <b>Target legality at choose-time</b>: a live
-///   <see cref="TargetRequest.CandidateGatherer"/> surfaces every creature on
+///   target filter surfaces every creature on
 ///   the board (any creature is a legal target — there is no power gate, unlike
 ///   Earthshaker Khenra). The resolve-time recheck (CR 608.2b) re-validates the
 ///   pick fizzles cleanly if the target left the battlefield between choose and

@@ -128,7 +128,7 @@ public class LiveBoundSpellShapeTests
         theirs.AttachSagaState(new Majik.Core.CardData.Sagas.SagaState(theirs, 3));
         var (card, def) = Live("Clash of the Eikons");
         var request = def.TargetRequests.Single(r => r.ModeIndex == 2);
-        request.ResolveCandidates(Ctx()).Should().ContainSingle().Which.Should().Be(saga, "a Saga you control");
+        request.CandidatesIn(Ctx()).Should().ContainSingle().Which.Should().Be(saga, "a Saga you control");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(2);

@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant shape, mana cost {1}{W}.
 /// - <b>Cast body</b> — <see cref="BuildSpellDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target creature"
-///   <see cref="TargetRequest"/> sourced from a live <c>CandidateGatherer</c>
+///   <see cref="TargetRequest"/> sourced from a live target filter
 ///   walking every player's battlefield for <see cref="Creature"/>
 ///   permanents. <see cref="BotIntent.Protection"/> — the dominant use
 ///   is dodging removal on your own creature (bot ranker tilts toward

@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (the exact shape <see cref="PinnacleMonkFactory"/> uses). Declares a 1..1
 ///   <see cref="TargetRequest"/> for an instant or sorcery card in the
 ///   controller's graveyard, with a live
-///   <see cref="TargetRequest.CandidateGatherer"/> that enumerates the
+///   target filter that enumerates the
 ///   controller's graveyard restricted to instant / sorcery cards (the new
 ///   instant-or-sorcery graveyard candidate predicate this factory wires onto
 ///   the existing gatherer system — sibling of
@@ -103,7 +103,7 @@ public static class RevolutionistFactory
         //    card from your graveyard to your hand."
         // Self-ETB via EventTriggerCondition<CardMovedEvent> (Pinnacle Monk /
         // Snapcaster Mage condition shape). Declares a 1..1 TargetRequest with
-        // a live CandidateGatherer scoped to the controller's graveyard,
+        // a live target filter scoped to the controller's graveyard,
         // restricted to instant / sorcery cards. CR 608.2b applied at
         // resolution: the target must still be an instant or sorcery in the
         // controller's graveyard.

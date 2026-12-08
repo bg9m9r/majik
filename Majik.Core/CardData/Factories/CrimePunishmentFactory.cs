@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -140,20 +141,10 @@ public static class CrimePunishmentFactory
         ArgumentNullException.ThrowIfNull(allPlayers);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        // CR 700.6 — only an OPPONENT's graveyard (not the caster's).
-        var candidates = allPlayers
-            .Where(p => p != null && !ReferenceEquals(p, caster))
-            .SelectMany(p => p.Zones.Graveyard.GetCards())
-            .Where(IsCreatureOrEnchantmentCard)
-            .Cast<object>()
-            .ToList();
-
-        var request = new TargetRequest(
-            Description: "target creature or enchantment card from an opponent's graveyard",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: candidates,
-            Intent: BotIntent.Reanimate);
+        var request = TargetRequest.For(
+                TargetSpec.Target("target creature or enchantment card from an opponent's graveyard"),
+                BotIntent.Reanimate,
+                bringsItsPool: true);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),

@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 /// counters any 1-drop. With one other Faerie out, mv ≤ 2; etc.
 ///
 /// ## Target gathering at choose time
-/// The <see cref="TargetRequest.CandidateGatherer"/> enumerates the live
+/// The target filter enumerates the live
 /// stack at trigger-resolve time and filters to spells whose mv ≤ controller's
 /// current Faerie count (CR 601.2c — choose-time legality). The bot's
 /// Counter intent ranker picks the most-expensive eligible spell.
@@ -180,7 +180,7 @@ public static class SpellstutterSpriteFactory
     /// <summary>
     /// Count creatures with the <see cref="CardSubtype.Faerie"/> subtype on
     /// the given player's battlefield. Used both at choose-time (the
-    /// <see cref="TargetRequest.CandidateGatherer"/> filters by this) and
+    /// target filter filters by this) and
     /// at resolution-time (the ETB effect re-samples it for the legality
     /// gate per CR 608.2b).
     /// </summary>

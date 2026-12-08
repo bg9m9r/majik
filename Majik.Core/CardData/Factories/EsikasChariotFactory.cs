@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Targeting (CR 115.1)
 /// - <b>"copy of TARGET token you control"</b>: the attack trigger declares
 ///   a 1..1 <see cref="Majik.Core.Players.Agents.TargetRequest"/> with a live
-///   CandidateGatherer scoping to the controller's token permanents, so the
+///   target filter scoping to the controller's token permanents, so the
 ///   choice routes through the shared prod targeting seam
 ///   (<see cref="TriggerManager.PutPendingTriggersOnStackAsync"/> →
 ///   <see cref="Majik.Core.Targeting.TargetCollection.CollectAsync"/> →
@@ -141,7 +141,7 @@ public static class EsikasChariotFactory
         //    copy of target token you control."
         //
         // CR 115.1 — "target token you control" is a true TARGET. Declaring
-        // a 1..1 <see cref="TargetRequest"/> (with a live CandidateGatherer
+        // a 1..1 <see cref="TargetRequest"/> (with a live target filter
         // enumerating the controller's token creatures) routes the choice
         // through the shared prod targeting seam
         // (TriggerManager.PutPendingTriggersOnStackAsync →

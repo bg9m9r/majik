@@ -14,6 +14,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -164,15 +165,13 @@ public static class WildwoodMentorFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "another target attacking creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Buff,
-            // CR 508 — offer only OTHER creatures the game's combat
-            // registry reports as attacking right now ("another ... attacking").
-            CandidateGatherer: _ => GatherOtherAttackingCreatures(card).Cast<object>().ToList());
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "another target attacking creature",
+                    static view => view.SourceCard is { } self
+                        ? GatherOtherAttackingCreatures(self).Cast<object>().ToList()
+                        : Array.Empty<object>()),
+                BotIntent.Buff);
 
         var pumpEffect = Effect.WithContext(
             $"{CardName}: another target attacking creature gets +X/+X until end of turn (X = this creature's power)",
@@ -211,7 +210,7 @@ public static class WildwoodMentorFactory
     /// creature the game's combat reports as attacking, excluding Wildwood
     /// Mentor itself ("another").
     /// </summary>
-    private static IReadOnlyList<Creature> GatherOtherAttackingCreatures(Creature self) =>
+    private static IReadOnlyList<Creature> GatherOtherAttackingCreatures(ICard self) =>
         Majik.Core.Combat.CombatStatus.Of(self)?.AttackingCreatures()
             .OfType<Creature>()
             .Where(c => !ReferenceEquals(c, self))

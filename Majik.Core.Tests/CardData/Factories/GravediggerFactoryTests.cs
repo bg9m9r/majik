@@ -7,6 +7,8 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -189,7 +191,7 @@ public class GravediggerFactoryTests
     public void Gravedigger_OnlyCreatureCardsAreTargetCandidates()
     {
         // Mix of creature and non-creature cards in graveyard.
-        // The TargetRequest's LegalCandidates must contain only creature cards.
+        // The request's candidates must be only the creature cards.
         var bolt = MakeInstantInZone("Lightning Bolt", "{R}", _alice);
         var llanowar = MakeCreatureInZone("Llanowar Elves", "{G}", _alice);
         var forest = MakeLandInZone("Forest", _alice);
@@ -198,7 +200,7 @@ public class GravediggerFactoryTests
         var gravedigger = GravediggerFactory.Create(_alice);
 
         var etb = gravedigger.Abilities.OfType<TriggeredAbility>().Single();
-        var candidates = etb.TargetRequests[0].LegalCandidates;
+        var candidates = etb.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(llanowar);
         candidates.Should().Contain(zombie);

@@ -14,6 +14,7 @@ using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.Core.Targeting;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -127,9 +128,9 @@ public class TargetRecheckOnResolutionTests
         // "Target creature you don't control": the caster gains control of
         // it in response, so it no longer meets the request.
         var hit = new List<object>();
-        var request = new TargetRequest("target creature you don't control", 1, 1, Array.Empty<object>(),
-            CandidateGatherer: ctx => ctx.AllPlayers.Where(p => !ReferenceEquals(p, ctx.Self))
-                .SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Creature>().Cast<object>().ToList());
+        var request = TargetRequest.For(TargetSpec.Matching("target creature you don't control",
+            static view => view.Game.AllPlayers.Where(p => !ReferenceEquals(p, view.Viewer))
+                .SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Creature>().Cast<object>().ToList()));
         var def = new SpellDefinition(Array.Empty<string>(), false, new[] { request },
             chosen => new IEffect[] { new Effect("hit", () => hit.AddRange(chosen.Targets[0])) });
         await Cast("Lightning Bolt", def, new object[] { _bear });

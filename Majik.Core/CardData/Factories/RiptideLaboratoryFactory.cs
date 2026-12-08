@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Factories;
 /// data-driven through <see cref="CardDefinitionFactory"/>. The bounce is a
 /// <c>return_to_hand</c> effect (<see cref="ReturnToHandEffectDef"/>) with
 /// <c>targetFilter: "wizard_you_control"</c>: it declares a single target
-/// request whose CandidateGatherer enumerates only battlefield creatures with
+/// request whose target filter enumerates only battlefield creatures with
 /// the Wizard subtype (CR 205.3m) controlled by the resolving player (the "you
 /// control" rider, CR 109.5). At resolution it reads the chosen permanent off
 /// <see cref="Majik.Core.Abilities.ResolutionContext.ChosenTargets"/> and

@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory"/>.
 /// - <see cref="MdfcState"/> attached, pre-flipped to the back half (Tear).
 /// - <b>Destroy target enchantment</b> — single 1..1 "target enchantment"
-///   <see cref="TargetRequest"/>; the <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>; the target filter walks every
 ///   player's battlefield, yielding permanents that have type Enchantment
 ///   (CR 303). On resolution it re-checks the target is still a Permanent on
 ///   the Battlefield with type Enchantment (CR 608.2b illegal-target gate),

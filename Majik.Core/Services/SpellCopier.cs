@@ -148,7 +148,6 @@ public static class SpellCopier
             effects: spell.Effects)
         {
             IsCopy = true,
-            TargetLegalityPredicate = spell.TargetLegalityPredicate,
             SourceObject = spell.SourceObject,
         };
         copy.CopyTargetsFrom(spell);
@@ -222,7 +221,7 @@ public static class SpellCopier
             if (candidates.Count == 0) continue;
 
             var current = string.Join(", ", slots[slot].Select(DescribeTarget));
-            var prompt = request.OfferOnly(candidates) with
+            var prompt = request.WithCandidates(candidates) with
             {
                 MinTargets = 0,
                 MaxTargets = count,

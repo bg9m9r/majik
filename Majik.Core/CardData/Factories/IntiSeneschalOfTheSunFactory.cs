@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -282,22 +283,20 @@ public static class IntiSeneschalOfTheSunFactory
                         layers?.Register(new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
                     }),
                 },
-                new[] { AttackingCreatureRequest(combat) })).ConfigureAwait(false);
+                new[] { AttackingCreatureRequest() })).ConfigureAwait(false);
     }
 
     /// <summary>CR 115.1 / 506.4 — "target attacking creature": a creature
     /// still attacking in this combat.</summary>
-    private static TargetRequest AttackingCreatureRequest(Majik.Core.Combat.CombatState combat) => new(
-        Description: "Put a +1/+1 counter on target attacking creature",
-        MinTargets: 1,
-        MaxTargets: 1,
-        LegalCandidates: Array.Empty<object>(),
-        Intent: BotIntent.Buff,
-        CandidateGatherer: _ => combat.AttackingCreatures()
-            .OfType<Creature>()
-            .Where(c => c.Zone == ZoneType.Battlefield)
-            .Cast<object>()
-            .ToList());
+    private static TargetRequest AttackingCreatureRequest() => TargetRequest.For(
+        TargetSpec.Matching(
+            "Put a +1/+1 counter on target attacking creature",
+            static view => Majik.Core.Combat.CombatStatus.AttackingCreatures(view.Viewer)
+                .OfType<Creature>()
+                .Where(c => c.Zone == ZoneType.Battlefield)
+                .Cast<object>()
+                .ToList()),
+        BotIntent.Buff);
 
     private static Creature? DefaultAttackTarget(Majik.Core.Combat.CombatState combat, Player controller)
     {

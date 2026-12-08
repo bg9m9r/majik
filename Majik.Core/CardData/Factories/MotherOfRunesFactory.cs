@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -43,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>{T}: Target creature you control gains protection from the color of
 ///   your choice until end of turn.</c> Cost = <see cref="AdditionalCost.Tap"/>
 ///   (the printed {T}). The chosen target is a 1..1 "target creature you
-///   control" <see cref="TargetRequest"/>; the <c>CandidateGatherer</c>
+///   control" <see cref="TargetRequest"/>; the target filter
 ///   scopes to controller-side creatures INCLUDING Mother of Runes itself.
 /// - <b>Resolution</b> mirrors <see cref="GiverOfRunesFactory.Resolve"/>:
 ///   CR 608.2b re-validates the target (still a battlefield Creature you
@@ -162,22 +163,17 @@ public static class MotherOfRunesFactory
             targetRequests: new[]
             {
                 // CR 602.1 — "target creature you control" (no "another"
-                // exclusion); Mother of Runes is itself a legal target. The
-                // gatherer is CONTROLLER-SCOPED via a re-homeable
-                // ControllerScopedGatherer (not an `owner`-capturing closure)
-                // so RebindTo onto an Agatha's-Soul-Cauldron bearer re-scopes it
-                // to the BEARER's controller's board
-                // (agatha-mother-of-runes-style-candidate-gatherer-controller-rebind).
-                TargetRequest.ControllerScoped(
-                    description: "target creature you control",
-                    minTargets: 1,
-                    maxTargets: 1,
-                    controller: owner,
-                    select: (ctrl, _) => ctrl.Zones.Battlefield.GetCards()
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList(),
-                    intent: BotIntent.Protection),
+                // exclusion); Mother of Runes is itself a legal target.
+                // "You" is whoever is choosing (CR 109.5), so a re-homed
+                // ability needs nothing rebound.
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => view.Viewer.Zones.Battlefield.GetCards()
+                            .Where(c => c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection),
             },
             rebindSafe: true);
 

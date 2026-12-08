@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -136,17 +137,10 @@ public static class IngotChewerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherTargets(owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -158,7 +152,7 @@ public static class IngotChewerFactory
     /// <summary>
     /// Snapshot the controller-visible legal-target set at trigger-creation
     /// time. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
+    /// target filter at resolution.
     /// </summary>
     private static IReadOnlyList<ICard> GatherTargets(Player you) =>
         you.Zones.Battlefield.GetCards()

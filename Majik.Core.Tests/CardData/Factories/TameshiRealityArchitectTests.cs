@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -454,7 +455,7 @@ public class TameshiRealityArchitectTests
 
         var rehomed = ReanimateAbility(tameshi).RebindTo(bearer, _bob);
         var request = rehomed.TargetRequests.Single();
-        var candidates = request.CandidateGatherer!(ContextResolve.Game(_bob, _bob, _alice));
+        var candidates = request.CandidatesIn(ContextResolve.Game(_bob, _bob, _alice));
 
         candidates.Should().Contain(bobRelic, "the re-homed gatherer scopes to Bob's graveyard");
         candidates.Should().NotContain(aliceRelic,

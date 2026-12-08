@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -573,7 +574,7 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.TargetRequests.Count > 0);
-        var candidates = ability.TargetRequests[0].CandidateGatherer!(Ctx(facade));
+        var candidates = ability.TargetRequests[0].CandidatesIn(Ctx(facade));
         candidates.Should().Contain(nonbasic);
         candidates.Should().NotContain(basic, "a basic land is not a legal target for a 'nonbasic land' destroy");
     }

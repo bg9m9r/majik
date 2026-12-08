@@ -67,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="OracleTriggeredAbilityBinder"/> (the only prod path — lands
 /// never route through this [CardName] factory). That bound trigger carries
 /// the "any target" <see cref="Majik.Core.Players.Agents.TargetRequest"/>
-/// with a live <c>CandidateGatherer</c> (every player / creature /
+/// with a live target filter (every player / creature /
 /// planeswalker) and <c>MinTargets: 0</c> modelling the "you may"
 /// optionality. The live priority loop drains that trigger on the
 /// agent-aware async path

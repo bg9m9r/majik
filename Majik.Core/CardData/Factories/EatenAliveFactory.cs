@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildDefinition"/> declares a single 1..1 "target creature
 ///   or planeswalker" <see cref="TargetRequest"/> (Intent:
 ///   <see cref="BotIntent.Removal"/>) with a live
-///   <see cref="TargetRequest.CandidateGatherer"/> that enumerates every
+///   target filter that enumerates every
 ///   creature + planeswalker on the battlefield across all players. On
 ///   resolution the targeted permanent is exiled via
 ///   <see cref="Fx.MoveToExile(ICard)"/> (CR 701.21) iff it is still a

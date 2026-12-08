@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -161,17 +162,13 @@ public static class RaffineSchemingSeerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // The attacking creatures (CR 508.1) — asked of the
-                    // game's combat the condition saw, as it is now.
-                    CandidateGatherer: _ => (capturedCombat?.AttackingCreatures() ?? Array.Empty<Permanent>())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target attacking creature",
+                        static view => Majik.Core.Combat.CombatStatus.AttackingCreatures(view.Viewer)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Buff),
             });
 
         card.AddAbility(trigger);

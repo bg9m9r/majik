@@ -53,8 +53,8 @@ public class SpellCounteredAttributionTests
         var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
         var bolt = _game.PushSpell(_alice, new Instant("Lightning Bolt", "R"),
             new Effect("dmg", () => bear.TakeDamage(3)));
-        bolt.ChosenTargets.Add(bear);
-        bolt.TargetLegalityPredicate = t => t is Creature c && c.Zone == ZoneType.Battlefield;
+        bolt.AnnouncedTargets = [[bear]];
+        bolt.RetargetRequests = [Majik.Core.Players.Agents.TargetRequest.For(Majik.Core.Targeting.TargetSpec.Creature())];
         _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _game.Services.Resolver.ResolveTop(stack);

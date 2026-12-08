@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Xunit;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Kind = Majik.Bot.Heuristic.PrintedAbilityEffects.EffectKind;
 
 namespace Majik.Bot.Tests.Heuristic;
@@ -106,8 +107,8 @@ public class CardSelectionManaSinkTests
         // Counterspell's "target spell" (CR 601.2c): the stack is empty.
         var counterspell = new Majik.Core.Game.SpellDefinition(
             Array.Empty<string>(), false,
-            new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>(),
-                CandidateGatherer: c => c.Stack.GetAll().Cast<object>().ToList()) },
+            new[] { TargetRequest.For(TargetSpec.Matching("target spell",
+                static view => view.AsViewer.Stack.GetAll().Cast<object>().ToList())) },
             _ => Array.Empty<IEffect>());
         var action = new PriorityPolicy(ArchetypeWeights.AzoriusControl).Pick(
             new GameContext(s.Self, new[] { s.Self, s.Opponent }, ourTurn ? s.Self : s.Opponent, 5, step, s.Stack, false)

@@ -163,20 +163,15 @@ public static class TeferiHeroOfDominariaFactory
                         // the controller controls at that moment, so lands that
                         // entered after the +1 resolved are eligible and lands
                         // that left are not — printed timing.
-                        var landRequest = new TargetRequest(
-                            Description: "Untap up to two lands you control",
-                            MinTargets: 0,
-                            MaxTargets: Plus1MaxUntap,
-                            LegalCandidates: Array.Empty<object>(),
-                            Intent: BotIntent.Ramp,
-                            CandidateGatherer: _ =>
-                            {
-                                var ctrl = teferi.Controller ?? owner;
-                                return ctrl.Zones.Battlefield.GetCards()
-                                    .OfType<Land>()
-                                    .Cast<object>()
-                                    .ToList();
-                            });
+                        var landRequest = TargetRequest.For(
+                                TargetSpec.Matching(
+                                    "Untap up to two lands you control",
+                                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                                        .OfType<Land>()
+                                        .Cast<object>()
+                                        .ToList(),
+                                    min: 0, max: Plus1MaxUntap),
+                                BotIntent.Ramp);
 
                         // The lands the agent chose at the end step (CR 603.3),
                         // read off the live ResolutionContext that the async

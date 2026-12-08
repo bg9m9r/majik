@@ -60,7 +60,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Targeting
 ///
 /// "target player or planeswalker" (CR 115.1 — creatures excluded). The trigger
-/// carries a 1..1 <see cref="TargetRequest"/> whose CandidateGatherer surfaces
+/// carries a 1..1 <see cref="TargetRequest"/> whose target filter surfaces
 /// every live player plus every planeswalker on any battlefield (agent-driven
 /// production path, identical to Viashino Pyromancer). For deterministic unit
 /// tests an optional <paramref name="targetResolver"/> short-circuits the agent

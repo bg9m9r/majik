@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   — a single <see cref="ActivatedAbility"/> whose only cost is
 ///   <see cref="AdditionalCost.Sacrifice"/> on the Seal itself (no mana, no
 ///   tap). One 1..1 <see cref="TargetRequest"/> for "target artifact or
-///   enchantment"; the <see cref="TargetRequest.CandidateGatherer"/> walks
+///   enchantment"; the target filter walks
 ///   every battlefield, yielding permanents that are artifacts or enchantments
 ///   (CR 301–303) — exactly mirroring Disenchant. On resolution the effect
 ///   reads <see cref="ActivatedAbility.ChosenTargets"/>, re-checks the target
@@ -112,7 +112,7 @@ public static class SealOfCleansingFactory
         // "Sacrifice this enchantment: Destroy target artifact or
         // enchantment." (CR 602 — activated ability; cost is self-sacrifice
         // only.) A single 1..1 target request for "artifact or enchantment";
-        // CandidateGatherer mirrors Disenchant (CR 301–303). Resolution reads
+        // target filter mirrors Disenchant (CR 301–303). Resolution reads
         // ChosenTargets and destroys the chosen permanent (CR 701.7) after the
         // illegal-target re-check (CR 608.2b). The Seal then sacrifices itself.
         // ----------------------------------------------------------------

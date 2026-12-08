@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -165,7 +166,7 @@ public class HarbingerOfTheTidesFactoryTests
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new EventBus()));
-        var candidates = req.CandidateGatherer!(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         candidates.Should().Contain(tappedOpp);
         candidates.Should().NotContain(untappedOpp, "untapped creatures aren't legal");

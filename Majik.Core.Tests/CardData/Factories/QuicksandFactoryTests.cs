@@ -101,27 +101,21 @@ public class QuicksandFactoryTests
     }
 
     // -----------------------------------------------------------------------
-    // Candidate gatherer — attackers only, flyers excluded
+    // Candidates — attackers only, flyers excluded
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void PumpAbility_CandidateGatherer_ExcludesFlyers_KeepsGroundAttackers()
+    public void PumpAbility_Candidates_ExcludesFlyers_KeepsGroundAttackers()
     {
-        var ground = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        ground.SetOwner(_bob);
-        ground.SetController(_bob);
-
-        var flyer = new Creature("Wind Drake", "{2}{U}", 2, 2);
-        flyer.SetOwner(_bob);
-        flyer.SetController(_bob);
-        flyer.AddAbility(new KeywordAbility("Flying", flyer, _bob));
-
-        var land = QuicksandFactory.Create(
-            _alice,
-            attackerLookup: () => new[] { ground, flyer });
-
+        var land = QuicksandFactory.Create(_game.Alice);
         var pump = land.Abilities.OfType<ActivatedAbility>().Single();
-        var candidates = pump.TargetRequests[0].CandidateGatherer!(null!);
+        var ground = _game.Place(_game.Bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var flyer = new Creature("Wind Drake", "{2}{U}", 2, 2);
+        flyer.AddAbility(new KeywordAbility("Flying", flyer, _game.Bob));
+        _game.Place(_game.Bob, flyer);
+        LiveAttack.Declare(_game.Bob, _game.Alice, ground, flyer);
+
+        var candidates = pump.TargetRequests[0].CandidatesIn(_game.Context(_game.Alice), land);
 
         candidates.Should().ContainSingle(
             "only the non-flying attacker is a legal target (oracle: \"without flying\")");
@@ -129,19 +123,19 @@ public class QuicksandFactoryTests
     }
 
     [Fact]
-    public void PumpAbility_CandidateGatherer_NoLookup_ReturnsEmpty()
+    public void PumpAbility_Candidates_OutsideCombat_AreEmpty()
     {
-        // Dispatcher path, outside combat: no creature is attacking.
+        // No creature is attacking.
         var land = QuicksandFactory.Create(_game.Alice);
         var pump = land.Abilities.OfType<ActivatedAbility>().Single();
 
-        pump.TargetRequests[0].CandidateGatherer!(_game.Context(_game.Alice)).Should().BeEmpty();
+        pump.TargetRequests[0].CandidatesIn(_game.Context(_game.Alice), land).Should().BeEmpty();
     }
 
     [Fact]
-    public void PumpAbility_CandidateGatherer_NoLookup_OffersTheGamesAttackers()
+    public void PumpAbility_Candidates_AreTheGamesAttackers()
     {
-        // Dispatcher path, in combat (CR 506.2): the attacking creatures of
+        // In combat (CR 506.2): the attacking creatures of
         // the game's combat, and no other creature.
         var land = QuicksandFactory.Create(_game.Alice);
         var pump = land.Abilities.OfType<ActivatedAbility>().Single();
@@ -151,7 +145,7 @@ public class QuicksandFactoryTests
         LiveAttack.Declare(_game.Bob, _game.Alice, attacker);
         LiveAttack.Block(blocker, attacker);
 
-        pump.TargetRequests[0].CandidateGatherer!(_game.Context(_game.Alice))
+        pump.TargetRequests[0].CandidatesIn(_game.Context(_game.Alice), land)
             .Should().Equal(attacker);
     }
 

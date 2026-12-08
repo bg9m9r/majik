@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -127,13 +128,12 @@ public static class NahirisWrathFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to X target creatures and/or planeswalkers",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    CandidateGatherer: GatherCandidates),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to X target creatures and/or planeswalkers",
+                        static view => GatherCandidates(view.AsViewer),
+                        min: 0, max: int.MaxValue),
+                    BotIntent.Burn),
             },
             EffectFactory: chosen => new IEffect[]
             {

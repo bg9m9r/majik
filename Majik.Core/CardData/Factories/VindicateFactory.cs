@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target permanent</b> — <see cref="BuildDefinition"/>
 ///   returns a <see cref="SpellDefinition"/> with a single 1..1
 ///   "target permanent" <see cref="TargetRequest"/>. The live
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   <i>every</i> permanent (any type — creatures, artifacts, enchantments,
 ///   lands, planeswalkers, battles). Vindicate notably hits lands, unlike
 ///   <see cref="HerosDownfallFactory"/> (creature/PW only) or

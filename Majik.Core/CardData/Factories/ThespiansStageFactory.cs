@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 /// "Target land" — a 1..1 <see cref="TargetRequest"/> whose candidates are the
 /// lands on the battlefield (CR 109.2 — any land, including Thespian's Stage
 /// itself and an opponent's lands). The candidate pool is gathered live via
-/// <see cref="TargetRequest.CandidateGatherer"/>. In the no-Game shape-only
+/// target filter. In the no-Game shape-only
 /// posture the gatherer sees the controller's own battlefield (no Game
 /// reference is threaded through <see cref="NamedCardFactory"/>); cross-player
 /// land candidates are a known boundary shared with the other land-copy

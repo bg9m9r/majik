@@ -9,6 +9,8 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -95,7 +97,7 @@ public class MurasaSproutlingFactoryTests
 
         var c = MurasaSproutlingFactory.Create(_alice);
         var etb = c.Abilities.OfType<TriggeredAbility>().Single();
-        var candidates = etb.TargetRequests[0].LegalCandidates;
+        var candidates = etb.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice));
 
         candidates.Should().Contain(kickerCard);
         candidates.Should().NotContain(plainCard);

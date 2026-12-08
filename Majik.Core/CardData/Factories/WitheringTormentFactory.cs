@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target creature or enchantment</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/> with
 ///   a single 1..1 "target creature or enchantment"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>. The live target filter walks every
 ///   player's battlefield, yielding cards with <see cref="CardType.Creature"/>
 ///   or <see cref="CardType.Enchantment"/> (CR 700.4 — a permanent may have
 ///   multiple card types) regardless of controller. The bot's
