@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -36,20 +37,20 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class BigGameHunterFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
 
     private static TriggeredAbility GetEtb(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count > 0);
 
-    private static Creature CreatureOn(Player p, string name, int power, int toughness, string cost = "{4}{G}")
+    private Creature CreatureOn(Player p, string name, int power, int toughness, string cost = "{4}{G}")
     {
         var c = new Creature(name, cost, power, toughness);
         c.SetOwner(p);
         c.SetController(p);
-        p.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(p, c);
         return c;
     }
 
@@ -58,7 +59,7 @@ public class BigGameHunterFactoryTests
     [Fact]
     public void BigGameHunter_IsHumanRebelAssassin_At1BB_OneOne()
     {
-        var c = BigGameHunterFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
 
         c.Name.Should().Be("Big Game Hunter");
         c.ManaCost.Should().Be("{1}{B}{B}");
@@ -78,7 +79,7 @@ public class BigGameHunterFactoryTests
     [Fact]
     public void BigGameHunter_Etb_HasPower4OrGreaterTargetRequest()
     {
-        var c = BigGameHunterFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
         var etb = GetEtb(c);
 
         etb.TargetRequests.Should().ContainSingle();
@@ -99,13 +100,13 @@ public class BigGameHunterFactoryTests
         var smallBear = CreatureOn(_bob, "Grizzly Bears", 2, 2, "{1}{G}");
         var three = CreatureOn(_bob, "Trained Armodon", 3, 3, "{1}{G}{G}");
 
-        var bgh = BigGameHunterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bgh); bgh.SetZone(ZoneType.Battlefield);
+        var bgh = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
+        _game.Place(_alice, bgh);
 
         var etb = GetEtb(bgh);
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
-            StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(_bus));
+            StepStateType.PreCombatMain, _game.Services.Stack);
         var candidates = etb.TargetRequests[0].CandidateGatherer!(ctx);
 
         candidates.Should().Contain(bigBeast);
@@ -121,8 +122,8 @@ public class BigGameHunterFactoryTests
     {
         var beast = CreatureOn(_bob, "Craw Wurm", 6, 4);
 
-        var bgh = BigGameHunterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bgh); bgh.SetZone(ZoneType.Battlefield);
+        var bgh = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
+        _game.Place(_alice, bgh);
 
         var etb = GetEtb(bgh);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { beast } });
@@ -138,8 +139,8 @@ public class BigGameHunterFactoryTests
         // power < 4 picked (illegal) — verify the resolution guard (CR 608.2b).
         var armodon = CreatureOn(_bob, "Trained Armodon", 3, 3, "{1}{G}{G}");
 
-        var bgh = BigGameHunterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bgh); bgh.SetZone(ZoneType.Battlefield);
+        var bgh = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
+        _game.Place(_alice, bgh);
 
         var etb = GetEtb(bgh);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { armodon } });
@@ -154,16 +155,14 @@ public class BigGameHunterFactoryTests
     {
         var beast = CreatureOn(_bob, "Craw Wurm", 6, 4);
 
-        var bgh = BigGameHunterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bgh); bgh.SetZone(ZoneType.Battlefield);
+        var bgh = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
+        _game.Place(_alice, bgh);
 
         var etb = GetEtb(bgh);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { beast } });
 
         // Beast bounces before resolution (CR 608.2b).
-        _bob.Zones.Battlefield.RemoveCard(beast);
-        _bob.Zones.Hand.AddCard(beast);
-        beast.SetZone(ZoneType.Hand);
+        _game.Place(_bob, beast, ZoneType.Hand);
 
         foreach (var e in etb.Effects) e.Execute();
 
@@ -174,8 +173,8 @@ public class BigGameHunterFactoryTests
     [Fact]
     public void BigGameHunter_Etb_NoChosenTarget_NoOp()
     {
-        var bgh = BigGameHunterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bgh); bgh.SetZone(ZoneType.Battlefield);
+        var bgh = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
+        _game.Place(_alice, bgh);
 
         var etb = GetEtb(bgh);
 
@@ -188,15 +187,14 @@ public class BigGameHunterFactoryTests
     [Fact]
     public async Task Cast_EtbDestroyTriggerFires_AndResolves()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
         var flow = new SpellCastFlow(stack, zones, _bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var resolver = new StackResolver(_bus, zones);
+        var triggers = _game.Services.Triggers;
+        var resolver = _game.Services.Resolver;
 
-        var bgh = BigGameHunterFactory.Create(_alice, triggers);
-        bgh.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bgh);
+        var bgh = (Creature)_game.Game.CreateCard(_alice, "Big Game Hunter");
+        _game.Place(_alice, bgh, ZoneType.Hand);
 
         var beast = CreatureOn(_bob, "Craw Wurm", 6, 4);
 

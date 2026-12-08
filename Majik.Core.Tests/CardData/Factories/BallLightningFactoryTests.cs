@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -37,13 +38,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class BallLightningFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void BallLightning_Identity()
     {
-        var c = BallLightningFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Ball Lightning");
 
         c.Name.Should().Be("Ball Lightning");
         c.ManaCost.Should().Be("{R}{R}{R}");
@@ -57,7 +59,7 @@ public class BallLightningFactoryTests
     [Fact]
     public void BallLightning_HasTrampleAndHaste()
     {
-        var c = BallLightningFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Ball Lightning");
 
         var keywords = c.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword)
@@ -70,7 +72,7 @@ public class BallLightningFactoryTests
     [Fact]
     public void BallLightning_HasOneEndStepTriggeredAbility()
     {
-        var c = BallLightningFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Ball Lightning");
 
         c.Abilities.OfType<TriggeredAbility>()
             .Should().HaveCount(1, "the printed end-step self-sacrifice trigger");
@@ -79,14 +81,13 @@ public class BallLightningFactoryTests
     [Fact]
     public void EndStepTrigger_OnOwnEndStep_CreatureIsSacrificed()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(new Majik.Core.Stack.Stack(), bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var triggers = _game.Services.Triggers;
 
-        var card = BallLightningFactory.Create(_alice, triggers, zones);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Ball Lightning");
 
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
 
         // "At the beginning of the end step, sacrifice this creature."
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
@@ -101,7 +102,7 @@ public class BallLightningFactoryTests
     [Fact]
     public void EndStepTrigger_FiresOnAnyPlayersEndStep()
     {
-        var card = BallLightningFactory.Create(_alice, triggers: null, zoneService: null);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Ball Lightning");
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         // The printed clause has no possessive ("the end step"), so the
@@ -125,17 +126,16 @@ public class BallLightningFactoryTests
         // 701.16a) — the seam aristocrat sacrifice payoffs read. Drives the
         // card EXACTLY as prod does (NamedCardFactory.Create(name, owner,
         // effects) → effects-aware overload).
-        var bus = new EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
 
         var captured = new System.Collections.Generic.List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(captured.Add);
 
-        var built = NamedCardFactory.Create("Ball Lightning", _alice, effects);
+        var built = _game.Game.CreateCard(_alice, "Ball Lightning");
         built.Should().BeOfType<Creature>();
         var card = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();

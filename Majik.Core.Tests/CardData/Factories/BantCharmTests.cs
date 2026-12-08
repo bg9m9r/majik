@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -28,15 +29,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class BantCharmTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public BantCharmTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatcher
@@ -45,7 +42,7 @@ public class BantCharmTests
     [Fact]
     public void Create_HasInstantShape_BantColors()
     {
-        var card = BantCharmFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Bant Charm");
 
         card.Name.Should().Be("Bant Charm");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -86,8 +83,7 @@ public class BantCharmTests
     public void Mode0_DestroyArtifact_MovesArtifactToGraveyard()
     {
         var bobBauble = new Artifact("Mishra's Bauble", "{0}") { Owner = _bob, Controller = _bob };
-        bobBauble.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBauble);
+        _game.Place(_bob, bobBauble);
 
         var def = BantCharmFactory.BuildDefinition(o => o, _stack);
 
@@ -117,8 +113,7 @@ public class BantCharmTests
     public void Mode0_DestroyArtifact_IgnoresNonArtifactTarget()
     {
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
+        _game.Place(_bob, bobBear);
 
         var def = BantCharmFactory.BuildDefinition(o => o, _stack);
 
@@ -152,11 +147,10 @@ public class BantCharmTests
         // Bob owns + controls the creature; its existing library has one card
         // so we can confirm the creature lands on the BOTTOM (after it).
         var existingTop = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
-        _bob.Zones.Library.AddCard(existingTop);
+        _game.Place(_bob, existingTop, ZoneType.Library);
 
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
+        _game.Place(_bob, bobBear);
 
         var def = BantCharmFactory.BuildDefinition(o => o, _stack);
 
@@ -195,8 +189,7 @@ public class BantCharmTests
         // Alice controls a creature that Bob owns. It must return to BOB's
         // library (owner), not Alice's (controller). CR 109.5.
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _alice };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
+        _game.Place(_bob, bobBear);
 
         var def = BantCharmFactory.BuildDefinition(o => o, _stack);
 

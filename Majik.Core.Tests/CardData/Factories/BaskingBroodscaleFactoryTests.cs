@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -49,8 +50,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BaskingBroodscaleFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private record BroodscaleRig(
         Creature Broodscale,
@@ -58,18 +60,17 @@ public class BaskingBroodscaleFactoryTests
         Majik.Core.Stack.Stack Stack,
         ZoneService Zones,
         ReplacementBus Reps,
-        EventBus Bus);
+        IEventBus Bus);
 
     private BroodscaleRig MakeBroodscale()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var reps = new ReplacementBus();
-        var zones = new ZoneService(bus, reps);
-        var triggers = new TriggerManager(stack, bus);
-        var broodscale = BaskingBroodscaleFactory.Create(_alice, zones, triggers, reps, bus);
-        broodscale.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(broodscale);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var reps = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var triggers = _game.Services.Triggers;
+        var broodscale = (Creature)_game.Game.CreateCard(_alice, "Basking Broodscale");
+        _game.Place(_alice, broodscale);
         triggers.BindCard(broodscale);
         return new BroodscaleRig(broodscale, triggers, stack, zones, reps, bus);
     }
@@ -77,7 +78,7 @@ public class BaskingBroodscaleFactoryTests
     [Fact]
     public void BaskingBroodscale_Identity()
     {
-        var card = BaskingBroodscaleFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Basking Broodscale");
 
         card.Name.Should().Be("Basking Broodscale");
         card.ManaCost.Should().Be("{1}{G}");
@@ -93,7 +94,7 @@ public class BaskingBroodscaleFactoryTests
     [Fact]
     public void BaskingBroodscale_IsDevoid_ReportsColourless()
     {
-        var card = BaskingBroodscaleFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Basking Broodscale");
 
         // CR 702.114 — Devoid. Despite the {G} pip, the card is colourless.
         card.IsDevoid.Should().BeTrue("CR 702.114 — Devoid stamps the colourless flag");
@@ -105,7 +106,7 @@ public class BaskingBroodscaleFactoryTests
     [Fact]
     public void BaskingBroodscale_AbilityShape()
     {
-        var card = BaskingBroodscaleFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Basking Broodscale");
 
         // One activated ability (Adapt 1).
         card.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -122,9 +123,8 @@ public class BaskingBroodscaleFactoryTests
     [Fact]
     public void Adapt_PlacesOneCounter_WhenNonePresent()
     {
-        var card = BaskingBroodscaleFactory.Create(_alice);
-        card.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(card);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Basking Broodscale");
+        _game.Place(_alice, card);
 
         var adapt = card.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var eff in adapt.Effects) eff.Execute();
@@ -135,9 +135,8 @@ public class BaskingBroodscaleFactoryTests
     [Fact]
     public void Adapt_IsNoOp_WhenPlusOneCountersAlreadyPresent()
     {
-        var card = BaskingBroodscaleFactory.Create(_alice);
-        card.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(card);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Basking Broodscale");
+        _game.Place(_alice, card);
         card.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
         var adapt = card.Abilities.OfType<ActivatedAbility>().Single();
@@ -152,6 +151,7 @@ public class BaskingBroodscaleFactoryTests
     {
         var rig = MakeBroodscale();
 
+        _game.Script(_alice).QueueYesNo(true);
         // Add a +1/+1 counter via CountersService (the surface Adapt routes
         // through) — fires CounterAddedEvent → trigger.
         CountersService.Add(rig.Broodscale, CounterType.PlusOnePlusOne, 1, rig.Reps, rig.Bus);
@@ -177,6 +177,7 @@ public class BaskingBroodscaleFactoryTests
     {
         var rig = MakeBroodscale();
 
+        _game.Script(_alice).QueueYesNo(true);
         var adapt = rig.Broodscale.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var eff in adapt.Effects) eff.Execute();
 
@@ -198,8 +199,7 @@ public class BaskingBroodscaleFactoryTests
 
         var other = new Creature("Other Creature", "{G}", 1, 1)
         { Owner = _alice, Controller = _alice };
-        other.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(other);
+        _game.Place(_alice, other);
 
         CountersService.Add(other, CounterType.PlusOnePlusOne, 1, rig.Reps, rig.Bus);
 

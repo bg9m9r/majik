@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "U")]
 public class AbhorrentOculusFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity / dispatch
@@ -42,7 +44,7 @@ public class AbhorrentOculusFactoryTests
     [Fact]
     public void Create_HasEyeCreatureShape()
     {
-        var oculus = AbhorrentOculusFactory.Create(_alice);
+        var oculus = (Creature)_game.Game.CreateCard(_alice, "Abhorrent Oculus");
 
         oculus.Should().BeOfType<Creature>();
         oculus.Name.Should().Be("Abhorrent Oculus");
@@ -59,7 +61,7 @@ public class AbhorrentOculusFactoryTests
     [Fact]
     public void Create_HasFlyingKeyword_AndOpponentUpkeepTrigger()
     {
-        var oculus = AbhorrentOculusFactory.Create(_alice);
+        var oculus = (Creature)_game.Game.CreateCard(_alice, "Abhorrent Oculus");
 
         oculus.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Flying");
@@ -84,16 +86,14 @@ public class AbhorrentOculusFactoryTests
         {
             var c = new Card($"Stuffer-{i}", "{0}");
             c.SetOwner(_alice);
-            _alice.Zones.Graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
+            _game.Place(_alice, c, ZoneType.Graveyard);
         }
         cost.CanPay(_alice).Should().BeFalse("five cards is one short of six");
 
         // Add a sixth — now we can pay.
         var sixth = new Card("Stuffer-5", "{0}");
         sixth.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(sixth);
-        sixth.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, sixth, ZoneType.Graveyard);
 
         cost.CanPay(_alice).Should().BeTrue();
     }
@@ -110,8 +110,7 @@ public class AbhorrentOculusFactoryTests
         {
             var c = new Card($"Stuffer-{i}", "{0}");
             c.SetOwner(_alice);
-            _alice.Zones.Graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
+            _game.Place(_alice, c, ZoneType.Graveyard);
             cards.Add(c);
         }
 
@@ -146,8 +145,7 @@ public class AbhorrentOculusFactoryTests
         foreach (var c in grave)
         {
             c.SetOwner(_alice);
-            _alice.Zones.Graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
+            _game.Place(_alice, c, ZoneType.Graveyard);
         }
 
         var cost = AbhorrentOculusFactory.BuildExileSixCardsAdditionalCost();
@@ -169,8 +167,7 @@ public class AbhorrentOculusFactoryTests
         {
             var c = new Card($"Stuffer-{i}", "{0}");
             c.SetOwner(_alice);
-            _alice.Zones.Graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
+            _game.Place(_alice, c, ZoneType.Graveyard);
         }
 
         cost.Pay(_alice).Should().BeFalse();
@@ -187,13 +184,12 @@ public class AbhorrentOculusFactoryTests
     [Fact]
     public void OpponentUpkeepTrigger_LiveBus_FiresOnOpponentUpkeepOnly()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var oculus = AbhorrentOculusFactory.Create(_alice, triggers);
-        _alice.Zones.Battlefield.AddCard(oculus);
-        oculus.SetZone(ZoneType.Battlefield);
+        var oculus = (Creature)_game.Game.CreateCard(_alice, "Abhorrent Oculus");
+        _game.Place(_alice, oculus);
 
         // Alice's upkeep — Oculus does NOT trigger (printed "each
         // opponent's upkeep").
@@ -210,13 +206,12 @@ public class AbhorrentOculusFactoryTests
     [Fact]
     public void OpponentUpkeepTrigger_OnlyFiresOnUpkeepStep_NotOtherSteps()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var oculus = AbhorrentOculusFactory.Create(_alice, triggers);
-        _alice.Zones.Battlefield.AddCard(oculus);
-        oculus.SetZone(ZoneType.Battlefield);
+        var oculus = (Creature)_game.Game.CreateCard(_alice, "Abhorrent Oculus");
+        _game.Place(_alice, oculus);
 
         // Bob's Draw step — wrong step, should not fire.
         bus.Publish(new StepStartedEvent(StepStateType.Draw, _bob));
@@ -238,9 +233,8 @@ public class AbhorrentOculusFactoryTests
         // real ManifestDreadEffect: top of Alice's library becomes a
         // face-down 2/2 ManifestedCreature on her battlefield; the
         // second-from-top goes to her graveyard.
-        var oculus = AbhorrentOculusFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(oculus);
-        oculus.SetZone(ZoneType.Battlefield);
+        var oculus = (Creature)_game.Game.CreateCard(_alice, "Abhorrent Oculus");
+        _game.Place(_alice, oculus);
 
         // Stock Alice's library with two specific cards so the test
         // observes the manifest pick. Zone.AddCard appends to the end
@@ -250,8 +244,8 @@ public class AbhorrentOculusFactoryTests
         topCard.SetOwner(_alice);
         var secondCard = new Card("Second Card", "{R}");
         secondCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
-        _alice.Zones.Library.AddCard(secondCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
+        _game.Place(_alice, secondCard, ZoneType.Library);
 
         var aliceLibraryBefore = _alice.Zones.Library.GetCards().Count();
         var aliceBattlefieldBefore = _alice.Zones.Battlefield.GetCards().Count();
