@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2. <b>gains hexproof until end of turn</b> — Layer 6 grant (CR 613.1c) of
 ///      "Hexproof" (CR 702.11b — "can't be the target of spells or abilities
 ///      your opponents control") via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>. The printed reminder
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/>. The printed reminder
 ///      clause resolves through the engine's existing Hexproof handling in
 ///      <see cref="Majik.Core.Targeting.TargetLegality"/>.
 ///   3. <b>Untap it</b> — CR 701.21a; <see cref="Permanent.Untap"/> on the same
@@ -116,7 +116,7 @@ public static class ShoreUpFactory
 
         // CR 613.1c Layer 6 — grant Hexproof until end of turn (CR 702.11b).
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
 
         // CR 701.21a — "Untap it." One-shot; no-op if already untapped.
         Majik.Core.Primitives.Fx.Untap(target);

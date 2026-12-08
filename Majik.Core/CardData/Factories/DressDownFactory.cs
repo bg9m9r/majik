@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - The candidate pool for the Layer 6 + 7b pair is a snapshot at ETB
 ///   time. Creatures entering AFTER Dress Down are NOT scoped — matches
-///   the conservative Humility wiring on <see cref="LoseAllAbilitiesEffect"/>.
+///   the conservative Humility wiring on <see cref="AbilityEffects.LoseAll"/>.
 ///   Extending coverage to later ETBs would need a CardMovedEvent watcher
 ///   that grows the pool.
 /// - The printed replacement-style ETB drawback ("As long as Dress Down is

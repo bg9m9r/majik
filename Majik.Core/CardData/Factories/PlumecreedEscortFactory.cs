@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <item>If the chosen target is still a <see cref="Creature"/> on the
 ///       battlefield controlled by Plumecreed's controller (CR 608.2b
 ///       resolution-time legality re-check), a Layer-6
-///       <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Hexproof"
+///       <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Hexproof"
 ///       (CR 702.11b) is registered on the supplied
 ///       <see cref="ContinuousEffectsService"/> and expires at cleanup
 ///       (CR 514.2).</item>
@@ -100,7 +100,7 @@ public static class PlumecreedEscortFactory
         // control gains hexproof until end of turn." (CR 603.6a + CR
         // 702.11.) 1..1 TargetRequest for the creature, resolution-time
         // legality re-check (CR 608.2b) before registering a Layer-6
-        // GrantKeywordUntilEndOfTurnEffect("Hexproof") that expires at
+        // AbilityEffects.GrantUntilEndOfTurn("Hexproof") that expires at
         // cleanup (CR 514.2).
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
@@ -125,7 +125,7 @@ public static class PlumecreedEscortFactory
                 if (continuousEffectsInPlay == null) return;
 
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+                    AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
             });
 
         etbTrigger = new TriggeredAbility(

@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData;
 ///   / life-loss); resolution places one +1/+1 counter on the chosen
 ///   target (creature OR enchantment) on the controller's battlefield.
 /// - Activated lifelink-grant ability — wires a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Lifelink" onto
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Lifelink" onto
 ///   the target creature's <see cref="ContinuousEffectsService"/>;
 ///   "Another" enforced at resolve.
 /// - Devotion-to-white computation — pure-{W} pip count across the

@@ -35,7 +35,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///     the caster controls (asserted via ContinuousEffectsService); a
 ///     lethal-damage creature that would otherwise die survives.
 ///   - Mode 2 resolve: target creature gains Double strike until EOT via
-///     GrantKeywordUntilEndOfTurnEffect (CombatAbilities.HasDoubleStrike).
+///     AbilityEffects.GrantUntilEndOfTurn (CombatAbilities.HasDoubleStrike).
 /// </summary>
 [Trait("Color", "M")]
 public class BorosCharmFactoryTests

@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target
 ///   creature" request. On resolution the targeted creature gains Double
 ///   strike until end of turn, registered as a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at cleanup).
 /// - Ferocious (CR 702.105b analog — not a keyword, a conditional):
 ///   at resolve time, if the caster controls any creature with power ≥ 4
@@ -129,7 +129,7 @@ public static class TemurBattleRageFactory
 
                         // CR 613.1c Layer 6 — keyword grant: Double strike.
                         target.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
+                            AbilityEffects.GrantUntilEndOfTurn(target, GrantedDoubleStrike));
 
                         // Ferocious (CR 702.105b): sample at resolution time.
                         // If the caster controls a power-4+ creature, also
@@ -137,7 +137,7 @@ public static class TemurBattleRageFactory
                         if (powerChecker?.Invoke() == true)
                         {
                             target.ActiveEffects.Register(
-                                new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+                                AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
                         }
                     }),
                 };

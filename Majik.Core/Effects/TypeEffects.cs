@@ -85,7 +85,7 @@ public static class TypeEffects
         service.Register(Animation(
             target, subtype is { } one ? [one] : [], untilEndOfTurn: expiresAtEndOfTurn));
         service.Register(PtEffects.AnimatedBasePt(target, basePower, baseToughness, expiresAtEndOfTurn));
-        if (grantsHaste) service.Register(new AnimateLandKeywordEffect(target, "Haste", expiresAtEndOfTurn));
+        if (grantsHaste) service.Register(AbilityEffects.AnimatedKeyword(target, "Haste", expiresAtEndOfTurn));
     }
 
     // ---- static abilities of a permanent (CR 611.3) ----

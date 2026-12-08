@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///      battlefield via <see cref="Fx.ReturnFromGraveyardToBattlefield"/>
 ///      (routes through <see cref="ZoneService.MoveCard"/> when supplied
 ///      so ETB triggers fire — CR 603.6a).
-///   2. Grant Haste via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   2. Grant Haste via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///      (CR 613.1c Layer 6 / CR 702.10). End-of-turn-expirable matches
 ///      the paired "exile at next end step" terminal clause; also clears
 ///      <see cref="Permanent.HasSummoningSickness"/> so the reanimated
@@ -222,7 +222,7 @@ public static class PersistCardFactory
         if (picked.ActiveEffects != null)
         {
             picked.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(picked, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(picked, GrantedKeyword));
         }
         picked.HasSummoningSickness = false;
 

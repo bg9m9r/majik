@@ -39,6 +39,7 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Tapped,
         ObjectFilter.Attacking,
         ObjectFilter.DuringYourTurn,
+        ObjectFilter.YouHaveCastNoSpellThisTurn,
         ObjectFilter.OwnedByYou,
         ObjectFilter.SourceHasCounters(CounterType.Charge, 2, 4),
         ObjectFilter.AttachedHost,

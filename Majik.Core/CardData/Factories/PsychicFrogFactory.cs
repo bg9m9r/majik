@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   three cards as it is activated, and it cannot be activated with fewer
 ///   than three cards in the graveyard. When a
 ///   <see cref="ContinuousEffectsService"/> is supplied, a Layer-6
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> grants the live source
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> grants the live source
 ///   "Flying" until end of turn (CR 514.2).
 ///
 /// ## Re-source safety (Agatha's Soul Cauldron)
@@ -204,7 +204,7 @@ public static class PsychicFrogFactory
                 // that expires at cleanup. Registered only when a continuous-
                 // effects service is wired.
                 var fx = effects ?? subject.ActiveEffects;
-                fx?.Register(new GrantKeywordUntilEndOfTurnEffect(subject, GrantedKeyword));
+                fx?.Register(AbilityEffects.GrantUntilEndOfTurn(subject, GrantedKeyword));
 
                 return ValueTask.CompletedTask;
             });

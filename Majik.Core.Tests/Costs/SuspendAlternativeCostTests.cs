@@ -280,7 +280,7 @@ public class SuspendAlternativeCostTests
 
         var effects = _game.Services.Effects;
         grizzly.ActiveEffects = effects;
-        effects.Register(new SuspendHasteEffect(grizzly));
+        effects.Register(AbilityEffects.GrantUntilYouLoseControl(grizzly, "Haste", _alice));
 
         var chars = effects.Compute(grizzly);
         chars.Keywords.Should().Contain("Haste",
@@ -297,7 +297,7 @@ public class SuspendAlternativeCostTests
 
         var effects = _game.Services.Effects;
         grizzly.ActiveEffects = effects;
-        var haste = new SuspendHasteEffect(grizzly);
+        var haste = AbilityEffects.GrantUntilYouLoseControl(grizzly, "Haste", _alice);
         effects.Register(haste);
 
         effects.Compute(grizzly).Keywords.Should().Contain("Haste");
@@ -321,7 +321,7 @@ public class SuspendAlternativeCostTests
         grizzly.SetController(_alice);
         _game.Place(_alice, grizzly, ZoneType.Stack);
 
-        var haste = new SuspendHasteEffect(grizzly);
+        var haste = AbilityEffects.GrantUntilYouLoseControl(grizzly, "Haste", _alice);
         haste.IsActive().Should().BeTrue("the grant rides from the spell into the permanent (CR 702.62g).");
     }
 }

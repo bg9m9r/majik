@@ -65,7 +65,7 @@ namespace Majik.Core.CardData.Factories;
 ///   controller (CR 111 / CR 111.4) via
 ///   <see cref="TokenFactory.CreateOnBattlefield"/> and grants it Haste until
 ///   end of turn (CR 702.10 / 613.1c) via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>, clearing summoning
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>, clearing summoning
 ///   sickness so it can be declared as an attacker the same turn.
 ///
 /// - <b>"attacks this combat if able"</b> (CR 508.1a — the must-attack combat
@@ -288,7 +288,7 @@ public static class LegionWarbossFactory
         // ZoneService). If this token ever gains a CDA, bus-wire this instance.
         token.ActiveEffects ??= new ContinuousEffectsService();
         token.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(token, "Haste"));
+            AbilityEffects.GrantUntilEndOfTurn(token, "Haste"));
         token.HasSummoningSickness = false;
 
         // "and attacks this combat if able." CR 508.1a must-attack

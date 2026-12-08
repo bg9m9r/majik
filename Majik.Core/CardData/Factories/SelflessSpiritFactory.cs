@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 ///       itself (no mana component — pure sacrifice).</item>
 ///     <item>Effect: for every creature the controller controls on the
 ///       battlefield at resolution time, register a
-///       <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///       <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///       "Indestructible" (CR 514 cleanup-step expiry).</item>
 ///   </list>
 ///   The Spirit sacrifices itself as part of cost payment, so it's already
@@ -72,7 +72,7 @@ public static class SelflessSpiritFactory
     /// <summary>
     /// Construct Selfless Spirit. When <paramref name="continuousEffects"/>
     /// is supplied, activating the sacrifice ability registers a
-    /// <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+    /// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
     /// "Indestructible" to every creature controlled by
     /// <paramref name="owner"/> at resolution time (the sac source itself
     /// is in the graveyard by then — CR 117.7c).
@@ -117,7 +117,7 @@ public static class SelflessSpiritFactory
                     .ToList())
                 {
                     continuousEffectsInPlay.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                        AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible"));
                 }
             });
 

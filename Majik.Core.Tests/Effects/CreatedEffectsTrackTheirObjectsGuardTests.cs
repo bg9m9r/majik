@@ -25,7 +25,6 @@ public sealed class CreatedEffectsTrackTheirObjectsGuardTests
         ["AshiokSearchRestrictionEffect"] = "applies to players, not to an object",
         ["LeoninArbiterSearchRestrictionEffect"] = "applies to players, not to an object",
         ["PlayerHexproofUntilEndOfTurnEffect"] = "applies to a player, not to an object",
-        ["WhileControllersTurnKeywordStaticEffect"] = "a static condition read each time, built with its card",
     };
 
     private static readonly Regex Subclass = new(@"class\s+(\w+)\s*(?:\([^)]*\))?\s*:\s*ContinuousEffect\b");
@@ -53,7 +52,7 @@ public sealed class CreatedEffectsTrackTheirObjectsGuardTests
             }
         }
 
-        total.Should().BeGreaterThan(50, "the scan finds the effect classes (step 6 turns them into data, so they get fewer)");
+        total.Should().BeGreaterThan(40,"the scan finds the effect classes (step 6 turns them into data, so they get fewer)");
         untracked.Should().BeEquivalentTo(TracksNothing.Keys,
             "a created effect declares the objects it applies to (CR 400.7, 611.2c), or is listed with why it tracks none");
     }

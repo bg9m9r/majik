@@ -60,7 +60,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <item>Adds one <see cref="CounterType.PlusOnePlusOne"/> counter to
 ///       Wicked Wolf (CR 122.1).</item>
 ///     <item>Grants indestructible until end of turn via
-///       <see cref="GrantKeywordUntilEndOfTurnEffect"/> (CR 702.12 /
+///       <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (CR 702.12 /
 ///       CR 613.1f Layer 6, cleanup expiry CR 514.2) — so it survives the
 ///       lethal it took fighting a bigger creature.</item>
 ///     <item>Taps it (CR 701.21a — the printed "Tap it." drawback; the
@@ -183,7 +183,7 @@ public static class WickedWolfFactory
                 // end of turn (cleanup expiry, CR 514.2). Registered on the
                 // card's own layer stack so it survives lethal fight damage.
                 card.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, GrantedKeyword));
+                    AbilityEffects.GrantUntilEndOfTurn(card, GrantedKeyword));
 
                 // CR 701.21a — "Tap it." The printed drawback taps Wicked
                 // Wolf regardless of combat. Idempotent if already tapped.

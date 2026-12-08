@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <ul>
 ///       <li><see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0) — CR 613.1c
 ///           Layer 7c +P/+T, EOT cleanup via CR 514.2.</li>
-///       <li><see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") —
+///       <li><see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste") —
 ///           CR 613.1c Layer 6 keyword grant, EOT cleanup.</li>
 ///     </ul>
 ///   Same effect shape as <see cref="ViolentOutburstFactory.ApplyPumpAndHaste"/>;
@@ -177,7 +177,7 @@ public static class GoblinBushwhackerFactory
     /// the moment this effect runs. CR 608.2 — snapshot at resolution
     /// time. CR 613.1c — Layer 6 (keyword grant) + Layer 7c (+P/+T).
     /// CR 514.2 — EOT cleanup via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>'s
-    /// + <see cref="GrantKeywordUntilEndOfTurnEffect"/>'s expiry flags.
+    /// + <see cref="AbilityEffects.GrantUntilEndOfTurn"/>'s expiry flags.
     /// </summary>
     public static void ApplyPumpAndHaste(Player controller)
     {
@@ -204,7 +204,7 @@ public static class GoblinBushwhackerFactory
 
             // CR 613.1c Layer 6 — keyword grant: Haste (CR 702.10).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
         }
     }
 }

@@ -31,7 +31,7 @@ namespace Majik.Core.Tests.CardData;
 /// - {R}, {T}: target creature gains haste — ActivatedAbility with a
 ///   ManaCostCost({R}) + tap cost, one "target creature" TargetRequest, and
 ///   a resolution effect that registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") on the chosen
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste") on the chosen
 ///   creature's <see cref="Permanent.ActiveEffects"/>.
 /// - Meld clause is a documented v1 stub (no meld primitive exists) — the
 ///   third activated ability is attached structurally with its printed cost

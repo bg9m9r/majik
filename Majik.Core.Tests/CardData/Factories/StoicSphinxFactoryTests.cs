@@ -5,7 +5,6 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
@@ -73,18 +72,18 @@ public class StoicSphinxFactoryTests
     private static TargetTypeFilter CreatureTargetSpec() =>
         new TargetTypeFilter("target creature").Creatures();
 
-    private static HexproofWhileYouHaventCastSpellEffect HexproofEffectOn(Creature sphinx) =>
-        GetRegisteredEffects(sphinx.ActiveEffects!)
-            .OfType<HexproofWhileYouHaventCastSpellEffect>()
-            .Single();
-
-    private static IEnumerable<ContinuousEffect> GetRegisteredEffects(ContinuousEffectsService svc)
+    // The game's turn tracking counts each player's spells; a card-shape test
+    // keeps the count itself.
+    private static void CastsASpell(Player player, ContinuousEffectsService svc)
     {
-        var field = typeof(ContinuousEffectsService).GetField(
-            "_effects",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        var list = (System.Collections.IEnumerable)field!.GetValue(svc)!;
-        foreach (var e in list) yield return (ContinuousEffect)e;
+        player.RecordSpellCast();
+        svc.BumpGeneration();
+    }
+
+    private static void BeginsANewTurn(Player player, ContinuousEffectsService svc)
+    {
+        player.ResetTurnTrackers();
+        svc.BumpGeneration();
     }
 
     [Fact]
@@ -120,7 +119,7 @@ public class StoicSphinxFactoryTests
 
         // "...as long as you haven't cast a spell this turn." Once Alice casts a
         // spell, the Sphinx loses hexproof and is a legal target for Bob.
-        HexproofEffectOn(sphinx).MarkSpellCastThisTurn();
+        CastsASpell(_alice, svc);
 
         TargetLegality.IsLegal(CreatureTargetSpec(), sphinx, _bob)
             .Should().BeTrue("after the controller casts a spell the Sphinx loses hexproof.");
@@ -133,49 +132,26 @@ public class StoicSphinxFactoryTests
         var sphinx = StoicSphinxFactory.Create(_alice, svc);
         sphinx.SetZone(ZoneType.Battlefield);
 
-        var effect = HexproofEffectOn(sphinx);
-
         // Cast a spell → no hexproof.
-        effect.MarkSpellCastThisTurn();
+        CastsASpell(_alice, svc);
         TargetLegality.IsLegal(CreatureTargetSpec(), sphinx, _bob).Should().BeTrue();
 
         // New turn resets the per-turn tally (CR 500.1 / 514) → hexproof restored.
-        effect.ResetForNewTurn();
+        BeginsANewTurn(_alice, svc);
         TargetLegality.IsLegal(CreatureTargetSpec(), sphinx, _bob).Should().BeFalse();
     }
 
-    // ── Conditional hexproof — driven through the live event bus ────────────
-
     [Fact]
-    public void StoicSphinx_BusDriven_ControllerSpellDropsHexproof_OpponentSpellDoesNot()
+    public void StoicSphinx_AnOpponentsSpell_KeepsHexproof()
     {
-        var bus = new EventBus();
-        var svc = new ContinuousEffectsService(bus);
+        var svc = new ContinuousEffectsService();
         var sphinx = StoicSphinxFactory.Create(_alice, svc);
         sphinx.SetZone(ZoneType.Battlefield);
 
-        // Untargetable to start.
-        TargetLegality.IsLegal(CreatureTargetSpec(), sphinx, _bob).Should().BeFalse();
+        // Bob's spell does not lapse Alice's "haven't cast" clause.
+        CastsASpell(_bob, svc);
 
-        // Bob's (opponent's) spell does NOT lapse Alice's "haven't cast" clause.
-        bus.Publish(new SpellCastEvent(NewSpell(_bob, "BobBolt")));
         TargetLegality.IsLegal(CreatureTargetSpec(), sphinx, _bob)
             .Should().BeFalse("an opponent's spell doesn't satisfy \"you haven't cast a spell\".");
-
-        // Alice's own spell drops hexproof for the rest of the turn.
-        bus.Publish(new SpellCastEvent(NewSpell(_alice, "AliceCantrip")));
-        TargetLegality.IsLegal(CreatureTargetSpec(), sphinx, _bob)
-            .Should().BeTrue("once Alice casts a spell, the Sphinx loses hexproof.");
-
-        // Next turn restores it.
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-        TargetLegality.IsLegal(CreatureTargetSpec(), sphinx, _bob)
-            .Should().BeFalse("a new turn resets the per-turn cast tally, restoring hexproof.");
-    }
-
-    private static Majik.Core.Spells.Spell NewSpell(Player controller, string name)
-    {
-        var instant = new Instant(name, "{U}") { Owner = controller };
-        return new Majik.Core.Spells.Spell(instant, controller);
     }
 }

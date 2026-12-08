@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// On resolution (CR 608.2e — left-to-right clause ordering):
 ///   1. Mass keyword grant — enumerate the caster's battlefield and register
-///      a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Trample"
+///      a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Trample"
 ///      (CR 702.19) to every <see cref="Creature"/> the caster controls
 ///      (CR 613.1c Layer 6; expires at cleanup CR 514.2). This mirrors Boros
 ///      Charm's "permanents you control gain indestructible" mode
@@ -105,7 +105,7 @@ public static class CrashThroughFactory
                             var svc = continuousEffects ?? creature.ActiveEffects;
                             if (svc == null) continue;
                             svc.Register(
-                                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedTrample));
+                                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
                         }
 
                         // CR 608.2e step 2 — cantrip rider: draw a card.

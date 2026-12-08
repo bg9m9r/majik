@@ -79,7 +79,7 @@ public sealed class BoardState
 }
 
 /// <summary>A player, as far as characteristics depend on one.</summary>
-public sealed record BoardPlayer(PlayerRef Ref, int Life = 20);
+public sealed record BoardPlayer(PlayerRef Ref, int Life = 20, int SpellsCastThisTurn = 0);
 
 /// <summary>
 /// One object before any continuous effect.

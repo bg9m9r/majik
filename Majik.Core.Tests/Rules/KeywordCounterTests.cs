@@ -33,9 +33,8 @@ public sealed class KeywordCounterTests
         using var game = new TestGame();
         var bears = (Creature)game.Place(game.Alice, "Grizzly Bears");
         bears.Counters.Add(new CounterType("Flying"));
-        // CR 613.7a — a static ability's effect has its source's timestamp.
-        var source = (Creature)game.Place(game.Alice, "Memnite");
-        game.Services.Effects.Register(new LoseAllAbilitiesEffect(source, [bears], c => ReferenceEquals(c, bears)));
+        // CR 613.7b: the effect is stamped as it is created.
+        game.Services.Effects.Register(Majik.Core.Effects.AbilityEffects.LoseAll(bears));
         bears.Counters.Add(new CounterType("Trample"));
 
         CombatAbilities.HasFlying(bears).Should().BeFalse("its counter is older than the effect");

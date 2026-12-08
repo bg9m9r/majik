@@ -20,7 +20,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Single activated ability (sacrifice self → team indestructible EOT).
 ///   - Resolve semantics: every controller's creature on the battlefield
 ///     gains "Indestructible" via a registered
-///     <see cref="GrantKeywordUntilEndOfTurnEffect"/>.
+///     <see cref="AbilityEffects.GrantUntilEndOfTurn"/>.
 ///   - Opponent creatures are NOT granted indestructible.
 ///   - NamedCardFactory dispatch.
 /// </summary>

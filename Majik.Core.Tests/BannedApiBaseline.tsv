@@ -4032,7 +4032,6 @@ new Player	CardData/Factories/StockpilingCelebrantFactoryTests.cs	6
 new Stack	CardData/Factories/StockpilingCelebrantFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/StoicSphinxFactoryTests.cs	5
 new ContinuousEffectsService	CardData/Factories/StoicSphinxFactoryTests.cs	5
-new EventBus	CardData/Factories/StoicSphinxFactoryTests.cs	1
 new Player	CardData/Factories/StoicSphinxFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/StokeTheFlamesFactoryTests.cs	2
 new Player	CardData/Factories/StokeTheFlamesFactoryTests.cs	2

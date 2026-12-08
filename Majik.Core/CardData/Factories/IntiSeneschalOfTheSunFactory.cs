@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   from <paramref name="attackTargetResolver"/> (default: the first
 ///   attacker controlled by Inti's controller). The +1/+1 counter buffs P/T
 ///   through layer 7c (<see cref="ContinuousEffectsService"/>, CR 613.4),
-///   and the Trample grant is a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   and the Trample grant is a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///   on the target's <see cref="Creature.ActiveEffects"/>.
 ///
 ///   The discard itself is a real Hand → Graveyard move, so it ALSO fires
@@ -280,7 +280,7 @@ public static class IntiSeneschalOfTheSunFactory
 
                         // CR 702.19 / 514.2 — gains trample until end of turn.
                         var layers = target.ActiveEffects ?? effects;
-                        layers?.Register(new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+                        layers?.Register(AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
                     }),
                 },
                 new[] { AttackingCreatureRequest() })).ConfigureAwait(false);

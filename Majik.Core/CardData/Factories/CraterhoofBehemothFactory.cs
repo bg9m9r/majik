@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///      number of creatures you control" is locked at resolution, not a
 ///      continuous recount).
 ///   2. For each creature the controller controls, registers a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample", CR 702.19,
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample", CR 702.19,
 ///      Layer 6 per CR 613.1c) and a
 ///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+X/+X, Layer 7c). Both expire
 ///      at cleanup (CR 514.2). Creatures without a wired
@@ -157,7 +157,7 @@ public static class CraterhoofBehemothFactory
 
             // CR 613.1c Layer 6 — Trample grant (CR 702.19).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedTrample));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
 
             // CR 613.1c Layer 7c — +X/+X pump.
             creature.ActiveEffects.Register(

@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   shape of <see cref="ForkedBoltFactory"/>.
 /// - <b>"and gain first strike until end of turn"</b> — Layer 6 grant
 ///   (CR 613.1c) per target via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> ("First strike",
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> ("First strike",
 ///   CR 702.7). Same grant pattern as <see cref="LegionLeadershipFactory"/>.
 /// - CR 514.2 — both effects expire at cleanup.
 /// - <b>CR 608.2b guards</b>: each chosen target is independently resolved
@@ -134,6 +134,6 @@ public static class AbandonReasonFactory
         // CR 613.1c Layer 6 — grant First strike until end of turn (CR 702.7).
         // CR 514.2 — both effects expire at cleanup.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
     }
 }

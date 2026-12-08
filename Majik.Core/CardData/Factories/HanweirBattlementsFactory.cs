@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 /// Same "utility land — {T}: Add + activated combat ability" family as
 /// <see cref="ArenaOfGloryFactory"/> / <see cref="DenOfTheBugbearFactory"/>
 /// for the mana + haste-grant halves; the target-creature haste grant reuses
-/// the <see cref="TargetRequest"/> + <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+/// the <see cref="TargetRequest"/> + <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 /// pattern shared with <see cref="AbolethSpawnFactory"/> / <see cref="KikiJikiMirrorBreakerFactory"/>.
 ///
 /// ## Implemented (v1)
@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   resolution the effect reads <see cref="ActivatedAbility.ChosenTargets"/>,
 ///   re-checks the target is still a battlefield <see cref="Creature"/>
 ///   (CR 608.2b), and registers a Layer-6
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") on the target's
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste") on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 702.10 / CR 514 end-of-turn
 ///   expiry). Null-guarded for the shape-only path where the chosen creature
 ///   has no continuous-effects service (mirrors Aboleth Spawn / Reckless
@@ -161,7 +161,7 @@ public static class HanweirBattlementsFactory
                 if (target.ActiveEffects != null)
                 {
                     target.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
                 }
             });
 

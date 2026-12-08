@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CountersService.Add"/> (routed through the optional
 ///   <see cref="ReplacementBus"/> so Hardened Scales / Doubling Season — CR 614 —
 ///   rewrite the count) and registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample") (CR 702.19 /
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample") (CR 702.19 /
 ///   613.1c Layer 6) against the shared <see cref="ContinuousEffectsService"/>,
 ///   expiring in the cleanup step (CR 514.2). "Creature token you control" is a
 ///   snapshot taken at resolution (CR 608.2) — newly created tokens this turn are
@@ -106,7 +106,7 @@ public static class SandstormSalvagerFactory
     /// bus so the corresponding <see cref="CardMovedEvent"/> lands the ability on
     /// the stack automatically (CR 603.2).</param>
     /// <param name="continuousEffects">Layers service the trample grant is
-    /// registered against (one <see cref="GrantKeywordUntilEndOfTurnEffect"/> per
+    /// registered against (one <see cref="AbilityEffects.GrantUntilEndOfTurn"/> per
     /// controlled token). Null → no trample grant (counters still land).</param>
     /// <param name="replacements">Optional <see cref="ReplacementBus"/> routed
     /// through <see cref="CountersService.Add"/> for the +1/+1 placement.</param>
@@ -187,7 +187,7 @@ public static class SandstormSalvagerFactory
                     // turn (CR 514.2). One effect per token; no-op when no
                     // continuous-effects service is wired.
                     ResolvingGame.Effects(ctx, continuousEffects)?.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(token, GrantedKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(token, GrantedKeyword));
                 }
             });
 

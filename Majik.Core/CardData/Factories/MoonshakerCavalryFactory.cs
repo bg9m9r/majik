@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///      creatures you control" is locked at resolution, not a continuous
 ///      recount).
 ///   2. For each creature the controller controls, registers a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Flying", CR 702.9,
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Flying", CR 702.9,
 ///      Layer 6 per CR 613.1c) and a
 ///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+X/+X, Layer 7c). Both expire
 ///      at cleanup (CR 514.2). Creatures without a wired
@@ -156,7 +156,7 @@ public static class MoonshakerCavalryFactory
 
             // CR 613.1c Layer 6 — Flying grant (CR 702.9).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, FlyingKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, FlyingKeyword));
 
             // CR 613.1c Layer 7c — +X/+X pump.
             creature.ActiveEffects.Register(

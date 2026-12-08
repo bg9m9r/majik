@@ -190,7 +190,7 @@ public sealed class Cr613AbilityLayerInAGameTests
     // ---- Review claims (section 2.3 item 4): an ability removed in layer 6 vs effects it already made ----
     // Dress Down does nothing in a real game (#3773) and Oko is not in the Modern pool, so these use
     // Bob's Merfolk Trickster (flash; "it loses all abilities until end of turn"), which registers the
-    // engine's LoseAllAbilitiesEffect, the effect the "stripped set" is built from.
+    // engine's AbilityEffects.LoseAll, the effect the "stripped set" is built from.
 
     /// <summary>Claim 1, layer 2. Zealous Conscripts' trigger resolved and made a
     /// control effect. Merfolk Trickster then makes the Conscripts lose all

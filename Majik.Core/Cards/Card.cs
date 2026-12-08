@@ -1943,7 +1943,7 @@ public partial class Card : ICard
     /// <see cref="Majik.Core.Costs.SuspendedCardRegistry"/> when the last
     /// time counter is removed). Read by:
     ///   - The creature-haste rider in <see cref="Majik.Core.Game.SpellCastFlow"/>,
-    ///     which registers a <see cref="Majik.Core.Effects.SuspendHasteEffect"/>
+    ///     which registers a <see cref="Majik.Core.Effects.AbilityEffects.GrantUntilYouLoseControl"/>
     ///     on the resolving permanent for as long as it stays on the
     ///     battlefield (CR 702.62g — "gains haste until you lose control of
     ///     the spell or the permanent it becomes").

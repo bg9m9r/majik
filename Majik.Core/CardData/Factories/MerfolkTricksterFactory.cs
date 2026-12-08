@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   taps the target via <see cref="Permanent.Tap"/> (guarded — already-
 ///   tapped targets only get the lose-abilities rider; the printed "tap"
 ///   is a no-op when the target is already tapped), and registers a
-///   <see cref="LoseAllAbilitiesEffect"/> against the target creature's
+///   <see cref="AbilityEffects.LoseAll"/> against the target creature's
 ///   <see cref="Creature.ActiveEffects"/> with
 ///   <c>expiresAtEndOfTurn: true</c>. The Layer 6 strip (CR 613.6) scopes
 ///   to the target via reference-equality predicate and expires at the
@@ -71,7 +71,7 @@ public static class MerfolkTricksterFactory
     /// battlefield + opponent-control recheck (CR 608.2b). When both pass:
     /// (1) the target is tapped via <see cref="Permanent.Tap"/> (guarded
     /// against already-tapped state — the printed "tap" is a no-op when
-    /// the target is already tapped); (2) a <see cref="LoseAllAbilitiesEffect"/>
+    /// the target is already tapped); (2) a <see cref="AbilityEffects.LoseAll"/>
     /// scoped to the target with <c>expiresAtEndOfTurn: true</c> is
     /// registered against the target's
     /// <see cref="Creature.ActiveEffects"/>. When the target has no live
@@ -138,11 +138,7 @@ public static class MerfolkTricksterFactory
                 // posture as Earthshaker Khenra's CombatRestrictionEffect
                 // grant).
                 if (target.ActiveEffects == null) return;
-                target.ActiveEffects.Register(new LoseAllAbilitiesEffect(
-                    source: card,
-                    pool: new[] { target },
-                    predicate: c => ReferenceEquals(c, target),
-                    expiresAtEndOfTurn: true));
+                target.ActiveEffects.Register(AbilityEffects.LoseAllUntilEndOfTurn(target));
             });
 
         etbTrigger = new TriggeredAbility(

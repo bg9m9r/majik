@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target creature"
 ///   request. On resolution the targeted creature gets +1/+0 (Layer 7c via
 ///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>) and gains First strike via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (Layer 6 keyword grant —
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (Layer 6 keyword grant —
 ///   CR 613.1c). Both expire at the cleanup step (CR 514.2).
 /// - Delirium (CR 702.105) sampled at resolution time: count distinct
 ///   <see cref="CardType"/> values across cards in the caster's graveyard
@@ -131,7 +131,7 @@ public static class ViolentUrgeFactory
 
                         // CR 613.1c Layer 6 — keyword grant: First strike.
                         target.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(target, GrantedFirstStrike));
+                            AbilityEffects.GrantUntilEndOfTurn(target, GrantedFirstStrike));
 
                         // CR 702.105 — delirium is a state check sampled at
                         // resolution time. Count distinct CardType values
@@ -141,7 +141,7 @@ public static class ViolentUrgeFactory
                         if (IsDeliriumActive(controller))
                         {
                             target.ActiveEffects.Register(
-                                new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
+                                AbilityEffects.GrantUntilEndOfTurn(target, GrantedDoubleStrike));
                         }
                     }),
                 };

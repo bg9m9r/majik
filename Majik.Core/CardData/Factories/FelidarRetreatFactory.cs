@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield creatures (CR 608.2), add one
 ///   <see cref="CounterType.PlusOnePlusOne"/> counter to each (CR 122), and
 ///   grant each "Vigilance" until end of turn via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (CR 702.21 / CR 613.1f
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (CR 702.21 / CR 613.1f
 ///   Layer 6; CR 514.2 cleanup expiry — read back by
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasVigilance"/>). The same
 ///   counter + UEOT-keyword-grant primitives used by
@@ -218,7 +218,7 @@ public static class FelidarRetreatFactory
             // (CR 514.2 cleanup expiry). Read back by
             // CombatAbilities.HasVigilance.
             creature.ActiveEffects?.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
         }
     }
 

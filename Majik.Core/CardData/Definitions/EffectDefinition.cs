@@ -828,7 +828,7 @@ public sealed class PreventDamageTargetEffectDef : EffectDefinition
 ///   <item><see cref="Untap"/> (default <c>true</c>) — untaps the gained
 ///   creature so it can attack.</item>
 ///   <item><see cref="GainsHaste"/> (default <c>true</c>) — registers a
-///   <see cref="Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect"/> with
+///   <see cref="Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn"/> with
 ///   keyword "Haste" so the creature, which has summoning sickness for its new
 ///   controller (CR 302.6), can attack the turn it is stolen.</item>
 /// </list>
@@ -1448,7 +1448,7 @@ public sealed class PumpSelfEffectDef : EffectDefinition
 /// "Target creature gains [keyword] until end of turn" (CR 613.1c Layer-6
 /// keyword grant, CR 514.2 end-of-turn expiry) — the targeted declarative
 /// keyword-grant verb onto the pre-existing
-/// <see cref="Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect"/> primitive
+/// <see cref="Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn"/> primitive
 /// (the same until-EOT grant <see cref="GainControlEffectDef"/>'s haste rider
 /// and the Temur Battle Rage / Berserk pump family use). At resolution the
 /// effect reads the chosen creature off
@@ -1502,7 +1502,7 @@ public sealed class GrantKeywordUntilEotTargetEffectDef : EffectDefinition
 /// <see cref="ToTargetRequest"/> returns <c>null</c>. At resolution the runtime
 /// walks the activating player's battlefield (CR 611.2c — a one-shot,
 /// resolution-time snapshot) and registers one
-/// <see cref="Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect"/> per
+/// <see cref="Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn"/> per
 /// keyword on each creature's OWN
 /// <see cref="Majik.Core.Effects.ContinuousEffectsService"/>; the controller's
 /// Battlefield zone scopes "you control", so opponent creatures are

@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Rules.ActionValidator"/> read it.
 /// - <b>"Permanents you control" hexproof until end of turn (CR 702.11)</b> —
 ///   each creature the caster currently controls receives a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Hexproof".
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Hexproof".
 ///   (Only creatures can be spell/ability targets in practice; the keyword set
 ///   is creature-scoped — non-creature permanents carry no targetable surface
 ///   the engine models today.)
@@ -112,7 +112,7 @@ public static class SurgeOfSalvationFactory
             foreach (var creature in caster.Zones.Battlefield.GetCards().Creatures().ToList())
             {
                 continuousEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Hexproof"));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, "Hexproof"));
             }
         }
 

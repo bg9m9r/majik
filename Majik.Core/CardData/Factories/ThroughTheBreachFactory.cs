@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///      triggers on the placed creature fire (CR 603.6a). Falls back to
 ///      raw zone manipulation otherwise (shape-only path).
 ///   3. Grants Haste until end of turn via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the placed
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the placed
 ///      creature's <see cref="Creature.ActiveEffects"/> when one is
 ///      attached (CR 613.1c Layer 6 / CR 702.10).
 ///   4. Registers a one-shot <see cref="DelayedTriggeredAbility"/>
@@ -225,14 +225,14 @@ public static class ThroughTheBreachFactory
         // -------------------------------------------------------------------
         // "That creature gains haste until end of turn."
         // CR 613.1c (Layer 6) — keyword grant via the standard
-        // GrantKeywordUntilEndOfTurnEffect that Reckless Charge / etc. use.
+        // AbilityEffects.GrantUntilEndOfTurn that Reckless Charge / etc. use.
         // No-op silently when no ActiveEffects service is wired
         // (test/shape mode).
         // -------------------------------------------------------------------
         if (pick.ActiveEffects != null)
         {
             pick.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(pick, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(pick, GrantedKeyword));
         }
         // Haste lifts summoning sickness for attack-declaration (CR 702.10b);
         // clear the flag so the placed creature is attack-ready immediately

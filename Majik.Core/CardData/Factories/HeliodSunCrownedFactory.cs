@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   resolve rather than at choose-time, since
 ///   <see cref="TargetRequest.LegalCandidates"/> is empty by default for
 ///   the Solitude / Earthshaker Khenra family). On resolution the chosen
-///   creature gets a <see cref="GrantKeywordUntilEndOfTurnEffect"/> for
+///   creature gets a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for
 ///   Lifelink (Layer 6, EOT-expirable per CR 514.2) registered against
 ///   its <see cref="Creature.ActiveEffects"/> service — identical shape to
 ///   Guide of Souls' Flying grant.
@@ -281,7 +281,7 @@ public static class HeliodSunCrownedFactory
 
                 // CR 613.1c Layer 6 — keyword grant (Lifelink), EOT-expirable.
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Lifelink"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Lifelink"));
                 return ValueTask.CompletedTask;
             });
 

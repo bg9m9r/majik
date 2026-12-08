@@ -80,7 +80,7 @@ public static class Unearth
         if (card.Zone != ZoneType.Battlefield) return;
 
         // "It gains haste."
-        ResolvingGame.Effects(ctx, card.ActiveEffects)?.Register(new GainedKeywordEffect(card, "Haste"));
+        ResolvingGame.Effects(ctx, card.ActiveEffects)?.Register(AbilityEffects.Grant(card, "Haste"));
 
         // "If it would leave the battlefield, exile it instead of putting it
         // anywhere else."

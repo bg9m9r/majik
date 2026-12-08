@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   turn (CR 606 + CR 611 + CR 514.2)</b>: routed via the
 ///   <paramref name="targetResolver"/> — the first offered creature gains
 ///   Vigilance + Reach. When the continuous-effects service is wired the grant
-///   is a controller-keyed <see cref="GrantKeywordsUntilControllersNextTurnEffect"/>
+///   is a controller-keyed <see cref="AbilityEffects.GrantUntilNextTurnOf"/>
 ///   that ends precisely at Vivien's controller's next untap step; the
 ///   no-service shape build falls back to structural
 ///   <see cref="KeywordAbility"/> markers. No resolver / no target ⇒ no-op
@@ -156,7 +156,7 @@ public static class VivienChampionOfTheWildsFactory
                 {
                     if (creature.ActiveEffects == null) creature.ActiveEffects = continuousEffectsInPlay;
                     continuousEffectsInPlay.Register(
-                        new GrantKeywordsUntilControllersNextTurnEffect(
+                        AbilityEffects.GrantUntilNextTurnOf(
                             creature, controller, Vigilance, Reach));
                 }
                 else

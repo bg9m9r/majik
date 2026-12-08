@@ -79,7 +79,7 @@ public class TemporaryControlChangeEffectTests
         // Threaten template: gain control until EOT + untap + haste until EOT.
         continuous.Register(new TemporaryControlChangeEffect(bear, alice));
         bear.Untap();
-        continuous.Register(new GrantKeywordUntilEndOfTurnEffect(bear, "Haste"));
+        continuous.Register(AbilityEffects.GrantUntilEndOfTurn(bear, "Haste"));
 
         // Mid-turn the stolen bear is Alice's and combat-ready.
         bear.Controller.Should().BeSameAs(alice);

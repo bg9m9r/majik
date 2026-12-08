@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   On a legal target:
 ///   - Registers <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0) on the
 ///     target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c).
-///   - Registers <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample") on
+///   - Registers <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample") on
 ///     the same service (CR 613.1c Layer 6 / CR 514.2).
 ///   When <see cref="Creature.ActiveEffects"/> is null (shape-only test path),
 ///   both registrations are no-ops.
@@ -145,7 +145,7 @@ public static class OliphantFactory
         //     battlefield (CR 608.2b illegal-target fizzle);
         //   - no-ops if the target is Oliphaunt itself ("another" rider);
         //   - otherwise registers PumpUntilEndOfTurnEffect(+2, 0) +
-        //     GrantKeywordUntilEndOfTurnEffect("Trample") on the target's
+        //     AbilityEffects.GrantUntilEndOfTurn("Trample") on the target's
         //     ActiveEffects (null → no-op, shape-only path).
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
@@ -178,7 +178,7 @@ public static class OliphantFactory
 
                 // CR 613.1c Layer 6 / CR 702.19 — grant Trample until end of turn.
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Trample"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Trample"));
             });
 
         attackTrigger = new TriggeredAbility(

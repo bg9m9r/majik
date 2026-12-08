@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// - On resolution, the effect re-reads the live attackers via the
 ///   supplied <c>attackingCreaturesSource</c> closure (Rabblemaster /
 ///   Piledriver shape), and registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Double strike"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Double strike"
 ///   (CR 702.4) on every attacking Dragon Atarka's controller controls.
 ///   This collapses one-trigger-per-attacking-Dragon down to one
 ///   resolution scan — observationally identical at the combat-damage
@@ -144,7 +144,7 @@ public static class AtarkaWorldRenderFactory
 
                     // CR 613.1c Layer 6 — keyword grant: Double strike.
                     atk.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(atk, GrantedDoubleStrike));
+                        AbilityEffects.GrantUntilEndOfTurn(atk, GrantedDoubleStrike));
                 }
             });
 

@@ -34,7 +34,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Front-face MDFC + token-creation + indestructible-grant analogue:
 ///   <see cref="AgadeemsAwakeningFactory"/> (MDFC front face shape),
 ///   <see cref="KrenkosCommandFactory"/> (TokenFactory.CreateOnBattlefield),
-///   <see cref="BorosCharmFactory"/> (GrantKeywordUntilEndOfTurnEffect for the
+///   <see cref="BorosCharmFactory"/> (AbilityEffects.GrantUntilEndOfTurn for the
 ///   indestructible grant; "until your next turn" is approximated as
 ///   until-end-of-turn — same posture as Karn the Great Creator / The One Ring).
 /// Back-face land analogue: <see cref="AgadeemTheUndercryptFactory"/>.

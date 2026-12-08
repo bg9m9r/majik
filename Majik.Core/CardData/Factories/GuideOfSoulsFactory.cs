@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   validates the chosen Creature is still on the battlefield
 ///   (CR 608.2b), and registers two end-of-turn-scoped continuous
 ///   effects against the target's <see cref="Creature.ActiveEffects"/>:
-///   a <see cref="GrantKeywordUntilEndOfTurnEffect"/> for Flying
+///   a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for Flying
 ///   (CR 613.1c Layer 6) and a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///   for +1/+1 (Layer 7c). Same EOT-scoped shape used by
 ///   <see cref="TemurBattleRageFactory"/>'s double-strike +
@@ -210,7 +210,7 @@ public static class GuideOfSoulsFactory
 
                 // CR 613.1c Layer 6 — keyword grant (Flying).
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Flying"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Flying"));
 
                 // CR 613.7c Layer 7c — +P/+T modification (+1/+1).
                 target.ActiveEffects.Register(

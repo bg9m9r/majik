@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <item>Non-Human: register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2)
 ///     (CR 613.1g Layer 7c, CR 514.2 EOT expiry).</item>
 ///   <item>Human: instead register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
-///     (+3, +3) AND a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///     (+3, +3) AND a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///     "Indestructible" (CR 702.12 — won't be destroyed by lethal damage or a
 ///     "destroy" effect). EOT expiry per CR 514.2.</item>
 ///   </list>
@@ -119,7 +119,7 @@ public static class FlareOfFaithFactory
 
             // CR 702.12 — Indestructible; Layer-6 keyword grant, EOT expiry (CR 514.2).
             target.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, GrantedIndestructible));
+                AbilityEffects.GrantUntilEndOfTurn(target, GrantedIndestructible));
         }
         else
         {

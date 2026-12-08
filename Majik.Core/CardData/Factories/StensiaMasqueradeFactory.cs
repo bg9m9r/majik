@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Events.CardMovedEvent"/>), so the trigger fires in real games
 ///   without an explicit register call.
 /// - <b>"Attacking creatures you control have first strike." (CR 702.7 /
-///   CR 613.1f)</b> — a <see cref="AttackingControlledKeywordStaticEffect"/>
+///   CR 613.1f)</b> — a <see cref="AbilityEffects.AttackingCreaturesYouControlHave"/>
 ///   granting <c>"First strike"</c> (Layer 6) to every attacking creature the
 ///   controller controls. Registered against the per-match
 ///   <see cref="ContinuousEffectsService"/>; <see cref="CombatAbilities"/>
@@ -142,7 +142,7 @@ public static class StensiaMasqueradeFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttackingControlledKeywordStaticEffect(card, "First strike"));
+                AbilityEffects.AttackingCreaturesYouControlHave(card, "First strike"));
         }
 
         return card;

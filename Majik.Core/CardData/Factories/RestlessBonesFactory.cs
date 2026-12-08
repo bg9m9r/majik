@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///     (printed wording is unrestricted, including the controller's own
 ///     and opponents').
 ///   - Resolution registers one
-///     <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Swampwalk"
+///     <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Swampwalk"
 ///     (CR 702.14 — landwalk; Layer 6 ability addition, CR 613.1f) against
 ///     the supplied <see cref="ContinuousEffectsService"/>. The effect
 ///     expires in the cleanup step (CR 514.2) via the base
@@ -88,7 +88,7 @@ public static class RestlessBonesFactory
     /// <summary>
     /// Construct Restless Bones. When <paramref name="continuousEffects"/>
     /// is supplied, the swampwalk-grant activated ability registers a
-    /// <see cref="GrantKeywordUntilEndOfTurnEffect"/> against it per
+    /// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> against it per
     /// activation; the regenerate ability is independent of the service.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
@@ -131,7 +131,7 @@ public static class RestlessBonesFactory
                 if (creature.Zone != ZoneType.Battlefield) return;
 
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Swampwalk"));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, "Swampwalk"));
             });
 
         swampwalkAbility = new ActivatedAbility(

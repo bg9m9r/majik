@@ -32,7 +32,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Flying + Infect keyword markers (Haste is NOT a static keyword on
 ///     the current printing — it is granted by an activated ability).
 ///   - {B}: gains haste until EOT activated ability shape + resolve
-///     registers a <see cref="GrantKeywordUntilEndOfTurnEffect"/>.
+///     registers a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>.
 ///   - {B}{B}: Regenerate activated ability shape + resolve adds a
 ///     <see cref="Permanent.AddRegenerationShield"/> shield.
 /// </summary>

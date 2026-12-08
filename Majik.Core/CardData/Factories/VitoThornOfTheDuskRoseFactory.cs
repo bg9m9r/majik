@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{3}{B}{B}: Creatures you control gain lifelink until end of turn
 ///   (CR 702.15 / 611.2c)</b>: on resolution the creatures the controller
 ///   controls at that moment each get a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (creatures entering later
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (creatures entering later
 ///   do not gain it).
 /// </summary>
 [CardName("Vito, Thorn of the Dusk Rose")]
@@ -147,7 +147,7 @@ public static class VitoThornOfTheDuskRoseFactory
         foreach (var creature in controller.Zones.Battlefield.GetCards().Creatures().ToList())
         {
             creature.ActiveEffects?.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, "Lifelink"));
+                AbilityEffects.GrantUntilEndOfTurn(creature, "Lifelink"));
         }
     }
 

@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="CraterhoofBehemothFactory"/> — the "creatures you control get
 ///   +X/+X and gain &lt;keyword&gt; until end of turn" anthem rider, applied
 ///   here via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c) +
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste", Layer 6).
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste", Layer 6).
 ///
 /// The base card shape (name / Sorcery / {X}{G}{G}) is materialised from the
 /// embedded JSON definition (<c>finale-of-devastation.json</c>) via
@@ -63,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   control get +X/+X and gain haste until end of turn." When X ≥ 10, every
 ///   creature the caster controls at resolution gets a +X/+X pump
 ///   (<see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>, Layer 7c) and gains Haste
-///   (<see cref="GrantKeywordUntilEndOfTurnEffect"/>, CR 702.10, Layer 6),
+///   (<see cref="AbilityEffects.GrantUntilEndOfTurn"/>, CR 702.10, Layer 6),
 ///   both until end of turn (CR 514.2). Creatures without a wired
 ///   <see cref="ContinuousEffectsService"/> no-op cleanly (shape-only guard,
 ///   mirrors <see cref="CraterhoofBehemothFactory.ApplyTrampleAndPump"/>).
@@ -271,7 +271,7 @@ public static class FinaleOfDevastationFactory
 
             // CR 613.1c Layer 6 — Haste grant (CR 702.10).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedHaste));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedHaste));
         }
     }
 }

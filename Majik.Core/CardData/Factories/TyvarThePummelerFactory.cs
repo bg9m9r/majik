@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 302.6). Note the oracle reorders "Tap it." after the effect text,
 ///   but the tap is a COST (the colon precedes the effect) — paying the cost
 ///   taps the chosen creature. Resolution registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
 ///   to Tyvar (CR 702.12 / 613.1f Layer 6, expiring at cleanup CR 514.2) —
 ///   same grant primitive as <see cref="AdantoVanguardFactory"/> /
 ///   <see cref="SelflessSpiritFactory"/>. No mana component; repeatable while
@@ -115,7 +115,7 @@ public static class TyvarThePummelerFactory
                 // Register against Tyvar's own layer service (set by the live
                 // game). Shape-only path with no service no-ops cleanly.
                 card.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, Indestructible));
+                    AbilityEffects.GrantUntilEndOfTurn(card, Indestructible));
             });
 
         return new ActivatedAbility(

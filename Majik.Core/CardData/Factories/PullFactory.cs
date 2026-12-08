@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Fx.ReturnFromGraveyardToBattlefield"/> (ZoneService-routed when
 ///   supplied so ETB triggers fire — CR 603.6a).
 /// - "They gain haste until end of turn." (CR 702.10) — a Layer 6 keyword
-///   grant via <see cref="GrantKeywordUntilEndOfTurnEffect"/> on each
+///   grant via <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on each
 ///   reanimated creature's <see cref="Creature.ActiveEffects"/> (no-op when no
 ///   continuous-effects service is wired — shape mode); summoning sickness is
 ///   also cleared (CR 702.10b).
@@ -225,7 +225,7 @@ public static class PullFactory
             if (creature.ActiveEffects != null)
             {
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
             }
             creature.HasSummoningSickness = false;
 

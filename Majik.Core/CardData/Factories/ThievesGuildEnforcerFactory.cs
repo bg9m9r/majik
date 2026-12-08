@@ -339,7 +339,7 @@ public sealed class ConditionalSelfPumpEffect : StaticAbilityEffect
 /// <summary>
 /// CR 613.1d / 702.2 — Layer 6 keyword grant on a single source creature
 /// ONLY while a predicate holds. Sibling of
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> without the EOT expiry.
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> without the EOT expiry.
 /// Used by <see cref="Majik.Core.CardData.Factories.ThievesGuildEnforcerFactory"/>
 /// for the "and has deathtouch" rider on the conditional self-buff.
 /// </summary>

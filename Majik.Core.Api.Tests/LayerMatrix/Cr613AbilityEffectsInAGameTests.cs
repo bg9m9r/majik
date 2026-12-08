@@ -1,0 +1,73 @@
+using FluentAssertions;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.Core.Cards;
+using Majik.Core.Zones;
+using Xunit;
+using static Majik.Core.Api.Tests.LayerMatrix.BoardMoves;
+
+namespace Majik.Core.Api.Tests.LayerMatrix;
+
+/// <summary>
+/// #4590 — layer 6 effects that are data (<c>Effects/AbilityEffects</c>), in
+/// real games, with the layer engine's view beside them: what a resolved
+/// ability's effect depends on (CR 611.2a) and a static ability's condition.
+/// </summary>
+[Trait("Category", "LayerMatrix")]
+[LayerShadowed]
+public sealed class Cr613AbilityEffectsInAGameTests
+{
+    /// <summary>Merfolk Trickster's "it loses all abilities until end of turn" is the
+    /// effect of a resolved ability: it goes on after the Trickster dies.</summary>
+    [Fact]
+    public async Task Rule611_2a_TheTrickstersEffect_OutlastsTheTrickster()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Wind Drake", "Mountain"]),
+            BobWithTrickster);
+        var drake = t.In(t.Alice, ZoneType.Battlefield, "Wind Drake");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        CardSnapshotDto? after = null;
+        var bolted = false;
+        await t.RunAsync(
+            p =>
+            {
+                if (!t.AliceTurn || !t.IsMain || t.StackCount > 0 || !Look.Ready(t, p)) return null;
+                if (bolted)
+                {
+                    if (bolt.Zone == ZoneType.Graveyard) after ??= Look.At(t, drake);
+                    return null;
+                }
+                // The Trickster's trigger has resolved once the Drake is tapped.
+                if (!((Permanent)drake).IsTapped) return null;
+                bolted = true;
+                t.TargetOrder.Enqueue(t.In(t.Bob, ZoneType.Battlefield, "Merfolk Trickster").InstanceId);
+                return LiveTable.Cast(bolt);
+            },
+            BobTricksters(t, () => drake, () => true));
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Merfolk Trickster", "the Bolt killed it");
+        KeywordsOf(after!).Should().BeEmpty("the effect does not depend on its source staying (CR 611.2a)");
+    }
+
+    /// <summary>Stoic Sphinx has hexproof as long as its controller has not cast a spell
+    /// this turn (CR 601).</summary>
+    [Fact]
+    public async Task StoicSphinx_LosesHexproof_WhenItsControllerCastsASpell()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Memnite"], Battlefield: ["Stoic Sphinx"]),
+            new Seat());
+        var memnite = t.In(t.Alice, ZoneType.Hand, "Memnite");
+        var sphinx = t.In(t.Alice, ZoneType.Battlefield, "Stoic Sphinx");
+        CardSnapshotDto? before = null, after = null;
+        await t.RunAsync(Look.InMain(t,
+            () => { before = Look.At(t, sphinx); return LiveTable.Cast(memnite); },
+            () => { after = Look.At(t, sphinx); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        KeywordsOf(before!).Should().Contain("Hexproof");
+        KeywordsOf(after!).Should().NotContain("Hexproof");
+    }
+}

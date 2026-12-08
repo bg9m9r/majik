@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   </para>
 /// - <b>"This creature gains flying until end of turn" (CR 514.2 / CR 613.1c
 ///   Layer 6)</b> — on resolution a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> grants the source "Flying"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> grants the source "Flying"
 ///   until the cleanup step. When a
 ///   <see cref="ContinuousEffectsService"/> is supplied the grant registers on
 ///   it; the shape-only path attaches the trigger but cannot mutate keywords
@@ -126,7 +126,7 @@ public static class MarketwatchPhantomFactory
                 // CR 514.2 — a Layer-6 grant that expires at cleanup. Without a
                 // continuous-effects service (shape-only path) the keyword
                 // cannot be added; same two-mode posture as Psychic Frog.
-                fx?.Register(new GrantKeywordUntilEndOfTurnEffect(subject, GrantedKeyword));
+                fx?.Register(AbilityEffects.GrantUntilEndOfTurn(subject, GrantedKeyword));
                 return ValueTask.CompletedTask;
             });
 

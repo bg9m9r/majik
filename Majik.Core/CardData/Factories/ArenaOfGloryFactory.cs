@@ -56,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Costs.ManaPaymentResolver"/> consumes one of those
 ///   tagged units paying a cost, it fires the reaction with the cast card; a
 ///   creature spell gets a Layer-6
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") expiring in the
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste") expiring in the
 ///   cleanup step. This is strictly per-pip: the haste attaches to the
 ///   creature the exert mana actually paid for, not "the first spell cast
 ///   after the exert" (the prior coarse player-scoped counter).
@@ -198,7 +198,7 @@ public static class ArenaOfGloryFactory
     /// of turn. No-op when the mana was spent on a noncreature spell or a
     /// non-spell context (<paramref name="spentOn"/> is null or not a
     /// <see cref="Creature"/>). Registers a Layer-6
-    /// <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") on the
+    /// <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste") on the
     /// creature's active effects, expiring in the cleanup step. Idempotent if
     /// multiple exert pips pay for the same creature spell — re-granting the
     /// same keyword is harmless.
@@ -217,7 +217,7 @@ public static class ArenaOfGloryFactory
             ? new ContinuousEffectsService(eventBus)
             : new ContinuousEffectsService();
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, "Haste",
+            AbilityEffects.GrantUntilEndOfTurn(creature, "Haste",
                 // Created for the creature spell as it is cast: the permanent
                 // it becomes as it resolves (CR 611.2, 400.7).
                 ObjectTracking.NextBattlefieldObject));

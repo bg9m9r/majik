@@ -31,11 +31,11 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> wires a 1..1 "target permanent you control"
 ///   <see cref="TargetRequest"/>. On resolve (CR 608.2b illegal-target guard
 ///   first):
-///   1. Register a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///   1. Register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///      "Hexproof" (CR 702.11b — "can't be the target of spells or abilities
 ///      your opponents control"). Honoured by
 ///      <see cref="Majik.Core.Targeting.TargetLegality"/>. EOT expiry CR 514.2.
-///   2. Register a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///   2. Register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///      "Indestructible" (CR 702.12b — "damage and effects that say 'destroy'
 ///      don't destroy it"). EOT expiry CR 514.2.
 ///   3. The caster gains 2 life (CR 119.3) via <see cref="Fx.GainLife"/>.
@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps — shared with the existing EOT keyword-grant family)
 /// - <b>Non-creature permanents</b>: the printed target is any "permanent you
-///   control", but <see cref="GrantKeywordUntilEndOfTurnEffect"/> attaches to
+///   control", but <see cref="AbilityEffects.GrantUntilEndOfTurn"/> attaches to
 ///   a <see cref="Creature"/> only (the continuous-effects / layer plumbing for
 ///   lands, artifacts, enchantments, and planeswalkers is not yet wired). When
 ///   the chosen permanent is not a creature the keyword grants are skipped —
@@ -140,7 +140,7 @@ public static class TamiyosSafekeepingFactory
 
     private static void GrantKeywords(Permanent target)
     {
-        // The EOT keyword-grant path (GrantKeywordUntilEndOfTurnEffect) attaches
+        // The EOT keyword-grant path (AbilityEffects.GrantUntilEndOfTurn) attaches
         // to a Creature only; the continuous-effects plumbing for non-creature
         // permanents (lands, artifacts, enchantments, planeswalkers) is not yet
         // wired. For those permanents the grants are skipped — a documented v1
@@ -152,11 +152,11 @@ public static class TamiyosSafekeepingFactory
         // CR 702.11b — Hexproof. Layer-6 keyword grant with EOT expiry
         // (CR 514.2); honoured by TargetLegality.
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(creature, GrantedHexproof));
 
         // CR 702.12b — Indestructible. Layer-6 keyword grant with EOT expiry
         // (CR 514.2).
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, GrantedIndestructible));
+            AbilityEffects.GrantUntilEndOfTurn(creature, GrantedIndestructible));
     }
 }

@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1. Register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the
 ///      target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c,
 ///      CR 514.2 EOT expiry).
-///   2. Register a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///   2. Register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///      "Hexproof" (CR 702.11b — "can't be the target of spells or abilities
 ///      your opponents control"). The engine's existing Hexproof handling in
 ///      <see cref="Majik.Core.Targeting.TargetLegality"/> delivers the
@@ -80,7 +80,7 @@ public static class BlossomingDefenseFactory
     ///   battlefield, the whole effect no-ops (CR 608.2b).</item>
     /// <item>Otherwise register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     ///   (+2, +2) (CR 613.1g) and a
-    ///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+    ///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
     ///   <see cref="GrantedHexproof"/> (CR 702.11b), both expiring at
     ///   cleanup (CR 514.2).</item>
     /// </list>
@@ -119,6 +119,6 @@ public static class BlossomingDefenseFactory
         // your opponents control". Layer-6 keyword grant with EOT expiry
         // (CR 514.2); honoured by TargetLegality.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
     }
 }

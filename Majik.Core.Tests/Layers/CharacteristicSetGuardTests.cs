@@ -207,6 +207,7 @@ public sealed class CharacteristicSetGuardTests
         { "attacking", ObjectFilter.Attacking, (int)(CharacteristicSet.None) },
         { "during your turn", ObjectFilter.DuringYourTurn, (int)(CharacteristicSet.None) },
         { "you own", ObjectFilter.OwnedByYou, (int)(CharacteristicSet.None) },
+        { "you have cast no spell this turn", ObjectFilter.YouHaveCastNoSpellThisTurn, (int)(CharacteristicSet.None) },
         { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
         { "the attached host", ObjectFilter.AttachedHost, (int)(CharacteristicSet.None) },
         { "shares a creature type with the host", ObjectFilter.SharesCreatureTypeWithAttachedHost, (int)(CharacteristicSet.Subtypes) },
