@@ -130,7 +130,8 @@ public static class CardImplementation
     /// <summary>
     /// #4817 — a card of a game of three or more seats is refused while a line
     /// of it that names opponents has no three-seat proof
-    /// (<see cref="ThreeSeatProofs"/>). Null in a game of two seats, in a game
+    /// (<see cref="ThreeSeatProofs"/>). The seats are the ones the game began
+    /// with (CR 800.1), so a player who leaves releases no card. Null in a game of two seats, in a game
     /// built to develop and prove cards, and for a card of no game.
     /// </summary>
     public static CardRefusal? NotProvedAtItsTable(ICard card)
