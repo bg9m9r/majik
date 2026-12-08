@@ -248,6 +248,7 @@ request	CardData/Factories/PriestOfFellRitesFactory.cs	1
 request	CardData/Factories/PullFactory.cs	1
 request	CardData/Factories/PulseOfMurasaFactory.cs	1
 request	CardData/Factories/PutrefyFactory.cs	1
+request	CardData/Factories/QuestingBeastFactory.cs	1
 request	CardData/Factories/QuicksandFactory.cs	1
 request	CardData/Factories/RaffineSchemingSeerFactory.cs	1
 request	CardData/Factories/RavenousChupacabraFactory.cs	1
@@ -302,7 +303,7 @@ request	CardData/Factories/TakeOutTheTrashFactory.cs	1
 request	CardData/Factories/TameshiRealityArchitectFactory.cs	1
 request	CardData/Factories/TearAsunderFactory.cs	1
 request	CardData/Factories/TearFactory.cs	1
-request	CardData/Factories/TeferiHeroOfDominariaFactory.cs	3
+request	CardData/Factories/TeferiHeroOfDominariaFactory.cs	2
 request	CardData/Factories/TerrorFactory.cs	1
 request	CardData/Factories/TezzeretAgentOfBolasFactory.cs	2
 request	CardData/Factories/TheMycosynthGardensFactory.cs	1

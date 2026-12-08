@@ -6,7 +6,6 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
-using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -210,11 +209,11 @@ public static class QuestingBeastFactory
             // ability is removed. Each firing reads its own "that player".
             targetRequestsFor: static firing => new[]
             {
+                // #4602 — a legacy gatherer: "that player" is this firing's,
+                // which a spec's static filter cannot read yet.
                 new TargetRequest(
-                    "target planeswalker that player controls", 1, 1, Array.Empty<object>(), BotIntent.Burn)
-                {
-                    Filter = Selector.Custom(_ => PlaneswalkersOf(firing.TriggeringPlayer)),
-                },
+                    "target planeswalker that player controls", 1, 1, Array.Empty<object>(), BotIntent.Burn,
+                    CandidateGatherer: _ => PlaneswalkersOf(firing.TriggeringPlayer)),
             });
 
         triggers?.RegisterTriggeredAbility(trigger);

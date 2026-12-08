@@ -1375,7 +1375,7 @@ ICard.HasType(CardType)	CardData/Factories/HiveOfTheEyeTyrantFactory.cs	1
 non-static card lambda	CardData/Factories/HiveOfTheEyeTyrantFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/HivespineWolverineFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/HivespineWolverineFactory.cs	2
-class test: Creature	CardData/Factories/HivespineWolverineFactory.cs	6
+class test: Creature	CardData/Factories/HivespineWolverineFactory.cs	5
 non-static card lambda	CardData/Factories/HivespineWolverineFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/HogaakFactory.cs	1
 non-static card lambda	CardData/Factories/HoldoutSettlementFactory.cs	1
