@@ -173,9 +173,13 @@ internal static class LegacyBoard
             game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal)))
         {
             ActivePlayer = layers.ActivePlayer?.Ref,
+            CreatureTypes = EveryCreatureType.Value,
         };
         return new LegacyCapture(board, created, opaque);
     }
+
+    private static readonly Lazy<ImmutableHashSet<CardSubtype>> EveryCreatureType =
+        new(() => CreatureTypes.AllSubtypes.ToImmutableHashSet());
 
     private static (Permanent Target, Player Controller)? ControlChange(ContinuousEffect effect) => effect switch
     {

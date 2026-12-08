@@ -199,7 +199,9 @@ public sealed class ProtectionInAGameTests
         var splitters = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Bonesplitter").Cast<Permanent>().ToList();
         var human = splitters[0];
         var plain = splitters[1];
-        // Not a printed card: no implemented attachment can be a Human.
+        // Not a printed card: no implemented attachment can be a Human. Kindred,
+        // because only a creature or kindred object has creature types (CR 205.3d).
+        ((Card)human).AddCardType(CardType.Kindred);
         ((Card)human).AddSubtype(CardSubtype.Human);
         human.AttachTo(yawgmoth);
         plain.AttachTo(yawgmoth);

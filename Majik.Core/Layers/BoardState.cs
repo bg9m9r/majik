@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -38,6 +39,10 @@ public sealed class BoardState
 
     /// <summary>CR 102.1 — whose turn it is; null before the first turn.</summary>
     public PlayerRef? ActivePlayer { get; init; }
+
+    /// <summary>CR 205.3m — the creature types, which an object that is no
+    /// creature and not kindred cannot have (CR 205.3d).</summary>
+    public required ImmutableHashSet<CardSubtype> CreatureTypes { get; init; }
 
     /// <summary>The object <paramref name="reference"/> names, or null: an
     /// object that changed zones is a new object (CR 400.7) and is not found

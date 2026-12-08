@@ -180,7 +180,11 @@ public static class LayerEngine
                 ApplySublayer(sublayer);
                 // CR 305.6: the type line is settled, so each land has the mana
                 // ability of each basic land type it has. Layer 6 can remove it.
-                if (sublayer == Sublayer.Type) GiveBasicLandManaAbilities();
+                if (sublayer == Sublayer.Type)
+                {
+                    DropCreatureTypes();
+                    GiveBasicLandManaAbilities();
+                }
                 // The engine's own steps change rows too.
                 _rowsVersion++;
             }
@@ -629,6 +633,19 @@ public static class LayerEngine
         /// <summary>The effect's source and its controller as <paramref name="view"/> has them.</summary>
         private EffectScope ScopeOf(EffectKey key, CharacteristicsView view, ObjectCharacteristics[] rows) =>
             new(view, key.Created >= 0 ? _effects[key.Created].Source : _board.Objects[key.Bearer].Ref, YouOf(key, rows));
+
+        /// <summary>CR 205.3d — an object that is no creature and not kindred
+        /// once layer 4 has applied has no creature types.</summary>
+        private void DropCreatureTypes()
+        {
+            for (var o = 0; o < _rows.Length; o++)
+            {
+                var row = _rows[o];
+                if (row.Subtypes.IsEmpty || row.Types.CanHaveCreatureTypes()) continue;
+                var kept = row.Subtypes.Except(_board.CreatureTypes);
+                if (kept != row.Subtypes) _rows[o] = row with { Subtypes = kept };
+            }
+        }
 
         private void GiveBasicLandManaAbilities()
         {

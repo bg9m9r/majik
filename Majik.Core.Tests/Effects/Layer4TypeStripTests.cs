@@ -126,13 +126,10 @@ public class Layer4TypeStripTests
     }
 
     [Fact]
-    public void StripEffect_StacksWithOtherLayer4Effects_AddSubtypeUnchanged()
+    public void StripEffect_StacksWithOtherLayer4Effects_NoCreatureTypeWhileStripped()
     {
-        // CR 613.7 — multiple Layer 4 effects are applied in the same
-        // layer. A type-strip and an add-subtype effect on the same
-        // target should coexist: the subtype is added even while the
-        // creature-type is stripped (the subtype slot is independent of
-        // the type slot at Layer 4).
+        // CR 205.3d — layer 4 decides the whole type line: an object it leaves
+        // with no creature type has no creature types, printed or added (#5164).
         var service = _game.Services.Effects;
         var target = SeedHeliodLike(_alice);
 
@@ -142,9 +139,7 @@ public class Layer4TypeStripTests
         var chars = service.Compute((Permanent)target);
 
         chars.Types.Should().NotContain(CardType.Creature);
-        chars.Subtypes.Should().Contain(CardSubtype.Soldier);
-        // Printed subtype (God) is preserved by the addition (additive).
-        chars.Subtypes.Should().Contain(CardSubtype.God);
+        chars.Subtypes.Should().BeEmpty();
     }
 
     [Fact]
