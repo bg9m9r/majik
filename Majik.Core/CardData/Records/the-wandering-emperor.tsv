@@ -1,7 +1,7 @@
 card	line	proved by	text
 The Wandering Emperor	hash	20e355087595b41a	
 The Wandering Emperor	0	-	{2}{W}{W} Legendary Planeswalker loyalty 3
-The Wandering Emperor	1	-	Flash
+The Wandering Emperor	1	family:flash(this)	Flash
 The Wandering Emperor	2	-	As long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant.
 The Wandering Emperor	3	-	+1: Put a +1/+1 counter on up to one target creature. It gains first strike until end of turn.
 The Wandering Emperor	4	-	−1: Create a 2/2 white Samurai creature token with vigilance.

@@ -1,7 +1,7 @@
 card	line	proved by	text
 Mistbind Clique	hash	b5392a63684d1e6d	
 Mistbind Clique	0	-	{3}{U} Creature — Faerie Wizard 4/4
-Mistbind Clique	1	-	Flash
+Mistbind Clique	1	family:flash(this)	Flash
 Mistbind Clique	2	family:combat-keyword(flying)	Flying
 Mistbind Clique	3	-	Champion a Faerie
 Mistbind Clique	4	-	When a Faerie is championed with this creature, tap all lands target player controls.

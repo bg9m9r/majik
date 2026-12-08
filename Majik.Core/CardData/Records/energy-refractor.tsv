@@ -1,5 +1,5 @@
 card	line	proved by	text
 Energy Refractor	hash	979c8b3cc06c53d6	
 Energy Refractor	0	-	{2} Artifact
-Energy Refractor	1	-	When this artifact enters, draw a card.
+Energy Refractor	1	family:enters-draw(1)	When this artifact enters, draw a card.
 Energy Refractor	2	-	{2}: Add one mana of any color.

@@ -1,7 +1,7 @@
 card	line	proved by	text
 Floodpits Drowner	hash	66c266521b7e4f16	
 Floodpits Drowner	0	-	{1}{U} Creature — Merfolk 2/1
-Floodpits Drowner	1	-	Flash
+Floodpits Drowner	1	family:flash(this)	Flash
 Floodpits Drowner	2	family:combat-keyword(vigilance)	Vigilance
 Floodpits Drowner	3	-	When this creature enters, tap target creature an opponent controls and put a stun counter on it.
 Floodpits Drowner	4	-	{1}{U}, {T}: Shuffle this creature and target creature with a stun counter on it into their owners' libraries.

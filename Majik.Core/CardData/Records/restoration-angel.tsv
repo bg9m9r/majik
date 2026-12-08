@@ -1,6 +1,6 @@
 card	line	proved by	text
 Restoration Angel	hash	5caeb8eef82adee6	
 Restoration Angel	0	-	{3}{W} Creature — Angel 3/4
-Restoration Angel	1	-	Flash
+Restoration Angel	1	family:flash(this)	Flash
 Restoration Angel	2	family:combat-keyword(flying)	Flying
 Restoration Angel	3	-	When this creature enters, you may exile target non-Angel creature you control, then return that card to the battlefield under your control.

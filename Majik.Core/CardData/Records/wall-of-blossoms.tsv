@@ -1,5 +1,5 @@
 card	line	proved by	text
 Wall of Blossoms	hash	de1a0fb9f74d8c3e	
-Wall of Blossoms	0	-	{1}{G} Creature — Plant Wall 0/4
+Wall of Blossoms	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Plant Wall 0/4
 Wall of Blossoms	1	family:combat-keyword(defender)	Defender
-Wall of Blossoms	2	-	When this creature enters, draw a card.
+Wall of Blossoms	2	family:enters-draw(1)	When this creature enters, draw a card.
