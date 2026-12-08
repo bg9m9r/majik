@@ -39,6 +39,8 @@ public class NewCardsAreNotPlayableTests
             .Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
 
         undefined.Where(n => !refused.Contains(n)).Should().BeEmpty();
+        // By the new-card rule itself, not only as unproved (#4937).
+        undefined.Where(n => CardImplementation.IsImplementedInFull(n, out _)).Should().BeEmpty();
         undefined.Where(Repo.IsImplemented).Should().BeEmpty();
     }
 
@@ -56,7 +58,7 @@ public class NewCardsAreNotPlayableTests
             .ToList();
         faces.Should().NotBeEmpty();
 
-        faces.Where(n => CardImplementation.IsPlayable(n, out _)).Should().BeEmpty();
+        faces.Where(n => CardImplementation.IsImplementedInFull(n, out _)).Should().BeEmpty();
     }
 
     /// <summary>A card is new by its release date, or because a refresh brought

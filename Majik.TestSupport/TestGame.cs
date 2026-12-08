@@ -70,7 +70,7 @@ public sealed class TestGame : IDisposable
         {
             Format = format,
             // #4884 — the harness is where cards are developed and proved:
-            // a card with a definition may be cast before its record is complete.
+            // a card may be cast before its record is complete.
             UnprovedCardsArePlayable = !playersGame,
         })
         {

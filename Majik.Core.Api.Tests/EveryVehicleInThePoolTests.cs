@@ -66,7 +66,7 @@ public sealed class EveryVehicleInThePoolTests
         // A row a data refresh added with no definition is refused: no game uses it.
         foreach (var batch in Vehicles
             .Where(v => !v.Name.Contains(" // ", StringComparison.Ordinal))
-            .Where(v => v.JoinedPool is null || CardImplementation.IsPlayable(v.Name, out _))
+            .Where(v => v.JoinedPool is null || CardImplementation.IsImplementedInFull(v.Name, out _))
             .Chunk(6))
         {
             var t = LiveTable.Create(

@@ -28,7 +28,7 @@ public sealed record CardRecordLine(int Line, IReadOnlyList<string> ProvedBy, st
 /// <param name="Lines">Every printed line, in order.</param>
 public sealed record CardRecord(string Card, string TextHash, IReadOnlyList<CardRecordLine> Lines);
 
-/// <summary>Why a card with a definition is not proved (<see cref="CardRecords.UnprovedOf(string?)"/>).</summary>
+/// <summary>Why a card is not proved (<see cref="CardRecords.UnprovedOf(string?)"/>).</summary>
 /// <param name="Card">The card's name in the card data.</param>
 /// <param name="Lines">The printed lines nothing proves; empty when the card
 /// has no record at all or its printed text changed.</param>
@@ -44,8 +44,10 @@ public sealed record UnprovedCard(string Card, IReadOnlyList<int> Lines, string 
 }
 
 /// <summary>
-/// Owner decision of 2026-12-07 (#4884, built by #4886): a card with a
-/// definition is refused unless every printed line is proved in a real game.
+/// Owner decision of 2026-12-07 (#4884, built by #4886): a card is refused
+/// unless every printed line is proved in a real game. That is every card of
+/// the pool, with a card definition or built from its text alone (#4937): a
+/// card with no record has no proof.
 /// The proof is the card's done record, one file for each card under
 /// <c>CardData/Records/</c>, embedded in this assembly. The files are
 /// generated from the real-game tests that claim the lines (the
@@ -91,33 +93,28 @@ public static class CardRecords
     private static readonly Lazy<IReadOnlyDictionary<string, CardRecord>> Loaded =
         new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private static readonly Lazy<IReadOnlyDictionary<string, UnprovedCard>> Unproved =
-        new(Judge, LazyThreadSafetyMode.ExecutionAndPublication);
-
     /// <summary>Every record shipped in this assembly, by card name.</summary>
     public static IReadOnlyDictionary<string, CardRecord> All => Loaded.Value;
 
     /// <summary>
     /// Why the card of this name is refused as not proved; null when it is
-    /// proved, has no definition (other rules judge it), or is not a card of
-    /// the pool (a token, a hand-made card). A front face's name or a
-    /// reprint's name answers for its card.
+    /// proved, or is not a card of the pool (a token, a hand-made card). A
+    /// front face's name or a reprint's name answers for its card.
     /// </summary>
     public static UnprovedCard? UnprovedOf(string? name)
     {
         if (string.IsNullOrEmpty(name)) return null;
-        var unproved = Unproved.Value;
-        if (unproved.TryGetValue(name, out var direct)) return direct;
-        // Asked for every card of every snapshot: a name that is no card's own
-        // (a token's, a front face's) costs the pool a walk of its rows, so the
-        // answer is kept. The names are those of the pool and of tokens.
-        return ByOtherName.GetOrAdd(name, static (asked, verdicts) =>
-            EmbeddedCardRepository.Shared.GetByName(asked) is { } row ? verdicts.GetValueOrDefault(row.Name) : null, unproved);
+        // Asked for every card of every snapshot, and a name that is no card's
+        // own (a token's, a front face's) costs the pool a walk of its rows,
+        // so the answer is kept. The names are those of the pool and of tokens.
+        return Verdicts.GetOrAdd(name, static asked =>
+            EmbeddedCardRepository.Shared.GetByName(asked) is { } row ? Judge(row, All.GetValueOrDefault(row.Name)) : null);
     }
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, UnprovedCard?> ByOtherName = new(StringComparer.Ordinal);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, UnprovedCard?> Verdicts = new(StringComparer.Ordinal);
 
-    /// <summary>The cards of the pool that have a definition: the ones this rule judges.</summary>
+    /// <summary>The cards of the pool that have a definition: each has a record
+    /// file, proved or not. A card with none has one once a test claims a line of it.</summary>
     public static IEnumerable<CardEntity> CardsWithADefinition() =>
         EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(row => EmbeddedCardRepository.HasFactory(row.Name));
@@ -244,16 +241,5 @@ public static class CardRecords
                 throw new InvalidOperationException($"Two card records are of {record.Card}.");
         }
         return records;
-    }
-
-    private static IReadOnlyDictionary<string, UnprovedCard> Judge()
-    {
-        var records = All;
-        var unproved = new Dictionary<string, UnprovedCard>(StringComparer.Ordinal);
-        foreach (var row in CardsWithADefinition())
-        {
-            if (Judge(row, records.GetValueOrDefault(row.Name)) is { } why) unproved[row.Name] = why;
-        }
-        return unproved;
     }
 }

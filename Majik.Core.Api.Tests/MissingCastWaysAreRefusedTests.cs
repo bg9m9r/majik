@@ -276,7 +276,7 @@ public class MissingCastWaysAreRefusedTests
             UnimplementedCards.TryGetKeywordItem(way.Text, out var item).Should().BeTrue(name);
             item.Should().Be(way.Issue, name);
             card.ScryfallKeywords.Should().Contain(way.Text, $"the card data lists {way.Text} for {name}");
-            CardImplementation.IsPlayable(name, out _).Should().BeFalse(name);
+            CardImplementation.IsImplementedInFull(name, out _).Should().BeFalse(name);
             Repo.IsImplemented(name).Should().BeFalse(name);
             byDeckValidation.Should().Contain(n => n == name || n == BuiltName(card), $"deck validation refuses {name}");
         }

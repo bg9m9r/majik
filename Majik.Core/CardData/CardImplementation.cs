@@ -30,8 +30,9 @@ namespace Majik.Core.CardData;
 /// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all;</item>
-/// <item><see cref="CardRecords"/>: a card with a definition whose printed lines are not each
-/// proved in a real game (owner decision, 2026-12-07, #4884).</item>
+/// <item><see cref="CardRecords"/>: a card whose printed lines are not each proved in a real
+/// game, with a card definition or without one (owner decision, 2026-12-07, #4884; #4937). So a
+/// card the other rules let through is playable only with a complete done record.</item>
 /// </list>
 /// An instant or sorcery with no spell definition is refused by the game's
 /// own resolver (<c>SpellSupport</c>), which this predicate does not repeat.
@@ -52,8 +53,8 @@ public static class CardImplementation
     /// Why <paramref name="card"/> may not be cast or played; null when it may.
     /// The one place a refusal is decided: <see cref="IsPlayable(ICard, out string?)"/>
     /// reads its <see cref="CardRefusal.Reason"/>. The last rule asked is the
-    /// card's done record (#4884): a card with a definition is refused until
-    /// every printed line is proved in a real game.
+    /// card's done record (#4884): a card is refused until every printed line
+    /// is proved in a real game.
     /// </summary>
     public static CardRefusal? RefusalOf(ICard card) =>
         RefusalBeforeProof(card) ?? NotProvedInItsGame(card)?.Refusal;
@@ -127,15 +128,13 @@ public static class CardImplementation
     }
 
     /// <summary>
-    /// #4884 — why a card with a definition is refused as not proved in a
-    /// real game: the lines its record leaves open, as data
-    /// (<see cref="UnprovedCard.Lines"/>). Null when it is proved, or when it
-    /// has no definition. The last rule asked: a card another rule refuses
-    /// gives that rule's reason. A spell with no definition has no record;
-    /// the ones <see cref="UnprovedTextBoundSpells"/> lists are refused here
-    /// all the same (#3936, until #4937 judges the class).
+    /// #4884 — why a card is refused as not proved in a real game: the lines
+    /// its record leaves open, as data (<see cref="UnprovedCard.Lines"/>),
+    /// none when it has no record. Null when it is proved, or when the name is
+    /// no card of the pool. The last rule asked: a card another rule refuses
+    /// gives that rule's reason.
     /// </summary>
-    public static UnprovedCard? NotProved(string? name) => CardRecords.UnprovedOf(name) ?? UnprovedTextBoundSpells.Of(name);
+    public static UnprovedCard? NotProved(string? name) => CardRecords.UnprovedOf(name);
 
     /// <summary>
     /// CR 712.3 — a modal double-faced card is cast as the face chosen as the
@@ -309,7 +308,6 @@ public static class CardImplementation
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
         Add(AlternativeCostNotRead, "alternative cost not read");
-        Add(UnprovedTextBoundSpells.Issue, "UnprovedTextBoundSpells");
         foreach (var (name, loss) in UncalledOverloadLosses.Cards) Add(loss.Issue, $"UncalledOverloadLosses: {name}");
         return cited;
     }

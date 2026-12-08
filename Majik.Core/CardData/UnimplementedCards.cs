@@ -19,15 +19,16 @@ public static class UnimplementedCards
 
     /// <summary>
     /// The Auras that are playable: every printed line of each is proved in a
-    /// real game. Not a list kept by hand: the Auras with a definition whose
-    /// done record leaves no line open (<see cref="CardRecords"/>, #4886).
+    /// real game. Not a list kept by hand: the Auras whose done record leaves
+    /// no line open (<see cref="CardRecords"/>, #4886).
     /// </summary>
     public static IReadOnlySet<string> ProvedAuras => ProvedAurasOfThePool.Value;
 
     private static readonly Lazy<IReadOnlySet<string>> ProvedAurasOfThePool = new(() =>
-        CardRecords.CardsWithADefinition()
-            .Where(row => row.TypeLine.Contains("Aura", StringComparison.Ordinal) && CardRecords.UnprovedOf(row.Name) is null)
-            .Select(row => row.Name).ToHashSet(StringComparer.Ordinal),
+        CardRecords.All.Keys
+            .Where(name => EmbeddedCardRepository.Shared.GetByName(name) is { } row
+                && row.TypeLine.Contains("Aura", StringComparison.Ordinal) && CardRecords.UnprovedOf(name) is null)
+            .ToHashSet(StringComparer.Ordinal),
         LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>

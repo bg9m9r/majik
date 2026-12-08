@@ -53,8 +53,8 @@ public static class CardPlayability
         {
             return new(false, SpellSupport.NotSupportedMessage(card), CardRefusal.SpellNotSupported);
         }
-        // #4884 — the last rule: a card with a definition is refused until
-        // every printed line is proved in a real game.
+        // #4884 — the last rule: a card is refused until every printed line is
+        // proved in a real game.
         if (CardImplementation.NotProvedInItsGame(card)?.Refusal is { } notProved) return new(false, notProved.Reason, notProved.Summary);
         return new(true, null);
     }

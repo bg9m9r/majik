@@ -425,7 +425,7 @@ public class UnimplementedCardsTests
             .Where(r => r[4] is "missing ability" or "enters wrong" or "cast changes nothing")
             .Select(r => r[2]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         var unaccounted = defects.Where(n =>
-                CardImplementation.IsPlayable(n, out _)
+                CardImplementation.IsImplementedInFull(n, out _)
                 && !DeckCardsNotImplemented.ContainsKey(n)
                 && !CoverageCannotSeeTheEffect.Contains(n))
             .ToList();
