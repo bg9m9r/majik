@@ -641,9 +641,10 @@ public static class LayerEngine
             for (var o = 0; o < _rows.Length; o++)
             {
                 var row = _rows[o];
-                if (row.Subtypes.IsEmpty || row.Types.CanHaveCreatureTypes()) continue;
-                var kept = row.Subtypes.Except(_board.CreatureTypes);
-                if (kept != row.Subtypes) _rows[o] = row with { Subtypes = kept };
+                // Overlaps walks the row's few subtypes, not every creature type.
+                if (row.Subtypes.IsEmpty || row.Types.CanHaveCreatureTypes()
+                    || !_board.CreatureTypes.Overlaps(row.Subtypes)) continue;
+                _rows[o] = row with { Subtypes = row.Subtypes.Except(_board.CreatureTypes) };
             }
         }
 
