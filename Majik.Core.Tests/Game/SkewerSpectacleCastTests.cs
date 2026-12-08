@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 /// <summary>
 /// End-to-end check that Skewer the Critics (CR 702.118 — Spectacle)
@@ -44,14 +45,13 @@ public class SkewerSpectacleCastTests
         public CostCapturingAgent()
         {
             // Pre-queue an empty payment for whatever cost is asked.
-            _inner.QueueMana(ManaPayment.Empty);
+            _inner.QueueMana(PaymentAnswer.Proposed);
         }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            AskedCosts.Add(cost);
-            return _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+            AskedCosts.Add(request.Mana);
+            return _inner.ChoosePaymentAsync(ctx, request, ct);
         }
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext c, CancellationToken ct = default)

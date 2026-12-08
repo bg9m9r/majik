@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -98,7 +99,7 @@ public class ArchmagesCharmTests
             ModeIndex: ArchmagesCharmFactory.ModeCounter,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -131,7 +132,7 @@ public class ArchmagesCharmTests
             ModeIndex: ArchmagesCharmFactory.ModeDraw,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -168,17 +169,18 @@ public class ArchmagesCharmTests
             ModeIndex: ArchmagesCharmFactory.ModeGainControl,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var resolveEffects = def.EffectFactory(chosen);
         resolveEffects.Should().HaveCount(1);
         foreach (var eff in resolveEffects) eff.Execute();
 
-        // CR 613.2 — Layer 2 EffectiveController returns Alice now.
+        // CR 613.1b / 110.2 — Alice controls it, and it is on her side.
         effects.EffectiveController(bobBird).Should().BeSameAs(_alice);
-        // Underlying Controller is untouched (effect's expiry restores naturally).
-        bobBird.Controller.Should().BeSameAs(_bob);
+        bobBird.Controller.Should().BeSameAs(_alice);
+        _alice.Zones.Battlefield.ContainsCard(bobBird).Should().BeTrue();
+        _bob.Zones.Battlefield.ContainsCard(bobBird).Should().BeFalse();
     }
 
     [Fact]
@@ -205,7 +207,7 @@ public class ArchmagesCharmTests
             ModeIndex: ArchmagesCharmFactory.ModeGainControl,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var resolveEffects = def.EffectFactory(chosen);
@@ -239,7 +241,7 @@ public class ArchmagesCharmTests
             ModeIndex: ArchmagesCharmFactory.ModeGainControl,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var resolveEffects = def.EffectFactory(chosen);
@@ -270,7 +272,7 @@ public class ArchmagesCharmTests
             ModeIndex: ArchmagesCharmFactory.ModeDraw,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

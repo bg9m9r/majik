@@ -23,9 +23,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     // Deferred targeting (Rule 601.2c / Rule 603.3): target requests are
     // declared at construction time; chosen targets are stored after the
-    // controller's agent responds at stack-entry time.
-    private IReadOnlyList<IReadOnlyList<object>> _chosenTargets =
-        Array.Empty<IReadOnlyList<object>>();
+    // controller's agent responds at stack-entry time, each as the object it
+    // is then (CR 400.7, HeldTarget).
+    private HeldTargets _held = HeldTargets.None;
 
     // Deferred mode choice (CR 700.2d / CR 603.3): a modal trigger declares a
     // ModeRequest at construction time; the chosen mode index(es) are stored
@@ -133,7 +133,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             // #4130 — a resolving trigger reads only its own targets (CR 608.2b).
             if (Resolving.Value is { } r && !ReferenceEquals(r, this) && !ReferenceEquals(r._firingOf, this))
                 CrossTargetReads.Add($"{NameOf(r.Source)} read {NameOf(Source)}'s targets");
-            return _chosenTargets;
+            return _held.Chosen;
         }
     }
 
@@ -290,30 +290,21 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     public void SetTriggeringAmount(int? amount) => TriggeringAmount = amount;
 
     /// <summary>
-    /// CR 400.7 — the zone-change count of the ability's source card at the
-    /// moment the ability triggered (stamped by
-    /// <see cref="TriggerManager.EvaluateTriggers"/>). A source that has left
-    /// its zone since is a new object, even if it is back on the battlefield
-    /// (flickered in response), and an effect that acts for "this permanent"
-    /// can tell (<see cref="ResolutionContext.SourceIsTheObjectThatTriggered"/>).
-    /// Null when the source is not a card or the ability was resolved without
-    /// triggering (a unit test resolving it directly).
-    /// <para>CR 603.3 — the engine puts the same ability object on the stack
-    /// once per firing, so the stamp is kept per firing: each firing's stamp
-    /// waits in order until that firing is put on the stack, is then held for
-    /// its stack entry, and is made current again as that entry is popped to
-    /// resolve. A flickered source's old firing therefore still sees the old
-    /// object even after the new object's firing re-stamped the ability.</para>
-    /// </summary>
-    public int? SourceZoneChangesWhenTriggered { get; private set; }
-
-    /// <summary>
     /// CR 603.10a / 113.7a — the object of the source card this firing is about:
     /// for an ability that looks back at its source leaving the battlefield the
     /// permanent that left, otherwise the object the source is as it triggers.
-    /// Effects read it through <see cref="ResolutionContext.SourceView"/>. Kept
-    /// per firing like <see cref="SourceZoneChangesWhenTriggered"/>. Null when
-    /// the source is not a card or the ability did not trigger.
+    /// Effects read it through <see cref="ResolutionContext.SourceView"/>, and
+    /// an effect that acts for "this permanent" tells that object from a later
+    /// one of the same card (flickered in response) with
+    /// <see cref="ResolutionContext.SourceIsStillThatPermanent"/> (CR 400.7).
+    /// Null when the source is not a card or the ability did not trigger (a
+    /// unit test resolving it directly).
+    /// <para>CR 603.3 — the engine puts the same ability object on the stack
+    /// once per firing, so it is kept per firing: each firing's stamp waits in
+    /// order until that firing is put on the stack, is then held for its stack
+    /// entry, and is made current again as that entry is popped to resolve. A
+    /// flickered source's old firing therefore still names the old object even
+    /// after the new object's firing re-stamped the ability.</para>
     /// </summary>
     public ObjectRef? SourceObject { get; private set; }
 
@@ -325,6 +316,14 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         if (Source is not Card card)
         {
             SourceObject = null;
+            return;
+        }
+
+        // CR 603.7 — a delayed ability is about the object that made it,
+        // whatever its card has become since.
+        if (SourceObjectWhenCreated is { } created)
+        {
+            SourceObject = created;
             return;
         }
 
@@ -348,8 +347,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
 
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
-    private Queue<(int? Zones, ObjectRef? Object, Player? Controller)> _firingStamps = new();
-    private Dictionary<Guid, (int? Zones, ObjectRef? Object, Player? Controller)> _entryStamps = new();
+    private Queue<(ObjectRef? Object, Player? Controller)> _firingStamps = new();
+    private Dictionary<Guid, (ObjectRef? Object, Player? Controller)> _entryStamps = new();
 
     // The objects this ability and its firings waiting for the stack, or on it,
     // refer to.
@@ -360,6 +359,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             var held = new List<ObjectRef>();
             if (SourceObject is { } current) held.Add(current);
             if (TriggeringObject is { } named) held.Add(named.Object);
+            held.AddRange(_held.Objects);
+            held.AddRange(AlsoHeld);
             lock (_firingStamps)
             {
                 foreach (var stamp in _firingStamps.Concat(_entryStamps.Values))
@@ -372,14 +373,27 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         }
     }
 
-    /// <summary>Stamp <see cref="SourceZoneChangesWhenTriggered"/> as the
-    /// ability triggers; <paramref name="waitsForTheStack"/> when this firing
-    /// is queued to be put on the stack.</summary>
+    /// <summary>For an ability a resolving spell or ability made (CR 603.7): the
+    /// object its source was then. Null for an ability of the card itself.</summary>
+    private protected virtual ObjectRef? SourceObjectWhenCreated => null;
+
+    /// <summary>What a subclass refers to besides its source and the object
+    /// that triggered it.</summary>
+    private protected virtual IEnumerable<ObjectRef> AlsoHeld => [];
+
+    /// <summary>CR 603.7c — the ability was created to act on objects and none
+    /// of them is still that object: it resolves and does nothing.</summary>
+    private protected virtual bool HasNothingLeftToActOn => false;
+
+    /// <summary>Stamp the source's controller as the ability triggers, and keep
+    /// this firing's <see cref="SourceObject"/> (named by
+    /// <see cref="NameSourceObject"/>) and controller for its stack entry;
+    /// <paramref name="waitsForTheStack"/> when this firing is queued to be put
+    /// on the stack.</summary>
     internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
-        SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
         ControllerWhenTriggered = SourceController();
-        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered));
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered));
     }
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
@@ -410,7 +424,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            if (_entryStamps.Remove(entryId, out var stamp)) (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered) = stamp;
+            if (_entryStamps.Remove(entryId, out var stamp)) (SourceObject, ControllerWhenTriggered) = stamp;
         }
     }
 
@@ -450,8 +464,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         Id = DeterministicIdScope.NewId();
         // Determinism (PLAN 08 prerequisite): order-determining timestamp comes
         // from the per-game logical clock, not wall-clock. Consumed by
-        // ApnapOrdering (.ThenBy(t => t.Timestamp)) + TriggerManager
-        // (OrderBy(t => t.Timestamp)). The clock assigns in construction order
+        // ApnapOrdering.Triggers (a player's abilities, in the order they
+        // triggered). The clock assigns in construction order
         // (the same order UtcNow approximated) so trigger ordering is unchanged
         // but now reproducible on replay.
         Timestamp = LogicalClockScope.Current.NextTimestamp();
@@ -535,7 +549,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         copy._firingOf = this;
         copy.Id = DeterministicIdScope.NewId();
         copy._resolutionState = ResolutionState.NotResolving();
-        copy._chosenTargets = Array.Empty<IReadOnlyList<object>>();
+        copy._held = HeldTargets.None;
         copy._chosenModes = null;
         copy._chosenDamageDivision = null;
         // CR 603.3 / 400.7 — the firing is stamped when it is queued (its own
@@ -552,18 +566,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <see cref="TriggerManager.PutPendingTriggersOnStackAsync"/> immediately
     /// before pushing the ability onto the stack.
     /// </summary>
-    public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen)
-    {
-        _chosenTargets = chosen ?? Array.Empty<IReadOnlyList<object>>();
-        // CR 400.7 — a card that changes zones is a new object: remember each
-        // chosen card's zone-change count, for the CR 608.2b check.
-        _targetZoneChanges = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
-        foreach (var slot in _chosenTargets)
-            foreach (var t in slot)
-                if (t is Majik.Core.Cards.Card card) _targetZoneChanges[card] = card.ZoneChangeCount;
-    }
-
-    private Dictionary<object, int> _targetZoneChanges = new(ReferenceEqualityComparer.Instance);
+    public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
 
     /// <summary>
     /// CR 608.2b — every target this ability chose has become illegal: it
@@ -571,25 +574,19 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <see cref="TargetRequest.Spec"/> through
     /// <see cref="Majik.Core.Targeting.TargetEvaluator"/>, the evaluation it was
     /// chosen from: a card that changed zones since it was chosen is a new
-    /// object (CR 400.7), and otherwise it must still be a candidate, judged now
-    /// for this ability's controller (its filter's riders, Seal Away's "tapped
-    /// creature" that untapped, #4403; and targetability, CR 115.4: hexproof,
-    /// shroud or protection gained in response). With no target chosen,
-    /// nothing is judged.
+    /// object (CR 400.7, <see cref="HeldTarget"/>), and otherwise it must still
+    /// be a candidate, judged now for this ability's controller (its filter's
+    /// riders, Seal Away's "tapped creature" that untapped, #4403; and
+    /// targetability, CR 115.4: hexproof, shroud or protection gained in
+    /// response). With no target chosen, nothing is judged.
     /// </summary>
     public bool EveryChosenTargetIsIllegal(GameContext? game) => !RecheckTargets(game).Resolves;
 
     /// <summary>CR 608.2b (#4601) — this ability's targets still legal, per
-    /// slot, and whether it resolves at all.</summary>
-    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game)
-    {
-        if (TargetRequests.Count == 0) return (_chosenTargets, true);
-        return Majik.Core.Targeting.TargetEvaluator.Recheck(
-            TargetRequests, _chosenTargets, game,
-            new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard),
-            t => !(t is Majik.Core.Cards.Card card && _targetZoneChanges.TryGetValue(card, out var zc)
-                && card.ZoneChangeCount != zc));
-    }
+    /// slot, as the objects they are now, and whether it resolves at all.</summary>
+    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
+        Majik.Core.Targeting.TargetEvaluator.Recheck(
+            TargetRequests, _held, game, new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard));
 
     /// <summary>
     /// CR 700.2d / CR 603.3 — store the mode index(es) chosen by the
@@ -681,12 +678,11 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // permanent) so effects can read "their source" generically off the
         // context (CR 113.7) rather than capturing a specific permanent.
         var rc = ResolutionContext.For(
-                Controller, agent, game, _chosenTargets, ct, source: Source as Permanent)
+                Controller, agent, game, _held.Chosen, ct, source: Source as Permanent)
             with
             {
                 TriggeringPlayer = TriggeringPlayer,
                 TriggeringObject = TriggeringObject,
-                SourceZoneChangesWhenTriggered = SourceZoneChangesWhenTriggered,
                 SourceObject = SourceObject,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
@@ -702,7 +698,16 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
             return;
         }
-        if (!ReferenceEquals(recheck.Legal, _chosenTargets)) rc = rc with { ChosenTargets = recheck.Legal };
+        if (!ReferenceEquals(recheck.Legal, _held.Chosen)) rc = rc with { ChosenTargets = recheck.Legal };
+
+        // CR 603.7c / 400.7 — a delayed ability created for objects that have
+        // all become new objects affects none of them.
+        if (HasNothingLeftToActOn)
+        {
+            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+            ForgetChoices();
+            return;
+        }
 
         // CR 603.5 / CR 117.x — an OPTIONAL ("you may") trigger asks its
         // controller at resolution whether to perform the instruction. On a NO
@@ -739,8 +744,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // #4130 — a second firing lends its choices to the registered ability
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
-        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered));
+        var lent = _firingOf?.Lend(_held, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
+            TriggeringAmount, (SourceObject, ControllerWhenTriggered));
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -803,7 +808,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// </summary>
     private void ForgetChoices()
     {
-        _chosenTargets = Array.Empty<IReadOnlyList<object>>();
+        _held = HeldTargets.None;
         _chosenModes = null;
         _chosenDamageDivision = null;
         // CR 603.3a — the firing is over: until the ability triggers again its
@@ -811,19 +816,19 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         ControllerWhenTriggered = null;
     }
 
-    private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
+    private (HeldTargets Targets, IReadOnlyList<int>? Modes,
         IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object, int? Amount,
-        (int? Zones, ObjectRef? Object, Player? Controller) Stamp) Lend(
-        IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
+        (ObjectRef? Object, Player? Controller) Stamp) Lend(
+        HeldTargets targets, IReadOnlyList<int>? modes,
         IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering, int? amount,
-        (int? Zones, ObjectRef? Object, Player? Controller) stamp)
+        (ObjectRef? Object, Player? Controller) stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
-        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered));
-        (SourceZoneChangesWhenTriggered, SourceObject, ControllerWhenTriggered) = stamp;
-        _chosenTargets = targets;
+        var mine = (_held, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
+            TriggeringAmount, (SourceObject, ControllerWhenTriggered));
+        (SourceObject, ControllerWhenTriggered) = stamp;
+        _held = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;
         TriggeringPlayer = player;

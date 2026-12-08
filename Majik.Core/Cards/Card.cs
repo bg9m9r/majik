@@ -302,14 +302,41 @@ public partial class Card : ICard
     public Player? Controller
     {
         get => _controller;
-        internal set
+        internal set => TakeControl(value);
+    }
+
+    /// <summary>
+    /// The one place a card's controller changes (CR 110.2). A permanent that
+    /// is on the battlefield also goes to its new controller's
+    /// <see cref="Zones.ZoneManager.Battlefield"/>, so that list is always the
+    /// answer to "the permanents this player controls" (CR 109.5, 508.1a). A
+    /// card on its way into a zone is not changing control on the battlefield:
+    /// no battlefield list holds it yet.
+    /// </summary>
+    private void TakeControl(Player? controller)
+    {
+        var previous = _controller;
+        // CR 800.4b — an object that would change to the control of a player
+        // who has left the game does not.
+        if (controller is { HasLost: true } && Zone == ZoneType.Battlefield
+            && !ReferenceEquals(previous, controller))
         {
-            var changed = !ReferenceEquals(_controller, value);
-            _controller = value;
-            // CR 613 — see ChangeController: control-scoped effects re-evaluate.
-            if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
-            if (changed) _battlefieldRegistrations?.OnControllerChanged();
+            return;
         }
+        _controller = controller;
+        if (!ReferenceEquals(previous, controller))
+        {
+            if (previous is not null && controller is not null
+                && this is Permanent permanent && HeldBy is Zones.Zone { Type: ZoneType.Battlefield } held)
+            {
+                permanent.ChangedControlOnBattlefield(held, controller);
+            }
+            // CR 108.4 — registrations that read the controller are redone.
+            _battlefieldRegistrations?.OnControllerChanged();
+        }
+        // CR 613 — control-scoped lords/anthems ("creatures you control")
+        // re-evaluate when control changes; invalidate the shared cache.
+        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>
@@ -424,10 +451,23 @@ public partial class Card : ICard
     public bool MayLookAtFaceDownExile(Player? viewer) =>
         !IsExiledFaceDown || viewer is null || System.Array.Exists(Lookers, p => ReferenceEquals(p, viewer));
 
+    /// <summary>
+    /// CR 708.2 / 708.5 / 406.3 — the id this face-down object is known by to a
+    /// player who may not look at it; null for a face-up card. A card keeps
+    /// <see cref="InstanceId"/> in every zone, so showing that id would say
+    /// which card this is. The id here is made as the object turns face down
+    /// and lasts as long as it stays face down (a face-down spell and the
+    /// permanent it becomes share it). Only for the views players are given;
+    /// the rules go by <see cref="InstanceId"/>.
+    /// </summary>
+    internal Guid? FaceDownId =>
+        IsExiledFaceDown ? _object!.Exile!.FaceDownId : _object?.Permanent?.FaceDownId;
+
     /// <summary>Stamp the face-down state on a card just put into exile.</summary>
     internal void MarkExiledFaceDown(IEnumerable<Player> mayLook)
     {
         ExileWrite.ExiledFaceDown = true;
+        ExileWrite.FaceDownId ??= Majik.Core.Game.DeterministicIdScope.NewId();
         ExileWrite.FaceDownLookers = mayLook.Distinct().ToArray();
     }
 
@@ -448,6 +488,33 @@ public partial class Card : ICard
     /// holds once it is turned face up (CR 708.8).
     /// </summary>
     public ObjectRef Ref => new(Identity.InstanceId, Identity.ZoneChangeCount);
+
+    /// <summary>
+    /// CR 613.7 — this object's timestamp, given by the game's
+    /// <see cref="Majik.Core.Game.TimestampAuthority"/>: when it entered the zone
+    /// it is in (CR 613.7d) or, for a permanent, when it last became attached
+    /// (CR 613.7e), was turned face up or face down (CR 613.7f) or transformed
+    /// (CR 613.7g). A card that changes zones is a new object with a new stamp
+    /// (CR 400.7). A card of a deck starts the game in its library without entering
+    /// it, so the game stamps it as it is set up (<see cref="StampAsSetUp"/>); a
+    /// card in no game has no stamp. That, the Zone setter and the permanent's own
+    /// status changes are the only writers.
+    /// </summary>
+    public Majik.Core.Layers.Timestamp Timestamp { get; private set; }
+
+    /// <summary>The authority gives this object <paramref name="stamp"/>: its
+    /// place among objects that entered at once (CR 613.7m). Called by
+    /// <see cref="Majik.Core.Game.TimestampAuthority"/> only.</summary>
+    internal void TakeStamp(Majik.Core.Layers.Timestamp stamp) => Timestamp = stamp;
+
+    /// <summary>CR 613.7d — this card is in the zone it starts the game in: a
+    /// card is made as a library card, so the Zone setter saw no entry.
+    /// <paramref name="by"/>, its game's authority, stamps it. For the set-up of
+    /// a game and of a starting position only.</summary>
+    internal void StampAsSetUp(Majik.Core.Game.TimestampAuthority by) => Timestamp = by.ForAnObjectEntering(this);
+
+    /// <summary>CR 613.7e-g — this permanent is stamped again.</summary>
+    private protected void StampAgain(Majik.Core.Layers.Timestamp stamp) => Timestamp = stamp;
 
     /// <summary>The card whose object this is: itself, except for a face-down
     /// permanent (<see cref="ManifestedCreature"/>).</summary>
@@ -492,6 +559,9 @@ public partial class Card : ICard
             {
                 var departed = Ref;
                 ZoneChangeCount++;
+                // CR 613.7d — an object receives a timestamp as it enters a
+                // zone: here, so no move can enter one without it.
+                Timestamp = Majik.Core.Game.TimestampAuthority.For(this).ForAnObjectEntering(this);
                 if (ZoneChangeCount > 1)
                 {
                     var was = _object?.Permanent;
@@ -570,11 +640,12 @@ public partial class Card : ICard
     /// <summary>CR 732.1 — what a reversed attempt to cast or play the card
     /// gives back.</summary>
     internal sealed record BeforeCast(
-        CastPermissions? Permissions, ExileStatus? Exile, ObjectSnapshot? LatestCast, ObjectRef Object);
+        CastPermissions? Permissions, ExileStatus? Exile, ObjectSnapshot? LatestCast, ObjectRef Object,
+        Majik.Core.Layers.Timestamp Stamp);
 
     /// <summary>What the card has before an attempt to cast it begins.</summary>
     internal BeforeCast RememberBeforeCast() =>
-        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), Memory?.LatestCast(InstanceId), Ref);
+        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), Memory?.LatestCast(InstanceId), Ref, Timestamp);
 
     /// <summary>
     /// CR 732.1 — the attempt is reversed: nothing it announced or paid stays on
@@ -590,6 +661,8 @@ public partial class Card : ICard
         if (before.Object.CardId == InstanceId)
         {
             ZoneChangeCount = before.Object.Incarnation;
+            // CR 613.7d — the object it was there entered when that one did.
+            Timestamp = before.Stamp;
             Memory?.ForgetFrom(before.Object);
         }
 
@@ -599,6 +672,24 @@ public partial class Card : ICard
         CurrentObject.Spell = null;
         CurrentObject.Permissions = before.Permissions?.Copy();
         CurrentObject.Exile = before.Exile?.Copy();
+    }
+
+    /// <summary>
+    /// CR 800.4a — this object has left the game with its owner: it is in no
+    /// zone and never comes back (CR 800.4d: an object that would be owned by
+    /// a player who has left is not created in any zone). Set only by
+    /// <see cref="Services.ZoneService.RemoveFromGame"/>.
+    /// </summary>
+    public bool HasLeftTheGame { get; private set; }
+
+    /// <summary>CR 800.4a — the commit of leaving the game: out of the list
+    /// that holds it and into no zone, which ends the object like any other
+    /// zone change (CR 400.7), so whatever tracks it stops applying.</summary>
+    internal void LeaveTheGame()
+    {
+        HeldBy?.RemoveCard(this);
+        HasLeftTheGame = true;
+        Zone = ZoneType.None;
     }
 
     /// <summary>True while <see cref="Services.ZoneService"/> is committing a
@@ -681,16 +772,7 @@ public partial class Card : ICard
     /// CR 110.2 — change the controller of this card. Public seam for
     /// external code (effects, commands) instead of touching the setter.
     /// </summary>
-    public void ChangeController(Player? newController)
-    {
-        var changed = !ReferenceEquals(_controller, newController);
-        _controller = newController;
-        // CR 108.4 — registrations that read the controller are redone.
-        if (changed) _battlefieldRegistrations?.OnControllerChanged();
-        // CR 613 — control-scoped lords/anthems ("creatures you control")
-        // re-evaluate when control changes; invalidate the shared cache.
-        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
-    }
+    public void ChangeController(Player? newController) => TakeControl(newController);
 
     /// <summary>
     /// Set the owner of this card. Typically called once at card creation
@@ -1434,7 +1516,7 @@ public partial class Card : ICard
     /// at mana-PAY time, BEFORE the <see cref="Majik.Core.Spells.Spell"/> object
     /// exists. Boseiju, Who Shelters All ("If that mana is spent on an instant
     /// or sorcery spell, that spell can't be countered.") rides its produced
-    /// {C} with a <see cref="Majik.Core.Abilities.ManaAbility.ProvenanceReaction"/>
+    /// {C} with a <see cref="Majik.Core.Abilities.ManaAbility.Rider"/>
     /// that, when one of its colorless units pays a pip on this card (and it is
     /// an instant or sorcery), sets this flag. The cast flow's
     /// <c>StampSpellAndCardSentinels</c> reads it onto
@@ -2237,6 +2319,12 @@ public partial class Card : ICard
             {
                 value.OnFaceChanged = () =>
                 {
+                    // CR 613.7g — a double-faced permanent receives a new
+                    // timestamp each time it transforms or converts. (The face
+                    // a card enters with, or has again once it has left, is no
+                    // transformation of a permanent: CR 712.8a, 712.14a.)
+                    if (perm.Zone == ZoneType.Battlefield)
+                        perm.StampAgain(Majik.Core.Game.TimestampAuthority.For(perm).ForATransformedPermanent());
                     perm.ActiveEffects?.BumpGeneration();
                     SyncTransientLoyalty(perm, value);
                 };
@@ -2502,6 +2590,7 @@ public partial class Card : ICard
         // -- scalar runtime state --
         _zone = src._zone;
         ZoneChangeCount = src.ZoneChangeCount;
+        Timestamp = src.Timestamp;
         // Owner / Controller re-linked later via PlayerMap pass.
         _controller = null;
 

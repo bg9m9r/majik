@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -138,7 +139,7 @@ public class MadnessCardBodiesRemainingTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Hand, "the targeted creature is returned to its owner's hand");
@@ -165,7 +166,7 @@ public class MadnessCardBodiesRemainingTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Graveyard, "the targeted creature is destroyed (CR 701.7)");
@@ -195,7 +196,7 @@ public class MadnessCardBodiesRemainingTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Graveyard, "the targeted tapped creature is destroyed (CR 701.7)");

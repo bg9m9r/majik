@@ -72,7 +72,7 @@ namespace Majik.Core.CardData;
 /// (destroy / bounce / mill / damage / token). The "costs {1} less per
 /// legendary creature you control" cost-reduction rider (CR 118.9) is bound, and
 /// Eiganjo's "target attacking or blocking creature" combat-state gate is now
-/// LIVE (it reads the per-game <see cref="Majik.Core.Combat.CombatMembershipRegistry"/>
+/// LIVE (it reads the per-game <see cref="Majik.Core.Combat.CombatState"/>
 /// that <see cref="Majik.Core.Combat.CombatFlow"/> populates at declare-attackers /
 /// declare-blockers and clears at combat end). Boseiju's "that player may
 /// search" follow-up is a <see cref="LandSearchRider"/>.</para>
@@ -608,14 +608,14 @@ public static class LandActivatedAbilityBinder
     // enchantment or a land (#4705).
     //
     // Eiganjo's "attacking or blocking" combat-state target gate is now LIVE:
-    // the candidate gatherer offers only creatures the per-game
-    // CombatMembershipRegistry reports as attacking / blocking, and resolution
-    // re-checks that membership (CR 608.2b) before dealing the damage. The gate
-    // is no longer permissive for a creature removed from combat mid-combat: a
-    // regenerated creature (CR 701.15c) and a creature that LEAVES the
-    // battlefield (CR 506.4a — bounced / destroyed / exiled, dropped via
-    // Permanent.OnBecameNewObject) both stop being legal targets while the
-    // rest of the combat continues.
+    // the candidate gatherer offers only creatures the game's combat
+    // (CombatState) reports as attacking / blocking, and resolution re-checks
+    // that (CR 608.2b) before dealing the damage. The gate is not permissive
+    // for a creature removed from combat mid-combat: a regenerated creature
+    // (CR 701.19c) and a creature that LEAVES the battlefield (CR 506.4 —
+    // bounced / destroyed / exiled; the combat names the object, and it is a
+    // new one, CR 400.7) both stop being legal targets while the rest of the
+    // combat continues.
     //
     // Takenuma is fully bound (mill 3, then return a creature/planeswalker
     // card from the graveyard to hand). The current oracle text has NO "may":
@@ -750,8 +750,7 @@ public static class LandActivatedAbilityBinder
                     // been removed from combat after the ability was put on the
                     // stack). If it no longer qualifies the target is illegal and
                     // the effect does nothing to it.
-                    if (!Majik.Core.Combat.CombatMembershipRegistryProvider.Current
-                            .IsAttackingOrBlocking(target)) return;
+                    if (!Majik.Core.Combat.CombatStatus.IsAttackingOrBlocking(target)) return;
                     Fx.DealDamageAny(target, n);
                 });
             targets = new[]
@@ -761,7 +760,7 @@ public static class LandActivatedAbilityBinder
                     MinTargets: 1, MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
                     Intent: BotIntent.Removal,
-                    CandidateGatherer: _ => GatherAttackingOrBlockingCreatures()),
+                    CandidateGatherer: static ctx => GatherAttackingOrBlockingCreatures(ctx)),
             };
         }
         // --- Takenuma — mill 3, then return a creature/PW from your graveyard
@@ -1761,6 +1760,7 @@ public static class LandActivatedAbilityBinder
                 var cleanup = new DelayedTriggeredAbility(
                     source: land,
                     controller: ctrl,
+                    about: About.NoObject,
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End
                                   && e.Timestamp > resolvedAt),
@@ -2119,15 +2119,13 @@ public static class LandActivatedAbilityBinder
     }
 
     // Eiganjo, Seat of the Empire (Channel) — "target attacking or blocking
-    // creature" (CR 601.2c). Reads the live combat-membership registry that
-    // CombatFlow populates at declare-attackers (CR 508) / declare-blockers
-    // (CR 509) and clears at combat end (CR 511.3), so only creatures actually
-    // in combat right now are offered. Off-combat / outside a live combat the
-    // membership is empty, so no candidate is offered (the ability has no legal
-    // target — CR 601.2c).
-    private static IReadOnlyList<object> GatherAttackingOrBlockingCreatures()
-        => Majik.Core.Combat.CombatMembershipRegistryProvider.Current
-            .AttackingOrBlocking()
+    // creature" (CR 601.2c). Reads the game's combat, which CombatFlow fills
+    // at declare-attackers (CR 508) / declare-blockers (CR 509) and the turn
+    // ends as combat does (CR 511.3), so only creatures actually in combat
+    // right now are offered. Outside combat there is none, so no candidate is
+    // offered (the ability has no legal target — CR 601.2c).
+    private static IReadOnlyList<object> GatherAttackingOrBlockingCreatures(GameContext ctx)
+        => Majik.Core.Combat.CombatStatus.AttackingOrBlocking(ctx.Self)
             .Cast<object>()
             .ToList();
 

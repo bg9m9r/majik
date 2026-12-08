@@ -11,8 +11,10 @@ namespace Majik.Core.Analyzers;
 
 /// <summary>
 /// MJKB05 — a use of a member banned in a <c>CountedBans.*.txt</c> list (#4512,
-/// #4665): the ways to build a game outside GameBuilder and the hand-set card
-/// zone. Same list format as BannedApiAnalyzers (<c>documentation id;message</c>).
+/// #4665, #4599): the ways to build a game outside GameBuilder, the hand-set card
+/// zone and the ways to pay a cost outside Payment. Same list format as
+/// BannedApiAnalyzers (<c>documentation id;message</c>). A banned interface member
+/// covers the methods that implement it, which BannedApiAnalyzers does not.
 /// <para>
 /// The test projects start with tens of thousands of these uses. Reported one by
 /// one and suppressed by <see cref="BannedApiBaselineSuppressor"/>, they made a
@@ -56,10 +58,12 @@ public sealed class CountedBanAnalyzer : DiagnosticAnalyzer
 
             var memberNames = new HashSet<string>(
                 bans.Keys.Where(s => s is not IMethodSymbol { MethodKind: MethodKind.Constructor }).Select(s => s.Name));
+            var interfaceBans = bans.Keys.OfType<IMethodSymbol>()
+                .Where(m => m.ContainingType.TypeKind == TypeKind.Interface).ToList();
             var report = Baseline.IsReportBuild(start.Options);
             var baseline = report ? null : Baseline.Read(start.Options, start.CancellationToken);
 
-            start.RegisterSemanticModelAction(c => Analyze(c, bans, memberNames, report, baseline));
+            start.RegisterSemanticModelAction(c => Analyze(c, bans, interfaceBans, memberNames, report, baseline));
         });
     }
 
@@ -100,6 +104,7 @@ public sealed class CountedBanAnalyzer : DiagnosticAnalyzer
     private static void Analyze(
         SemanticModelAnalysisContext context,
         Dictionary<ISymbol, (string Key, string Message)> bans,
+        List<IMethodSymbol> interfaceBans,
         HashSet<string> memberNames,
         bool report,
         Baseline? baseline)
@@ -122,7 +127,10 @@ public sealed class CountedBanAnalyzer : DiagnosticAnalyzer
             if (bound is null) continue;
             if (bound is IMethodSymbol { ReducedFrom: { } extension }) bound = extension;
 
-            if (bans.TryGetValue(bound.OriginalDefinition, out var ban))
+            var banned = bound.OriginalDefinition;
+            if (bound is IMethodSymbol method && !bans.ContainsKey(banned))
+                banned = ImplementedBan(method, interfaceBans) ?? banned;
+            if (bans.TryGetValue(banned, out var ban))
                 uses.Add((ban.Key, ban.Message, node.GetLocation()));
         }
 
@@ -137,5 +145,22 @@ public sealed class CountedBanAnalyzer : DiagnosticAnalyzer
             foreach (var use in group)
                 context.ReportDiagnostic(Diagnostic.Create(Rule, use.Location, use.Key, use.Message));
         }
+    }
+
+    /// <summary>The banned interface member that <paramref name="method"/>, or a
+    /// method it overrides, implements; null: none.</summary>
+    private static ISymbol? ImplementedBan(IMethodSymbol method, List<IMethodSymbol> interfaceBans)
+    {
+        foreach (var member in interfaceBans)
+        {
+            if (member.Name != method.Name) continue;
+            for (var m = method.OriginalDefinition; m is not null; m = m.OverriddenMethod)
+            {
+                var implementation = m.ContainingType.FindImplementationForInterfaceMember(member);
+                if (SymbolEqualityComparer.Default.Equals(implementation, m)) return member;
+            }
+        }
+
+        return null;
     }
 }

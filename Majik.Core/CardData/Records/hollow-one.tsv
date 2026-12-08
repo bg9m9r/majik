@@ -2,4 +2,4 @@ card	line	proved by	text
 Hollow One	hash	3281f05f0ee779a2	
 Hollow One	0	-	{5} Artifact Creature — Golem 4/4
 Hollow One	1	-	This spell costs {2} less to cast for each card you've cycled or discarded this turn.
-Hollow One	2	-	Cycling {2}
+Hollow One	2	family:cycling({2})	Cycling {2}

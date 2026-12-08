@@ -1,4 +1,4 @@
 card	line	proved by	text
 Boros Swiftblade	hash	ef82a2df0cbe7ca8	
-Boros Swiftblade	0	-	{R}{W} Creature — Human Soldier 1/2
-Boros Swiftblade	1	-	Double strike
+Boros Swiftblade	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{W} Creature — Human Soldier 1/2
+Boros Swiftblade	1	family:combat-keyword(double strike)	Double strike

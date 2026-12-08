@@ -9,6 +9,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -29,7 +30,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("1R"),
-            new ManaPayment(new ICard[] { mountain1, mountain2 }));
+            new ICard[] { mountain1, mountain2 });
 
         success.Should().BeTrue();
         ((Permanent)mountain1).IsTapped.Should().BeTrue();
@@ -47,23 +48,29 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("1R"),
-            new ManaPayment(new[] { mountain }));
+            new[] { mountain });
 
         success.Should().BeFalse();
         ((Permanent)mountain).IsTapped.Should().BeFalse();
     }
 
     [Fact]
-    public void Pay_NonManaSource_Throws()
+    public void Pay_NonManaSource_IsRefused_WithTheReason()
     {
+        // CR 605.3a — a plan that names a permanent with no mana ability is
+        // refused before anything is paid, saying so.
         var bear = NamedCardFactory.Create("Grizzly Bears", _alice);
+        OnBattlefield(bear);
         var resolver = new ManaPaymentResolver();
+        var cost = TotalCost.OfMana(ManaCost.Parse("R"), Majik.Core.Mana.ManaSpendContext.None);
+        var context = resolver.Context(_alice);
 
-        var act = () => resolver.Pay(_alice, ManaCost.Parse("R"),
-            new ManaPayment(new[] { bear }));
+        var check = Payment.Validate(cost, Payment.PlanFrom(cost, context, new[] { bear }), context);
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*mana ability*");
+        check.IsValid.Should().BeFalse();
+        check.Text.Should().Match("*mana ability*");
+        resolver.Pay(_alice, ManaCost.Parse("R"), new[] { bear }).Should().BeFalse();
+        ((Permanent)bear).IsTapped.Should().BeFalse();
     }
 
     // -----------------------------------------------------------------------
@@ -81,7 +88,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("R"),
-            new ManaPayment(new[] { mountain }),
+            new[] { mountain },
             out var colors);
 
         success.Should().BeTrue();
@@ -103,7 +110,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("2"),
-            new ManaPayment(new ICard[] { m1, m2 }),
+            new ICard[] { m1, m2 },
             out var colors);
 
         success.Should().BeTrue();
@@ -129,7 +136,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("4"),
-            new ManaPayment(new ICard[] { plains, island, swamp, mountain }),
+            new ICard[] { plains, island, swamp, mountain },
             out var colors);
 
         success.Should().BeTrue();
@@ -149,7 +156,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("2"),
-            ManaPayment.Empty,
+            System.Array.Empty<Majik.Core.Cards.ICard>(),
             out var colors);
 
         success.Should().BeTrue();
@@ -177,7 +184,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("R"),
-            new ManaPayment(new[] { forest }),
+            new[] { forest },
             spendAsAnyColor: true);
 
         success.Should().BeTrue();
@@ -196,7 +203,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("R"),
-            new ManaPayment(new[] { forest }));
+            new[] { forest });
 
         success.Should().BeFalse();
         ((Permanent)forest).IsTapped.Should().BeFalse();
@@ -214,7 +221,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("RR"),
-            new ManaPayment(new[] { forest }),
+            new[] { forest },
             spendAsAnyColor: true);
 
         success.Should().BeFalse();
@@ -237,7 +244,7 @@ public class ManaPaymentResolverTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("WUB"),
-            new ManaPayment(new ICard[] { f1, f2, f3 }),
+            new ICard[] { f1, f2, f3 },
             spendAsAnyColor: true);
 
         success.Should().BeTrue();
@@ -261,9 +268,8 @@ public class ManaPaymentResolverTests
 
         ok.Should().BeTrue();
         payment.Sources.Should().HaveCount(2);
-        payment.IsCancelled.Should().BeFalse();
 
-        resolver.Pay(_alice, ManaCost.Parse("1G"), payment).Should().BeTrue();
+        resolver.Pay(_alice, ManaCost.Parse("1G"), payment.Sources).Should().BeTrue();
         ((Permanent)f1).IsTapped.Should().BeTrue();
         ((Permanent)f2).IsTapped.Should().BeTrue();
     }
@@ -311,7 +317,7 @@ public class ManaPaymentResolverTests
         var ok = resolver.TryAutoSelectSources(_alice, ManaCost.Parse("GG"), out var payment);
 
         ok.Should().BeFalse();
-        payment.Should().BeSameAs(ManaPayment.Empty);
+        payment.Should().BeSameAs(SourceChoice.Empty);
         ((Permanent)forest).IsTapped.Should().BeFalse("selection-only — nothing tapped.");
     }
 
@@ -327,7 +333,7 @@ public class ManaPaymentResolverTests
         var ok = resolver.TryAutoSelectSources(_alice, ManaCost.Parse("G"), out var payment);
 
         ok.Should().BeFalse();
-        payment.Should().BeSameAs(ManaPayment.Empty);
+        payment.Should().BeSameAs(SourceChoice.Empty);
     }
 
     [Fact]
@@ -470,7 +476,7 @@ public class ManaPaymentResolverTests
         var plains = NamedCardFactory.Create("Plains", _alice);
         OnBattlefield(dual, plains);
 
-        var ok = new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("WU"), new ManaPayment(new[] { dual, plains }));
+        var ok = new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("WU"), new[] { dual, plains });
 
         ok.Should().BeTrue("the dual must make {U}, since the Plains can only make {W}");
         ((Permanent)dual).IsTapped.Should().BeTrue();
@@ -500,7 +506,7 @@ public class ManaPaymentResolverTests
 
         var resolver = new ManaPaymentResolver();
         resolver.TryAutoSelectSources(_alice, ManaCost.Parse("UU"), out _).Should().BeFalse("only one source can make {U}");
-        resolver.Pay(_alice, ManaCost.Parse("UU"), new ManaPayment(new[] { dual, plains })).Should().BeFalse();
+        resolver.Pay(_alice, ManaCost.Parse("UU"), new[] { dual, plains }).Should().BeFalse();
         ((Permanent)dual).IsTapped.Should().BeFalse();
         ((Permanent)plains).IsTapped.Should().BeFalse();
     }

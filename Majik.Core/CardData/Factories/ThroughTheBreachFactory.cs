@@ -279,6 +279,7 @@ public static class ThroughTheBreachFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: About.Objects(pick),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

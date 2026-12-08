@@ -278,10 +278,7 @@ public class FableOfTheMirrorBreakerTests
         _zones.MoveCard(reflection, ZoneType.Library, ZoneType.Battlefield, _alice);
         reflection.HasSummoningSickness = false;
 
-        var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var bears = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         var ability = reflection.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new[] { new[] { (object)bears } });
@@ -309,10 +306,7 @@ public class FableOfTheMirrorBreakerTests
         _zones.MoveCard(reflection, ZoneType.Library, ZoneType.Battlefield, _alice);
         reflection.HasSummoningSickness = false;
 
-        var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var bears = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         var ability = reflection.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new[] { new[] { (object)bears } });
@@ -367,16 +361,10 @@ public class FableOfTheMirrorBreakerTests
         _zones.MoveCard(reflection, ZoneType.Library, ZoneType.Battlefield, _alice);
         reflection.HasSummoningSickness = false;
 
-        var bearer = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bearer.SetOwner(_alice);
-        bearer.SetController(_alice);
-        _zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var bearer = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
         bearer.HasSummoningSickness = false;
 
-        var elf = new Creature("Llanowar Elves", "{G}", 1, 1);
-        elf.SetOwner(_alice);
-        elf.SetController(_alice);
-        _zones.MoveCard(elf, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var elf = _game.Place(_alice, new Creature("Llanowar Elves", "{G}", 1, 1));
 
         var ability = reflection.Abilities.OfType<ActivatedAbility>().Single();
         var rebound = ability.RebindTo(bearer, _alice);

@@ -152,6 +152,8 @@ public static class ForceOfRageFactory
         // (CR 701.16 — controller's battlefield → owner's graveyard, then
         // SBA 704.5d removes the token).
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "those tokens" are the objects created here.
+        var tokens = About.Objects(spawned);
         var sacEffect = Effect.WithContext(
             $"{CardName} — sacrifice the three Elemental tokens at next end step",
             rc =>
@@ -159,7 +161,7 @@ public static class ForceOfRageFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 foreach (var tok in spawned)
                 {
-                    if (tok.Zone != ZoneType.Battlefield) continue;
+                    if (!tokens.Names(tok) || tok.Zone != ZoneType.Battlefield) continue;
                     var battlefield = tok.Controller?.Zones.Battlefield;
                     if (battlefield == null) continue;
                     if (!battlefield.GetCards().Contains(tok)) continue;
@@ -188,6 +190,7 @@ public static class ForceOfRageFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: tokens,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

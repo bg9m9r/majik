@@ -154,6 +154,6 @@ public static class PugnaciousHammerskullFactory
     {
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
-        return e.Combat.Attackers.Any(a => ReferenceEquals(a?.Creature, card));
+        return e.Combat.AttackingCreatures().Any(a => ReferenceEquals(a, card));
     }
 }

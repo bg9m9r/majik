@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -149,7 +150,7 @@ public class CounterfluxFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -254,7 +255,7 @@ public class CounterfluxFactoryTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen)) fx.Execute();
 
@@ -278,7 +279,7 @@ public class CounterfluxFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {

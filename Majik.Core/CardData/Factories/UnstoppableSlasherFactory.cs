@@ -179,9 +179,6 @@ public static class UnstoppableSlasherFactory
                 // CR 122.1d — two stun counters on the returned permanent.
                 // (Honoured by Fx.Untap.)
                 CountersService.Add(card, CounterType.Stun, StunCountersOnReturn);
-
-                // Permanent ETB bookkeeping (new object on the battlefield).
-                card.MarkEnteredBattlefield();
             });
 
         // interveningIf: "if it had no counters on it" (CR 603.4). ANY counter

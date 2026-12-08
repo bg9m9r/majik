@@ -1,5 +1,5 @@
 card	line	proved by	text
 Engine Rat	hash	11d33b6c9e0dc051	
 Engine Rat	0	-	{B} Creature — Zombie Rat 1/1
-Engine Rat	1	-	Deathtouch
+Engine Rat	1	family:combat-keyword(deathtouch)	Deathtouch
 Engine Rat	2	-	{5}{B}: Each opponent loses 2 life.

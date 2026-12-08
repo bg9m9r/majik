@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -99,7 +100,7 @@ public class CollectiveBrutalityTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeDrain);
         agent.QueueTargets(new object[] { _bob }); // mode-2 target opponent
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
         spell.Resolve();
@@ -133,7 +134,7 @@ public class CollectiveBrutalityTests
         // target-request declaration order: mode 1 (the bear), then mode 2 (Bob).
         agent.QueueTargets(new object[] { bobBear }); // mode 1 — creature
         agent.QueueTargets(new object[] { _bob });     // mode 2 — opponent
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
 
@@ -180,7 +181,7 @@ public class CollectiveBrutalityTests
         agent.QueueTargets(new object[] { _bob });     // mode 0 — opponent
         agent.QueueTargets(new object[] { bobBear });  // mode 1 — creature
         agent.QueueTargets(new object[] { _bob });     // mode 2 — opponent
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
 
@@ -231,7 +232,7 @@ public class CollectiveBrutalityTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeMinusTwoMinusTwo);
         agent.QueueTargets(System.Array.Empty<object>()); // no legal creature
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         Func<Task> act = async () => await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
 
@@ -254,7 +255,7 @@ public class CollectiveBrutalityTests
                 System.Array.Empty<object>(),
                 new object[] { _bob },
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -281,7 +282,7 @@ public class CollectiveBrutalityTests
                 System.Array.Empty<object>(),
                 new object[] { _bob },
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

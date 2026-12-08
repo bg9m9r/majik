@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Server.Matches;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Server.Tests.Matches;
 
@@ -82,7 +83,7 @@ public sealed class SuperviseLoopFaultIntegrationTests
             GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw _boom;
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw _boom;
 
         public Task<CombatPlan> DeclareAttackersAsync(

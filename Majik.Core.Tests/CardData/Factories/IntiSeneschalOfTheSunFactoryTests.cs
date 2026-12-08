@@ -15,6 +15,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -44,8 +45,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class IntiSeneschalOfTheSunFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Card NewCardInHand(Player owner, string name)
     {
@@ -73,12 +75,12 @@ public class IntiSeneschalOfTheSunFactoryTests
         return creature;
     }
 
-    private static Majik.Core.Combat.Combat AttackWith(
+    private static Majik.Core.Combat.CombatState AttackWith(
         Player attacker, Player defender, params Creature[] creatures)
     {
-        var combat = new Majik.Core.Combat.Combat(attacker, defender);
+        var combat = LiveAttack.Begin(attacker);
         foreach (var c in creatures)
-            combat.AddAttacker(new Attacker(c, defender));
+            LiveAttack.Declare(combat.AttackingPlayer, defender, c);
         return combat;
     }
 
@@ -131,8 +133,7 @@ public class IntiSeneschalOfTheSunFactoryTests
             _alice, bus, triggers, effects,
             attackTargetResolver: combat => bear,
             mayDiscard: () => true);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var discardFodder = NewCardInHand(_alice, "Fodder");
 
@@ -169,8 +170,7 @@ public class IntiSeneschalOfTheSunFactoryTests
             _alice, bus, triggers, effects,
             attackTargetResolver: combat => bear,
             mayDiscard: () => false); // decline the "you may discard"
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var inHand = NewCardInHand(_alice, "StaysInHand");
 
@@ -196,8 +196,7 @@ public class IntiSeneschalOfTheSunFactoryTests
         var effects = new ContinuousEffectsService();
 
         var card = IntiSeneschalOfTheSunFactory.Create(_alice, bus, triggers, effects);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var bobBear = NewAttacker(_bob, "BobBear", 2, 2);
         var combat = AttackWith(_bob, _alice, bobBear);
@@ -221,8 +220,7 @@ public class IntiSeneschalOfTheSunFactoryTests
         var effects = new ContinuousEffectsService();
 
         var card = IntiSeneschalOfTheSunFactory.Create(_alice, bus, triggers, effects);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var top = NewCardInLibrary(_alice, "TopCard");
 
@@ -254,8 +252,7 @@ public class IntiSeneschalOfTheSunFactoryTests
         var effects = new ContinuousEffectsService();
 
         var card = IntiSeneschalOfTheSunFactory.Create(_alice, bus, triggers, effects);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         NewCardInLibrary(_alice, "TopCard");
 

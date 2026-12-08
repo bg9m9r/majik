@@ -37,14 +37,14 @@ public sealed class PutAttackingInAGameTests
                 if (!_blocks && t.Facade.CurrentPhase == StepStateType.DeclareBlockers)
                 {
                     _blocks = true;
-                    Attacking.AddRange(CombatMembershipRegistryProvider.Current.Attacking()
+                    Attacking.AddRange(CombatStatus.AttackingCreatures(t.Alice)
                         .Select(c => (c.Name, c.IsTapped)));
                 }
                 if (!_after && t.Facade.CurrentPhase == StepStateType.PostCombatMain && t.StackCount == 0)
                 {
                     _after = true;
                     AfterCombat.AddRange(t.Alice.Zones.Battlefield.GetCards().Select(c => c.Name));
-                    StillAttacking.AddRange(CombatMembershipRegistryProvider.Current.Attacking().Select(c => c.Name));
+                    StillAttacking.AddRange(CombatStatus.AttackingCreatures(t.Alice).Select(c => c.Name));
                 }
             };
         }
@@ -130,6 +130,56 @@ public sealed class PutAttackingInAGameTests
         blocked.Should().BeTrue();
         t.Bob.LifeTotal.Should().Be(18);
         Names(t, ZoneType.Battlefield).Should().NotContain("Warrior");
+    }
+
+    // "Whenever you attack" (CR 508.1m, #3953): the declaration is announced
+    // in a game, so these three put their tokens attacking.
+
+    // Adeline (vigilance, power = creatures you control): one Human for the
+    // one opponent, tapped and attacking. 2 (Adeline, with two creatures) + 1.
+    [Fact]
+    public async Task Adeline_WhenYouAttack_AHumanAttacksTheOpponent()
+    {
+        var (t, seen) = await Attack(["Adeline, Resplendent Cathar"], "Adeline, Resplendent Cathar");
+
+        seen.Attacking.Should().BeEquivalentTo(new[]
+        {
+            ("Adeline, Resplendent Cathar", false), ("Human", true),
+        });
+        t.Bob.LifeTotal.Should().Be(17);
+        seen.AttackEvents.Should().Be(1, "the Human was never declared as an attacker (CR 508.4)");
+        Names(t, ZoneType.Battlefield).Count(n => n == "Human").Should().Be(1);
+    }
+
+    // Anim Pakal (1/2): a +1/+1 counter, then X Gnomes tapped and attacking,
+    // X being its counters: one. 2 (Anim Pakal) + 1.
+    [Fact]
+    public async Task AnimPakal_WhenYouAttack_GetsACounterAndAGnomeAttacks()
+    {
+        var (t, seen) = await Attack(["Anim Pakal, Thousandth Moon"], "Anim Pakal, Thousandth Moon");
+
+        seen.Attacking.Should().BeEquivalentTo(new[]
+        {
+            ("Anim Pakal, Thousandth Moon", true), ("Gnome", true),
+        });
+        t.Bob.LifeTotal.Should().Be(17);
+        seen.AttackEvents.Should().Be(1, "the Gnome was never declared as an attacker (CR 508.4)");
+    }
+
+    // Warren Warleader (4/4), "choose one": a Rabbit tapped and attacking
+    // (4 + 1), or attacking creatures get +1/+1 (5 and no Rabbit).
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task WarrenWarleader_WhenYouAttack_TheChosenModeHappens(int mode, bool rabbit)
+    {
+        var (t, seen) = await Attack(["Warren Warleader"], "Warren Warleader", arrange: t => t.ModeAnswer = mode);
+
+        seen.Attacking.Select(a => a.Name).Should().BeEquivalentTo(
+            rabbit ? new[] { "Warren Warleader", "Rabbit" } : new[] { "Warren Warleader" });
+        if (rabbit) seen.Attacking.Should().Contain(("Rabbit", true));
+        t.Bob.LifeTotal.Should().Be(15);
+        seen.AttackEvents.Should().Be(1);
     }
 
     // Brimaz: "attacking", not "tapped and attacking": the Cat is untapped.
@@ -284,7 +334,7 @@ public sealed class PutAttackingInAGameTests
         t.Observe = p =>
         {
             if (!t.AliceTurn || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return;
-            var attacking = CombatMembershipRegistryProvider.Current.Attacking().Select(c => c.Name).ToList();
+            var attacking = CombatStatus.AttackingCreatures(t.Alice).Select(c => c.Name).ToList();
             if (atEndOfCombat is null && t.Facade.CurrentPhase == StepStateType.EndOfCombat) atEndOfCombat = attacking;
             if (afterCombat is null && t.Facade.CurrentPhase == StepStateType.PostCombatMain) afterCombat = attacking;
         };

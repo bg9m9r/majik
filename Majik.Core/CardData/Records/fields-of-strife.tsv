@@ -1,6 +1,6 @@
 card	line	proved by	text
 Fields of Strife	hash	835efe2199929e8d	
-Fields of Strife	0	-	(no mana cost) Land
-Fields of Strife	1	-	This land enters tapped.
-Fields of Strife	2	-	{T}: Add {R} or {W}.
-Fields of Strife	3	-	{2}{R}{W}, {T}: Surveil 1.
+Fields of Strife	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Fields of Strife	1	family:enters-tapped(this)	This land enters tapped.
+Fields of Strife	2	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.
+Fields of Strife	3	family:pay-and-tap-to-surveil(2RW;1)	{2}{R}{W}, {T}: Surveil 1.

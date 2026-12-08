@@ -1,4 +1,4 @@
 card	line	proved by	text
 Evolving Wilds	hash	ee4d3035d0fb1de9	
-Evolving Wilds	0	-	(no mana cost) Land
-Evolving Wilds	1	-	{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
+Evolving Wilds	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Evolving Wilds	1	family:sacrifice-for-a-basic-land(0;tapped)	{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.

@@ -13,7 +13,7 @@ namespace Majik.Bot.Tests.Search;
 
 /// <summary>
 /// Root block search (Task 5): an Advance on a root carrying
-/// <see cref="SimState.PreDeclaredAttack"/> with the searched seat = DEFENDER
+/// <see cref="SimState.AttackersDeclared"/> with the searched seat = DEFENDER
 /// must surface the defender's DeclareBlockers decision against the REAL
 /// pre-declared attackers (InstanceId match) — not a re-derived attack.
 /// </summary>
@@ -31,6 +31,7 @@ public class BlockSearchAdvanceTests
         game.Place(alice, attacker);
         attacker.ClearSummoningSickness();
         attacker.Tap();
+        LiveAttack.Declare(alice, bob, attacker);
 
         // Bob has an untapped potential blocker.
         var blocker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -60,7 +61,7 @@ public class BlockSearchAdvanceTests
             turnNumber: 3,
             phase: PhaseStateType.Combat,
             searchedSeat: bob,                   // the DEFENDER
-            preDeclaredAttack: CombatResumeState.FromAttackers(new[] { attacker }, bob));
+            attackersDeclared: true);
 
         var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
 
@@ -94,7 +95,7 @@ public class BlockSearchAdvanceTests
             turnNumber: 3,
             phase: PhaseStateType.Combat,
             searchedSeat: bob,
-            preDeclaredAttack: CombatResumeState.FromAttackers(new[] { attacker }, bob));
+            attackersDeclared: true);
 
         var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
         var decision = sim.Advance(root, Array.Empty<SimMove>());

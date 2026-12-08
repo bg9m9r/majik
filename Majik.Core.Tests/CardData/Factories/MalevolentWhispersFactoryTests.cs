@@ -16,6 +16,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -116,7 +117,7 @@ public class MalevolentWhispersFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 3, StepStateType.PreCombatMain, stack);
         await flow.CastAsync(alice, card, def, agent, ctx, alternativeCost: null);

@@ -141,6 +141,28 @@ public sealed class InvariantContext
     /// <summary>The action taken since the last check point, if any.</summary>
     public TakenAction? CompletedAction { get; set; }
 
+    /// <summary>At <see cref="CheckPoint.Priority"/>: the player the game is
+    /// asking for a priority action. Null at the other check points.</summary>
+    public Player? AskedForPriority { get; set; }
+
+    /// <summary>The turns that began for a player who had left the game
+    /// (CR 800.4k says none does): the player and the turn number.</summary>
+    public List<(Player Player, int Turn)> TurnsBegunForAPlayerWhoHadLeft { get; } = new();
+
+    /// <summary>
+    /// CR 800.4a — <paramref name="player"/> left a game that went on without
+    /// them: two or more players were still in it. Everything they owned left
+    /// the game then. False for a player still in the game, and for the last
+    /// to leave, whose leaving ended it (CR 104.2a: nothing more happens).
+    /// </summary>
+    public bool LeftAGameThatWentOn(Player player)
+    {
+        if (!player.HasLost) return false;
+        var departures = player.Game?.Departures;
+        if (departures?.FirstOrDefault(d => ReferenceEquals(d.Player, player)) is not { } departure) return false;
+        return Players.Count - departures.Count(d => d.Order <= departure.Order) >= 2;
+    }
+
     /// <summary>The zones a player has a card list for.</summary>
     public static readonly IReadOnlyList<ZoneType> Zones = new[]
     {

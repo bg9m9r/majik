@@ -80,7 +80,8 @@ public static class GamePlayersRegistry
 
     /// <summary>
     /// CR 102.1 / 102.4 — every opponent of <paramref name="controller"/> still
-    /// in the game (not the controller, not a player who has left). The
+    /// in the game (not the controller, not a player who has left), in APNAP
+    /// order (CR 101.4). The
     /// mana-ability analogue of
     /// <see cref="Majik.Core.CardData.ContextOpponents.Of"/>: reads the
     /// live player set off this ambient registry at activation. Returns an empty
@@ -90,7 +91,7 @@ public static class GamePlayersRegistry
     public static IEnumerable<Player> OpponentsOf(Player controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        foreach (var p in AllPlayers)
+        foreach (var p in Services.ApnapOrdering.PlayersThisTurn(AllPlayers))
         {
             if (p == null) continue;
             // CR 102.1 — a player is never their own opponent.

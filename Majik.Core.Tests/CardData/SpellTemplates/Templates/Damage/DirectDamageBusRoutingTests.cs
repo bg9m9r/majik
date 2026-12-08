@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Damage;
 
@@ -43,7 +44,7 @@ public class DirectDamageBusRoutingTests
         var p = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // Replay with a real resolver pointing to target.
         spell = DamageSpellFactory.DamageCreatureSpell(3, _ => target, bus, caster);
@@ -69,7 +70,7 @@ public class DirectDamageBusRoutingTests
         var p = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { victim } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in spell.EffectFactory(p)) fx.Execute();
 
         victim.LifeTotal.Should().Be(20, "cancelled intent applies no damage");
@@ -85,7 +86,7 @@ public class DirectDamageBusRoutingTests
         var p = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var fx in spell.EffectFactory(p)) fx.Execute();
 
         target.Damage.Should().Be(2);

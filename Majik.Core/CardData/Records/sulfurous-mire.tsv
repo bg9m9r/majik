@@ -1,4 +1,4 @@
 card	line	proved by	text
 Sulfurous Mire	hash	6ccfa386d8662d14	
-Sulfurous Mire	0	-	(no mana cost) Snow Land — Swamp Mountain
-Sulfurous Mire	1	-	This land enters tapped.
+Sulfurous Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land — Swamp Mountain
+Sulfurous Mire	1	family:enters-tapped(this)	This land enters tapped.

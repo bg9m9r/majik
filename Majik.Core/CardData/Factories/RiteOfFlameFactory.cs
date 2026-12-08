@@ -75,14 +75,14 @@ public static class RiteOfFlameFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Rite of Flame: add {R}{R}, then {R} per Rite of Flame in graveyard.", () =>
+            Effect.WithContext("Rite of Flame: add {R}{R}, then {R} per Rite of Flame in graveyard.", rc =>
             {
-                controller.AddManaToPool(ManaCost.Parse(BaseManaProduced));
+                controller.AddManaToPool(ManaCost.Parse(BaseManaProduced), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
 
                 var bonus = CountCopiesInGraveyard(controller);
                 for (var i = 0; i < bonus; i++)
                 {
-                    controller.AddManaToPool(ManaCost.Parse("R"));
+                    controller.AddManaToPool(ManaCost.Parse("R"), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
                 }
             }),
         };

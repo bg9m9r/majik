@@ -99,7 +99,7 @@ public static class MarshalOfTheLostFactory
         Player owner,
         ContinuousEffectsService? effects,
         TriggerManager? triggers,
-        System.Func<Majik.Core.Combat.Combat, Creature?>? targetResolver = null)
+        System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -123,13 +123,13 @@ public static class MarshalOfTheLostFactory
         Creature card,
         Player owner,
         ContinuousEffectsService? effects,
-        System.Func<Majik.Core.Combat.Combat, Creature?>? targetResolver,
+        System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver,
         TriggerManager? triggers)
     {
         // Capture the combat from the triggering event so the resolve body can
         // read the declared attackers (CR 603.2 — a triggered ability is
         // associated with the specific event that triggered it).
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -172,11 +172,11 @@ public static class MarshalOfTheLostFactory
     }
 
     private static void ResolveAttackTrigger(
-        Majik.Core.Combat.Combat? combat,
+        Majik.Core.Combat.CombatState? combat,
         Creature card,
         Player owner,
         ContinuousEffectsService? effects,
-        System.Func<Majik.Core.Combat.Combat, Creature?>? targetResolver)
+        System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver)
     {
         if (combat == null) return;
         var controller = card.Controller ?? owner;
@@ -184,7 +184,7 @@ public static class MarshalOfTheLostFactory
         // X = "the number of attacking creatures" (CR 613.4). Counted from the
         // captured declared-attackers combat (CR 509 — attackers are locked in
         // before this trigger resolves, so the count is stable).
-        var x = combat.Attackers.Count;
+        var x = combat.AttackingCreatures().Count;
         if (x <= 0) return;
 
         var target = targetResolver?.Invoke(combat)
@@ -197,16 +197,16 @@ public static class MarshalOfTheLostFactory
         layers?.Register(new PumpUntilEndOfTurnEffect(target, x, x));
     }
 
-    private static Creature? DefaultTarget(Majik.Core.Combat.Combat combat, Player controller)
+    private static Creature? DefaultTarget(Majik.Core.Combat.CombatState combat, Player controller)
     {
         // v1 fallback "target creature" — first declared attacker the
         // controller controls (same closure-injection posture as Inti's
         // attack-target resolver).
-        foreach (var atk in combat.Attackers)
+        foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is Permanent-typed (animated manlands
             // may attack); this v1 fallback targets a real attacking CREATURE.
-            if (atk?.Creature is not Creature creature) continue;
+            if (atk is not Creature creature) continue;
             if (ReferenceEquals(creature.Controller, controller)) return creature;
         }
         return null;

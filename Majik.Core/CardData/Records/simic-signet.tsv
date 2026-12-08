@@ -1,4 +1,4 @@
 card	line	proved by	text
 Simic Signet	hash	32254438f3bf7849	
-Simic Signet	0	-	{2} Artifact
-Simic Signet	1	-	{1}, {T}: Add {G}{U}.
+Simic Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Simic Signet	1	family:pay-and-tap-for-mana(1;GU)	{1}, {T}: Add {G}{U}.

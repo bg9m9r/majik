@@ -156,16 +156,16 @@ public static class UtopiaSprawlFactory
             return true;
         });
 
-        var addManaEffect = new Effect(
+        var addManaEffect = Effect.WithContext(
             "Utopia Sprawl — add one mana of the chosen color to the controller " +
             "of the enchanted Forest",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 pendingController = null;
                 // Read the chosen colour LIVE (CR 614.12) — the agent's ETB pick
                 // may have overwritten the seed.
-                controller?.AddManaToPool(choice.SinglePip());
+                controller?.AddManaToPool(choice.SinglePip(), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var trigger = new TriggeredAbility(

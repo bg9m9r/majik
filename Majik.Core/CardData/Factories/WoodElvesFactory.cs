@@ -156,8 +156,6 @@ public static class WoodElvesFactory
                 player.Zones.Battlefield.AddCard(pick);
                 pick.SetZone(ZoneType.Battlefield);
                 pick.SetController(player);
-                if (pick is Permanent perm)
-                    perm.MarkEnteredBattlefield();
             }
         }
 

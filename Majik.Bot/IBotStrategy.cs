@@ -19,7 +19,9 @@ internal interface IBotStrategy
     IReadOnlyList<object> PickTargets(GameContext ctx, Player self, TargetRequest request);
     int PickX(GameContext ctx, Player self);
     int PickMode(GameContext ctx, Player self, IReadOnlyList<string> modes);
-    ManaPayment PickMana(GameContext ctx, Player self, ManaCost cost);
+    /// <summary>The sources to name for <paramref name="cost"/>; none: pay as
+    /// the engine proposes.</summary>
+    IReadOnlyList<ICard> PickMana(GameContext ctx, Player self, ManaCost cost);
     CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Permanent> eligible);
     BlockPlan PickBlockers(GameContext ctx, Player self, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligible);
     IReadOnlyList<ITriggeredAbility> OrderTriggers(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine);

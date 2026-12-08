@@ -568,7 +568,7 @@ public class FxTests
     public void AddMana_AddsParsedManaToPool()
     {
         var p = _game.Alice;
-        Fx.AddMana(p, "{R}{R}{R}");
+        Fx.AddMana(p, "{R}{R}{R}", source: default);
         p.ManaPool.Red.Should().Be(3);
     }
 
@@ -576,15 +576,15 @@ public class FxTests
     public void AddMana_EmptyOrWhitespace_NoOp()
     {
         var p = _game.Alice;
-        Fx.AddMana(p, "");
-        Fx.AddMana(p, "   ");
+        Fx.AddMana(p, "", source: default);
+        Fx.AddMana(p, "   ", source: default);
         p.ManaPool.Total.Should().Be(0);
     }
 
     [Fact]
     public void AddMana_NullPlayer_Throws()
     {
-        Action act = () => Fx.AddMana(null!, "{R}");
+        Action act = () => Fx.AddMana(null!, "{R}", source: default);
         act.Should().Throw<ArgumentNullException>();
     }
 

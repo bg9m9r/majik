@@ -53,7 +53,7 @@ public sealed class RiderManaClassTests
         {
             var t = LiveTable.Create(new Seat(Battlefield: [name]), new Seat());
             var riders = t.In(t.Alice, ZoneType.Battlefield, name).Abilities.OfType<ManaAbility>()
-                .Where(a => a.ProvenanceReaction is not null).ToList();
+                .Where(a => a.Rider is not null).ToList();
             if (NotImplemented.ContainsKey(name))
                 riders.Should().BeEmpty($"{name} now implements its rider: take it off the list");
             else if (riders.Count > 0 && riders.All(ManaPaymentResolver.IsFree)) preferred.Add(name);

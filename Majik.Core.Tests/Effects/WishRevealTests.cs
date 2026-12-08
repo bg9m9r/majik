@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -63,7 +64,7 @@ public class WishRevealTests : IDisposable
             ModeIndex: wish == "Mastermind's Acquisition" ? MastermindsAcquisitionFactory.ModeWishboard : null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: _game.Players);
         foreach (var effect in Definition(wish).EffectFactory(chosen)) effect.Execute();
 

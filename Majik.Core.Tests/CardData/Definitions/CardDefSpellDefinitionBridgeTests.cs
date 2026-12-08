@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -35,7 +36,7 @@ public class CardDefSpellDefinitionBridgeTests
             ModeIndex: null,
             X: null,
             Targets: targetSlots.Select(s => (IReadOnlyList<object>)s).ToArray(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
     // ── Target-request derivation ────────────────────────────────────────────

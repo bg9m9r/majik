@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -80,7 +81,7 @@ public class CoilingRebirthTests
         var agent = new ScriptedAgent();
         // Decline the gift; target the beast in the graveyard.
         agent.QueueTargets(new[] { (object)beast });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -121,7 +122,7 @@ public class CoilingRebirthTests
         var agent = new ScriptedAgent();
         agent.QueueGiftRecipient(_bob);
         agent.QueueTargets(new[] { (object)beast });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -178,7 +179,7 @@ public class CoilingRebirthTests
         var agent = new ScriptedAgent();
         agent.QueueGiftRecipient(_bob);
         agent.QueueTargets(new[] { (object)legend });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(

@@ -35,8 +35,8 @@ public sealed class ScriptedAgent : IPlayerAgent
     private readonly Queue<int> _modes = new();
     private readonly Queue<IReadOnlyList<int>> _modeSets = new();
     private readonly Queue<IReadOnlyList<ITriggeredAbility>> _triggerOrders = new();
-    private readonly Queue<ManaPayment> _manaPayments = new();
-    private readonly Queue<CombatPlan> _attackPlans = new();
+    private readonly Queue<Func<Majik.Core.Payments.PaymentRequest, Majik.Core.Payments.PaymentAnswer>> _manaPayments = new();
+    private readonly Queue<Func<IReadOnlyList<Permanent>, CombatPlan>> _attackPlans = new();
     private readonly Queue<BlockPlan> _blockPlans = new();
     private readonly Queue<Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>> _bottomChoices = new();
     private readonly Queue<ScryAction.ScryDecision> _scryDecisions = new();
@@ -81,8 +81,30 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// entry is the free mode; the rest pay escalate per CR 702.121).</summary>
     public void QueueModes(params int[] modes) => _modeSets.Enqueue(modes.ToList());
     public void QueueTriggerOrder(IReadOnlyList<ITriggeredAbility> order) => _triggerOrders.Enqueue(order);
-    public void QueueMana(ManaPayment p) => _manaPayments.Enqueue(p);
-    public void QueueAttackers(CombatPlan p) => _attackPlans.Enqueue(p);
+    /// <summary>The answer to the next payment prompt (CR 601.2g-h).</summary>
+    public void QueueMana(Majik.Core.Payments.PaymentAnswer answer) => _manaPayments.Enqueue(_ => answer);
+
+    /// <summary>The answer to the next payment prompt, made from its request.</summary>
+    public void QueueMana(Func<Majik.Core.Payments.PaymentRequest, Majik.Core.Payments.PaymentAnswer> answer) =>
+        _manaPayments.Enqueue(answer);
+
+    /// <summary>The next payment prompt is answered with the plan these
+    /// sources stand for (<see cref="Majik.Core.Payments.PaymentRequest.AnswerFrom"/>).</summary>
+    public void QueueManaFrom(params ICard[] sources) => _manaPayments.Enqueue(request => request.AnswerFrom(sources));
+
+    /// <summary><see cref="QueueManaFrom(ICard[])"/>, naming the Phyrexian
+    /// symbols paid with life (CR 107.4f).</summary>
+    public void QueueManaFrom(IReadOnlyList<ICard> sources, IReadOnlyList<ManaColor>? phyrexianLife = null) =>
+        _manaPayments.Enqueue(request => request.AnswerFrom(sources, phyrexianLife));
+
+    /// <summary>Every payment prompt asked so far, in order: what each was
+    /// to pay (CR 601.2f-g).</summary>
+    public IReadOnlyList<Majik.Core.Payments.PaymentRequest> PaymentsAsked => _paymentsAsked;
+
+    private readonly List<Majik.Core.Payments.PaymentRequest> _paymentsAsked = new();
+    public void QueueAttackers(CombatPlan p) => _attackPlans.Enqueue(_ => p);
+    /// <summary>Declare attackers from the creatures the engine offers.</summary>
+    public void QueueAttackers(Func<IReadOnlyList<Permanent>, CombatPlan> choose) => _attackPlans.Enqueue(choose);
     public void QueueBlockers(BlockPlan p) => _blockPlans.Enqueue(p);
     /// <summary>Pre-queue a Scry decision; falls back to all-bottom when queue is empty.</summary>
     public void QueueScryDecision(ScryAction.ScryDecision d) => _scryDecisions.Enqueue(d);
@@ -272,11 +294,15 @@ public sealed class ScriptedAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult(PopOr(_triggerOrders, "trigger order", () => mine));
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => Task.FromResult(PopOr(_manaPayments, "mana", () => ManaPayment.Empty));
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
+    {
+        _paymentsAsked.Add(request);
+        return Task.FromResult(PopOr(_manaPayments, "mana", () => _ => Majik.Core.Payments.PaymentAnswer.Proposed)(request));
+    }
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-        => Task.FromResult(PopOr(_attackPlans, "attackers", () => CombatPlan.None));
+        => Task.FromResult(PopOr(_attackPlans, "attackers", () => _ => CombatPlan.None)(eligibleAttackers));
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
         => Task.FromResult(PopOr(_blockPlans, "blockers", () => BlockPlan.None));
@@ -325,13 +351,54 @@ public sealed class ScriptedAgent : IPlayerAgent
         return Task.FromResult(true);
     }
 
+    private readonly Queue<Func<IReadOnlyList<ICard>, ICard?>> _libraryPicks = new();
+
+    /// <summary>Every library search this agent was asked about, in order:
+    /// the cards offered and the prompt's label (CR 701.19).</summary>
+    public List<(IReadOnlyList<ICard> Candidates, string KindLabel)> LibraryPicksSeen { get; } = new();
+
+    /// <summary>The answer to the next library search: a card of the ones
+    /// offered, or null to find nothing (CR 701.19b). With nothing queued the
+    /// first card offered is found.</summary>
+    public void QueueLibraryPick(Func<IReadOnlyList<ICard>, ICard?> chooser) => _libraryPicks.Enqueue(chooser);
+
     public Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
-        => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
+    {
+        LibraryPicksSeen.Add((candidates.ToList(), kindLabel));
+        if (_libraryPicks.Count == 0) return Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
+        var pick = _libraryPicks.Dequeue()(candidates);
+        if (pick is not null && !candidates.Any(c => ReferenceEquals(c, pick)))
+            throw new InvalidOperationException($"ScriptedAgent: the queued library pick {pick.Name} was not offered ({kindLabel}).");
+        return Task.FromResult(pick);
+    }
+
+    private readonly Queue<int> _replacementOrders = new();
+
+    /// <summary>CR 616.1 — queue the index of the order to pick the next time
+    /// this seat orders replacement effects. Unqueued: the first order.</summary>
+    public void QueueReplacementOrder(int index) => _replacementOrders.Enqueue(index);
+
+    /// <summary>CR 616.1 — the orders this seat was offered, each time it was
+    /// asked to order replacement effects.</summary>
+    public List<IReadOnlyList<string>> ReplacementOrdersAsked { get; } = new();
+
+    public Task<int> ChooseReplacementOrderAsync(
+        GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default)
+    {
+        ReplacementOrdersAsked.Add(orders);
+        return Task.FromResult(_replacementOrders.Count > 0 ? _replacementOrders.Dequeue() : 0);
+    }
+
+    /// <summary>The yes/no questions this seat was asked, in order.</summary>
+    public List<string> YesNoAsked { get; } = new();
 
     public Task<bool> ChooseYesNoAsync(
         string question, BotIntent intent, CancellationToken ct = default)
-        => Task.FromResult(Pop(_yesNoAnswers, "yes/no"));
+    {
+        YesNoAsked.Add(question);
+        return Task.FromResult(Pop(_yesNoAnswers, $"yes/no ({question})"));
+    }
 
     /// <summary>
     /// PLAN 01 (Slice C) — declarative choice sink. Yes/No dequeues a queued

@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Adventures;
 
@@ -179,7 +180,7 @@ public class AdventureCastPipelineTests
 
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, bcg, def, agent, ctx, alternativeCost: exileCast);
@@ -217,7 +218,7 @@ public class AdventureCastPipelineTests
         var exileCast = new ExileCastAlternativeCost("Adventure exile-cast", mr.RuntimeExileCastCost);
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, mr, def, agent, ctx, alternativeCost: exileCast);
@@ -245,7 +246,7 @@ public class AdventureCastPipelineTests
         var exileCast = new ExileCastAlternativeCost("Adventure exile-cast", bcg.RuntimeExileCastCost!);
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, bcg, def, agent, ctx, alternativeCost: exileCast);
@@ -279,7 +280,7 @@ public class AdventureCastPipelineTests
         // No alt-cost — printed cast path.
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, bcg, def, agent, ctx, alternativeCost: null);
@@ -342,7 +343,7 @@ public class AdventureCastPipelineTests
         var def = advSpec.BuildDefinition(_alice, raw => raw);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { new Creature("Dummy", "G", 1, 1) });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Wrong phase — Upkeep rather than Main.
         _game.SetTurn(_alice, StepStateType.Upkeep);
@@ -368,7 +369,7 @@ public class AdventureCastPipelineTests
         var def = advSpec.BuildDefinition(_alice, raw => raw);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = _game.Context(_alice);
 

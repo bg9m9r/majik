@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 /// <summary>
 /// CR 700.2 — modal spells. SpellCastFlow already threads ChooseModeAsync;
@@ -36,7 +37,7 @@ public class ModalSpellTests
 
         var agent = new ScriptedAgent();
         agent.QueueMode(1); // gain 3 life
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = new SpellDefinition(
             Modes: new[] { "Deal 2 damage to any target", "You gain 3 life", "Draw a card" },
@@ -68,7 +69,7 @@ public class ModalSpellTests
 
         var agent = new ScriptedAgent();
         agent.QueueMode(0);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = new SpellDefinition(
             Modes: new[] { "Deal 2 damage to any target", "You gain 3 life", "Draw a card" },

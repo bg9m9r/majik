@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- The ban on process-wide fault sinks (#5023) on its own, for a test
+       project without the counted guards of BannedApi.Tests.props (which carries
+       the same list): the legacy server's tests. -->
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Majik.Core.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CountedBans.Diagnostics.txt" />
+  </ItemGroup>
+
+</Project>

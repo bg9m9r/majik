@@ -1,3 +1,4 @@
+using Majik.Core.Payments;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -63,16 +64,17 @@ public class EscalateManaAffordabilityTests
         return _game.Place(owner, new Creature("Bear", "{1}{G}", 2, 2));
     }
 
-    /// <summary>Cast as the dispatcher does: pick sources for the base cost
-    /// up front, pay them through the CR 601.2h callback.</summary>
+    /// <summary>Cast as the dispatcher does: the plan for the base cost
+    /// chosen up front, paid by the flow at the CR 601.2h step.</summary>
     private Task<Spell> CastLive(ICard card, SpellDefinition def, ScriptedAgent agent)
     {
         var resolver = new ManaPaymentResolver(_effects, _bus);
-        var baseCost = CostReduction.GetEffectiveCost(card, _alice, new[] { _alice, _bob });
-        resolver.TryAutoSelectSources(_alice, baseCost, out var payment).Should().BeTrue();
+        var context = resolver.Context(_alice);
+        var baseCost = TotalCost.ForCast(card, _alice, new[] { _alice, _bob });
+        var plan = Payment.Propose(baseCost, context);
+        plan.Should().NotBeNull();
         return _flow.CastAsync(_alice, card, def, agent, Ctx(),
-            preChosenMana: payment,
-            payManaCost: _ => resolver.Pay(_alice, baseCost, payment));
+            payment: CastPayment.Of(baseCost, plan!, context));
     }
 
     private Sorcery Defiance()

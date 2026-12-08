@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -153,7 +154,7 @@ public class HelpingHandFactoryTests
 
         var def = HelpingHandFactory.BuildSpellDefinition(_alice, o => o, zoneService: zones);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { elf } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { elf } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         elf.Zone.Should().Be(ZoneType.Battlefield);
@@ -169,7 +170,7 @@ public class HelpingHandFactoryTests
     {
         var def = HelpingHandFactory.BuildSpellDefinition(caster, o => o);
         var chosen = new ChosenSpellParams(ModeIndex: null, X: null,
-            Targets: new[] { new object[] { target } }, Mana: ManaPayment.Empty);
+            Targets: new[] { new object[] { target } }, Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
     }
 }

@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -85,7 +86,7 @@ public class TwincastReverberateTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobBolt } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // CR 706.10a — a distinct copy is now on the stack ABOVE Bob's Bolt.
@@ -123,7 +124,7 @@ public class TwincastReverberateTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobBolt } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         stack.Count.Should().Be(2);
@@ -158,7 +159,7 @@ public class TwincastReverberateTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobBolt } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)carol });
@@ -200,7 +201,7 @@ public class TwincastReverberateTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)notASpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         stack.Count.Should().Be(0, "a non-instant/sorcery target produces no copy (CR 608.2b)");

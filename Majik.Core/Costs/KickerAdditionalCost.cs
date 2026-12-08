@@ -16,8 +16,9 @@ namespace Majik.Core.Costs;
 /// Implemented as an <see cref="IAdditionalCost"/> the caller layers
 /// onto a cast via <see cref="Majik.Core.Game.SpellCastFlow"/>'s
 /// <c>additionalCosts</c> list (Buyback / sacrifice-rider shape).
-/// <see cref="Pay"/> pays the kicker mana and stamps
-/// <see cref="Card.WasKicked"/> on the cast card so the resolve body
+/// The kicker mana is part of the spell's total cost (CR 601.2f,
+/// <see cref="ManaAddedToTotal"/>) and is paid with it; <see cref="Pay"/>
+/// only stamps <see cref="Card.WasKicked"/> on the cast card so the resolve body
 /// can branch via <c>chosen.AdditionalCostPayments</c> OR the cheaper
 /// <c>card.WasKicked</c> read. The flag is cleared at the end of
 /// resolution by <see cref="Majik.Core.Game.SpellCastFlow"/>'s
@@ -32,49 +33,28 @@ namespace Majik.Core.Costs;
 /// stacks on it.
 /// </para>
 /// </summary>
-public sealed class KickerAdditionalCost : IAdditionalCost
+public sealed class KickerAdditionalCost : IAddsManaToTotalCost
 {
     private readonly ICard _card;
     private readonly ManaCost _kickerCost;
 
     /// <param name="card">The spell being cast.</param>
     /// <param name="kickerCost">The kicker mana cost.</param>
-    /// <param name="paidWithManaCost">CR 601.2f — true when the caster pays
-    /// the kicker mana together with the spell's mana cost (the dispatcher
-    /// adds <see cref="KickerCost"/> to the total it asks the player to pay;
-    /// see <see cref="AddManaPaidWithSpell"/>). <see cref="Pay"/> then only
-    /// records that the spell was kicked. False (the default) pays the kicker
-    /// from mana already in the pool.</param>
-    public KickerAdditionalCost(ICard card, ManaCost kickerCost, bool paidWithManaCost = false)
+    public KickerAdditionalCost(ICard card, ManaCost kickerCost)
     {
         _card = card ?? throw new ArgumentNullException(nameof(card));
         _kickerCost = kickerCost ?? throw new ArgumentNullException(nameof(kickerCost));
-        PaidWithManaCost = paidWithManaCost;
     }
 
     public ManaCost KickerCost => _kickerCost;
 
-    /// <summary>The kicker mana is part of the spell's total cost (CR 601.2f).</summary>
-    public bool PaidWithManaCost { get; }
+    /// <summary>CR 601.2f / 702.33a — the kicker mana joins the total.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) => _kickerCost;
 
     /// <summary>
-    /// CR 601.2f — the total cost is the mana cost (or alternative cost) plus
-    /// additional costs. Adds the kicker mana of every kicker in
-    /// <paramref name="additional"/> that is paid with the mana cost.
-    /// </summary>
-    public static ManaCost AddManaPaidWithSpell(ManaCost cost, IReadOnlyList<IAdditionalCost>? additional)
-    {
-        if (additional is null) return cost;
-        foreach (var kicker in additional.OfType<KickerAdditionalCost>())
-        {
-            if (kicker.PaidWithManaCost) cost = cost.Combine(kicker.KickerCost);
-        }
-        return cost;
-    }
-    /// <summary>
     /// CR 601.2f — the total cost of a cast for its mana cost: the printed
-    /// mana cost plus the mana of each kicker in <paramref name="additional"/>
-    /// paid with it, then cost increases, less cost reductions (floored at
+    /// mana cost plus the mana of each kicker in <paramref name="additional"/>,
+    /// then cost increases, less cost reductions (floored at
     /// zero once). With no kicker this is the plain effective cost.
     /// </summary>
     public static ManaCost TotalCost(ICard card, Player caster, IEnumerable<Player>? allPlayers, IReadOnlyList<IAdditionalCost>? additional) =>
@@ -85,30 +65,24 @@ public sealed class KickerAdditionalCost : IAdditionalCost
     public string Description => $"Kicker {_kickerCost}";
 
     /// <summary>
-    /// CR 702.33 — Kicker is always optional. Legality reduces to
-    /// "can the caster produce the kicker mana?". The caller decides
-    /// whether to layer the cost; if it's layered, the pipeline must
-    /// pay it (no partial / skip semantics inside the additional-cost
-    /// loop — skipping means not layering it).
+    /// CR 702.33 — Kicker is optional: the caller decides whether to layer
+    /// it. Its mana is in the total cost, so whether it can be paid is the
+    /// payment's question (<see cref="Majik.Core.Payments.Payment"/>).
     /// </summary>
     public bool CanPay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        if (PaidWithManaCost) return true; // paid with the mana cost (CR 601.2f)
-        return caster.ManaPool.Pay(_kickerCost).Success;
+        return true;
     }
 
     /// <summary>
-    /// CR 702.33 / CR 601.2f — pay the kicker mana and stamp the
-    /// resolving card so the resolve body's "if [spell] was kicked"
-    /// branch (CR 702.33b) fires. Returns true on success; on failure
-    /// the card is NOT stamped (no half-paid kicker leaks into the
-    /// resolution branch).
+    /// CR 702.33b — stamp the resolving card so the resolve body's "if
+    /// [spell] was kicked" branch fires. Called by the payment, after it has
+    /// validated that the total (the kicker mana in it) can be paid.
     /// </summary>
     public bool Pay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        if (!PaidWithManaCost && !caster.PayMana(_kickerCost)) return false;
         if (_card is Card concrete)
         {
             concrete.SetWasKicked(true);

@@ -154,11 +154,11 @@ public static class LegionLoyalistFactory
         // among the declared attackers.
         var selfAttacking = false;
         var total = 0;
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (atk?.Creature == null) continue;
+            if (atk == null) continue;
             total++;
-            if (ReferenceEquals(atk.Creature, card)) selfAttacking = true;
+            if (ReferenceEquals(atk, card)) selfAttacking = true;
         }
 
         // CR 508.1f — this creature + at least two others ⇒ ≥3 attackers.

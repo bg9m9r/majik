@@ -1,6 +1,6 @@
 card	line	proved by	text
 Fury	hash	b20b88c7d5b734ae	
 Fury	0	-	{3}{R}{R} Creature — Elemental Incarnation 3/3
-Fury	1	PoolWideningCardsInAGameTests.Fury_DealsItsCombatDamageTwice	Double strike
+Fury	1	PoolWideningCardsInAGameTests.Fury_DealsItsCombatDamageTwice, family:combat-keyword(double strike)	Double strike
 Fury	2	PoolWideningCardsInAGameTests.Fury_DividesFourDamage_AndCanBeEvokedByExilingARedCard	When this creature enters, it deals 4 damage divided as you choose among any number of target creatures and/or planeswalkers.
 Fury	3	PoolWideningCardsInAGameTests.Fury_DividesFourDamage_AndCanBeEvokedByExilingARedCard	Evoke—Exile a red card from your hand.

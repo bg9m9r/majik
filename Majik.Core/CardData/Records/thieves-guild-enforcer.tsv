@@ -1,6 +1,6 @@
 card	line	proved by	text
 Thieves' Guild Enforcer	hash	bda25a1b6bc4d854	
 Thieves' Guild Enforcer	0	-	{B} Creature — Human Rogue 1/1
-Thieves' Guild Enforcer	1	-	Flash
+Thieves' Guild Enforcer	1	family:flash(this)	Flash
 Thieves' Guild Enforcer	2	-	Whenever this creature or another Rogue you control enters, each opponent mills two cards.
 Thieves' Guild Enforcer	3	-	As long as an opponent has eight or more cards in their graveyard, this creature gets +2/+1 and has deathtouch.

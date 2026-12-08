@@ -1,5 +1,5 @@
 card	line	proved by	text
 Twilight Mire	hash	e8d497e2ece89869	
-Twilight Mire	0	-	(no mana cost) Land
-Twilight Mire	1	-	{T}: Add {C}.
-Twilight Mire	2	-	{B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}.
+Twilight Mire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Twilight Mire	1	family:tap-for-mana(C)	{T}: Add {C}.
+Twilight Mire	2	family:filter-mana(B/G)	{B/G}, {T}: Add {B}{B}, {B}{G}, or {G}{G}.

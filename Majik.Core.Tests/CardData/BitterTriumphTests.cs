@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -270,7 +271,7 @@ public class BitterTriumphTests
         var agent = new ScriptedAgent();
         // A target is queued so that only the cost can refuse the cast.
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(
             alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
@@ -296,7 +297,7 @@ public class BitterTriumphTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { targetToken } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {

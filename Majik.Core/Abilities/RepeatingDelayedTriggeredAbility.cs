@@ -27,10 +27,11 @@ public sealed class RepeatingDelayedTriggeredAbility : DelayedTriggeredAbility
         object source,
         Player controller,
         ITriggerCondition condition,
+        About about,
         IEnumerable<ITarget>? targets = null,
         IEnumerable<IEffect>? effects = null,
         Func<bool>? interveningIf = null)
-        : base(source, controller, condition, targets, effects, interveningIf)
+        : base(source, controller, condition, about, targets, effects, interveningIf)
     {
     }
 

@@ -11,6 +11,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Api.Tests;
 
@@ -209,7 +210,7 @@ public class CastPoolFirstAndCancelTests
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
             game.Services.Stack);
 
-        _ = agent.ChooseManaSourcesAsync(ctx, ManaCost.Parse("R"));
+        _ = agent.ChoosePaymentAsync(ctx, Majik.TestSupport.TestPayments.Request(alice, "R"));
 
         agent.ExpectedCommandKinds.Should().BeEquivalentTo(new[]
         {
@@ -223,7 +224,7 @@ public class CastPoolFirstAndCancelTests
     {
         // The agent-level translation: CancelCastCommand at the cost-
         // payment prompt completes the awaiting TCS with
-        // ManaPayment.Cancelled. The dispatch site reads IsCancelled and
+        // PaymentAnswer.Cancelled. The dispatch site reads IsCancelled and
         // aborts the cast.
         var game = new TestGame();
         var alice = game.Alice;
@@ -233,12 +234,12 @@ public class CastPoolFirstAndCancelTests
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
             game.Services.Stack);
 
-        var task = agent.ChooseManaSourcesAsync(ctx, ManaCost.Parse("R"));
+        var task = agent.ChoosePaymentAsync(ctx, Majik.TestSupport.TestPayments.Request(alice, "R"));
         agent.Submit(new CancelCastCommand { PlayerId = alice.Id });
 
         var payment = await task;
         payment.IsCancelled.Should().BeTrue();
-        payment.Should().BeSameAs(ManaPayment.Cancelled);
+        payment.Should().BeSameAs(PaymentAnswer.Cancelled);
     }
 
     // ── helpers ─────────────────────────────────────────────────────────

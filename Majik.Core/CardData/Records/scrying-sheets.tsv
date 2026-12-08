@@ -1,5 +1,5 @@
 card	line	proved by	text
 Scrying Sheets	hash	89b785eb0f89f44a	
 Scrying Sheets	0	-	(no mana cost) Snow Land
-Scrying Sheets	1	-	{T}: Add {C}.
+Scrying Sheets	1	family:tap-for-mana(C)	{T}: Add {C}.
 Scrying Sheets	2	-	{1}{S}, {T}: Look at the top card of your library. If that card is snow, you may reveal it and put it into your hand.

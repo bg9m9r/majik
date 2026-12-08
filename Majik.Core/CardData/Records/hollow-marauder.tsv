@@ -2,5 +2,5 @@ card	line	proved by	text
 Hollow Marauder	hash	c7036015f0cfdf8d	
 Hollow Marauder	0	-	{6}{B} Creature — Specter Rogue 4/2
 Hollow Marauder	1	-	This spell costs {1} less to cast for each creature card in your graveyard.
-Hollow Marauder	2	-	Flying
+Hollow Marauder	2	family:combat-keyword(flying)	Flying
 Hollow Marauder	3	-	When this creature enters, any number of target opponents each discard a card. For each of those opponents who didn't discard a card with mana value 4 or greater, draw a card.

@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -79,7 +80,7 @@ public class HardEvidenceFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { bear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -115,7 +116,7 @@ public class HardEvidenceFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { myBear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -148,7 +149,7 @@ public class HardEvidenceFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { bear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // Bear leaves the battlefield (e.g. dies) before Hard Evidence
         // resolves.
@@ -187,7 +188,7 @@ public class HardEvidenceFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { island },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

@@ -1,7 +1,7 @@
 card	line	proved by	text
 Slogurk, the Overslime	hash	ecf3cd2c9ef687bd	
 Slogurk, the Overslime	0	-	{1}{G}{U} Legendary Creature — Ooze 3/3
-Slogurk, the Overslime	1	-	Trample
+Slogurk, the Overslime	1	family:combat-keyword(trample)	Trample
 Slogurk, the Overslime	2	-	Whenever a land card is put into your graveyard from anywhere, put a +1/+1 counter on Slogurk.
 Slogurk, the Overslime	3	-	Remove three +1/+1 counters from Slogurk: Return it to its owner's hand.
 Slogurk, the Overslime	4	-	When Slogurk leaves the battlefield, return up to three target land cards from your graveyard to your hand.

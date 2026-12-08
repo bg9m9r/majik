@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -53,7 +54,7 @@ public class SpellDefinitionResolverFactoryTests
         var chosen = new ChosenSpellParams(
             null, null,
             new[] { new object[] { bob } },
-            Majik.Core.Players.Agents.ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
         bob.LifeTotal.Should().Be(17, "the resolved definition is a real 3-damage effect");
     }

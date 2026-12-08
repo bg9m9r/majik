@@ -78,21 +78,7 @@ public static class CracklingDrakeFactory
         // ETB triggered ability — CR 603.6a.
         //   "When this creature enters, draw a card."
         // ---------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName} — controller draws a card on ETB",
-            () =>
-            {
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 704.5b — empty library; SBA resolves loss on next pass.
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-
-                // Move Library → Hand (CR 121.1).
-                Fx.CompleteDraw(owner, top);
-            });
+        var etbEffect = Fx.ControllerDraws(card, 1, $"{CardName} — controller draws a card on ETB");
 
         var etbTrigger = new TriggeredAbility(
             source: card,

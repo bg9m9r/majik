@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -138,7 +139,7 @@ public class EmptyTheWarrensTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -161,7 +162,7 @@ public class EmptyTheWarrensTests
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             card, _alice, targets: null, costs: null, effects: spellEffects);
         _game.Place(_alice, card, ZoneType.Stack);
@@ -204,7 +205,7 @@ public class EmptyTheWarrensTests
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             card, _alice, targets: null, costs: null, effects: spellEffects);
         _game.Place(_alice, card, ZoneType.Stack);

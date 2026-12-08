@@ -13,14 +13,14 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
 /// <summary>
 /// Tests for <see cref="KickerAdditionalCost"/> — CR 702.33 additive
-/// optional cast cost. Covers the cost primitive itself
-/// (<see cref="KickerAdditionalCost.CanPay"/> /
-/// <see cref="KickerAdditionalCost.Pay"/>), the cast-pipeline
+/// optional cast cost. Covers its mana in the total cost and what paying
+/// that total does, the cast-pipeline
 /// integration through <see cref="SpellCastFlow"/> (Burst Lightning
 /// is the canonical kicker-bearing factory), the bot-side
 /// <see cref="KickerAltCostProbe"/> discovery surface, and the
@@ -68,36 +68,38 @@ public class KickerAdditionalCostTests
         cost.Description.Should().Contain("4");
     }
 
-    // ── CanPay / Pay primitives ──────────────────────────────────────────────
+    // ── The kicked total cost (CR 601.2f-h) ──────────────────────────────────
 
     [Fact]
-    public void CanPay_WithSufficientMana_ReturnsTrue()
+    public void TheKickedTotal_IsPayable_WithTheManaForIt()
     {
         var bl = BurstLightningFactory.Create(_alice);
-        _alice.AddManaToPool(ManaCost.Parse("{4}"));
+        _alice.AddManaToPool(ManaCost.Parse("{4}{R}"));
 
         var cost = new KickerAdditionalCost(bl, ManaCost.Parse("{4}"));
-        cost.CanPay(_alice).Should().BeTrue();
+        TestPayments.CanPayCast(_alice, bl, cost).Should().BeTrue();
     }
 
     [Fact]
-    public void CanPay_WithInsufficientMana_ReturnsFalse()
+    public void TheKickedTotal_IsNotPayable_ShortOfTheKickerMana()
     {
         var bl = BurstLightningFactory.Create(_alice);
-        // No mana in pool.
+        _alice.AddManaToPool(ManaCost.Parse("{R}"));
+
         var cost = new KickerAdditionalCost(bl, ManaCost.Parse("{4}"));
-        cost.CanPay(_alice).Should().BeFalse();
+        TestPayments.CanPayCast(_alice, bl).Should().BeTrue();
+        TestPayments.CanPayCast(_alice, bl, cost).Should().BeFalse();
     }
 
     [Fact]
-    public void Pay_DrainsManaAndStampsCardWasKicked()
+    public void PayingTheKickedTotal_SpendsTheKickerMana_AndStampsCardWasKicked()
     {
         var bl = BurstLightningFactory.Create(_alice);
-        _alice.AddManaToPool(ManaCost.Parse("{4}"));
+        _alice.AddManaToPool(ManaCost.Parse("{4}{R}"));
         bl.WasKicked.Should().BeFalse();
 
         var cost = new KickerAdditionalCost(bl, ManaCost.Parse("{4}"));
-        cost.Pay(_alice).Should().BeTrue();
+        TestPayments.PayCast(_alice, bl, cost).Paid.Should().BeTrue();
 
         bl.WasKicked.Should().BeTrue();
         // Mana pool drained.
@@ -105,16 +107,17 @@ public class KickerAdditionalCostTests
     }
 
     [Fact]
-    public void Pay_WithInsufficientMana_ReturnsFalseAndDoesNotStamp()
+    public void PayingTheKickedTotal_ShortOfMana_PaysNothing_AndDoesNotStamp()
     {
         var bl = BurstLightningFactory.Create(_alice);
-        // No mana in pool.
+        _alice.AddManaToPool(ManaCost.Parse("{R}"));
 
         var cost = new KickerAdditionalCost(bl, ManaCost.Parse("{4}"));
-        cost.Pay(_alice).Should().BeFalse();
+        TestPayments.PayCast(_alice, bl, cost).Paid.Should().BeFalse();
 
-        // CR 601.2g — failed payment does not stamp the sentinel.
+        // CR 601.2h — no partial payment, and no stamp.
         bl.WasKicked.Should().BeFalse();
+        _alice.ManaPool.Total.Should().Be(1);
     }
 
     // ── Burst Lightning cast-pipeline integration ────────────────────────────
@@ -128,7 +131,7 @@ public class KickerAdditionalCostTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -152,12 +155,12 @@ public class KickerAdditionalCostTests
         var bl = BurstLightningFactory.Create(_alice);
         _game.Place(_alice, bl, ZoneType.Hand);
 
-        // Alice has the kicker {4} in her pool ready to be drained.
-        _alice.AddManaToPool(ManaCost.Parse("{4}"));
+        // {R} and the kicker {4} float, ready to pay the total.
+        _alice.AddManaToPool(ManaCost.Parse("{4}{R}"));
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -168,12 +171,13 @@ public class KickerAdditionalCostTests
             _alice, bl,
             BurstLightningFactory.BuildSpellDefinition(bl, t => t),
             agent, ctx,
-            additionalCosts: additional);
+            additionalCosts: additional,
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
         // CR 702.33b — kicker stamps the resolving spell + the cast
         // card prior to resolution so the resolve body branches.
         spell.WasKicked.Should().BeTrue();
-        // Mana pool drained by the kicker payment.
+        // The total, {4}{R}, was paid.
         _alice.ManaPool.IsEmpty.Should().BeTrue();
 
         spell.Resolve();
@@ -190,11 +194,11 @@ public class KickerAdditionalCostTests
         // kicked spell finishes resolving.
         var bl = BurstLightningFactory.Create(_alice);
         _game.Place(_alice, bl, ZoneType.Hand);
-        _alice.AddManaToPool(ManaCost.Parse("{4}"));
+        _alice.AddManaToPool(ManaCost.Parse("{4}{R}"));
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -203,7 +207,8 @@ public class KickerAdditionalCostTests
             _alice, bl,
             BurstLightningFactory.BuildSpellDefinition(bl, t => t),
             agent, ctx,
-            additionalCosts: new[] { BurstLightningFactory.BuildAdditionalCost(bl) });
+            additionalCosts: new[] { BurstLightningFactory.BuildAdditionalCost(bl) },
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
         bl.WasKicked.Should().BeTrue("the cost primitive stamps the card during cast announcement");
 

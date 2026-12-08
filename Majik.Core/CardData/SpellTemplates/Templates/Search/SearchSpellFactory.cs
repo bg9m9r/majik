@@ -65,9 +65,7 @@ internal static class SearchSpellFactory
                 .ConfigureAwait(false);
             if (pick != null)
             {
-                caster.Zones.Library.RemoveCard(pick);
-                caster.Zones.Hand.AddCard(pick);
-                pick.SetZone(ZoneType.Hand);
+                await PutIntoHandAsync(pick, caster, ctx).ConfigureAwait(false);
             }
             // CR 701.20a — "If a player searches a library, that library
             // is shuffled afterward." LibraryShuffle pulls the active
@@ -76,6 +74,26 @@ internal static class SearchSpellFactory
             // Shuffles whether or not a card was actually found.
             LibraryShuffle.ShuffleLibrary(caster, $"search/{kindRaw}");
         }) });
+
+    /// <summary>
+    /// A card found in <paramref name="caster"/>'s library goes to their hand
+    /// through the game's <see cref="ZoneService"/>, so the move is offered to
+    /// the replacement effects and announced once like any other zone change
+    /// (CR 400.7, 614). With no live service (a card built outside a game) the
+    /// zones are changed directly.
+    /// </summary>
+    private static async ValueTask PutIntoHandAsync(ICard found, Player caster, ResolutionContext ctx)
+    {
+        var zones = ZoneServiceRegistry.Get(caster);
+        if (zones != null)
+        {
+            await zones.MoveCardAsync(found, ZoneType.Library, ZoneType.Hand, ctx, caster).ConfigureAwait(false);
+            return;
+        }
+        caster.Zones.Library.RemoveCard(found);
+        caster.Zones.Hand.AddCard(found);
+        found.SetZone(ZoneType.Hand);
+    }
 
     // The four "Farseek" basic land TYPES (CR 305.6) — note this is a TYPE
     // match (CardSubtype), not a name match, so it catches nonbasic duals /
@@ -224,6 +242,10 @@ internal static class SearchSpellFactory
             // Move the first pick to battlefield tapped (when present).
             // Second pick to hand (when present). When only one pick was
             // made it goes to the battlefield tapped — see class docs.
+            // "reveal those cards" (CR 701.20a): every card found, while it
+            // is still in the library, the one for the hand too.
+            foreach (var found in picks) LibrarySearch.PublishRevealIfRequested(caster, found, effectLabel);
+
             if (picks.Count >= 1)
             {
                 var bfPick = picks[0];
@@ -232,10 +254,7 @@ internal static class SearchSpellFactory
             }
             if (picks.Count >= 2)
             {
-                var handPick = picks[1];
-                caster.Zones.Library.RemoveCard(handPick);
-                caster.Zones.Hand.AddCard(handPick);
-                handPick.SetZone(ZoneType.Hand);
+                await PutIntoHandAsync(picks[1], caster, ctx).ConfigureAwait(false);
             }
 
             // CR 701.20a — shuffle once after the search effect, even

@@ -121,7 +121,7 @@ public static class AjaniNacatlPariahFactory
             {
                 Fx.Inline($"{FrontName}: you may exile him, then return him transformed", async rc =>
                 {
-                    if (!rc.SourceIsTheObjectThatTriggered(card)) return;
+                    if (!rc.SourceIsStillThatPermanent(card)) return;
                     if (rc.AgentFor(rc.Controller) is { } agent
                         && !await agent.ChooseOptionalAsync(
                             "Exile Ajani, then return him to the battlefield transformed?",
@@ -191,9 +191,10 @@ public static class AjaniNacatlPariahFactory
         {
             Fx.Inline($"{BackName}: each opponent keeps one of each type and sacrifices the rest", async rc =>
             {
-                if (rc.Game is not { } game) return;
+                if (rc.Game is null) return;
                 var sacrificed = new List<(Permanent Permanent, Player By)>();
-                foreach (var opponent in game.AllPlayers.Where(p => !ReferenceEquals(p, rc.Controller)))
+                // CR 101.4 — the opponents choose in APNAP order.
+                foreach (var opponent in EachPlayer.OpponentsOf(rc, rc.Controller))
                 {
                     var nonland = PermanentsOf(opponent)
                         .Where(p => !CurrentTypes.HasType(p, CardType.Land)).ToList();

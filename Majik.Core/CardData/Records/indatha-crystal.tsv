@@ -1,5 +1,5 @@
 card	line	proved by	text
 Indatha Crystal	hash	972bf04d2e9c63b5	
-Indatha Crystal	0	-	{3} Artifact
-Indatha Crystal	1	-	{T}: Add {W}, {B}, or {G}.
-Indatha Crystal	2	-	Cycling {2}
+Indatha Crystal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Indatha Crystal	1	family:tap-for-mana(W or B or G)	{T}: Add {W}, {B}, or {G}.
+Indatha Crystal	2	family:cycling({2})	Cycling {2}

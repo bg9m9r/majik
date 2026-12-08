@@ -245,7 +245,7 @@ public static class IsochronScepterFactory
                         ModeIndex: null,
                         X: null,
                         Targets: Array.Empty<IReadOnlyList<object>>(),
-                        Mana: ManaPayment.Empty,
+                        Mana: Majik.Core.Payments.PaymentPlan.Empty,
                         Caster: controller);
 
                     foreach (var effect in def.EffectFactory(p))

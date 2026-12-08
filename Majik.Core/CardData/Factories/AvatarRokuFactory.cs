@@ -138,7 +138,7 @@ public static class AvatarRokuFactory
             rc =>
             {
                 var controller = creature.Controller ?? owner;
-                controller.AddManaToPool(redMana, lasts: Majik.Core.Mana.ManaDuration.Combat);
+                controller.AddManaToPool(redMana, rc.ManaSource(creature), Majik.Core.Mana.ManaDuration.Combat);
             });
 
         var attackTrigger = new TriggeredAbility(

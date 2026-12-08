@@ -41,7 +41,7 @@ namespace Majik.Core.Costs;
 /// with <c>TimesKicked == 0</c>.
 /// </para>
 /// </summary>
-public sealed class MultikickerAdditionalCost : IAdditionalCost
+public sealed class MultikickerAdditionalCost : IAddsManaToTotalCost
 {
     private readonly ICard _card;
     private readonly ManaCost _perKickCost;
@@ -69,61 +69,37 @@ public sealed class MultikickerAdditionalCost : IAdditionalCost
     public string Description =>
         Times <= 0 ? "Multikicker (not paid)" : $"Multikicker {_perKickCost} ×{Times}";
 
-    /// <summary>
-    /// CR 702.32 — legality reduces to "can the caster produce the kicker
-    /// mana <see cref="Times"/> times?". A <see cref="Times"/> of 0 is always
-    /// payable (nothing to pay). Simulates the N successive per-kick payments
-    /// against a non-destructive copy of the pool so an aggregate shortfall
-    /// is caught before any mana is committed.
-    /// </summary>
+    /// <summary>CR 601.2f / 702.33c — the multikicker mana, <see cref="Times"/>
+    /// times over, joins the total; null when not kicked.</summary>
+    public ManaCost? ManaAddedToTotal(Player caster, ICard? spell)
+    {
+        if (Times <= 0) return null;
+        var total = _perKickCost;
+        for (var i = 1; i < Times; i++) total = total.Combine(_perKickCost);
+        return total;
+    }
+
+    /// <summary>Whether the mana can be paid is the payment's question
+    /// (<see cref="Majik.Core.Payments.Payment"/>): the cost has no other
+    /// part.</summary>
     public bool CanPay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        if (Times <= 0) return true;
-
-        var pool = caster.ManaPool;
-        for (var i = 0; i < Times; i++)
-        {
-            var (next, success) = pool.Pay(_perKickCost);
-            if (!success) return false;
-            pool = next;
-        }
         return true;
     }
 
     /// <summary>
-    /// CR 702.32 / CR 601.2f — pay the kicker mana <see cref="Times"/> times
-    /// and stamp the resolving card's kick count so the resolve body / ETB
-    /// rider (Everflowing Chalice's "for each time it was kicked", CR 702.32c)
-    /// can scale on it. A <see cref="Times"/> of 0 pays nothing, stamps a
-    /// count of 0, and returns true. The full aggregate is affordability-
-    /// checked first (CR 601.2g — no partially-paid multikicker leaks into
-    /// resolution); only then are the N per-kick payments committed and the
-    /// card stamped.
+    /// CR 702.33c — stamp the resolving card's kick count so the resolve
+    /// body / ETB rider (Everflowing Chalice's "for each time it was kicked")
+    /// can scale on it. Called by the payment, after it has validated the
+    /// total.
     /// </summary>
     public bool Pay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-
-        if (Times <= 0)
-        {
-            if (_card is Card zero) zero.SetTimesKicked(0);
-            return true;
-        }
-
-        // CR 601.2g — verify the whole multikicker is affordable before
-        // committing any of the N payments, so the pool can't be left
-        // half-drained on a shortfall.
-        if (!CanPay(caster)) return false;
-
-        for (var i = 0; i < Times; i++)
-        {
-            if (!caster.PayMana(_perKickCost)) return false;
-        }
-
         if (_card is Card concrete)
         {
-            concrete.SetTimesKicked(Times);
+            concrete.SetTimesKicked(Math.Max(0, Times));
         }
         return true;
     }

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Bog Imp	hash	b2bd49dc5c552e33	
-Bog Imp	0	-	{1}{B} Creature — Imp 1/1
-Bog Imp	1	-	Flying
+Bog Imp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Imp 1/1
+Bog Imp	1	family:combat-keyword(flying)	Flying

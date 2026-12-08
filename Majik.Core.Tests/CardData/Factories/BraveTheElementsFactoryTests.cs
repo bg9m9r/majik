@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -141,7 +142,7 @@ public class BraveTheElementsFactoryTests
             ModeIndex: BraveTheElementsFactory.ModeGreen,
             X: null,
             Targets: new IReadOnlyList<object>[0],
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();

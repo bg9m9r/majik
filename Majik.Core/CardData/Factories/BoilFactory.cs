@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -83,7 +84,7 @@ public static class BoilFactory
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var islands = pl.Zones.Battlefield.GetCards()
                         .OfType<Permanent>()

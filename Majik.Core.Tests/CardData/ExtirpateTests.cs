@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -105,7 +106,7 @@ public class ExtirpateTests
         var startingLife = _alice.LifeTotal;
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var graveyardCards = new ICard[] { graveBolt };
@@ -144,7 +145,7 @@ public class ExtirpateTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)swamp });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var def = ExtirpateFactory.BuildDefinition(new ICard[] { swamp });
@@ -173,7 +174,7 @@ public class ExtirpateTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

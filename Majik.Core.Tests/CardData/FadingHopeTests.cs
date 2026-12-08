@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -83,7 +84,7 @@ public class FadingHopeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Scry decision: put the peeked top card on the bottom.
         agent.QueueScryDecision(new ScryAction.ScryDecision(
             ToBottom: new ICard[] { topCard },
@@ -124,7 +125,7 @@ public class FadingHopeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)dragon });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Queue a scry decision that, if (incorrectly) consumed, would reorder
         // the library — proving the scry did NOT fire when it stays untouched.
         agent.QueueScryDecision(new ScryAction.ScryDecision(
@@ -165,7 +166,7 @@ public class FadingHopeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)golem });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         agent.QueueScryDecision(new ScryAction.ScryDecision(
             ToBottom: new ICard[] { topCard },
             TopOrder: Array.Empty<ICard>()));
@@ -199,7 +200,7 @@ public class FadingHopeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         _game.SetAgent(_alice, agent);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);

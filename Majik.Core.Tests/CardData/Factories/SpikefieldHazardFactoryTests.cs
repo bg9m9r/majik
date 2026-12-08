@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -99,7 +100,7 @@ public class SpikefieldHazardFactoryTests
         bob.Zones.Battlefield.AddCard(bear);
 
         var def = SpikefieldHazardFactory.BuildSpellDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -113,7 +114,7 @@ public class SpikefieldHazardFactoryTests
         var bob = new Player("Bob", 20);
 
         var def = SpikefieldHazardFactory.BuildSpellDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bob } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bob } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -135,7 +136,7 @@ public class SpikefieldHazardFactoryTests
         bob.Zones.Battlefield.AddCard(goblin);
 
         var def = SpikefieldHazardFactory.BuildSpellDefinition(alice, o => o, replacements: bus);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { goblin } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { goblin } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -173,7 +174,7 @@ public class SpikefieldHazardFactoryTests
         bob.Zones.Battlefield.AddCard(bystander);
 
         var def = SpikefieldHazardFactory.BuildSpellDefinition(alice, o => o, replacements: bus);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { goblin } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { goblin } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Beast Within	hash	f7733333dd77d654	
-Beast Within	0	-	{2}{G} Instant
-Beast Within	1	-	Destroy target permanent. Its controller creates a 3/3 green Beast creature token.
+Beast Within	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Instant
+Beast Within	1	CommanderDeckCardsInAGameTests.BeastWithin_DestroysTheTargetPermanent_AndItsControllerCreatesABeast, CommanderDeckCardsInAGameTests.BeastWithin_OnAnIndestructiblePermanent_StillGivesItsControllerABeast, CommanderDeckCardsInAGameTests.BeastWithin_TheToken_IsAGreenBeastCreature	Destroy target permanent. Its controller creates a 3/3 green Beast creature token.

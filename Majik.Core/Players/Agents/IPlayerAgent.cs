@@ -592,20 +592,15 @@ public interface IPlayerAgent
         GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default);
 
     /// <summary>
-    /// Pick which mana sources to tap to pay a cost.
+    /// CR 601.2g-h — how a cost is paid. The request carries the cost, what it
+    /// is for and the engine's proposal; the answer returns the proposal
+    /// (<see cref="Majik.Core.Payments.PaymentAnswer.Proposed"/>), the
+    /// player's own <see cref="Majik.Core.Payments.PaymentPlan"/> (which mana
+    /// ability of each source, which units pay which symbol, which Phyrexian
+    /// symbols are paid with life), or a cancel.
     /// </summary>
-    Task<ManaPayment> ChooseManaSourcesAsync(
-        GameContext ctx, ManaCost cost, CancellationToken ct = default);
-
-    /// <summary>
-    /// CR 601.2g-h — the same prompt, naming what the mana pays for (display
-    /// only: the answer and its handling are unchanged). Agents that render
-    /// the prompt (RemoteAgent) override it; every other agent answers it as
-    /// <see cref="ChooseManaSourcesAsync(GameContext, ManaCost, CancellationToken)"/>.
-    /// </summary>
-    Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => ChooseManaSourcesAsync(ctx, cost, ct);
+    Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default);
 
     /// <summary>
     /// Declare attackers (Rule 508). Empty plan = attack with nothing. The
@@ -912,7 +907,7 @@ public interface IPlayerAgent
     /// ability resolves (Mana Leak's target's controller, a Pact's caster at
     /// their upkeep, echo). Asked only when the payer can pay; on "yes" the
     /// engine then asks for mana sources through
-    /// <see cref="ChooseManaSourcesForAsync"/> (Cancel there means "not paid").
+    /// <see cref="ChoosePaymentAsync"/> (Cancel there means "not paid").
     /// <para>
     /// Default: a declarative Yes/No through <see cref="ChooseAsync"/> carrying
     /// the question and <see cref="PaymentOffer.Intent"/> (whose own default is

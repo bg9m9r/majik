@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests.Invariants;
@@ -94,8 +95,7 @@ public class InvariantDetectionTests
     [Fact]
     public void Combat_AnAttackerOutsideTheCombatPhase_IsFound()
     {
-        using var scope = CombatMembershipRegistryProvider.PushScope();
-        CombatMembershipRegistryProvider.Current.RecordAttacker(Put(ZoneType.Battlefield));
+        LiveAttack.Declare(_facade.Alice, _facade.Bob, Put(ZoneType.Battlefield));
 
         Kinds(new CombatStateInvariant(), Game(StepStateType.PostCombatMain)).Should().Equal("outside-combat");
         Kinds(new CombatStateInvariant(), Game(StepStateType.DeclareBlockers)).Should().BeEmpty();
@@ -104,11 +104,22 @@ public class InvariantDetectionTests
     [Fact]
     public void ManaPools_ManaLeftAfterAStep_IsFound_UnlessItDoesNotEmpty()
     {
-        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), lasts: Majik.Core.Mana.ManaDuration.Turn);
+        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), source: default, Majik.Core.Mana.ManaDuration.Turn);
         Kinds(new ManaPoolEmptiesInvariant(), Game()).Should().BeEmpty();
 
         _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"));
         Kinds(new ManaPoolEmptiesInvariant(), Game()).Should().Equal("floating-mana");
+    }
+
+    [Fact]
+    public void ManaPools_AUnitNoObjectMade_IsFound()
+    {
+        var source = Put(ZoneType.Battlefield);
+        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), source.Ref, Majik.Core.Mana.ManaDuration.Step);
+        Kinds(new ManaUnitSourceInvariant(), Game()).Should().BeEmpty();
+
+        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), source: default, Majik.Core.Mana.ManaDuration.Step);
+        Kinds(new ManaUnitSourceInvariant(), Game()).Should().Equal("mana-without-source");
     }
 
     [Fact]

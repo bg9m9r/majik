@@ -1,6 +1,6 @@
 card	line	proved by	text
 The Mycosynth Gardens	hash	f40450391d896438	
 The Mycosynth Gardens	0	-	(no mana cost) Land — Sphere
-The Mycosynth Gardens	1	-	{T}: Add {C}.
-The Mycosynth Gardens	2	-	{1}, {T}: Add one mana of any color.
+The Mycosynth Gardens	1	family:tap-for-mana(C)	{T}: Add {C}.
+The Mycosynth Gardens	2	family:pay-and-tap-for-mana(1;any color)	{1}, {T}: Add one mana of any color.
 The Mycosynth Gardens	3	-	{X}, {T}: This land becomes a copy of target nontoken artifact you control with mana value X.

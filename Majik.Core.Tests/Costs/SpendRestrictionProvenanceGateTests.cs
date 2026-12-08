@@ -10,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -72,7 +73,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("2"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: grizzly, out _, out _);
 
         success.Should().BeFalse("Eldrazi Temple's {C}{C} only pays Eldrazi spells (CR 106.4)");
@@ -90,7 +91,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("2"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: eldrazi, out _, out _);
 
         success.Should().BeTrue("Eldrazi Temple's {C}{C} pays an Eldrazi spell");
@@ -108,7 +109,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("2"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: null, out _, out _);
 
         success.Should().BeFalse("Eldrazi-only colorless mana can't pay an ability cost");
@@ -129,7 +130,7 @@ public class SpendRestrictionProvenanceGateTests
         var spell = new Sorcery("Lava Spike", manaCost: "1");
         var success = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: spell, out _, out _);
 
         success.Should().BeTrue("the unrestricted {T}: Add {C} ability pays any {1} spell");
@@ -155,7 +156,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("GG"),
-            new ManaPayment(new ICard[] { citadel }),
+            new ICard[] { citadel },
             spentOn: spell, out _, out _);
 
         success.Should().BeFalse("Sunken Citadel's double-mana pays no spell (land abilities only, CR 106.4)");
@@ -179,7 +180,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { boseiju }),
+            new ICard[] { boseiju },
             spentOn: bolt, out _, out _);
 
         success.Should().BeTrue("Boseiju's {C} pays the {1} instant cost");
@@ -198,7 +199,7 @@ public class SpendRestrictionProvenanceGateTests
 
         resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { boseiju }),
+            new ICard[] { boseiju },
             spentOn: divination, out _, out _);
 
         divination.PendingCastUncounterable.Should().BeTrue(
@@ -218,7 +219,7 @@ public class SpendRestrictionProvenanceGateTests
 
         resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { boseiju }),
+            new ICard[] { boseiju },
             spentOn: bear, out _, out _);
 
         bear.PendingCastUncounterable.Should().BeFalse(
@@ -248,7 +249,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("R"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: goblin, out _, out _);
 
         success.Should().BeTrue("Cavern's any-color mana pays a chosen-type creature spell");
@@ -271,7 +272,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: bear, out _, out _);
 
         success.Should().BeTrue();
@@ -299,7 +300,7 @@ public class SpendRestrictionProvenanceGateTests
             _alice);
 
         var success = resolver.Pay(
-            _alice, ManaCost.Parse("1"), ManaPayment.Empty,
+            _alice, ManaCost.Parse("1"), System.Array.Empty<Majik.Core.Cards.ICard>(),
             spentOn: goblin, out _, out _);
 
         success.Should().BeTrue("the unrestricted {C} pays a {1} generic pip");

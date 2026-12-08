@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Artifact = Majik.Core.Cards.Artifact;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -60,7 +61,7 @@ public class GalvanicBlastFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { target },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     // -------------------------------------------------------------------------
     // Identity + dispatch

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Fetid Heath	hash	3ee21896eec2de61	
-Fetid Heath	0	-	(no mana cost) Land
-Fetid Heath	1	-	{T}: Add {C}.
-Fetid Heath	2	-	{W/B}, {T}: Add {W}{W}, {W}{B}, or {B}{B}.
+Fetid Heath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Fetid Heath	1	family:tap-for-mana(C)	{T}: Add {C}.
+Fetid Heath	2	family:filter-mana(W/B)	{W/B}, {T}: Add {W}{W}, {W}{B}, or {B}{B}.

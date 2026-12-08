@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -48,7 +49,7 @@ public class LiveOrDieFactoryTests
             ModeIndex: modeIndex,
             X: null,
             Targets: Slots(modeIndex, targets),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
     private Creature MakeCreature(string name, Player owner, ZoneType zone)

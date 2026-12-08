@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Search;
 
@@ -40,7 +41,7 @@ public class LibraryPickAgentTests
         foreach (var fx in spell.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }
@@ -65,7 +66,7 @@ public class LibraryPickAgentTests
         foreach (var fx in spell.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }

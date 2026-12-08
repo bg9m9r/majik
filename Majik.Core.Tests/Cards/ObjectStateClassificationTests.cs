@@ -41,8 +41,8 @@ public class ObjectStateClassificationTests
         "Card._castTimingRestriction", "Card._restrictedCastZones", "Card.IsVanillaShell",
         "Card.SelfManagesEntersWithCounters", "Card.PrintedEvoke", "Card.PrintedFlashback",
         "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedDiscardedThisTurnCost", "Card.PrintedAlternativeCost", "Card.UnreadAlternativeCost", "Card.PrintedSuspend", "Card.PrintedEscape", "Card.MiracleCost",
-        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.ZoneChanged", "Card.HeldBy",
-        "Card._commitDepth", "Card._keepsIdentity",
+        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.Timestamp", "Card.ZoneChanged", "Card.HeldBy",
+        "Card._commitDepth", "Card._keepsIdentity", "Card.HasLeftTheGame",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
         "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
@@ -68,14 +68,12 @@ public class ObjectStateClassificationTests
         "ContinuousEffectsService.ReportedReentry",
         // trigger scratch: the life amount a trigger saw, until it resolves
         // wiring: the card's graveyard-cast permission registration
-        "FestivalOfEmbersFactory._gates",
         // wiring: which cards already have their graveyard-exile ability bound
         "GraveyardExileBinder.Bound",
         // wiring: a hand's reveal list, kept per player
         "HandReveals.Lists",
         // trigger scratch: the damage amount a trigger saw, until it resolves
         // wiring: the card's graveyard-cast permission registration
-        "LurrusOfTheDreamDenFactory._gates",
         // cache: the cost declaration of a mana ability object
         "ManaAbilityCosts.Declarations",
         // wiring: which services a prowess ability is already subscribed to
@@ -132,7 +130,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp"];
 
     /// <summary>Links and collections, checked by name below.</summary>
-    private static readonly string[] Links = ["AttachedTo", "Counters", "AttachmentList"];
+    private static readonly string[] Links = ["Host", "Counters", "AttachmentList"];
 
     private static PermanentState StateOf(Permanent permanent) =>
         (PermanentState)typeof(Permanent).GetProperty("State", DeclaredInstance)!.GetValue(permanent)!;
@@ -149,6 +147,7 @@ public class ObjectStateClassificationTests
             object value = type == typeof(bool) ? property.Name != "HasSummoningSickness"
                 : type == typeof(int) ? 3
                 : type == typeof(DateTime) ? DateTime.UnixEpoch
+                : type == typeof(Guid) ? Guid.NewGuid()
                 : throw new InvalidOperationException($"teach this test to set {property.Name} ({type.Name})");
             property.SetValue(state, value);
         }
@@ -241,8 +240,8 @@ public class ObjectStateClassificationTests
             .Where(kv => !Equals(kv.Value, fresh[kv.Key]))
             .Select(kv => kv.Key);
         string[] expected = from == ZoneType.Stack
-            ? ["IsTapped", "IsFaceDown", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"]
-            : ["IsTapped", "IsFaceDown", "LoyaltyBody"];
+            ? ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"]
+            : ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody"];
         carried.Should().BeEquivalentTo(expected);
         // (A card put straight onto a board with a loyalty body gets that loyalty.)
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
@@ -298,8 +297,9 @@ public class ObjectStateClassificationTests
 
         faceDown.TryTurnFaceUp().Should().BeSameAs(card);
 
-        // Turning face up is what clears the one property that said "face down".
+        // Turning face up is what clears what said "face down".
         had["IsFaceDown"] = false;
+        had["FaceDownId"] = null;
         Values(StateOf(card)).Should().BeEquivalentTo(had);
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
         card.AttachedTo.Should().BeSameAs(host);
@@ -393,9 +393,9 @@ public class ObjectStateClassificationTests
 
         string[] kept = to switch
         {
-            ZoneType.Stack => ["IsFaceDown"],
-            ZoneType.Battlefield when from == ZoneType.Stack => ["IsTapped", "IsFaceDown", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"],
-            ZoneType.Battlefield => ["IsTapped", "IsFaceDown", "LoyaltyBody"],
+            ZoneType.Stack => ["IsFaceDown", "FaceDownId"],
+            ZoneType.Battlefield when from == ZoneType.Stack => ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody", "EvokeWasPaid", "BlitzWasPaid"],
+            ZoneType.Battlefield => ["IsTapped", "IsFaceDown", "FaceDownId", "LoyaltyBody"],
             _ => [],
         };
         var fresh = Values(StateOf(Bear()));

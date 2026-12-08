@@ -10,6 +10,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -161,8 +162,7 @@ public class GlintHornBuccaneerFactoryTests
     [Fact]
     public void LootAbility_NotAttacking_CannotActivate()
     {
-        var combat = new CombatManager(); // no current combat
-        var card = GlintHornBuccaneerFactory.Create(_alice, eventBus: null, triggers: null, combat: combat);
+        var card = GlintHornBuccaneerFactory.Create(_alice); // in no combat
         var loot = card.Abilities.OfType<ActivatedAbility>().Single();
 
         loot.CanActivateNow().Should().BeFalse(
@@ -172,17 +172,12 @@ public class GlintHornBuccaneerFactoryTests
     [Fact]
     public void LootAbility_WhileAttacking_CanActivate()
     {
-        var combat = new CombatManager();
-        var card = GlintHornBuccaneerFactory.Create(_alice, eventBus: null, triggers: null, combat: combat);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-        card.ClearSummoningSickness(); // it has Haste anyway — eligible to attack.
+        // The gate asks the game's combat (Game.Combat), so the card is in a game.
+        var game = new TestGame();
+        var card = GlintHornBuccaneerFactory.Create(game.Alice);
+        game.Place(game.Alice, card);
 
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(card, targetPlayer: _bob),
-        });
+        LiveAttack.Declare(game.Alice, game.Bob, card);
 
         var loot = card.Abilities.OfType<ActivatedAbility>().Single();
         loot.CanActivateNow().Should().BeTrue(

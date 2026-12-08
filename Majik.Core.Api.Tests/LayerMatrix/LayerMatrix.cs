@@ -46,8 +46,8 @@ internal static class LayerIssues
     public const int CopyLacksRegistrations = 3703;
     /// <summary>A lord's granted keywords apply in layer 7c, after any layer 6 removal.</summary>
     public const int LordKeywordsInLayer7c = 4645;
-    /// <summary>Live timestamps: effects stamped when the card is built; no APNAP or active-player order for simultaneous entries.</summary>
-    public const int LiveTimestamps = 4646;
+    /// <summary>Nothing asks a player for the order of their own objects that enter at once (CR 613.7m).</summary>
+    public const int SimultaneousEntryOrderChoice = 4991;
     /// <summary>Colossus Hammer gives +10/+0, not the printed +10/+10.</summary>
     public const int ColossusHammerToughness = 4647;
 }
@@ -76,6 +76,11 @@ internal static class Look
     /// <summary>A priority prompt outside a cast in progress (CR 601.2g's mana window has the stack's cast pending).</summary>
     public static bool Ready(LiveTable t, PromptDto p) =>
         p.ExpectedKinds.Contains(nameof(Majik.Core.Api.Commands.PassPriorityCommand)) && t.Facade.LiveStack.BeingCast.Count == 0;
+
+    /// <summary>What the layer engine's view of the game answers differently from the
+    /// game, now (the shadow view of structural step 6, #4585). Empty when they agree.</summary>
+    public static IReadOnlyList<Majik.TestSupport.LayerViewAgainstLegacy.Difference> Shadow(LiveTable t) =>
+        Majik.TestSupport.LayerViewAgainstLegacy.Compare(t.Facade.Game, Majik.Core.Layers.Legacy.LegacyBoard.Capture(t.Facade.Game).Compute());
 
     public static string[] Wastes(int n) => Enumerable.Repeat("Wastes", n).ToArray();
 

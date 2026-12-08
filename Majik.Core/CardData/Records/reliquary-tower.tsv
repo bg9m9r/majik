@@ -2,4 +2,4 @@ card	line	proved by	text
 Reliquary Tower	hash	5d7e32866a042365	
 Reliquary Tower	0	-	(no mana cost) Land
 Reliquary Tower	1	-	You have no maximum hand size.
-Reliquary Tower	2	-	{T}: Add {C}.
+Reliquary Tower	2	family:tap-for-mana(C)	{T}: Add {C}.

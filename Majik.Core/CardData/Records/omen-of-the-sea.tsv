@@ -1,6 +1,6 @@
 card	line	proved by	text
 Omen of the Sea	hash	c4b6a9b5a49c2955	
 Omen of the Sea	0	-	{1}{U} Enchantment
-Omen of the Sea	1	-	Flash
+Omen of the Sea	1	family:flash(this)	Flash
 Omen of the Sea	2	-	When this enchantment enters, scry 2, then draw a card.
 Omen of the Sea	3	-	{2}{U}, Sacrifice this enchantment: Scry 2.

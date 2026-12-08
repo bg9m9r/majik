@@ -1,5 +1,5 @@
 card	line	proved by	text
 Wurmcoil Engine	hash	bf8634e91ba2fa6b	
 Wurmcoil Engine	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact Creature — Phyrexian Wurm 6/6
-Wurmcoil Engine	1	EldraziTronSideboardSpellsInAGameTests.WurmcoilEngine_DeathtouchLifelink_ThenWhenItDies_TwoThreeThreeWurmTokens_OneDeathtouchOneLifelink	Deathtouch, lifelink
+Wurmcoil Engine	1	EldraziTronSideboardSpellsInAGameTests.WurmcoilEngine_DeathtouchLifelink_ThenWhenItDies_TwoThreeThreeWurmTokens_OneDeathtouchOneLifelink, family:combat-keyword(deathtouch;lifelink)	Deathtouch, lifelink
 Wurmcoil Engine	2	EldraziTronSideboardSpellsInAGameTests.WurmcoilEngine_DeathtouchLifelink_ThenWhenItDies_TwoThreeThreeWurmTokens_OneDeathtouchOneLifelink	When this creature dies, create a 3/3 colorless Phyrexian Wurm artifact creature token with deathtouch and a 3/3 colorless Phyrexian Wurm artifact creature token with lifelink.

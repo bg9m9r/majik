@@ -11,6 +11,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -107,7 +108,7 @@ public class HarnessedLightningFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { bear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         alice.EnergyCounters.Should().Be(0);
 
@@ -143,7 +144,7 @@ public class HarnessedLightningFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { bear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -173,7 +174,7 @@ public class HarnessedLightningFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { bear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -205,7 +206,7 @@ public class HarnessedLightningFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new[] { (IReadOnlyList<object>)new object[] { bear } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // Recording agent supplied via the live ResolutionContext (the PLAN 01
         // Slice D resolve path), NOT AgentRegistry — proves the factory reads
@@ -267,7 +268,7 @@ public class HarnessedLightningFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { bigBear },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

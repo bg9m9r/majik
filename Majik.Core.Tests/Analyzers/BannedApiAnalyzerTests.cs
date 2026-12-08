@@ -16,6 +16,10 @@ namespace Majik.Core.Tests.Analyzers;
 public sealed partial class BannedApiAnalyzerTests
 {
     private const string Engine = """
+        namespace Majik.Core.Game
+        {
+            public static class EngineDiagnostics { public static event System.Action? Reported; }
+        }
         namespace Majik.Core.Cards
         {
             public interface ICard { }
@@ -312,6 +316,7 @@ public sealed partial class BannedApiAnalyzerTests
     private const string Counted = """
         // stand-in CountedBans list
         M:Majik.Core.Events.EventBus.#ctor;Only GameBuilder constructs it
+        E:Majik.Core.Game.EngineDiagnostics.Reported;use EngineDiagnostics.Collect
         M:Majik.Core.Cards.CardInternalExtensions.SetZone(Majik.Core.Cards.ICard,Majik.Core.Zones.ZoneType);use TestGame.Place
         """;
 
@@ -329,6 +334,8 @@ public sealed partial class BannedApiAnalyzerTests
     [InlineData("void M(Card c) => CardInternalExtensions.SetZone(c, ZoneType.Hand);", "CardInternalExtensions.SetZone(ICard, ZoneType)", 1)]
     [InlineData("Action<ICard, ZoneType> M() => CardInternalExtensions.SetZone;", "CardInternalExtensions.SetZone(ICard, ZoneType)", 1)]
     [InlineData("void M(Card c) { c.SetZone(ZoneType.Hand); c.SetZone(ZoneType.Battlefield); }", "CardInternalExtensions.SetZone(ICard, ZoneType)", 2)]
+    [InlineData("void M(Action h) => Majik.Core.Game.EngineDiagnostics.Reported += h;", "EngineDiagnostics.Reported", 1)]
+    [InlineData("void M(Action h) { Majik.Core.Game.EngineDiagnostics.Reported += h; Majik.Core.Game.EngineDiagnostics.Reported -= h; }", "EngineDiagnostics.Reported", 2)]
     [InlineData("object M() => new object();", "", 0)]
     [InlineData("bool M(Card c) => c.Zone == ZoneType.Hand;", "", 0)]
     public async Task CountedBan_FindsEveryUse(string member, string key, int expected)
@@ -513,6 +520,32 @@ public sealed partial class BannedApiAnalyzerTests
             PlayerUsings + "class Zz { Player M(IReadOnlyList<Player> o) => o[0]; }", list: GuardLists.Tests);
 
         diagnostics.Should().BeEmpty();
+    }
+
+    private const string PayProbe = """
+        using System;
+        interface IZzCost { void Pay(); }
+        class ZzSacrifice : IZzCost { public virtual void Pay() { } }
+        class ZzBigger : ZzSacrifice { public override void Pay() { } }
+        class ZzNotACost { public void Pay() { } }
+
+        """;
+
+    /// <summary>#4599 — a banned interface member covers every way to call it:
+    /// a cost is paid through its own class as often as through the interface.</summary>
+    [Theory]
+    [InlineData("void M(IZzCost c) => c.Pay();", 1)]
+    [InlineData("void M(ZzSacrifice c) => c.Pay();", 1)]
+    [InlineData("void M(ZzBigger c) => c.Pay();", 1)]
+    [InlineData("void M<T>(T c) where T : IZzCost => c.Pay();", 1)]
+    [InlineData("Action M(ZzSacrifice c) => c.Pay;", 1)]
+    [InlineData("void M(ZzNotACost c) => c.Pay();", 0)]
+    public async Task CountedBan_OfAnInterfaceMember_CoversWhatImplementsIt(string member, int expected)
+    {
+        var diagnostics = await Run(PayProbe + $"class Zz {{ {member} }}", counted: "M:IZzCost.Pay;Pay through Payment");
+
+        diagnostics.Where(d => d.Id == "MJKB05").Should().HaveCount(expected)
+            .And.OnlyContain(d => d.GetMessage(null).Contains("'IZzCost.Pay()'"));
     }
 
     /// <param name="list">The ban list the project is given, which decides the

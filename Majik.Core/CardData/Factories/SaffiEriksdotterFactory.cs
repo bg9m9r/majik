@@ -162,6 +162,9 @@ public static class SaffiEriksdotterFactory
                 if (triggersInPlay == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+                // CR 603.7c / 400.7 — "target creature" is this object: the same
+                // card back on the battlefield and dying is another creature.
+                var saved = About.Watching(target);
                 var reanimateEffect = Effect.WithContext(
                     $"{CardName}: return {target.Name} to battlefield under owner's control",
                     ctx =>
@@ -186,8 +189,9 @@ public static class SaffiEriksdotterFactory
                 var delayed = new DelayedTriggeredAbility(
                     source: card,
                     controller: owner,
+                    about: saved,
                     condition: new EventTriggerCondition<CardMovedEvent>(
-                        (e, _) => ReferenceEquals(e.DepartedCard, target)
+                        (e, _) => saved.IsAbout(e)
                                   && e.FromZone == ZoneType.Battlefield
                                   && e.ToZone == ZoneType.Graveyard
                                   && e.Timestamp > resolvedAt),

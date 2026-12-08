@@ -1,5 +1,8 @@
+using Majik.Core.Cards;
 using Majik.Core.Game;
+using Majik.Core.Layers;
 using Majik.Core.Players;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Targeting;
 
@@ -10,9 +13,27 @@ namespace Majik.Core.Targeting;
 /// by a player (<see cref="SelectorView"/>); it does not hold a game, a player or
 /// a card.
 ///
-/// <para>Step 6.2 (#4584, the layer engine's affected sets) uses the same type:
-/// whichever of the two lands first defines it, and the other extends it.
-/// This PR (7.4) defines it with the kinds the target pipeline needs.</para>
+/// <para>Step 6.2 (#4584) extends it with the kinds the layer engine's affected
+/// sets need. There are two things a selector can be evaluated against, and a
+/// kind reads one of them:</para>
+/// <list type="bullet">
+///   <item>the live game as a player sees it (<see cref="Select(SelectorView)"/>):
+///   <see cref="Described"/>, <see cref="Objects"/> and
+///   <see cref="Custom(Func{GameContext, IReadOnlyList{object}})"/>, the target
+///   pipeline's kinds;</item>
+///   <item>the characteristics view the layer engine is building
+///   (<see cref="Select(EffectScope)"/>, CR 613.6): <see cref="Source"/>,
+///   <see cref="AttachedTo"/>, <see cref="Permanents"/>, <see cref="CardsIn"/>
+///   and <see cref="CustomInView"/>. <see cref="ReadsCharacteristicsView"/> is
+///   true for these, and a continuous effect's definition takes no other: a
+///   selector that read the live game from inside the layers would read
+///   characteristics the pass has not computed yet.</item>
+/// </list>
+/// <para>The game has no characteristics view of its own until its reads
+/// switch to the layer engine (structural step 6.10, #4592); from then on the
+/// second family is evaluated against the game's view, and
+/// <see cref="Described"/> can be given a reading of it
+/// (<see cref="ObjectFilter"/>).</para>
 ///
 /// <para>Kinds:</para>
 /// <list type="bullet">
@@ -53,6 +74,108 @@ public abstract record Selector
     /// (<c>TargetRequest.ResolveCandidates</c>).</summary>
     internal static Selector Custom(Func<GameContext, IReadOnlyList<object>> select, IReadOnlyList<object> alsoThese) =>
         new CustomSelector(select, alsoThese);
+
+    // ---- #4584: the kinds read from a characteristics view (CR 613.6) ----
+
+    /// <summary>True for a selector evaluated with <see cref="Select(EffectScope)"/>:
+    /// one a continuous effect's definition may use.</summary>
+    public virtual bool ReadsCharacteristicsView => false;
+
+    /// <summary>The objects this selector picks out of <paramref name="scope"/>'s
+    /// view, in board order.</summary>
+    /// <exception cref="NotSupportedException">A kind that reads the live game.</exception>
+    public virtual IReadOnlyList<ObjectRef> Select(EffectScope scope) =>
+        throw new NotSupportedException(
+            $"{GetType().Name} reads the live game, not a characteristics view (CR 613.6): a continuous effect's definition cannot use it.");
+
+    /// <summary>The object the effect comes from ("this creature"); nothing once
+    /// that object is gone.</summary>
+    public static Selector Source { get; } = new SourceSelector();
+
+    /// <summary>The object the source is attached to ("enchanted creature",
+    /// "equipped creature"); nothing while it is attached to none.</summary>
+    public static Selector AttachedTo { get; } = new AttachedToSelector();
+
+    /// <summary>The permanents (objects on the battlefield, CR 109.2) that
+    /// match <paramref name="filter"/>; all of them without one.</summary>
+    public static Selector Permanents(ObjectFilter? filter = null) =>
+        new ZoneSelector(ZoneType.Battlefield, filter ?? ObjectFilter.Any);
+
+    /// <summary>The objects in <paramref name="zone"/>, any player's, that match
+    /// <paramref name="filter"/> ("creature cards in graveyards").</summary>
+    public static Selector CardsIn(ZoneType zone, ObjectFilter? filter = null) =>
+        new ZoneSelector(zone, filter ?? ObjectFilter.Any);
+
+    /// <summary>The escape hatch for a view selector: a static function of the
+    /// scope, with no captured state. Counted; it only falls.</summary>
+    public static Selector CustomInView(Func<EffectScope, IReadOnlyList<ObjectRef>> select) =>
+        new CustomViewSelector(StaticFunction.Require(select, nameof(select)));
+}
+
+/// <summary>A selector read from a characteristics view (#4584).</summary>
+internal abstract record ViewSelector : Selector
+{
+    public sealed override bool ReadsCharacteristicsView => true;
+
+    /// <summary>The characteristics the selector reads from the rows of the view: with every
+    /// one of them the same on every row, it picks the same objects. An effect of the same
+    /// sublayer that changes none of them cannot change what this selector picks, so
+    /// <see cref="LayerEngine"/> need not try it (CR 613.8a). A selector that does not say
+    /// which reads all of them.</summary>
+    internal abstract CharacteristicSet Reads { get; }
+
+    public abstract override IReadOnlyList<ObjectRef> Select(EffectScope scope);
+
+    public sealed override IReadOnlyList<object> Select(SelectorView view) =>
+        throw new NotSupportedException(
+            $"{GetType().Name} reads a characteristics view, and the game has none of its own before its reads switch to the layer engine (structural step 6.10, #4592).");
+}
+
+internal sealed record SourceSelector : ViewSelector
+{
+    internal override CharacteristicSet Reads => CharacteristicSet.None;
+
+    public override IReadOnlyList<ObjectRef> Select(EffectScope scope) =>
+        scope.View.Board.Find(scope.Source) is null ? Array.Empty<ObjectRef>() : [scope.Source];
+}
+
+internal sealed record AttachedToSelector : ViewSelector
+{
+    /// <summary>What is attached to what is the board's, which no layer changes.</summary>
+    internal override CharacteristicSet Reads => CharacteristicSet.None;
+
+    public override IReadOnlyList<ObjectRef> Select(EffectScope scope) =>
+        scope.View.Board.Find(scope.Source)?.AttachedTo is { } host && scope.View.Board.Find(host) is not null
+            ? [host]
+            : Array.Empty<ObjectRef>();
+}
+
+internal sealed record ZoneSelector(ZoneType Zone, ObjectFilter Filter) : ViewSelector
+{
+    internal override CharacteristicSet Reads => Filter.Reads;
+
+    public override IReadOnlyList<ObjectRef> Select(EffectScope scope)
+    {
+        List<ObjectRef>? picked = null;
+        var view = scope.View;
+        var objects = view.Board.Objects;
+        // Only the objects of the zone are looked at: a board is mostly libraries.
+        foreach (var index in view.Board.IndexesIn(Zone))
+        {
+            var obj = objects[index];
+            if (!Filter.Matches(scope, obj, view.Row(index))) continue;
+            (picked ??= new List<ObjectRef>()).Add(obj.Ref);
+        }
+        return picked ?? (IReadOnlyList<ObjectRef>)Array.Empty<ObjectRef>();
+    }
+}
+
+internal sealed record CustomViewSelector(Func<EffectScope, IReadOnlyList<ObjectRef>> Pick) : ViewSelector
+{
+    /// <summary>A function may read anything.</summary>
+    internal override CharacteristicSet Reads => CharacteristicSet.All;
+
+    public override IReadOnlyList<ObjectRef> Select(EffectScope scope) => Pick(scope) ?? Array.Empty<ObjectRef>();
 }
 
 /// <summary>

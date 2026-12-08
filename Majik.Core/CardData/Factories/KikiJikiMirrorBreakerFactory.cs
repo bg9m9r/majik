@@ -238,6 +238,7 @@ public static class KikiJikiMirrorBreakerFactory
                         // bearer.
                         source: self,
                         controller: controller,
+                        about: About.Objects(token),
                         condition: new EventTriggerCondition<StepStartedEvent>(
                             (e, _) => e.StepType == StepStateType.End
                                       && e.Timestamp > resolvedAt),
