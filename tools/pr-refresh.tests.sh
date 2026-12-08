@@ -116,6 +116,14 @@ chmod +x tools/*.sh
 printf 'line\t1\tbase\n' >Majik.Core/CardData/Records/a-card.tsv
 printf '# ratchet\tkey\tfrom\tto\twhy\n' >Majik.TestSupport/ratchet-growth.tsv
 echo 'class Source { int a = 1; }' >Majik.Core/Source.cs
+printf '# symbol	file	count
+S	a.cs	5
+S	b.cs	4
+S	c.cs	3
+' >Majik.Core/BannedApiBaseline.tsv
+printf '*/BannedApiBaseline.tsv merge=majik-rows
+Majik.TestSupport/ratchet-growth.tsv merge=majik-rows
+' >.gitattributes
 git add -A
 git update-index --chmod=+x tools/test-slot.sh tools/pr-refresh.sh
 git commit -qm base
@@ -370,6 +378,71 @@ check "--check-only never moved the branch" untouched pr-broken
 check "and called nothing" not_called
 
 check "main was never pushed to" test "$(tip main)" == "$main_before"
+
+# ---- rows only: what CI does after main moves (#4897) ----------------------------
+
+low() { sed -i "s/^S	$1	.*/S	$1	$2/" Majik.Core/BannedApiBaseline.tsv; }
+# A driver of the pull request's own, which must never run.
+own_driver() { sed -i "1a open(r'$T/pr-code-ran', 'w').close()" scripts/merge-rows.py; }
+branch rows-first 'low a.cs 4; growth k'
+branch rows-second 'low b.cs 2; own_driver'
+branch rows-clean 'echo c >rows-clean.txt'
+branch rows-source 'low b.cs 2; echo "class Source { int a = 4; }" >Majik.Core/Source.cs'
+branch rows-same 'printf "r	k	0	1	other
+" >>Majik.TestSupport/ratchet-growth.tsv'
+branch rows-sneak 'echo "Majik.Core/Source.cs merge=majik-rows" >>.gitattributes; echo "class Source { int a = 5; }" >Majik.Core/Source.cs'
+branch rows-refused 'low c.cs 1; low b.cs 3'
+branch rows-dry 'low b.cs 1'
+printf '#!/bin/sh
+[ "$1" != refs/heads/rows-refused ]
+' >"$T/origin.git/hooks/update"
+chmod +x "$T/origin.git/hooks/update"
+# The first pull request lands, and main also changes the source.
+git merge -q --ff-only rows-first
+echo 'class Source { int a = 6; }' >Majik.Core/Source.cs
+git commit -qam 'after the first' && git push -q origin main
+main_before=$(git rev-parse main)
+
+check "the second conflicts for a text merge, as on GitHub"     bash -c '! git merge-tree --write-tree main rows-second'
+run --rows-only rows-second
+check "neighbouring rows are merged and pushed" line "REFRESHED rows-second (rows merged: Majik.Core/BannedApiBaseline.tsv)"
+check "with both counts" test "$(file rows-second Majik.Core/BannedApiBaseline.tsv)" ==     "$(printf '# symbol	file	count
+S	a.cs	4
+S	b.cs	2
+S	c.cs	3')"
+check "as a merge of main on the branch head" test "$(git -C "$T/origin.git" rev-parse rows-second^1 rows-second^2)" ==     "$(git rev-parse rows-second main)"
+check "signed off" grep -q 'Signed-off-by: Tester' <<<"$(git -C "$T/origin.git" log -1 --format=%B rows-second)"
+check "no code of the pull request ran" test ! -e "$T/pr-code-ran"
+
+run --rows-only rows-clean
+check "a branch with no conflict is left alone" line "SKIPPED rows-clean (no conflict with main)"
+check "untouched" untouched rows-clean
+
+run --rows-only rows-source
+check "a source conflict beside a table is left alone" line "SKIPPED rows-source (conflicts outside*Majik.Core/Source.cs*"
+check "untouched" untouched rows-source
+check "and is no failure of the run" test "$CODE" == 0
+
+run --rows-only rows-same
+check "a row both sides changed is left alone" line "SKIPPED rows-same (both sides changed a row*"
+check "untouched" untouched rows-same
+
+run --rows-only rows-sneak
+check "the branch's own .gitattributes does not count" line "SKIPPED rows-sneak (conflicts outside*Majik.Core/Source.cs*"
+check "untouched" untouched rows-sneak
+
+run --rows-only rows-refused
+check "a refused push is a failure" line "NEEDS-AGENT rows-refused push refused*"
+check "exit code 1" test "$CODE" == 1
+
+run --dry-run --rows-only rows-dry
+check "a dry run says what it would do" line "REFRESHED rows-dry (rows merged:*dry run: nothing pushed)"
+check "and pushes nothing" untouched rows-dry
+
+run --rows-only main
+check "main is never pushed to" line "SKIPPED main *"
+check "nor was it moved" test "$(tip main)" == "$main_before"
+check "no merge file is left" test -z "$(git status --porcelain)"
 check "no worktree, ref or temporary folder is left" no_leftovers
 
 if ((failures)); then

@@ -5,6 +5,7 @@
 #
 #   tools/pr-refresh.sh [--rerun-flaky] [--dry-run] <PR>...
 #   tools/pr-refresh.sh [--dry-run] --branch <branch>...   (a branch with no PR)
+#   tools/pr-refresh.sh [--dry-run] --rows-only <branch>... (what CI does, #4897)
 #   tools/pr-refresh.sh --check-only <PR>...    (reads only, for watcher loops)
 #
 # One summary line per pull request on stdout (progress goes to stderr):
@@ -21,6 +22,11 @@
 #                                auto-merge flag then: that is not a drop)
 #   DROPPED <PR> (reason)        the queue removed it
 #   WAITING <PR> (why)           open, not queued, not dropped
+# --rows-only (.github/workflows/merge-rows.yml, after each push to main) acts
+# only on a branch whose conflicts with main are all in tables .gitattributes
+# gives merge=majik-rows: it merges main in by row and pushes, without checking
+# the branch out or running anything of it. Needs git and python only. Prints
+# REFRESHED, SKIPPED or NEEDS-AGENT (the push was refused).
 # Exit code: 3 when any line is WORKFLOW-BROKEN, else 1 when any line is
 # NEEDS-AGENT, else 0.
 #
@@ -313,9 +319,19 @@ remove_worktree() {
     git -C "$ROOT" update-ref -d "refs/pr-refresh/$$" >/dev/null 2>&1
 }
 
-push() { # push <worktree> <branch>   (never forced)
+push() { # push <worktree> <branch> [commit]   (never forced)
     [[ $DRY_RUN == 0 ]] || { say "dry run: not pushed"; return 0; }
-    git -C "$1" push "$URL" "HEAD:refs/heads/$2" >>"$LOG" 2>&1
+    git -C "$1" push "$URL" "${3:-HEAD}:refs/heads/$2" >>"$LOG" 2>&1
+}
+
+# fetch_tips <branch> — sets the caller's main and head, or MERGE_WHAT.
+fetch_tips() {
+    git -C "$ROOT" fetch --no-tags "$URL" "+refs/heads/main:refs/remotes/origin/main" >>"$LOG" 2>&1 ||
+        { MERGE_WHAT="could not fetch main"; return 1; }
+    main=$(git -C "$ROOT" rev-parse refs/remotes/origin/main)
+    git -C "$ROOT" fetch --no-tags "$URL" "+refs/heads/$1:refs/pr-refresh/$$" >>"$LOG" 2>&1 ||
+        { MERGE_WHAT="could not fetch $1"; return 1; }
+    head=$(git -C "$ROOT" rev-parse "refs/pr-refresh/$$")
 }
 
 # merge_main <branch> — sets MERGE (current|refreshed|regenerated|conflict|failed)
@@ -323,12 +339,7 @@ push() { # push <worktree> <branch>   (never forced)
 merge_main() {
     local branch=$1 main head wt path kind conflicted
     MERGE=failed MERGE_WHAT=''
-    git -C "$ROOT" fetch --no-tags "$URL" "+refs/heads/main:refs/remotes/origin/main" >>"$LOG" 2>&1 ||
-        { MERGE_WHAT="could not fetch main"; return; }
-    main=$(git -C "$ROOT" rev-parse refs/remotes/origin/main)
-    git -C "$ROOT" fetch --no-tags "$URL" "+refs/heads/$branch:refs/pr-refresh/$$" >>"$LOG" 2>&1 ||
-        { MERGE_WHAT="could not fetch $branch"; return; }
-    head=$(git -C "$ROOT" rev-parse "refs/pr-refresh/$$")
+    fetch_tips "$branch" || return
 
     if git -C "$ROOT" merge-base --is-ancestor "$main" "$head"; then
         MERGE=current
@@ -422,6 +433,47 @@ refresh_branch() {
         conflict) report NEEDS-AGENT "$MERGE_WHAT" ;;
         failed) report SKIPPED "($MERGE_WHAT)" ;;
     esac
+}
+
+# The rows-only merge (#4897). It works on git objects alone (git merge-tree):
+# the branch is never checked out, and the attributes and the merge driver are
+# those of this checkout (main's in CI), so nothing of the branch is run.
+refresh_rows() {
+    local branch=$1 main head status=0 conflicted path outside='' files tree who commit dry=''
+    if protected_branch "$branch"; then report SKIPPED "($branch is never pushed to)"; return; fi
+    fetch_tips "$branch" || { report SKIPPED "($MERGE_WHAT)"; return; }
+    ! git -C "$ROOT" merge-base --is-ancestor "$main" "$head" || { report SKIPPED "(up to date with main)"; return; }
+
+    # What GitHub sees: a text merge, whatever driver this clone has installed.
+    conflicted=$(git -C "$ROOT" -c core.quotePath=false -c merge.majik-rows.driver='git merge-file %A %O %B'         merge-tree --write-tree --name-only --no-messages "$head" "$main" 2>>"$LOG") || status=$?
+    ((status != 0)) || { report SKIPPED "(no conflict with main)"; return; }
+    ((status == 1)) || { report SKIPPED "(git merge-tree failed, see $LOG)"; return; }
+    conflicted=$(tail -n +2 <<<"$conflicted")  # the first line is the tree
+
+    while IFS= read -r path; do
+        [[ $(git -C "$ROOT" -c core.quotePath=false check-attr merge -- "$path") == *": merge: majik-rows" ]] ||
+            outside+=" $path"
+    done <<<"$conflicted"
+    [[ -z $outside ]] || { report SKIPPED "(conflicts outside the generated tables:$outside)"; return; }
+    files=$(paste -sd' ' - <<<"$conflicted")
+
+    # The paths go through the environment: Git Bash would rewrite them inside -c.
+    tree=$(MAJIK_PYTHON=$PYTHON MAJIK_ROWS=$ROOT/scripts/merge-rows.py git -C "$ROOT"         -c merge.majik-rows.driver='"$MAJIK_PYTHON" -I "$MAJIK_ROWS" %O %A %B %P'         merge-tree --write-tree --no-messages "$head" "$main" 2>>"$LOG") ||
+        { report SKIPPED "(both sides changed a row, run tools/pr-refresh.sh locally: $files)"; return; }
+
+    who=$(git -C "$ROOT" var GIT_COMMITTER_IDENT) &&
+        commit=$(git -C "$ROOT" commit-tree "$tree" -p "$head" -p "$main" -m "Merge branch 'main' into $branch"             -m "Generated tables merged row by row: $files" -m "Signed-off-by: ${who%>*}>" 2>>"$LOG") ||
+        { report NEEDS-AGENT "could not commit, see $LOG"; return; }
+
+    [[ $DRY_RUN == 0 ]] || dry="(dry run: nothing pushed)"
+    if push "$ROOT" "$branch" "$commit"; then
+        report REFRESHED "(rows merged: $files)${dry:+ $dry}"
+    elif [[ $(git -C "$ROOT" ls-remote "$URL" "refs/heads/$branch" 2>>"$LOG" | cut -f1) != "$head" ]]; then
+        report SKIPPED "(the branch moved while merging)"
+    else
+        tail -n 5 "$LOG" >&2  # the only copy of the reason on a CI runner
+        report NEEDS-AGENT "push refused, see $LOG"
+    fi
 }
 
 # read_pr <PR> — sets the caller's state, fork, base, branch, oid, mergeable,
@@ -549,19 +601,20 @@ usage() {
 
 main() {
     RERUN_FLAKY=0 DRY_RUN=0
-    local by_branch=0 check_only=0 targets=() argument
+    local by_branch=0 check_only=0 rows_only=0 targets=() argument
     for argument in "$@"; do
         case $argument in
             --rerun-flaky) RERUN_FLAKY=1 ;;
             --dry-run) DRY_RUN=1 ;;
             --branch) by_branch=1 ;;
             --check-only) check_only=1 ;;
+            --rows-only) rows_only=1 ;;
             -*) usage ;;
             *) targets+=("${argument#\#}") ;;
         esac
     done
     ((${#targets[@]})) || usage
-    ((by_branch == 0 || check_only == 0)) || usage
+    ((by_branch + check_only + rows_only <= 1)) || usage
 
     ROOT=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel) || exit 2
     URL=$(git -C "$ROOT" remote get-url origin) || exit 2
@@ -587,7 +640,9 @@ main() {
     for ID in "${targets[@]}"; do
         LOG=$logs/${ID//\//-}-$(date +%Y%m%d-%H%M%S).log
         : >"$LOG"
-        if [[ $by_branch == 1 ]]; then
+        if [[ $rows_only == 1 ]]; then
+            refresh_rows "$ID"
+        elif [[ $by_branch == 1 ]]; then
             refresh_branch "$ID"
         elif [[ ! $ID =~ ^[0-9]+$ ]]; then
             report SKIPPED "(not a pull request number)"
