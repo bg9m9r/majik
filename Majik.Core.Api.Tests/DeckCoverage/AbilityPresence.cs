@@ -69,7 +69,7 @@ public static class AbilityPresence
     /// kinds <see cref="CastOptions"/> lists; these are never among them.</summary>
     private static readonly HashSet<string> CastTimeWays = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Multikicker", "Dash", "Blitz", "Escape", "Overload", "Surge",
+        "Multikicker", "Dash", "Blitz", "Overload", "Surge",
         "Emerge", "Bestow", "Foretell", "Plot", "Disturb", "Mutate", "Entwine", "Escalate", "Replicate", "Splice",
         "Buyback", "Retrace", "Jump-start", "Megamorph", "Morph", "Disguise", "Cleave", "Squad", "Offspring",
         "Bargain", "Casualty", "Prototype", "Miracle", "Awaken", "Freerunning", "Prowl", "Aftermath", "Fuse",
@@ -233,6 +233,14 @@ public static class AbilityPresence
             return card is Card { PrintedSuspend: not null } || castOptionKinds.Contains("Suspend")
                 ? new LineVerdict(l, Presence.Present, "suspend option")
                 : new LineVerdict(l, Presence.Absent, "Suspend: this suspend cost is never offered to a player seat");
+        }
+        // CR 702.138a — escape is offered from the graveyard when the deck card
+        // carries the printed escape cost (read from its text, #4860).
+        if (string.Equals(k, "Escape", StringComparison.OrdinalIgnoreCase))
+        {
+            return card is Card { PrintedEscape: not null } || castOptionKinds.Contains("Escape")
+                ? new LineVerdict(l, Presence.Present, "escape cast option")
+                : new LineVerdict(l, Presence.Absent, "Escape: this escape cost is never offered to a player seat");
         }
         // CR 702.33a / 702.74a — kicker and evoke are offered as cast options
         // when the deck card carries the printed cost (read from its text).

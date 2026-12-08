@@ -343,6 +343,55 @@ public class PrintedAlternativeCostTests
         again.ChosenFor(0).Should().BeNull("a choice belongs to one cast in one game (a bot's search copies the game)");
     }
 
+    // ---- One spend for the cast (CR 601.2g-h) -----------------------------
+
+    private static IEnumerable<Majik.Core.Abilities.IManaAbility> ManaAbilitiesOf(ICard card) =>
+        ((Permanent)card).EffectiveAbilities.OfType<Majik.Core.Abilities.IManaAbility>();
+
+    [Fact]
+    public void TheCastsSpend_WithholdsWhatItsOtherCostsUse_ByOneRule()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var spell = game.Place(alice, new Instant("Fireblast", "{4}{R}{R}"), ZoneType.Hand);
+        var mountain = game.Place(alice, "Mountain");
+        var tower = game.Place(alice, "Phyrexian Tower");
+        var treasure = Majik.Core.Tokens.TokenFactory.CreateTreasure(alice);
+        var bears = game.Place(alice, "Grizzly Bears");
+        var spend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(spell, alice);
+
+        ManaAbilitiesOf(mountain).Concat(ManaAbilitiesOf(tower)).Concat(ManaAbilitiesOf(treasure))
+            .Should().NotBeEmpty().And.OnlyContain(a => !spend.Withholds(a), "no other cost uses anything");
+
+        // Taken away by a cost (a printed alternative cost's sacrifice).
+        var taken = spend.Taking(new ICard[] { mountain, treasure });
+        ManaAbilitiesOf(mountain).Should().OnlyContain(a => !taken.Withholds(a),
+            "a Mountain tapped for mana is still there to be sacrificed (Fireblast)");
+        ManaAbilitiesOf(treasure).Should().OnlyContain(a => taken.Withholds(a),
+            "a Treasure sacrificed for mana could not be sacrificed to the cost");
+        ManaAbilitiesOf(tower).Where(a => a.CostSacrificesOrDiscards).Should().NotBeEmpty()
+            .And.OnlyContain(a => taken.Withholds(a), "the Tower could sacrifice what the cost takes");
+
+        // Tapped by a cost (convoke, improvise): the same rule.
+        var tapped = spend.Withholding(new ICard[] { bears, treasure });
+        ManaAbilitiesOf(treasure).Should().OnlyContain(a => tapped.Withholds(a), "an artifact tapped for improvise makes no mana");
+        ManaAbilitiesOf(mountain).Should().OnlyContain(a => !tapped.Withholds(a));
+        ManaAbilitiesOf(tower).Where(a => a.CostSacrificesOrDiscards).Should()
+            .OnlyContain(a => tapped.Withholds(a), "the Tower could sacrifice the creature tapped for convoke");
+    }
+
+    /// <summary>An alternative cost composes with delve, improvise and convoke
+    /// by construction (its mana is the base of the total they pay part of),
+    /// but no pool card whose alternative cost is read prints one of them, so
+    /// no real game can show it. When one joins, this fails: add that game.</summary>
+    [Fact]
+    public void NoCardWithAReadAlternativeCost_AlsoPrintsDelveImproviseOrConvoke()
+    {
+        using var game = new TestGame();
+        ReadCards.Where(name => TotalCostPayments.KindsOn(game.Game.CreateCard(game.Alice, name)).Count > 0)
+            .Should().BeEmpty("a card with both needs a real-game test of the two together");
+    }
+
     // ---- Three seats ------------------------------------------------------
 
     [Fact]

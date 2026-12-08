@@ -549,6 +549,19 @@ public sealed partial class GameFacade : IDisposable
             }
 
 
+            // CR 601.2f-h — delve, improvise and convoke: what pays part of
+            // the locked-in total is chosen before the mana prompt, which asks
+            // for the rest. Mirrors TurnDriver.DispatchCast (#4860, #3858).
+            var baseSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost);
+            var partPayments = await Majik.Core.Costs.TotalCostPayments.ChooseAsync(
+                cast.Card, actor, agent, ctx, cost, cast.AdditionalCosts, cast.AlternativeCost,
+                (rest, tapped) => manaResolver.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), CancellationToken.None);
+            var castAdditionalCosts = partPayments.Count == 0
+                ? cast.AdditionalCosts
+                : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();
+            cost = Majik.Core.Costs.TotalCostPayments.Remaining(cost, partPayments);
+            var castSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost, partPayments);
+
             // CR 609.4b — a cast from exile under a "spend mana as though it were
             // mana of any color" grant (Robber of the Rich). Mirrors TurnDriver.
             // DispatchCast: every check before payment uses the cost Pay pays.
@@ -565,7 +578,7 @@ public sealed partial class GameFacade : IDisposable
             // TurnDriver.DispatchCast — see comment there for rationale
             // and the hybrid/Phyrexian guardrail.
             var canAutoPayFromPool = cost.PhyrexianPips.Count == 0
-                && actor.SpendablePool(Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost)).CanPay(payableCost);
+                && actor.SpendablePool(castSpend).CanPay(payableCost);
 
             ManaPayment payment;
             if (canAutoPayFromPool)
@@ -574,8 +587,7 @@ public sealed partial class GameFacade : IDisposable
             }
             else
             {
-                var auto = manaResolver.CanAfford(actor, payableCost, Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost));
-                var castSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost);
+                var auto = manaResolver.CanAfford(actor, payableCost, castSpend);
                 var subject = new ManaPaymentSubject(
                     cast.Card, castFlow.PeekNextCastId(cast.Card), auto)
                 {
@@ -586,7 +598,7 @@ public sealed partial class GameFacade : IDisposable
                     // prompt stays open.
                     Refusal = answer => Majik.Core.Costs.ActivationMana.RefusalFor(
                         actor, payableCost, answer, exclude: null,
-                        Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost), manaResolver,
+                        castSpend, manaResolver,
                         // An empty answer goes on to payment when auto-pay
                         // works or nothing can pay (the cast then fails and is
                         // reversed, CR 732.1); otherwise it is refused with why.
@@ -609,9 +621,9 @@ public sealed partial class GameFacade : IDisposable
                 // already cover the cost, auto-select untapped sources.
                 // Mirrors TurnDriver.DispatchCast.
                 if (payment.Sources.Count == 0
-                    && !actor.SpendablePool(Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost)).CanPay(payableCost)
+                    && !actor.SpendablePool(castSpend).CanPay(payableCost)
                     && manaResolver.TryAutoSelectSources(actor, payableCost, payment, out var autoPayment, exclude: null,
-                        spend: Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost)))
+                        spend: castSpend))
                 {
                     payment = autoPayment;
                 }
@@ -626,7 +638,7 @@ public sealed partial class GameFacade : IDisposable
                 // is paid or any source is tapped — nothing to rewind.
                 await castFlow.CastAsync(
                     actor, cast.Card, def, agent, ctx, CancellationToken.None,
-                    additionalCosts: cast.AdditionalCosts,
+                    additionalCosts: castAdditionalCosts,
                     alternativeCost: cast.AlternativeCost,
                     preChosenMana: payment,
                     // CR 106.4 — the spell is what the mana is spent on, as in

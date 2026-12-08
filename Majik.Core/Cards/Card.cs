@@ -834,9 +834,18 @@ public partial class Card : ICard
         UnreadAlternativeCost = cost is null ? unreadLine : null;
     }
 
+    /// <summary>
+    /// CR 702.138a — the card's printed escape cost, read from its oracle text
+    /// when a deck card is built. Null for a card without escape. The cast
+    /// options offer it from the graveyard.
+    /// </summary>
+    public Majik.Core.CardData.EscapeDescriptor? PrintedEscape { get; private set; }
+
     public void SetPrintedCastCosts(
-        ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null)
+        ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null,
+        Majik.Core.CardData.EscapeDescriptor? escape = null)
     {
+        PrintedEscape = escape;
         PrintedSpectacleCost = spectacle;
         PrintedKickerCost = kicker;
         PrintedEvoke = evoke;
@@ -2542,6 +2551,7 @@ public partial class Card : ICard
         DefaultChosenColor = src.DefaultChosenColor;
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
+        PrintedEscape = src.PrintedEscape;              // printed escape (CR 702.138a)
         PrintedDiscardedThisTurnCost = src.PrintedDiscardedThisTurnCost; // printed discard-gated cost (CR 118.9)
         PrintedAlternativeCost = src.PrintedAlternativeCost; // printed "rather than pay this spell's mana cost" (CR 118.9)
         UnreadAlternativeCost = src.UnreadAlternativeCost;

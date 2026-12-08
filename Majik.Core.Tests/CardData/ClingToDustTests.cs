@@ -17,19 +17,12 @@ namespace Majik.Core.Tests.CardData;
 /// <summary>
 /// Tests for Cling to Dust (Theros Beyond Death, {B}, Instant).
 ///
-/// "Choose one —
-///   • Exile target card from a graveyard. You gain life equal to its mana value.
-///   • Exile target card from a graveyard. Draw a card and you lose 1 life."
+/// "Exile target card from a graveyard. If it was a creature card, you gain
+/// 3 life. Otherwise, you draw a card.
+/// Escape—{3}{B}, Exile five other cards from your graveyard."
 ///
-/// Covers:
-///   - Card identity + NamedCardFactory dispatch.
-///   - SpellDefinition shape (2 modes, 2 per-mode TargetRequests).
-///   - Mode 0 (exile + gain mv life) exiles the chosen card and gains
-///     life equal to its mana value.
-///   - Mode 1 (exile + draw 1 + lose 1) exiles, draws a card, and
-///     subtracts 1 from the caster's life total.
-///   - Empty library on mode 1 → draw skipped, life loss still applies.
-///   - Illegal target at resolution (card no longer in graveyard) → no-op.
+/// The effect here; the cast, the targets and escape in real games are in
+/// Majik.Core.Api.Tests (CostsPaidWithCardsInAGameTests).
 /// </summary>
 public class ClingToDustTests
 {
@@ -64,156 +57,70 @@ public class ClingToDustTests
     }
 
     [Fact]
-    public void BuildSpellDefinition_ExposesTwoModes_WithPerModeTargets()
+    public void BuildSpellDefinition_HasOneRequiredGraveyardTarget_AndNoModes()
     {
         var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
 
-        def.Modes.Should().HaveCount(2);
-        def.Modes[ClingToDustFactory.ModeExileGainLife].Should().Contain("gain life");
-        def.Modes[ClingToDustFactory.ModeExileDrawLose].Should().Contain("Draw a card");
+        def.Modes.Should().BeEmpty("the printed card is not modal");
+        var request = def.TargetRequests.Should().ContainSingle().Subject;
+        (request.MinTargets, request.MaxTargets).Should().Be((1, 1));
+    }
 
-        def.TargetRequests.Should().HaveCount(2);
-        def.TargetRequests[0].MinTargets.Should().Be(0);
-        def.TargetRequests[0].MaxTargets.Should().Be(1);
-        def.TargetRequests[1].MinTargets.Should().Be(0);
-        def.TargetRequests[1].MaxTargets.Should().Be(1);
+    private void Resolve(ICard target)
+    {
+        var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
+        var chosen = new ChosenSpellParams(
+            ModeIndex: null,
+            X: null,
+            Targets: new IReadOnlyList<object>[] { new object[] { target } },
+            Mana: ManaPayment.Empty,
+            AllPlayers: new[] { _alice, _bob });
+        foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
     }
 
     [Fact]
-    public void Mode0_ExileGainLife_ExilesCard_AndGainsManaValueLife()
+    public void CreatureCard_IsExiled_AndTheCasterGainsThreeLife()
     {
-        // Bob's graveyard has a Grizzly Bears ({1}{G}, mv 2). Alice exiles
-        // it and gains 2 life via mode 0.
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         _game.Place(_bob, bears, ZoneType.Graveyard);
+        var top = _game.Place(_alice, new Card("AliceTop", ""), ZoneType.Library);
+        var life = _alice.LifeTotal;
 
-        var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
-        var aliceLifeBefore = _alice.LifeTotal;
+        Resolve(bears);
 
-        var chosen = new ChosenSpellParams(
-            ModeIndex: ClingToDustFactory.ModeExileGainLife,
-            X: null,
-            Targets: new IReadOnlyList<object>[]
-            {
-                new object[] { bears },     // mode 0 target
-                Array.Empty<object>(),      // mode 1 unused
-            },
-            Mana: ManaPayment.Empty,
-            AllPlayers: new[] { _alice, _bob });
-
-        var effects = def.EffectFactory(chosen);
-        effects.Should().HaveCount(1);
-        foreach (var eff in effects) eff.Execute();
-
-        // Exiled.
         bears.Zone.Should().Be(ZoneType.Exile);
-        _bob.Zones.Graveyard.GetCards().Should().NotContain(bears);
         _bob.Zones.Exile.GetCards().Should().Contain(bears);
-
-        // Gained life = bears' mana value (2).
-        _alice.LifeTotal.Should().Be(aliceLifeBefore + 2);
+        _alice.LifeTotal.Should().Be(life + 3, "it was a creature card: 3 life, not its mana value");
+        top.Zone.Should().Be(ZoneType.Library, "no card is drawn for a creature card");
     }
 
     [Fact]
-    public void Mode1_ExileDrawLose_ExilesCard_DrawsOne_LosesOneLife()
+    public void NoncreatureCard_IsExiled_AndTheCasterDrawsACard()
     {
-        // Bob's graveyard has a Lightning Bolt ({R}, mv 1). Alice exiles
-        // it via mode 1, draws a card from her library, and loses 1 life.
         var bolt = new Instant("Lightning Bolt", "{R}");
         _game.Place(_bob, bolt, ZoneType.Graveyard);
+        var top = _game.Place(_alice, new Card("AliceTop", ""), ZoneType.Library);
+        var life = _alice.LifeTotal;
 
-        // Seed Alice's library with one card so the draw resolves cleanly.
-        var topCard = new Card("AliceTop", "");
-        _game.Place(_alice, topCard, ZoneType.Library);
+        Resolve(bolt);
 
-        var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
-        var aliceLifeBefore = _alice.LifeTotal;
-        var aliceHandBefore = _alice.Zones.Hand.GetCards().Count();
-
-        var chosen = new ChosenSpellParams(
-            ModeIndex: ClingToDustFactory.ModeExileDrawLose,
-            X: null,
-            Targets: new IReadOnlyList<object>[]
-            {
-                Array.Empty<object>(),      // mode 0 unused
-                new object[] { bolt },      // mode 1 target
-            },
-            Mana: ManaPayment.Empty,
-            AllPlayers: new[] { _alice, _bob });
-
-        var effects = def.EffectFactory(chosen);
-        effects.Should().HaveCount(1);
-        foreach (var eff in effects) eff.Execute();
-
-        // Bolt exiled.
         bolt.Zone.Should().Be(ZoneType.Exile);
-        _bob.Zones.Graveyard.GetCards().Should().NotContain(bolt);
-        _bob.Zones.Exile.GetCards().Should().Contain(bolt);
-
-        // Draw 1 — top card moved to Alice's hand.
-        _alice.Zones.Hand.GetCards().Count().Should().Be(aliceHandBefore + 1);
-        topCard.Zone.Should().Be(ZoneType.Hand);
-
-        // Lose 1 life.
-        _alice.LifeTotal.Should().Be(aliceLifeBefore - 1);
+        top.Zone.Should().Be(ZoneType.Hand, "otherwise, you draw a card");
+        _alice.LifeTotal.Should().Be(life, "no life is gained or lost");
     }
 
     [Fact]
-    public void Mode1_EmptyLibrary_DrawSkipped_LifeLossStillApplies()
+    public void TargetNoLongerInAGraveyard_DoesNothing()
     {
-        // Alice's library is empty; mode 1 should still exile + lose 1 life.
-        var bolt = new Instant("Lightning Bolt", "{R}");
-        _game.Place(_bob, bolt, ZoneType.Graveyard);
-
-        var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
-        var aliceLifeBefore = _alice.LifeTotal;
-
-        var chosen = new ChosenSpellParams(
-            ModeIndex: ClingToDustFactory.ModeExileDrawLose,
-            X: null,
-            Targets: new IReadOnlyList<object>[]
-            {
-                Array.Empty<object>(),
-                new object[] { bolt },
-            },
-            Mana: ManaPayment.Empty,
-            AllPlayers: new[] { _alice, _bob });
-
-        foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
-
-        bolt.Zone.Should().Be(ZoneType.Exile);
-        _alice.Zones.Hand.GetCards().Should().BeEmpty();
-        _alice.LifeTotal.Should().Be(aliceLifeBefore - 1);
-        _alice.TriedToDrawFromEmptyLibrary.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Mode0_IllegalTargetAtResolution_NoExile_NoLifeGain()
-    {
-        // Target card is no longer in a graveyard at resolution
-        // (CR 608.2b — illegal target → effect does nothing).
+        // CR 608.2b — illegal target at resolution.
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         _game.Place(_bob, bears);
+        var life = _alice.LifeTotal;
 
-        var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
-        var aliceLifeBefore = _alice.LifeTotal;
+        Resolve(bears);
 
-        var chosen = new ChosenSpellParams(
-            ModeIndex: ClingToDustFactory.ModeExileGainLife,
-            X: null,
-            Targets: new IReadOnlyList<object>[]
-            {
-                new object[] { bears },
-                Array.Empty<object>(),
-            },
-            Mana: ManaPayment.Empty,
-            AllPlayers: new[] { _alice, _bob });
-
-        foreach (var eff in def.EffectFactory(chosen)) eff.Execute();
-
-        // Still on the battlefield, life total unchanged.
         bears.Zone.Should().Be(ZoneType.Battlefield);
-        _alice.LifeTotal.Should().Be(aliceLifeBefore);
+        _alice.LifeTotal.Should().Be(life);
     }
 
     // -----------------------------------------------------------------

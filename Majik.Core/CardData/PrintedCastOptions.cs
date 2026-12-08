@@ -62,7 +62,9 @@ internal static class PrintedCastOptions
                     ? PrintedCastCostParser.Evoke(costText)
                     : null,
                 // CR 702.118a — spectacle, on any card type that prints it.
-                PrintedCastCostParser.Spectacle(costText));
+                PrintedCastCostParser.Spectacle(costText),
+                // CR 702.138a — escape, on any card type that prints it.
+                PrintedCastCostParser.Escape(costText));
             // CR 118.9 — "You may [cost] rather than pay this spell's mana
             // cost", on any card type that prints it.
             // A line the grammar does not read whole is recorded as unread:

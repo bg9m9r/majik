@@ -24,8 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Majik.Core.Costs.DelveCost"/> + <see cref="SpellCastFlow"/>;
-///   callers cast Become Immense via the cast-flow's <c>delveCost</c>
-///   parameter when they want to substitute graveyard exiles for generic
+///   callers cast Become Immense through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
+///    when they want to substitute graveyard exiles for generic
 ///   mana — same wire-up as Treasure Cruise / Murderous Cut.
 /// - Resolve-time <see cref="SpellDefinition"/> via
 ///   <see cref="BuildSpellDefinition"/> declares a single 1..1
