@@ -31,7 +31,7 @@ Emberheart Challenger	handler:TurnStartedEvent
 Endbringer	handler:CardMovedEvent
 Enduring Curiosity	effect:Layer4TypeStripEffect
 Enduring Innocence	effect:Layer4TypeStripEffect | handler:TurnStartedEvent
-Enduring Tenacity	effect:Layer4TypeStripEffect | handler:LifeChangedEvent
+Enduring Tenacity	effect:Layer4TypeStripEffect
 Esper Sentinel	handler:TurnStartedEvent
 Faerie Mastermind	handler:TurnStartedEvent
 Fear of Missing Out	handler:TurnStartedEvent

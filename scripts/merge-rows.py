@@ -166,7 +166,9 @@ def worse(base, ours, theirs, new, columns, judge):
             value = field(line)
             if (value in values) != (sign == "="):
                 return False
-            return value not in [field(e) for e in expected if e is not None]
+            had = [field(e) for e in expected if e is not None]
+            # "N=v" is a row turning into v; a new row has nothing to turn from.
+            return value not in had and (sign == "!" or bool(had))
     else:
         return []
 
@@ -323,13 +325,14 @@ def self_test():
     # Each side lowered it: the merge allows the lower.
     assert worse([head, a], [head, low(a, 3)], [head, low(a, 4)], [head, low(a, 4)], 2, "count") == []
     assert worse([head, a], [head, low(a, 3)], [head, a], [head, low(a, 4)], 2, "count") == [low(a, 4)]
-    proofs = ["card	line	proved by", "A	1	T.One", "B	1	-"]
-    assert judged("3=-", proofs, ["card	line	proved by", "A	1	T.Two", "B	1	-"]) == []
-    assert judged("3=-", proofs, ["card	line	proved by", "A	1	-", "C	1	-"]) == ["A	1	-", "C	1	-"]
-    verdicts = ["card	verdict", "A	present", "B	cannot tell"]
-    assert judged("2!present", verdicts, ["card	verdict", "A	present", "B	present"], columns=1) == []
-    assert judged("2!present", verdicts, ["card	verdict", "A	absent", "B	cannot tell"], columns=1) == ["A	absent"]
-    assert judged("-", verdicts, ["card	verdict", "A	absent"], columns=1) == []
+    proofs = ["card\tline\tproved by", "A\t1\tT.One", "B\t1\t-"]
+    assert judged("3=-", proofs, ["card\tline\tproved by", "A\t1\tT.Two", "B\t1\t-"]) == []
+    # A proof lost is worse; a new row with none is the guards' to judge.
+    assert judged("3=-", proofs, ["card\tline\tproved by", "A\t1\t-", "C\t1\t-"]) == ["A\t1\t-"]
+    verdicts = ["card\tverdict", "A\tpresent", "B\tcannot tell"]
+    assert judged("2!present", verdicts, ["card\tverdict", "A\tpresent", "B\tpresent"], columns=1) == []
+    assert judged("2!present", verdicts, ["card\tverdict", "A\tabsent", "B\tcannot tell"], columns=1) == ["A\tabsent"]
+    assert judged("-", verdicts, ["card\tverdict", "A\tabsent"], columns=1) == []
     # .gitattributes and TABLES name the same files, and each names a file that exists
     # (a table renamed in one place only would silently fall back to git's text merge).
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
