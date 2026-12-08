@@ -34,7 +34,8 @@ public class TypeLayerSetsNoPowerToughnessGuardTests
             });
 
     [Fact]
-    public void TheScan_FindsTheTypeLayerEffects() => TypeLayerEffects().Count().Should().BeGreaterThan(20);
+    public void TheScan_FindsTheTypeLayerEffects() => TypeLayerEffects().Count().Should().BeGreaterThan(10,
+        "the factories' own classes are left (#4591); the engine's are data, which can set no P/T (#4589)");
 
     [Fact]
     public void NoTypeLayerEffect_SetsPowerOrToughness()

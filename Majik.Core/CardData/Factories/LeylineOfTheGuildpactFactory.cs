@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -44,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// 3. <b>"Each nonland permanent you control is all colors."</b>
 ///    (CR 105.2c / 613.1e) — a single Layer-5
-///    <see cref="SetColorsEffect"/> (all five colours) scoped to nonland
+///    <see cref="ColorEffects.SetColors"/> (all five colours) scoped to nonland
 ///    permanents this card's controller controls. Nonland permanents whose
 ///    <see cref="Permanent.ActiveEffects"/> is wired to the same
 ///    continuous-effects service report all five colours via
@@ -53,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 /// All three lifecycles are battlefield-gated: the Layer-4 subtype grants
 /// register/unregister via <see cref="GrantLandSubtypeStaticEffect"/> on
 /// <see cref="CardMovedEvent"/>, and the Layer-5 colour effect's
-/// <see cref="SetColorsEffect.IsActive"/> returns false once the source
+/// <see cref="ColorEffects.SetColors"/> returns false once the source
 /// leaves the battlefield. Controller is resolved live (CR 613.1g) so a
 /// control-change effect re-scopes both clauses on the next compute pass.
 ///
@@ -133,7 +134,7 @@ public static class LeylineOfTheGuildpactFactory
                     card,
                     effects,
                     eventBus,
-                    scope: p => p is Land && ReferenceEquals(p.Controller, card.Controller),
+                    scope: ObjectFilter.Is(CardType.Land) & ObjectFilter.YouControl,
                     subtypeToGrant: subtype);
                 landGrant.Attach();
             }
@@ -142,10 +143,8 @@ public static class LeylineOfTheGuildpactFactory
             // all colors." A single Layer-5 SET-all-colours effect scoped to
             // the controller's nonland permanents. Battlefield-gated by the
             // effect's own IsActive (source must be on the battlefield).
-            effects.Register(SetColorsEffect.AllColors(
-                source: card,
-                scope: p => !(p is Land)
-                            && ReferenceEquals(p.Controller, card.Controller)));
+            effects.Register(ColorEffects.AllColors(
+                card, Selector.Permanents(!ObjectFilter.Is(CardType.Land) & ObjectFilter.YouControl)));
         }
 
         return card;

@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TargetRequest"/> is declared so the activating player's agent
 ///   picks a land target at activation (CR 602.2b). On resolution the chosen
 ///   land is animated via the engine's generic
-///   <see cref="AnimateLandEffect.Register"/> primitive (CR 613.1c / 701.59a —
+///   <see cref="TypeEffects.Animation.Register"/> primitive (CR 613.1c / 701.59a —
 ///   adds Creature type at Layer 4, base P/T 3/3 at Layer 7b, while the
 ///   printed Land type stays — "still a land"), flagged
 ///   <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
@@ -117,7 +117,7 @@ public static class LifesparkSpellbombFactory
         // request. The resolution effect reads ChosenTargets and gates on
         // the Land type at resolution (CR 608.2b — illegal target → effect
         // does nothing). Animation is registered via the generic
-        // AnimateLandEffect primitive (CR 613.1c / 701.59a), flagged
+        // TypeEffects.Animation primitive (CR 613.1c / 701.59a), flagged
         // ExpiresAtEndOfTurn (CR 514.2).
         // ----------------------------------------------------------------
         ActivatedAbility? animateAbility = null;
@@ -136,7 +136,7 @@ public static class LifesparkSpellbombFactory
                     // set base P/T 3/3 at Layer 7b; printed Land type stays
                     // ("still a land"). No creature subtype (typeless 3/3),
                     // no Haste. Until-EOT (CR 514.2).
-                    AnimateLandEffect.Register(
+                    TypeEffects.RegisterLandAnimation(
                         effectsInPlay,
                         target: land,
                         subtype: null,

@@ -46,7 +46,7 @@ public class AnimateLandComputeUpgradeTests
         var land = MakeLand();
 
         // Manland: 2/2 Elemental creature, still a land.
-        AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
+        TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
 
         var chars = svc.Compute(land);
 
@@ -72,7 +72,7 @@ public class AnimateLandComputeUpgradeTests
         var svc = _game.Services.Effects;
         var land = MakeLand();
 
-        AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 0, 0, grantsHaste: true);
+        TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Elemental, 0, 0, grantsHaste: true);
         land.Counters.Add(CounterType.PlusOnePlusOne, 2);
 
         var cc = (CreatureCharacteristics)svc.Compute(land);
@@ -91,7 +91,7 @@ public class AnimateLandComputeUpgradeTests
         var svc = _game.Services.Effects;
         var land = MakeLand();
 
-        AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 3, 2, grantsHaste: false);
+        TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Elemental, 3, 2, grantsHaste: false);
         svc.Register(new TestPumpL7c(land, 1, 1)); // +1/+1 anthem
 
         var cc = (CreatureCharacteristics)svc.Compute(land);
@@ -104,7 +104,7 @@ public class AnimateLandComputeUpgradeTests
     {
         var svc = _game.Services.Effects;
         var land = MakeLand();
-        AnimateLandEffect.Register(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
+        TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Elemental, 2, 2, grantsHaste: true);
         svc.Compute(land).Should().BeOfType<CreatureCharacteristics>();
 
         _game.Services.Zones.MoveCard(land, ZoneType.Battlefield, ZoneType.Graveyard);

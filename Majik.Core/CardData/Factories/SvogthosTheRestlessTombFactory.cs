@@ -35,10 +35,10 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Plain Land + <c>{T}: Add {C}</c> mana ability (CR 605.1).
 /// - <b>{3}{B}{G}: animate until EOT</b> — a black and green Plant Zombie whose
-///   P/T is the ability above. Registers a <see cref="ManlandCycleAnimateEffect"/>
+///   P/T is the ability above. Registers a <see cref="TypeEffects.Animation"/>
 ///   (Layer 4 — Creature + Plant + Zombie subtypes; Land stays), a
 ///   <see cref="Majik.Core.Effects.PtEffects.AnimatedPtFromGraveyardCreatures"/> (Layer 7b — */* from
-///   graveyard creature count), and a <see cref="SetColorsEffect"/> (Layer 5 — black and
+///   graveyard creature count), and a <see cref="ColorEffects.SetColors"/> (Layer 5 — black and
 ///   green), all flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   (CR 514.2).
 ///
@@ -77,22 +77,16 @@ public static class SvogthosTheRestlessTombFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // shape-only path
 
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Plant, CardSubtype.Zombie },
-                    extraTypes: null,
-                    expiresAtEndOfTurn: true));
+                    subtypes: new[] { CardSubtype.Plant, CardSubtype.Zombie }));
 
                 // CR 613.4b Layer 7b — P/T = creature cards in graveyard.
                 effectsInPlay.Register(PtEffects.AnimatedPtFromGraveyardCreatures(land));
 
                 // CR 613.1e Layer 5 — black and green body.
-                effectsInPlay.Register(new SetColorsEffect(
-                    source: land,
-                    scope: pm => ReferenceEquals(pm, land),
-                    colors: new[] { ManaColor.Black, ManaColor.Green },
-                    expiresAtEndOfTurn: true));
+                effectsInPlay.Register(ColorEffects.BecomesColors(
+                    land, new[] { ManaColor.Black, ManaColor.Green }));
             });
 
         land.AddAbility(new ActivatedAbility(

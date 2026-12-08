@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="RagingRavineFactory"/>: unconditional ETB-tapped (CR 614.1c),
 /// two mana abilities (one per colour, CR 605.1), and a {cost}: animate-
 /// until-EOT <see cref="ActivatedAbility"/> whose resolution registers a
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature + Ox
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — add Creature + Ox
 /// subtype) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set
 /// base P/T 2/2), both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 /// so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2
@@ -157,11 +157,9 @@ public static class RestlessBivouacFactory
                 // Layer 4 — add Creature type + Ox subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Ox },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Ox }));
 
                 // Layer 7b — set base P/T 2/2.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

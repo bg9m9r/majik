@@ -40,7 +40,7 @@ public class PermanentCharacteristics
     /// the Layer-4 (type-changing) pass. Seeded by
     /// <see cref="ContinuousEffectsService.Compute(Majik.Core.Cards.Permanent)"/>
     /// from the printed supertypes, then mutated by any active
-    /// <see cref="GrantSupertypeEffect"/> (the supertype analogue of the
+    /// <see cref="TypeEffects.GrantSupertype"/> (the supertype analogue of the
     /// Layer-5 colour slot — "is legendary", "becomes basic", etc.). Mirrors
     /// the <see cref="Colors"/> slot's seed-then-mutate shape.
     /// </summary>

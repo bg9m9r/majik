@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// Shares the manland animate shape used by <see cref="RestlessBivouacFactory"/>:
 /// unconditional ETB-tapped (CR 614.1c), two mana abilities (one per colour,
 /// CR 605.1), and a {U}{R} animate-until-EOT <see cref="ActivatedAbility"/>
-/// whose resolution registers a <see cref="ManlandCycleAnimateEffect"/>
+/// whose resolution registers a <see cref="TypeEffects.Animation"/>
 /// (Layer 4 — add Creature + Elemental subtype + First Strike keyword) and a
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 2/1),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
@@ -159,11 +159,10 @@ public static class RestlessSpireFactory
                 // Layer 4 — add Creature type + Elemental subtype + First
                 // Strike keyword. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "First Strike" },
                     subtypes: new[] { CardSubtype.Elemental },
-                    extraTypes: null));
+                    keywords: new[] { "First Strike" }));
 
                 // Layer 7b — set base P/T 2/1.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

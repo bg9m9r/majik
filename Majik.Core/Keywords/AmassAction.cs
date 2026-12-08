@@ -78,7 +78,7 @@ public static class AmassAction
             if (army.Zone == ZoneType.Battlefield && !CurrentTypes.HasSubtype(army, subtype)
                 && (services?.Effects ?? army.ActiveEffects) is { } effects)
             {
-                effects.Register(new AddSubtypeEffect(army, subtype));
+                effects.Register(TypeEffects.AddSubtype(army, subtype));
             }
         }
 

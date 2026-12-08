@@ -74,7 +74,7 @@ public sealed class CompoundTypeTargetsInAGameTests
         var frame = t.In(t.Alice, ZoneType.Hand, "Molten Frame");
         var bears = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
         var effects = t.Alice.Game!.Services.Effects;
-        var becomesArtifact = new AddCardTypeEffect(bears, CardType.Artifact);
+        var becomesArtifact = TypeEffects.AddType(bears, CardType.Artifact);
         effects.Register(becomesArtifact);
 
         var step = 0;

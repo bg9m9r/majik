@@ -14,7 +14,7 @@ Bound in Gold	handler:CardMovedEvent
 Caretaker's Talent	handler:TurnStartedEvent
 Cartouche of Solidarity	effect:DefinedStaticEffect
 Choke	handler:CardMovedEvent
-Conversion	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
+Conversion	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
 Cori-Steel Cutter	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
 Court Homunculus	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
 Crippling Blight	effect:DefinedStaticEffect | handler:CardMovedEvent
@@ -23,15 +23,13 @@ Cryptic Coat	effect:CombatRestrictionEffect | effect:DefinedStaticEffect
 Cynical Loner	effect:CantBeBlockedExceptByEffect
 Darksteel Forge	handler:CardMovedEvent
 Diamond Pick-Axe	effect:DefinedStaticEffect
-Dryad of the Ilysian Grove	effect:AddSubtypeToPermanentsEffectx5 | handler:CardMovedEventx5
+Dryad of the Ilysian Grove	effect:DefinedStaticEffectx5 | handler:CardMovedEventx5
 Dwynen, Gilt-Leaf Daen	effect:DefinedStaticEffect
 Elvish Reclaimer	effect:ThreeLandThresholdPumpEffect | handler:CardMovedEvent
 Elvish Warmaster	handler:TurnStartedEvent
 Emberheart Challenger	handler:TurnStartedEvent
 Endbringer	handler:CardMovedEvent
-Enduring Curiosity	effect:Layer4TypeStripEffect
-Enduring Innocence	effect:Layer4TypeStripEffect | handler:TurnStartedEvent
-Enduring Tenacity	effect:Layer4TypeStripEffect
+Enduring Innocence	handler:TurnStartedEvent
 Esper Sentinel	handler:TurnStartedEvent
 Faerie Mastermind	handler:TurnStartedEvent
 Fear of Missing Out	handler:TurnStartedEvent
@@ -39,7 +37,7 @@ Festival of Embers	replacement:FestivalOfEmbersGraveToExileReplacement
 Flinthoof Boar	effect:MountainSelfPumpStaticEffect | handler:CardMovedEvent
 Garruk's Uprising	effect:DefinedStaticEffect
 Ghitu Lavarunner	effect:GhituHasteStaticEffect | effect:GhituPumpStaticEffect | handler:CardMovedEvent
-Glasspool Mimic	effect:AddSubtypeEffectx2 | replacement:EntersAsCopyReplacement
+Glasspool Mimic	effect:DefinedEffectx2 | replacement:EntersAsCopyReplacement
 Glimmerlight	effect:DefinedStaticEffect
 Goblin Rabblemaster	effect:DefinedStaticEffect
 Goblin Tomb Raider	effect:ArtifactHasteStaticEffect | effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
@@ -47,9 +45,9 @@ Goldvein Pick	effect:DefinedStaticEffect
 Golgari Grave-Troll	replacement:LambdaReplacement`1
 Grim Flayer	effect:DeliriumPumpEffect | handler:CardMovedEvent
 Hammer of Nazahn	effect:DefinedStaticEffect | effect:GrantAbilityEffect
-Harbinger of the Seas	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
+Harbinger of the Seas	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
 Heartfire Hero	handler:TurnStartedEvent
-Heliod, Sun-Crowned	effect:Layer4TypeStripEffect
+Heliod, Sun-Crowned	effect:DefinedStaticEffect
 Hostile Investigator	handler:TurnStartedEvent
 Imperious Perfect	effect:DefinedStaticEffect
 Innkeeper's Talent	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
@@ -57,18 +55,18 @@ Inventor's Apprentice	effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEve
 Joraga Treespeaker	effect:DefinedStaticEffect | effect:GrantAbilityEffect | effect:GrantAbilityToGroupStaticEffect
 Kaldra Compleat	effect:DefinedStaticEffect | effect:GrantAbilityEffectx5
 Kird Ape	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
-Klothys, God of Destiny	effect:Layer4TypeStripEffect
+Klothys, God of Destiny	effect:DefinedStaticEffect
 Knight of the Reliquary	effect:LandsInGraveyardPumpEffect | handler:CardMovedEvent
 Kor Spiritdancer	effect:AuraCountPumpEffect
 Ledger Shredder	handler:TurnStartedEvent
 Leonin Arbiter	effect:LeoninArbiterSearchRestrictionEffect | handler:CardMovedEvent
 Leyline of Sanctity	handler:CardMovedEvent
-Leyline of the Guildpact	effect:AddSubtypeToPermanentsEffectx5 | effect:SetColorsEffect | handler:CardMovedEventx5
+Leyline of the Guildpact	effect:DefinedStaticEffectx6 | handler:CardMovedEventx5
 Loam Lion	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
 Lunar Convocation	handler:LifeChangedEvent | handler:TurnStartedEvent
 Mabel, Heir to Cragflame	effect:DefinedStaticEffect
 Magmatic Channeler	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
-Magus of the Moon	activation-restriction | effect:SetSubtypesEffect | handler:CardMovedEvent
+Magus of the Moon	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
 Maha, Its Feathers Night	effect:DefinedStaticEffect
 Mana Vault	handler:CardMovedEvent
 Marauding Mako	handler:CardMovedEvent
@@ -87,7 +85,7 @@ Omnath, Locus of Creation	handler:TurnStartedEvent
 Outcaster Greenblade	effect:DesertPumpStaticEffect | handler:CardMovedEvent
 Pacifism	handler:CardMovedEvent
 Pelt Collector	effect:PeltCollectorTrampleEffect
-Phantasmal Image	effect:AddSubtypeEffect
+Phantasmal Image	effect:DefinedEffect
 Pinnacle Monk	ability:TriggeredAbility
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:CantBeBlockedExceptByEffect
@@ -96,7 +94,7 @@ Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent
 Resplendent Angel	handler:LifeChangedEvent | handler:TurnStartedEvent
 Ruination Guide	effect:ColorlessCreatureAnthemEffect
-Sea's Claim	effect:SetSubtypesEffect | handler:CardMovedEvent
+Sea's Claim	effect:DefinedStaticEffect | handler:CardMovedEvent
 Sengir Vampire	handler:CardMovedEvent | handler:CombatDamageDealtEvent | handler:DamageDealtEvent | handler:TurnStartedEvent
 Serra Ascendant	effect:LifeThresholdFlyingStaticEffect | effect:LifeThresholdPumpStaticEffect | handler:CardMovedEvent
 Sheltered by Ghosts	effect:DefinedStaticEffect | effect:GrantAbilityEffect
@@ -111,7 +109,7 @@ Spirit Mantle	ability:ProtectionAbility
 Spirit of the Labyrinth	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:SpiritDrawRestrictionReplacementx2
 Spiteful Prankster	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
 Splinter Twin	handler:CardMovedEvent
-Spreading Seas	effect:SetSubtypesEffect | handler:CardMovedEvent
+Spreading Seas	effect:DefinedStaticEffect | handler:CardMovedEvent
 Stasis	handler:CardMovedEvent
 Static Orb	handler:CardMovedEvent
 Sticky Fingers	effect:DefinedStaticEffect

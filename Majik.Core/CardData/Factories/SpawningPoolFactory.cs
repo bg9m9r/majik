@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 ///    instead tap it, remove it from combat, and heal all damage on it.)"
 ///
 /// Shares the "manland" animate shape with the Worldwake / BFZ / OGW cycle
-/// (<see cref="ManlandCycleAnimateEffect"/> — Layer 4 add Creature + the
+/// (<see cref="TypeEffects.Animation"/> — Layer 4 add Creature + the
 /// animated body's subtype, keeps printed Land per CR 613.1c;
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> — Layer 7b set base P/T), and
 /// like <see cref="WanderingFumaroleFactory"/> the animated body ALSO gains
@@ -121,11 +121,9 @@ public static class SpawningPoolFactory
 
                 // Layer 4 — add Creature + Skeleton. Printed Land stays
                 // (CR 613.1c — "It's still a land"). No keyword grants.
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Skeleton },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Skeleton }));
 
                 // Layer 7b — set base P/T 1/1.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));

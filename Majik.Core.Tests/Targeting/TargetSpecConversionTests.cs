@@ -64,7 +64,7 @@ public sealed class TargetSpecConversionTests
         var animated = new Land("Land Token");
         animated.MarkAsToken();
         game.Place(game.Bob, animated);
-        AnimateLandEffect.Register(game.Services.Effects, animated, CardSubtype.Elemental, 3, 6, grantsHaste: false);
+        TypeEffects.RegisterLandAnimation(game.Services.Effects, animated, CardSubtype.Elemental, 3, 6, grantsHaste: false);
 
         var etb = wolverine.Abilities.OfType<TriggeredAbility>().Single();
         etb.TargetRequests[HivespineWolverineFactory.ModeFight]

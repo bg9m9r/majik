@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -16,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// CR 305.6 / 613.1d — a Layer 4 type-changing effect. Implemented via
-/// PR #151's <see cref="SetSubtypesEffect"/> scoped to every nonbasic
+/// PR #151's <see cref="TypeEffects.SetLandTypes"/> scoped to every nonbasic
 /// Land on the battlefield, replacing the land-subtype category with
 /// {Mountain}. PR #155's <see cref="EffectiveManaAbilities"/> then derives
 /// {T}: Add {R} for each affected land (the printed mana abilities are
@@ -25,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// The Layer 4 effect's lifecycle is event-driven via the generic
 /// <see cref="RetypeLandsStaticEffect"/>: subscribe to
 /// <see cref="CardMovedEvent"/>, register the
-/// <see cref="SetSubtypesEffect"/> when Blood Moon enters the battlefield,
+/// <see cref="TypeEffects.SetLandTypes"/> when Blood Moon enters the battlefield,
 /// unregister when it leaves. This mirrors the pattern used by
 /// <see cref="TorporOrbFactory"/> + <see cref="TorporOrbStaticEffect"/>,
 /// and is shared with Magus of the Moon, Harbinger of the Seas, and
@@ -58,7 +59,7 @@ public static class BloodMoonFactory
         // is on the battlefield.
         // Nonbasic lands lose their rules-text abilities and tap for {R} only.
         ctx.WhileOnBattlefield(card, () => LandTypeSetting.Apply(
-            card, s.Effects, p => p is Land && !p.HasSupertype(CardSupertype.Basic), MountainOnly, s.Triggers));
+            card, s.Effects, ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic), MountainOnly, s.Triggers));
 
         return card;
     }
@@ -99,7 +100,7 @@ public static class BloodMoonFactory
                 card,
                 effects,
                 eventBus,
-                scope: p => p is Land && !p.HasSupertype(CardSupertype.Basic),
+                scope: ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic),
                 newLandSubtypes: MountainOnly);
             lifecycle.Attach();
         }

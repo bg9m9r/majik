@@ -36,7 +36,7 @@ namespace Majik.Core.CardData;
 /// high-value uniform behaviour work on the live table.</para>
 ///
 /// <para>Re-uses the same continuous-effect primitives the factories use
-/// (<see cref="AnimateLandEffect"/> — Layer 4 type/subtype grant + Layer 7b
+/// (<see cref="TypeEffects.Animation"/> — Layer 4 type/subtype grant + Layer 7b
 /// set-base P/T + optional Layer 6 keyword grants) so combat math surfaces
 /// through <see cref="ContinuousEffectsService.Compute(Permanent)"/>'s
 /// creature-row upgrade.</para>
@@ -44,7 +44,7 @@ namespace Majik.Core.CardData;
 /// <para><b>Colour identity of the animated body (Layer 5, CR 613.1e).</b> The
 /// animate line names the body's colour(s) ("blue and black", "white and blue",
 /// …). The binder parses those colour words and, on animate, registers a
-/// <see cref="SetColorsEffect"/> scoped to the land (expiring at end of turn)
+/// <see cref="ColorEffects.SetColors"/> scoped to the land (expiring at end of turn)
 /// so the animated body enters as its printed colour instead of colourless.</para>
 ///
 /// <para><b>Granted quoted abilities / parameterized keywords on animate (now
@@ -208,7 +208,7 @@ public static class ManlandBinder
     };
 
     // CR 105.1 — map each printed colour word to its ManaColor. "colorless" /
-    // "and" carry no colour and are filtered (SetColorsEffect drops Colorless).
+    // "and" carry no colour and are filtered (ColorEffects.SetColors drops Colorless).
     private static readonly IReadOnlyDictionary<string, Majik.Core.ValueObjects.ManaColor> ColorWordToColor =
         new Dictionary<string, Majik.Core.ValueObjects.ManaColor>(StringComparer.OrdinalIgnoreCase)
         {
@@ -445,7 +445,7 @@ public static class ManlandBinder
 
         // The animate effect re-uses the cycle's shared continuous-effect
         // primitives (same as the per-card factories):
-        //   - ManlandCycleAnimateEffect (Layer 4): Creature [+ Artifact] type,
+        //   - TypeEffects.Animation (Layer 4): Creature [+ Artifact] type,
         //     the granted subtype(s), and the granted simple keywords. Printed
         //     Land stays ("It's still a land", CR 613.1c).
         //   - ManlandCycleBecomesPTEffect (Layer 7b): set-base P/T.
@@ -495,12 +495,12 @@ public static class ManlandBinder
             var p = capturedIsX ? Math.Max(1, ctx.ChosenX ?? 0) : fixedPower;
             var t = capturedIsX ? Math.Max(1, ctx.ChosenX ?? 0) : fixedToughness;
 
-            ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleAnimateEffect(
+            ResolvingGame.Effects(ctx, effects).Register(TypeEffects.Animation(
                 land,
-                keywords: keywords,
                 subtypes: capturedSubtypes,
+                keywords: keywords,
                 extraTypes: extraTypes,
-                expiresAtEndOfTurn: capturedExpires));
+                untilEndOfTurn: capturedExpires));
 
             if (capturedIsGraveyardBody)
             {
@@ -516,11 +516,8 @@ public static class ManlandBinder
             }
             if (capturedColors.Count > 0)
             {
-                ResolvingGame.Effects(ctx, effects).Register(new SetColorsEffect(
-                    source: land,
-                    scope: pm => ReferenceEquals(pm, land),
-                    colors: capturedColors,
-                    expiresAtEndOfTurn: capturedExpires));
+                ResolvingGame.Effects(ctx, effects).Register(ColorEffects.BecomesColors(
+                    land, capturedColors, untilEndOfTurn: capturedExpires));
             }
 
             // CR 508.1f — granted quoted "Whenever this creature attacks,

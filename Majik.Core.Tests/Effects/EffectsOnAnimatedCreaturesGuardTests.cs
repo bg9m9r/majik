@@ -53,7 +53,7 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         switch (source)
         {
             case "earthbend": EarthbendAction.Apply(land, alice, 1, svc); break; // 0/0 + counter = 1/1
-            case "manland": AnimateLandEffect.Register(svc, land, CardSubtype.Shapeshifter, 1, 1, grantsHaste: false); break;
+            case "manland": TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Shapeshifter, 1, 1, grantsHaste: false); break;
             default: throw new ArgumentOutOfRangeException(nameof(source));
         }
         return new World(alice, bob, svc, land, bear);

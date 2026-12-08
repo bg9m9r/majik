@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - <see cref="NamedCardFactory"/> dispatch + ability shape counts.
 /// - Two mana abilities ({T}: Add {U} / {T}: Add {B}).
 /// - Animate ability ({2}{U}{B}) registers a
-///   <see cref="ManlandCycleAnimateEffect"/> + a
+///   <see cref="TypeEffects.Animation"/> + a
 ///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature + Shark subtype + Deathtouch keyword on Layer 4.
 ///     * Records 4/4 base P/T on Layer 7b.

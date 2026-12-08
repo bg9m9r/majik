@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -15,7 +16,7 @@ namespace Majik.Core.Effects;
 ///   * Conversion — "All Mountains are Plains."
 ///
 /// All four share the exact same machinery: while the source permanent
-/// is on the battlefield, a <see cref="SetSubtypesEffect"/> is registered
+/// is on the battlefield, a <see cref="TypeEffects.SetLandTypes"/> is registered
 /// on the supplied <see cref="ContinuousEffectsService"/>, scoped to a
 /// caller-supplied predicate, with category <see cref="LandSubtypes.All"/>
 /// (every retyper in this family rewrites the land-subtype slot only) and
@@ -44,7 +45,7 @@ public sealed class RetypeLandsStaticEffect
     private readonly Permanent _source;
     private readonly ContinuousEffectsService _effects;
     private readonly IEventBus? _eventBus;
-    private readonly Func<Permanent, bool> _scope;
+    private readonly ObjectFilter _scope;
     private readonly IReadOnlySet<CardSubtype> _newSubtypes;
     private readonly Action<CardMovedEvent> _handler;
     private Action? _registered;
@@ -56,14 +57,13 @@ public sealed class RetypeLandsStaticEffect
     /// <param name="source">The permanent whose presence on the
     /// battlefield gates the effect.</param>
     /// <param name="layers">The continuous-effects service the
-    /// <see cref="SetSubtypesEffect"/> will be registered against.</param>
+    /// <see cref="TypeEffects.SetLandTypes"/> will be registered against.</param>
     /// <param name="eventBus">The bus to subscribe for
     /// <see cref="CardMovedEvent"/>. May be null — the effect will still
     /// activate on <see cref="Attach"/> if <paramref name="source"/> is
     /// already on the battlefield, but no zone-change tracking happens.</param>
-    /// <param name="scope">Predicate selecting which permanents the
-    /// type-changing effect applies to (e.g. <c>p =&gt; p is Land &amp;&amp;
-    /// !p.HasSupertype(CardSupertype.Basic)</c> for Blood Moon).</param>
+    /// <param name="scope">Which permanents the type-changing effect applies
+    /// to (nonbasic lands, for Blood Moon).</param>
     /// <param name="newLandSubtypes">The land subtype(s) every matched
     /// permanent should end up with — usually a single value like
     /// <c>{ Mountain }</c>. The category is implicitly
@@ -74,7 +74,7 @@ public sealed class RetypeLandsStaticEffect
         Permanent source,
         ContinuousEffectsService layers,
         IEventBus? eventBus,
-        Func<Permanent, bool> scope,
+        ObjectFilter scope,
         IReadOnlySet<CardSubtype> newLandSubtypes)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));

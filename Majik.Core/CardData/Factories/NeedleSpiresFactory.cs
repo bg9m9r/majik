@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -16,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///    {1}{R}{W}: Until end of turn, Needle Spires becomes a 2/1 red and
 ///    white Elemental creature with double strike. It's still a land."
 ///
-/// See <see cref="ManlandCycleAnimateEffect"/> /
+/// See <see cref="TypeEffects.Animation"/> /
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
@@ -53,8 +54,10 @@ public static class NeedleSpiresFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land, new[] { "Double Strike" }));
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land,
+                    subtypes: new[] { CardSubtype.Elemental },
+                    keywords: new[] { "Double Strike" }));
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 2, 1));
             });
 

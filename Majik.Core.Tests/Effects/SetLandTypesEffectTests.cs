@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -14,7 +15,7 @@ namespace Majik.Core.Tests.Effects;
 /// only subtypes in its category, leaving out-of-category subtypes
 /// alone, and respects its scope predicate.
 /// </summary>
-public class SetSubtypesEffectTests
+public class SetLandTypesEffectTests
 {
     private readonly TestGame _game = new();
 
@@ -38,11 +39,8 @@ public class SetSubtypesEffectTests
         var source = _game.Place(_game.Alice, new Land("Source",
             subtypes: new[] { CardSubtype.Plains }));
 
-        svc.Register(new SetSubtypesEffect(
-            source,
-            scope: p => p.CardTypes.Contains(CardType.Land) && !ReferenceEquals(p, source),
-            category: LandSubtypes.All,
-            newSubtypes: MountainOnly));
+        svc.Register(TypeEffects.SetLandTypes(
+            source, Selector.Permanents(ObjectFilter.Is(CardType.Land) & ObjectFilter.Other), MountainOnly));
 
         var chars = svc.Compute((Permanent)bayou);
 
@@ -75,11 +73,8 @@ public class SetSubtypesEffectTests
             subtypes: new[] { CardSubtype.Dryad, CardSubtype.Forest }));
         var source = _game.Place(_game.Alice, new Land("Source"));
 
-        svc.Register(new SetSubtypesEffect(
-            source,
-            scope: p => p.CardTypes.Contains(CardType.Land) && !ReferenceEquals(p, source),
-            category: LandSubtypes.All,
-            newSubtypes: MountainOnly));
+        svc.Register(TypeEffects.SetLandTypes(
+            source, Selector.Permanents(ObjectFilter.Is(CardType.Land) & ObjectFilter.Other), MountainOnly));
 
         var chars = svc.Compute((Permanent)dryadArbor);
 
@@ -103,11 +98,8 @@ public class SetSubtypesEffectTests
             subtypes: new[] { CardSubtype.Forest }));
         var source = _game.Place(_game.Alice, new Land("Source"));
 
-        svc.Register(new SetSubtypesEffect(
-            source,
-            scope: _ => false,
-            category: LandSubtypes.All,
-            newSubtypes: MountainOnly));
+        svc.Register(TypeEffects.SetLandTypes(
+            source, Selector.Permanents(!ObjectFilter.Any), MountainOnly));
 
         var chars = svc.Compute((Permanent)forest);
 

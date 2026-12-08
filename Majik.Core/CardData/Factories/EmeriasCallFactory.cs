@@ -75,7 +75,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "your next turn" boundary is not modelled by
 ///   <see cref="ContinuousEffectsService"/> — same documented approximation
 ///   as <see cref="KarnTheGreatCreatorFactory"/> /
-///   <see cref="KarnAnimateArtifactEffect"/> and The One Ring. This is a
+///   <see cref="TypeEffects.AddType"/> and The One Ring. This is a
 ///   shorter-than-correct duration (indestructible falls off at this turn's
 ///   cleanup instead of the start of the caster's next turn), but it is the
 ///   established posture for "until your next turn" effects in v1.

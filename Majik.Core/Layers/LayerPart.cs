@@ -365,7 +365,7 @@ public abstract record TypeChange
     private static ImmutableArray<T> Array<T>(IEnumerable<T>? items) =>
         items is null ? ImmutableArray<T>.Empty : items.ToImmutableArray();
 
-    private sealed record AddTypes(
+    internal sealed record AddTypes(
         ImmutableArray<CardType> Types, ImmutableArray<CardSubtype> Subtypes, ImmutableArray<CardSupertype> Supertypes) : TypeChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row) => row with
@@ -378,7 +378,7 @@ public abstract record TypeChange
         internal override CharacteristicSet Changes => Named(Types, Subtypes, Supertypes);
     }
 
-    private sealed record RemoveTypes(
+    internal sealed record RemoveTypes(
         ImmutableArray<CardType> Types, ImmutableArray<CardSubtype> Subtypes, ImmutableArray<CardSupertype> Supertypes) : TypeChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row) => row with
@@ -391,7 +391,7 @@ public abstract record TypeChange
         internal override CharacteristicSet Changes => Named(Types, Subtypes, Supertypes);
     }
 
-    private sealed record SetLandSubtypes(ImmutableArray<CardSubtype> LandTypes) : TypeChange
+    internal sealed record SetLandSubtypes(ImmutableArray<CardSubtype> LandTypes) : TypeChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row) => row with
         {
@@ -402,6 +402,7 @@ public abstract record TypeChange
         /// <summary>CR 305.7: the old land types go, and the abilities with them.</summary>
         internal override CharacteristicSet Changes => CharacteristicSet.Subtypes | CharacteristicSet.Abilities;
     }
+
 }
 
 /// <summary>Layer 5 (CR 613.1e, 105.3) — a change to an object's colours.</summary>
@@ -417,12 +418,12 @@ public abstract record ColorChange
     /// <summary>"Is [these colours] in addition to its other colours".</summary>
     public static ColorChange Add(params ManaColor[] colors) => new AddColors(colors.ToImmutableHashSet());
 
-    private sealed record SetColors(ImmutableHashSet<ManaColor> Colors) : ColorChange
+    internal sealed record SetColors(ImmutableHashSet<ManaColor> Colors) : ColorChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row) => row with { Colors = Colors };
     }
 
-    private sealed record AddColors(ImmutableHashSet<ManaColor> Colors) : ColorChange
+    internal sealed record AddColors(ImmutableHashSet<ManaColor> Colors) : ColorChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row) => row with { Colors = row.Colors.Union(Colors) };
     }

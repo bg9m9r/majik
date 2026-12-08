@@ -534,6 +534,8 @@ public static class DeckCardBuilder
                 }
                 // #4927 — adapt, populate and exert printed as the permanent's own ability.
                 KeywordActionBinder.Bind(card, entity, controller);
+                // #5140 — a "{cost}: This creature gets ±N/±N until end of turn." line.
+                OracleActivatedAbilityBinder.BindPrinted(card, entity, controller);
                 // ETB replacement chain (CR 614). Reconciles a long-standing
                 // asymmetry with ScryfallCardFactory: BindCardAbilities used to
                 // register ONLY the shock-land replacement, so subtype /
@@ -567,7 +569,7 @@ public static class DeckCardBuilder
                 // the per-card manland factories are dead in production — this
                 // binder is the ONLY path that gives a real-match manland its
                 // animate ability + attack trigger. Reuses the shared
-                // AnimateLandEffect / keyword primitives the factories use.
+                // TypeEffects.Animation / keyword primitives the factories use.
                 ManlandBinder.Bind(card, entity, controller, effects, triggers);
                 OracleLoyaltyAbilityBinder.Bind(card, entity, controller);
                 // CR 305.7 — additive land-retype static ("Each land is a

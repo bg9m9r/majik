@@ -59,7 +59,7 @@ public sealed class CardFactoryBoundaryTests
     [InlineData(typeof(Majik.Core.CardData.NamedSpellDefinitions))]
     [InlineData(typeof(Majik.Core.CardData.ContextOpponents))]
     [InlineData(typeof(Majik.Core.CardData.AuraSpellDefinitionBuilder))]
-    [InlineData(typeof(Majik.Core.CardData.ManlandCycleAnimateEffect))]
+    [InlineData(typeof(Majik.Core.Effects.TypeEffects))]
     public void WhatTheEngineUses_IsNotAFactoryType(Type shared) =>
         shared.Namespace.Should().NotStartWith(Namespace);
 

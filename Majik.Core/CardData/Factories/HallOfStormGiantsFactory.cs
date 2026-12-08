@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="Majik.Core.CardData.Definitions.CardDefinitionFactory"/>
 /// path because the JSON <c>EffectDefinition</c> set has no "becomes a
 /// creature until end of turn" (animate) effect — the animate ability is
-/// modelled via the shared <see cref="ManlandCycleAnimateEffect"/> /
+/// modelled via the shared <see cref="TypeEffects.Animation"/> /
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> continuous-effect primitives,
 /// matching the rest of the manland cycle.
 ///
@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>{5}{U}</c>. Resolution registers two end-of-turn-expirable
 ///   continuous effects against the supplied
 ///   <see cref="ContinuousEffectsService"/>:
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/> and the
 ///       <see cref="CardSubtype.Giant"/> subtype, and grants the Ward
 ///       keyword marker (CR 702.21). The printed Land type is left intact
@@ -162,11 +162,10 @@ public static class HallOfStormGiantsFactory
                 // Layer 4 — add Creature type + Giant subtype + Ward
                 // keyword marker. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "Ward" },
                     subtypes: new[] { CardSubtype.Giant },
-                    extraTypes: null));
+                    keywords: new[] { "Ward" }));
 
                 // Layer 7b — set base P/T 7/7.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 7, 7));

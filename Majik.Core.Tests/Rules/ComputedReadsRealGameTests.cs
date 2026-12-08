@@ -29,7 +29,7 @@ public sealed class ComputedReadsRealGameTests
     {
         var alice = _game.Alice;
         var land = (Permanent)_game.Place(alice, "Mutavault");
-        AnimateLandEffect.Register(_game.Services.Effects, land, CardSubtype.Elemental, 2, 2, grantsHaste: false);
+        TypeEffects.RegisterLandAnimation(_game.Services.Effects, land, CardSubtype.Elemental, 2, 2, grantsHaste: false);
         _game.AddMana(alice, "RRRR");
         var stoke = _game.Place(alice, "Stoke the Flames", ZoneType.Hand);
         IReadOnlyList<object>? offered = null;

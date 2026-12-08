@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -19,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Shares the Worldwake / Battle for Zendikar / Oath of the Gatewatch
 /// "manland" shape with the rest of the cycle — see
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — adds Creature +
 /// Elemental, keeps printed Land per CR 613.1c) and
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base 1/4),
 /// both EOT-expiring (CR 514.2). Unlike its allied-land siblings the
@@ -82,8 +83,9 @@ public static class WanderingFumaroleFactory
 
                 // Layer 4 — add Creature + Elemental. Printed Land stays
                 // (CR 613.1c — "It's still a land").
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land, keywords: Array.Empty<string>()));
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land,
+                    subtypes: new[] { CardSubtype.Elemental }));
 
                 // Layer 7b — set base P/T 1/4.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 1, 4));

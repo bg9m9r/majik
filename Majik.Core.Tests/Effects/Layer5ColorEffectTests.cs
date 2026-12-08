@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -14,8 +15,8 @@ namespace Majik.Core.Tests.Effects;
 /// effective colour is computed by seeding the printed/static colour
 /// (mana cost pips + colour indicator + token override + Devoid) and then
 /// applying any active Layer-5 SET or ADD colour effects in timestamp
-/// order. <see cref="SetColorsEffect"/> overwrites the colour set;
-/// <see cref="AddColorsEffect"/> unions onto it.
+/// order. <see cref="ColorEffects.SetColors"/> overwrites the colour set;
+/// <see cref="ColorEffects.AddColors"/> unions onto it.
 /// </summary>
 public class Layer5ColorEffectTests
 {
@@ -37,10 +38,8 @@ public class Layer5ColorEffectTests
     {
         var svc = _game.Services.Effects;
         var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2)); // green printed
-        svc.Register(new SetColorsEffect(
-            source: bear,
-            scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Blue }));
+        svc.Register(ColorEffects.SetColors(
+            bear, Selector.Source, new[] { ManaColor.Blue }));
 
         var chars = svc.Compute((Permanent)bear);
 
@@ -53,9 +52,8 @@ public class Layer5ColorEffectTests
     {
         var svc = _game.Services.Effects;
         var artifact = _game.Place(_game.Alice, new Artifact("Etched Champion", "3")); // colorless
-        svc.Register(SetColorsEffect.AllColors(
-            source: artifact,
-            scope: p => ReferenceEquals(p, artifact)));
+        svc.Register(ColorEffects.AllColors(
+            artifact, Selector.Source));
 
         var chars = svc.Compute((Permanent)artifact);
 
@@ -71,10 +69,8 @@ public class Layer5ColorEffectTests
     {
         var svc = _game.Services.Effects;
         var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2)); // green
-        svc.Register(new AddColorsEffect(
-            source: bear,
-            scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.White }));
+        svc.Register(ColorEffects.AddColors(
+            bear, Selector.Source, new[] { ManaColor.White }));
 
         var chars = svc.Compute((Permanent)bear);
 
@@ -87,10 +83,8 @@ public class Layer5ColorEffectTests
     {
         var svc = _game.Services.Effects;
         var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2));
-        var effect = new SetColorsEffect(
-            source: bear,
-            scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Blue });
+        var effect = ColorEffects.SetColors(
+            bear, Selector.Source, new[] { ManaColor.Blue });
         svc.Register(effect);
 
         svc.Compute((Permanent)bear).Colors.Should().BeEquivalentTo(new[] { ManaColor.Blue });
@@ -106,12 +100,10 @@ public class Layer5ColorEffectTests
         var svc = _game.Services.Effects;
         var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2)); // green
         // SET to blue (earlier), then ADD red (later) → {Blue, Red}.
-        svc.Register(new SetColorsEffect(
-            source: bear, scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Blue }));
-        svc.Register(new AddColorsEffect(
-            source: bear, scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Red }));
+        svc.Register(ColorEffects.SetColors(
+            bear, Selector.Source, new[] { ManaColor.Blue }));
+        svc.Register(ColorEffects.AddColors(
+            bear, Selector.Source, new[] { ManaColor.Red }));
 
         var chars = svc.Compute((Permanent)bear);
 
@@ -123,9 +115,8 @@ public class Layer5ColorEffectTests
     {
         var svc = _game.Services.Effects;
         var enchantment = _game.Place(_game.Alice, new Enchantment("Test Enchantment", "1W")); // white
-        svc.Register(SetColorsEffect.AllColors(
-            source: enchantment,
-            scope: p => ReferenceEquals(p, enchantment)));
+        svc.Register(ColorEffects.AllColors(
+            enchantment, Selector.Source));
 
         var chars = svc.Compute((Permanent)enchantment);
 
@@ -138,8 +129,8 @@ public class Layer5ColorEffectTests
     {
         var svc = _game.Services.Effects;
         var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2));
-        svc.Register(SetColorsEffect.AllColors(
-            source: bear, scope: p => ReferenceEquals(p, bear)));
+        svc.Register(ColorEffects.AllColors(
+            bear, Selector.Source));
 
         bear.GetEffectiveColors().Should().HaveCount(5);
     }
