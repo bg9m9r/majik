@@ -1113,7 +1113,18 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var animatedLandAttackers = eligibleAttackersAll
             .Where(p => CurrentTypes.HasType(p, CardType.Land) && p.IsEffectivelyCreature())
             .ToList();
-        var defender = ctx.AllPlayers.First(p => !ReferenceEquals(p, ctx.Self));
+        // CR 508.1b, 802.3 — each attacker is declared against one of its own
+        // legal defenders. The one the board is weighed against is the first
+        // opponent that can be attacked (a table strategy is #4784).
+        var request = ctx.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
+            ctx.Self, eligibleAttackersAll, ctx.AllPlayers, null, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
+        if (request.Defenders.OfType<Player>().FirstOrDefault() is not { } defender)
+            return Task.FromResult(CombatPlan.None);
+        object AimOf(Permanent attacker)
+        {
+            var legal = request.DefendersFor(attacker);
+            return legal.Count == 0 || legal.Contains(defender) ? defender : legal[0];
+        }
         var defenderCreatures = defender.Zones.Battlefield.GetCards()
             .Creatures().Where(c => !c.IsTapped).ToList();
         var ourBattlefield = ctx.Self.Zones.Battlefield.GetCards()
@@ -1184,7 +1195,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // valuable than the trade we'd avoid.
             if (!reach && !raceWonLookahead && IsSuicidalAttack(atk, defenderCreatures)) continue;
 
-            attacks.Add(new AttackerDeclaration(atk, defender));
+            attacks.Add(new AttackerDeclaration(atk, AimOf(atk)));
         }
 
         // Swing animated manlands. They cost no card to lose (a tapped land), so attack with
@@ -1196,15 +1207,13 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         {
             foreach (var land in animatedLandAttackers)
             {
-                attacks.Add(new AttackerDeclaration(land, defender));
+                attacks.Add(new AttackerDeclaration(land, AimOf(land)));
             }
         }
 
         // CR 508.1 — settle the rules on the whole declaration ("can't attack
         // alone", "attacks each combat if able") the engine's way.
         var plan = new CombatPlan(attacks);
-        var request = ctx.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
-            ctx.Self, eligibleAttackersAll, ctx.AllPlayers, null, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
         return Task.FromResult(request.Check(plan) is null ? plan : request.Repair(plan));
     }
 

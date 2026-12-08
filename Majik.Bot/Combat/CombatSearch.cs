@@ -51,7 +51,8 @@ internal static class CombatSearch
         if (usable.Count > TopKAttackers)
             usable = usable.OrderByDescending(c => c.GetEffectivePower()).Take(TopKAttackers).ToList();
 
-        var opp = ctx.AllPlayers.First(p => !ReferenceEquals(p, self));
+        // Nobody left to attack: no attack.
+        if (LegalAttacks.Focus(ctx, self) is not { } opp) return (CombatPlan.None, 0);
         // CR 509.1b — tapped creatures can't block (attacker-independent part
         // of BlockLegality.CanBlock); per-pair restrictions (flying,
         // protection) are checked via the memo below.

@@ -77,35 +77,15 @@ public static class AnnihilatorFactory
         // capturedDefender closure pattern — the event is the
         // single source of truth for "defending player at attack time"
         // CR 506.2 / 506.3).
-        Player? capturedDefender = null;
-
-        var condition = new EventTriggerCondition<CreatureAttacksEvent>(
-            (e, _) =>
-            {
-                if (!ReferenceEquals(e.Attacker, source)) return false;
-                // CR 506.2 — defender at attack time. Planeswalker
-                // defender has no permanents to sacrifice as a
-                // "defending player" — but CR 802.1 says the attack
-                // also has a defending player (the planeswalker's
-                // controller). For v1 we only fire when the event's
-                // top-level defender slot is a Player; planeswalker
-                // defenders trigger separately when the engine
-                // exposes the controller-of-defending-planeswalker
-                // through the event.
-                capturedDefender = e.DefendingPlayerOrPlaneswalker switch
-                {
-                    Player p => p,
-                    Majik.Core.Cards.Permanent walker => walker.Controller,
-                    _ => null,
-                };
-                return capturedDefender != null;
-            });
+        // CR 508.1m — "whenever this creature attacks". Who the defending
+        // player is, is the firing's (CR 508.5, 802.2a).
+        var condition = Triggers.OnAttackSelf(source);
 
         var effect = new Effect(
             $"Annihilator {n}: defending player sacrifices {n} permanent{(n == 1 ? "" : "s")}",
             async ctx =>
             {
-                var victim = capturedDefender;
+                var victim = ctx.DefendingPlayer;
                 if (victim == null) return;
                 if (n <= 0) return;
 
@@ -121,6 +101,8 @@ public static class AnnihilatorFactory
                         .ToList();
                     if (candidates.Count == 0) break;
 
+                    // CR 608.2d — the defending player chooses which of theirs
+                    // to sacrifice (CR 701.21a), as the ability resolves.
                     ICard? pick;
                     var agent = agentSelector?.Invoke(victim);
                     if (agent != null)
@@ -142,8 +124,10 @@ public static class AnnihilatorFactory
                     }
                     else
                     {
-                        // Deterministic v1 fallback — first permanent.
-                        pick = candidates[0];
+                        pick = await Primitives.SacrificeChoice.ChooseAsync(
+                                ctx, victim, static _ => true, "Choose a permanent to sacrifice (annihilator)")
+                            .ConfigureAwait(false);
+                        if (pick == null) break;
                     }
 
                     // CR 701.16 / 702.12b / 701.15c — sacrifice

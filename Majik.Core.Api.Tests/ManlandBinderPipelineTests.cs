@@ -596,14 +596,12 @@ public class ManlandBinderPipelineTests
         "gain 2 life.";
 
     [Fact]
-    public void Prod_RestlessFortress_DefenderDrain_CapturesDefenderOffCreatureAttacksEvent()
+    public void Prod_RestlessFortress_DefenderDrain_DrainsTheDefendingPlayer()
     {
         // The headline of the manland-targeted-restless-triggers deferral:
-        // Fortress's drain captures the defending player off the live
-        // CreatureAttacksEvent (CR 506.2) — non-targeted. Verify the trigger
-        // binds through the prod binder chain (NOT the [CardName] factory,
-        // which is land-dead) and, once its condition observes the event,
-        // drains the captured defender and the controller gains.
+        // Fortress's drain reads its firing's defending player (CR 508.5) —
+        // non-targeted. Verify the trigger binds through the prod binder chain
+        // and, when it fires, drains the defender and the controller gains.
         var repo = new FakeCardRepo();
         repo.Add("Restless Fortress", "Land", oracleText: RestlessFortressOracle, colors: "W,B");
         var land = new Land("Restless Fortress", supertypes: null, subtypes: null);
@@ -616,30 +614,18 @@ public class ManlandBinderPipelineTests
         var trigger = live.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
             "the defender-drain trigger is bound in prod").Subject;
         trigger.TargetRequests.Should().BeEmpty(
-            "the drain is non-targeted — the defender is captured off the event");
+            "the drain is non-targeted — the defender is the firing's");
 
         var aliceBefore = alice.LifeTotal;
         var bobBefore = bob.LifeTotal;
 
-        // CR 506.2 — the binder's EventTriggerCondition captures the defending
-        // player off the live CreatureAttacksEvent as a SIDE EFFECT when the
-        // condition runs (same posture as RestlessFortressFactory's unit test).
-        // CreatureAttacksEvent.Attacker is typed Creature, so the unit-level
-        // event carries a dummy Creature in the attacker slot; the capture of
-        // the defender (Bob) is what resolution reads. (Live combat firing the
-        // event with the animated land itself as attacker rides the broader
-        // "a Land instance is never a Creature" combat-integration gap shared
-        // by EVERY Restless attack trigger — out of scope here; the BINDING +
-        // defender capture + drain are what this prod-path test asserts.)
-        var dummyAttacker = new Creature("dummy", "{0}", 1, 1);
-        var ev = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(
-            attacker: dummyAttacker, defendingPlayerOrPlaneswalker: bob);
-        trigger.Condition.Matches(ev, trigger);
-
-        foreach (var e in trigger.Effects) e.Execute();
+        // CR 508.5 — the firing keeps the attack it triggered on.
+        trigger.IsTriggered(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent((Permanent)live, bob))
+            .Should().BeTrue();
+        trigger.Resolve();
 
         bob.LifeTotal.Should().Be(bobBefore - 2,
-            "the captured defending player loses 2 life");
+            "the defending player loses 2 life");
         alice.LifeTotal.Should().Be(aliceBefore + 2, "you gain 2 life");
     }
 
@@ -773,6 +759,9 @@ public class ManlandBinderPipelineTests
         gyCard.SetOwner(bob);
         facade.Place(bob, gyCard, ZoneType.Graveyard);
 
+        // CR 508.5, 603.3d — it fires on the attack, and then targets.
+        trigger.IsTriggered(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent((Permanent)live, bob))
+            .Should().BeTrue();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { gyCard });
         CollectAndExecute(trigger, Ctx(facade), agent);

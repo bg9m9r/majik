@@ -27,7 +27,8 @@ public sealed class AttackRequest
     /// <param name="players">The players of the game, in turn order.</param>
     /// <param name="effects">The game's continuous effects; null reads each
     /// creature's own.</param>
-    /// <param name="costs">The game's costs to attack (CR 508.1g); null: none.</param>
+    /// <param name="costs">The game's restrictions, requirements and costs on
+    /// attacking (CR 508.1c-g); null: none.</param>
     public AttackRequest(Player attacker, IReadOnlyList<Permanent> eligible, IReadOnlyList<Player> players,
         ContinuousEffectsService? effects = null, AttackRestrictionRegistry? costs = null)
     {
@@ -49,10 +50,16 @@ public sealed class AttackRequest
     /// <summary>CR 508.1b — the players and planeswalkers that may be attacked.</summary>
     public IReadOnlyList<object> Defenders => CombatDeclarationRules.LegalDefenders(Attacker, Players);
 
-    /// <summary>CR 508.1b — what <paramref name="creature"/> may attack. A
-    /// restriction between one creature and one player (CR 802.3a) narrows it
-    /// here.</summary>
-    public IReadOnlyList<object> DefendersFor(Permanent creature) => Defenders;
+    /// <summary>CR 508.1b, 802.3a — what <paramref name="creature"/> may
+    /// attack.</summary>
+    public IReadOnlyList<object> DefendersFor(Permanent creature) =>
+        CombatDeclarationRules.DefendersFor(creature, Defenders, _costs);
+
+    /// <summary>CR 508.1d — how many attack requirements
+    /// <paramref name="creature"/> obeys by attacking
+    /// <paramref name="defender"/>.</summary>
+    public int RequirementsObeyed(Permanent creature, object defender) =>
+        CombatDeclarationRules.RequirementsObeyed(creature, defender, _costs);
 
     /// <summary>CR 508.1d — the creatures that must attack if able.</summary>
     public IReadOnlyList<Permanent> MustAttack =>

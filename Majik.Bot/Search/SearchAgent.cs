@@ -346,7 +346,8 @@ public sealed class SearchAgent : IPlayerAgent
                 _ => null // planeswalkers not supported in this simplification
             };
             if (defender == null)
-                defender = ctx.AllPlayers.First(p => !ReferenceEquals(p, ctx.Self));
+                defender = LegalAttacks.Focus(ctx, ctx.Self);
+            if (defender == null) continue;
 
             remapped.Add(new AttackerDeclaration(localAttacker, defender));
         }
@@ -687,8 +688,9 @@ public sealed class SearchAgent : IPlayerAgent
         if (usable.Count > TopKAttackers)
             usable = usable.OrderByDescending(c => c.GetEffectivePower()).Take(TopKAttackers).ToList();
 
-        // Determine the defender (first non-self player in the context).
-        var defender = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self))
+        // The opponent the moves attack; each declaration is brought to its
+        // attacker's legal defenders by LegalAttacks.Ensure (CR 802.3).
+        var defender = LegalAttacks.Focus(ctx, ctx.Self)
                        ?? ctx.AllPlayers[0];
 
         var totalEligible = usable.Count;

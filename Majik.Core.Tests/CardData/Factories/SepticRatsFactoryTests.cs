@@ -120,9 +120,9 @@ public class SepticRatsFactoryTests
     {
         _bob.AddPoisonCounters(1); // CR 122.3 — one poison counter = poisoned.
 
-        var rats = SepticRatsFactory.Create(
-            _alice, triggers: null, defendingPlayerSource: () => _bob, effects: null);
+        var rats = SepticRatsFactory.Create(_alice);
         rats.SetZone(ZoneType.Battlefield);
+        GetAttackTrigger(rats).IsTriggered(new CreatureAttacksEvent(rats, _bob)).Should().BeTrue();
 
         GetAttackTrigger(rats).CanBePutOnStack().Should().BeTrue(
             "the defending player is poisoned, so the intervening-if is met (CR 603.4).");
@@ -132,9 +132,9 @@ public class SepticRatsFactoryTests
     public void InterveningIf_DefenderNotPoisoned_BlocksStack()
     {
         // Bob has zero poison counters.
-        var rats = SepticRatsFactory.Create(
-            _alice, triggers: null, defendingPlayerSource: () => _bob, effects: null);
+        var rats = SepticRatsFactory.Create(_alice);
         rats.SetZone(ZoneType.Battlefield);
+        GetAttackTrigger(rats).IsTriggered(new CreatureAttacksEvent(rats, _bob)).Should().BeTrue();
 
         GetAttackTrigger(rats).CanBePutOnStack().Should().BeFalse(
             "the defending player is not poisoned, so the intervening-if fails (CR 603.4).");
@@ -158,13 +158,13 @@ public class SepticRatsFactoryTests
         _bob.AddPoisonCounters(3); // poisoned (CR 122.3).
 
         var svc = new ContinuousEffectsService();
-        var rats = SepticRatsFactory.Create(
-            _alice, triggers: null, defendingPlayerSource: () => _bob, effects: svc);
+        var rats = SepticRatsFactory.Create(_alice, triggers: null, effects: svc);
         rats.SetZone(ZoneType.Battlefield);
         rats.ActiveEffects = svc;
 
         var trigger = GetAttackTrigger(rats);
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.IsTriggered(new CreatureAttacksEvent(rats, _bob)).Should().BeTrue();
+        trigger.Resolve();
 
         rats.GetPower().Should().Be(3, "2/2 + 1/+1 = 3 power until end of turn.");
         rats.GetToughness().Should().Be(3, "2/2 + 1/+1 = 3 toughness until end of turn.");
@@ -181,13 +181,13 @@ public class SepticRatsFactoryTests
         // Bob has zero poison counters: intervening-if re-checked on resolution
         // (CR 603.4) — no pump.
         var svc = new ContinuousEffectsService();
-        var rats = SepticRatsFactory.Create(
-            _alice, triggers: null, defendingPlayerSource: () => _bob, effects: svc);
+        var rats = SepticRatsFactory.Create(_alice, triggers: null, effects: svc);
         rats.SetZone(ZoneType.Battlefield);
         rats.ActiveEffects = svc;
 
         var trigger = GetAttackTrigger(rats);
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.IsTriggered(new CreatureAttacksEvent(rats, _bob)).Should().BeTrue();
+        trigger.Resolve();
 
         rats.GetPower().Should().Be(2, "no pump when the defender isn't poisoned at resolution.");
         rats.GetToughness().Should().Be(2, "no pump when the defender isn't poisoned at resolution.");

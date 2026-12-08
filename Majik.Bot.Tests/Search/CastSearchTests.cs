@@ -96,12 +96,11 @@ public sealed class CastSearchTests
         game.Services.LandDrops.RecordLandPlayed(alice); // no land play left
         var ctx = game.Context(alice);
 
-        // Small MCTS budget to keep the test fast; 100 iterations + 5 s max.
+        // Small iteration budget to keep the test fast.
         var config = new BotConfig(
             "Burn",
             Strategy: "mcts",
             MaxMctsIterations: 100,
-            MaxMctsBudgetMs: 5_000,
             PrioritySearchEnabled: true);
         var strategy = new SearchStrategy(config);
 
@@ -196,7 +195,6 @@ public sealed class CastSearchTests
             "Burn",
             Strategy: "mcts",
             MaxMctsIterations: 50,
-            MaxMctsBudgetMs: 2_000,
             PrioritySearchEnabled: true);
         var strategy = new SearchStrategy(config);
 
@@ -248,7 +246,6 @@ public sealed class CastSearchTests
             "Burn",
             Strategy: "mcts",
             MaxMctsIterations: 100,
-            MaxMctsBudgetMs: 5_000,
             PrioritySearchEnabled: true);
         var strategy = new SearchStrategy(config);
 
@@ -298,12 +295,11 @@ public sealed class CastSearchTests
         game.Services.LandDrops.RecordLandPlayed(alice); // no land play left
         var ctx = game.Context(alice);
 
-        // 50 iterations, 5 s wall budget — should complete far faster.
+        // 50 iterations.
         var config = new BotConfig(
             "Burn",
             Strategy: "mcts",
             MaxMctsIterations: 50,
-            MaxMctsBudgetMs: 5_000,
             PrioritySearchEnabled: true);
         var strategy = new SearchStrategy(config);
 

@@ -136,11 +136,12 @@ public class GoblinGuideFactoryTests
         var revealed = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(revealed.Add);
 
+        _alice.Zones.Battlefield.AddCard(guide);
         var trig = GetAttackTrigger(guide);
-        trig.Condition.Matches(new CreatureAttacksEvent(guide, _bob), trig)
+        trig.IsTriggered(new CreatureAttacksEvent(guide, _bob))
             .Should().BeTrue();
 
-        foreach (var effect in trig.Effects) effect.Execute();
+        trig.Resolve();
 
         // Reveal event published once, for the land, from the library.
         revealed.Should().HaveCount(1);
@@ -168,11 +169,12 @@ public class GoblinGuideFactoryTests
         land.SetZone(ZoneType.Library);
         _bob.Zones.Library.AddCard(land);
 
+        _alice.Zones.Battlefield.AddCard(guide);
         var trig = GetAttackTrigger(guide);
-        trig.Condition.Matches(new CreatureAttacksEvent(guide, _bob), trig)
+        trig.IsTriggered(new CreatureAttacksEvent(guide, _bob))
             .Should().BeTrue();
 
-        foreach (var effect in trig.Effects) effect.Execute();
+        trig.Resolve();
 
         land.Zone.Should().Be(ZoneType.Hand);
         _bob.Zones.Hand.GetCards().Should().Contain(land);
@@ -198,11 +200,12 @@ public class GoblinGuideFactoryTests
         var revealed = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(revealed.Add);
 
+        _alice.Zones.Battlefield.AddCard(guide);
         var trig = GetAttackTrigger(guide);
-        trig.Condition.Matches(new CreatureAttacksEvent(guide, _bob), trig)
+        trig.IsTriggered(new CreatureAttacksEvent(guide, _bob))
             .Should().BeTrue();
 
-        foreach (var effect in trig.Effects) effect.Execute();
+        trig.Resolve();
 
         // Revealed, but stays on top of library — hand unchanged.
         revealed.Should().HaveCount(1);

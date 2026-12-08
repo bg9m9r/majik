@@ -71,7 +71,6 @@ public class SearchConcurrencyGateTests
         "Burn",
         Strategy: "mcts",
         MaxMctsIterations: 30,
-        MaxMctsBudgetMs: 800,
         SearchConcurrency: searchConcurrency);
 
     // ── Opt-in only: null = no gate, today's behavior ─────────────────────────

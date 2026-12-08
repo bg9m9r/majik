@@ -1889,13 +1889,17 @@ public sealed class RemoteAgent : IPlayerAgent
         var mustAttack = request.MustAttack;
         _pendingPayload = new PromptPayload(
             EligibleAttackerIds: eligibleAttackers.Select(Known).ToList(),
-            AttackOptions: eligibleAttackers.Select(p => new AttackOptionDto(
-                Known(p),
-                request.DefendersFor(p)
-                    .Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player))
-                    .ToList(),
-                mustAttack.Contains(p),
-                Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword))).ToList(),
+            AttackOptions: eligibleAttackers.Select(p =>
+            {
+                // CR 508.1b, 802.3 — each creature's own defenders.
+                var defenders = request.DefendersFor(p);
+                return new AttackOptionDto(
+                    Known(p),
+                    defenders.Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player)).ToList(),
+                    mustAttack.Contains(p),
+                    Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword),
+                    defenders.Select(d => request.RequirementsObeyed(p, d)).ToList());
+            }).ToList(),
             RequirementsToObey: request.RequirementsToObey);
         // A context with no opponent (a caller outside a game) has nothing to
         // judge a defender against.

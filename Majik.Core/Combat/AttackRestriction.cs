@@ -5,20 +5,57 @@ using Majik.Core.ValueObjects;
 namespace Majik.Core.Combat;
 
 /// <summary>
-/// CR 508.1g — a cost to attack: Ghostly Prison ("Creatures can't attack you
-/// unless their controller pays {2} for each creature attacking you"),
-/// Propaganda, Sphere of Safety. Registered with the game's
-/// <see cref="AttackRestrictionRegistry"/>; <see cref="AttackRequest"/> totals
-/// them for a declaration (CR 508.1h) and the total is paid once.
+/// CR 508.1c, 508.1g, 802.3a — a restriction or a cost on attacking one
+/// player, planeswalker or battle: "can't attack you"
+/// (<see cref="CantAttackRestriction"/>), or Ghostly Prison's "Creatures can't
+/// attack you unless their controller pays {2} for each creature attacking
+/// you" (<see cref="PayPerAttackerRestriction"/>). It is asked about one
+/// attacker and what that attacker would attack, so with several players it
+/// touches only the attackers declared against the one it names. Registered
+/// with the game's <see cref="AttackRestrictionRegistry"/>, which
+/// <see cref="AttackRequest"/> reads: the defenders offered to each creature,
+/// and the total cost of a declaration (CR 508.1h), paid once.
 /// </summary>
 public abstract class AttackRestriction
 {
     /// <summary>Player or planeswalker this restriction protects.</summary>
     public abstract bool Protects(object defender);
 
+    /// <summary>CR 508.1c — <paramref name="attacker"/> can't be declared
+    /// attacking <paramref name="defender"/> at all.</summary>
+    public virtual bool Forbids(Permanent attacker, object defender) => false;
+
     /// <summary>The generic mana <paramref name="attacker"/> costs to attack
     /// <paramref name="defender"/>; 0 when this asks nothing.</summary>
-    public abstract int CostToAttack(Permanent attacker, object defender);
+    public virtual int CostToAttack(Permanent attacker, object defender) => 0;
+}
+
+/// <summary>CR 508.1c, 802.3a — a creature can't attack some player,
+/// planeswalker or battle ("enchanted creature can't attack you or
+/// planeswalkers you control").</summary>
+/// <param name="forbids">Whether that creature is kept from attacking that
+/// defender now.</param>
+public sealed class CantAttackRestriction(Func<Permanent, object, bool> forbids) : AttackRestriction
+{
+    public override bool Protects(object defender) => false;
+
+    public override bool Forbids(Permanent attacker, object defender) => forbids(attacker, defender);
+}
+
+/// <summary>
+/// CR 508.1d, 802.3a — one requirement about whom a creature attacks ("attacks
+/// that player each combat if able"; goad's "attacks a player other than you if
+/// able", CR 701.15b). A legal declaration obeys as many requirements as the
+/// restrictions allow, counting this one for each creature it is obeyed by. The
+/// plain "attacks each combat if able" is the creature's own marker
+/// (<see cref="CombatAbilities.MustAttackEachCombat"/>).
+/// </summary>
+/// <param name="obeyedBy">Whether that creature attacking that defender obeys
+/// this requirement; false for every defender of a creature it does not apply
+/// to.</param>
+public sealed class AttackRequirement(Func<Permanent, object, bool> obeyedBy)
+{
+    public bool ObeyedBy(Permanent attacker, object defender) => obeyedBy(attacker, defender);
 }
 
 /// <summary>
@@ -122,14 +159,18 @@ public sealed class BlockCost(Func<Permanent, Permanent, int> genericFor)
     public int CostToBlock(Permanent blocker, Permanent attacker) => genericFor(blocker, attacker);
 }
 
-/// <summary>The costs to attack and to block in force in a game.</summary>
+/// <summary>The restrictions, requirements and costs on attacking, and the costs
+/// to block, in force in a game.</summary>
 public sealed class AttackRestrictionRegistry
 {
     private readonly List<AttackRestriction> _entries = new();
+    private readonly List<AttackRequirement> _requirements = new();
     private readonly List<BlockCost> _blockCosts = new();
     public IReadOnlyList<AttackRestriction> Active => _entries.AsReadOnly();
     public void Register(AttackRestriction r) => _entries.Add(r);
     public void Unregister(AttackRestriction r) => _entries.Remove(r);
+    public void Register(AttackRequirement r) => _requirements.Add(r);
+    public void Unregister(AttackRequirement r) => _requirements.Remove(r);
     public void Register(BlockCost cost) => _blockCosts.Add(cost);
     public void Unregister(BlockCost cost) => _blockCosts.Remove(cost);
 
@@ -137,6 +178,17 @@ public sealed class AttackRestrictionRegistry
     /// to attack <paramref name="defender"/>, from every cost in force.</summary>
     public int CostToAttack(Permanent attacker, object defender) =>
         _entries.Sum(r => r.CostToAttack(attacker, defender));
+
+    /// <summary>CR 508.1c — some restriction in force keeps
+    /// <paramref name="attacker"/> from attacking <paramref name="defender"/>.</summary>
+    public bool Forbids(Permanent attacker, object defender) =>
+        _entries.Exists(r => r.Forbids(attacker, defender));
+
+    /// <summary>CR 508.1d — how many of the requirements registered here
+    /// <paramref name="attacker"/> obeys by attacking
+    /// <paramref name="defender"/>.</summary>
+    public int RequirementsObeyed(Permanent attacker, object defender) =>
+        _requirements.Count(r => r.ObeyedBy(attacker, defender));
 
     /// <summary>CR 509.1d — the generic mana <paramref name="blocker"/> costs
     /// to block <paramref name="attacker"/>, from every cost in force.</summary>
