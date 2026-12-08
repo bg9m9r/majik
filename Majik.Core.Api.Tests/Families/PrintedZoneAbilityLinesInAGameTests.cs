@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Counters;
+using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -22,8 +23,8 @@ namespace Majik.Core.Api.Tests.Families;
 /// <summary>
 /// #5068 — the activated abilities a card prints with an effect of its own for
 /// its owner's hand or graveyard (<see cref="PrintedZoneAbilities"/>): channel,
-/// "Exile this card from your graveyard: …" and "…: Return this card from your
-/// graveyard …".
+/// bloodrush, renew, forecast (CR 702.57), "Discard this card: …", "Exile this
+/// card from your graveyard: …" and "…: Return this card from your graveyard …".
 /// <para>The reader below takes a printed line on its own, not through the
 /// engine's reading: what each part of the cost needs, what each "activate
 /// only" clause needs and what the effect must do. Every card all of whose
@@ -41,6 +42,11 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
     };
 
     private const string FamilyName = "zone-ability";
+
+    /// <summary>Lines beside the family's own that a test of the card proves
+    /// (<see cref="LinesBesidePrintedZoneAbilitiesInAGameTests"/>).</summary>
+    private static readonly IReadOnlySet<(string Card, int Line)> ProvedBeside =
+        new HashSet<(string, int)> { ("Spirit en-Dal", 1) };
 
     private static readonly Regex Reminder = new(@"\s*\([^()]*\)", RegexOptions.CultureInvariant);
 
@@ -68,7 +74,8 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
         {
             var bare = Reminder.Replace(text, "").Trim();
             if (Reading.Of(bare) is { } ability) lines.Add(new Line(row.Name, number, bare, ability));
-            else if (CombatKeywordLinesInAGameTests.Read(row, text) is null && !EntersTappedLinesInAGameTests.Reads(text)) return [];
+            else if (CombatKeywordLinesInAGameTests.Read(row, text) is null && !EntersTappedLinesInAGameTests.Reads(text)
+                && !ProvedBeside.Contains((row.Name, number))) return [];
         }
         return lines;
     }
@@ -110,7 +117,7 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
     private static async Task Play(CardEntity row, Reading reading, string because)
     {
         // Each "activate only" clause, unmet in a game that has everything else.
-        foreach (var clause in reading.Riders)
+        foreach (var clause in reading.Riders.Where(c => c != "once each turn"))
         {
             var (unready, held, _) = await Table(row, reading, unmet: clause);
             using var disposedUnready = unready;
@@ -124,8 +131,27 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
             Offered(poor, held).Should().BeFalse($"one mana short: {because}");
         }
 
+        // CR 508.1 — with no creature attacking, "target attacking creature"
+        // has no target.
+        if (reading.Effect.StartsWith("Target attacking creature", StringComparison.Ordinal))
+        {
+            var (idle, held, _) = await Table(row, reading);
+            using var disposedIdle = idle;
+            LiveAttack.End(idle.Game.Alice);
+            Offered(idle, held).Should().BeFalse($"nothing attacks: {because}");
+        }
+        // CR 702.57b — only the owner's upkeep.
+        if (reading.Forecast)
+        {
+            var (theirs, held, _) = await Table(row, reading);
+            using var disposedTheirs = theirs;
+            theirs.Game.SetTurn(theirs.Game.Bob, StepStateType.Upkeep);
+            Offered(theirs, held).Should().BeFalse($"an opponent's upkeep: {because}");
+        }
+
         var (table, subject, outcome) = await Table(row, reading);
         using var disposed = table;
+        var revealed = table.Game.Record<CardRevealedEvent>();
         var (game, alice, bob) = (table.Game, table.Game.Alice, table.Game.Bob);
         Offered(table, subject).Should().BeTrue($"with its cost and conditions: {because}");
         var ability = table.Ability(subject);
@@ -149,10 +175,20 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
             paid.Should().Be(count, $"paid for the cost: {because}");
         }
         game.Services.Stack.Count.Should().Be(1, because);
+        if (reading.Forecast)
+            revealed.Should().ContainSingle(because).Which.Card.Should().BeSameAs(subject);
 
         var handBefore = alice.Zones.Hand.GetCards().ToList();
         await game.ResolveAsync();
         game.Services.Stack.Count.Should().Be(0, because);
+        // CR 602.5b — once each turn, whatever mana is there; again next turn.
+        if (reading.Riders.Contains("once each turn"))
+        {
+            foreach (var symbol in reading.Pool()) game.AddMana(alice, symbol);
+            Offered(table, subject).Should().BeFalse($"once each turn: {because}");
+            game.SetTurn(alice, StepStateType.Upkeep, turn: 3);
+            Offered(table, subject).Should().BeTrue($"the next turn: {because}");
+        }
         await outcome.Check(handBefore, because);
         bob.LifeTotal.Should().Be(table.BobLife, because);
     }
@@ -218,6 +254,8 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
             case "during your upkeep":
                 if (met) game.SetTurn(alice, StepStateType.Upkeep);
                 break;
+            case "once each turn":
+                break;
             case "if an opponent lost life this turn":
             case "if an opponent was dealt damage this turn":
                 if (!met) break;
@@ -271,11 +309,11 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
         internal const int X = 2;
 
         private static readonly Regex Shape = new(
-            "^(?:(?:Channel|Delirium|Metalcraft|Corrupted|Descend 8) — )?(?<cost>[^:\"•—]+): (?<effect>.+?)(?: Activate only (?<riders>[^.]+)\\.)?$",
+            "^(?:(?:Channel|Delirium|Metalcraft|Corrupted|Descend 8|Bloodrush|Renew|Dinosaur Formula|Forecast) — )?(?<cost>[^:\"•—]+): (?<effect>.+?)(?: Activate only (?<riders>[^.]+)\\.)?$",
             RegexOptions.CultureInvariant);
 
         private static readonly Regex Clause = new(
-            "^(?:as a sorcery|during your turn|during your upkeep|if an opponent (?:lost life|was dealt damage) this turn"
+            "^(?:as a sorcery|once each turn|during your turn|during your upkeep|if an opponent (?:lost life|was dealt damage) this turn"
             + "|if an opponent has three or more poison counters|if you have one or fewer cards in hand"
             + "|if you control (?:an enchantment|a legendary creature|three or more artifacts|a Vivien planeswalker)"
             + "|if there are (?:four or more card types among cards|eight or more permanent cards) in your graveyard)$",
@@ -285,12 +323,18 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
 
         public bool HasX => Cost.Contains("{X}", StringComparison.Ordinal);
 
+        /// <summary>CR 702.57 — the one family line that reveals the card.</summary>
+        public bool Forecast => Cost.Split(", ").Any(IsReveal);
+
+        private static bool IsReveal(string part) => part is "Reveal this card from your hand" or "Reveal this creature from your hand";
+
         public int Life => Regex.Match(Cost, @"Pay (\d+) life") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 
         /// <summary>Where the card is once the cost is paid.</summary>
         public ZoneType PaysWithItself =>
             Cost.Contains("Discard this card", StringComparison.Ordinal) ? ZoneType.Graveyard
             : Cost.Contains("Exile this card from your graveyard", StringComparison.Ordinal) ? ZoneType.Exile
+            : Forecast ? ZoneType.Hand
             : ZoneType.Graveyard;
 
         internal IReadOnlyList<CostPart> CostParts => Cost.Split(", ").Select(Part).OfType<CostPart>().ToList();
@@ -324,13 +368,19 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
             var effect = m.Groups["effect"].Value;
             var parts = cost.Split(", ");
             ZoneType zone;
-            if (parts.Contains("Discard this card")) zone = ZoneType.Hand;
+            if (parts.Contains("Discard this card") || parts.Any(IsReveal)) zone = ZoneType.Hand;
             else if (parts.Contains("Exile this card from your graveyard")
                 || effect.Contains("this card from your graveyard", StringComparison.Ordinal)) zone = ZoneType.Graveyard;
             else return null;
-            if (parts.Any(p => !ManaSymbols.IsMatch(p) && p is not ("Discard this card" or "Exile this card from your graveyard") && Part(p) is null))
+            if (parts.Any(p => !ManaSymbols.IsMatch(p) && !IsReveal(p) && p is not ("Discard this card" or "Exile this card from your graveyard") && Part(p) is null))
                 return null;
             var riders = m.Groups["riders"].Success ? m.Groups["riders"].Value.Split(" and only ") : [];
+            // CR 702.57b — forecast's restriction is the keyword's, not printed on its line.
+            if (parts.Any(IsReveal))
+            {
+                if (!bare.StartsWith("Forecast — ", StringComparison.Ordinal) || riders.Length > 0) return null;
+                riders = ["during your upkeep", "once each turn"];
+            }
             if (riders.Any(r => !Clause.IsMatch(r)) || !Outcome.Reads(effect)) return null;
             return new Reading(zone, cost, effect, riders);
         }
@@ -393,14 +443,17 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
         private const string Scry = @"^Scry 2\.$";
         private const string CountersOnTarget = @"^Put (?<n>a|two) \+1/\+1 counters? on target creature\.(?: It gains (?<kw>flying|deathtouch) until end of turn\.)?$";
         private const string CountersOnEach = @"^Put a \+1/\+1 counter on each creature you control\. Draw a card\.$";
-        private const string Pump = @"^Target creature (?:gets \+(?<p>\d+)/\+(?<t>\d+))?(?: and )?(?:gains (?<kw>flying|haste|first strike|trample|reach) )?until end of turn\.$";
+        private const string Pump = @"^Target (?<attacking>attacking )?creature(?: gets \+(?<p>\d+)/\+(?<t>\d+))?(?:(?: and)? gains (?<kw>flying|haste|first strike|double strike|deathtouch|trample|reach|shadow))? until end of turn\.$";
+        private const string CounterItem = @"(?:a|two) (?:\+1/\+1|flying|deathtouch|lifelink|trample|reach) counters?";
+        private const string KeywordCounters = @"^Put (?<list>" + CounterItem + "(?:(?:, and |, | and )" + CounterItem + @")*) on target creature\.$";
+        private const string BecomesType = @"^Until end of turn, target creature you control gets \+(?<p>\d+)/\+(?<t>\d+) and becomes a (?<type>[A-Z][a-z]+) in addition to its other types\.$";
         private const string DestroyFlyer = @"^Destroy target creature with flying\.$";
         private const string BasicLand = @"^Search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.$";
 
         private static readonly string[] Shapes =
         [
             Returns, Library, TokenShape, Treasure, Draw, DrawDiscard, Gain, GainSurveil, Scry,
-            CountersOnTarget, CountersOnEach, Pump, DestroyFlyer, BasicLand,
+            CountersOnTarget, CountersOnEach, Pump, DestroyFlyer, BasicLand, KeywordCounters, BecomesType,
         ];
 
         public static bool Reads(string effect) => Shapes.Any(s => Regex.IsMatch(effect, s));
@@ -545,9 +598,55 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
                     Hand().Should().HaveCount(before.Count + 1, because);
                 });
             }
+            if (Is(KeywordCounters))
+            {
+                var bears = (Creature)game.Place(alice, "Grizzly Bears");
+                var other = (Creature)game.Place(alice, "Grizzly Bears");
+                var items = Regex.Matches(m.Groups["list"].Value, @"(a|two) (\+1/\+1|[a-z]+) counters?")
+                    .Select(i => (Count: i.Groups[1].Value == "two" ? 2 : 1, Kind: i.Groups[2].Value)).ToList();
+                return new Outcome([bears], async (_, because) =>
+                {
+                    var plus = items.Where(i => i.Kind == "+1/+1").Sum(i => i.Count);
+                    foreach (var turnPassed in new[] { false, true })
+                    {
+                        // Counters stay (CR 122.1), with the keywords they give (CR 122.1b).
+                        if (turnPassed) await game.RunTurnAsync(bob);
+                        (bears.GetEffectivePower(), bears.GetEffectiveToughness()).Should().Be((2 + plus, 2 + plus), because);
+                        foreach (var (count, kind) in items.Where(i => i.Kind != "+1/+1"))
+                        {
+                            bears.Counters.All.Single(c => string.Equals(c.Key.Name, kind, StringComparison.OrdinalIgnoreCase))
+                                .Value.Should().Be(count, because);
+                            CombatAbilities.HasKeyword(bears, kind).Should().BeTrue(because);
+                            CombatAbilities.HasKeyword(other, kind).Should().BeFalse(because);
+                        }
+                    }
+                });
+            }
+            if (Is(BecomesType))
+            {
+                var bears = (Creature)game.Place(alice, "Grizzly Bears");
+                var type = Enum.Parse<CardSubtype>(m.Groups["type"].Value);
+                var (power, toughness) = (int.Parse(m.Groups["p"].Value), int.Parse(m.Groups["t"].Value));
+                return new Outcome([bears], async (_, because) =>
+                {
+                    (bears.GetEffectivePower(), bears.GetEffectiveToughness()).Should().Be((2 + power, 2 + toughness), because);
+                    CurrentTypes.HasSubtype(bears, type).Should().BeTrue(because);
+                    CurrentTypes.HasSubtype(bears, CardSubtype.Bear).Should().BeTrue($"in addition to its other types: {because}");
+                    await game.RunTurnAsync(bob);
+                    (bears.GetEffectivePower(), bears.GetEffectiveToughness()).Should().Be((2, 2), $"until end of turn: {because}");
+                    CurrentTypes.HasSubtype(bears, type).Should().BeFalse($"until end of turn: {because}");
+                });
+            }
             if (Is(Pump))
             {
                 var bears = (Creature)game.Place(alice, "Grizzly Bears");
+                Creature? bystander = null;
+                if (m.Groups["attacking"].Success)
+                {
+                    bystander = (Creature)game.Place(alice, "Grizzly Bears");
+                    game.SetTurn(alice, StepStateType.DeclareAttackers);
+                    LiveAttack.Declare(alice, bob, bears);
+                }
                 var power = m.Groups["p"].Success ? int.Parse(m.Groups["p"].Value) : 0;
                 var toughness = m.Groups["t"].Success ? int.Parse(m.Groups["t"].Value) : 0;
                 var keyword = m.Groups["kw"];
@@ -555,6 +654,11 @@ public sealed class PrintedZoneAbilityLinesInAGameTests
                 {
                     (bears.GetEffectivePower(), bears.GetEffectiveToughness()).Should().Be((2 + power, 2 + toughness), because);
                     if (keyword.Success) CombatAbilities.HasKeyword(bears, keyword.Value).Should().BeTrue(because);
+                    if (bystander is not null)
+                    {
+                        (bystander.GetEffectivePower(), bystander.GetEffectiveToughness()).Should().Be((2, 2), because);
+                        LiveAttack.End(alice);
+                    }
                     await game.RunTurnAsync(bob);
                     (bears.GetEffectivePower(), bears.GetEffectiveToughness()).Should().Be((2, 2), $"until end of turn: {because}");
                     if (keyword.Success) CombatAbilities.HasKeyword(bears, keyword.Value).Should().BeFalse($"until end of turn: {because}");

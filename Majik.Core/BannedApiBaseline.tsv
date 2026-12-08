@@ -1138,7 +1138,6 @@ non-static card lambda	CardData/Factories/GhituEncampmentFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/GhituLavarunnerFactory.cs	2
 class test: Creature	CardData/Factories/GhituLavarunnerFactory.cs	1
 non-static card lambda	CardData/Factories/GhituLavarunnerFactory.cs	1
-non-static card lambda	CardData/Factories/GhorClanRampagerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/GhostQuarterFactory.cs	2
 non-static card lambda	CardData/Factories/GhostQuarterFactory.cs	1
 class test: Creature	CardData/Factories/GhostfireBladeFactory.cs	1

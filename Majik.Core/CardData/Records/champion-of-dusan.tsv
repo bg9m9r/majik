@@ -1,0 +1,5 @@
+card	line	proved by	text
+Champion of Dusan	hash	cbf7ea5402c61615	
+Champion of Dusan	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Human Warrior 4/2
+Champion of Dusan	1	family:combat-keyword(trample)	Trample
+Champion of Dusan	2	family:zone-ability(graveyard;{1}{G};Exile this card from your graveyard)	Renew — {1}{G}, Exile this card from your graveyard: Put a +1/+1 counter and a trample counter on target creature. Activate only as a sorcery.

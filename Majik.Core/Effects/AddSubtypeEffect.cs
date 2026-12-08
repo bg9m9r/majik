@@ -21,6 +21,12 @@ public sealed class AddSubtypeEffect : ContinuousEffect
         Subtype = subtype;
     }
 
+    /// <summary>The effect ends at cleanup (CR 514.2): "becomes a Dinosaur …
+    /// until end of turn".</summary>
+    public bool UntilEndOfTurn { get; init; }
+
+    public override bool ExpiresAtEndOfTurn => UntilEndOfTurn;
+
     public override Layer Layer => Layer.Type;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
     // #4352 — the target may be a land animated into a creature (CR 613.1d).

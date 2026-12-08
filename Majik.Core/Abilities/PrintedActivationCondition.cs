@@ -37,18 +37,21 @@ public sealed class PrintedActivationCondition
     /// <summary>
     /// Read the clauses of "Activate only <paramref name="rider"/>.": false when
     /// a clause is not read. <paramref name="condition"/> is null when the only
-    /// clause is "as a sorcery".
+    /// clauses are "as a sorcery" and "once each turn".
     /// </summary>
-    public static bool TryRead(ICard card, string rider, out bool sorcerySpeed, out PrintedActivationCondition? condition)
+    public static bool TryRead(
+        ICard card, string rider, out bool sorcerySpeed, out bool onceEachTurn, out PrintedActivationCondition? condition)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(rider);
         sorcerySpeed = false;
+        onceEachTurn = false;
         condition = null;
         var tests = new List<Func<GameContext, Player, bool>>();
         foreach (var clause in rider.Split(" and only ", StringSplitOptions.TrimEntries))
         {
             if (clause == "as a sorcery") sorcerySpeed = true;
+            else if (clause == "once each turn") onceEachTurn = true;
             else if (Clause(clause) is { } test) tests.Add(test);
             else return false;
         }

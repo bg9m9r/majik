@@ -11,7 +11,7 @@ public sealed class GrantKeywordTilEotTemplate : ISpellTemplate
     // controller restriction is part of the target (#4730: it was matched and
     // dropped, so Without Weakness could target an opponent's creature).
     private static readonly Regex Pattern = new(
-        @"target\s+creature" + CreatureGrantPhrase.Who + @"\s+gains?\s+(?<kw>flying|trample|first\s+strike|double\s+strike|deathtouch|lifelink|vigilance|haste|reach|menace|indestructible|hexproof|shroud)\s+until\s+end\s+of\s+turn",
+        @"target\s+creature" + CreatureGrantPhrase.Who + @"\s+gains?\s+(?<kw>flying|trample|first\s+strike|double\s+strike|deathtouch|lifelink|vigilance|haste|reach|menace|indestructible|hexproof|shroud|shadow)\s+until\s+end\s+of\s+turn",
         RegexOptions.IgnoreCase);
 
     public int Priority => 50;

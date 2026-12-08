@@ -946,7 +946,6 @@ Rookie Mistake
 Rough // Tumble
 Rouse the Mob
 Rumbling Rockslide
-Run Amok
 Run Away Together
 Run Behind
 Run Out of Town
@@ -1221,7 +1220,6 @@ Uncovered Clues
 Under the Skin
 Undying Evil
 Undying Flames
-Unexpected Fangs
 Unexpected Results
 Unforge
 United Battlefront

@@ -47,6 +47,14 @@ public static class ActivationLegality
                 $"{(ability.Source as Cards.ICard)?.Name ?? "That"}'s ability: activate only if its condition is met",
                 new RuleViolation("602.5b", "activate-only-if-condition"));
         }
+        // CR 602.5b — "activate only once each turn".
+        if (verdict.IsValid && ability is ActivatedAbility { OnceEachTurn: true, Source: Cards.Card card } once
+            && card.WasActivatedOnTurn(once.Label ?? once.Id.ToString(), ctx.TurnNumber))
+        {
+            return ValidationResult.Invalid(
+                $"{card.Name}'s ability: activate only once each turn",
+                new RuleViolation("602.5b", "activate-only-once-each-turn"));
+        }
         return verdict;
     }
 }

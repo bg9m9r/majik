@@ -1,0 +1,5 @@
+card	line	proved by	text
+Viashino Shanktail	hash	251c92f0f4dd2b7e	
+Viashino Shanktail	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Lizard Warrior 3/1
+Viashino Shanktail	1	family:combat-keyword(first strike)	First strike
+Viashino Shanktail	2	family:zone-ability(hand;{2}{R};Discard this card)	Bloodrush — {2}{R}, Discard this card: Target attacking creature gets +3/+1 and gains first strike until end of turn.

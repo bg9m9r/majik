@@ -1,0 +1,5 @@
+card	line	proved by	text
+Qarsi Revenant	hash	3db639c8ba6572c0	
+Qarsi Revenant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{B} Creature — Vampire 3/3
+Qarsi Revenant	1	family:combat-keyword(flying;deathtouch;lifelink)	Flying, deathtouch, lifelink
+Qarsi Revenant	2	family:zone-ability(graveyard;{2}{B};Exile this card from your graveyard)	Renew — {2}{B}, Exile this card from your graveyard: Put a flying counter, a deathtouch counter, and a lifelink counter on target creature. Activate only as a sorcery.

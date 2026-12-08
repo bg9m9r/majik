@@ -12,16 +12,17 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
 internal static class CountersSpellFactory
 {
-    internal static SpellDefinition PutPlusOnePlusOneSpell(int n, Func<object, object> resolver) => new(
+    internal static SpellDefinition PutCountersSpell(
+        IReadOnlyList<(CounterType Type, int Amount)> counters, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"+{n} counters", () =>
+            return new IEffect[] { new Effect($"put {string.Join(" and ", counters.Select(c => $"{c.Amount} {c.Type.Name}"))} counters", () =>
             {
-                if (target is Permanent perm)
-                    CountersService.Add(perm, CounterType.PlusOnePlusOne, n);
+                if (target is not Permanent perm) return;
+                foreach (var (type, amount) in counters) CountersService.Add(perm, type, amount);
             }) };
         });
 
@@ -54,7 +55,8 @@ internal static class CountersSpellFactory
     /// from the resolving spell (CR 611.2a), the pump in layer 7c and each
     /// keyword in layer 6 (CR 613.1f, 613.4c), ending at cleanup (CR 514.2).</summary>
     internal static SpellDefinition PumpSpell(int p, int t, Func<object, object> resolver,
-        string targetPhrase = "target creature", IReadOnlyList<string>? keywords = null) => new(
+        string targetPhrase = "target creature", IReadOnlyList<string>? keywords = null,
+        Majik.Core.Cards.Types.CardSubtype? becomes = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetPhrase)) },
         EffectFactory: param =>
@@ -64,6 +66,8 @@ internal static class CountersSpellFactory
             {
                 if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
+                    // "becomes a Dinosaur in addition to its other types": layer 4.
+                    if (becomes is { } type) c.ActiveEffects.Register(new AddSubtypeEffect(c, type) { UntilEndOfTurn = true });
                     c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
                     GrantUntilEndOfTurn(c, keywords);
                 }
