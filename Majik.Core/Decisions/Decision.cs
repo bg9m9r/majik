@@ -52,9 +52,10 @@ public abstract record Decision<TAnswer>(Player For, DecisionContext Context) : 
     /// </summary>
     public abstract DecisionCheck Check(TAnswer answer);
 
-    /// <summary>What the channel holds a seat's answer to: <see cref="Check"/>,
-    /// except for the combat declarations, which combat still judges.</summary>
-    internal virtual DecisionCheck AtTheChannel(TAnswer answer) => Check(answer);
+    /// <summary>What the channel takes in place of an answer it refused:
+    /// <see cref="Fallback"/>, unless the decision can keep part of what was
+    /// answered (a combat declaration).</summary>
+    internal virtual TAnswer Corrected(TAnswer refused) => Fallback;
 
     /// <summary>
     /// An answer this decision allows, computed from what there is to choose

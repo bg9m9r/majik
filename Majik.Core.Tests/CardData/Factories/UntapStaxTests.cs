@@ -371,7 +371,7 @@ public class UntapStaxTests : IDisposable
             stackResolver: _resolver,
             stateBasedActions: _sba,
             priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
+            combatFlow: Majik.Core.Game.GameBuilder.BuildDetached().Services.Combat,
             eventBus: _bus);
     }
 

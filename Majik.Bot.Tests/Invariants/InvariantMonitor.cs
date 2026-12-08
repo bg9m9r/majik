@@ -112,6 +112,9 @@ public sealed class InvariantMonitor : IGameObserver
     {
         switch (e)
         {
+            case DeclarationReversedEvent reversed when _beforeDeclaration is { } before:
+                _game.ReversedDeclarations.Add((reversed.By, before, Fingerprint()));
+                break;
             case TurnStartedEvent turn:
                 _turn = turn.TurnNumber;
                 // CR 800.4k — no turn begins for a player who has left a game that goes on.
@@ -144,6 +147,18 @@ public sealed class InvariantMonitor : IGameObserver
     private static bool Is(ICard? moved, ICard? chosen) =>
         moved is not null && chosen is not null
         && (ReferenceEquals(moved, chosen) || (moved is Card face && ReferenceEquals(face.BackFaceOf, chosen)));
+
+    private string? _beforeDeclaration;
+    private Majik.Core.Stack.Stack? _declaringStack;
+
+    private void Declaring(GameContext ctx)
+    {
+        _declaringStack = ctx.Stack;
+        _beforeDeclaration = Fingerprint();
+    }
+
+    private string Fingerprint() =>
+        Majik.TestSupport.StateFingerprint.Of(_game.Players, _declaringStack, 0);
 
     private void AtPriority(GameContext ctx)
     {
@@ -238,6 +253,8 @@ public sealed class InvariantMonitor : IGameObserver
         {
             if (method!.Name == nameof(IPlayerAgent.ChoosePriorityActionAsync))
                 return PriorityAsync((GameContext)args![0]!, (CancellationToken)args[1]!);
+            if (method.Name is nameof(IPlayerAgent.DeclareAttackersAsync) or nameof(IPlayerAgent.DeclareBlockersAsync))
+                Monitor.Declaring((GameContext)args![0]!);
             if (method.Name == nameof(IPlayerAgent.NotifyActionReversed))
                 Monitor.Reversed((string)args![0]!);
             try

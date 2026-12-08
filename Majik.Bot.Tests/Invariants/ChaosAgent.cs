@@ -204,11 +204,8 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
         if (defenders.Count == 0) return Task.FromResult(CombatPlan.None);
         var plan = new CombatPlan(eligibleAttackers.Where(_ => Coin())
             .Select(a => new AttackerDeclaration(a, One(defenders))).ToList());
-        var opponent = ctx.AllPlayers.First(p => !ReferenceEquals(p, _self));
-        var restrictions = AttackRestrictionRegistryProvider.Current;
-        if (CombatDeclarationRules.ValidateAttacks(plan, eligibleAttackers, _self, opponent, ctx.AllPlayers, _facade.ContinuousEffects, restrictions) is not null)
-            plan = CombatDeclarationRules.RepairAttacks(plan, eligibleAttackers, _self, opponent, ctx.AllPlayers, _facade.ContinuousEffects, restrictions);
-        return Task.FromResult(plan);
+        var request = ctx.AttackDeclaration!;
+        return Task.FromResult(request.Check(plan) is null ? plan : request.Repair(plan));
     }
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
@@ -218,9 +215,8 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
             .Where(b => legal.TryGetValue(b, out var can) && can.Count > 0 && Coin())
             .Select(b => new BlockerDeclaration(b, One(legal[b]))).ToList();
         var plan = new BlockPlan(blocks);
-        if (CombatDeclarationRules.ValidateBlocks(plan, attackers, eligibleBlockers, _facade.ContinuousEffects) is not null)
-            plan = CombatDeclarationRules.RepairBlocks(plan, attackers, eligibleBlockers, _facade.ContinuousEffects);
-        return Task.FromResult(plan);
+        var request = ctx.BlockDeclaration!;
+        return Task.FromResult(request.Check(plan) is null ? plan : request.Repair(plan));
     }
 
     public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)

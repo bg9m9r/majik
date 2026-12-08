@@ -308,6 +308,9 @@ public class ManaAbility : IManaAbility
         _tapsAsCost = tapsAsCost;
     }
 
+    /// <summary>Whether the activation cost includes {T}.</summary>
+    internal bool TapsAsCost => _tapsAsCost;
+
     public bool CanActivate()
     {
         // CR 302.6 / 605.3a — central summoning-sickness gate. When the

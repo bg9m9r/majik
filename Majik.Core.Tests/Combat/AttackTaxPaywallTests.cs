@@ -102,7 +102,7 @@ public class AttackTaxPaywallTests
     }
 
     [Fact]
-    public async Task GhostlyPrison_PerAttacker_ChargesEachSeparately()
+    public async Task GhostlyPrison_ChargesForEachAttacker_InOneTotal()
     {
         var bear1 = MakeBear(_alice);
         var bear2 = MakeBear(_alice);
@@ -118,8 +118,7 @@ public class AttackTaxPaywallTests
             new AttackerDeclaration(bear1, _bob),
             new AttackerDeclaration(bear2, _bob),
         }));
-        aliceAgent.QueueYesNo(true);
-        aliceAgent.QueueYesNo(true);
+        aliceAgent.QueueYesNo(true); // CR 508.1h: {4}, once.
         var bobAgent = new ScriptedAgent();
         bobAgent.QueueBlockers(BlockPlan.None);
 
@@ -134,7 +133,7 @@ public class AttackTaxPaywallTests
     }
 
     [Fact]
-    public async Task GhostlyPrison_DeclinedTax_AttackerRemovedEvenThoughAffordable()
+    public async Task GhostlyPrison_DeclinedTax_ReversesTheAttackEvenThoughAffordable()
     {
         var bear = MakeBear(_alice);
         _alice.AddManaToPool(Generic(2)); // Alice COULD pay but declines.
@@ -146,6 +145,7 @@ public class AttackTaxPaywallTests
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new AttackerDeclaration(bear, _bob) }));
         aliceAgent.QueueYesNo(false); // decline.
+        aliceAgent.QueueAttackers(CombatPlan.None); // CR 732.1: declare again.
         var bobAgent = new ScriptedAgent();
         bobAgent.QueueBlockers(BlockPlan.None);
 
@@ -155,7 +155,7 @@ public class AttackTaxPaywallTests
             attackers: new[] { bear },
             ctx: NewContext());
 
-        _bob.LifeTotal.Should().Be(20, "declining the tax un-declares the attacker (CR 508.1g)");
+        _bob.LifeTotal.Should().Be(20, "declining the tax reverses the declaration (CR 508.1j, 732.1)");
         _alice.ManaPool.Total.Should().Be(2, "declined tax leaves the mana unspent");
     }
 

@@ -35,7 +35,7 @@ public sealed class RestrictedManaOtherPaymentsInAGameTests
         t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Count(l => l.IsTapped);
 
     [Fact]
-    public async Task AnAttackTax_IsNotAskedWhenOnlyRestrictedManaWouldCompleteIt()
+    public async Task AnAttack_IsRefusedWhenOnlyRestrictedManaWouldCompleteItsTax()
     {
         var (t, ziggurat) = WithZiggurat(
             new Seat(Battlefield: ["Grizzly Bears", "Wastes"]),
@@ -44,9 +44,10 @@ public sealed class RestrictedManaOtherPaymentsInAGameTests
 
         await t.RunAsync(_ => null);
 
-        t.Problems.Should().BeEmpty();
+        t.Problems.Should().ContainSingle("the attack cannot be paid for, so the declaration is refused (CR 508.1h)")
+            .Which.Should().StartWith("DeclareAttackersCommand rejected").And.Contain("can't pay {2}");
         Questions(t).Should().BeEmpty("one Wastes cannot pay {2}, and the Ziggurat's mana cannot pay a tax");
-        t.Bob.LifeTotal.Should().Be(20, "the unpaid creature does not attack (CR 508.1d)");
+        t.Bob.LifeTotal.Should().Be(20);
         ziggurat.IsTapped.Should().BeFalse();
         TappedLands(t).Should().Be(0, "nothing is tapped for a payment that cannot be made (CR 118.3)");
     }

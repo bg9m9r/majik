@@ -151,7 +151,8 @@ public class CombatFlowTests
         LiveAttack.Declare(_alice, _bob, atk);
 
         await flow.RunCombatFromBlocksAsync(
-            _alice, _bob, bobAgent,
+            _alice,
+            new Dictionary<Player, IPlayerAgent> { [_alice] = new DeterministicBotAgent(), [_bob] = bobAgent },
             NewContext());
 
         attacksFired.Should().Be(0, "the declaration half already ran live");

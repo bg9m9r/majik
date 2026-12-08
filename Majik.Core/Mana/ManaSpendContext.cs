@@ -78,6 +78,16 @@ public readonly struct ManaSpendContext
     /// (<see cref="Tapped"/> has the rule).</summary>
     public IReadOnlyCollection<ICard>? Taken { get; private init; }
 
+    /// <summary>CR 508.1f, 508.1i — the creatures that tap to attack: they are
+    /// tapped before mana abilities are activated for the attack's cost, so
+    /// they make no mana for it. Null: none.</summary>
+    public IReadOnlyCollection<ICard>? Attacking { get; private init; }
+
+    /// <summary>This spend with <paramref name="attackers"/> tapped by
+    /// declaring them (<see cref="Attacking"/>).</summary>
+    public ManaSpendContext TappedByDeclaring(IReadOnlyCollection<ICard> attackers) =>
+        attackers.Count > 0 ? this with { Attacking = attackers } : this;
+
     private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend,
         bool spendsAsAnyColor = false)
     {
@@ -114,8 +124,14 @@ public readonly struct ManaSpendContext
     /// </summary>
     public bool Withholds(Abilities.IManaAbility? ability)
     {
-        if (ability is null || (Tapped is null && Taken is null)) return false;
+        if (ability is null) return false;
         var source = ability.Source as ICard;
+        // An ability with no {T} in its cost (an Eldrazi Spawn's sacrifice)
+        // may still be activated (CR 508.1i).
+        if (source is not null && Attacking is { } attacking && ability is not Abilities.ManaAbility { TapsAsCost: false }
+            && attacking.Contains(source, ReferenceEqualityComparer.Instance))
+            return true;
+        if (Tapped is null && Taken is null) return false;
         if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)) return true;
         if (!ability.CostSacrificesOrDiscards) return false;
         return !ability.CostSacrificesOnlyItsSource

@@ -658,6 +658,20 @@ public class Permanent : Card
     /// rules was never there (a reversed mana payment, a "enters tapped" entry
     /// that did not happen). Nothing is announced and no stun counter is used.
     /// </summary>
+    /// <summary>
+    /// CR 508.1f, 732.1 — NOT a tap anyone is told of yet: a creature chosen to
+    /// attack is tapped while the attack's costs are paid. The declaration
+    /// that stands takes this back and taps it announced
+    /// (<see cref="Majik.Core.Primitives.Fx.Tap"/>); a reversed one only takes
+    /// it back (<see cref="ReverseTap"/>), so nothing triggers.
+    /// </summary>
+    internal void HoldTapped()
+    {
+        if (State.IsTapped) return;
+        State.IsTapped = true;
+        ActiveEffects?.BumpGeneration();
+    }
+
     internal void ReverseTap()
     {
         if (!State.IsTapped) return;

@@ -343,11 +343,12 @@ public sealed class DecisionRecordsTests : IDisposable
     {
         // CR 508.1
         var (bears, elves) = ((Permanent)_bears, (Permanent)_elves);
-        var decision = new DeclareAttackers(Alice, Because(DecisionReason.Attackers), [bears]);
+        var decision = new DeclareAttackers(Alice, Because(DecisionReason.Attackers),
+            new AttackRequest(Alice, [bears], _game.Game.Players));
 
         Allows(decision, new CombatPlan([new AttackerDeclaration(bears, _game.Bob)]));
-        Refuses(decision, new CombatPlan([new AttackerDeclaration(elves, _game.Bob)]), "may not attack");
-        Refuses(decision, new CombatPlan([new AttackerDeclaration(bears, _game.Bob), new AttackerDeclaration(bears, _game.Carol)]), "declared twice");
+        Refuses(decision, new CombatPlan([new AttackerDeclaration(elves, _game.Bob)]), "can't attack");
+        Refuses(decision, new CombatPlan([new AttackerDeclaration(bears, _game.Bob), new AttackerDeclaration(bears, _game.Carol)]), "more than once");
         decision.Fallback.Should().BeSameAs(CombatPlan.None);
         Allows(decision, decision.Fallback);
     }
@@ -357,10 +358,11 @@ public sealed class DecisionRecordsTests : IDisposable
     {
         // CR 509.1
         var (bears, elves, theirs) = ((Permanent)_bears, (Permanent)_elves, (Permanent)_theirs);
-        var decision = new DeclareBlockers(Alice, Because(DecisionReason.Blockers), Attackers: [theirs], Eligible: [bears]);
+        var decision = new DeclareBlockers(Alice, Because(DecisionReason.Blockers),
+            new BlockRequest(Alice, [theirs], [bears]));
 
         Allows(decision, new BlockPlan([new BlockerDeclaration(bears, theirs)]));
-        Refuses(decision, new BlockPlan([new BlockerDeclaration(elves, theirs)]), "may not block");
+        Refuses(decision, new BlockPlan([new BlockerDeclaration(elves, theirs)]), "can't block");
         Refuses(decision, new BlockPlan([new BlockerDeclaration(bears, elves)]), "is not attacking");
         decision.Fallback.Should().BeSameAs(BlockPlan.None);
         Allows(decision, decision.Fallback);
@@ -421,8 +423,10 @@ public sealed class DecisionRecordsTests : IDisposable
             new ChooseTargets(Alice, Because(DecisionReason.Targets),
                 new TargetRequest("target creature", 1, 1, new object[] { _bears })),
             new Pay(Alice, Because(DecisionReason.Mana), TestPayments.Request(Alice, "{G}")),
-            new DeclareAttackers(Alice, Because(DecisionReason.Attackers), [bears]),
-            new DeclareBlockers(Alice, Because(DecisionReason.Blockers), [(Permanent)_theirs], [bears]),
+            new DeclareAttackers(Alice, Because(DecisionReason.Attackers),
+                new AttackRequest(Alice, [bears], _game.Game.Players)),
+            new DeclareBlockers(Alice, Because(DecisionReason.Blockers),
+                new BlockRequest(Alice, [(Permanent)_theirs], [bears])),
         ];
 
         static Type Shape(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
