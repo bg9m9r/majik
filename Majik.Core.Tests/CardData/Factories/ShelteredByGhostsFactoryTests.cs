@@ -210,7 +210,7 @@ public class ShelteredByGhostsFactoryTests
         _alice.Zones.Battlefield.AddCard(bear);
         aura.AttachTo(bear);
 
-        // The Ward grant is a GrantAbilityEffect: the first Compute pass
+        // The Ward grant is an ability grant: the first Compute pass
         // attaches the parameterised KeywordAbility marker onto the bearer
         // (Sync), and the keyword set stabilises on the FOLLOWING Compute —
         // the same priming posture as LavaspurBootsTests. Lifelink (carried

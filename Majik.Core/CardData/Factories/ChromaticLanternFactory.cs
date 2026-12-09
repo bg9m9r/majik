@@ -1,3 +1,5 @@
+using Majik.Core.Targeting;
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -27,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - "Lands you control have '{T}: Add one mana of any color.'" — a
 ///   CR 613.1f Layer-6 group ability-grant via
-///   <see cref="GrantAbilityToGroupStaticEffect"/>, wired by
+///   <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>, wired by
 ///   <see cref="GrantAbilityToGroupLifecycle"/>. Scope = every Land the
 ///   lantern's controller controls; each member is granted five fresh
 ///   single-colour <see cref="ManaAbility"/> instances. Live membership is
@@ -145,9 +147,9 @@ public static class ChromaticLanternFactory
                 lantern,
                 effects,
                 eventBus,
-                scope: p => p is Land && ReferenceEquals(p.Controller, lantern.Controller),
-                abilityFactory: member => BuildAnyColorMana(member, lantern),
-                membershipProvider: membership);
+                ObjectFilter.Is(CardType.Land) & ObjectFilter.YouControl,
+                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, lantern)),
+                membership);
             lifecycle.Attach();
         }
 

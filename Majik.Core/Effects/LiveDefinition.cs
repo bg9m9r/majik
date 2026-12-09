@@ -57,6 +57,8 @@ internal static class LiveDefinition
         ObjectFilter.NoSpellCastByYouThisTurn => scope.You is { SpellsCastThisTurn: 0 },
         ObjectFilter.OwnedByTheController => ReferenceEquals(obj.Owner, scope.You),
         ObjectFilter.SourceCounters f => Within(scope.Source?.Counters.Count(f.Kind) ?? 0, f.Min, f.Max),
+        ObjectFilter.WithCounters f => obj is Permanent counted
+            && (f.Kind is { } kind ? counted.Counters.Count(kind) > 0 : counted.Counters.HasAny),
         ObjectFilter.IsTheAttachedHost => ReferenceEquals(scope.Source?.AttachedTo, obj),
         ObjectFilter.SharesTypeWithHost => SharesCreatureType(scope.Source?.AttachedTo, obj),
         _ => throw Refused(filter),
@@ -88,7 +90,15 @@ internal static class LiveDefinition
         {
             case AbilityChange.AddAbilities add:
                 foreach (var added in add.Added)
-                    if (added is AbilityDef.Keyword keyword) chars.Keywords.Add(keyword.Name);
+                {
+                    // The view's other kinds have no place in the working set:
+                    // their ability objects are on the permanent (step 9.1).
+                    if (added is not AbilityDef.Keyword keyword) continue;
+                    chars.Keywords.Add(keyword.Name);
+                    // The seed has the number already while the granted object is on the permanent.
+                    if (keyword.Value is { } value && !chars.KeywordValues.Contains((keyword.Name, value)))
+                        chars.KeywordValues.Add((keyword.Name, value));
+                }
                 break;
             case AbilityChange.RemoveKeywordAbility remove:
                 chars.Keywords.Remove(remove.Keyword);

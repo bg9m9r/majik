@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 ///    {T}: Add one mana of any color."
 ///
 /// Validates the CR 613.1f Layer-6 ability-adding group static
-/// (<see cref="GrantAbilityToGroupStaticEffect"/> /
+/// (<c>AbilityEffects</c> /
 /// <see cref="GrantAbilityToGroupLifecycle"/>): the any-color mana ability
 /// is granted to EVERY land the controller controls, live-membership
 /// recomputed as lands enter / leave (CR 611.2c), and surfaces through

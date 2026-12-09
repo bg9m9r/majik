@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///     - +2/+0 P/T boost (Layer 7c) via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///       — mirrors <see cref="SwordOfFireAndIceFactory"/>'s P/T grant.
 ///     - Indestructible grant (Layer 6) via
-///       <see cref="GrantAbilityEffect"/> projecting a fresh
+///       <see cref="Majik.Core.Effects.AbilityEffects"/> grant projecting a fresh
 ///       <see cref="KeywordAbility"/>("Indestructible") onto the live
 ///       equipped creature on each layer pass / re-equip — same shape as
 ///       Sword of Fire and Ice's protection grants.
@@ -132,7 +132,7 @@ public static class HammerOfNazahnFactory
         // --------------------------------------------------------------
         // "Equipped creature has indestructible" — CR 702.12 marker +
         // CR 613.1f Layer 6 grant. With a ContinuousEffectsService wired,
-        // GrantAbilityEffect re-projects a fresh KeywordAbility
+        // layer 6 grant re-projects a fresh KeywordAbility
         // ("Indestructible") onto the live equipped creature; the marker
         // is what CombatAbilities.HasIndestructible reads. Shape-only
         // path falls back to leaving the Indestructible marker on the
@@ -142,10 +142,7 @@ public static class HammerOfNazahnFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer => new KeywordAbility("Indestructible", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Indestructible")));
         }
         else
         {

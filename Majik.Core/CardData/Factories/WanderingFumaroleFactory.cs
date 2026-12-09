@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base 1/4),
 /// both EOT-expiring (CR 514.2). Unlike its allied-land siblings the
 /// animated body ALSO gains an activated ability, modelled here with a
-/// <see cref="GrantAbilityEffect"/> (CR 613.1f — Layer 6 ability grant,
+/// <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f — Layer 6 ability grant,
 /// EOT-expiring) that attaches a <c>{0}</c>-cost
 /// <see cref="ActivatedAbility"/> whose resolution registers a
 /// <see cref="Majik.Core.Effects.PtEffects.SwitchPt"/> (CR 613.7d — Layer 7d P/T switch).
@@ -92,10 +92,8 @@ public static class WanderingFumaroleFactory
 
                 // Layer 6 — grant "{0}: Switch this creature's power and
                 // toughness until end of turn" (CR 613.1f). EOT-expiring.
-                effectsInPlay.Register(new GrantAbilityEffect(
-                    source: land,
-                    targetSelector: () => land,
-                    abilityFactory: bearer => new ActivatedAbility(
+                effectsInPlay.Register(AbilityEffects.Gains(land, GrantedAbility.Activated("{0}: Switch this creature's power and toughness until end of turn.",
+                    bearer => new ActivatedAbility(
                         source: bearer,
                         controller: owner,
                         costs: new ICost[] { new ManaCostCost(ManaCost.Zero) },
@@ -115,8 +113,7 @@ public static class WanderingFumaroleFactory
                                         effectsInPlay.Register(PtEffects.SwitchPt(creature));
                                     }
                                 }),
-                        }),
-                    expiresAtEndOfTurn: true));
+                        }))));
             });
 
         land.AddAbility(new ActivatedAbility(

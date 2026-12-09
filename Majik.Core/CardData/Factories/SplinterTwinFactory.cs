@@ -26,13 +26,9 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// CR 303.4 / 613.1f — Splinter Twin grants an activated ability to the
-/// enchanted creature while attached. Lifecycle is wired via
-/// <see cref="AttachedAuraAbilityGrantStaticEffect"/>: on attach (and on
-/// every <see cref="CardMovedEvent"/> involving the aura), if the aura is
-/// on the battlefield with a non-null <see cref="Permanent.AttachedTo"/>,
-/// an <see cref="ActivatedAbility"/> is registered on the bearer's
-/// <see cref="Card.Abilities"/> collection. When the aura leaves the
-/// battlefield (or detaches), the ability is removed from the bearer.
+/// enchanted creature while attached: a layer 6 grant
+/// (<see cref="Majik.Core.Effects.AbilityEffects.AttachedHas"/>), whose ability
+/// object is on the creature's <see cref="Card.Abilities"/> while it has it.
 ///
 /// The activated ability:
 ///   - Cost: <see cref="AdditionalCost.Tap"/> on the bearer.
@@ -103,11 +99,9 @@ public static class SplinterTwinFactory
         => Create(owner, eventBus: null, zoneService: null, triggers: null);
 
     /// <summary>
-    /// Creates a fully-wired Splinter Twin. When <paramref name="eventBus"/>
-    /// is supplied, an <see cref="AttachedAuraAbilityGrantStaticEffect"/>
-    /// is attached so the granted activated ability registers on the
-    /// bearer when the aura enters the battlefield attached to a creature,
-    /// and is revoked when the aura leaves. When
+    /// Creates a fully-wired Splinter Twin. When <paramref name="effects"/>
+    /// is supplied, the grant of the activated ability to the enchanted
+    /// creature is registered with it. When
     /// <paramref name="zoneService"/> is supplied, the spawned token
     /// enters the battlefield via <see cref="ZoneService"/> so
     /// <see cref="CardMovedEvent"/> publishes (ETB triggers from other
@@ -119,7 +113,8 @@ public static class SplinterTwinFactory
         Player owner,
         IEventBus? eventBus,
         ZoneService? zoneService,
-        TriggerManager? triggers)
+        TriggerManager? triggers,
+        ContinuousEffectsService? effects = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -131,18 +126,10 @@ public static class SplinterTwinFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (eventBus != null)
-        {
-            var lifecycle = new AttachedAuraAbilityGrantStaticEffect(
-                card,
-                eventBus,
-                abilityFactory: bearer =>
-                    BuildGrantedAbility(card, bearer, owner, zoneService, triggers, eventBus));
-            lifecycle.Attach();
-            // Surface the lifecycle so tests / runtime can re-Sync if they
-            // call AttachTo outside the CardMovedEvent path.
-            SplinterTwinLifecycleAccessor.SetLifecycle(card, lifecycle);
-        }
+        // CR 613.1f — "Enchanted creature has "{T}: Create a token …"".
+        effects?.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Activated(
+            "{T}: Create a token that's a copy of this creature, except it has haste.",
+            bearer => BuildGrantedAbility(card, bearer, owner, zoneService, triggers, eventBus))));
 
         return card;
     }
@@ -289,22 +276,4 @@ public static class SplinterTwinFactory
             costs: costs,
             effects: new IEffect[] { effect });
     }
-}
-
-/// <summary>
-/// Internal extension carrier: hangs the grant lifecycle off the aura so
-/// tests / runtime can call <c>Sync()</c> after a manual
-/// <see cref="Permanent.AttachTo"/> (since the bus-driven path only
-/// re-syncs on the aura's own <see cref="CardMovedEvent"/>).
-/// </summary>
-public static class SplinterTwinLifecycleAccessor
-{
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<
-        Enchantment, AttachedAuraAbilityGrantStaticEffect> _lifecycles = new();
-
-    public static void SetLifecycle(Enchantment aura, AttachedAuraAbilityGrantStaticEffect lifecycle)
-        => _lifecycles.AddOrUpdate(aura, lifecycle);
-
-    public static AttachedAuraAbilityGrantStaticEffect? GetLifecycle(Enchantment aura)
-        => _lifecycles.TryGetValue(aura, out var l) ? l : null;
 }

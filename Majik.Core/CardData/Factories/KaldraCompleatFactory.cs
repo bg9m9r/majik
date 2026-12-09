@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Keyword grants — first strike, trample, indestructible, haste</b>
 ///   (CR 702.7 / 702.19 / 702.12 / 702.10, CR 613.1f Layer 6): when a
 ///   <see cref="ContinuousEffectsService"/> is supplied, four
-///   <see cref="GrantAbilityEffect"/> instances re-project fresh
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances re-project fresh
 ///   <see cref="KeywordAbility"/> markers onto the live equipped creature each
 ///   layer pass / re-equip. The shape-only path (no service) stamps the four
 ///   markers on Kaldra Compleat itself, mirroring
@@ -72,7 +72,7 @@ namespace Majik.Core.CardData.Factories;
 ///   damage to a creature, exile that creature."</b> (CR 603.1 / CR 510,
 ///   CR 613.1f Layer 6): when a <see cref="ContinuousEffectsService"/> AND a
 ///   <see cref="TriggerManager"/> are supplied, a fifth
-///   <see cref="GrantAbilityEffect"/> projects a fresh
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant projects a fresh
 ///   <see cref="TriggeredAbility"/> onto the live equipped creature. The
 ///   granted trigger fires on <see cref="CombatDamageDealtEvent"/> where the
 ///   source is the BEARER and the target is a Creature (per oracle "to a
@@ -81,7 +81,7 @@ namespace Majik.Core.CardData.Factories;
 ///   re-grant produces a fresh closure bound to the live bearer, and the
 ///   freshly-built trigger is registered with the supplied
 ///   <see cref="TriggerManager"/> via the grant-aware
-///   <see cref="GrantAbilityEffect"/> factory closure so a re-equip rebinds the
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant factory closure so a re-equip rebinds the
 ///   trigger to the new bearer. Same combat-trigger shape as
 ///   <see cref="StinkweedImpFactory"/>, but the destroy is an exile (CR 701.10)
 ///   and it is GRANTED to the equipped creature rather than printed on a body.
@@ -170,7 +170,7 @@ public static class KaldraCompleatFactory
         // --------------------------------------------------------------
         // "Equipped creature has first strike, trample, indestructible,
         // and haste." (CR 702.7 / 702.19 / 702.12 / 702.10, CR 613.1f
-        // Layer 6). With a service wired, GrantAbilityEffect re-projects a
+        // Layer 6). With a service wired, layer 6 grant re-projects a
         // fresh KeywordAbility per keyword onto the live equipped creature
         // each layer pass / re-equip. Shape-only path stamps the four
         // keywords on Kaldra Compleat itself (Hammer of Nazahn posture) so
@@ -182,11 +182,7 @@ public static class KaldraCompleatFactory
             foreach (var kw in grantedKeywords)
             {
                 var keyword = kw; // capture
-                continuousEffects.Register(new GrantAbilityEffect(
-                    source: card,
-                    targetSelector: () => card.AttachedTo,
-                    abilityFactory: bearer => new KeywordAbility(
-                        keyword, bearer, bearer.Controller ?? owner)));
+                continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword(keyword)));
             }
         }
         else
@@ -201,7 +197,7 @@ public static class KaldraCompleatFactory
         // Granted triggered ability — "Whenever this creature deals combat
         // damage to a creature, exile that creature." (CR 603.1 / CR 510,
         // CR 613.1f Layer 6). Projected onto the live equipped creature via
-        // GrantAbilityEffect: each (re-)grant builds a fresh combat trigger
+        // layer 6 grant: each (re-)grant builds a fresh combat trigger
         // bound to the live bearer and registers it with the TriggerManager
         // (revoked + rebuilt on re-equip). The trigger gates on the bearer
         // dealing combat damage to a Creature target (oracle "to a creature"
@@ -211,11 +207,9 @@ public static class KaldraCompleatFactory
         // --------------------------------------------------------------
         if (continuousEffects != null && triggers != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    BuildExileTrigger(card, bearer, owner, triggers)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Triggered(
+                "Whenever this creature deals combat damage to a creature, exile that creature.",
+                bearer => BuildExileTrigger(card, bearer, owner, triggers))));
         }
 
         // --------------------------------------------------------------

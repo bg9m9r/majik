@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Xunit;
 using Majik.TestSupport;
 
@@ -42,8 +43,8 @@ public class GrantAbilityToGroupLifecyclePlacementTests
         bear.SetController(alice);
         var lifecycle = new GrantAbilityToGroupLifecycle(
             source, effects, bus,
-            scope: p => p is Creature && ReferenceEquals(p.Controller, alice),
-            abilityFactory: Granted,
+            ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+            GrantedAbility.ActivatedSet("a mana ability", Granted),
             membershipProvider: () => alice.Zones.Battlefield.GetCards().OfType<Permanent>().ToList());
         lifecycle.Attach();
         lifecycle.IsActive.Should().BeFalse("the source is not on the battlefield yet");

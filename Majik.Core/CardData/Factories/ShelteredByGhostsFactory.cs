@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// - the JSON-driven Aura identity + static
 ///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> boost/keyword-grant posture of
 ///   <see cref="RancorFactory"/> / <see cref="DaybreakCoronetFactory"/>;
-/// - the parameterised Ward {N} grant via <see cref="GrantAbilityEffect"/>
+/// - the parameterised Ward {N} grant via <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   + <see cref="KeywordAbility"/>("Ward", arg) of
 ///   <see cref="LavaspurBootsFactory"/>;
 /// - the "exile target nonland permanent an opponent controls until this
@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Permanent.AttachedTo"/> dynamically and gates on the aura
 ///   being on the battlefield AND attached (its <c>IsActive</c> check).
 /// - <b>"and ward {2}"</b> (CR 702.21) — a Layer-6
-///   <see cref="GrantAbilityEffect"/> projecting a parameterised
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant projecting a parameterised
 ///   <see cref="KeywordAbility"/>("Ward", arg: 2) onto the live enchanted
 ///   creature, mirroring <see cref="LavaspurBootsFactory"/>. Ward is a marker
 ///   keyword across the engine; the parameterised grant projects the {2}
@@ -174,12 +174,7 @@ public static class ShelteredByGhostsFactory
             // CR 702.21 — grant Ward {2} as a parameterised marker keyword
             // (CR 613.1f, Layer 6). Mirrors Lavaspur Boots; reads
             // AttachedTo at sync time so re-attach transfers the grant.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility(
-                        "Ward", bearer, bearer.Controller ?? owner, arg: WardAmount)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Ward", WardAmount)));
         }
 
         return card;

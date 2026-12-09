@@ -202,14 +202,10 @@ public static class SejiriSteppeFactory
         if (string.IsNullOrWhiteSpace(color)) color = QualityWhite;
 
         // CR 514.2 / CR 613.1f — grant protection from the chosen colour until
-        // end of turn. Self-sourced GrantAbilityEffect on the target's
+        // end of turn. Self-sourced layer 6 grant on the target's
         // ActiveEffects so EOT cleanup runs through the continuous-effects
         // layer. Mirrors SejiriShelterFactory's grant body.
-        var grant = new GrantAbilityEffect(
-            source: creature,
-            target: creature,
-            ability: new ProtectionAbility(color),
-            expiresAtEndOfTurn: true);
+        var grant = AbilityEffects.Gains(creature, GrantedAbility.Protection(color));
         creature.ActiveEffects.Register(grant);
         // Sync immediately so the protection reads on the same priority window
         // (CR 117.5 / CR 700.2a) — the service computes lazily otherwise.

@@ -288,8 +288,7 @@ public sealed class Cr613AbilityLayerInAGameTests
 
         t.Problems.Should().BeEmpty();
         t.BobHadATurn.Should().BeTrue("the game reached Alice's next upkeep");
-        ExpectedFailure.Because(LayerIssues.GrantedTriggersNeverFire, () =>
-            oven.Zone.Should().Be(ZoneType.Graveyard, "the granted trigger asked for {1} Alice could not pay"));
+        oven.Zone.Should().Be(ZoneType.Graveyard, "the granted trigger asked for {1} Alice could not pay");
     }
 
     /// <summary>Shadowspear's "equipped creature gets +1/+1 and has trample and lifelink".</summary>
