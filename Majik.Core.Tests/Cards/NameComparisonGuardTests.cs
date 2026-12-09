@@ -10,6 +10,7 @@ namespace Majik.Core.Tests.Cards;
 /// compared only by <c>CardNames.Shared</c> (and grouped by the legend rule,
 /// which leaves the nameless out).
 /// </summary>
+[Trait("Category", "Guard")]
 public class NameComparisonGuardTests
 {
     private static readonly string[] Readers = ["CardNames.cs", "LegendRuleCheck.cs", "Permanent.cs"];

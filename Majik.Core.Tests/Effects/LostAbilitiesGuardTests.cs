@@ -14,6 +14,7 @@ namespace Majik.Core.Tests.Effects;
 /// later (CR 613.6, 611.2, 611.3). Asked of every layer, for an effect of each
 /// kind that names the object as its <see cref="ContinuousEffect.Source"/>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LostAbilitiesGuardTests
 {
     private const CardSubtype Marker = CardSubtype.Wall;
