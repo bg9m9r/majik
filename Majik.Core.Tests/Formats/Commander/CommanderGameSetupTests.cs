@@ -357,23 +357,17 @@ public class CommanderGameSetupTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
-    // Refused while a game builds Phantasmal Image with less than its factory gives (#4789, #4887); runs as written once it is built in full.
-    public Task APermanentThatEntersAsACopyOfACommander_IsNotACommander(int seats) =>
-        RefusedCard.WhileRefusedAsync("Phantasmal Image", () => APermanentThatEntersAsACopyOfACommander_IsNotACommander_WhenCast(seats));
-
-    private async Task APermanentThatEntersAsACopyOfACommander_IsNotACommander_WhenCast(int seats)
+    public void APermanentThatEntersAsACopyOfACommander_IsNotACommander(int seats)
     {
         using var game = Table(seats);
         var commander = (Creature)game.CommandersOf(game.Alice)[0];
         Move(game, commander, ZoneType.Battlefield, game.Alice);
 
-        // The commander's own controller copies it: today a card that enters as
-        // a copy only finds its controller's creatures.
-        var copier = game.Alice;
-        var image = (Creature)game.Place(copier, "Phantasmal Image", ZoneType.Hand);
-        game.AddMana(copier, "1U");
-        (await game.CastAsync(copier, image)).Should().BeTrue();
-        await game.ResolveAsync();
+        // Another player copies it ("any creature on the battlefield"): its own
+        // controller would have two legends of one name (CR 704.5j).
+        var copier = game.Bob;
+        // Not cast: it is not the copier's turn.
+        var image = (Creature)game.Enter(copier, "Phantasmal Image");
 
         image.Zone.Should().Be(ZoneType.Battlefield);
         (image.Power, image.Toughness).Should().Be((commander.Power, commander.Toughness), "it entered as a copy of the commander");

@@ -105,8 +105,6 @@ public sealed class Cr707CopyInAGameTests
         zones.Should().Be((ZoneType.Battlefield, ZoneType.Battlefield), "the copy is not legendary (CR 704.5j does not apply)");
         (copy!.Supertypes ?? []).Should().NotContain("Legendary");
         ExpectedFailure.Because(LayerIssues.CopyNameAndTypes, () => copy.Name.Should().Be("Kataki, War's Wage"));
-        // Today the "except it enters with an additional +1/+1 counter" is dropped: 2/1.
-        ExpectedFailure.Because(LayerIssues.CopyExceptions, () =>
-            (copy.Power, copy.Toughness).Should().Be((3, 2), "2/1 with one +1/+1 counter"));
+        (copy.Power, copy.Toughness).Should().Be((3, 2), "2/1 with one +1/+1 counter");
     }
 }
