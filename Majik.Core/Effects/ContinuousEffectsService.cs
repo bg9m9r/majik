@@ -501,17 +501,8 @@ public sealed class ContinuousEffectsService
         var chars = SeedPrintedCharacteristics(permanent);
 
         // CR 613.6 — pre-compute the set of creatures whose abilities have been
-        // stripped by an active Layer 6 ability-removing effect. We then drop
-        // any continuous effect whose Source is a stripped creature, since a
-        // creature with no abilities can no longer produce continuous effects
-        // (the dependency relationship between Layer 6 and Layer 7 under CR
-        // 613.8). A "loses all abilities" effect itself is exempt — it must keep
-        // applying so that it clears the affected creature's keywords.
-        //
-        // Source-suppression here is limited to creature sources: Source is
-        // typed as Permanent? but the stripped-set is HashSet<Creature>.
-        // Broader stripped-source tracking keyed by Permanent (e.g. for
-        // type-changing-to-creature permanents) is a follow-up.
+        // stripped by an active Layer 6 ability-removing effect, and drop the
+        // effects their lost static abilities would have had (IsLost).
         var stripped = ComputeStrippedSet();
 
         // CR 613.1f / 613.6e — reconcile every Layer-6 ability-grant before
@@ -524,9 +515,7 @@ public sealed class ContinuousEffectsService
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics)
             .Where(e => e.IsLive() && e.AppliesTo(permanent))
-            .Where(e => DefinedEffects.RemovesAllAbilities(e)
-                        || e.Source is not Creature src
-                        || !stripped.Contains(src))
+            .Where(e => !IsLost(e, stripped))
             .ToList();
 
         // CR 613.1c / 613.7b — creature-row upgrade for animated NON-creature
@@ -541,7 +530,7 @@ public sealed class ContinuousEffectsService
         // so the animated form's P/T surfaces through Compute (and therefore
         // combat math, which reads it). Printed Creature instances already
         // seed a creature row above, so this only fires for the animate case.
-        if (chars is not CreatureCharacteristics && GrantsCreatureType(permanent, applicable, stripped))
+        if (chars is not CreatureCharacteristics && GrantsCreatureType(permanent, applicable))
         {
             chars = ReseedAsCreatureRow(chars, permanent);
         }
@@ -665,6 +654,8 @@ public sealed class ContinuousEffectsService
     internal static PermanentCharacteristics SeedPrintedCharacteristics(
         Permanent permanent, HashSet<IAbility>? granted = null)
     {
+        if (permanent.IsFaceDown) return SeedFaceDown(permanent, granted);
+
         // CR 712.8e — a transforming permanent with its back face up has the
         // back face's characteristics: every read below goes through
         // Card.UpBackFace. A back face that is not a creature (a planeswalker)
@@ -676,9 +667,8 @@ public sealed class ContinuousEffectsService
             {
                 Power = creature.BasePower,
                 Toughness = creature.BaseToughness,
-                // CR 708.2 — a face-down permanent has none of its card's abilities.
-                CharacteristicPowerToughness = creature.IsFaceDown ? null : creature.CharacteristicPowerToughness,
-                PowerToughnessModifier = creature.IsFaceDown ? null : creature.PowerToughnessModifier,
+                CharacteristicPowerToughness = creature.CharacteristicPowerToughness,
+                PowerToughnessModifier = creature.PowerToughnessModifier,
             };
         }
         else if (permanent.UpBackFace is { IsCreature: true } back)
@@ -729,6 +719,27 @@ public sealed class ContinuousEffectsService
         return chars;
     }
 
+    /// <summary>
+    /// CR 708.2a, 613.2b — what the layers start from for a face-down
+    /// permanent, whatever card is under it: a 2/2 creature with no name, mana
+    /// cost, colour, subtype or supertype, and only the abilities face-down
+    /// status gives it (cloak's ward). Layer 1b comes after the copy effects of
+    /// 1a, so a copy effect on a face-down permanent changes nothing
+    /// (<see cref="DefinedEffects.Apply"/>); layers 2-7 apply on top.
+    /// </summary>
+    private static CreatureCharacteristics SeedFaceDown(Permanent permanent, HashSet<IAbility>? granted)
+    {
+        var chars = new CreatureCharacteristics { Power = 2, Toughness = 2, Name = "", ManaCost = "" };
+        chars.Types.Add(Majik.Core.Cards.Types.CardType.Creature);
+        foreach (var kw in permanent.EffectiveAbilities.OfType<KeywordAbility>())
+        {
+            if (granted?.Contains(kw) == true) continue;
+            chars.Keywords.Add(kw.Keyword);
+            if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
+        }
+        return chars;
+    }
+
     /// <summary>CR 205.3d — layer 4 has applied, so the card types are final: an
     /// object that is no creature and not kindred has no creature types.</summary>
     private static PermanentCharacteristics SettleCreatureTypes(PermanentCharacteristics chars)
@@ -745,14 +756,9 @@ public sealed class ContinuousEffectsService
     /// P/T row (manlands + Earthbend). Applies ONLY the Type-layer effects
     /// from <paramref name="applicable"/> — in the same dependency order the
     /// full pass uses — to a throwaway type set seeded from the printed
-    /// types, then checks for Creature. Stripped-source effects are already
-    /// filtered out of <paramref name="applicable"/>; the
-    /// <paramref name="stripped"/> set is accepted for symmetry / future use.
+    /// types, then checks for Creature.
     /// </summary>
-    private bool GrantsCreatureType(
-        Permanent permanent,
-        List<ContinuousEffect> applicable,
-        HashSet<Creature> stripped)
+    private bool GrantsCreatureType(Permanent permanent, List<ContinuousEffect> applicable)
     {
         // Fast exit: no Layer-1 or Layer-4 effect at all → printed types decide, and a
         // non-Creature instance is never printed as a creature here.
@@ -769,7 +775,7 @@ public sealed class ContinuousEffectsService
         // a probe row seeded from the printed types, honouring the same
         // intra-layer dependency order.
         var probe = new PermanentCharacteristics();
-        foreach (var t in permanent.CardTypes) probe.Types.Add(t);
+        foreach (var t in SeedPrintedCharacteristics(permanent).Types) probe.Types.Add(t);
         foreach (var layer in typeLayers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
         {
             foreach (var effect in TopoSortByDependencies(layer.ToList()))
@@ -795,8 +801,8 @@ public sealed class ContinuousEffectsService
         {
             Power = printed?.Power ?? 0,
             Toughness = printed?.Toughness ?? 0,
-            CharacteristicPowerToughness = permanent.IsFaceDown ? null : permanent.CharacteristicPowerToughness,
-            PowerToughnessModifier = permanent.IsFaceDown ? null : permanent.PowerToughnessModifier,
+            CharacteristicPowerToughness = permanent.CharacteristicPowerToughness,
+            PowerToughnessModifier = permanent.PowerToughnessModifier,
         };
         dst.Name = src.Name;
         dst.ManaCost = src.ManaCost;
@@ -945,6 +951,23 @@ public sealed class ContinuousEffectsService
         }
         return stripped;
     }
+
+    /// <summary>
+    /// CR 613.6, 611.3 — the one answer to "does this effect stop because an
+    /// object lost all abilities". Only the effect of that object's own static
+    /// ability does (<see cref="ContinuousEffect.StaticAbilityOf"/>): one a
+    /// spell or ability created exists on its own (CR 611.2), whatever its
+    /// <see cref="ContinuousEffect.Source"/> says. And only one that starts in
+    /// layer 6 or later: an effect that already applied in layers 1-5 goes on
+    /// applying after its ability is removed (Magus of the Moon under Dress
+    /// Down). A "loses all abilities" is never lost this way.
+    /// </summary>
+    private static bool IsLost(ContinuousEffect effect, HashSet<Creature> stripped) =>
+        stripped.Count > 0
+        && effect.Layer >= Layer.Abilities
+        && effect.StaticAbilityOf is Creature bearer
+        && stripped.Contains(bearer)
+        && !DefinedEffects.RemovesAllAbilities(effect);
 
     /// <summary>
     /// CR 613.8 — Kahn's topological sort within a single layer/sublayer.
@@ -1139,7 +1162,7 @@ public sealed class ContinuousEffectsService
         Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals)
     {
         // CR 613.8 — the effect of a static ability its permanent has lost does not exist.
-        if (!effect.IsLive() || (effect.Source is Creature source && strippedCreatures.Contains(source)))
+        if (!effect.IsLive() || IsLost(effect, strippedCreatures))
         {
             grant.RevokeAll();
             return;
@@ -1302,10 +1325,14 @@ public sealed class ContinuousEffectsService
 
     /// <summary>The card types the layers start from (CR 613.1), for the filter of
     /// an effect of layer 4 or earlier (<see cref="LiveScope.BeforeTypeLayer"/>).</summary>
-    internal static bool SeedHasType(Card card, Majik.Core.Cards.Types.CardType type) => card.CardTypes.Contains(type);
+    internal static bool SeedHasType(Card card, Majik.Core.Cards.Types.CardType type) =>
+        card is Permanent { IsFaceDown: true }
+            ? type == Majik.Core.Cards.Types.CardType.Creature
+            : card.CardTypes.Contains(type);
 
     /// <summary><see cref="SeedHasType"/> for a subtype.</summary>
-    internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) => card.Subtypes.Contains(subtype);
+    internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) =>
+        card is not Permanent { IsFaceDown: true } && card.Subtypes.Contains(subtype);
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
     /// <see cref="RuleEffects.CantActivate"/> effect reaches
@@ -1414,7 +1441,7 @@ public sealed class ContinuousEffectsService
     /// <para>Honours Layer-6 strips (Humility-class) and grant reconciliation
     /// exactly as <see cref="Compute(Permanent)"/> does: it shares
     /// <see cref="ComputeStrippedSet"/> + <see cref="SyncAbilityGrants"/> and
-    /// the same stripped-source suppression filter. NOT memoized (the layered
+    /// <see cref="IsLost"/>. NOT memoized (the layered
     /// cache stores the full-pipeline result); the cost is a single bounded
     /// pass over the active effects, called only by keyword-gated anthems.</para>
     /// </summary>
@@ -1444,9 +1471,7 @@ public sealed class ContinuousEffectsService
             .Where(e => e.ChangesCharacteristics
                         && ((int)e.Layer <= (int)Layer.Abilities || e.GrantsAbilitiesBeforeItsLayer))
             .Where(e => e.IsLive() && e.AppliesTo(creature))
-            .Where(e => DefinedEffects.RemovesAllAbilities(e)
-                        || e.Source is not Creature src
-                        || !stripped.Contains(src))
+            .Where(e => !IsLost(e, stripped))
             .ToList();
 
         var byLayer = applicable
@@ -1501,15 +1526,13 @@ public sealed class ContinuousEffectsService
 
         if (_effects.Count == 0) return chars.Colors;
 
-        var stripped = ComputeStrippedSet();
-        SyncAbilityGrants(stripped);
+        SyncAbilityGrants();
 
+        // CR 613.6 — no strip filter: an effect that applies before layer 6
+        // applies even if that layer then removes the ability generating it.
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Color)
             .Where(e => e.IsLive() && e.AppliesTo(perm))
-            .Where(e => DefinedEffects.RemovesAllAbilities(e)
-                        || e.Source is not Creature src
-                        || !stripped.Contains(src))
             .ToList();
 
         var byLayer = applicable

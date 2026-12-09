@@ -79,7 +79,7 @@ public class Permanent : Card
     {
         if (ActiveEffects == null)
         {
-            return Supertypes.ToHashSet();
+            return IsFaceDown ? new HashSet<Types.CardSupertype>() : Supertypes.ToHashSet(); // CR 708.2a
         }
         return ActiveEffects.EffectiveSupertypes(this);
     }
@@ -107,7 +107,7 @@ public class Permanent : Card
     {
         if (ActiveEffects == null)
         {
-            return Subtypes.ToHashSet();
+            return IsFaceDown ? new HashSet<Types.CardSubtype>() : Subtypes.ToHashSet(); // CR 708.2a
         }
         return ActiveEffects.EffectiveSubtypes(this);
     }
@@ -127,7 +127,7 @@ public class Permanent : Card
     {
         if (ActiveEffects == null)
         {
-            return Name;
+            return IsFaceDown ? string.Empty : Name; // CR 708.2a
         }
         return ActiveEffects.EffectiveName(this);
     }
@@ -144,7 +144,7 @@ public class Permanent : Card
     {
         if (ActiveEffects == null)
         {
-            return ManaCost;
+            return IsFaceDown ? string.Empty : ManaCost; // CR 708.2a
         }
         return ActiveEffects.EffectiveManaCost(this);
     }
@@ -166,7 +166,7 @@ public class Permanent : Card
     {
         if (ActiveEffects == null)
         {
-            return ManaCostValue.TotalValue;
+            return IsFaceDown ? 0 : ManaCostValue.TotalValue; // CR 708.2a
         }
         // The effective mana-cost string is parsed back into a mana value (the
         // same Parse the printed cost went through). A copy overwrites the

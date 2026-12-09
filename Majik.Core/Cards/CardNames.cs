@@ -18,6 +18,8 @@ public static class CardNames
     public static IReadOnlyList<string> Of(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
+        // CR 708.2a — a face-down permanent or spell has no name.
+        if (card is Permanent { IsFaceDown: true, Zone: Zones.ZoneType.Battlefield or Zones.ZoneType.Stack }) return [];
         var names = card.Name.Split(Join);
         return names.Length == 1 || Game.SplitCards.For(card) is not null ? names : [names[0]];
     }
@@ -25,4 +27,13 @@ public static class CardNames
     /// <summary>Whether <paramref name="card"/> has <paramref name="name"/>.</summary>
     public static bool Has(ICard card, string name) =>
         Of(card).Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>CR 201.2a — whether two permanents have the same name now, the
+    /// one comparison of two objects' names: one with no name (face down) has
+    /// the same name as none, not even another with no name.</summary>
+    public static bool Shared(Permanent one, Permanent other)
+    {
+        var name = one.GetEffectiveName();
+        return name.Length > 0 && string.Equals(name, other.GetEffectiveName(), StringComparison.Ordinal);
+    }
 }

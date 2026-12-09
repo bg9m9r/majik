@@ -45,6 +45,8 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
             // legendary" through a layer-4 grant (the Ring-bearer) counts, and
             // stops counting when the grant ends.
             .Where(p => p.HasEffectiveSupertype(CardSupertype.Legendary))
+            // CR 201.2a — legendary permanents with no name share none.
+            .Where(p => p.GetEffectiveName().Length > 0)
             .GroupBy(p => (Name: p.GetEffectiveName(), p.Controller))
             .Where(g => g.Count() > 1)
             .ToList();

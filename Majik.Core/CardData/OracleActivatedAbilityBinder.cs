@@ -2667,14 +2667,13 @@ public static class OracleActivatedAbilityBinder
                 // No live game (shape-only path) → only the primary target is hit.
                 if (rc.Game is null) return ValueTask.CompletedTask;
 
-                var targetName = target.GetEffectiveName();
                 foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     foreach (var card in player.Zones.Battlefield.GetCards())
                     {
                         if (card is not Permanent other || !other.IsEffectivelyCreature()) continue;
                         if (ReferenceEquals(other, target)) continue;
-                        if (other.GetEffectiveName() != targetName) continue;
+                        if (!Majik.Core.Cards.CardNames.Shared(target, other)) continue;
                         Fx.DealDamageAny(other, amount, source);
                     }
                 }
