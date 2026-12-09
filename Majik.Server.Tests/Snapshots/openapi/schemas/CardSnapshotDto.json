@@ -80,6 +80,15 @@
       "default": false,
       "type": "boolean"
     },
+    "keywordDetails": {
+      "items": {
+        "$ref": "#/components/schemas/KeywordDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
     "keywords": {
       "items": {
         "type": "string"
