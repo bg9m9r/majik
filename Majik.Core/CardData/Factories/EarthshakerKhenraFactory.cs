@@ -35,13 +35,13 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility.ChosenTargets"/>, validates the chosen
 ///   Creature is still on the battlefield with power ≤ 2 at resolution
 ///   (CR 608.2b illegal-target check), and registers a
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> targeting that
 ///   creature against the creature's
 ///   <see cref="ContinuousEffect.ActiveEffects"/> (looked up on the
 ///   target Creature's <see cref="Creature.ActiveEffects"/> handle).
 ///   The restriction is EOT-scoped (<c>expiresAtEndOfTurn: true</c>) —
-///   the default for <see cref="CombatRestrictionEffect"/>, matching
+///   the default for <c>RuleEffects.Cant</c>, matching
 ///   the printed "this turn" rider. Same restriction shape used by
 ///   <see cref="Majik.Core.CardData.SpellTemplates.Templates.Misc"/>
 ///   bind templates (e.g. UpToNCantBlock / Falter).
@@ -82,7 +82,7 @@ public static class EarthshakerKhenraFactory
     ///
     /// On ETB resolution, the chosen target is gated by a power ≤ 2
     /// recheck (CR 608.2b) and a still-on-battlefield check; if both
-    /// pass, a <see cref="CombatRestrictionEffect"/> with
+    /// pass, a <c>RuleEffects.Cant</c> with
     /// <see cref="CombatRestriction.CannotBlock"/> is registered against
     /// the target creature's <see cref="Creature.ActiveEffects"/>. When
     /// the target has no live <see cref="ContinuousEffectsService"/>
@@ -138,7 +138,7 @@ public static class EarthshakerKhenraFactory
                 // grant silently no-ops.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         etbTrigger = new TriggeredAbility(

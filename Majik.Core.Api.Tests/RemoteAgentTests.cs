@@ -1055,7 +1055,7 @@ public class RemoteAgentTests
         var candidates = new ICard[] { ferret, elf };
         var agent = new RemoteAgent(_alice);
 
-        var task = agent.ChooseLibraryPickAsync(ctx: null, candidates, "green creature card");
+        var task = agent.ChooseLibraryPickAsync(ctx: null, candidates, "green creature card", optional: true);
         agent.HasPending.Should().BeTrue();
         agent.ExpectedCommandKinds.Should().ContainSingle()
             .Which.Should().Be(typeof(ChooseLibraryPickCommand));
@@ -1076,7 +1076,7 @@ public class RemoteAgentTests
         var elf = new Creature("Llanowar Elves", "G", 1, 1) { Owner = _alice };
         var agent = new RemoteAgent(_alice);
 
-        var task = agent.ChooseLibraryPickAsync(ctx: null, new ICard[] { elf }, "green creature card");
+        var task = agent.ChooseLibraryPickAsync(ctx: null, new ICard[] { elf }, "green creature card", optional: true);
         agent.Submit(new ChooseLibraryPickCommand(SelectedInstanceId: null) { PlayerId = _alice.Id });
 
         (await task).Should().BeNull();
@@ -1092,7 +1092,7 @@ public class RemoteAgentTests
         var elf = new Creature("Llanowar Elves", "G", 1, 1) { Owner = _alice };
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, new ICard[] { elf }, "green creature card");
+        _ = agent.ChooseLibraryPickAsync(ctx: null, new ICard[] { elf }, "green creature card", optional: true);
         var act = () => agent.Submit(new ChooseLibraryPickCommand(Guid.NewGuid()) { PlayerId = _alice.Id });
 
         act.Should().Throw<InvalidOperationException>()
@@ -1112,7 +1112,7 @@ public class RemoteAgentTests
         var agent = new RemoteAgent(_alice);
 
         _ = agent.ChooseLibraryPickAsync(ctx: null, new ICard[] { elf, bop },
-            kindLabel: "green creature card with mana value 2 or less");
+            kindLabel: "green creature card with mana value 2 or less", optional: true);
 
         agent.PendingPayload.Should().NotBeNull();
         agent.PendingPayload!.Label.Should()
@@ -1146,7 +1146,7 @@ public class RemoteAgentTests
         var task = agent.ChooseLibraryPickAsync(
             ctx: null,
             candidates: Array.Empty<ICard>(),
-            kindLabel: "green creature card with mana value 5 or less");
+            kindLabel: "green creature card with mana value 5 or less", optional: true);
 
         // Prompt published.
         agent.HasPending.Should().BeTrue();
@@ -1181,7 +1181,7 @@ public class RemoteAgentTests
         var elf = new Creature("Llanowar Elves", "G", 1, 1) { Owner = _alice };
         var agent = new RemoteAgent(_alice);
 
-        var task = agent.ChooseLibraryPickAsync(ctx: null, new ICard[] { elf }, "creature");
+        var task = agent.ChooseLibraryPickAsync(ctx: null, new ICard[] { elf }, "creature", optional: true);
         agent.PendingPayload.Should().NotBeNull();
 
         agent.Submit(new ChooseLibraryPickCommand(elf.InstanceId) { PlayerId = _alice.Id });
@@ -1655,7 +1655,7 @@ public class RemoteAgentTests
             _alice, cardLookup: id => id == a.InstanceId ? a : id == b.InstanceId ? b : null);
 
         var task = ((IPlayerAgent)agent).ChooseFromHandAsync(
-            _alice, new ICard[] { a, b }, BotIntent.None);
+            _alice, new ICard[] { a, b }, optional: false, BotIntent.None);
 
         task.IsCompleted.Should().BeFalse(
             "the human must be prompted — not auto-picked to candidates[0]");
@@ -1683,7 +1683,7 @@ public class RemoteAgentTests
             _alice, cardLookup: id => id == a.InstanceId ? a : id == b.InstanceId ? b : null);
 
         var task = ((IPlayerAgent)agent).ChooseFromBattlefieldAsync(
-            _alice, new ICard[] { a, b }, BotIntent.Removal);
+            _alice, new ICard[] { a, b }, optional: false, BotIntent.Removal);
 
         task.IsCompleted.Should().BeFalse("the human must be prompted to sacrifice");
         agent.ExpectedCommandKinds.Should().Contain(typeof(ChoiceCommand));
@@ -1751,7 +1751,7 @@ public class RemoteAgentTests
             _alice, cardLookup: id => id == a.InstanceId ? a : id == b.InstanceId ? b : null);
 
         var task = ((IPlayerAgent)agent).ChooseFromPileAsync(
-            _alice, new ICard[] { a, b }, "your sideboard", BotIntent.Tutor);
+            _alice, new ICard[] { a, b }, "your sideboard", optional: false, BotIntent.Tutor);
 
         task.IsCompleted.Should().BeFalse("the human must be prompted to wish");
         agent.ExpectedCommandKinds.Should().Contain(typeof(ChoiceCommand));
@@ -1803,7 +1803,7 @@ public class RemoteAgentTests
         var agent = new RemoteAgent(
             _alice, cardLookup: id => id == a.InstanceId ? a : null);
 
-        var task = ((IPlayerAgent)agent).ChooseFromHandAsync(_alice, new ICard[] { a }, BotIntent.None);
+        var task = ((IPlayerAgent)agent).ChooseFromHandAsync(_alice, new ICard[] { a }, optional: true, BotIntent.None);
 
         agent.Submit(new ChoiceCommand(
             ChoiceKind.PickOne.ToString(), System.Array.Empty<Guid>())

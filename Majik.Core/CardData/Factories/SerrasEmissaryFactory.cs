@@ -2,6 +2,7 @@ using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -198,8 +199,7 @@ public static class SerrasEmissaryFactory
     private static async System.Threading.Tasks.ValueTask<CardType> ChooseTypeAsync(
         Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null || ctx.Game == null) return CardType.Creature;
+        if (ctx.Game == null || !ctx.Decisions.IsSeated(controller)) return CardType.Creature;
 
         var req = new ChoiceRequest(
             ChoiceKind.PickOne,
@@ -207,9 +207,9 @@ public static class SerrasEmissaryFactory
             Min: 1, Max: 1,
             Candidates: ChoosableTypes.Cast<object>().ToList());
 
-        var picked = await agent.ChooseAsync(ctx.Game, req, ctx.Ct).ConfigureAwait(false);
-        if (picked != null && picked.Count > 0 && picked[0] is CardType t) return t;
-        return CardType.Creature;
+        var picked = await ctx.Decisions.Ask(DeclarativeChoice.Of(controller, ctx.Game, req), ctx.Ct)
+            .ConfigureAwait(false);
+        return (CardType)picked[0];
     }
 
     private static IEnumerable<Permanent> ControllerBattlefieldCreatures(Creature emissary)

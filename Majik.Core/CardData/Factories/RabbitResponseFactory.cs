@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -168,11 +169,10 @@ public static class RabbitResponseFactory
 
         // Prompt the live agent off the resolution context; fall back to the
         // registry, then all-to-bottom (same posture as BuildScrySelfEffect).
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked, ctx.Ct)
+            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked, ctx.Ct)
                 .ConfigureAwait(false);
         }
         else

@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>CombatAbilities.HasFlying</c> for evasion in the combat validator —
 ///   same wire-up shape as <see cref="FaerieSeerFactory"/>.
 /// - <b>"This creature can't block." (CR 509.1c)</b>: the same non-expiring
-///   <see cref="CombatRestrictionEffect"/> rider as
+///   <c>RuleEffects.Cant</c> rider as
 ///   <see cref="BloodsoakedChampionFactory"/> / <see cref="GravecrawlerFactory"/>
 ///   / Bloodghast — <see cref="CombatRestriction.CannotBlock"/> scoped to this
 ///   creature. <see cref="Majik.Core.Combat.CombatValidator"/> consults the
@@ -81,7 +81,7 @@ public static class VampireInterloperFactory
     /// Construct Vampire Interloper with an optional
     /// <see cref="ContinuousEffectsService"/>. When the service is supplied the
     /// "can't block" rider is registered as a non-expiring
-    /// <see cref="CombatRestrictionEffect"/> bound to this creature so
+    /// <c>RuleEffects.Cant</c> bound to this creature so
     /// <see cref="Majik.Core.Combat.CombatValidator"/> rejects block
     /// declarations naming it (CR 509.1c).
     /// </summary>
@@ -113,10 +113,10 @@ public static class VampireInterloperFactory
         // false for this creature. Mirrors Bloodsoaked Champion /
         // Gravecrawler / Bloodghast (same shape, same gate).
         // ----------------------------------------------------------------
-        effects?.Register(new CombatRestrictionEffect(
+        effects?.Register(RuleEffects.Cant(
             CombatRestriction.CannotBlock,
             target: card,
-            expiresAtEndOfTurn: false));
+            untilEndOfTurn: false));
 
         return card;
     }

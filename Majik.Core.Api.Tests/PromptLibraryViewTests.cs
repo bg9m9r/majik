@@ -284,7 +284,7 @@ public class PromptLibraryViewTests
         var candidates = BuildLibrary(_alice, 10).Take(2).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "card");
+        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "card", optional: true);
 
         agent.PendingPayload!.LibraryView!.Select(c => c.InstanceId)
             .Should().Equal(candidates.Select(c => c.InstanceId));

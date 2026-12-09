@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -105,9 +106,10 @@ public static class OblivionSowerFactory
             .Where(c => c is not Card { IsExiledFaceDown: true })
             .Where(c => ReferenceEquals(c.Owner, opponent) && CurrentTypes.HasType(c, CardType.Land))
             .ToList();
-        if (lands.Count == 0 || rc.AgentFor(controller) is not { } agent || rc.Game is null) return;
+        if (lands.Count == 0 || rc.Game is null || !rc.Decisions.IsSeated(controller)) return;
 
-        var chosen = await agent.ChooseAsync(
+        var chosen = await rc.Decisions.Ask(DeclarativeChoice.Of(
+            controller,
             rc.Game,
             new ChoiceRequest(
                 Kind: ChoiceKind.PickN,
@@ -116,10 +118,10 @@ public static class OblivionSowerFactory
                 Max: lands.Count,
                 Candidates: lands.Cast<object>().ToList(),
                 Intent: BotIntent.Ramp,
-                Optional: true),
+                Optional: true)),
             rc.Ct).ConfigureAwait(false);
 
-        foreach (var land in chosen.OfType<ICard>().Distinct().Where(lands.Contains))
+        foreach (var land in chosen.Cast<ICard>())
         {
             if (land.Zone != ZoneType.Exile) continue;
             await ZoneService.PutOntoBattlefieldAsync(land, controller, rc, zones).ConfigureAwait(false);

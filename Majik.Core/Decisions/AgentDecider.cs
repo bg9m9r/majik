@@ -54,7 +54,6 @@ internal enum PromptMethod
     SplitIntoPiles,
     ChoosePile,
     ChooseFromPile,
-    ChooseOptionalFromPile,
     ChooseFromRevealed,
 }
 
@@ -246,7 +245,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
                 var c = (ChooseOne<ICard>)d;
                 return As<TAnswer, ICard?>(Agent is ILibraryPickScreen screen
                     ? screen.ShowLibraryPickAsync(view, c, ct)
-                    : Agent.ChooseLibraryPickAsync(view, c.Options, cx.Prompt, ct));
+                    : Agent.ChooseLibraryPickAsync(view, c.Options, cx.Prompt, c.Optional, ct));
             }
 
             case PromptMethod.ChooseYesNoNamed:
@@ -263,7 +262,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
 
             case PromptMethod.ChooseFromHand:
                 return As<TAnswer, ICard?>(
-                    Agent.ChooseFromHandAsync(Chooser(), ((ChooseOne<ICard>)d).Options, cx.Intent, ct));
+                    Agent.ChooseFromHandAsync(Chooser(), ((ChooseOne<ICard>)d).Options, ((ChooseOne<ICard>)d).Optional, cx.Intent, ct));
 
             case PromptMethod.ChooseAndOrderFromHand:
             {
@@ -274,7 +273,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
 
             case PromptMethod.ChooseFromBattlefield:
                 return As<TAnswer, ICard?>(
-                    Agent.ChooseFromBattlefieldAsync(Chooser(), ((ChooseOne<ICard>)d).Options, cx.Intent, ct));
+                    Agent.ChooseFromBattlefieldAsync(Chooser(), ((ChooseOne<ICard>)d).Options, ((ChooseOne<ICard>)d).Optional, cx.Intent, ct));
 
             case PromptMethod.ChooseSubsetToSacrifice:
             {
@@ -294,11 +293,8 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
 
             case PromptMethod.ChooseFromPile:
                 return As<TAnswer, ICard?>(
-                    Agent.ChooseFromPileAsync(Chooser(), ((ChooseOne<ICard>)d).Options, cx.Prompt, cx.Intent, ct));
-
-            case PromptMethod.ChooseOptionalFromPile:
-                return As<TAnswer, ICard?>(
-                    Agent.ChooseOptionalFromPileAsync(Chooser(), ((ChooseOne<ICard>)d).Options, cx.Prompt, cx.Intent, ct));
+                    Agent.ChooseFromPileAsync(
+                        Chooser(), ((ChooseOne<ICard>)d).Options, cx.Prompt, ((ChooseOne<ICard>)d).Optional, cx.Intent, ct));
 
             case PromptMethod.ChooseFromRevealed:
             {
@@ -351,7 +347,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
             DecisionReason.LibrarySearch or DecisionReason.LookedAt => PromptMethod.ChooseLibraryPick,
             DecisionReason.FromHand => PromptMethod.ChooseFromHand,
             DecisionReason.FromBattlefield => PromptMethod.ChooseFromBattlefield,
-            DecisionReason.FromPile => one.Optional ? PromptMethod.ChooseOptionalFromPile : PromptMethod.ChooseFromPile,
+            DecisionReason.FromPile => PromptMethod.ChooseFromPile,
             DecisionReason.FromRevealed => PromptMethod.ChooseFromRevealed,
             DecisionReason.RevealFromHand => PromptMethod.ChooseRevealCardFromHand,
             _ => PromptMethod.Choose,

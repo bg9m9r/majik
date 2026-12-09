@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -198,12 +199,11 @@ public static class OmenOfTheSeaFactory
         var peeked = ScryAction.Peek(player, ScryAmount);
         if (ScryAction.NothingToSee(player, ScryAmount, peeked)) return;
 
-        var agent = ctx.AgentFor(player);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(player, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else

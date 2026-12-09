@@ -38,7 +38,7 @@ namespace Majik.Core.Players;
 ///
 /// - <b>(always)</b> "Your Ring-bearer is legendary and can't be blocked by
 ///   creatures with greater power." Modelled as a
-///   <see cref="CantBeBlockedExceptByEffect"/> on the current Ring-bearer
+///   <c>RuleEffects.BlockableOnlyBy</c> on the current Ring-bearer
 ///   (predicate: blocker power ≤ Ring-bearer power, CR 509.1b). The
 ///   effect follows the designation — it is moved when the bearer changes
 ///   (<see cref="DesignateRingBearer"/>). The "is legendary" half is a
@@ -61,7 +61,7 @@ public sealed class RingState
     private readonly Func<IReadOnlyList<Player>>? _allPlayersResolver;
 
     private Permanent? _ringBearer;
-    private CantBeBlockedExceptByEffect? _bearerBlockRestriction;
+    private DefinedEffect? _bearerBlockRestriction;
     private DefinedStaticEffect? _bearerLegendaryGrant;
 
     /// <summary>Pending end-of-combat sacrifices queued by the 3+ ability —
@@ -198,8 +198,8 @@ public sealed class RingState
         // A would-be blocker is legal iff its power ≤ the Ring-bearer's, both
         // as they are now (CR 613.4): the bearer is whatever creature was
         // chosen, a land animated into one included.
-        _bearerBlockRestriction = new CantBeBlockedExceptByEffect(
-            bearer,
+        _bearerBlockRestriction = RuleEffects.BlockableOnlyBy(
+            source: bearer,
             blocker => blocker is Permanent c && c.GetEffectivePower() <= bearer.GetEffectivePower());
         bearer.ActiveEffects.Register(_bearerBlockRestriction);
     }

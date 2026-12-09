@@ -507,7 +507,7 @@ public class LilianaOfTheVeilTests
         public PickSpecificDiscardAgent(ICard pick) => _pick = pick;
 
         public Task<ICard?> ChooseFromHandAsync(
-            Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent,
+            Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(_pick);
 

@@ -471,7 +471,7 @@ public class DevourerOfDestinyFactoryTests
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             if (_pickIndex is null || _pickIndex >= candidates.Count)

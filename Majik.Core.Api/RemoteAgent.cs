@@ -1153,42 +1153,28 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
         => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null, cancellable: req?.Cancellable == true);
 
-    // The interface's "pick zero or one card" shims (ChooseFromHand /
-    // ChooseFromBattlefield / ChooseFromPile) document null as a decline the
-    // calling effect handles, but declare Min 1. Now that ChoiceCommand counts
-    // are enforced, the human seat states that contract explicitly (Optional)
-    // so an empty selection stays a legal decline. Same prompt and payload as
-    // the baseline answers; bots keep their own implementations.
+    // A card of a hand, of the battlefield or of a pile. The prompt says
+    // whether none may be taken, as the decision record does (#5199): a client
+    // reads a minimum of 0 to offer taking nothing. The prompt and payload are
+    // otherwise those of the baseline answers; bots keep their own.
     public Task<ICard?> ChooseFromHandAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync("choose from hand", candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync("choose from hand", candidates, optional, intent, ct);
 
     public Task<ICard?> ChooseFromBattlefieldAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync("choose from battlefield", candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync("choose from battlefield", candidates, optional, intent, ct);
 
     public Task<ICard?> ChooseFromPileAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync(pileLabel, candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync(pileLabel, candidates, optional, intent, ct);
 
-    // "You may": the same prompt, but the ChoiceView says the minimum is 0, which is what a client
-    // reads to offer taking nothing.
-    public async Task<ICard?> ChooseOptionalFromPileAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
+    private async Task<ICard?> PickCardAsync(
+        string description, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct)
     {
         var req = new ChoiceRequest(
-            ChoiceKind.PickOne, pileLabel, Min: 0, Max: 1,
-            Candidates: candidates, Intent: intent, Optional: true);
-        var chosen = await ChooseAsync(null!, req, ct).ConfigureAwait(false);
-        return chosen.Count > 0 ? (ICard)chosen[0] : null;
-    }
-
-    private async Task<ICard?> PickOneOrNoneAsync(
-        string description, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct)
-    {
-        var req = new ChoiceRequest(
-            ChoiceKind.PickOne, description, Min: 1, Max: 1,
-            Candidates: candidates, Intent: intent, Optional: true);
+            ChoiceKind.PickOne, description, Min: optional ? 0 : 1, Max: 1,
+            Candidates: candidates, Intent: intent, Optional: optional);
         var chosen = await ChooseAsync(null!, req, ct).ConfigureAwait(false);
         return chosen.Count > 0 ? (ICard)chosen[0] : null;
     }
@@ -1982,36 +1968,40 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// <see cref="ChooseLibraryPickCommand"/> back from the client. The
     /// command's <c>SelectedInstanceId</c> is resolved against the
     /// candidate set in <see cref="Resolve"/>; a <see langword="null"/>
-    /// id models the legal "find nothing" branch.
+    /// id models "find nothing", refused where
+    /// <paramref name="optional"/> is false.
     /// </summary>
     public Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx,
         IReadOnlyList<ICard> candidates,
-        string kindLabel,
+        string kindLabel, bool optional,
         CancellationToken ct = default) =>
         // Asked with no word of what the player looks at: only what may be
         // taken is shown (CR 401.2).
-        PromptLibraryPick(candidates, candidates, searchedLibraryOf: null, kindLabel, ct);
+        PromptLibraryPick(
+            new ChooseOne<ICard>(_player, Asks(DecisionReason.LibrarySearch), candidates, optional),
+            candidates, searchedLibraryOf: null, kindLabel, ct);
 
     // The record of a library pick says what the player looks at: the library
     // searched (CR 701.23a), which under player control (CR 720.1) is not this
     // seat's own, or only the cards an effect shows them (CR 701.20e).
     Task<ICard?> Majik.Core.Decisions.ILibraryPickScreen.ShowLibraryPickAsync(
-        GameContext view, Majik.Core.Decisions.ChooseOne<ICard> pick, CancellationToken ct) =>
+        GameContext view, ChooseOne<ICard> pick, CancellationToken ct) =>
         PromptLibraryPick(
-            pick.Options,
+            pick,
             pick.Shown ?? pick.Options,
-            pick.Context.Reason == Majik.Core.Decisions.DecisionReason.LibrarySearch ? pick.For.Id : null,
+            pick.Context.Reason == DecisionReason.LibrarySearch ? pick.For.Id : null,
             pick.Context.Prompt,
             ct);
 
     private Task<ICard?> PromptLibraryPick(
-        IReadOnlyList<ICard> candidates,
+        ChooseOne<ICard> asked,
         IReadOnlyList<ICard> shown,
         Guid? searchedLibraryOf,
         string kindLabel,
         CancellationToken ct)
     {
+        var candidates = asked.Options;
         ArgumentNullException.ThrowIfNull(candidates);
         // Stash candidates + payload BEFORE Prompt invokes PromptRequested
         // observers — GameFacade.BuildPrompt reads PendingPayload
@@ -2026,19 +2016,24 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         }
         var snapshots = candidates.Select(StateSnapshotter.SnapshotCard).ToList();
         _pendingLibraryCandidates = candidates;
+        Judge<ICard?>(asked.Check);
         _pendingPayload = new PromptPayload(
             Candidates: snapshots,
             Label: kindLabel,
             LibraryView: shown.Select(StateSnapshotter.SnapshotCard).ToList(),
-            SearchedLibraryOf: searchedLibraryOf);
+            SearchedLibraryOf: searchedLibraryOf,
+            // The minimum says whether taking nothing is allowed (#5199).
+            ChoiceView: new ChoiceViewDto(ChoiceKind.PickOne.ToString(), asked.Optional ? 0 : 1, 1));
         try
         {
-            // A closed seat (CR 104.3a) finds nothing (CR 701.23b).
-            return Prompt<ICard?>(() => null, ct, typeof(ChooseLibraryPickCommand));
+            // A closed seat (CR 104.3a) finds nothing (CR 701.23b), or takes
+            // the record's fallback where a card must be taken.
+            return Prompt<ICard?>(() => asked.Fallback, ct, typeof(ChooseLibraryPickCommand));
         }
         catch
         {
             _pendingLibraryCandidates = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }

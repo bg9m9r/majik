@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"This creature can't block." (CR 509.1c)</b> — registered on the
 ///   supplied <see cref="ContinuousEffectsService"/> as a non-expiring
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> scoped to Scrapheap
 ///   Scrounger (identical shape to <see cref="GravecrawlerFactory"/> /
 ///   Bloodghast). <see cref="Majik.Core.Combat.CombatValidator"/> consults
@@ -64,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Notes
 ///
 /// - The shape-only <see cref="Create(Player)"/> path skips the
-///   <see cref="CombatRestrictionEffect"/> registration (no effects service
+///   <c>RuleEffects.Cant</c> registration (no effects service
 ///   to register against); production callers thread the live service via
 ///   the two-arg overload (same posture as <see cref="GravecrawlerFactory"/>).
 /// </summary>
@@ -91,7 +91,7 @@ public static class ScrapheapScroungerFactory
     /// Construct Scrapheap Scrounger with an optional
     /// <see cref="ContinuousEffectsService"/>. When the service is supplied
     /// the "can't block" rider is registered as a non-expiring
-    /// <see cref="CombatRestrictionEffect"/> bound to Scrounger so
+    /// <c>RuleEffects.Cant</c> bound to Scrounger so
     /// <see cref="Majik.Core.Combat.CombatValidator"/> rejects block
     /// declarations naming it (CR 509.1c). The graveyard-recursion activated
     /// ability is attached regardless of the service.
@@ -116,10 +116,10 @@ public static class ScrapheapScroungerFactory
         // false for Scrounger. Mirrors Gravecrawler's permanent can't-block
         // restriction (same shape, same gate).
         // ----------------------------------------------------------------
-        effects?.Register(new CombatRestrictionEffect(
+        effects?.Register(RuleEffects.Cant(
             CombatRestriction.CannotBlock,
             target: card,
-            expiresAtEndOfTurn: false));
+            untilEndOfTurn: false));
 
         // ----------------------------------------------------------------
         // {1}{B}, Exile another creature card from your graveyard:

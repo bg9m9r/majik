@@ -31,7 +31,7 @@ public class CombatRestrictionEffectTests
         var (_, a) = MakeCreature("A");
         var (_, b) = MakeCreature("B");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, a));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, a));
 
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
         svc.HasRestriction(b, CombatRestriction.CannotBlock).Should().BeFalse();
@@ -44,7 +44,7 @@ public class CombatRestrictionEffectTests
         var (_, a) = MakeCreature("A");
         var (_, b) = MakeCreature("B");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, target: null));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, target: null));
 
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
         svc.HasRestriction(b, CombatRestriction.CannotBlock).Should().BeTrue();
@@ -56,7 +56,7 @@ public class CombatRestrictionEffectTests
         var svc = _game.Services.Effects;
         var (_, a) = MakeCreature("A");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, a));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, a));
 
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
         svc.HasRestriction(a, CombatRestriction.CannotAttack).Should().BeFalse();
@@ -69,7 +69,7 @@ public class CombatRestrictionEffectTests
         var svc = _game.Services.Effects;
         var (_, a) = MakeCreature("A");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, a));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, a));
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
 
         svc.ExpireEndOfTurn();
@@ -87,7 +87,7 @@ public class CombatRestrictionEffectTests
         var v = new CombatValidator(svc);
         v.CanBlock(blocker, attacker, defender).Should().BeTrue(); // baseline
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, blocker));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, blocker));
         v.CanBlock(blocker, attacker, defender).Should().BeFalse();
     }
 
@@ -102,7 +102,7 @@ public class CombatRestrictionEffectTests
         var v = new CombatValidator(svc);
         v.CanBlock(blocker, attacker, defender).Should().BeTrue();
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, attackerCreature));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBeBlocked, attackerCreature));
         v.CanBlock(blocker, attacker, defender).Should().BeFalse();
     }
 
@@ -115,7 +115,7 @@ public class CombatRestrictionEffectTests
         var v = new CombatValidator(svc);
         v.CanAttack(attacker, active).Should().BeTrue();
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotAttack, attacker));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotAttack, attacker));
         v.CanAttack(attacker, active).Should().BeFalse();
     }
 }

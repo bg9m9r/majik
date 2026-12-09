@@ -161,10 +161,10 @@ public static class WakerOfWavesFactory
 
         // Agent chooses which card goes to hand; fallback = first card.
         ICard? pick = ctx.Decisions.IsSeated(controller)
-            ? await ctx.Decisions.FromLookedAtAsync(
+            ? (await ctx.Decisions.FromLookedAtAsync(
                 controller, ctx.Game, top2, top2,
-                "any card", ctx.Ct)
-                .ConfigureAwait(false) ?? top2[0]
+                "any card", ctx.Ct, mayDecline: false)
+                .ConfigureAwait(false))!
             : top2[0];
 
         foreach (var c in top2)

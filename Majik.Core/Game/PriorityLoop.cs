@@ -74,6 +74,8 @@ public sealed class PriorityLoop
     private readonly Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? _spellDefinitions;
     private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? _castWithoutPayingManaCost;
     private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, string?>? _whyNotCastWithoutPayingManaCost;
+    private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? _castPayingItsCosts;
+    private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, string?>? _whyNotCastPayingItsCosts;
     // Where a LoopSafetyNet trip is published. Null in harnesses without a bus.
     private readonly Majik.Core.Events.IEventBus? _eventBus;
     private Player? _activePlayer;
@@ -100,11 +102,15 @@ public sealed class PriorityLoop
         Majik.Core.Events.IEventBus? eventBus = null,
         Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null,
         Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castWithoutPayingManaCost = null,
-        Func<Player, Majik.Core.Cards.ICard, GameContext, string?>? whyNotCastWithoutPayingManaCost = null)
+        Func<Player, Majik.Core.Cards.ICard, GameContext, string?>? whyNotCastWithoutPayingManaCost = null,
+        Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castPayingItsCosts = null,
+        Func<Player, Majik.Core.Cards.ICard, GameContext, string?>? whyNotCastPayingItsCosts = null)
     {
         _eventBus = eventBus;
         _castWithoutPayingManaCost = castWithoutPayingManaCost;
         _whyNotCastWithoutPayingManaCost = whyNotCastWithoutPayingManaCost;
+        _castPayingItsCosts = castPayingItsCosts;
+        _whyNotCastPayingItsCosts = whyNotCastPayingItsCosts;
         _castDispatcher = castDispatcher;
         _asyncTriggerDrain = asyncTriggerDrain;
         _checkStateBasedActions = checkStateBasedActions;
@@ -680,6 +686,12 @@ public sealed class PriorityLoop
                 : null,
             WhyNotCastWithoutPayingManaCost = _whyNotCastWithoutPayingManaCost is { } why
                 ? (player, card) => why(player, card, MakeContext(player, activePlayer))
+                : null,
+            CastPayingItsCosts = _castPayingItsCosts is { } paid
+                ? (player, card, ct) => paid(player, card, MakeContext(player, activePlayer), ct)
+                : null,
+            WhyNotCastPayingItsCosts = _whyNotCastPayingItsCosts is { } whyNotPaid
+                ? (player, card) => whyNotPaid(player, card, MakeContext(player, activePlayer))
                 : null,
             // #4156 — a card the engine does not implement is not cast.
             RefusesUnimplementedCards = true,

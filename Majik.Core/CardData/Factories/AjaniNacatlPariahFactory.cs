@@ -225,16 +225,16 @@ public static class AjaniNacatlPariahFactory
                 .OrderByDescending(p => ManaCost.Parse(p.ManaCost ?? "").TotalValue).ToList();
             if (ofType.Count == 0) continue;
             var pick = ofType[0];
-            if (ofType.Count > 1 && rc.AgentFor(opponent) is { } agent)
+            if (ofType.Count > 1 && rc.Decisions.IsSeated(opponent))
             {
-                var chosen = await agent.ChooseAsync(rc.Game!.AsSeenBy(opponent), new ChoiceRequest(
+                var chosen = await rc.Decisions.Ask(DeclarativeChoice.Of(opponent, rc.Game!.AsSeenBy(opponent), new ChoiceRequest(
                     ChoiceKind.PickN,
                     $"{BackName}: choose the {type.ToString().ToLowerInvariant()} you keep",
                     Min: 1,
                     Max: 1,
                     Candidates: ofType.Cast<object>().ToList(),
-                    Intent: BotIntent.Protection), rc.Ct).ConfigureAwait(false);
-                if (chosen.OfType<Permanent>().FirstOrDefault(ofType.Contains) is { } named) pick = named;
+                    Intent: BotIntent.Protection)), rc.Ct).ConfigureAwait(false);
+                pick = (Permanent)chosen[0];
             }
             kept.Add(pick);
         }

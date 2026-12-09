@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///   resource; same posture as <see cref="VeilOfSummerFactory"/>).
 /// - <b>Player hexproof until end of turn (CR 702.11 / CR 514.2)</b> — the
 ///   caster is registered into <see cref="Majik.Core.Rules.PlayerStaticAbilities"/>
-///   via a <see cref="PlayerHexproofUntilEndOfTurnEffect"/> on the caster's
+///   via a <c>RuleEffects.PlayersHaveHexproofThisTurn</c> on the caster's
 ///   <see cref="ContinuousEffectsService"/>, so opponents can't target the
 ///   caster; the grant is torn down at cleanup.
 ///   <see cref="Majik.Core.Targeting.TargetLegality"/> /
@@ -107,7 +107,7 @@ public static class SurgeOfSalvationFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new PlayerHexproofUntilEndOfTurnEffect(new[] { caster }));
+                RuleEffects.PlayersHaveHexproofThisTurn(new[] { caster }));
 
             foreach (var creature in caster.Zones.Battlefield.GetCards().Creatures().ToList())
             {

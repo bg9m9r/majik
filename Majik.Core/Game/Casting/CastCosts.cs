@@ -49,6 +49,14 @@ internal static class CastCosts
             return unpayable;
         }
 
+        // CR 118.8 — the card's own "cast from your graveyard by …".
+        if (alternative is GraveyardCastAlternativeCost { PaysPrintedCost: true }
+            && card is Card { PrintedGraveyardCastCost: { } clause }
+            && AdditionalCostSentence.Parse(clause, caster.Game?.Services.EventBus) is { } printedCosts)
+        {
+            required.AddRange(printedCosts);
+        }
+
         var optional = proposal.Offered.ToList();
         // A proposal may name a required cost itself: it is that one, paid once.
         foreach (var cost in required)

@@ -321,7 +321,7 @@ public class GiftsUngivenTests
 
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx, IReadOnlyList<ICard> candidates,
-            string kindLabel, CancellationToken ct = default)
+            string kindLabel, bool optional, CancellationToken ct = default)
         {
             if (!_picked && candidates.Contains(_target))
             {

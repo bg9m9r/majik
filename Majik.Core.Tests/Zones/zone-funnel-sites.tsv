@@ -234,7 +234,6 @@ set-after-add	CardData/Factories/CreepingChillFactory.cs	1
 set-after-add	CardData/Factories/CynicalLonerFactory.cs	1
 set-after-add	CardData/Factories/DaiLiIndoctrinationFactory.cs	1
 set-after-add	CardData/Factories/DecreeOfPainFactory.cs	1
-set-after-add	CardData/Factories/DemilichFactory.cs	1
 set-after-add	CardData/Factories/DemolitionFieldFactory.cs	2
 set-after-add	CardData/Factories/DespiseFactory.cs	1
 set-after-add	CardData/Factories/DevourerOfDestinyFactory.cs	1
