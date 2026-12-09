@@ -208,7 +208,12 @@ jobs:
             python3 scripts/ci-job-summary.py classes "$RUNNER_TEMP/trx" 15 || true
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # #5270: bot-server-gate runs as two legs, "tests" (whole-solution build and
+  # banned-API check, Server.Tests, Bot.Tests) and "gate" (the full-game gate,
+  # which builds only Majik.Bot.Tests). One job took 7 m 20 s of its 9 minute
+  # limit; each leg is about half of that (limit unchanged).
   bot-server-gate:
+    name: bot-server-gate (${{ matrix.leg }})
     # Read-only token: it is in the environment of the step that runs the
     # pull request's test code (the gate reads item states with it, #4199).
     permissions:
@@ -218,6 +223,10 @@ jobs:
     timeout-minutes: 9
     env:
       JOB_LIMIT_MIN: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [tests, gate]
     steps:
       - name: Job start
         run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
@@ -240,7 +249,12 @@ jobs:
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
+      - name: Build (gate)
+        if: matrix.leg == 'gate'
+        run: dotnet build Majik.Bot.Tests/Majik.Bot.Tests.csproj --configuration Release
+
       - name: Build
+        if: matrix.leg == 'tests'
         # The whole solution, so a project no other job builds still fails CI
         # when it does not compile. Majik.Bot.Tests.Integration is built but not
         # run: supplementary bot-vs-bot / SignalR smoke, mostly skipped, and the
@@ -248,16 +262,20 @@ jobs:
         run: dotnet build Majik.sln --configuration Release -p:BannedApiReport=true
 
       - name: Banned-API baseline (every guarded project)
+        if: matrix.leg == 'tests'
         # #4512 — as in core-tests, over the bot and all the test projects.
         run: python3 scripts/banned-api-baseline.py --check
 
       - name: Test Majik.Server.Tests
+        if: matrix.leg == 'tests'
         run: dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal
 
       - name: Test Majik.Bot.Tests
+        if: matrix.leg == 'tests'
         run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=FullGameGate"
 
       - name: Full-game gate
+        if: matrix.leg == 'gate'
         # #3543 — every ordered BotDeckCatalog archetype pair x 2 seeds,
         # heuristic bot on both seats, turn cap 30, in parallel shards (~7s on
         # 16 cores). Fails on a fault / zone-desync signature not on the
@@ -282,12 +300,12 @@ jobs:
 
       - name: Job time
         if: always()
-        run: python3 scripts/ci-job-summary.py duration bot-server-gate "$JOB_START" "$JOB_LIMIT_MIN" >> "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/ci-job-summary.py duration "bot-server-gate (${{ matrix.leg }})" "$JOB_START" "$JOB_LIMIT_MIN" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Full-game gate warnings
         # Turn the gate's warnings (allow-list entries not reached on a pull
         # request, #4199) into annotations shown on the pull request's checks.
-        if: always()
+        if: always() && matrix.leg == 'gate'
         env:
           WARNINGS: ${{ runner.temp }}/gate-warnings.txt
         run: |
@@ -298,7 +316,7 @@ jobs:
       - name: Full-game gate allow-list entries not reached (for main)
         # The gate's list of entries that no longer occur, handed to
         # gate-allow-list-item, which keeps the rolling item on main pushes.
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: always() && matrix.leg == 'gate' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           name: gate-gone
