@@ -255,10 +255,14 @@ public sealed class GameFacadeLeavingTests
                 return await Send(new DeclareAttackersCommand(Array.Empty<AttackerDeclarationDto>()));
             if (!prompt.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return false;
 
-            if (conceded is { IsCompleted: true } && !checkedAfter)
+            if (conceded is not null && !checkedAfter)
             {
                 checkedAfter = true;
+                // The first priority prompt after the concession: the game took
+                // it up before giving anyone priority (CR 117.5). The task that
+                // says so resumes on another thread, so wait for it (#5209).
                 bob.HasLost.Should().BeTrue("CR 104.3a");
+                await conceded.WaitAsync(Timeout);
                 facade.ActivePlayerId.Should().Be(alice.Id, "still the turn Bob conceded in");
 
                 // Owned, whoever controls it: it left the game.
