@@ -39,9 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   OTHER creature (CR 109.5 — "another" excludes the Doll itself, by
 ///   reference) whose current power (CR 613 layers, via
 ///   <see cref="Creature.Power"/>) is &lt;= 2. Otherwise one card is discarded
-///   via <see cref="Fx.Discard(Player, int)"/> (v1 deterministic
-///   first-in-hand pick — the agent-driven choice gap shared with Faithless
-///   Looting / Liliana).</item>
+///   via <see cref="DiscardChoice"/> (the controller chooses the card, CR 701.9a).</item>
 /// </list>
 /// The board-state predicate is evaluated at RESOLUTION (not when the trigger
 /// is put on the stack), reading the live battlefield off the resolving
@@ -101,9 +99,9 @@ public static class SplitskinDollFactory
         var etbEffect = new Effect(
             $"{CardName}: draw a card, then discard unless you control another "
             + "creature with power 2 or less",
-            () =>
+            async rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 121.1 — always draw one card first.
                 Fx.DrawCards(controller, 1);
@@ -120,7 +118,8 @@ public static class SplitskinDollFactory
 
                 if (!controlsAnotherSmallCreature)
                 {
-                    Fx.Discard(controller, 1);
+                    // CR 701.9a — the controller chooses the card.
+                    await DiscardChoice.DiscardAsync(rc, controller, 1).ConfigureAwait(false);
                 }
             });
 

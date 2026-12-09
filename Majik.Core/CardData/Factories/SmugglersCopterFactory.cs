@@ -32,19 +32,15 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BlockersDeclaredEvent"/> when this card appears as a
 ///   blocker in that combat. The effect is the canonical "loot 1" —
 ///   <see cref="Majik.Core.Primitives.Fx.DrawCards"/> 1 then
-///   <see cref="Majik.Core.Primitives.Fx.Discard"/> 1 under the controller.
+///   <see cref="Majik.Core.Primitives.DiscardChoice"/> 1 under the controller.
 /// - <b>Crew 1</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
 ///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
 ///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>"You may" prompt</b>: the printed text is "you may draw a card. If
-///   you do, discard a card." v1 takes the loot unconditionally (matches
-///   the existing closure-driven loot family — Psychic Frog, Faithless
-///   Looting). Agent-driven opt-out is deferred to the broader prompt pass.
-/// - <b>Discard choice</b>: <see cref="Majik.Core.Primitives.Fx.Discard"/>
-///   picks the first card in hand deterministically (same gap as every
-///   other looter today).
+/// ## Choices (CR 701.9a)
+/// - <b>"You may" prompt</b>: the trigger asks whether to draw (CR 603.5); if
+///   they do, they choose the card to discard through
+///   <see cref="Majik.Core.Primitives.DiscardChoice"/>.
 /// </summary>
 [CardName("Smuggler's Copter")]
 public static class SmugglersCopterFactory
@@ -106,15 +102,16 @@ public static class SmugglersCopterFactory
 
         var lootEffect = new Effect(
             $"{CardName}: draw a card, then discard a card",
-            () =>
+            async rc =>
             {
-                var controller = card.Controller ?? owner;
-                // v1: "you may" auto-takes the loot — matches the rest of
-                // the looter family (Psychic Frog, Faithless Looting).
-                // Empty-library / empty-hand halts each leg cleanly.
+                var controller = rc.You(card);
+                // "You may draw a card" is asked by the trigger itself as it
+                // resolves (CR 603.5, OptionalTriggerBinder). "If you do":
+                // discard only when a card was drawn, and the controller
+                // chooses it (CR 701.9a).
                 var drawn = Majik.Core.Primitives.Fx.DrawCards(controller, 1);
                 if (drawn.Count == 0) return;
-                Majik.Core.Primitives.Fx.Discard(controller, 1);
+                await Majik.Core.Primitives.DiscardChoice.DiscardAsync(rc, controller, 1).ConfigureAwait(false);
             });
 
         var lootTrigger = new TriggeredAbility(

@@ -340,7 +340,6 @@ triggered	CardData/Factories/OutcasterGreenbladeFactory.cs	1
 triggered	CardData/Factories/OutcasterTrailblazerFactory.cs	2
 triggered	CardData/Factories/OvalchaseDaredevilFactory.cs	1
 triggered	CardData/Factories/OverlordOfTheBalemurkFactory.cs	2
-triggered	CardData/Factories/OverlordOfTheFloodpitsFactory.cs	2
 triggered	CardData/Factories/PatientNaturalistFactory.cs	1
 triggered	CardData/Factories/PestermiteFactory.cs	1
 triggered	CardData/Factories/PheliaExuberantShepherdFactory.cs	1
@@ -382,12 +381,11 @@ triggered	CardData/Factories/RestlessCottageFactory.cs	1
 triggered	CardData/Factories/RestlessFortressFactory.cs	1
 triggered	CardData/Factories/RestlessPrairieFactory.cs	1
 triggered	CardData/Factories/RestlessSpireFactory.cs	1
-triggered	CardData/Factories/RestlessVentsFactory.cs	1
 triggered	CardData/Factories/RestorationAngelFactory.cs	1
 triggered	CardData/Factories/RevolutionistFactory.cs	1
 triggered	CardData/Factories/RiveteersOverlookFactory.cs	1
 triggered	CardData/Factories/RobberOfTheRichFactory.cs	1
-triggered	CardData/Factories/RoilingDragonstormFactory.cs	2
+triggered	CardData/Factories/RoilingDragonstormFactory.cs	1
 triggered	CardData/Factories/RoxanneStarfallSavantFactory.cs	2
 triggered	CardData/Factories/RuinCrabFactory.cs	1
 triggered	CardData/Factories/RumblingSentryFactory.cs	1
@@ -421,7 +419,6 @@ triggered	CardData/Factories/SkateboardFactory.cs	1
 triggered	CardData/Factories/SkyscannerFactory.cs	1
 triggered	CardData/Factories/SlickshotLockpickerFactory.cs	1
 triggered	CardData/Factories/SlingGangLieutenantFactory.cs	1
-triggered	CardData/Factories/SmugglersCopterFactory.cs	1
 triggered	CardData/Factories/SnapcasterMageFactory.cs	1
 triggered	CardData/Factories/SoaringThoughtThiefFactory.cs	1
 triggered	CardData/Factories/SolitarySanctuaryFactory.cs	1
@@ -433,14 +430,12 @@ triggered	CardData/Factories/SpelunkingFactory.cs	1
 triggered	CardData/Factories/SpineseekerCentipedeFactory.cs	1
 triggered	CardData/Factories/SpiritedCompanionFactory.cs	1
 triggered	CardData/Factories/SplashLasherFactory.cs	1
-triggered	CardData/Factories/SplitskinDollFactory.cs	1
 triggered	CardData/Factories/SpreadingSeasFactory.cs	1
 triggered	CardData/Factories/SpringbloomDruidFactory.cs	1
 triggered	CardData/Factories/SpyglassSirenFactory.cs	1
 triggered	CardData/Factories/SqueeDubiousMonarchFactory.cs	1
 triggered	CardData/Factories/SqueeGoblinNabobFactory.cs	1
 triggered	CardData/Factories/SramSeniorEdificerFactory.cs	1
-triggered	CardData/Factories/SteamcoreScholarFactory.cs	1
 triggered	CardData/Factories/StickyFingersFactory.cs	1
 triggered	CardData/Factories/StockpilingCelebrantFactory.cs	1
 triggered	CardData/Factories/StoneforgeMysticFactory.cs	1

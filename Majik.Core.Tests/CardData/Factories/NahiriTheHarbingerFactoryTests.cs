@@ -31,9 +31,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - NamedCardFactory dispatch.
 /// </summary>
 [Trait("Color", "M")]
-public class NahiriTheHarbingerFactoryTests
+public class NahiriTheHarbingerFactoryTests : IDisposable
 {
     private readonly Player _alice = new("Alice", 20);
+
+    public void Dispose() => Majik.Core.Players.Agents.AgentRegistry.Clear();
     private readonly Player _bob = new("Bob", 20);
 
     // -----------------------------------------------------------------------
@@ -140,6 +142,7 @@ public class NahiriTheHarbingerFactoryTests
     [Fact]
     public void Plus2_DiscardsOne_ThenDrawsOne_AndAddsLoyalty()
     {
+        Majik.Core.Players.Agents.AgentRegistry.Set(_alice, new Majik.Core.Players.Agents.ScriptedAgent());
         var inHand = new Card("Hand Card", "{1}") { Owner = _alice };
         _alice.Zones.Hand.AddCard(inHand);
         inHand.SetZone(ZoneType.Hand);

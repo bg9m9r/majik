@@ -361,14 +361,14 @@ public class FxTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Discard_MovesFirstNFromHandToGraveyard()
+    public async Task DiscardChoice_NoSeat_TakesTheDecisionsFallback_FirstCardOfTheHand()
     {
         var p = _game.Alice;
         var a = MakeCard("A"); var b = MakeCard("B");
         _game.Place(p, a, ZoneType.Hand); 
         _game.Place(p, b, ZoneType.Hand); 
 
-        var discarded = Fx.Discard(p, 1);
+        var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(p, null, null, null), p, 1);
 
         discarded.Select(c => c.Name).Should().Equal("A");
         p.Zones.Hand.GetCards().Select(c => c.Name).Should().Equal("B");
@@ -376,10 +376,10 @@ public class FxTests
     }
 
     [Fact]
-    public void Discard_EmptyHand_HaltsCleanly()
+    public async Task DiscardChoice_EmptyHand_HaltsCleanly()
     {
         var p = _game.Alice;
-        var discarded = Fx.Discard(p, 3);
+        var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(p, null, null, null), p, 3);
         discarded.Should().BeEmpty();
     }
 

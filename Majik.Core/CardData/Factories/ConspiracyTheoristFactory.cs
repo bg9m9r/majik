@@ -155,9 +155,9 @@ public static class ConspiracyTheoristFactory
         Func<bool>? payAndDiscard,
         TriggerManager? triggers)
     {
-        var lootEffect = Effect.WithContext(
+        var lootEffect = new Effect(
             $"{CardName}: on attack, you may pay {{1}} and discard a card; if you do, draw a card",
-            rc => ResolveAttackLoot(card, owner, ResolvingGame.EventBus(rc, eventBus), payAndDiscard));
+            rc => ResolveAttackLoot(rc, card, owner, ResolvingGame.EventBus(rc, eventBus), payAndDiscard));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -173,13 +173,14 @@ public static class ConspiracyTheoristFactory
         triggers?.RegisterTriggeredAbility(attackTrigger);
     }
 
-    private static void ResolveAttackLoot(
+    private static async ValueTask ResolveAttackLoot(
+        ResolutionContext rc,
         Creature card,
         Player owner,
         IEventBus? eventBus,
         Func<bool>? payAndDiscard)
     {
-        var controller = card.Controller ?? owner;
+        var controller = rc.You(card);
 
         // "You may pay {1} and discard a card." CR 603.6c — optional. Default:
         // pay + discard whenever the controller has a card in hand to discard
@@ -190,14 +191,12 @@ public static class ConspiracyTheoristFactory
             ?? controller.Zones.Hand.GetCards().Any();
         if (!wants) return;
 
-        var toDiscard = controller.Zones.Hand.GetCards().FirstOrDefault();
-        if (toDiscard == null) return; // can't pay the optional cost — no card.
-
-        // Route through the central discard chokepoint (CR 701.8) so a
-        // DiscardedEvent publishes and the discard-payoff trigger below (and
-        // any other "whenever you discard" payoff) observes it. wasCost: true
-        // — the discard is paid as part of the trigger's cost.
-        Fx.DiscardCard(controller, toDiscard, wasCost: true, eventBus);
+        // CR 701.9a — the controller chooses the card. wasCost: true — the
+        // discard is paid as part of the trigger's cost, so "whenever you
+        // discard" payoffs (below) observe it.
+        var discarded = await DiscardChoice.DiscardAsync(
+            rc, controller, new DiscardRule(1) { AsCost = true }, eventBus).ConfigureAwait(false);
+        if (discarded.Count == 0) return; // can't pay the optional cost — no card.
 
         // "If you do, draw a card." CR 121.3.
         Fx.DrawCards(controller, 1);

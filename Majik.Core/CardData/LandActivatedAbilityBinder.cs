@@ -1052,9 +1052,9 @@ public static class LandActivatedAbilityBinder
             $"{land.Name}: draw {n} card(s)" +
             (lifeLossEqualHand ? ", then lose life equal to cards in hand" : "") +
             (thenDiscard ? ", then discard a card" : ""),
-            () =>
+            async rc =>
             {
-                var ctrl = land.Controller ?? controller;
+                var ctrl = rc.You(land);
                 Fx.DrawCards(ctrl, n);
                 if (lifeLossEqualHand)
                 {
@@ -1062,7 +1062,8 @@ public static class LandActivatedAbilityBinder
                 }
                 if (thenDiscard)
                 {
-                    Fx.Discard(ctrl, 1);
+                    // CR 701.9a — the controller chooses the card.
+                    await DiscardChoice.DiscardAsync(rc, ctrl, 1).ConfigureAwait(false);
                 }
             });
 

@@ -36,9 +36,8 @@ namespace Majik.Core.CardData.Factories;
 ///   two cards, then discard a card." Gated on
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/>; on resolution draws two
 ///   cards (CR 120) then discards one (CR 701.16) via <see cref="Fx.DrawCards"/>
-///   + <see cref="Fx.Discard"/>. Discard is the engine's deterministic
-///   first-card-in-hand pick (the agent-driven which-card-to-discard choice is
-///   the same v1 gap as Faithless Looting / Overlord of the Floodpits).
+///   + <see cref="DiscardChoice"/>. The controller
+///   chooses the discard (CR 701.9a).
 /// - <b>Dragon-ETB self-bounce trigger (CR 603.1)</b>: "When a Dragon you
 ///   control enters, return this enchantment to its owner's hand." Fires on a
 ///   <see cref="CardMovedEvent"/> into <see cref="ZoneType.Battlefield"/> when
@@ -54,8 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   does) is the trigger event, not a target.
 ///
 /// ## Deferred (v1 gaps)
-/// - None for the gameplay payload. The which-card-to-discard agent choice is
-///   the engine-wide deterministic-pick gap, not specific to this card.
+/// - None for the gameplay payload.
 /// </summary>
 [CardName("Roiling Dragonstorm")]
 public static class RoilingDragonstormFactory
@@ -115,12 +113,11 @@ public static class RoilingDragonstormFactory
         // ----------------------------------------------------------------
         var lootEffect = new Effect(
             $"{CardName}: enters — draw {DrawCount}, discard {DiscardCount}",
-            _ =>
+            async rc =>
             {
-                var lootFor = card.Controller ?? owner;
+                var lootFor = rc.You(card);
                 Fx.DrawCards(lootFor, DrawCount);
-                Fx.Discard(lootFor, DiscardCount);
-                return default;
+                await DiscardChoice.DiscardAsync(rc, lootFor, DiscardCount).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
