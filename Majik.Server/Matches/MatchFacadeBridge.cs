@@ -286,11 +286,16 @@ public sealed class MatchFacadeBridge
     /// disposed — the continuation must outlive it, exactly like the watchdog
     /// and the clock-handoff callback. The continuation body never throws.
     /// </summary>
-    public void SuperviseLoop(Guid matchId, Task loopTask)
-    {
-        if (loopTask == null) return;
+    public void SuperviseLoop(Guid matchId, Task loopTask) => _ = Supervise(matchId, loopTask);
 
-        loopTask.ContinueWith(
+    /// <summary><see cref="SuperviseLoop"/>, giving the continuation's task: it
+    /// ends once the loop task has ended and a fault has been reported (or the
+    /// loop did not fault), so a test waits for it rather than for a pause.</summary>
+    internal Task Supervise(Guid matchId, Task loopTask)
+    {
+        if (loopTask == null) return Task.CompletedTask;
+
+        return loopTask.ContinueWith(
             async t =>
             {
                 try
@@ -315,7 +320,7 @@ public sealed class MatchFacadeBridge
                         matchId);
                 }
             },
-            TaskScheduler.Default);
+            TaskScheduler.Default).Unwrap();
     }
 
     /// <summary>

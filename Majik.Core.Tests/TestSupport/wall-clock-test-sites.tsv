@@ -10,7 +10,6 @@ delay	Majik.Core.Api.Tests/ShockLandLivePlayTests.cs	2
 delay	Majik.Core.Tests/TestSupport/TestGameTests.cs	1
 delay	Majik.Server.Tests/Matches/BotMatchSchedulerGuardTests.cs	3
 delay	Majik.Server.Tests/Matches/LayerAgreementInvariantTests.cs	1
-delay	Majik.Server.Tests/Matches/MatchFacadeBridgeTests.cs	7
 sleep	Majik.Bot.Tests/Search/SearchBudgetTests.cs	1
 sleep	Majik.Core.Api.Tests/ActionLogTests.cs	1
 sleep	Majik.Core.Tests/CardData/Factories/BerserkFactoryTests.cs	3
