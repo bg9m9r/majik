@@ -16,7 +16,7 @@ public sealed class OfferJudgesNothingGuardTests
     private static readonly string[] OfferCode =
     [
         "Majik.Core.Api/PriorityLegalActions.cs",
-        "Majik.Core.Api/CastOptions.cs",
+        "Majik.Core/Game/Offering/CastOptions.cs",
         "Majik.Core.Api/OfferedPriorityActions.cs",
         "Majik.Bot/Search/LegalActionEnumerator.cs",
         "Majik.Bot/Strategies/DeckStrategyHelpers.cs",
@@ -38,14 +38,14 @@ public sealed class OfferJudgesNothingGuardTests
         found.Should().BeEmpty("legality belongs to the stage that would do the action, whose dry run is the offer");
     }
 
-    /// <summary>#4102 — an effect that casts a card without its mana cost asks
+    /// <summary>#4102 — an effect that casts a card while it resolves asks
     /// whether that cast would be refused before offering it to the player.</summary>
     [Fact]
-    public void EveryEffectThatCastsWithoutPaying_AsksTheDryRunFirst()
+    public void EveryEffectThatCasts_AsksTheDryRunFirst()
     {
         var root = RepoRoot();
-        var casts = new Regex(@"\.CastWithoutPayingManaCost\b");
-        var asks = new Regex(@"\.WhyNotCastWithoutPayingManaCost\b");
+        var casts = new Regex(@"\.CastWhileResolving\b|\bCastWhileResolving: \{");
+        var asks = new Regex(@"\bWhyNotCastWhileResolving\b");
         var unasked = Directory.EnumerateFiles(Path.Combine(root, "Majik.Core"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Where(path => Code(path).Any(l => casts.IsMatch(l.Text)) && !Code(path).Any(l => asks.IsMatch(l.Text)))

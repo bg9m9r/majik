@@ -1,3 +1,4 @@
+using Majik.Core.Game.Offering;
 using System.Reflection;
 using FluentAssertions;
 using Majik.Core.Api.Commands;

@@ -144,7 +144,7 @@ public sealed class SpellCastFlow
         IAlternativeCost? alternativeCost = null,
         CastPayment? payment = null,
         int? preChosenX = null,
-        bool whileResolving = false)
+        EffectCast? byEffect = null)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (card == null) throw new ArgumentNullException(nameof(card));
@@ -192,8 +192,9 @@ public sealed class SpellCastFlow
                     Payment = payment,
                     // CR 117.1a / 608.2g — said by the dispatcher, never inferred:
                     // only an effect resolving casts without priority (#5142).
-                    WithPriority = payment is not null && !whileResolving,
-                    WhileResolving = whileResolving,
+                    WithPriority = payment is not null && byEffect is null,
+                    WhileResolving = byEffect is not null,
+                    WithoutPayingManaCost = byEffect is { WithoutPayingManaCost: true },
                     FixedX = preChosenX,
                 },
                 new Casting.CastStageContext(_stack, _zoneService, _eventBus, ctx, agent,

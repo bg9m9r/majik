@@ -107,10 +107,10 @@ public sealed class DemilichInAGameTests
         card.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    // Line 2 is not claimed (no [Validates]): the cast of the copy offers no
-    // optional or alternative cost yet (#5211), so the card stays refused.
+    // The costs the copy may be cast with are ResolvingCastCostsInAGameTests'.
 
     [Theory]
+    [Validates(Demilich, 2)]
     [InlineData("Lightning Bolt")]
     [InlineData("Lava Spike")] // a sorcery: cast in combat all the same (CR 608.2g)
     public async Task Attacking_ExilesTheTarget_AndCastsAPaidCopy(string spell)
@@ -129,6 +129,7 @@ public sealed class DemilichInAGameTests
     }
 
     [Fact]
+    [Validates(Demilich, 2)]
     public async Task Attacking_TheCopyMayBeLeftUncast()
     {
         var (t, _, target) = Attacking("Lightning Bolt", mountains: 1);
@@ -142,6 +143,7 @@ public sealed class DemilichInAGameTests
     }
 
     [Fact]
+    [Validates(Demilich, 2)]
     public async Task Attacking_ACopyThatCannotBePaidFor_IsNotOffered()
     {
         var (t, _, target) = Attacking("Lightning Bolt", mountains: 0);
@@ -155,6 +157,7 @@ public sealed class DemilichInAGameTests
     }
 
     [Fact]
+    [Validates(Demilich, 2)]
     public async Task Attacking_WithNoTargetChosen_ExilesNothing()
     {
         var (t, _, target) = Attacking("Lightning Bolt", mountains: 1);

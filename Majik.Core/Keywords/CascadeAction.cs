@@ -79,7 +79,7 @@ public static class CascadeAction
     /// CR 702.85a — cascade in a live game: exile from the top until a
     /// nonland card with lesser mana value, ask the controller whether to
     /// cast it without paying its mana cost, cast it through the game's
-    /// cast path (<see cref="GameContext.CastWithoutPayingManaCost"/>), then
+    /// cast path (<see cref="GameContext.CastWhileResolving"/>), then
     /// put every exiled card that was not cast on the bottom in a random
     /// order.
     ///
@@ -99,7 +99,9 @@ public static class CascadeAction
         ArgumentNullException.ThrowIfNull(controller);
 
         var exiled = ExileUntilEligible(controller, sourceManaValue, out var eligible);
-        var castPath = rc.Game?.CastWithoutPayingManaCost;
+        var castPath = rc.Game?.CastWhileResolving;
+        // CR 702.85a — the resulting spell's mana value is less too.
+        var free = EffectCast.WithoutPaying(sourceManaValue);
 
         var keepInExile = false;
         var wasCast = false;
@@ -109,13 +111,13 @@ public static class CascadeAction
         }
         // A cast the game would refuse (no legal target, an unpayable cost
         // increase, "only at sorcery speed") is not offered.
-        else if (eligible != null && rc.Game!.WhyNotCastWithoutPayingManaCost?.Invoke(controller, eligible) is null)
+        else if (eligible != null && rc.Game!.WhyNotCastWhileResolving?.Invoke(controller, eligible, free) is null)
         {
             // CR 702.85a — "you may cast that card without paying its mana
             // cost if the resulting spell's mana value is less than this
             // spell's mana value". The card was chosen for its lesser mana
-            // value; the cast path casts its front face, whose mana value
-            // that is.
+            // value; the cast path offers only the faces whose mana value is
+            // lesser too.
             var wants = willCast != null
                 ? willCast(eligible)
                 : rc.Agent == null
@@ -132,7 +134,7 @@ public static class CascadeAction
                         rc.Ct).ConfigureAwait(false);
             if (wants && ManaValueOf(eligible) < sourceManaValue)
             {
-                wasCast = await castPath!(controller, eligible, rc.Ct).ConfigureAwait(false);
+                wasCast = await castPath!(controller, eligible, free, rc.Ct).ConfigureAwait(false);
             }
         }
 

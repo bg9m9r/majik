@@ -3419,7 +3419,7 @@ new Stack	Game/GameDriver.cs	1
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1
 GetAwaiter().GetResult()	Game/TurnDriver.cs	1
-new EventBus	Game/TurnDriver.cs	2
+new EventBus	Game/TurnDriver.cs	1
 IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	Players/Agents/BaselineAnswers.cs	18
 IPlayerAgent.ChooseCardNameAsync(GameContext?, IReadOnlyList<string>, string, string, CancellationToken)	Players/Agents/BaselineAnswers.cs	1
 IPlayerAgent.ChooseModeAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<BotIntent>?, CancellationToken)	Players/Agents/BaselineAnswers.cs	1

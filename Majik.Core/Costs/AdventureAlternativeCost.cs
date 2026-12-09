@@ -40,7 +40,12 @@ namespace Majik.Core.Costs;
 public sealed class AdventureAlternativeCost : IFaceCastCost
 {
     public string Description => $"Adventure {AlternativeManaCost}";
-    public ManaCost AlternativeManaCost { get; }
+    public ManaCost AlternativeManaCost => WithoutPayingManaCost ? ManaCost.Zero : _adventureCost;
+    private readonly ManaCost _adventureCost;
+
+    /// <summary>The adventure as an effect casts it without paying its mana
+    /// cost (CR 118.9a).</summary>
+    public bool WithoutPayingManaCost { get; init; }
 
     /// <summary>
     /// CR 715.3d — Adventure spells exile on resolution instead of being
@@ -58,7 +63,7 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
 
     public AdventureAlternativeCost(ManaCost adventureCost, bool isSorcerySpeed)
     {
-        AlternativeManaCost = adventureCost ?? throw new ArgumentNullException(nameof(adventureCost));
+        _adventureCost = adventureCost ?? throw new ArgumentNullException(nameof(adventureCost));
         IsSorcerySpeed = isSorcerySpeed;
     }
 
@@ -90,15 +95,18 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
             ? SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType)
             : null;
 
-    public bool CanCastFor(ICard card, Player caster)
+    // CR 715.3 — cast from hand only via this surface, unless an effect casts
+    // the card from where it is (ConditionsHold).
+    public bool CanCastFor(ICard card, Player caster) =>
+        card?.Zone == ZoneType.Hand && ConditionsHold(card, caster);
+
+    public bool ConditionsHold(ICard card, Player caster)
     {
         if (card == null || caster == null) return false;
         // CR 715 — only adventurer cards. AdventureSpec lives on the
         // concrete Card type (not the ICard contract) since it is engine-
         // owned mutable metadata, mirroring MdfcState / RuntimeFlashbackCost.
         if (card is not Card concrete || concrete.AdventureSpec == null) return false;
-        // CR 715.3 — cast from hand only via this surface.
-        if (card.Zone != ZoneType.Hand) return false;
         // Owner-only cast permission.
         return ReferenceEquals(card.Owner, caster);
     }

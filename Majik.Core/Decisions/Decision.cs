@@ -254,4 +254,7 @@ public enum DecisionReason
 
     /// <summary>CR 614.12 — a yes or no answered as a permanent enters (pay life to enter untapped).</summary>
     AsEnters,
+
+    /// <summary>CR 601.2b — which way to cast a card an effect casts while it resolves.</summary>
+    CastWay,
 }

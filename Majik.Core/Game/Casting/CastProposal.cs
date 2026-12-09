@@ -36,13 +36,17 @@ internal sealed record CastProposal : Proposals.IPayingProposal
     /// <summary>CR 117.1a — a player with priority casts it, so it keeps the
     /// card's timing. False for a spell an effect lets be cast while it
     /// resolves (cascade, suspend; CR 608.2g), which its dispatcher says
-    /// explicitly (<c>SpellCastFlow.CastAsync(whileResolving: true)</c>); never
+    /// explicitly (<c>SpellCastFlow.CastAsync(byEffect:)</c>); never
     /// inferred from the payment (#5142).</summary>
     public bool WithPriority { get; init; }
 
     /// <summary>CR 608.2g — an effect makes this cast while it resolves: the
     /// card's timing does not apply.</summary>
     public bool WhileResolving { get; init; }
+
+    /// <summary>CR 118.9a — that effect casts it without paying its mana cost,
+    /// so no other alternative cost can be paid.</summary>
+    public bool WithoutPayingManaCost { get; init; }
 
     /// <summary>An X the effect that casts the spell fixes (CR 107.3b: 0 for a free cast).</summary>
     public int? FixedX { get; init; }

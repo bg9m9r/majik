@@ -1,4 +1,3 @@
-using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
@@ -9,12 +8,12 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
-namespace Majik.Core.Api;
+namespace Majik.Core.Game.Offering;
 
 /// <summary>
 /// One way to cast one card (CR 601.2b: the player announces which
 /// alternative cost, if any, they will pay). Carries the engine objects the
-/// cast needs; <see cref="ToDto"/> is what the client sees.
+/// cast needs.
 /// </summary>
 internal sealed record CastOption(
     string Id,
@@ -25,16 +24,13 @@ internal sealed record CastOption(
     string Label,
     IAlternativeCost? Alternative,
     IReadOnlyList<IAdditionalCost>? Additional,
-    bool? BackFace = null)
-{
-    public CastOptionDto ToDto() =>
-        new(Id, Card.InstanceId, Zone.ToString(), Kind, CastOptions.Braces(ManaCost), Label);
-}
+    bool? BackFace = null);
 
 /// <summary>
-/// Enumerates the ways the priority player could cast each card, before
-/// feasibility (timing, cost, targets: <see cref="PriorityLegalActions"/>
-/// filters). Ids are unique per card and stable across replays (they name a
+/// Enumerates the ways a player could cast each card, before feasibility
+/// (timing, cost, targets: <see cref="OfferDryRun"/> filters). The one list of
+/// them: the priority offer reads it, and so does a cast an effect makes while
+/// it resolves (<see cref="WhileResolving"/>; CR 608.2g, #5211). Ids are unique per card and stable across replays (they name a
 /// way, plus the pitched card's id for a pitch cost).
 /// </summary>
 internal static class CastOptions
@@ -108,7 +104,7 @@ internal static class CastOptions
     {
         foreach (var card in self.Zones.Hand.GetCards())
         {
-            if (card.HasType(CardType.Land)) continue;
+            if (CurrentTypes.HasType(card, CardType.Land)) continue;
             foreach (var option in FromHand(card, self, ctx))
             {
                 if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
@@ -124,6 +120,40 @@ internal static class CastOptions
         foreach (var option in Permitted(self, ctx))
         {
             if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
+        }
+    }
+
+    /// <summary>
+    /// CR 608.2g / 601.2b — the ways to cast <paramref name="card"/> while an
+    /// effect resolves: the card's own, as from the hand, less what is not a
+    /// cast there (suspend, a land face) and fuse, which is the hand's alone
+    /// (CR 702.102a). A cast without paying the mana cost takes no other
+    /// alternative cost (CR 118.9a): what is left is the choice of face and the
+    /// additional costs, each for <paramref name="free"/>.
+    /// </summary>
+    /// <param name="free">The price of a cast without paying the mana cost;
+    /// null: the card's costs are paid.</param>
+    internal static IEnumerable<CastOption> WhileResolving(
+        ICard card, Player self, GameContext ctx, CastFromExileAlternativeCost? free)
+    {
+        foreach (var option in FromHand(card, self, ctx))
+        {
+            if (option.Kind is SuspendKind or FuseKind) continue;
+            if (option.Kind is BackFaceKind && card is Card { MdfcState.CastableBackFace.IsLand: true }) continue;
+            if (free is null)
+            {
+                yield return option;
+                continue;
+            }
+            var price = option.Alternative switch
+            {
+                null => free,
+                SplitCardCastCost half => new SplitCardCastCost(half.Spec, half.Fused) { WithoutPayingManaCost = true },
+                AdventureAlternativeCost { Spec: { } adventure } =>
+                    (IAlternativeCost)new AdventureAlternativeCost(adventure) { WithoutPayingManaCost = true },
+                _ => null,
+            };
+            if (price is not null) yield return option with { Alternative = price };
         }
     }
 

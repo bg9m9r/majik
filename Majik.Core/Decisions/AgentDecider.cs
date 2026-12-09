@@ -366,7 +366,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
         {
             DecisionReason.ReplacementOrder => PromptMethod.ChooseReplacementOrder,
             DecisionReason.Pile when option.Piles is not null => PromptMethod.ChoosePile,
-            DecisionReason.Modes => (option is { Min: 1, Max: 1 }, option.Unavailable is not null) switch
+            DecisionReason.Modes or DecisionReason.CastWay => (option is { Min: 1, Max: 1 }, option.Unavailable is not null) switch
             {
                 (true, false) => PromptMethod.ChooseMode,
                 (true, true) => PromptMethod.ChooseModeAmong,
