@@ -27,7 +27,7 @@ public sealed class ResolutionPaymentRoutingGuardTests
 
     /// <summary>A factory that pays through the shared path.</summary>
     private static readonly Regex Routed = new(
-        @"ResolutionPayment\.|PayUnlessCounterRider\s*\.|UpkeepPayUnlessConsequence\.|WardTriggerWiring\.Attach|TryPay\w*Async",
+        @"ResolutionPayment\.|PayUnlessCounterRider\s*\.|UpkeepPayUnlessConsequence\.|WardTriggerWiring\.Attach|GrantedAbility\.Ward\(|TryPay\w*Async",
         RegexOptions.CultureInvariant);
 
     private static readonly Regex Reminder = new(@"\([^)]*\)", RegexOptions.CultureInvariant);

@@ -50,6 +50,15 @@ public sealed record CounterAddIntent(
     /// "if an effect would put" replacements (Doubling Season) leave alone.</summary>
     public bool ByEffect { get; init; } = true;
 
+    /// <summary>CR 122.1, 122.6 — the player who puts these counters, for the
+    /// replacements that read "if you would put" (Innkeeper's Talent) and "if an
+    /// opponent would put": the controller of the spell or ability that
+    /// resolves and puts them, the player a permanent enters under for the
+    /// counters it enters with, the player who pays a cost that puts them, the
+    /// controller of an infect or wither source that deals the damage. Null
+    /// when nothing names one (a bare unit test with no game).</summary>
+    public Player? PutBy { get; init; }
+
     /// <summary>CR 122.6 / 614.12 — set when these are the counters
     /// <see cref="Target"/> enters the battlefield with: the player it enters
     /// under the control of. Null for counters put on a permanent already on

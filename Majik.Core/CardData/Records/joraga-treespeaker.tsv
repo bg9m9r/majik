@@ -1,10 +1,10 @@
 card	line	proved by	text
 Joraga Treespeaker	hash	f0597c596f88d862	
-Joraga Treespeaker	0	-	{G} Creature — Elf Druid 1/1
-Joraga Treespeaker	1	-	Level up {1}{G}
-Joraga Treespeaker	2	-	LEVEL 1-4
-Joraga Treespeaker	3	-	1/2
-Joraga Treespeaker	4	-	{T}: Add {G}{G}.
-Joraga Treespeaker	5	-	LEVEL 5+
-Joraga Treespeaker	6	-	1/4
-Joraga Treespeaker	7	-	Elves you control have "{T}: Add {G}{G}."
+Joraga Treespeaker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Druid 1/1
+Joraga Treespeaker	1	UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_LevelUp_PutsALevelCounter_ForOneGreenAndOne_OnlyAsASorcery	Level up {1}{G}
+Joraga Treespeaker	2	UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_PowerAndToughness_FollowTheLevelBands	LEVEL 1-4
+Joraga Treespeaker	3	UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_PowerAndToughness_FollowTheLevelBands	1/2
+Joraga Treespeaker	4	UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_ASummoningSickJoraga_CannotTapForMana, UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_LevelOneToFour_TapsForTwoGreen_AndNotBeforeTheFirstLevel	{T}: Add {G}{G}.
+Joraga Treespeaker	5	UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_PowerAndToughness_FollowTheLevelBands	LEVEL 5+
+Joraga Treespeaker	6	UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_PowerAndToughness_FollowTheLevelBands	1/4
+Joraga Treespeaker	7	UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_LevelFiveOrMore_ElvesYouControl_HaveTheManaAbility_AndOnlyThem, UncalledOverloadAbilityGrantCardsInAGameTests.Joraga_TheGrantedAbility_IsTheElfs_AndFollowsItsController	Elves you control have "{T}: Add {G}{G}."

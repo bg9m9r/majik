@@ -1,7 +1,7 @@
 card	line	proved by	text
 Kaldra Compleat	hash	8094b7b22fe62dc4	
-Kaldra Compleat	0	-	{7} Legendary Artifact — Equipment
-Kaldra Compleat	1	-	Living weapon
-Kaldra Compleat	2	-	Indestructible
-Kaldra Compleat	3	-	Equipped creature gets +5/+5 and has first strike, trample, indestructible, haste, and "Whenever this creature deals combat damage to a creature, exile that creature."
-Kaldra Compleat	4	-	Equip {7}
+Kaldra Compleat	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{7} Legendary Artifact — Equipment
+Kaldra Compleat	1	UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_LivingWeapon_MakesAGermAndAttachesToIt, UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_LivingWeapon_TheGermIsMadeEvenIfTheEquipmentIsGone_AndNothingIsAttached	Living weapon
+Kaldra Compleat	2	UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_IsIndestructible, family:indestructible(this)	Indestructible
+Kaldra Compleat	3	UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_ABlockerThatDiesOfTheDamage_StaysInTheGraveyard, UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_EquippedCreature_ExilesACreatureItDamages_AndNotAPlayer, UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_EquippedCreature_GetsFiveFive_AndFourKeywords_ThatLeaveWithIt, UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_EquippedCreature_ThatDealsDamageToAPlayer_ExilesNothing, UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_TheExileTrigger_IsOnlyTheEquippedCreatures, UncalledOverloadAbilityGrantCardsInAGameTests.Kaldra_TwoBlockersDamagedAtOnce_AreEachExiled_ByTheirOwnFiring	Equipped creature gets +5/+5 and has first strike, trample, indestructible, haste, and "Whenever this creature deals combat damage to a creature, exile that creature."
+Kaldra Compleat	4	family:equip({7})	Equip {7}

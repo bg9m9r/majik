@@ -108,7 +108,8 @@ public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
             // CR 702.90b — poison counters instead of life loss. The 10-
             // counter loss is picked up by the PlayerLife SBA on the next
             // pass (CR 704.5c).
-            player.AddPoisonCounters(amount);
+            // CR 120.3b — the source's controller gives the player the counters.
+            player.AddPoisonCounters(amount, putBy: DamageSourceInfo.Of(intent.Source).Controller);
             return null;
         }
 
@@ -118,7 +119,8 @@ public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
             // applies the P/T mod; CR 704.5q +1/+1 ↔ -1/-1 cancellation
             // SBA pairs them off.
             Services.CountersService.Add(
-                creature, CounterType.MinusOneMinusOne, amount, replacements: null, byEffect: false);
+                creature, CounterType.MinusOneMinusOne, amount, replacements: null, byEffect: false,
+                putBy: DamageSourceInfo.Of(intent.Source).Controller);
             return null;
         }
 

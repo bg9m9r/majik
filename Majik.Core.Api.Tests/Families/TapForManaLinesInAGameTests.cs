@@ -93,10 +93,18 @@ public sealed class TapForManaLinesInAGameTests
     private static readonly Lazy<IReadOnlyList<ManaLine>> Found = new(() => CardRecords.CardsWithADefinition()
         // A card another rule refuses cannot be played: no game proves it.
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
-        .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
+        .SelectMany(row => UnderNoLevelBand(Records.Lines(row)).Where(l => l.Line > 0)
             .Select(l => Read(row.Name, l.Line, l.Text)).OfType<ManaLine>())
         .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line)
         .ToList());
+
+    /// <summary>The lines before a creature's first LEVEL band (CR 711.2): a line
+    /// under a band is the creature's only while it has the levels, so a
+    /// level-0 game does not have it. The leveler's own test proves those.</summary>
+    private static IEnumerable<(int Line, string Text)> UnderNoLevelBand(IEnumerable<(int Line, string Text)> lines) =>
+        lines.TakeWhile(l => !LevelBand.IsMatch(l.Text));
+
+    private static readonly Regex LevelBand = new(@"LEVEL \d", RegexOptions.CultureInvariant);
 
     /// <summary>Every line of a card with a definition that the family reads.</summary>
     public static IReadOnlyList<ManaLine> All => Found.Value;

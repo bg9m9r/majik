@@ -154,7 +154,8 @@ public static class EntryCounters
     }
 
     private static CounterAddIntent Intent(Permanent permanent, CounterType type, int amount, Player? controller) =>
-        new(permanent, type, amount) { EnteringController = controller ?? permanent.Owner };
+        // CR 122.6 — the player it enters under puts the counters it enters with.
+        new(permanent, type, amount) { EnteringController = controller ?? permanent.Owner, PutBy = controller ?? permanent.Owner };
 
     private static void Keep(List<(CounterType Type, int Amount)> placed, CounterAddIntent? result)
     {
