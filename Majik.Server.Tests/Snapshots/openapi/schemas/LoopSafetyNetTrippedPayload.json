@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "actionsThisStep": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "stackDepth": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "message",
+    "actionsThisStep",
+    "stackDepth"
+  ],
+  "type": "object"
+}

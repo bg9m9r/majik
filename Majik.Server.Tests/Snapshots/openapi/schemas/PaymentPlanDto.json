@@ -1,0 +1,37 @@
+{
+  "properties": {
+    "activations": {
+      "items": {
+        "$ref": "#/components/schemas/ManaAbilityUseDto"
+      },
+      "type": "array"
+    },
+    "assignments": {
+      "items": {
+        "$ref": "#/components/schemas/UnitAssignmentDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "phyrexianLifePips": {
+      "items": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "activations"
+  ],
+  "type": "object"
+}

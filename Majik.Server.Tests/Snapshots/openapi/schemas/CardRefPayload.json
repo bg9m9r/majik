@@ -1,0 +1,16 @@
+{
+  "properties": {
+    "cardId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "cardName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "cardId",
+    "cardName"
+  ],
+  "type": "object"
+}

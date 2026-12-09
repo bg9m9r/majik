@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "index": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "isChoosable": {
+      "default": true,
+      "type": "boolean"
+    },
+    "text": {
+      "type": "string"
+    },
+    "unavailableReason": {
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "index",
+    "text"
+  ],
+  "type": "object"
+}

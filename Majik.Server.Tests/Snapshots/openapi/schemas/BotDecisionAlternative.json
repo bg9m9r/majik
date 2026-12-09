@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "score": {
+      "format": "double",
+      "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+      "type": [
+        "number",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "score"
+  ],
+  "type": "object"
+}

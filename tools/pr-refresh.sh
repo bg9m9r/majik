@@ -838,7 +838,7 @@ main() {
     export DOTNET_CLI_UI_LANGUAGE=en UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1
     # A switch left in the caller's shell would make a guard write, not check.
     local left
-    for left in $(compgen -e | grep '^MAJIK_UPDATE_'); do unset "$left"; done
+    for left in $(compgen -e | grep -E '^MAJIK_(UPDATE|REGEN)_'); do unset "$left"; done
 
     local logs=${TMPDIR:-/tmp}/pr-refresh-logs
     mkdir -p "$logs"

@@ -1,0 +1,15 @@
+{
+  "/version": {
+    "get": {
+      "operationId": "GetVersion",
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Meta"
+      ]
+    }
+  }
+}

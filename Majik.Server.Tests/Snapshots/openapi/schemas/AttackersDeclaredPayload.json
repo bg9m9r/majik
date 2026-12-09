@@ -1,0 +1,19 @@
+{
+  "properties": {
+    "attackers": {
+      "items": {
+        "$ref": "#/components/schemas/DeclaredAttackerPayload"
+      },
+      "type": "array"
+    },
+    "attackingPlayerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "attackingPlayerId",
+    "attackers"
+  ],
+  "type": "object"
+}

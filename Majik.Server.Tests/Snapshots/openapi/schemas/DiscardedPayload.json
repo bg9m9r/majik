@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "cardId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "cardName": {
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "wasCost": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "playerId",
+    "cardId",
+    "cardName",
+    "wasCost"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "order-triggers"
+      ],
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "stackObjectIdsInOrder": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "stackObjectIdsInOrder"
+  ]
+}

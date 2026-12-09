@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "mana": {
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "sourceId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "sourceName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "playerId",
+    "sourceId",
+    "sourceName",
+    "mana"
+  ],
+  "type": "object"
+}

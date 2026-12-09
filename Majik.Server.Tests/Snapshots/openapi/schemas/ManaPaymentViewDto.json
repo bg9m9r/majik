@@ -1,0 +1,110 @@
+{
+  "properties": {
+    "abilities": {
+      "items": {
+        "$ref": "#/components/schemas/ManaAbilityOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "autoPayAvailable": {
+      "type": "boolean"
+    },
+    "autoPayCosts": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "autoPayUnavailableReason": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/ManaPaymentProblemDto"
+        }
+      ]
+    },
+    "lifeTotal": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "payableSources": {
+      "items": {
+        "$ref": "#/components/schemas/ManaSourceOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "phyrexianPips": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "proposal": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/PaymentPlanDto"
+        }
+      ]
+    },
+    "remainingCost": {
+      "type": "string"
+    },
+    "sourceCardId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "sourceName": {
+      "type": "string"
+    },
+    "stackEntryId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "totalCost": {
+      "type": "string"
+    },
+    "units": {
+      "items": {
+        "$ref": "#/components/schemas/ManaUnitDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "stackEntryId",
+    "sourceCardId",
+    "sourceName",
+    "totalCost",
+    "remainingCost",
+    "autoPayAvailable"
+  ],
+  "type": "object"
+}

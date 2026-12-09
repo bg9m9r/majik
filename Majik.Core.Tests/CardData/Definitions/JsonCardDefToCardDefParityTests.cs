@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text;
 using System.Text.Json.Nodes;
 using FluentAssertions;
 using Majik.Core.CardData.Definitions;
@@ -31,14 +30,10 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </para>
 ///
 /// <para>
-/// The golden digest covers <b>all</b> embedded
-/// <c>Majik.Core.CardData.Cards.*.json</c> resources (one digest per card,
-/// keyed by slug, the whole thing concatenated + sorted so the comparison is
-/// order-stable). The committed golden lives next to this test at
-/// <c>golden/json-carddef-parity.txt</c>; it was generated from the
-/// pre-reroute code, so a green run proves the reroute changed nothing about
-/// the runtime cards. Set the <c>MAJIK_REGEN_JSON_PARITY=1</c> env var to
-/// rewrite it (used once to capture the baseline).
+/// The golden covers <b>all</b> embedded <c>Majik.Core.CardData.Cards.*.json</c>
+/// resources, one file for each card (<c>golden/&lt;slug&gt;.json</c>), so that
+/// changes to different cards never meet in one file (#4898). Set the
+/// <c>MAJIK_REGEN_JSON_PARITY=1</c> env var to rewrite it.
 /// </para>
 /// </summary>
 public class JsonCardDefToCardDefParityTests
@@ -50,22 +45,18 @@ public class JsonCardDefToCardDefParityTests
     public void AllEmbeddedJsonCards_Digest_MatchesGolden()
     {
         var actual = BuildAllDigests();
-        var goldenPath = GoldenPath();
+        var folder = GoldenFolder();
 
         if (Environment.GetEnvironmentVariable("MAJIK_REGEN_JSON_PARITY") == "1")
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(goldenPath)!);
-            File.WriteAllText(goldenPath, actual, new UTF8Encoding(false));
+            FolderSnapshot.Write(folder, actual);
         }
 
-        File.Exists(goldenPath).Should().BeTrue(
-            $"the committed golden digest must exist at {goldenPath} " +
-            "(regenerate with MAJIK_REGEN_JSON_PARITY=1 against the pre-reroute code)");
-
-        var golden = SnapshotSummary.ReadCommitted(goldenPath);
-
-        // Byte-identical to the pre-Slice-2 capture — zero behaviour change.
-        actual.Should().Be(golden);
+        var differences = FolderSnapshot.Differences(folder, actual);
+        differences.Should().BeEmpty(
+            $"{differences.Count} card digest(s) differ from {folder}. If the change is intended, regenerate with " +
+            "`MAJIK_REGEN_JSON_PARITY=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter " +
+            "\"FullyQualifiedName~JsonCardDefToCardDefParityTests\"` and review the diff");
     }
 
     [Fact]
@@ -77,16 +68,15 @@ public class JsonCardDefToCardDefParityTests
     }
 
     /// <summary>
-    /// Build the concatenated, slug-sorted digest of every embedded JSON
-    /// card. Each card builds through the production
+    /// The digest of every embedded JSON card, by golden file name. Each card builds through the production
     /// <see cref="CardDefinitionFactory.Build(CardDefinition, Player, ReplacementBus?)"/>
     /// entry point (now backed by <see cref="CardDefinition.ToCardDef"/>),
     /// in a fresh game, so the counter-replacement
     /// registrations on its <see cref="ReplacementBus"/> are captured.
     /// </summary>
-    private static string BuildAllDigests()
+    private static IReadOnlyDictionary<string, string> BuildAllDigests()
     {
-        var sb = new StringBuilder();
+        var digests = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var slug in Slugs())
         {
             CardDefinition def;
@@ -116,19 +106,17 @@ public class JsonCardDefToCardDefParityTests
                 // A card that legitimately could not build before (and so was
                 // never shipped) records its failure mode so the digest still
                 // pins behaviour. Identical failure text pre/post = neutral.
-                sb.Append(slug).Append(" => BUILD-ERROR: ")
-                  .Append(ex.GetType().Name).Append(": ").Append(ex.Message)
-                  .Append('\n');
+                digests[slug + ".json"] = SnapshotSummary.Serialize(
+                    new JsonObject { ["buildError"] = $"{ex.GetType().Name}: {ex.Message}" });
                 continue;
             }
 
             var digest = SnapshotSummary.Build(card, bus);
             digest["colors"] = Colors(card);
 
-            sb.Append("==== ").Append(slug).Append(" ====\n");
-            sb.Append(SnapshotSummary.Serialize(digest));
+            digests[slug + ".json"] = SnapshotSummary.Serialize(digest);
         }
-        return sb.ToString();
+        return digests;
     }
 
     private static JsonArray Colors(ICard card)
@@ -167,7 +155,7 @@ public class JsonCardDefToCardDefParityTests
             .ToArray();
     }
 
-    private static string GoldenPath()
+    private static string GoldenFolder()
     {
         // Walk up from the test bin dir to the test project root, then into
         // the committed golden folder.
@@ -178,6 +166,6 @@ public class JsonCardDefToCardDefParityTests
         }
         var root = dir?.FullName
             ?? throw new InvalidOperationException("Could not locate Majik.Core.Tests project root.");
-        return Path.Combine(root, "CardData", "Definitions", "golden", "json-carddef-parity.txt");
+        return Path.Combine(root, "CardData", "Definitions", "golden");
     }
 }

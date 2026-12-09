@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "rows": {
+      "items": {
+        "$ref": "#/components/schemas/StandingRowDto"
+      },
+      "type": "array"
+    },
+    "winnerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "rows",
+    "winnerId"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,109 @@
+{
+  "anyOf": [
+    {
+      "$ref": "#/components/schemas/GameCommandPassPriorityCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandPlayLandCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandCastSpellCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandMulliganCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseTargetsCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseXCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseModeCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseManaCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandCancelCastCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandActivateManaAbilityCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandActivateAbilityCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandActivateLoyaltyAbilityCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandOrderTriggersCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandDeclareAttackersCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandDeclareBlockersCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseCardsToBottomCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseLibraryPickCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseSurveilCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseScryCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseYesNoCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseFromRevealedCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChoiceCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseDamageDivisionCommand"
+    },
+    {
+      "$ref": "#/components/schemas/GameCommandChooseCardNameCommand"
+    }
+  ],
+  "discriminator": {
+    "mapping": {
+      "activateAbility": "#/components/schemas/GameCommandActivateAbilityCommand",
+      "activateLoyaltyAbility": "#/components/schemas/GameCommandActivateLoyaltyAbilityCommand",
+      "activateManaAbility": "#/components/schemas/GameCommandActivateManaAbilityCommand",
+      "attackers": "#/components/schemas/GameCommandDeclareAttackersCommand",
+      "blockers": "#/components/schemas/GameCommandDeclareBlockersCommand",
+      "bottom": "#/components/schemas/GameCommandChooseCardsToBottomCommand",
+      "cancelCast": "#/components/schemas/GameCommandCancelCastCommand",
+      "cast": "#/components/schemas/GameCommandCastSpellCommand",
+      "choice": "#/components/schemas/GameCommandChoiceCommand",
+      "chooseCardName": "#/components/schemas/GameCommandChooseCardNameCommand",
+      "chooseDamageDivision": "#/components/schemas/GameCommandChooseDamageDivisionCommand",
+      "chooseFromRevealed": "#/components/schemas/GameCommandChooseFromRevealedCommand",
+      "chooseLibraryPick": "#/components/schemas/GameCommandChooseLibraryPickCommand",
+      "chooseScry": "#/components/schemas/GameCommandChooseScryCommand",
+      "chooseSurveil": "#/components/schemas/GameCommandChooseSurveilCommand",
+      "chooseYesNo": "#/components/schemas/GameCommandChooseYesNoCommand",
+      "mana": "#/components/schemas/GameCommandChooseManaCommand",
+      "mode": "#/components/schemas/GameCommandChooseModeCommand",
+      "mulligan": "#/components/schemas/GameCommandMulliganCommand",
+      "order-triggers": "#/components/schemas/GameCommandOrderTriggersCommand",
+      "pass": "#/components/schemas/GameCommandPassPriorityCommand",
+      "play-land": "#/components/schemas/GameCommandPlayLandCommand",
+      "targets": "#/components/schemas/GameCommandChooseTargetsCommand",
+      "x": "#/components/schemas/GameCommandChooseXCommand"
+    },
+    "propertyName": "$type"
+  },
+  "required": [
+    "$type"
+  ],
+  "type": "object"
+}

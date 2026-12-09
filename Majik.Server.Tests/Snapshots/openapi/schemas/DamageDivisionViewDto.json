@@ -1,0 +1,44 @@
+{
+  "properties": {
+    "combat": {
+      "default": false,
+      "type": "boolean"
+    },
+    "minimumPerTarget": {
+      "default": 1,
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "sourceCardName": {
+      "type": "string"
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/components/schemas/DamageDivisionTargetDto"
+      },
+      "type": "array"
+    },
+    "totalDamage": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "trample": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "sourceCardName",
+    "totalDamage",
+    "targets"
+  ],
+  "type": "object"
+}

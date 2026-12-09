@@ -1,0 +1,18 @@
+{
+  "properties": {
+    "fullControl": {
+      "type": "boolean"
+    },
+    "phaseStops": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "fullControl",
+    "phaseStops"
+  ],
+  "type": "object"
+}

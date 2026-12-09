@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "kind": {
+      "type": "string"
+    },
+    "max": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "min": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "kind",
+    "min",
+    "max"
+  ],
+  "type": "object"
+}

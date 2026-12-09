@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "chooseYesNo"
+      ],
+      "type": "string"
+    },
+    "answer": {
+      "type": "boolean"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "answer"
+  ]
+}

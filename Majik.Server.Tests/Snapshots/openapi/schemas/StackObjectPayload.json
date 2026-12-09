@@ -1,0 +1,38 @@
+{
+  "properties": {
+    "cardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "cardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "controllerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "stackId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "stackId",
+    "controllerId",
+    "kind",
+    "description"
+  ],
+  "type": "object"
+}

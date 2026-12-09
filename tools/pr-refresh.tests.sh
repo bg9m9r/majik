@@ -40,7 +40,7 @@ unlisted() ( # unlisted <tree>
     switches=$(table_rows | cut -d'|' -f5)
     while IFS= read -r switch; do
         [[ -z $switch ]] || grep -qxF "$switch" <<<"$switches" || { echo "unlisted switch $switch"; status=1; }
-    done < <(git grep -hoE 'MAJIK_UPDATE_[A-Z0-9]+(_[A-Z0-9]+)*' -- '*.cs' '*.py' '*.sh' ':!tools/pr-refresh.tests.sh' | sort -u)
+    done < <(git grep -hoE 'MAJIK_(UPDATE|REGEN)_[A-Z0-9]+(_[A-Z0-9]+)*' -- '*.cs' '*.py' '*.sh' ':!tools/pr-refresh.tests.sh' | sort -u)
     exit $status
 )
 # Every generator names tests, a switch and files that exist: a renamed or moved
@@ -50,7 +50,7 @@ generators_exist() (
     cd "$repo" || exit 1
     status=0
     while IFS='|' read -r name path key judge switch project write checks also stage; do
-        [[ -n $(git ls-files -- ":(glob)$path") ]] || { echo "$name: nothing at $path" >&2; status=1; }
+        [[ $judge == old || -n $(git ls-files -- ":(glob)$path") ]] || { echo "$name: nothing at $path" >&2; status=1; }
         [[ $also == - || -n $(git ls-files -- "$also") ]] || { echo "$name: nothing at $also" >&2; status=1; }
         if [[ $switch == MAJIK_* ]]; then
             git grep -q "$switch" -- '*.cs' || { echo "$name: no switch $switch" >&2; status=1; }
@@ -75,6 +75,31 @@ required_checks_exist() (
         grep -qE "^  ${required%%:*}:" "${required#*:}" || { echo "no job ${required%%:*} in ${required#*:}" >&2; exit 1; }
     done
 )
+# The folder snapshots (#4898) are no *.tsv files, so they are asked for by name:
+# each path, the old single files too, and a generator that a refresh runs.
+snapshots_listed() ( # snapshots_listed <folder of the list>
+    source "$here/pr-refresh.sh"
+    load_tables "$1"
+    status=0
+    while read -r name path; do
+        [[ $(kind_of "$path") == "$name" ]] || { echo "$path is not $name"; status=1; }
+        all_generators | grep -qx "$name" || { echo "no generator $name"; status=1; }
+    done <<'PATHS'
+parity Majik.Core.Tests/CardData/Definitions/golden/a-card.json
+parity Majik.Core.Tests/CardData/Definitions/golden/json-carddef-parity.txt
+openapi Majik.Server.Tests/Snapshots/openapi/schemas/A.json
+openapi Majik.Server.Tests/Snapshots/openapi.v1.json
+PATHS
+    exit $status
+)
+check "the parity and OpenAPI generators are listed" snapshots_listed "$repo/scripts"
+for dropped in parity openapi; do
+    mkdir -p "$T/no-$dropped"
+    grep -v "^$dropped	" "$repo/scripts/generated-tables.tsv" >"$T/no-$dropped/generated-tables.tsv"
+    found=$(snapshots_listed "$T/no-$dropped"); code=$?
+    check "and that check fails without $dropped" test "$code" == 1
+    check "naming it" grep -qx "no generator $dropped" <<<"$found"
+done
 check "every required check names a workflow file that has its job" required_checks_exist
 check "every generated table and switch is in the list" unlisted "$repo"
 check "the list, .gitattributes and the row merge agree" python3_or_python "$repo/scripts/merge-rows.py" --self-test
@@ -88,7 +113,7 @@ cat >"$T/bin/dotnet" <<'EOF'
 # generator writes what $FAKE_GH/drift/<switch>/ holds, as the real test would,
 # and a run with no switch fails until the tree holds it, as the guard would)
 [[ $1 == test ]] || exit 0
-switches=$(compgen -e | grep '^MAJIK_UPDATE_' | sort | tr '\n' ' ')
+switches=$(compgen -e | grep -E '^MAJIK_(UPDATE|REGEN)_' | sort | tr '\n' ' ')
 echo "${switches:-check }$*" >>"$FAKE_GH/dotnet-calls"
 case ${FAKE_DOTNET:-} in
     fail) echo "  Failed A.GeneratorTests.Writes [1 ms]"; echo "Failed!  - Failed:     1, Passed:     0"; exit 1 ;;
@@ -149,6 +174,7 @@ chmod +x tools/*.sh
 printf 'line\t1\tbase\n' >Majik.Core/CardData/Records/a-card.tsv
 printf '# ratchet\tkey\tfrom\tto\twhy\n' >Majik.TestSupport/ratchet-growth.tsv
 echo 'class Source { int a = 1; }' >Majik.Core/Source.cs
+mkdir -p Majik.Server.Tests/Snapshots && echo base >Majik.Server.Tests/Snapshots/openapi.v1.json
 printf '# symbol	file	count
 S	a.cs	5
 S	b.cs	4
@@ -169,6 +195,7 @@ branch() { # branch <name> <command>: a pull request branch off the base
 record() { printf 'line\t1\t%s\n' "$1" >Majik.Core/CardData/Records/a-card.tsv; }
 growth() { printf 'r\t%s\t0\t1\twhy\n' "$1" >>Majik.TestSupport/ratchet-growth.tsv; }
 branch pr-clean 'echo x >clean.txt'
+branch pr-old-snapshot 'echo theirs >Majik.Server.Tests/Snapshots/openapi.v1.json'
 branch pr-generated 'record theirs-pr'
 branch pr-rows 'growth b'
 branch pr-source 'record theirs-pr; echo "class Source { int a = 2; }" >Majik.Core/Source.cs'
@@ -183,6 +210,9 @@ for name in drift raise worse checkfail current none opt-out; do branch "pr-$nam
 record from-main
 growth a
 echo 'class Source { int a = 3; }' >Majik.Core/Source.cs
+git rm -q Majik.Server.Tests/Snapshots/openapi.v1.json
+mkdir -p Majik.Server.Tests/Snapshots/openapi && echo main >Majik.Server.Tests/Snapshots/openapi/document.json
+git add -A Majik.Server.Tests
 git commit -qam 'main moves' && git push -q origin main
 main_before=$(git rev-parse main)
 
@@ -207,7 +237,7 @@ ZONES=Majik.Core.Tests/Zones/zone-funnel-sites.tsv
 COVERAGE=Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv
 SEATS=Majik.Core.Tests/Multiplayer/UnprovedThreeSeatLines.cs
 listed_switches() { awk -F'\t' '!/^#/ && $4 != "manual" && $5 ~ /^MAJIK_/ {print $5}' scripts/generated-tables.tsv | sort -u; }
-ran_switches() { grep -ohE 'MAJIK_UPDATE_[A-Z_]+' "$FAKE_GH/dotnet-calls" | sort -u; }
+ran_switches() { grep -ohE 'MAJIK_(UPDATE|REGEN)_[A-Z_]+' "$FAKE_GH/dotnet-calls" | sort -u; }
 
 no_drift
 drift MAJIK_UPDATE_ZONE_FUNNEL_SITES $ZONES '# kind\tfile\tcount\r\nadd\tA.cs\t1\r\n'
@@ -504,6 +534,18 @@ check "and is named" grep -q 'unlisted table new-inventory.tsv' <<<"$found"
 git -C "$new_tree" rm -qf new-inventory.tsv
 echo 'var x = "MAJIK_UPDATE_NEW_TABLE";' >"$new_tree/A.cs" && git -C "$new_tree" add -A
 check "so does a new switch" grep -q 'unlisted switch MAJIK_UPDATE_NEW_TABLE' <<<"$(unlisted "$new_tree")"
+
+# A branch from before the split (#4898): the old file is gone, the folder is rebuilt.
+no_drift
+drift MAJIK_REGEN_OPENAPI Majik.Server.Tests/Snapshots/openapi/document.json 'rebuilt\n'
+export MAJIK_REGEN_OPENAPI=1  # left in the shell: the guards must not see it
+run --branch pr-old-snapshot
+unset MAJIK_REGEN_OPENAPI
+check "a conflict in the old OpenAPI file is regenerated" line "REGENERATED pr-old-snapshot*"
+check "by its generator" grep -q '^MAJIK_REGEN_OPENAPI .*OpenApiContractDriftTests' "$FAKE_GH/dotnet-calls"
+check "the old file stays deleted" test -z "$(git -C "$T/origin.git" ls-tree pr-old-snapshot Majik.Server.Tests/Snapshots/openapi.v1.json)"
+check "the folder is the rebuilt one" test "$(file pr-old-snapshot Majik.Server.Tests/Snapshots/openapi/document.json)" == rebuilt
+check "and the guard run had no switch" grep -q '^check .*OpenApiContractDriftTests' "$FAKE_GH/dotnet-calls"
 
 check "main was never pushed to" test "$(tip main)" == "$main_before"
 

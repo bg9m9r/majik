@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "mulligan"
+      ],
+      "type": "string"
+    },
+    "keep": {
+      "type": "boolean"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "keep"
+  ]
+}

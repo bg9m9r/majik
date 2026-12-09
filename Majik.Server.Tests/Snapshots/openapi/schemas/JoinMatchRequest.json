@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "deckId": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "deckId"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "attackers"
+      ],
+      "type": "string"
+    },
+    "attackers": {
+      "items": {
+        "$ref": "#/components/schemas/AttackerDeclarationDto"
+      },
+      "type": "array"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "attackers"
+  ]
+}

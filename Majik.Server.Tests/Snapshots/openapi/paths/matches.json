@@ -1,0 +1,45 @@
+{
+  "/matches": {
+    "get": {
+      "operationId": "ListMatches",
+      "parameters": [
+        {
+          "in": "query",
+          "name": "visibility",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    },
+    "post": {
+      "operationId": "CreateMatch",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateMatchRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

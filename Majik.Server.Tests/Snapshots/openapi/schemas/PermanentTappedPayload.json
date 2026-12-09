@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "causedById": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "controllerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "permanentId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "permanentName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "permanentId",
+    "permanentName",
+    "controllerId",
+    "causedById"
+  ],
+  "type": "object"
+}
