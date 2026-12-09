@@ -78,14 +78,6 @@ public class PoolWideImplementationAuditTests
             // static is live.
             "Urborg, Tomb of Yawgmoth",
             "Yavimaya, Cradle of Growth",
-
-            // CR 706.2 — "enter tapped as a copy of any land on the
-            // battlefield." Bound by EntersAsCopyBinder as an
-            // EntersAsCopyReplacement on the game's ReplacementBus (an off-card
-            // replacement effect, not a card.Ability). Vesuva's printed
-            // characteristics all come from the copied land, so it carries no
-            // card.Abilities of its own until it copies one on ETB.
-            "Vesuva",
         };
 
     private enum Status { Ok, Stub, Partial, MissingTrigger, Skipped }

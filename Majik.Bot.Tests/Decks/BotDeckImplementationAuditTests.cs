@@ -85,10 +85,6 @@ public class BotDeckImplementationAuditTests
             // game's ContinuousEffectsService (not a card.Ability).
             "Urborg, Tomb of Yawgmoth",
             "Yavimaya, Cradle of Growth",
-            // CR 706.2 — "enter tapped as a copy of any land", bound by
-            // EntersAsCopyBinder as an off-card replacement effect on the
-            // game's ReplacementBus (not a card.Ability).
-            "Vesuva",
         };
 
     /// <summary>Detection result for one distinct card name.</summary>
