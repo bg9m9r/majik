@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -188,9 +189,9 @@ public static class BaskingBroodscaleFactory
                 // agent. v1 falls back to "auto-create" (yes) when no agent
                 // is registered, since the token is a pure-upside option
                 // with no cost (Animation Module's auto-pay posture).
-                var agent = ctx.AgentFor(controller);
-                bool create = agent == null
-                    || (await agent.ChooseOptionalAsync(
+                bool create = !ctx.Decisions.IsSeated(controller)
+                    || (await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         "Create a 0/1 colorless Eldrazi Spawn creature token?",
                         BotIntent.Token, CardName).ConfigureAwait(false));
 

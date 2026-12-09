@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -139,7 +140,8 @@ public static class ArborealGrazerFactory
         // ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback auto-accepts.
         if (agent != null)
         {
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    player, ctx.Game,
                     "Put a land card from your hand onto the battlefield tapped?",
                     BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;

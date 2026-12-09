@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
@@ -194,9 +195,9 @@ public static class MatterReshaperFactory
         var toBattlefield = false;
         if (qualifies)
         {
-            var agent = rc.AgentFor(you);
             // No seat to ask (a shape-only build): the card's upside is taken.
-            toBattlefield = agent == null || await agent.ChooseOptionalAsync(
+            toBattlefield = !rc.Decisions.IsSeated(you) || await rc.Decisions.MayAsync(
+                you, rc.Game,
                 $"{CardName}: put {top.Name} onto the battlefield?", BotIntent.CheatIntoPlay, CardName, rc.Ct).ConfigureAwait(false);
         }
         var destination = toBattlefield ? ZoneType.Battlefield : ZoneType.Hand;

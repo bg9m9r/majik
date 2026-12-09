@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Game;
@@ -144,8 +145,9 @@ public static class RalMonsoonMageFactory
                     return;
                 }
                 if (!rc.SourceIsStillThatPermanent(card)) return;
-                if (rc.AgentFor(you) is { } agent
-                    && !await agent.ChooseOptionalAsync(
+                if (rc.Decisions.IsSeated(you)
+                    && !await rc.Decisions.MayAsync(
+                        you, rc.Game,
                         "You won the flip. Exile Ral, then return him to the battlefield transformed?",
                         BotIntent.CardAdvantage, FrontName, rc.Ct).ConfigureAwait(false))
                     return;

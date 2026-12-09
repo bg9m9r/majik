@@ -9,6 +9,7 @@
 
   <Import Project="BannedApi.GameConstruction.props" />
   <Import Project="BannedApi.Payment.props" />
+  <Import Project="BannedApi.Decisions.props" />
 
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />

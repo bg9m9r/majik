@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -142,8 +143,7 @@ public static class NecroblossomSnarlFactory
             .Any(c => c.HasSubtype(CardSubtype.Swamp) || c.HasSubtype(CardSubtype.Forest));
         if (!hasMatch) return false;
 
-        var agent = ctx.AgentFor(controller);
-        if (agent == null)
+        if (!ctx.Decisions.IsSeated(controller))
         {
             // No agent — default to declining (enter tapped), matching the
             // shape-only single-arg dispatcher posture.
@@ -154,7 +154,8 @@ public static class NecroblossomSnarlFactory
         {
             // Revealing a card you already hold is pure upside — classify
             // as CardAdvantage so heuristic bots reveal by default.
-            return await agent.ChooseOptionalAsync(
+            return await ctx.Decisions.MayAsync(
+                controller, ctx.Game,
                 question: "Reveal a Swamp or Forest card so this land enters untapped?",
                 intent: BotIntent.CardAdvantage, CardName,
                 ct: ctx.Ct)

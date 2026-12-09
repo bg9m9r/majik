@@ -3,6 +3,7 @@ using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -122,8 +123,9 @@ public static class AjaniNacatlPariahFactory
                 Fx.Inline($"{FrontName}: you may exile him, then return him transformed", async rc =>
                 {
                     if (!rc.SourceIsStillThatPermanent(card)) return;
-                    if (rc.AgentFor(rc.Controller) is { } agent
-                        && !await agent.ChooseOptionalAsync(
+                    if (rc.Decisions.IsSeated(rc.Controller)
+                        && !await rc.Decisions.MayAsync(
+                            rc.Controller, rc.Game,
                             "Exile Ajani, then return him to the battlefield transformed?",
                             BotIntent.CardAdvantage, FrontName, rc.Ct).ConfigureAwait(false))
                         return;

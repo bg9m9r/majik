@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -175,8 +176,8 @@ public static class TamiyoInquisitiveStudentFactory
                 {
                     await zones.MoveCardToAsync(spell, ZoneType.Hand, rc, you).ConfigureAwait(false);
                     if (!CardColors.GetColors(spell).Contains(ManaColor.Green)) continue;
-                    var color = rc.AgentFor(you) is { } agent
-                        ? await agent.ChooseColorAsync(rc.Game, $"{BackName}: mana colour", ManaColor.Green, rc.Ct)
+                    var color = rc.Decisions.IsSeated(you)
+                        ? await rc.Decisions.ManaColorAsync(you, rc.Game, $"{BackName}: mana colour", ManaColor.Green, rc.Ct)
                             .ConfigureAwait(false)
                         : ManaColor.Green;
                     you.AddManaToPool(ManaCost.Parse(SymbolFor(color)), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);

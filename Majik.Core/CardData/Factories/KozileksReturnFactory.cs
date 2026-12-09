@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.CardData.Definitions;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
@@ -237,10 +238,10 @@ public static class KozileksReturnFactory
                     // (BotIntent.Wrath falls through to the neutral
                     // auto-accept posture).
                     bool yes = true;
-                    var agent = ctx.AgentFor(controller);
-                    if (agent != null)
+                    if (ctx.Decisions.IsSeated(controller))
                     {
-                        yes = (await agent.ChooseOptionalAsync(
+                        yes = (await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             $"Exile {CardName} from your graveyard to deal {RecursionDamage} damage to each creature?",
                             BotIntent.Wrath, CardName).ConfigureAwait(false));
                     }

@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -108,9 +109,9 @@ public static class CrawlingBarrensFactory
                 if (effectsInPlay == null) return; // no service wired — counters-only path
 
                 var ctrl = land.Controller ?? owner;
-                var agent = ctx.AgentFor(ctrl);
-                var animate = agent == null
-                    || await agent.ChooseOptionalAsync(
+                var animate = !ctx.Decisions.IsSeated(ctrl)
+                    || await ctx.Decisions.MayAsync(
+                        ctrl, ctx.Game,
                         $"Have {CardName} become a 0/0 Elemental creature until end of turn?",
                         BotIntent.Buff, CardName).ConfigureAwait(false);
                 if (!animate) return;

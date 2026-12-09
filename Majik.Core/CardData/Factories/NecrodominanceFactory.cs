@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -288,11 +289,10 @@ public static class NecrodominanceFactory
                 // CR 603.3a (#4225) — "you" is the resolving ability's controller.
                 var controller = ctx.You(card);
 
-                var agent = ctx.AgentFor(controller);
-                if (agent == null) return; // No decider → pay nothing (CR 119.1 — optional).
+                if (!ctx.Decisions.IsSeated(controller)) return; // No decider → pay nothing (CR 119.1 — optional).
 
-                var requested = await agent
-                    .ChooseXAsync(ctx.Game!, card, ctx.Ct)
+                var requested = await ctx.Decisions
+                    .XAsync(controller, ctx.Game, card, ctx.Ct)
                     .ConfigureAwait(false);
 
                 // CR 119.4 — clamp to the life the controller can actually

@@ -20,6 +20,7 @@ in card behaviour (structural step 9, umbrella
 | A card factory named by engine code (`MJKB10`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Paying a cost outside `Payment` (`CountedBans.Payment.txt`; `MJKB05`) | `Majik.Core`, `Majik.Core.Api`, `Majik.Bot` | `BannedApi.props`, `BannedApi.Payment.props` |
 | Pushing onto the stack outside the commit stage (`CountedBans.Stack.txt`; `MJKB05`) | `Majik.Core`, `Majik.Core.Api`, `Majik.Bot` | `BannedApi.props`, `BannedApi.Payment.props` |
+| Calling a prompt method past the decisions channel, or taking an agent in hand (`CountedBans.Decisions.txt`; `MJKB05`, #4613) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 | Process-wide fault sinks (`CountedBans.Diagnostics.txt`; `MJKB05`, #5023) | the four test projects, `Majik.TestSupport`, `Majik.Server.Tests` | `BannedApi.Tests.props`; `BannedApi.Diagnostics.props` for the server tests |
@@ -42,6 +43,12 @@ A seat is asked only through the game's decisions channel, which judges every an
 `IDecider.Decide`, `new AgentDecider`, `AgentRegistry.Registered` and the registry's agent table are banned
 outside the funnels (RS0030). Take an agent from `AgentRegistry.Get`, `ResolutionContext.AgentFor` or the
 driver's map, all of which ask through the channel.
+
+**Asking (CR 101.4).** Card code builds a decision record and asks it through `ResolutionContext.Decisions`
+(`PlayerDecisions.Of(player)` where there is no context); `IsSeated` says whether anybody answers, and
+`EffectQuestions` has the questions many cards ask in the same words. Calling an `IPlayerAgent` prompt method,
+`ResolutionContext.AgentFor`, `AgentRegistry.Get` and `PlayerDecisions.AgentOf` are counted per file: the
+counts fall as #4613 moves the call sites, and the list goes with `IPlayerAgent` (step 8.6).
 
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
