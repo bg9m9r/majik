@@ -59,8 +59,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// on the battlefield that is the permanent's controller at that moment
     /// (CR 108.4, 110.2: a stolen permanent's abilities are the thief's),
     /// stamped as it triggers and kept per firing like the source stamps
-    /// (#4225); before it triggers, and for a delayed trigger (CR 603.7d) or a
-    /// source off the battlefield, the player it was built for.
+    /// (#4225); for an ability that looks back at its source leaving, the
+    /// player who controlled it as it left (CR 603.10a, #5204). Before it
+    /// triggers, and for a delayed trigger (CR 603.7d) or a source off the
+    /// battlefield otherwise, the player it was built for.
     /// </summary>
     public Player Controller => ControllerWhenTriggered ?? SourceController() ?? _builtFor;
 
@@ -399,11 +401,18 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <see cref="NameSourceObject"/>) and controller for its stack entry;
     /// <paramref name="waitsForTheStack"/> when this firing is queued to be put
     /// on the stack.</summary>
-    internal void NoteSourceWhenTriggered(bool waitsForTheStack)
+    internal void NoteSourceWhenTriggered(bool waitsForTheStack, GameEvent? e = null)
     {
-        ControllerWhenTriggered = SourceController();
+        ControllerWhenTriggered = SourceController() ?? ControllerAsItLeft(e);
         if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered));
     }
+
+    // CR 603.3a, 603.10a — the source is gone, so it is read off the move: not
+    // whoever the ability was built or granted for (#5204).
+    private Player? ControllerAsItLeft(GameEvent? e) =>
+        this is not DelayedTriggeredAbility && e is CardMovedEvent moved
+        && Source is ICard card && LooksBackAtItsOwnLeave(moved, card)
+            ? moved.LkiController : null;
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
     internal void ForgetQueuedFirings()
