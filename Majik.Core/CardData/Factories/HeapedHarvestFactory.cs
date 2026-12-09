@@ -112,7 +112,9 @@ public static class HeapedHarvestFactory
             $"{CardName}: {label} — search a basic land -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a — the resolving ability's controller; a sacrificed
+                // Harvest is in its owner's graveyard (no controller).
+                var controller = ctx.You(card);
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 

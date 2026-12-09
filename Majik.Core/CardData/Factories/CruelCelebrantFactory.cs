@@ -135,7 +135,7 @@ public static class CruelCelebrantFactory
             $"{CardName}: each opponent loses 1 life + controller gains 1 life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card); // CR 603.10a, 109.5: its controller as it died
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, DrainAmount);

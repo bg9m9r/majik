@@ -229,7 +229,7 @@ public static class KalitasTraitorOfGhetFactory
                     // CR 105 / CR 111.4 — printed "2/2 black Zombie".
                     Colors: new[] { ManaColor.Black });
 
-                TokenFactory.CreateOnBattlefield(spec, owner, zoneServiceInPlay);
+                TokenFactory.CreateOnBattlefield(spec, rc.You(card), zoneServiceInPlay); // CR 109.5: "you" create it
             });
 
         var diesTrigger = new TriggeredAbility(

@@ -139,7 +139,7 @@ public static class ExperimentalSynthesizerFactory
             $"{CardName}: exile the top card of your library; until end of turn you may play that card",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: enters, or leaves as controlled
 
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — exile finds nothing (CR 701.20)

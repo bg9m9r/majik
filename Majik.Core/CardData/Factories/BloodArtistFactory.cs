@@ -132,9 +132,9 @@ public static class BloodArtistFactory
         });
 
         TriggeredAbility? diesTrigger = null;
-        var drainEffect = new Effect(
+        var drainEffect = Effect.WithContext(
             $"{CardName}: target player loses 1 life + controller gains 1 life",
-            () =>
+            rc =>
             {
                 // #3883 — the player chosen for the trigger's target (CR
                 // 603.3d); a test's explicit resolver wins. The deck build
@@ -143,8 +143,9 @@ public static class BloodArtistFactory
                 if (target == null && diesTrigger is { ChosenTargets: [[Player chosen, ..], ..] })
                     target = chosen;
                 if (target is not null) Fx.LoseLife(target, DrainAmount);
-                // CR 109.5 — "you" is the ability's controller.
-                Fx.GainLife(card.Controller ?? owner, GainAmount);
+                // CR 109.5, 603.10a — "you" is the ability's controller (the
+                // one the source had as it died), not the source's owner.
+                Fx.GainLife(rc.You(card), GainAmount);
             });
 
         diesTrigger = new TriggeredAbility(

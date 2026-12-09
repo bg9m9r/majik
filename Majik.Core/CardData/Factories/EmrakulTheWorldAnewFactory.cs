@@ -213,11 +213,11 @@ public static class EmrakulTheWorldAnewFactory
                 && e.FromZone == ZoneType.Battlefield
                 && e.ToZone != ZoneType.Battlefield);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: sacrifice all creatures you control (CR 603.6d)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it left
                 if (controller == null) return;
 
                 var bus = Majik.Core.Events.EventBusRegistry.Get(controller);

@@ -164,9 +164,9 @@ public static class ImplementOfCombustionFactory
         // the engine evaluates pre- or post-move (mirrors Ichor Wellspring's
         // LTB trigger).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             "Implement of Combustion: draw a card on LTB battlefield->graveyard",
-            () => Fx.DrawCards(owner, 1));
+            rc => Fx.DrawCards(rc.You(impl), 1)); // CR 603.10a, 109.5
 
         var diesTrigger = new TriggeredAbility(
             source: impl,

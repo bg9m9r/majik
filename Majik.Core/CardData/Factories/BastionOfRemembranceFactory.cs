@@ -155,7 +155,7 @@ public static class BastionOfRemembranceFactory
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549). The
                 // lifegain side always fires.
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card); // CR 603.10a, 109.5: its controller as it died
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, DrainAmount);

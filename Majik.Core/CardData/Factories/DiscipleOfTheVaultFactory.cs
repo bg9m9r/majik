@@ -124,9 +124,9 @@ public static class DiscipleOfTheVaultFactory
 
         TriggeredAbility? abilityHandle = null;
 
-        var loseLifeEffect = new Effect(
+        var loseLifeEffect = Effect.WithContext(
             $"{CardName}: target opponent loses 1 life",
-            () =>
+            rc =>
             {
                 if (abilityHandle == null) return;
                 if (abilityHandle.ChosenTargets.Count == 0
@@ -137,7 +137,7 @@ public static class DiscipleOfTheVaultFactory
                 // controller (the trigger reads "target opponent") and
                 // skip players already at <= 0 life (they'll be removed
                 // by SBAs anyway).
-                if (ReferenceEquals(chosen, owner)) return;
+                if (ReferenceEquals(chosen, rc.You(card))) return;
                 Fx.LoseLife(chosen, 1);
             });
 

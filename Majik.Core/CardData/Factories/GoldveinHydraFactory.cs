@@ -144,7 +144,7 @@ public static class GoldveinHydraFactory
                 var power = rc.SourceView(card).Power; // CR 603.10a
                 if (power <= 0) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5
                 for (var i = 0; i < power; i++)
                 {
                     // "tapped Treasure tokens": their status on entry (CR 110.5b).

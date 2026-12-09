@@ -107,7 +107,7 @@ public static class DoomedDissenterFactory
             $"{CardName} dies: create a 2/2 black Zombie creature token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it died
                 // CR 111 / 111.4 — create one 2/2 black Zombie creature token
                 // for the controller. No keywords on the token.
                 TokenFactory.CreateOnBattlefield(ZombieTokenSpec, controller, ResolvingGame.Zones(rc, zoneService));

@@ -149,11 +149,11 @@ public static class AetherworksMarvelFactory
                 return ReferenceEquals(e.DepartedCard.Controller, card.Controller);
             });
 
-        var deathEffect = new Effect(
+        var deathEffect = Effect.WithContext(
             $"{CardName}: controller gains {{E}} (a permanent died)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it died
                 controller.GainEnergy(EnergyPerDeath);
             });
 
