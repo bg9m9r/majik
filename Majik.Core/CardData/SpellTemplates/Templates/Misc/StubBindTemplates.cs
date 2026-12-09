@@ -206,7 +206,8 @@ public sealed class UntapAllYourCreaturesTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[] { Effect.WithContext("untap your creatures", rc =>
             {
-                foreach (var p in rc.YouOf(caster).Zones.Battlefield.GetCards().Creatures())
+                var you = rc.YouOf(caster);
+                foreach (var p in you.Zones.Battlefield.GetCards().Creatures())
                 {
                     Majik.Core.Primitives.Fx.Untap(p);
                 }
@@ -243,7 +244,8 @@ public sealed class PlusOneCounterEachYouControlTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[] { Effect.WithContext("+1/+1 each you control", rc =>
             {
-                foreach (var c in rc.YouOf(caster).Zones.Battlefield.GetCards().Creatures())
+                var you = rc.YouOf(caster);
+                foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
                 {
                     CountersService.Add(c, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                 }
