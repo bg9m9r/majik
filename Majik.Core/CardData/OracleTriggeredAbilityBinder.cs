@@ -756,22 +756,28 @@ public static class OracleTriggeredAbilityBinder
         {
             if (source is not Permanent gvSelf) break;
 
-            bool ControllerHasNoArtifacts()
+            static bool HasNoArtifacts(Player you)
             {
-                var c = gvSelf.Controller!;
-                foreach (var permanent in c.Zones.Battlefield.GetCards())
+                foreach (var permanent in you.Zones.Battlefield.GetCards())
                     if (CurrentTypes.HasType(permanent, CardType.Artifact)) return false;
                 return true;
             }
+
+            // At trigger time "you" is the source's controller (CR 603.3a).
+            bool ControllerHasNoArtifacts() => HasNoArtifacts(gvSelf.Controller!);
 
             var sacEffect = Effect.WithContext(
                 "~: sacrifice if you control no artifacts at end step",
                 ctx =>
                 {
-                    // CR 603.4 — re-check the intervening-if at resolution.
-                    if (!ControllerHasNoArtifacts()) return;
+                    // CR 603.4 — re-check the intervening-if at resolution, for
+                    // the controller of the resolving ability (CR 109.5).
+                    var you = ctx.You(gvSelf);
+                    if (!HasNoArtifacts(you)) return;
                     if (!ctx.SourceIsStillThatPermanent(gvSelf)) return;
-                    var holder = gvSelf.Controller!;
+                    // CR 701.21a — a player sacrifices only a permanent they control.
+                    if (!ReferenceEquals(gvSelf.Controller, you)) return;
+                    var holder = you;
                     var graveyardOwner = gvSelf.Owner!;
                     holder.Zones.Battlefield.RemoveCard(gvSelf);
                     graveyardOwner.Zones.Graveyard.AddCard(gvSelf);
@@ -918,17 +924,21 @@ public static class OracleTriggeredAbilityBinder
     {
         /// <summary>The text a player is shown for the line's effects (the
         /// order-triggers prompt). It names no player, so it is read off the
-        /// effects built for the source's current player.</summary>
+        /// effects built for the source's current player, once (the snapshot
+        /// reads it for every trigger on the stack).</summary>
         public string Description
         {
             get
             {
+                if (described is not null) return described;
                 var shownFor = source?.Controller ?? source?.Owner;
                 if (shownFor is null) return effectText;
-                var described = string.Join(" ", BuildEffects(effectText, shownFor, source, allPlayers).Select(e => e.Description));
-                return described.Length == 0 ? effectText : described;
+                var text = string.Join(" ", BuildEffects(effectText, shownFor, source, allPlayers).Select(e => e.Description));
+                return described = text.Length == 0 ? effectText : text;
             }
         }
+
+        private string? described;
 
         public async ValueTask ExecuteAsync(ResolutionContext ctx)
         {
