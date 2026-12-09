@@ -294,7 +294,7 @@ public class MoxDiamondFactoryTests
             return _yesNo.Task;
         }
 
-        public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+        public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult<ICard?>(_landPick);
 
         // Unused surface.

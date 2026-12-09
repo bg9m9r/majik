@@ -6262,7 +6262,6 @@ new ContinuousEffectsService	CardData/SkullclampTests.cs	2
 new Player	CardData/SkullclampTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SkyclaveApparitionTests.cs	12
 new ContinuousEffectsService	CardData/SkyclaveApparitionTests.cs	2
-new EventBus	CardData/SkyclaveApparitionTests.cs	1
 new Player	CardData/SkyclaveApparitionTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SkyscannerTests.cs	2
 new Player	CardData/SkyscannerTests.cs	1

@@ -18,7 +18,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// CR 508.1c — a creature can't attack if a restriction applies to it.
 /// The bridge installs a single
-/// <see cref="CombatRestrictionEffect"/> in predicate mode on the supplied
+/// <c>RuleEffects.Cant</c> in predicate mode on the supplied
 /// game-level <see cref="ContinuousEffectsService"/>:
 ///
 /// - <b>Restriction</b>: <see cref="CombatRestriction.CannotAttack"/>.
@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// The <see cref="StaticAbility"/> marker carries the printed description
 /// for shape tests / UI surface; the working enforcement is the
-/// predicate-mode <see cref="CombatRestrictionEffect"/>.
+/// predicate-mode <c>RuleEffects.Cant</c>.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Layer 7c power-modifying effects vs. timing</b>: the predicate
@@ -78,7 +78,7 @@ public static class EnsnaringBridgeFactory
 
     /// <summary>
     /// Construct Ensnaring Bridge. When <paramref name="effects"/> is
-    /// supplied, a predicate-mode <see cref="CombatRestrictionEffect"/>
+    /// supplied, a predicate-mode <c>RuleEffects.Cant</c>
     /// is registered: any creature whose current power exceeds the
     /// Bridge controller's hand size can't attack while the Bridge is on
     /// the battlefield (CR 508.1c).
@@ -99,7 +99,7 @@ public static class EnsnaringBridgeFactory
         // Static-ability marker — CR 113.3d / 603.6e. Functions while on
         // the battlefield. Description matches the printed text for shape
         // / UI surfacing. The working enforcement is the predicate-mode
-        // CombatRestrictionEffect below.
+        // RuleEffects.Cant below.
         // ----------------------------------------------------------------
         card.AddAbility(new StaticAbility(
             source: card,
@@ -125,17 +125,15 @@ public static class EnsnaringBridgeFactory
         // ----------------------------------------------------------------
         if (effects != null)
         {
-            effects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotAttack,
-                predicate: c =>
+            effects.Register(RuleEffects.StaticCant(
+                card,
+                CombatRestriction.CannotAttack,
+                c =>
                 {
                     var ctrl = card.Controller;
                     if (ctrl == null) return false;
                     return c.GetEffectivePower() > ctrl.Zones.Hand.Count; // #4352: an animated land too
-                },
-                isActiveGate: () => card.Zone == ZoneType.Battlefield,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+                }));
         }
 
         return card;

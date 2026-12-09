@@ -89,9 +89,9 @@ public class BloodghastTests
         _game.Place(_alice, card);
 
         var restriction = GetRegisteredEffects(effects)
-            .OfType<CombatRestrictionEffect>()
-            .SingleOrDefault(r => r.Restriction == CombatRestriction.CannotBlock
-                               && ReferenceEquals(r.Target, card));
+            .OfType<DefinedEffect>()
+            .SingleOrDefault(r => DefinedEffects.RuleOf(r) is Majik.Core.Layers.RuleChange.CantBlock
+                               && ReferenceEquals(r.Anchor, card));
 
         restriction.Should().NotBeNull(
             "can't block is a permanent restriction on Bloodghast (CR 509.1c)");

@@ -235,7 +235,8 @@ public sealed class DeckCardsBuiltWithoutServicesInAGameTests
             if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
             if (!cast) { cast = true; return LiveTable.Cast(thopter); }
             if (t.Facade.CurrentPhase == Majik.Core.StateMachine.StepStateType.PostCombatMain && unblockable is null)
-                unblockable = t.Facade.ContinuousEffects.RegisteredEffects.Any(e => e.GetType().Name == "CombatRestrictionEffect" && e.AppliesTo(kappa));
+                unblockable = t.Facade.ContinuousEffects.RegisteredEffects.Any(e => 
+                    Majik.Core.Effects.DefinedEffects.RuleOf(e) is Majik.Core.Layers.RuleChange.CantBeBlocked && e.AppliesTo(kappa));
             return null;
         }, maxTurns: 1);
 

@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 /// - The <b>can't-be-blocked-this-turn rider</b> mirrors
 ///   <see cref="EarthshakerKhenraFactory"/> /
 ///   <see cref="RoguesPassageFactory"/> — a single-target
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> (CR 509.1c / CR 702.x)
 ///   registered on the target's <see cref="Creature.ActiveEffects"/>. The
 ///   default <c>expiresAtEndOfTurn = true</c> matches the printed "this
@@ -148,6 +148,6 @@ public static class DistortionStrikeFactory
         // CR 509.1c / CR 702.x — single-target "can't be blocked" restriction.
         // expiresAtEndOfTurn defaults to true → "this turn" (CR 514.2).
         creature.ActiveEffects.Register(
-            new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, creature));
+            RuleEffects.Cant(CombatRestriction.CannotBeBlocked, creature));
     }
 }

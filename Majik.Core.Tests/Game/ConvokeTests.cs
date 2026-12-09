@@ -52,7 +52,7 @@ public class ConvokeTests
         public Task<BlockPlan> DeclareBlockersAsync(GameContext c, IReadOnlyList<Permanent> a, IReadOnlyList<Permanent> e, CancellationToken ct = default) => _inner.DeclareBlockersAsync(c, a, e, ct);
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? c, IReadOnlyList<ICard> p, CancellationToken ct = default) => _inner.ChooseScryDecisionAsync(c, p, ct);
         public Task<Majik.Core.Keywords.SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(GameContext? c, IReadOnlyList<ICard> p, CancellationToken ct = default) => _inner.ChooseSurveilDecisionAsync(c, p, ct);
-        public Task<ICard?> ChooseLibraryPickAsync(GameContext? c, IReadOnlyList<ICard> cs, string label, CancellationToken ct = default) => _inner.ChooseLibraryPickAsync(c, cs, label, ct);
+        public Task<ICard?> ChooseLibraryPickAsync(GameContext? c, IReadOnlyList<ICard> cs, string label, bool optional, CancellationToken ct = default) => _inner.ChooseLibraryPickAsync(c, cs, label, optional, ct);
     }
 
     [Fact]

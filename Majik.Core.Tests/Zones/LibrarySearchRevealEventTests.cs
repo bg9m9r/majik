@@ -67,7 +67,7 @@ public class LibrarySearchRevealEventTests : IDisposable
         public ICard? PickToReturn { get; init; }
 
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default) => Task.FromResult(PickToReturn);
 
         public Task<ICard?> ChooseFromRevealedAsync(GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) => throw new NotImplementedException();

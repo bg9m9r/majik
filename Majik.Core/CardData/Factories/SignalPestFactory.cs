@@ -18,7 +18,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - 0/1 Pest with the Artifact card type, mana cost {R}.
 /// - <b>Can't be blocked except by flying or reach (CR 509.1b)</b>: registered
-///   as a <see cref="CantBeBlockedExceptByEffect"/> on the supplied
+///   as a <c>RuleEffects.BlockableOnlyBy</c> on the supplied
 ///   <see cref="ContinuousEffectsService"/>. The predicate accepts a blocker
 ///   iff it has Flying or Reach — both querying through the layer system via
 ///   <see cref="Majik.Core.Combat.CombatAbilities"/>. <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/>
@@ -90,9 +90,9 @@ public static class SignalPestFactory
             // with flying or reach." Predicate is creature-only (non-creature
             // blockers are already disallowed by 509.1a, but we narrow to
             // Creature for the keyword query).
-            effects.Register(new CantBeBlockedExceptByEffect(
+            effects.Register(RuleEffects.BlockableOnlyBy(
                 source: card,
-                predicate: blocker => blocker is Creature c
+                blocker => blocker is Creature c
                     && (Majik.Core.Combat.CombatAbilities.HasFlying(c)
                         || Majik.Core.Combat.CombatAbilities.HasReach(c))));
         }

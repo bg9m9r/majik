@@ -276,7 +276,7 @@ public class SakuraTribeElderTests
         public Task<ICard?> ChooseLibraryPickAsync(
             global::Majik.Core.Game.GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             Calls++;

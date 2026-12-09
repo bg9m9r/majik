@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   that is BOTH white and blue gets +2/+2 (both clauses apply
 ///   independently, CR 613) plus lifelink and can't-be-blocked.
 /// - <b>"Can't be blocked" (blue clause)</b> via a predicate-mode
-///   <see cref="CombatRestrictionEffect"/> — same combat-restriction surface
+///   <c>RuleEffects.Cant</c> — same combat-restriction surface
 ///   as <see cref="BlightedAgentFactory"/>, but the predicate gates on
 ///   "is the enchanted creature AND is currently blue" so the restriction
 ///   tracks re-attachment and colour changes (CR 509.1c).
@@ -116,17 +116,13 @@ public static class SteelOfTheGodheadFactory
             // restriction gating on the enchanted creature being blue, so it
             // tracks re-attachment and colour changes. IsActiveGate ties the
             // restriction to the aura being on the battlefield AND attached.
-            continuousEffects.Register(new CombatRestrictionEffect(
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
                 CombatRestriction.CannotBeBlocked,
-                predicate: c =>
+                c =>
                     ReferenceEquals(card.AttachedTo, c)
                     && (c.ActiveEffects?.EffectiveColors(c)
-                        ?? CardColors.GetColors(c)).Contains(ManaColor.Blue),
-                isActiveGate: () =>
-                    card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                    && card.AttachedTo is { Zone: Majik.Core.Zones.ZoneType.Battlefield },
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+                        ?? CardColors.GetColors(c)).Contains(ManaColor.Blue)));
         }
 
         return card;

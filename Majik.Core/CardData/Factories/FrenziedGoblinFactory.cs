@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Target creature can't block this turn" (CR 509.1c)</b>: when the pay
 ///   succeeds AND the chosen target is still a <see cref="Creature"/> on the
 ///   battlefield (CR 608.2b illegal-target recheck), a
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> is registered against the
 ///   target creature's <see cref="Creature.ActiveEffects"/>. The default
 ///   <c>expiresAtEndOfTurn: true</c> matches the printed "this turn" rider
@@ -139,7 +139,7 @@ public static class FrenziedGoblinFactory
                 // null (shape tests) the grant silently no-ops.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         attackTrigger = new TriggeredAbility(

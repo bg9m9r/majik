@@ -143,7 +143,7 @@ public class AgentPromptYesNoFromHandTests
         var a = new Creature("A", "{1}", 1, 1);
         var b = new Creature("B", "{2}{R}", 2, 2);
         var pick = await agent.ChooseFromHandAsync(
-            p, new ICard[] { a, b }, BotIntent.CheatIntoPlay);
+            p, new ICard[] { a, b }, optional: false, BotIntent.CheatIntoPlay);
         pick.Should().BeSameAs(a);
     }
 
@@ -153,7 +153,7 @@ public class AgentPromptYesNoFromHandTests
         IPlayerAgent agent = new BareAgent();
         var p = _game.Alice;
         var pick = await agent.ChooseFromHandAsync(
-            p, Array.Empty<ICard>(), BotIntent.Discard);
+            p, Array.Empty<ICard>(), optional: false, BotIntent.Discard);
         pick.Should().BeNull();
     }
 
@@ -171,7 +171,7 @@ public class AgentPromptYesNoFromHandTests
         var mid = new Creature("Mid", "{2}{R}", 3, 3);
 
         var pick = await bot.ChooseFromHandAsync(
-            p, new ICard[] { cheap, expensive, mid }, BotIntent.Discard);
+            p, new ICard[] { cheap, expensive, mid }, optional: false, BotIntent.Discard);
 
         pick.Should().BeSameAs(expensive);
     }
@@ -185,7 +185,7 @@ public class AgentPromptYesNoFromHandTests
         var fatty = new Creature("Fatty", "{7}", 10, 10);
 
         var pick = await bot.ChooseFromHandAsync(
-            p, new ICard[] { small, fatty }, BotIntent.CheatIntoPlay);
+            p, new ICard[] { small, fatty }, optional: false, BotIntent.CheatIntoPlay);
 
         pick.Should().BeSameAs(fatty);
     }
@@ -237,7 +237,7 @@ public class AgentPromptYesNoFromHandTests
         var b = new Instant("B", "{U}");
         s.QueueFromHand(b);
         var pick = await s.ChooseFromHandAsync(
-            _game.Alice, new ICard[] { a, b }, BotIntent.Discard);
+            _game.Alice, new ICard[] { a, b }, optional: false, BotIntent.Discard);
         pick.Should().BeSameAs(b);
     }
 
@@ -248,7 +248,7 @@ public class AgentPromptYesNoFromHandTests
         var a = new Instant("A", "{R}");
         var b = new Instant("B", "{U}");
         var pick = await s.ChooseFromHandAsync(
-            _game.Alice, new ICard[] { a, b }, BotIntent.CheatIntoPlay);
+            _game.Alice, new ICard[] { a, b }, optional: false, BotIntent.CheatIntoPlay);
         pick.Should().BeSameAs(a);
     }
 
@@ -259,7 +259,7 @@ public class AgentPromptYesNoFromHandTests
         s.QueueFromHand((ICard?)null);
         var pick = await s.ChooseFromHandAsync(
             _game.Alice,
-            new ICard[] { new Instant("A", "{R}") },
+            new ICard[] { new Instant("A", "{R}") }, optional: false,
             BotIntent.CheatIntoPlay);
         pick.Should().BeNull();
     }
