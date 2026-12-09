@@ -1,0 +1,135 @@
+{
+  "properties": {
+    "abilities": {
+      "items": {
+        "$ref": "#/components/schemas/AbilityDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "cardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "cardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "counters": {
+      "additionalProperties": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "from": {
+      "type": "string"
+    },
+    "hidden": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "isFaceDown": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "manaCost": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "ownerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "power": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "producedManaColors": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "revealedCardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "stackEntryId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "summoningSickness": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "tapped": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "to": {
+      "type": "string"
+    },
+    "toughness": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "types": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "from",
+    "to"
+  ],
+  "type": "object"
+}

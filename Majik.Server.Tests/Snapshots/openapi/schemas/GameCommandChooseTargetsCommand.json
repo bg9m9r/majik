@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "targets"
+      ],
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "targetInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "targetInstanceIds"
+  ]
+}

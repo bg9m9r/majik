@@ -1,0 +1,144 @@
+{
+  "/decks/{id}": {
+    "delete": {
+      "operationId": "DeleteDeck",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "No Content"
+        },
+        "404": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckError"
+              }
+            }
+          },
+          "description": "Not Found"
+        }
+      },
+      "tags": [
+        "Decks"
+      ]
+    },
+    "get": {
+      "operationId": "GetDeck",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckDto"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "404": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckError"
+              }
+            }
+          },
+          "description": "Not Found"
+        }
+      },
+      "tags": [
+        "Decks"
+      ]
+    },
+    "put": {
+      "operationId": "UpdateDeck",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateDeckRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckDto"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckError"
+              }
+            }
+          },
+          "description": "Bad Request"
+        },
+        "404": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckError"
+              }
+            }
+          },
+          "description": "Not Found"
+        },
+        "409": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckError"
+              }
+            }
+          },
+          "description": "Conflict"
+        }
+      },
+      "tags": [
+        "Decks"
+      ]
+    }
+  }
+}

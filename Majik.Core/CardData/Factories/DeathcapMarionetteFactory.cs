@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -92,11 +93,10 @@ public static class DeathcapMarionetteFactory
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
                 var controller = card.Controller ?? owner;
 
-                var agent = ctx.AgentFor(controller);
-                if (agent == null) return; // no decision-maker → "you may" declines.
+                if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" declines.
 
-                var wantsTo = await agent
-                    .ChooseYesNoAsync(ctx.Game, $"Mill {MillCount} cards?", CardName, ctx.Ct)
+                var wantsTo = await ctx.Decisions
+                    .YesNoAsync(controller, ctx.Game, $"Mill {MillCount} cards?", CardName, ctx.Ct)
                     .ConfigureAwait(false);
                 if (!wantsTo) return;
 

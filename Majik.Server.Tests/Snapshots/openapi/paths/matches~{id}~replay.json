@@ -1,0 +1,63 @@
+{
+  "/matches/{id}/replay": {
+    "get": {
+      "operationId": "GetMatchReplay",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchReplayDto"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "403": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchError"
+              }
+            }
+          },
+          "description": "Forbidden"
+        },
+        "404": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchError"
+              }
+            }
+          },
+          "description": "Not Found"
+        },
+        "409": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchError"
+              }
+            }
+          },
+          "description": "Conflict"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

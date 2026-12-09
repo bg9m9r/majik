@@ -29,6 +29,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Majik.Server\Majik.Server.csproj" />
     <ProjectReference Include="..\Majik.Core.Api\Majik.Core.Api.csproj" />
+    <!-- FolderSnapshot: the contract snapshot is a folder, one file for each record. -->
+    <ProjectReference Include="..\Majik.TestSupport\Majik.TestSupport.csproj" />
   </ItemGroup>
 
 </Project>

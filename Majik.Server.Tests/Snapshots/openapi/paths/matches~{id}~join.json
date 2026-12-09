@@ -1,0 +1,36 @@
+{
+  "/matches/{id}/join": {
+    "post": {
+      "operationId": "JoinMatch",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/JoinMatchRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

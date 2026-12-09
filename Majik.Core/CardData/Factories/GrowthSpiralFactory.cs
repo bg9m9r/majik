@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -136,7 +137,8 @@ public static class GrowthSpiralFactory
         if (agent != null)
         {
             // CR 117.1a — optional "you may" gesture, resolved by the agent.
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    controller, ctx.Game,
                     "Put a land card from your hand onto the battlefield?",
                     BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);

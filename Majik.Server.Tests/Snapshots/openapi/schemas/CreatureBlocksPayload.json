@@ -1,0 +1,33 @@
+{
+  "properties": {
+    "attackerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "attackerName": {
+      "type": "string"
+    },
+    "blockerControllerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "blockerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "blockerName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "blockerId",
+    "blockerName",
+    "blockerControllerId",
+    "attackerId",
+    "attackerName"
+  ],
+  "type": "object"
+}

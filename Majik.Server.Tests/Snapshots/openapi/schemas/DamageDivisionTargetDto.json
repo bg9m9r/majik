@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "lethalDamage": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "suggestedAmount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "targetId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "targetId",
+    "name"
+  ],
+  "type": "object"
+}

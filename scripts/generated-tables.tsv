@@ -1,15 +1,18 @@
 # The generated tables, listed once (#5085). Read by tools/pr-refresh.sh, scripts/merge-rows.py
 # (which files merge by row; .gitattributes names the same ones) and the guard tests' failure
-# messages (Majik.TestSupport/GeneratedTables.cs). A new table or MAJIK_UPDATE_* switch goes here,
-# or tools/pr-refresh.tests.sh fails in CI. Tab separated:
+# messages (Majik.TestSupport/GeneratedTables.cs). A new table, folder snapshot or MAJIK_UPDATE_*
+# or MAJIK_REGEN_* switch goes here, or tools/pr-refresh.tests.sh fails in CI. Tab separated:
 #
 # name     the generator; rows with one name are written by one run
 # path     the file, as a glob from the repository root
-# key      how many leading columns name a row (0: the whole line), for the row merge
+# key      how many leading columns name a row (0: the whole line), for the row merge; "-" no rows
 # judge    what a regeneration may not do: "count" no count above the merge's; "total" a count
-#          table whose own generator refuses a rise; "N=a,b" column N may not turn into a or b;
+#          table whose own generator refuses a rise, and where the sum for a first column may not
+#          end above both sides'; "N=a,b" column N may not turn into a or b;
 #          "N!a,b" column N may not turn into anything but a or b; "manual" never run by
-#          pr-refresh; "-" the check tests judge it
+#          pr-refresh; "-" the check tests judge it; "files" a folder with one file for each record
+#          (#4898); "old" a file no longer there, which an older branch still changes. The last two
+#          are no row tables: not in .gitattributes, not merged by row, judged by the check tests
 # switch   the variable (or script) that writes it; "-" kept by hand: checked, never written
 # project  the test project of write and check
 # write    the tests that write, comma separated
@@ -36,6 +39,9 @@ enters	Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv	1	2=d
 handchoice	Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv	1	2=unmeasured	MAJIK_UPDATE_HAND_CHOICE_INVENTORY	Majik.Core.Api.Tests	HandChoiceInventoryTests.EveryYouChooseACard	HandChoiceInventoryTests	-	2
 sweepers	Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv	1	2=none	MAJIK_UPDATE_SWEEPER_INVENTORY	Majik.Core.Api.Tests	SweeperInventoryInAGameTests.EveryUnqualifiedSweeper	SweeperInventoryInAGameTests	-	2
 maytriggers	Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv	1	2=not-asked,unmeasured	MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY	Majik.Core.Api.Tests	TriggeredMayInventoryTests.EveryTriggeredYouMay	TriggeredMayInventoryTests	-	2
+parity	Majik.Core.Tests/CardData/Definitions/golden/*	-	files	MAJIK_REGEN_JSON_PARITY	Majik.Core.Tests	JsonCardDefToCardDefParityTests.AllEmbeddedJsonCards_Digest_MatchesGolden	JsonCardDefToCardDefParityTests	-	2
+openapi	Majik.Server.Tests/Snapshots/openapi/*	-	files	MAJIK_REGEN_OPENAPI	Majik.Server.Tests	OpenApiContractDriftTests.EmittedOpenApiDocument_MatchesCommittedSnapshot	OpenApiContractDriftTests	-	2
+openapi	Majik.Server.Tests/Snapshots/openapi.v1.json	-	old	MAJIK_REGEN_OPENAPI	Majik.Server.Tests	-	-	-	2
 funnels	*/BannedApiFunnels.tsv	2	-	-	-	-	-	-	2
 sourcezones	Majik.Core.Tests/Abilities/source-zone-checks.tsv	1	-	-	Majik.Core.Tests	-	EntersEffectSourceGuardTests	-	2
 notcastable	Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt	0	-	-	Majik.Core.Tests	-	PartialTemplateBindsTests	-	2

@@ -1,0 +1,33 @@
+{
+  "/matches/{id}/can-report": {
+    "get": {
+      "operationId": "CanReportMatch",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanReportResponse"
+              }
+            }
+          },
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

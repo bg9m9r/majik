@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "phase": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "phase"
+  ],
+  "type": "object"
+}

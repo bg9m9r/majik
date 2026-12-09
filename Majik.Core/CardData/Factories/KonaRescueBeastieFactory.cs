@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -170,7 +171,8 @@ public static class KonaRescueBeastieFactory
         // Sakura-Tribe Scout / Cultivator Colossus / Stoneforge Mystic).
         if (agent != null)
         {
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    controller, ctx.Game,
                     "Survival — put a permanent card from your hand onto the battlefield?",
                     BotIntent.CheatIntoPlay, CardName, ctx.Ct).ConfigureAwait(false);
             if (!optIn) return;

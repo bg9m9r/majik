@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -245,7 +246,8 @@ public static class TheGooseMotherFactory
                 if (SacrificeChoice.Eligible(controller, p => p.HasSubtype(CardSubtype.Food)).Count == 0) return;
                 var agent = ctx.AgentFor(controller);
                 bool sac = agent == null
-                    || await agent.ChooseOptionalAsync(
+                    || await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         "Sacrifice a Food to draw a card?",
                         BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
                 if (!sac) return;

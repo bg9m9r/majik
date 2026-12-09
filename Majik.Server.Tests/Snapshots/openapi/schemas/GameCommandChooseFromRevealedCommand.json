@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "chooseFromRevealed"
+      ],
+      "type": "string"
+    },
+    "instanceId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "instanceId"
+  ]
+}

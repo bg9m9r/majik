@@ -1,0 +1,47 @@
+{
+  "properties": {
+    "at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "decision": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/BotDecision"
+        }
+      ]
+    },
+    "event": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/EventDto"
+        }
+      ]
+    },
+    "kind": {
+      "type": "string"
+    },
+    "seq": {
+      "format": "int64",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "seq",
+    "at",
+    "kind",
+    "event",
+    "decision"
+  ],
+  "type": "object"
+}

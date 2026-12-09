@@ -1,0 +1,26 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "activateAbility"
+      ],
+      "type": "string"
+    },
+    "abilityId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "permanentInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "permanentInstanceId",
+    "abilityId"
+  ]
+}

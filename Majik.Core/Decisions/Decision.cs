@@ -34,7 +34,8 @@ public abstract record Decision(Player For, DecisionContext Context)
     /// that same method, so a call that goes through the channel reaches the
     /// agent exactly as it did before. Null for a decision asked natively,
     /// which goes to the method its record and reason name
-    /// (<see cref="AgentDecider.RouteOf"/>). Gone with <c>IPlayerAgent</c>.
+    /// (<see cref="AgentDecider.RouteOf"/>), except where a shared question names
+    /// one (<c>EffectQuestions.YesNoAsync</c>). Gone with <c>IPlayerAgent</c>.
     /// </summary>
     internal PromptMethod? Via { get; init; }
 

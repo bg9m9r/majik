@@ -1,0 +1,21 @@
+{
+  "properties": {
+    "abilityId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "permanentInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "permanentInstanceId",
+    "abilityId",
+    "kind"
+  ],
+  "type": "object"
+}

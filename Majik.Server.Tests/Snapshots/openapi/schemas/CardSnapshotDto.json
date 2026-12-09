@@ -1,0 +1,215 @@
+{
+  "properties": {
+    "abilities": {
+      "items": {
+        "$ref": "#/components/schemas/AbilityDto"
+      },
+      "type": "array"
+    },
+    "chosenCardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "chosenCreatureType": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "colors": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "counters": {
+      "additionalProperties": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "faceDownCard": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/CardSnapshotDto"
+        }
+      ]
+    },
+    "imprintedCards": {
+      "items": {
+        "$ref": "#/components/schemas/CardSnapshotDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "instanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "isCommander": {
+      "default": false,
+      "type": "boolean"
+    },
+    "isFaceDown": {
+      "default": false,
+      "type": "boolean"
+    },
+    "isPlayable": {
+      "default": true,
+      "type": "boolean"
+    },
+    "isRevealed": {
+      "default": false,
+      "type": "boolean"
+    },
+    "keywords": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "loyalty": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "manaCost": {
+      "type": "string"
+    },
+    "manaValue": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "notPlayableReason": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "notPlayableSummary": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "ownerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "power": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "producedManaColors": {
+      "default": "",
+      "type": "string"
+    },
+    "subtypes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "summoningSickness": {
+      "type": "boolean"
+    },
+    "supertypes": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "tapped": {
+      "type": "boolean"
+    },
+    "toughness": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "types": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "unprovenKeywords": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "zone": {
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "instanceId",
+    "name",
+    "manaCost",
+    "types",
+    "power",
+    "toughness",
+    "tapped",
+    "summoningSickness",
+    "abilities"
+  ],
+  "type": "object"
+}

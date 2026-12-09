@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "attackerInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "defenderId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "attackerInstanceId",
+    "defenderId"
+  ],
+  "type": "object"
+}

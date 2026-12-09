@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "chooseCardName"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

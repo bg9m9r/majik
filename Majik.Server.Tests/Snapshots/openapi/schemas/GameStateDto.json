@@ -1,0 +1,95 @@
+{
+  "properties": {
+    "activePlayerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "format": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "gameId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "lethalCommanderDamage": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "phase": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "players": {
+      "items": {
+        "$ref": "#/components/schemas/PlayerDto"
+      },
+      "type": "array"
+    },
+    "priorityPlayerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "seq": {
+      "default": 0,
+      "format": "int64",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "stack": {
+      "items": {
+        "$ref": "#/components/schemas/StackObjectDto"
+      },
+      "type": "array"
+    },
+    "standing": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/StandingDto"
+        }
+      ]
+    },
+    "turnNumber": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "youPlayerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "gameId",
+    "turnNumber",
+    "phase",
+    "activePlayerId",
+    "players",
+    "stack"
+  ],
+  "type": "object"
+}

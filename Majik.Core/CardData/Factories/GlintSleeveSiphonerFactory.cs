@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -191,14 +192,14 @@ public static class GlintSleeveSiphonerFactory
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < UpkeepEnergyCost) return;
 
-                var agent = ctx.AgentFor(controller);
                 bool pay;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // Resolution-time optional-cost prompt (CR 603.4). A
                     // card for {E}{E} plus 1 life is card advantage with a
                     // small life downside.
-                    pay = await agent.ChooseOptionalAsync(
+                    pay = await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             $"{CardName}: pay {{E}}{{E}} to draw a card and lose {UpkeepLifeLoss} life?",
                             BotIntent.CardAdvantage | BotIntent.LoseLife, CardName)
                         .ConfigureAwait(false);

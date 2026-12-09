@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "kind": {
+      "type": "string"
+    },
+    "permanentIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "permanentIds",
+    "text"
+  ],
+  "type": "object"
+}

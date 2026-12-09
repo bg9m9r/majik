@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -218,11 +219,11 @@ public static class ContainmentConstructFactory
 
     private static async ValueTask<bool> ShouldExileDiscardAsync(ICard discarded, Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
         // CR 603.1 may-clause. Default auto-accept (BotIntent.CardAdvantage)
         // so tests with no agent registered take the upside branch.
-        if (agent == null) return true;
-        return await agent.ChooseOptionalAsync(
+        if (!ctx.Decisions.IsSeated(controller)) return true;
+        return await ctx.Decisions.MayAsync(
+            controller, ctx.Game,
             $"Exile {discarded.Name} discarded by {controller.Name}?",
             BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
     }

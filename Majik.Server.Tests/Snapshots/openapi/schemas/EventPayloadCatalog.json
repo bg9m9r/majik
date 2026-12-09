@@ -1,0 +1,159 @@
+{
+  "properties": {
+    "abilityActivated": {
+      "$ref": "#/components/schemas/AbilityActivatedPayload"
+    },
+    "attackersDeclared": {
+      "$ref": "#/components/schemas/AttackersDeclaredPayload"
+    },
+    "blockersDeclared": {
+      "$ref": "#/components/schemas/BlockersDeclaredPayload"
+    },
+    "cardCycled": {
+      "$ref": "#/components/schemas/CardCycledPayload"
+    },
+    "cardDrawn": {
+      "$ref": "#/components/schemas/CardDrawnPayload"
+    },
+    "cardMoved": {
+      "$ref": "#/components/schemas/CardMovedPayload"
+    },
+    "cardRevealed": {
+      "$ref": "#/components/schemas/CardRevealedPayload"
+    },
+    "combatPhase": {
+      "$ref": "#/components/schemas/CombatPhasePayload"
+    },
+    "continuousEffectAdded": {
+      "$ref": "#/components/schemas/ContinuousEffectAddedPayload"
+    },
+    "continuousEffectRemoved": {
+      "$ref": "#/components/schemas/ContinuousEffectRemovedPayload"
+    },
+    "costsPaid": {
+      "$ref": "#/components/schemas/CostsPaidPayload"
+    },
+    "counterAdded": {
+      "$ref": "#/components/schemas/CounterAddedPayload"
+    },
+    "creatureAttacks": {
+      "$ref": "#/components/schemas/CreatureAttacksPayload"
+    },
+    "creatureBlocks": {
+      "$ref": "#/components/schemas/CreatureBlocksPayload"
+    },
+    "damageDealt": {
+      "$ref": "#/components/schemas/DamageDealtPayload"
+    },
+    "discarded": {
+      "$ref": "#/components/schemas/DiscardedPayload"
+    },
+    "extraPhaseAdded": {
+      "$ref": "#/components/schemas/ExtraPhaseAddedPayload"
+    },
+    "extraTurnAdded": {
+      "$ref": "#/components/schemas/ExtraTurnAddedPayload"
+    },
+    "gameStateChanged": {
+      "$ref": "#/components/schemas/GameStateChangedPayload"
+    },
+    "libraryShuffled": {
+      "$ref": "#/components/schemas/LibraryShuffledPayload"
+    },
+    "lifeChanged": {
+      "$ref": "#/components/schemas/LifeChangedPayload"
+    },
+    "lifePaid": {
+      "$ref": "#/components/schemas/LifePaidPayload"
+    },
+    "loopSafetyNetTripped": {
+      "$ref": "#/components/schemas/LoopSafetyNetTrippedPayload"
+    },
+    "manaAbilityActivated": {
+      "$ref": "#/components/schemas/ManaAbilityActivatedPayload"
+    },
+    "permanentSacrificed": {
+      "$ref": "#/components/schemas/PermanentSacrificedPayload"
+    },
+    "permanentTapped": {
+      "$ref": "#/components/schemas/PermanentTappedPayload"
+    },
+    "phaseStateChanged": {
+      "$ref": "#/components/schemas/PhaseStateChangedPayload"
+    },
+    "playerLost": {
+      "$ref": "#/components/schemas/PlayerLostPayload"
+    },
+    "priorityPlayer": {
+      "$ref": "#/components/schemas/PriorityPlayerPayload"
+    },
+    "spellCountered": {
+      "$ref": "#/components/schemas/SpellCounteredPayload"
+    },
+    "stackObject": {
+      "$ref": "#/components/schemas/StackObjectPayload"
+    },
+    "stepStarted": {
+      "$ref": "#/components/schemas/StepStartedPayload"
+    },
+    "surveil": {
+      "$ref": "#/components/schemas/SurveilPayload"
+    },
+    "targetsChosen": {
+      "$ref": "#/components/schemas/TargetsChosenPayload"
+    },
+    "triggeredAbilityCountered": {
+      "$ref": "#/components/schemas/TriggeredAbilityCounteredPayload"
+    },
+    "triggeredAbilityTriggered": {
+      "$ref": "#/components/schemas/TriggeredAbilityTriggeredPayload"
+    },
+    "turnEnded": {
+      "$ref": "#/components/schemas/TurnEndedPayload"
+    },
+    "turnStarted": {
+      "$ref": "#/components/schemas/TurnStartedPayload"
+    }
+  },
+  "required": [
+    "cardMoved",
+    "cardDrawn",
+    "cardRevealed",
+    "lifeChanged",
+    "gameStateChanged",
+    "phaseStateChanged",
+    "stepStarted",
+    "turnStarted",
+    "turnEnded",
+    "extraPhaseAdded",
+    "playerLost",
+    "stackObject",
+    "damageDealt",
+    "counterAdded",
+    "continuousEffectAdded",
+    "continuousEffectRemoved",
+    "abilityActivated",
+    "permanentTapped",
+    "triggeredAbilityTriggered",
+    "attackersDeclared",
+    "blockersDeclared",
+    "creatureAttacks",
+    "creatureBlocks",
+    "discarded",
+    "permanentSacrificed",
+    "spellCountered",
+    "triggeredAbilityCountered",
+    "manaAbilityActivated",
+    "lifePaid",
+    "costsPaid",
+    "targetsChosen",
+    "priorityPlayer",
+    "combatPhase",
+    "libraryShuffled",
+    "surveil",
+    "cardCycled",
+    "extraTurnAdded",
+    "loopSafetyNetTripped"
+  ],
+  "type": "object"
+}

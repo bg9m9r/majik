@@ -1,0 +1,35 @@
+{
+  "properties": {
+    "mainboard": {
+      "items": {
+        "$ref": "#/components/schemas/DeckCardEntryDto"
+      },
+      "type": "array"
+    },
+    "sideboard": {
+      "items": {
+        "$ref": "#/components/schemas/DeckCardEntryDto"
+      },
+      "type": "array"
+    },
+    "unknown": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "mainboard",
+    "sideboard",
+    "unknown",
+    "warnings"
+  ],
+  "type": "object"
+}

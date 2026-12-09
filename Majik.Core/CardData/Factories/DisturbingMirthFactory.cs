@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -155,9 +156,9 @@ public static class DisturbingMirthFactory
                 // (CR 120.2).
                 if (!sacCost.CanPay(controller)) return;
 
-                var agent = ctx.AgentFor(controller);
-                bool sac = agent == null
-                    || await agent.ChooseOptionalAsync(
+                bool sac = !ctx.Decisions.IsSeated(controller)
+                    || await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         "Sacrifice another enchantment or creature to draw two cards?",
                         BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
 

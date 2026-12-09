@@ -1,0 +1,48 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "mana"
+      ],
+      "type": "string"
+    },
+    "phyrexianLifePips": {
+      "items": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "plan": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/PaymentPlanDto"
+        }
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "sourceInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "sourceInstanceIds"
+  ]
+}

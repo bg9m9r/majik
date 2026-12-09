@@ -31,7 +31,7 @@ internal sealed class ChannelAgent : IPlayerAgent
     internal static readonly IReadOnlyList<ManaColor> FiveColors =
         [ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green];
 
-    private static readonly IReadOnlyList<string> TwoPileNames = ["The first pile", "The second pile"];
+    internal static readonly IReadOnlyList<string> TwoPileNames = ["The first pile", "The second pile"];
 
     private readonly IDecider _decider;
 

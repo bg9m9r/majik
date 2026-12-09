@@ -140,7 +140,7 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
         {
             var source = sources.SingleOrDefault(s => s.Contains($"[CardName(\"{name}\")]", StringComparison.Ordinal));
             source.Should().NotBeNull($"{name} has a factory");
-            source!.Should().MatchRegex(@"(ctx|rc|context)\.Agent\b|AgentFor\(",
+            source!.Should().MatchRegex(@"(ctx|rc|context)\.(Agent|Decisions)\b|AgentFor\(",
                 $"{name} asks through the resolving context, not a captured agent");
         }
     }
@@ -155,7 +155,7 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
         var askingTwice = Repo.Search(null, implementedOnly: true, limit: int.MaxValue)
             .Where(e => OptionalTriggerBinder.Covers(e.Name, e.OracleText) && !Known.ContainsKey(e.Name))
             .Where(e => sources.Any(s => s.Contains($"[CardName(\"{e.Name}\")]", StringComparison.Ordinal)
-                && System.Text.RegularExpressions.Regex.IsMatch(Code(s), @"\.Choose(YesNo|Optional)Async\(")))
+                && System.Text.RegularExpressions.Regex.IsMatch(Code(s), @"\.(Choose(YesNo|Optional)|May|YesNo)Async\(|new YesNo\(")))
             .Select(e => e.Name)
             .ToList();
         askingTwice.Should().BeEmpty("the trigger already asks (CR 603.5); a second yes/no in the body asks twice");

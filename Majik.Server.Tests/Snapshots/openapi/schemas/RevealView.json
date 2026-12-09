@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "eligibleInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "label": {
+      "type": "string"
+    },
+    "optional": {
+      "type": "boolean"
+    },
+    "revealed": {
+      "items": {
+        "$ref": "#/components/schemas/CardSnapshotDto"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "revealed",
+    "eligibleInstanceIds",
+    "optional",
+    "label"
+  ],
+  "type": "object"
+}

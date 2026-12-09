@@ -40,7 +40,7 @@ unlisted() ( # unlisted <tree>
     switches=$(table_rows | cut -d'|' -f5)
     while IFS= read -r switch; do
         [[ -z $switch ]] || grep -qxF "$switch" <<<"$switches" || { echo "unlisted switch $switch"; status=1; }
-    done < <(git grep -hoE 'MAJIK_UPDATE_[A-Z0-9]+(_[A-Z0-9]+)*' -- '*.cs' '*.py' '*.sh' ':!tools/pr-refresh.tests.sh' | sort -u)
+    done < <(git grep -hoE 'MAJIK_(UPDATE|REGEN)_[A-Z0-9]+(_[A-Z0-9]+)*' -- '*.cs' '*.py' '*.sh' ':!tools/pr-refresh.tests.sh' | sort -u)
     exit $status
 )
 # Every generator names tests, a switch and files that exist: a renamed or moved
@@ -50,7 +50,7 @@ generators_exist() (
     cd "$repo" || exit 1
     status=0
     while IFS='|' read -r name path key judge switch project write checks also stage; do
-        [[ -n $(git ls-files -- ":(glob)$path") ]] || { echo "$name: nothing at $path" >&2; status=1; }
+        [[ $judge == old || -n $(git ls-files -- ":(glob)$path") ]] || { echo "$name: nothing at $path" >&2; status=1; }
         [[ $also == - || -n $(git ls-files -- "$also") ]] || { echo "$name: nothing at $also" >&2; status=1; }
         if [[ $switch == MAJIK_* ]]; then
             git grep -q "$switch" -- '*.cs' || { echo "$name: no switch $switch" >&2; status=1; }
@@ -75,6 +75,31 @@ required_checks_exist() (
         grep -qE "^  ${required%%:*}:" "${required#*:}" || { echo "no job ${required%%:*} in ${required#*:}" >&2; exit 1; }
     done
 )
+# The folder snapshots (#4898) are no *.tsv files, so they are asked for by name:
+# each path, the old single files too, and a generator that a refresh runs.
+snapshots_listed() ( # snapshots_listed <folder of the list>
+    source "$here/pr-refresh.sh"
+    load_tables "$1"
+    status=0
+    while read -r name path; do
+        [[ $(kind_of "$path") == "$name" ]] || { echo "$path is not $name"; status=1; }
+        all_generators | grep -qx "$name" || { echo "no generator $name"; status=1; }
+    done <<'PATHS'
+parity Majik.Core.Tests/CardData/Definitions/golden/a-card.json
+parity Majik.Core.Tests/CardData/Definitions/golden/json-carddef-parity.txt
+openapi Majik.Server.Tests/Snapshots/openapi/schemas/A.json
+openapi Majik.Server.Tests/Snapshots/openapi.v1.json
+PATHS
+    exit $status
+)
+check "the parity and OpenAPI generators are listed" snapshots_listed "$repo/scripts"
+for dropped in parity openapi; do
+    mkdir -p "$T/no-$dropped"
+    grep -v "^$dropped	" "$repo/scripts/generated-tables.tsv" >"$T/no-$dropped/generated-tables.tsv"
+    found=$(snapshots_listed "$T/no-$dropped"); code=$?
+    check "and that check fails without $dropped" test "$code" == 1
+    check "naming it" grep -qx "no generator $dropped" <<<"$found"
+done
 check "every required check names a workflow file that has its job" required_checks_exist
 check "every generated table and switch is in the list" unlisted "$repo"
 check "the list, .gitattributes and the row merge agree" python3_or_python "$repo/scripts/merge-rows.py" --self-test
@@ -88,7 +113,7 @@ cat >"$T/bin/dotnet" <<'EOF'
 # generator writes what $FAKE_GH/drift/<switch>/ holds, as the real test would,
 # and a run with no switch fails until the tree holds it, as the guard would)
 [[ $1 == test ]] || exit 0
-switches=$(compgen -e | grep '^MAJIK_UPDATE_' | sort | tr '\n' ' ')
+switches=$(compgen -e | grep -E '^MAJIK_(UPDATE|REGEN)_' | sort | tr '\n' ' ')
 echo "${switches:-check }$*" >>"$FAKE_GH/dotnet-calls"
 case ${FAKE_DOTNET:-} in
     fail) echo "  Failed A.GeneratorTests.Writes [1 ms]"; echo "Failed!  - Failed:     1, Passed:     0"; exit 1 ;;
@@ -138,8 +163,23 @@ cp "$here/pr-refresh.sh" tools/
 # The real list may be empty: the copy under test gets a sample entry.
 sed -i '/^FLAKY_TESTS=($/a SampleTests.FailsNowAndThen' tools/pr-refresh.sh
 cp "$here/../scripts/merge-rows.py" "$here/../scripts/generated-tables.tsv" scripts/
-# The baseline script builds the solution: here it only says it was called.
-printf 'import os\nopen(os.path.join(os.environ["FAKE_GH"], "banned-calls"), "a").write("update\\n")\n' >scripts/banned-api-baseline.py
+# The baseline script builds the solution: here it says it was called, and when
+# $FAKE_GH/uses says what the build would report, the real one runs on that.
+cp "$here/../scripts/banned-api-baseline.py" scripts/banned_real.py
+cat >scripts/banned-api-baseline.py <<'EOF'
+import os, sys
+fake = os.environ["FAKE_GH"]
+open(os.path.join(fake, "banned-calls"), "a").write("update\n")
+uses = os.path.join(fake, "uses")
+if os.path.exists(uses):
+    sys.dont_write_bytecode = True
+    import banned_real as real
+    real.PROJECTS = ["Majik.Core"]
+    real.subprocess.run = lambda *a, **k: None
+    real.reported = lambda project: {(s, f): int(n) for s, f, n in real.rows(uses)}
+    real.update(False)
+EOF
+mkdir -p Majik.Core && : >Majik.Core/BannedApiFunnels.tsv
 mkdir -p Majik.Core.Tests/Zones Majik.Core.Tests/Multiplayer Majik.Core.Api.Tests/DeckCoverage
 printf '# kind\tfile\tcount\nadd\tA.cs\t2\nadd\tB.cs\t1\n' >Majik.Core.Tests/Zones/zone-funnel-sites.tsv
 printf 'deck\tlist\tcard\tcopies\tstatus\tdetail\nBurn\tmain\tBolt\t4\tworks\t\n' >Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv
@@ -149,6 +189,7 @@ chmod +x tools/*.sh
 printf 'line\t1\tbase\n' >Majik.Core/CardData/Records/a-card.tsv
 printf '# ratchet\tkey\tfrom\tto\twhy\n' >Majik.TestSupport/ratchet-growth.tsv
 echo 'class Source { int a = 1; }' >Majik.Core/Source.cs
+mkdir -p Majik.Server.Tests/Snapshots && echo base >Majik.Server.Tests/Snapshots/openapi.v1.json
 printf '# symbol	file	count
 S	a.cs	5
 S	b.cs	4
@@ -169,6 +210,7 @@ branch() { # branch <name> <command>: a pull request branch off the base
 record() { printf 'line\t1\t%s\n' "$1" >Majik.Core/CardData/Records/a-card.tsv; }
 growth() { printf 'r\t%s\t0\t1\twhy\n' "$1" >>Majik.TestSupport/ratchet-growth.tsv; }
 branch pr-clean 'echo x >clean.txt'
+branch pr-old-snapshot 'echo theirs >Majik.Server.Tests/Snapshots/openapi.v1.json'
 branch pr-generated 'record theirs-pr'
 branch pr-rows 'growth b'
 branch pr-source 'record theirs-pr; echo "class Source { int a = 2; }" >Majik.Core/Source.cs'
@@ -183,6 +225,9 @@ for name in drift raise worse checkfail current none opt-out; do branch "pr-$nam
 record from-main
 growth a
 echo 'class Source { int a = 3; }' >Majik.Core/Source.cs
+git rm -q Majik.Server.Tests/Snapshots/openapi.v1.json
+mkdir -p Majik.Server.Tests/Snapshots/openapi && echo main >Majik.Server.Tests/Snapshots/openapi/document.json
+git add -A Majik.Server.Tests
 git commit -qam 'main moves' && git push -q origin main
 main_before=$(git rev-parse main)
 
@@ -207,7 +252,7 @@ ZONES=Majik.Core.Tests/Zones/zone-funnel-sites.tsv
 COVERAGE=Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv
 SEATS=Majik.Core.Tests/Multiplayer/UnprovedThreeSeatLines.cs
 listed_switches() { awk -F'\t' '!/^#/ && $4 != "manual" && $5 ~ /^MAJIK_/ {print $5}' scripts/generated-tables.tsv | sort -u; }
-ran_switches() { grep -ohE 'MAJIK_UPDATE_[A-Z_]+' "$FAKE_GH/dotnet-calls" | sort -u; }
+ran_switches() { grep -ohE 'MAJIK_(UPDATE|REGEN)_[A-Z_]+' "$FAKE_GH/dotnet-calls" | sort -u; }
 
 no_drift
 drift MAJIK_UPDATE_ZONE_FUNNEL_SITES $ZONES '# kind\tfile\tcount\r\nadd\tA.cs\t1\r\n'
@@ -505,6 +550,18 @@ git -C "$new_tree" rm -qf new-inventory.tsv
 echo 'var x = "MAJIK_UPDATE_NEW_TABLE";' >"$new_tree/A.cs" && git -C "$new_tree" add -A
 check "so does a new switch" grep -q 'unlisted switch MAJIK_UPDATE_NEW_TABLE' <<<"$(unlisted "$new_tree")"
 
+# A branch from before the split (#4898): the old file is gone, the folder is rebuilt.
+no_drift
+drift MAJIK_REGEN_OPENAPI Majik.Server.Tests/Snapshots/openapi/document.json 'rebuilt\n'
+export MAJIK_REGEN_OPENAPI=1  # left in the shell: the guards must not see it
+run --branch pr-old-snapshot
+unset MAJIK_REGEN_OPENAPI
+check "a conflict in the old OpenAPI file is regenerated" line "REGENERATED pr-old-snapshot*"
+check "by its generator" grep -q '^MAJIK_REGEN_OPENAPI .*OpenApiContractDriftTests' "$FAKE_GH/dotnet-calls"
+check "the old file stays deleted" test -z "$(git -C "$T/origin.git" ls-tree pr-old-snapshot Majik.Server.Tests/Snapshots/openapi.v1.json)"
+check "the folder is the rebuilt one" test "$(file pr-old-snapshot Majik.Server.Tests/Snapshots/openapi/document.json)" == rebuilt
+check "and the guard run had no switch" grep -q '^check .*OpenApiContractDriftTests' "$FAKE_GH/dotnet-calls"
+
 check "main was never pushed to" test "$(tip main)" == "$main_before"
 
 # ---- rows only: what CI does after main moves (#4897) ----------------------------
@@ -572,6 +629,46 @@ check "main is never pushed to" line "SKIPPED main *"
 check "nor was it moved" test "$(tip main)" == "$main_before"
 check "no merge file is left" test -z "$(git status --porcelain)"
 check "no worktree, ref or temporary folder is left" no_leftovers
+
+# ---- a branch that adds a ban (#5184, as on #5175) --------------------------------
+
+BASELINE=Majik.Core/BannedApiBaseline.tsv
+# row <after file> <symbol> <file> <count>: a baseline row after S's row of that file
+row() { sed -i "/^S\t$1\t/a $2\t$3\t$4" $BASELINE; }
+# uses <symbol file count>...: what the build of the merged tree reports
+uses() { printf '%s\t%s\t%s\n' "$@" >"$FAKE_GH/uses"; }
+
+branch pr-ban 'row a.cs New a.cs 2; growth New'
+branch pr-ban-raised 'row a.cs New a.cs 2; growth New'
+branch pr-ban-twice 'row c.cs Twice c.cs 2'
+# main adds rows to the same table, beside the branch's, and lowers one.
+row a.cs S aa.cs 1; row a.cs Twice a.cs 1; low b.cs 3; growth m
+git commit -qam 'main adds rows' && git push -q origin main
+main_before=$(git rev-parse main)
+check "the baseline conflicts for a text merge" bash -c '! git merge-tree --write-tree main pr-ban'
+
+no_drift
+uses New a.cs 2  S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3
+run --branch pr-ban
+check "a branch that adds a ban is refreshed" line "REGENERATED pr-ban*"
+check "it holds main" merged pr-ban
+check "with the new ban's row and main's" test "$(file pr-ban $BASELINE | grep -v '^#')" == \
+    "$(printf '%s\t%s\t%s\n' New a.cs 2  S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3)"
+check "and both growth rows" test "$(file pr-ban Majik.TestSupport/ratchet-growth.tsv | grep -cE '^r.(New|m).')" == 2
+
+no_drift
+uses New a.cs 2  New aa.cs 1  S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3
+run --branch pr-ban-raised
+check "more uses of the new ban than the branch recorded need an agent" line "NEEDS-AGENT pr-ban-raised *baseline would grow*"
+check "the branch is untouched" untouched pr-ban-raised
+
+no_drift
+uses S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3  Twice c.cs 2
+run --branch pr-ban-twice
+check "a total above both parents needs an agent" line "NEEDS-AGENT pr-ban-twice *regression*Twice 3*"
+check "the branch is untouched" untouched pr-ban-twice
+
+check "nothing of those is left either" no_leftovers
 
 if ((failures)); then
     echo "pr-refresh: $failures check(s) failed"

@@ -1,0 +1,73 @@
+{
+  "/decks": {
+    "get": {
+      "operationId": "ListDecks",
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/DeckDto"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Decks"
+      ]
+    },
+    "post": {
+      "operationId": "CreateDeck",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateDeckRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "201": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckDto"
+              }
+            }
+          },
+          "description": "Created"
+        },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckError"
+              }
+            }
+          },
+          "description": "Bad Request"
+        },
+        "409": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckError"
+              }
+            }
+          },
+          "description": "Conflict"
+        }
+      },
+      "tags": [
+        "Decks"
+      ]
+    }
+  }
+}

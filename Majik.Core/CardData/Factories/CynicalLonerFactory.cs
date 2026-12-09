@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -193,17 +194,16 @@ public static class CynicalLonerFactory
         var controller = owner;
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
 
-        var agent = ctx.AgentFor(controller);
 
         // CR 117.x / 605.1 — "you may". With no decision-maker the optional
         // action defaults to being declined, but the library is still shuffled
         // only if the search is actually performed. Here a declined "may" does
         // NOT search and does NOT shuffle (no search effect happened at all —
         // CR 701.18 / 701.20a only fire when the search instruction is taken).
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            var wantsTo = await agent
-                .ChooseYesNoAsync(ctx.Game, "Survival — search your library for a card to mill?", CardName, ctx.Ct)
+            var wantsTo = await ctx.Decisions
+                .YesNoAsync(controller, ctx.Game, "Survival — search your library for a card to mill?", CardName, ctx.Ct)
                 .ConfigureAwait(false);
             if (!wantsTo) return;
         }

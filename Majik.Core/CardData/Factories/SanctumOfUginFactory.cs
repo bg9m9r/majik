@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Mana;
@@ -165,7 +166,8 @@ public static class SanctumOfUginFactory
                 // (same auto-accept posture as MentorOfTheMeek).
                 bool sacrifice = agent == null
                     ? true
-                    : (await agent.ChooseOptionalAsync(
+                    : (await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         $"Sacrifice {CardName} to search for a colorless creature?",
                         BotIntent.Tutor, CardName).ConfigureAwait(false));
 

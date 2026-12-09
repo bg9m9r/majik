@@ -95,7 +95,7 @@ public static class ThisTownAintBigEnoughFactory
             totalReducer: caster => TargetsPermanentCasterControls(card, caster)
                 ? OwnPermanentTargetGenericReduction
                 : 0,
-            description: "Costs {3} less to cast if it targets a permanent you control"));
+            description: "Costs {3} less to cast if it targets a permanent you control") { ReadsTargets = true });
 
         return card;
     }

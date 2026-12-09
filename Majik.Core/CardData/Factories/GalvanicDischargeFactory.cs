@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -91,9 +92,8 @@ public static class GalvanicDischargeFactory
                         if (target.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
                         if (!target.HasType(CardType.Creature) && !target.HasType(CardType.Planeswalker)) return;
                         controller.GainEnergy(3);
-                        var agent = ctx.AgentFor(controller);
-                        var paid = agent != null
-                            ? await agent.ChooseXAsync(ctx.Game!, source: source).ConfigureAwait(false)
+                        var paid = ctx.Decisions.IsSeated(controller)
+                            ? await ctx.Decisions.XAsync(controller, ctx.Game, source: source).ConfigureAwait(false)
                             : controller.EnergyCounters;
                         paid = Math.Clamp(paid, 0, controller.EnergyCounters);
                         if (paid == 0 || !controller.PayEnergy(paid)) return;

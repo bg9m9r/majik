@@ -1,0 +1,46 @@
+{
+  "properties": {
+    "n": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "toGraveyard": {
+      "items": {
+        "$ref": "#/components/schemas/CardRefPayload"
+      },
+      "type": "array"
+    },
+    "toTop": {
+      "items": {
+        "$ref": "#/components/schemas/CardRefPayload"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "toTopCount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "playerId",
+    "n",
+    "toGraveyard",
+    "toTopCount"
+  ],
+  "type": "object"
+}

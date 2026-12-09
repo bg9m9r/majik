@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "choice"
+      ],
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "selectedInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "yesNo": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "kind",
+    "selectedInstanceIds"
+  ]
+}

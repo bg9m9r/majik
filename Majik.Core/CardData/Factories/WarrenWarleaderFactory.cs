@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -180,11 +181,11 @@ public static class WarrenWarleaderFactory
                 // resolving agent; default to mode 0 (the token) when no agent /
                 // game context is wired (shape / direct-call tests).
                 var mode = 0;
-                if (ctx.Agent != null && ctx.Game != null)
+                if (ctx.Game != null && ctx.Decisions.IsSeated(ctx.Controller))
                 {
                     var modes = new[] { ModeToken, ModePump };
-                    mode = await ctx.Agent
-                        .ChooseModeAsync(ctx.Game, modes, modeIntents: null, ctx.Ct)
+                    mode = await ctx.Decisions
+                        .ModeAsync(ctx.Controller, ctx.Game, modes, intents: null, ctx.Ct)
                         .ConfigureAwait(false);
                 }
 

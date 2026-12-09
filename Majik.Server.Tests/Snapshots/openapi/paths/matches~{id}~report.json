@@ -1,0 +1,43 @@
+{
+  "/matches/{id}/report": {
+    "post": {
+      "operationId": "ReportMatch",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ReportIssueRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "201": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIssueResponse"
+              }
+            }
+          },
+          "description": "Created"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

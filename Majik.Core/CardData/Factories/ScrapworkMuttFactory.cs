@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -170,8 +171,8 @@ public static class ScrapworkMuttFactory
         // is card-neutral (net 0 hand size) and digs one card deep, so the
         // upside branch is the deterministic v1 default.
         bool wantsToLoot = agent == null
-            || await agent.ChooseOptionalAsync(
-                    $"{CardName}: discard a card to draw a card?",
+            || await AgentDecisions.Of(agent).MayAsync(
+                    controller, ctx.Game, $"{CardName}: discard a card to draw a card?",
                     BotIntent.Discard | BotIntent.Draw, CardName)
                 .ConfigureAwait(false);
 

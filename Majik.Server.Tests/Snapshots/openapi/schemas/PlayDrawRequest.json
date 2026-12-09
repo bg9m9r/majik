@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "choice": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "choice"
+  ],
+  "type": "object"
+}

@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -121,8 +122,8 @@ public static class AetherGustFactory
             {
                 var agent = agentSelector(pl);
                 if (agent == null) return false;
-                return await agent.ChooseOptionalAsync(
-                    "Put the target on the top of its owner's library? (No = bottom)",
+                return await AgentDecisions.Of(agent).MayAsync(
+                    pl, null, "Put the target on the top of its owner's library? (No = bottom)",
                     BotIntent.None, CardName).ConfigureAwait(false);
             };
         }

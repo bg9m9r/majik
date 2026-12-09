@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -226,8 +227,8 @@ public static class FactOrFictionFactory
         List<ICard> pileA,
         List<ICard> pileB)
     {
-        var casterAgent = AgentRegistry.Get(controller);
-        if (casterAgent == null)
+        var decisions = PlayerDecisions.Of(controller);
+        if (!decisions.IsSeated(controller))
         {
             // Deterministic default: take pile A into hand.
             return pileA;
@@ -236,9 +237,9 @@ public static class FactOrFictionFactory
         // BotIntent.CardAdvantage — the caster keeps the pile it values more.
         // The default heuristic returns true (take pile A); smart / remote
         // agents override to pick the better pile.
-        var takePileA = await casterAgent
-            .ChooseOptionalAsync(
-                $"Put pile A ({pileA.Count} cards) into your hand? (No = pile B into hand instead)",
+        var takePileA = await decisions
+            .MayAsync(
+                controller, null, $"Put pile A ({pileA.Count} cards) into your hand? (No = pile B into hand instead)",
                 Majik.Core.Cards.BotIntent.CardAdvantage, CardName)
             .ConfigureAwait(false);
 
