@@ -129,7 +129,8 @@ public sealed class SpellTemplateRegistry
     /// it (null when none would).</summary>
     public sealed record Refusal(string Card, string Template, string Text, string? WouldHaveBound);
 
-    private static readonly AsyncLocal<List<Refusal>?> Log = new();
+    // What the scopes open on this flow record; nothing when none is open.
+    private static readonly AsyncLocal<(List<Refusal>? Refusals, ReadCount? Reads)> Log = new();
 
     /// <summary>Records every refusal made on this flow while the returned
     /// scope is open: the guard that lists the cards a refusal keeps from a
@@ -137,13 +138,41 @@ public sealed class SpellTemplateRegistry
     public static IDisposable RecordRefusals(List<Refusal> into)
     {
         var previous = Log.Value;
-        Log.Value = into;
+        Log.Value = previous with { Refusals = into };
         return new Restore(() => Log.Value = previous);
+    }
+
+    /// <summary>Counts how many times a template's pattern is run over a text
+    /// on this flow until it is disposed: the work of a bind, which the
+    /// machine's load does not change (#5203).</summary>
+    internal sealed class ReadCount : IDisposable
+    {
+        private readonly (List<Refusal>? Refusals, ReadCount? Reads) _previous;
+
+        public ReadCount()
+        {
+            _previous = Log.Value;
+            Log.Value = _previous with { Reads = this };
+        }
+
+        public long Reads { get; private set; }
+
+        public void Add() => Reads++;
+
+        public void Dispose() => Log.Value = _previous;
+    }
+
+    /// <summary><see cref="ISpellTemplate.TryExtractParams(string)"/>, counted
+    /// by an open <see cref="ReadCount"/>.</summary>
+    internal static IReadOnlyDictionary<string, string>? CountedRead(ISpellTemplate template, string text)
+    {
+        Log.Value.Reads?.Add();
+        return template.TryExtractParams(text);
     }
 
     private static void Refused(string card, ISpellTemplate t, string text, Func<ISpellTemplate?> wouldHaveBound)
     {
-        if (Log.Value is not { } log) return;
+        if (Log.Value.Refusals is not { } log) return;
         log.Add(new Refusal(card, t.Name, text, wouldHaveBound()?.Name));
     }
 

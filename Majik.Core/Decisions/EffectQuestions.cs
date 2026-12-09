@@ -38,24 +38,6 @@ internal static class EffectQuestions
             }),
             ct);
 
-    /// <summary>A yes or no a seat answers from the game it is shown, with no
-    /// intent for a bot: not the same prompt as <c>MayAsync</c>, and a bot
-    /// answers the two differently. One of the two goes with
-    /// <c>IPlayerAgent</c> (step 8.6).</summary>
-    public static Task<bool> YesNoAsync(
-        this IDecisions decisions, Player player, GameContext? view, string question, string? sourceName,
-        CancellationToken ct = default) =>
-        decisions.Ask(
-            new YesNo(player, new DecisionContext(DecisionReason.May, question)
-            {
-                View = view,
-                SourceName = sourceName,
-            })
-            {
-                Via = PromptMethod.ChooseYesNoNamed,
-            },
-            ct);
-
     /// <summary>CR 700.2 — one mode of <paramref name="modes"/>, by index.</summary>
     public static async Task<int> ModeAsync(
         this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<string> modes,
@@ -158,7 +140,23 @@ internal static class EffectQuestions
     public static Task<ICard?> LibraryPickAsync(
         IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> candidates, string label,
         CancellationToken ct, bool mayDecline = true) =>
-        AgentDecisions.Of(agent).Ask(
+        AgentDecisions.Of(agent).LibraryPickAsync(player, view, candidates, label, ct, mayDecline);
+
+    /// <summary>
+    /// A card taken from a library: one a search finds, or one of the cards
+    /// an effect looks at there. A search for a card with a stated quality may
+    /// find nothing (CR 701.23b), as may a "you may" or an "up to".
+    /// <paramref name="mayDecline"/> is false where a card must be taken: "put
+    /// one of them into your hand" (CR 608.2d). The channel then refuses
+    /// "none". The prompt cannot say so to the seat yet (#5199), so most such
+    /// effects still ask with "none" allowed and take the first card
+    /// themselves. A search for just "a card" must find one too (CR 701.23d);
+    /// the searches do not all say so yet (#5132).
+    /// </summary>
+    public static Task<ICard?> LibraryPickAsync(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> candidates, string label,
+        CancellationToken ct = default, bool mayDecline = true) =>
+        decisions.Ask(
             new ChooseOne<ICard>(
                 player,
                 new DecisionContext(DecisionReason.LibrarySearch, label) { View = view, Intent = BotIntent.Tutor },

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -140,15 +141,14 @@ public static class FaunaShamanFactory
     {
         bool IsCreatureCard(ICard c) => c.HasType(CardType.Creature);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsCreatureCard).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "creature card to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, candidates,
+                    "creature card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

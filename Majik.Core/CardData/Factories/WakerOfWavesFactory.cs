@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -159,16 +160,12 @@ public static class WakerOfWavesFactory
         if (top2.Count == 0) return;
 
         // Agent chooses which card goes to hand; fallback = first card.
-        ICard? pick;
-        var agent = ctx.AgentFor(controller);
-        pick = agent != null
-            ? await agent.ChooseLibraryPickAsync(ctx.Game, top2, "any card")
-                .ConfigureAwait(false)
+        ICard? pick = ctx.Decisions.IsSeated(controller)
+            ? await ctx.Decisions.LibraryPickAsync(
+                controller, ctx.Game, top2,
+                "any card", ctx.Ct)
+                .ConfigureAwait(false) ?? top2[0]
             : top2[0];
-
-        // Ensure pick is actually one of the two cards (guard against
-        // a misbehaving agent returning something else).
-        if (pick == null || !top2.Contains(pick)) pick = top2[0];
 
         foreach (var c in top2)
         {

@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -210,20 +211,13 @@ public static class AugurOfBolasFactory
             }
             else
             {
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates: eligible,
-                        kindLabel: "instant or sorcery card")
+                    pick = await ctx.Decisions.LibraryPickAsync(
+                        controller, ctx.Game, eligible,
+                        "instant or sorcery card", ctx.Ct)
                         .ConfigureAwait(false);
 
-                    // Defensive — never accept a pick outside the eligible pile.
-                    if (pick != null && !eligible.Contains(pick))
-                    {
-                        pick = null;
-                    }
                 }
                 else
                 {

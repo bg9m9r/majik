@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -177,7 +178,6 @@ public static class PrimevalTitanFactory
         // Agent-driven path: two sequential single-land tutors. Each call
         // refilters the library so the agent never sees the previously
         // picked land in the candidate set.
-        var agent = ctx.AgentFor(caster);
         for (int slot = 0; slot < 2; slot++)
         {
             var candidates = caster.Zones.Library.GetCards()
@@ -185,8 +185,10 @@ public static class PrimevalTitanFactory
                 .ToList();
             if (candidates.Count == 0) break;
 
-            ICard? pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "land card")
+            ICard? pick = ctx.Decisions.IsSeated(caster)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    caster, ctx.Game, candidates,
+                    "land card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
             if (pick == null) break; // CR 701.19a — decline is legal.

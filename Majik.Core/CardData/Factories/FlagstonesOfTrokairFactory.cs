@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -147,15 +148,14 @@ public static class FlagstonesOfTrokairFactory
         bool IsPlainsCard(ICard c) =>
             c.HasType(CardType.Land) && c.HasSubtype(CardSubtype.Plains);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsPlainsCard).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "Plains card to put onto the battlefield tapped")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, candidates,
+                    "Plains card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

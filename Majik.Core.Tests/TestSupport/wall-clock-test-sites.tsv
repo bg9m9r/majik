@@ -3,7 +3,6 @@ deadline	Majik.Core.Api.Tests/FetchLandShockLivePromptTests.cs	1
 deadline	Majik.Core.Api.Tests/GameStateSnapshotThreadSafetyTests.cs	1
 deadline	Majik.Core.Api.Tests/PriorityPlayerIdTests.cs	1
 deadline	Majik.Core.Api.Tests/PriorityWedgeHumanVsBotLivePlayTests.cs	1
-deadline	Majik.Core.Tests/CardData/SpellTemplates/SpellBindTimeTests.cs	1
 deadline	Majik.Server.Tests/Matches/BotMatchSchedulerGuardTests.cs	2
 deadline	Majik.Server.Tests/Matches/LayerAgreementInvariantTests.cs	1
 deadline	Majik.Server.Tests/Matches/MatchFacadeBridgeTests.cs	2
@@ -62,7 +61,6 @@ stopwatch	Majik.Core.Api.Tests/DeckCoverage/BuiltInDeckCoverageTests.cs	1
 stopwatch	Majik.Core.Api.Tests/GameStateSnapshotThreadSafetyTests.cs	1
 stopwatch	Majik.Core.Api.Tests/PriorityLegalActionsTests.cs	1
 stopwatch	Majik.Core.Tests/CardData/SpellTemplates/SpellBindPoolMeasurement.cs	3
-stopwatch	Majik.Core.Tests/CardData/SpellTemplates/SpellBindTimeTests.cs	1
 stopwatch	Majik.Core.Tests/Costs/ManaPaymentSearchBoundTests.cs	1
 stopwatch	Majik.Core.Tests/Effects/ContinuousEffectsServiceMemoizationTests.cs	1
 stopwatch	Majik.Core.Tests/Simulation/SandboxPerfTests.cs	1
