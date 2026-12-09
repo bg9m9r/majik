@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - 0/0 Creature — Shapeshifter Rogue, mana cost {2}{U}, owner / controller
 ///   wired. Printed 0/0 per CR 706.10 — Glasspool Mimic's printed P/T is
-///   overwritten by <see cref="CopyEffect"/> when it enters as a copy; if it
+///   overwritten by <see cref="CopyEffects"/> when it enters as a copy; if it
 ///   doesn't copy, the 0/0 dies to the state-based action per CR 704.5f. Same
 ///   printed-0/0 posture as <see cref="PhantasmalImageFactory"/>.
 /// - <see cref="MdfcState"/> attached (front = "Glasspool Mimic", back =
@@ -65,10 +65,8 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"a Shapeshifter Rogue in addition to its other types"
 ///   (CR 613.1d Layer 4 type-adding rider)</b> via two
 ///   <see cref="TypeEffects.AddSubtype"/> riders (Shapeshifter + Rogue). The printed
-///   subtypes are already on the card; registering the riders keeps them
-///   correct under a future <see cref="CopyEffect"/> that mirrors subtypes
-///   too (at v1, CopyEffect mirrors P/T + keywords only, so the printed
-///   Shapeshifter Rogue subtypes already stick). Same pattern as Phantasmal
+///   riders keep them over the copied type line, which the copy replaces
+///   (CR 707.2). Same pattern as Phantasmal
 ///   Image's Illusion rider, here doubled because the rider adds two subtypes.
 ///
 /// ## Deferred (v1 gaps)
@@ -114,7 +112,7 @@ public static class GlasspoolMimicFactory
     ///         <paramref name="replacements"/> with pool
     ///         <see cref="EntersAsCopyReplacement.CopyPool.BattlefieldYouControl"/>
     ///         so a <see cref="ZoneService"/> move onto the battlefield triggers
-    ///         a <see cref="CopyEffect"/> against a creature the controller
+    ///         a <see cref="CopyEffects"/> against a creature the controller
     ///         controls.</item>
     ///   <item>The "Shapeshifter Rogue in addition" riders are registered on
     ///         <paramref name="effects"/> as two <see cref="TypeEffects.AddSubtype"/>
@@ -152,7 +150,7 @@ public static class GlasspoolMimicFactory
         // Enters-as-copy replacement (CR 706.10). Reuses the shared
         // EntersAsCopyReplacement with pool BattlefieldYouControl —
         // "a copy of a creature you control". When the continuous-effects
-        // service is supplied, the replacement registers a CopyEffect against
+        // service is supplied, the replacement registers a CopyEffects against
         // the entering Glasspool Mimic (using the v1 deterministic
         // first-candidate pick from the controller's battlefield).
         // ----------------------------------------------------------------
@@ -164,15 +162,13 @@ public static class GlasspoolMimicFactory
                 effects));
 
             // CR 613.1d Layer 4 — "except it's a Shapeshifter Rogue in
-            // addition to its other types". The printed Shapeshifter + Rogue
-            // subtypes are already on the card, but registering the riders
-            // keeps them correct under a future CopyEffect that mirrors
-            // subtypes (today CopyEffect handles P/T + keywords only).
+            // addition to its other types", over the copied type line
+            // (CR 707.2).
             effects.Register(TypeEffects.AddSubtype(card, CardSubtype.Shapeshifter, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
             effects.Register(TypeEffects.AddSubtype(card, CardSubtype.Rogue, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
             // Plumb ContinuousEffects into the card so P/T lookups consult the
-            // layer system (CR 613). The CopyEffect registered by the
+            // layer system (CR 613). The CopyEffects registered by the
             // replacement's Replace() callback writes the source's P/T, which
             // is read back via Creature.GetPower/GetToughness.
             card.ActiveEffects = effects;

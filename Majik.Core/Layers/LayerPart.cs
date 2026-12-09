@@ -79,6 +79,9 @@ public abstract record LayerPart
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context)
         {
+            // CR 613.2b: face-down status applies after copy effects, so a
+            // face-down object keeps its face-down values until turned face up.
+            if (context.Affected.FaceDown) return row;
             var stamp = context.EffectTimestamp;
             var values = Spec.Values;
             return values with
@@ -256,6 +259,17 @@ public abstract record LayerPart
 /// <param name="Values">The copiable values. Their controller is not read.</param>
 public sealed record CopySpec(ObjectCharacteristics Values)
 {
+    /// <summary>The numbers of copied keywords ("toxic 2"), which only the legacy working set holds.</summary>
+    internal ImmutableArray<(string Keyword, int Value)> KeywordValues { get; init; } =
+        ImmutableArray<(string, int)>.Empty;
+
+    /// <summary>The copied characteristic-defining power and toughness ability as the legacy
+    /// working set holds it; <see cref="Values"/> has it as a static ability.</summary>
+    internal Cards.CharacteristicPowerToughness? DefinedPowerToughness { get; init; }
+
+    /// <summary>The copied "gets +N/+N" ability, held the same two ways.</summary>
+    internal Cards.PowerToughnessModifier? PowerToughnessModifier { get; init; }
+
     /// <summary>The copiable values <paramref name="original"/> with <paramref name="except"/> applied
     /// (CR 707.9b). Pass the original's copiable values, not its characteristics after the other
     /// layers: a copy does not copy what other effects did to the original (CR 707.2).</summary>

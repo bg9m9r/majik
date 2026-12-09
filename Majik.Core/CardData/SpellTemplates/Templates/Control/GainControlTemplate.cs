@@ -18,9 +18,9 @@ public sealed class GainControlTemplate : ISpellTemplate
 
     // CR 514.2 — "until end of turn" makes the control change TEMPORARY: the
     // Threaten / Act of Treason / Claim the Firstborn family. The bound spell
-    // then installs a TemporaryControlChangeEffect (control reverts at cleanup)
+    // then installs a ControlEffects (control reverts at cleanup)
     // plus the standard untap + haste-until-EOT rider, instead of a permanent
-    // Mind-Control-style ControlChangeEffect.
+    // Mind-Control-style ControlEffects.
     private static readonly Regex UntilEndOfTurnPattern = new(
         @"gain\s+control\s+of\s+target\s+(?:(?:[\w-]+|or|and)\s*,?\s*){0,4}(?:creature|artifact|enchantment|permanent|land|planeswalker)\b[^.]*?until\s+end\s+of\s+turn",
         RegexOptions.IgnoreCase);
@@ -87,7 +87,7 @@ public sealed class GainControlTemplate : ISpellTemplate
     {
         // CR 514.2 — temporary "until end of turn" steal (Threaten / Act of
         // Treason): route through the declarative gain_control verb so the
-        // TemporaryControlChangeEffect + untap + haste rider resolve against
+        // ControlEffects + untap + haste rider resolve against
         // the spell's chosen target (CR 608.2b fizzle included).
         if (@params.TryGetValue(DurationKey, out var duration)
             && string.Equals(duration, EndOfTurn, StringComparison.Ordinal))

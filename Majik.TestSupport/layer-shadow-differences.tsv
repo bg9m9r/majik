@@ -1,7 +1,5 @@
 # #4587 - differences between the layer engine and the legacy layer system that the shadow mode lets pass.
 # effect class<TAB>characteristic<TAB>#issue<TAB>seen by (gate, soak, or a layer matrix cell Class.Method). It only falls. See LayerShadowBaseline.cs.
 DefinedStaticEffect(AddTypes)	subtypes	#4479	Cr613TypeLayerInAGameTests.Rule613_8a_BloodMoonCastAfterUrborg_UrborgIsAMountain_AndNoLandIsASwamp
-CopyEffect	power and toughness	#4590	Cr613TwoLayerEffectsInAGameTests.Rule613_4a_ACopyOfTarmogoyf_AppliesTheCopiedCdaInLayer7a
 DefinedStaticEffect(SetLandSubtypes)	subtypes	#4479	Cr613TypeLayerInAGameTests.Rule613_8a_UrborgPlayedAfterBloodMoon_UrborgIsAMountain_AndNoLandIsASwamp
 DefinedStaticEffect(SetLandSubtypes)	keywords	#5019	Cr613TypeLayerInAGameTests.Rule305_7_KetriaTriomeUnderBloodMoon_IsOnlyAMountain
-CopyCharacteristicsEffect	power and toughness	#4590	soak

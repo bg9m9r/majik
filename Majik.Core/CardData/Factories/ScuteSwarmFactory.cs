@@ -63,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   current characteristics (counters / external pumps on the original are
 ///   not carried). Scute Swarm has no such modifiers in normal play, so the
 ///   rebuild is faithful for this card; aligns with the v1 lossy
-///   <see cref="Majik.Core.Effects.CopyEffect"/> posture.
+///   <see cref="Majik.Core.Effects.CopyEffects"/> posture.
 /// </summary>
 [CardName("Scute Swarm")]
 public static class ScuteSwarmFactory

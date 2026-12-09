@@ -20,7 +20,7 @@ public class CopyEffectTests
         var original = new Creature("Hill Giant", "3R", 3, 3);
         var clone = new Creature("Clone", "3U", 0, 0) { ActiveEffects = svc };
 
-        svc.Register(new CopyEffect(clone, original));
+        CopyEffects.RegisterCopy(svc, clone, original);
 
         clone.Power.Should().Be(3);
         clone.Toughness.Should().Be(3);
@@ -34,7 +34,7 @@ public class CopyEffectTests
         original.AddAbility(new KeywordAbility("Flying", original, _alice));
 
         var clone = new Creature("Clone", "3U", 0, 0) { ActiveEffects = svc };
-        svc.Register(new CopyEffect(clone, original));
+        CopyEffects.RegisterCopy(svc, clone, original);
 
         clone.Power.Should().Be(4);
         CombatAbilities.HasFlying(clone).Should().BeTrue();
@@ -48,7 +48,7 @@ public class CopyEffectTests
         var clone = new Creature("Clone", "3U", 0, 0) { ActiveEffects = svc };
         clone.Counters.Add(CounterType.PlusOnePlusOne, 2);
 
-        svc.Register(new CopyEffect(clone, original));
+        CopyEffects.RegisterCopy(svc, clone, original);
 
         clone.Power.Should().Be(4); // copied 2 + 2 counters
     }

@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"Gain control … until end of turn"</b>: no EOT-bounded
-///   control-change primitive exists yet — <see cref="ControlChangeEffect"/>
+///   control-change primitive exists yet — <see cref="ControlEffects"/>
 ///   is sealed and ties IsActive to battlefield presence only. v1 ships
 ///   the untap + haste-EOT halves (the parts that compose cleanly with
 ///   the granted haste's attack-declaration check via Reckless Charge's

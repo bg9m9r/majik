@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.Effects;
 /// <see cref="Majik.Core.Cards.Permanent.Controller"/> so combat / priority
 /// honour it, and (b) revert to the prior controller at the cleanup step.
 /// </summary>
-public class TemporaryControlChangeEffectTests
+public class TemporaryControlTests
 {
     private readonly TestGame _game = new();
 
@@ -35,7 +35,7 @@ public class TemporaryControlChangeEffectTests
 
         var bear = _game.Place(bob, new Creature("Bear", "1G", 2, 2));
 
-        continuous.Register(new TemporaryControlChangeEffect(bear, alice));
+        continuous.Register(ControlEffects.GainUntilEndOfTurn(bear, alice));
 
         bear.Controller.Should().BeSameAs(alice,
             "CR 613.2 — temporary control change swaps the real controller so combat honours it");
@@ -50,7 +50,7 @@ public class TemporaryControlChangeEffectTests
 
         var bear = _game.Place(bob, new Creature("Bear", "1G", 2, 2));
 
-        continuous.Register(new TemporaryControlChangeEffect(bear, alice));
+        continuous.Register(ControlEffects.GainUntilEndOfTurn(bear, alice));
         bear.Controller.Should().BeSameAs(alice);
 
         continuous.ExpireEndOfTurn();
@@ -77,7 +77,7 @@ public class TemporaryControlChangeEffectTests
         bear.HasSummoningSickness = true; // control gained this turn ⇒ sick (CR 302.6)
 
         // Threaten template: gain control until EOT + untap + haste until EOT.
-        continuous.Register(new TemporaryControlChangeEffect(bear, alice));
+        continuous.Register(ControlEffects.GainUntilEndOfTurn(bear, alice));
         bear.Untap();
         continuous.Register(AbilityEffects.GrantUntilEndOfTurn(bear, "Haste"));
 
@@ -110,7 +110,7 @@ public class TemporaryControlChangeEffectTests
 
         var bear = _game.Place(bob, new Creature("Bear", "1G", 2, 2));
 
-        continuous.Register(new TemporaryControlChangeEffect(bear, alice));
+        continuous.Register(ControlEffects.GainUntilEndOfTurn(bear, alice));
         bear.Controller.Should().BeSameAs(alice);
 
         // Creature dies before cleanup → effect goes inactive → Prune drops it.

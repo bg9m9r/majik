@@ -98,7 +98,7 @@ public abstract class EffectDefinition
     /// register a CR 613 continuous effect (currently
     /// <see cref="GainControlEffectDef"/> — the Threaten / Act of Treason
     /// "gain control until end of turn" family, which registers a
-    /// <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/> + an
+    /// <see cref="Majik.Core.Effects.ControlEffects"/> + an
     /// until-EOT haste grant) can reach it at resolution. Threaded through the
     /// SPELL path (<see cref="CardDefRuntime.BuildSpellDefinitionFromEffects"/>)
     /// exactly as the <see cref="Majik.Core.Effects.ReplacementBus"/> already is;
@@ -812,7 +812,7 @@ public sealed class PreventDamageTargetEffectDef : EffectDefinition
 /// "Gain control of target creature [until end of turn]" — the Threaten /
 /// Act of Treason / Claim the Firstborn family (CR 613.2). Real targeted
 /// control-change verb onto the
-/// <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/> primitive: at
+/// <see cref="Majik.Core.Effects.ControlEffects"/> primitive: at
 /// resolution the effect reads the chosen creature off
 /// <see cref="Majik.Core.Abilities.ResolutionContext.ChosenTargets"/> and, for
 /// <see cref="Duration"/> = <c>"end_of_turn"</c> (the only v1 mode), registers a
@@ -855,7 +855,7 @@ public sealed class GainControlEffectDef : EffectDefinition
     ///   ("gain control of target creature <i>for as long as this remains on the
     ///   battlefield</i>" — Sower of Temptation). Control lasts past end of turn
     ///   and reverts when the ability's SOURCE card leaves the battlefield; the
-    ///   <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/> carries an
+    ///   <see cref="Majik.Core.Effects.ControlEffects"/> carries an
     ///   <c>until</c> predicate keyed on the source's zone, the service prunes it
     ///   on the source's departure, and its <c>OnExpired</c> restores the prior
     ///   controller.</item>

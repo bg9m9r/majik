@@ -114,6 +114,33 @@ internal static class LiveDefinition
         }
     }
 
+    /// <summary>CR 613.2a, 707.2 — the copiable values replace the object's own,
+    /// on the legacy working set.</summary>
+    public static void Apply(CopySpec copy, PermanentCharacteristics chars)
+    {
+        var values = copy.Values;
+        chars.Name = values.Name;
+        chars.ManaCost = values.ManaCost;
+        Replace(chars.Types, values.Types);
+        Replace(chars.Subtypes, values.Subtypes);
+        Replace(chars.Supertypes, values.Supertypes);
+        Replace(chars.Colors, values.Colors);
+        chars.ClearKeywords();
+        chars.Keywords.UnionWith(values.Keywords);
+        chars.KeywordValues.AddRange(copy.KeywordValues);
+        if (chars is not CreatureCharacteristics creature) return;
+        creature.Power = values.Power ?? 0;
+        creature.Toughness = values.Toughness ?? 0;
+        creature.CharacteristicPowerToughness = copy.DefinedPowerToughness;
+        creature.PowerToughnessModifier = copy.PowerToughnessModifier;
+    }
+
+    private static void Replace<T>(ISet<T> set, IEnumerable<T> values)
+    {
+        set.Clear();
+        set.UnionWith(values);
+    }
+
     /// <summary>A change to the type line (CR 613.1d), on the legacy working set.
     /// The abilities a land loses to a new land type (CR 305.7) are not in the set:
     /// the service answers them (<see cref="ContinuousEffectsService.LosesRulesTextAbilities"/>).</summary>

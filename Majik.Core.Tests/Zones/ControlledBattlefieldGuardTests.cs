@@ -9,7 +9,7 @@ namespace Majik.Core.Tests.Zones;
 /// 110.2), so code asking "the permanents you control" must ask the controller,
 /// never the owner. Card code used to read the owner's list (the player the card
 /// was built for), which is wrong as soon as the card changes control.
-/// <para>Two more halves of the same class: nothing but <c>ControlEffect</c> is
+/// <para>Two more halves of the same class: nothing but <c>ControlEffects</c> makes
 /// a layer 2 effect (a second one could leave the controller unchanged, #4265),
 /// and the full-game gate's <c>CardZoneInvariant</c> checks the lists in play.</para>
 /// <para>"You own" is not read from one list either: take every player's
@@ -65,13 +65,13 @@ public class ControlledBattlefieldGuardTests
     }
 
     [Fact]
-    public void OnlyControlEffect_IsALayerTwoEffect()
+    public void OnlyControlEffects_MakesALayerTwoEffect()
     {
-        var declaring = SourceFiles("Majik.Core")
-            .Where(f => Regex.IsMatch(WithoutComments(File.ReadAllText(f)), @"\bLayer\s+Layer\s*=>\s*Layer\.Control\b"))
+        var making = SourceFiles("Majik.Core")
+            .Where(f => Regex.IsMatch(WithoutComments(File.ReadAllText(f)), @"\bnew\s+LayerPart\.Control\b|\bLayer\s+Layer\s*=>\s*Layer\.Control\b"))
             .Select(Path.GetFileName);
 
-        declaring.Should().Equal("ControlEffect.cs");
+        making.Should().Equal("ControlEffects.cs");
     }
 
     private static string WithoutComments(string source) =>

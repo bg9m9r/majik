@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   EFFECTIVE planeswalker — Ral, Monsoon Mage // Ral, Leyline Prodigy) is now
 ///   supported. The clone takes the back face's copiable values (Planeswalker
 ///   type, subtypes, supertypes, colour) via
-///   <see cref="CopyCharacteristicsEffect.EffectiveBackFace"/>, and gains a
+///   <see cref="CopyEffects.RegisterCopy"/>, and gains a
 ///   working loyalty BODY + the back face's loyalty ABILITIES on the Option-B
 ///   transient surface (<see cref="Permanent.SetTransientLoyalty"/> /
 ///   <see cref="OracleLoyaltyAbilityBinder.RebindOracleText"/>) — without

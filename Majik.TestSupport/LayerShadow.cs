@@ -220,9 +220,7 @@ public sealed class LayerShadow : IGameObserver
     {
         if (permanent is null) return [NoEffect];
         var classes = layers.RegisteredEffects
-            .Where(e => e.IsLive() && (e is ControlEffect control
-                ? ReferenceEquals(control.Target, permanent)
-                : e.ChangesCharacteristics && e.AppliesTo(permanent)))
+            .Where(e => e.IsLive() && e.ChangesCharacteristics && e.AppliesTo(permanent))
             .Select(ClassOf)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
@@ -230,8 +228,8 @@ public sealed class LayerShadow : IGameObserver
         return classes.Count > 0 ? classes : [NoEffect];
     }
 
-    /// <summary>The class an effect is listed by. Type and colour effects are
-    /// data in two carrier classes (#4589), so their name says what they change:
+    /// <summary>The class an effect is listed by. Copy, control, type and colour effects
+    /// are data in two carrier classes (#4589, #5158), so their name says what they change:
     /// a row for one change does not let another pass.</summary>
     private static string ClassOf(ContinuousEffect effect)
     {
@@ -240,6 +238,8 @@ public sealed class LayerShadow : IGameObserver
         var changes = defined.Def.Parts
             .Select(part => part switch
             {
+                LayerPart.Copy => nameof(LayerPart.Copy),
+                LayerPart.Control => nameof(LayerPart.Control),
                 LayerPart.Type type => type.Change.GetType().Name,
                 LayerPart.Color color => color.Change.GetType().Name,
                 _ => null,

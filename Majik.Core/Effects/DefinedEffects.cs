@@ -104,6 +104,14 @@ internal static class DefinedEffects
         foreach (var part in effect.Def.Parts)
         {
             if (layer is { } now && now != (part is LayerPart.Abilities ? Layer.Abilities : own)) continue;
+            // CR 613.1b: control is the permanent's real state (ControlGrant), not the working set's.
+            if (part is LayerPart.Control) continue;
+            if (part is LayerPart.Copy copy)
+            {
+                // CR 613.2b: face-down status applies after copy effects.
+                if (effect.Anchor is not { IsFaceDown: true }) LiveDefinition.Apply(copy.Spec, row);
+                continue;
+            }
             if (part is LayerPart.Abilities abilities)
             {
                 LiveDefinition.Apply(abilities.Change, row);
@@ -178,6 +186,9 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         if (anchor is not null) Tracks(anchor, tracking);
     }
 
+    /// <summary>What a control effect does to the game's real state; null for any other.</summary>
+    internal ControlGrant? Control { get; init; }
+
     /// <summary>What the effect does.</summary>
     public ContinuousEffectDef Def => _def;
 
@@ -196,8 +207,6 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     /// <summary>Puts the grant's ability objects on the permanents that have the ability now.</summary>
     public void Sync() => _service?.SyncAbilityGrant(this);
 
-    public override void OnExpired() => Grant?.RevokeAll();
-
     Player? IDefinedEffect.You => _you ?? _anchor?.Controller ?? _anchor?.Owner;
 
     public override Layer Layer => _layer;
@@ -209,7 +218,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     public override bool IsActive() =>
         _def.Duration == DurationDef.UntilYouLoseControl
             ? StillUnderControl()
-            : !_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield;
+            : (!_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield) && (Control?.Holds() ?? true);
 
     /// <summary>"Until you lose control of it": over once another player controls
     /// the object, even if control comes back. The effect is created while the
@@ -242,12 +251,22 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     internal override void ApplyIn(Layer layer, PermanentCharacteristics chars) =>
         DefinedEffects.Apply(this, _service!, chars, layer);
 
-    internal override void OnRegistered(ContinuousEffectsService service) => _service = service;
+    internal override void OnRegistered(ContinuousEffectsService service)
+    {
+        _service = service;
+        Control?.Begin(this, service);
+    }
+
+    public override void OnExpired()
+    {
+        Control?.End(this);
+        Grant?.RevokeAll();
+    }
 
     /// <summary>The same effect in a simulated copy of the game: the definition
     /// is data and shared; the objects it is bound to are the copy's.</summary>
     internal DefinedEffect ForCopy(Permanent? anchor, Player? you) =>
-        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking, Grant);
+        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking, Grant) { Control = Control?.ForCopy() };
 
     /// <summary>A player named by the effect itself (an emblem's "you").</summary>
     internal Player? NamedPlayer => _you;
