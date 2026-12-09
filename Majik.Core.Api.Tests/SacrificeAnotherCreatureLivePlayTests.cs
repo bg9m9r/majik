@@ -254,13 +254,15 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
     /// stack empties (the −2 has resolved).
     /// <paramref name="resolved"/> says when it has: the loop ends there, not
     /// after a pause with no prompt. A submit returns once the engine has
-    /// reached its next prompt, so the board is settled when it is asked.</summary>
+    /// reached its next prompt, so the board is settled when it is asked. The
+    /// loop also ends when the round does (no prompt follows then), so a
+    /// destroy that never happens fails on the assertions, not on the bound.</summary>
     private static async Task DrainPrompts(
         GameFacade facade,
         System.Threading.Channels.Channel<PromptDto> channel,
         Guid sacrificeId, Guid destroyId, Func<bool> resolved)
     {
-        for (var step = 0; step < 60 && !resolved(); step++)
+        for (var step = 0; step < 60 && !resolved() && !facade.IsRoundComplete; step++)
         {
             // Only a hang reaches the bound.
             var read = channel.Reader.WaitToReadAsync().AsTask();
