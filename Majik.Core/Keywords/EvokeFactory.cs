@@ -33,10 +33,11 @@ public static class EvokeFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, source) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = new Effect("Evoke — sacrifice (CR 702.74b)", () =>
+        var effect = Effect.WithContext("Evoke — sacrifice (CR 702.74b)", ctx =>
         {
-            // Guard: creature must still be on the battlefield to be sacrificed.
-            if (source.Zone != ZoneType.Battlefield) return;
+            // CR 400.7 — "sacrifice it" is the permanent that entered: one that has
+            // left is not sacrificed, also when it is back (a blink in response).
+            if (!ctx.SourceIsStillThatPermanent(source)) return;
 
             var owner = source.Owner;
             if (owner == null) return;

@@ -113,7 +113,7 @@ public static class NarcomoebaFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution. If the
                 // card has already left the graveyard, the effect no-ops.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves

@@ -136,7 +136,7 @@ public static class BloodsoakedChampionFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, null);
                 // Re-check zone at resolution — only returns from the owner's
                 // graveyard (printed "from your graveyard").
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!ReferenceEquals(card.Owner, owner)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 

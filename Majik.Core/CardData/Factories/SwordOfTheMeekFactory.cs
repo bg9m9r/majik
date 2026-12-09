@@ -188,7 +188,7 @@ public static class SwordOfTheMeekFactory
                 if (enteringCreature == null) return;
 
                 // CR 603.6d — re-check zone at resolution.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves

@@ -137,13 +137,13 @@ public static class UndyingMaliceFactory
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Undying Malice — return to battlefield tapped with a +1/+1 counter",
-            () =>
+            ctx =>
             {
                 // Guard: creature must still be in the graveyard (a replacement
                 // could have moved it first; rare).
-                if (source.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(source, ZoneType.Graveyard)) return;
 
                 var owner = source.Owner;
                 if (owner == null) return;
