@@ -9,6 +9,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="EntersAsCopyBinder"/>, or is listed here with the item that reads
 /// the rest. The lists only shrink.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class EntersAsCopyPoolGuardTests
 {
     // #5222 — what may be copied, or when, is not read: the line is not bound.
