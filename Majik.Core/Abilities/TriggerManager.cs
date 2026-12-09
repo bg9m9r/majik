@@ -231,11 +231,11 @@ public class TriggerManager
     /// its own unfinished "destroy each nonland permanent"). Returns whether
     /// the ability was queued.
     /// </summary>
-    private bool Queue(ITriggeredAbility ability)
+    private bool Queue(ITriggeredAbility ability, GameEvent? triggeredBy = null)
     {
         if (ability is TriggeredAbility stamped)
         {
-            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce);
+            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce, triggeredBy);
             if (stamped.ResolvesAtOnce)
             {
                 if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
@@ -447,7 +447,7 @@ public class TriggerManager
                 RestoreEarlier();
                 firing = copy;
             }
-            if (!Queue(firing)) continue;
+            if (!Queue(firing, gameEvent)) continue;
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
