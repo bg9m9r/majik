@@ -168,7 +168,7 @@ public static class RalMonsoonMageFactory
             if (ResolvingGame.Effects(rc, effects) is not { } game) return;
             // CR 611.2a — it lasts though Ral leaves; each activation stacks.
             var end = rc.Controller.AddSpellCostReduction(InstantAndSorceryReduction());
-            game.Register(new UntilNextTurnTeardownEffect(end).UntilNextTurnOf(rc.Controller));
+            game.Register(RuleEffects.WhenItEnds(end).UntilNextTurnOf(rc.Controller));
         });
 
     private static LoyaltyAbility MinusTwo(Creature card) =>

@@ -281,7 +281,7 @@ public class FactOrFictionTests
     {
         public override Task<ICard?> ChooseFromPileAsync(
             Player chooser, IReadOnlyList<ICard> candidates, string pileLabel,
-            BotIntent intent, CancellationToken ct = default)
+            bool optional, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
     }
 
@@ -292,7 +292,7 @@ public class FactOrFictionTests
 
         public override Task<ICard?> ChooseFromPileAsync(
             Player chooser, IReadOnlyList<ICard> candidates, string pileLabel,
-            BotIntent intent, CancellationToken ct = default)
+            bool optional, BotIntent intent, CancellationToken ct = default)
         {
             if (!_picked && candidates.Count > 0)
             {
@@ -313,7 +313,7 @@ public class FactOrFictionTests
             => Task.FromResult(true);
         public virtual Task<ICard?> ChooseFromPileAsync(
             Player chooser, IReadOnlyList<ICard> candidates, string pileLabel,
-            BotIntent intent, CancellationToken ct = default)
+            bool optional, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)

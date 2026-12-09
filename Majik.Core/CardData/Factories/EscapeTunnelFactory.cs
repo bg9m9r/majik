@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility.ChosenTargets"/> and, when the choice is a
 ///   battlefield <see cref="Creature"/> whose <see cref="Creature.Power"/> is
 ///   2 or less, registers a single-target
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> against the supplied
 ///   <see cref="ContinuousEffectsService"/>. Untargeted, non-creature,
 ///   off-battlefield, or power-&gt;2 choices resolve as a no-op (CR 608.2b).
@@ -183,7 +183,7 @@ public static class EscapeTunnelFactory
                     return; // CR 608.2b — "power 2 or less" restriction failed
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effectsInPlay.Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(RuleEffects.Cant(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

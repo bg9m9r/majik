@@ -225,7 +225,7 @@ public class SettleTheWreckageTests : IDisposable
     private sealed class DecliningPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
-            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 
@@ -258,7 +258,7 @@ public class SettleTheWreckageTests : IDisposable
     private sealed class ThrowingPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
-            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
             => throw new InvalidOperationException(
                 "Tutor should not be offered when no attackers were exiled.");

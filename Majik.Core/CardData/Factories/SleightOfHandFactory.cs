@@ -84,9 +84,9 @@ public static class SleightOfHandFactory
                 if (ctx.Decisions.IsSeated(caster))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    pickForHand = await ctx.Decisions.LibraryPickAsync(
+                    pickForHand = (await ctx.Decisions.LibraryPickAsync(
                         caster, ctx.Game, peeked,
-                        "card to put into your hand", ctx.Ct).ConfigureAwait(false) ?? peeked[0];
+                        "card to put into your hand", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
                 }
                 else
                 {

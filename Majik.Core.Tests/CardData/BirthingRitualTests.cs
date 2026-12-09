@@ -380,7 +380,7 @@ public class BirthingRitualTests
         public Task<ICard?> ChooseFromBattlefieldAsync(
             Player chooser,
             IReadOnlyList<ICard> candidates,
-            BotIntent intent,
+            bool optional, BotIntent intent,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(
                 _sacrificePick != null && candidates.Contains(_sacrificePick)
@@ -397,7 +397,7 @@ public class BirthingRitualTests
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(
                 _libraryPick != null && candidates.Contains(_libraryPick)

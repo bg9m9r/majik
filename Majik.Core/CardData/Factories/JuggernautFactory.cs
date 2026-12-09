@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   posture as <see cref="UlamogsCrusherFactory"/>.
 /// - <b>"Can't be blocked by Walls" (CR 509.1b — block restriction)</b>:
 ///   modelled as the complementary "can't be blocked except by non-Walls"
-///   via a <see cref="CantBeBlockedExceptByEffect"/> registered on the
+///   via a <c>RuleEffects.BlockableOnlyBy</c> registered on the
 ///   supplied <see cref="ContinuousEffectsService"/>. The predicate accepts a
 ///   would-be blocker iff it does NOT have the <see cref="CardSubtype.Wall"/>
 ///   subtype; <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/> walks the
@@ -104,9 +104,9 @@ public static class JuggernautFactory
             // subtype. The subtype is read continuously, so a creature that
             // gains/loses the Wall type via the layer system (CR 613) is judged
             // on its CURRENT subtypes at block-declaration time.
-            effects.Register(new CantBeBlockedExceptByEffect(
+            effects.Register(RuleEffects.BlockableOnlyBy(
                 source: card,
-                predicate: blocker => blocker is Creature c
+                blocker => blocker is Creature c
                     && !c.HasSubtype(CardSubtype.Wall)));
         }
 

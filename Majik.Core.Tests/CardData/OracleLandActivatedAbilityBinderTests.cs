@@ -318,7 +318,7 @@ public class OracleLandActivatedAbilityBinderTests
             agent.Setup(a => a.ChooseLibraryPickAsync(
                     It.IsAny<Majik.Core.Game.GameContext?>(),
                     It.IsAny<IReadOnlyList<ICard>>(),
-                    It.IsAny<string>(),
+                    It.IsAny<string>(), It.IsAny<bool>(),
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ICard?)island);
             AgentRegistry.Set(alice, agent.Object);
@@ -360,7 +360,7 @@ public class OracleLandActivatedAbilityBinderTests
             agent.Setup(a => a.ChooseLibraryPickAsync(
                     It.IsAny<Majik.Core.Game.GameContext?>(),
                     It.IsAny<IReadOnlyList<ICard>>(),
-                    It.IsAny<string>(),
+                    It.IsAny<string>(), It.IsAny<bool>(),
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ICard?)null);
             AgentRegistry.Set(alice, agent.Object);

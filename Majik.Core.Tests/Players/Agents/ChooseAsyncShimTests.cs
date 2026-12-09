@@ -66,7 +66,7 @@ public class ChooseAsyncShimTests
         var c1 = Card("b");
         var agent = new RecordingChooseAgent { NextResult = new object[] { c1 } };
 
-        var picked = await ((IPlayerAgent)agent).ChooseLibraryPickAsync(null, new[] { c0, c1 }, "creature card");
+        var picked = await ((IPlayerAgent)agent).ChooseLibraryPickAsync(null, new[] { c0, c1 }, "creature card", optional: true);
 
         agent.LastRequest!.Kind.Should().Be(ChoiceKind.PickOne);
         agent.LastRequest.Candidates.Should().Equal(c0, c1);
@@ -80,7 +80,7 @@ public class ChooseAsyncShimTests
         var agent = new RecordingChooseAgent { NextResult = new object[] { c0 } };
         var player = _game.Alice;
 
-        var picked = await ((IPlayerAgent)agent).ChooseFromHandAsync(player, new[] { c0 }, BotIntent.Discard);
+        var picked = await ((IPlayerAgent)agent).ChooseFromHandAsync(player, new[] { c0 }, optional: false, BotIntent.Discard);
 
         agent.LastRequest!.Kind.Should().Be(ChoiceKind.PickOne);
         agent.LastRequest.Intent.Should().Be(BotIntent.Discard);
@@ -166,7 +166,7 @@ public class ChooseAsyncShimTests
     {
         var c0 = Card("a");
         var picked = await ((IPlayerAgent)new DefaultAgent()).ChooseLibraryPickAsync(
-            null, new[] { c0, Card("b") }, "creature");
+            null, new[] { c0, Card("b") }, "creature", optional: true);
 
         picked.Should().BeSameAs(c0);
     }
@@ -175,7 +175,7 @@ public class ChooseAsyncShimTests
     public async Task DefaultChooseAsync_PickOne_EmptyCandidates_ReturnsNull()
     {
         var picked = await ((IPlayerAgent)new DefaultAgent()).ChooseLibraryPickAsync(
-            null, System.Array.Empty<ICard>(), "creature");
+            null, System.Array.Empty<ICard>(), "creature", optional: true);
 
         picked.Should().BeNull();
     }

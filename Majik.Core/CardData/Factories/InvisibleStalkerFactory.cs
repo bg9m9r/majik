@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="GeistOfSaintTraftFactory"/>.
 /// - <b>"This creature can't be blocked." (CR 509.1c)</b> — registered on
 ///   the supplied <see cref="ContinuousEffectsService"/> as a non-expiring
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> scoped to this
 ///   creature; <see cref="Majik.Core.Combat.CombatValidator"/> consults the
 ///   restriction during block declaration. An "Unblockable"
@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Can't be blocked" without a continuous-effects service</b>: the
 ///   shape-only <see cref="Create(Player)"/> path attaches the Unblockable
 ///   keyword marker but does NOT install the
-///   <see cref="CombatRestrictionEffect"/> — <see cref="Majik.Core.Combat.CombatValidator"/>
+///   <c>RuleEffects.Cant</c> — <see cref="Majik.Core.Combat.CombatValidator"/>
 ///   without an effects service still allows blocks. Production callers
 ///   thread the live service via the (owner, effects) overload. Same posture
 ///   as <see cref="BlightedAgentFactory"/>.
@@ -74,7 +74,7 @@ public static class InvisibleStalkerFactory
     /// Construct Invisible Stalker with an optional
     /// <see cref="ContinuousEffectsService"/>. When the service is supplied
     /// the "can't be blocked" rider is registered as a non-expiring
-    /// <see cref="CombatRestrictionEffect"/> bound to the stalker so
+    /// <c>RuleEffects.Cant</c> bound to the stalker so
     /// <see cref="Majik.Core.Combat.CombatValidator"/> rejects block
     /// declarations targeting it (CR 509.1c).
     /// </summary>
@@ -113,10 +113,10 @@ public static class InvisibleStalkerFactory
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Unblockable", card, owner));
 
-        effects?.Register(new CombatRestrictionEffect(
+        effects?.Register(RuleEffects.Cant(
             CombatRestriction.CannotBeBlocked,
             target: card,
-            expiresAtEndOfTurn: false));
+            untilEndOfTurn: false));
 
         return card;
     }

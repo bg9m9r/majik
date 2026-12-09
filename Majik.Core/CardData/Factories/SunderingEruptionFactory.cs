@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///   search for a basic land card and put it onto the battlefield tapped
 ///   (<see cref="LandSearchRider"/>), also when the land is indestructible.
 /// - <b>"Creatures without flying can't block this turn"</b> — one-shot
-///   EOT-scoped <see cref="CombatRestrictionEffect"/> with predicate
+///   EOT-scoped <c>RuleEffects.Cant</c> with predicate
 ///   <c>c =&gt; !CombatAbilities.HasFlying(c) &amp;&amp; !CombatAbilities.CanBlockFlying(c)</c>
 ///   registered on the supplied <see cref="ContinuousEffectsService"/>.
 ///   <see cref="CombatValidator.CanBlock"/> queries the service; flying /
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 /// - MDFC factory pair: <see cref="FellTheProfaneFactory"/> /
 ///   <see cref="FellMireFactory"/> (PR #1018).
 /// - Ground-can't-block one-shot: <see cref="EnsnaringBridgeFactory"/>'s
-///   predicate-mode <see cref="CombatRestrictionEffect"/> shape; EOT expiry
+///   predicate-mode <c>RuleEffects.Cant</c> shape; EOT expiry
 ///   mirrors <see cref="EarthshakerKhenraFactory"/>.
 /// </summary>
 [CardName("Sundering Eruption")]
@@ -118,7 +118,7 @@ public static class SunderingEruptionFactory
     /// to the live engine object. Pass <c>o =&gt; o</c> for tests.</param>
     /// <param name="effects">Optional <see cref="ContinuousEffectsService"/>
     /// on which the "creatures without flying can't block this turn"
-    /// <see cref="CombatRestrictionEffect"/> will be registered. When null
+    /// <c>RuleEffects.Cant</c> will be registered. When null
     /// the restriction is skipped (shape-only tests).</param>
     public static SpellDefinition BuildDefinition(
         Player caster,
@@ -185,11 +185,10 @@ public static class SunderingEruptionFactory
         // WITHOUT flying, and reach grants equivalent can-block-flying ability.
         if (effects != null)
         {
-            effects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotBlock,
-                predicate: c => !CombatAbilities.HasFlying(c) && !CombatAbilities.CanBlockFlying(c),
-                isActiveGate: null,
-                expiresAtEndOfTurn: true));
+            effects.Register(RuleEffects.Cant(
+                CombatRestriction.CannotBlock,
+                c => !CombatAbilities.HasFlying(c) && !CombatAbilities.CanBlockFlying(c),
+                untilEndOfTurn: true));
         }
     }
 

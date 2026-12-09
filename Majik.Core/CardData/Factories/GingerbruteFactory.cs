@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <item><b>{1}: can't be blocked this turn except by creatures with
 ///   haste (CR 509.1b)</b> — a one-cost ({1} mana, no tap) activated
 ///   ability whose resolution registers an end-of-turn-expiring
-///   <see cref="CantBeBlockedExceptByEffect"/> against the supplied
+///   <c>RuleEffects.BlockableOnlyBy</c> against the supplied
 ///   <see cref="ContinuousEffectsService"/>. The predicate admits only
 ///   creature blockers with Haste. Identical block-restriction shape to
 ///   <see cref="SignalPestFactory"/>'s "flying or reach" rider, except
@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Repeated {1} activation</b>: re-activating registers an additional
-///   identical restriction. Multiple <see cref="CantBeBlockedExceptByEffect"/>
+///   identical restriction. Multiple <c>RuleEffects.BlockableOnlyBy</c>
 ///   intersect (every active predicate must allow the blocker — CR 509.1b),
 ///   and they're all the same haste predicate, so the observable outcome is
 ///   unchanged; the redundant registration is harmless and cleared at EOT.
@@ -127,7 +127,10 @@ public static class GingerbruteFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
-                effectsInPlay.Register(new HasteOnlyBlockableUntilEndOfTurnEffect(card));
+                effectsInPlay.Register(RuleEffects.BlockableOnlyBy(
+                    card,
+                    blocker => blocker is Creature c && Majik.Core.Combat.CombatAbilities.HasHaste(c),
+                    untilEndOfTurn: true));
             });
 
         var evasionAbility = new ActivatedAbility(
@@ -139,29 +142,5 @@ public static class GingerbruteFactory
         card.AddAbility(evasionAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// CR 509.1b / 514.2 — "can't be blocked this turn except by creatures
-    /// with haste" restriction that expires at end of turn. A would-be
-    /// blocker is legal iff it is a <see cref="Creature"/> with Haste
-    /// (queried through the layer system via
-    /// <see cref="Majik.Core.Combat.CombatAbilities.HasHaste"/>). Subclasses
-    /// <see cref="CantBeBlockedExceptByEffect"/> solely to flip
-    /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> on, so
-    /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> drops it in
-    /// the cleanup step (the printed "this turn" duration). The base
-    /// CantBeBlockedExceptByEffect is a permanent static; Gingerbrute's is
-    /// turn-bounded.
-    /// </summary>
-    private sealed class HasteOnlyBlockableUntilEndOfTurnEffect : CantBeBlockedExceptByEffect
-    {
-        public HasteOnlyBlockableUntilEndOfTurnEffect(ICard source)
-            : base(source, predicate: blocker =>
-                blocker is Creature c && Majik.Core.Combat.CombatAbilities.HasHaste(c))
-        {
-        }
-
-        public override bool ExpiresAtEndOfTurn => true;
     }
 }
