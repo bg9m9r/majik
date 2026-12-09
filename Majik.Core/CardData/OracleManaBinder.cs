@@ -290,6 +290,18 @@ public static class OracleManaBinder
         return result;
     }
 
+    /// <summary>
+    /// CR 711.2 — what a leveler prints under its "LEVEL 1-4" and "LEVEL 5+"
+    /// headings is the creature's only while its level counters are in that
+    /// band, so it is not an ability the card has as printed: its factory gives
+    /// each band's abilities while the band holds (Joraga Treespeaker's
+    /// "{T}: Add {G}{G}" is no mana ability at level 0).
+    /// </summary>
+    private static string StripLevelBands(string text) => LevelBands.Replace(text, string.Empty);
+
+    private static readonly Regex LevelBands = new(
+        @"^LEVEL \d+(?:-\d+|\+)[ 	]*$[\s\S]*", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
     private static bool TryBindBasicLand(ICard card, Player controller)
     {
         if (!card.HasSupertype(CardSupertype.Basic)) return false;
@@ -308,7 +320,7 @@ public static class OracleManaBinder
     private static void TryBindFromOracle(ICard card, CardEntity entity, Player controller)
     {
         if (string.IsNullOrWhiteSpace(entity.OracleText)) return;
-        var text = StripQuotedGrants(entity.OracleText);
+        var text = StripLevelBands(StripQuotedGrants(entity.OracleText));
 
         text = BindRestrictedManaLines(card, text, controller);
         if (string.IsNullOrWhiteSpace(text)) return;

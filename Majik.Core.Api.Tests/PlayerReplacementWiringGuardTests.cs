@@ -34,7 +34,6 @@ public sealed class PlayerReplacementWiringGuardTests
     /// <summary>Factories whose player replacement the live game never registers, with the item that tracks each.</summary>
     private static readonly Dictionary<string, string> NotWired = new(StringComparer.Ordinal)
     {
-        ["InnkeepersTalentFactory.cs"] = "#3977: level 3's doublers are registered only by an overload the dispatcher never calls",
         ["SulfuricVortexFactory.cs"] = "not in the card data (not legal in Modern): no game builds it",
         ["SuncleanserFactory.cs"] = "#3977: the enters trigger's lock reaches the bus only through an overload the dispatcher never calls",
     };

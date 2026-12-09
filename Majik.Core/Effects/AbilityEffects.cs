@@ -127,7 +127,7 @@ public static class AbilityEffects
         Func<IEnumerable<Permanent>>? candidates = null,
         TriggerManager? triggers = null,
         Func<IReadOnlyList<object>>? builtFrom = null,
-        Func<bool>? onlyWhile = null) =>
+        Func<Permanent, bool>? onlyWhile = null) =>
         Granting(source, Selector.Permanents(affected), new AbilityGrant(ability)
         {
             Candidates = candidates,

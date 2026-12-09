@@ -1420,7 +1420,7 @@ ICard.HasType(CardType)	CardData/Factories/IngotChewerFactory.cs	1
 non-static card lambda	CardData/Factories/IngotChewerFactory.cs	2
 non-static card lambda	CardData/Factories/InkmothNexusFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/InnkeepersTalentFactory.cs	1
-non-static card lambda	CardData/Factories/InnkeepersTalentFactory.cs	7
+non-static card lambda	CardData/Factories/InnkeepersTalentFactory.cs	3
 non-static card lambda	CardData/Factories/InnocuousRatFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/InquisitionOfKozilekFactory.cs	1
 non-static card lambda	CardData/Factories/InquisitionOfKozilekFactory.cs	2
@@ -1455,8 +1455,8 @@ non-static card lambda	CardData/Factories/JacesIngenuityFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/JeskaiCharmFactory.cs	2
 non-static card lambda	CardData/Factories/JeskaiCharmFactory.cs	4
 non-static card lambda	CardData/Factories/JetMedallionFactory.cs	2
-class test: Creature	CardData/Factories/JoragaTreespeakerFactory.cs	2
-non-static card lambda	CardData/Factories/JoragaTreespeakerFactory.cs	4
+class test: Creature	CardData/Factories/JoragaTreespeakerFactory.cs	1
+non-static card lambda	CardData/Factories/JoragaTreespeakerFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/JourneyToNowhereFactory.cs	1
 non-static card lambda	CardData/Factories/JourneyToNowhereFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/JourneyersKiteFactory.cs	1
@@ -1472,8 +1472,7 @@ ICard.HasSubtype(CardSubtype)	CardData/Factories/KaheeraTheOrphanguardFactory.cs
 ICard.HasType(CardType)	CardData/Factories/KaheeraTheOrphanguardFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/KaitoBaneOfNightmaresFactory.cs	2
 non-static card lambda	CardData/Factories/KaitoBaneOfNightmaresFactory.cs	6
-class test: Creature	CardData/Factories/KaldraCompleatFactory.cs	1
-non-static card lambda	CardData/Factories/KaldraCompleatFactory.cs	4
+non-static card lambda	CardData/Factories/KaldraCompleatFactory.cs	3
 Card.HasSubtype(CardSubtype)	CardData/Factories/KalitasTraitorOfGhetFactory.cs	2
 non-static card lambda	CardData/Factories/KalitasTraitorOfGhetFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/KambalConsulOfAllocationFactory.cs	1

@@ -48,7 +48,6 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
         ["Fiery Temper"] = "madness: MadnessCatalog",
         ["Muck Drubb"] = "madness: MadnessCatalog",
         // Not yet on the context build.
-        ["Innkeeper's Talent"] = "#4112: level 3 doubling: its own counter effect still reads the factory's bus",
         // Wired only in an overload no game calls; each is refused as not playable.
         ["Golgari Grave-Troll"] = "#4796: dredge",
         ["Mox Diamond"] = "#4796: the land discard as it enters",
