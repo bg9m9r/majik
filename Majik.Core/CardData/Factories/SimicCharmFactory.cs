@@ -38,12 +38,8 @@ namespace Majik.Core.CardData.Factories;
 ///   indestructible" mode. Enumerates the caster's battlefield and registers
 ///   a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Hexproof"
 ///   (CR 702.11b, Layer 6 grant CR 613.1f, expiring at cleanup CR 514.2) to
-///   every <see cref="Creature"/> the caster controls. Hexproof drives the
-///   engine's existing target-legality handling in
-///   <see cref="Majik.Core.Targeting.TargetLegality"/>. Non-creature
-///   permanents (lands, artifacts, enchantments, planeswalkers) are not yet
-///   wired for the EOT keyword grant — same creatures-only v1 limitation as
-///   <see cref="BorosCharmFactory"/> / <see cref="SelflessSpiritFactory"/>.
+///   every permanent the caster controls as it resolves, of every type
+///   (CR 611.2c). <see cref="Majik.Core.Rules.Targetability"/> reads it (#5299).
 ///
 /// Mode 2 — "Return target creature to its owner's hand":
 ///   Bounce. Mirrors <see cref="PrismariCharmFactory"/>'s mode-2 bounce but
@@ -213,19 +209,16 @@ public static class SimicCharmFactory
             var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
             if (continuousEffectsInPlay == null) return;
 
-            // CR 702.11b / 613.1f — grant Hexproof until end of turn to every
-            // creature the caster controls on the battlefield.
-            // AbilityEffects.GrantUntilEndOfTurn targets Creature objects; for
-            // non-creature permanents (lands, artifacts, enchantments) the
-            // EOT keyword grant path is not yet wired — same creatures-only
-            // limitation as BorosCharmFactory / SelflessSpiritFactory.
-            foreach (var creature in caster.Zones.Battlefield
+            // CR 702.11b / 613.1f / 611.2c — grant Hexproof until end of turn to
+            // every permanent the caster controls as it resolves, of every type
+            // (#5299).
+            foreach (var permanent in caster.Zones.Battlefield
                 .GetCards()
-                .Creatures()
+                .OfType<Permanent>()
                 .ToList())
             {
                 continuousEffectsInPlay.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedHexproof));
+                    AbilityEffects.GrantUntilEndOfTurn(permanent, GrantedHexproof));
             }
         });
 

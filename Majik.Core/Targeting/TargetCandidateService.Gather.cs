@@ -236,44 +236,18 @@ public static partial class TargetCandidateService
     private static bool SpellIsCreature(Majik.Core.Spells.ISpell s) =>
         s.Card is { } card && CurrentTypes.HasType(card, CardType.Creature);
 
-    // CR 115.5 / 702 — reuse the engine's keyword-gated legality check. A
-    // permissive spec accepting every type/player lets TargetLegality.IsLegal
-    // apply ONLY its untargetability gate (hexproof / shroud / protection),
-    // not a type filter (the category already selected the type). Permanents
-    // off the battlefield and non-card / non-player objects (stack spells)
-    // are always targetable here.
-    private static readonly TargetTypeFilter PermissiveSpec =
-        new TargetTypeFilter(string.Empty)
-            .AnyTarget()
-            .Artifacts()
-            .Enchantments()
-            .Lands();
-
     /// <summary>
-    /// CR 115.5 / 702.11 / 702.16 / 702.18 — can a spell or ability
+    /// CR 115.4 / 702.11 / 702.16 / 702.18 — can a spell or ability
     /// controlled by <paramref name="controller"/>, from
-    /// <paramref name="source"/>, target <paramref name="o"/> right now?
-    /// Applies only untargetability (hexproof, hexproof from a colour,
-    /// shroud, protection from any quality of the source: a card, a spell,
-    /// or an activated or triggered ability or its source) to permanents on the
-    /// battlefield and players. Anything else (a card in a graveyard, a spell)
-    /// is always targetable here; whether it is still where its target
-    /// request needs it is the request's and CR 400.7's business.
+    /// <paramref name="source"/>, target <paramref name="o"/> right now? The
+    /// one targetability predicate, <see cref="Majik.Core.Rules.Targetability"/>
+    /// (#5299): shroud, hexproof, hexproof from a quality of the source and
+    /// protection, for any permanent on the battlefield and any player.
+    /// Anything else (a card in a graveyard, a spell) is always targetable
+    /// here; whether it is still where its target request needs it is the
+    /// request's and CR 400.7's business.
     /// </summary>
-    public static bool IsTargetableBy(object o, Player controller, object? source)
-    {
-        if (o is not (Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } or Player)) return true;
-        if (!TargetLegality.IsLegal(PermissiveSpec, o, controller)) return false;
-        // CR 702.16b — protection: the one predicate (#3892), every quality,
-        // read from the spell's card or the ability's source object.
-        // With no source known, only "protection from everything" can apply.
-        if (Majik.Core.Rules.Protection.IsProtectedFrom(o, source ?? Majik.Core.Rules.Protection.UnknownSource)) return false;
-        if (source is null) return true;
-        // CR 702.11e — hexproof from a colour of the source.
-        if (Majik.Core.Rules.ProtectionQuality.Characteristics.Card(source) is { } sourceCard)
-            foreach (var color in Majik.Core.Cards.CardColors.GetColors(sourceCard))
-                if (!TargetLegality.IsLegal(PermissiveSpec, o, controller, color.ToString())) return false;
-        return true;
-    }
+    public static bool IsTargetableBy(object o, Player controller, object? source) =>
+        Majik.Core.Rules.Targetability.CanTarget(o, controller, source);
 
 }

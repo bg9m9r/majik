@@ -386,30 +386,14 @@ public class ActionValidator
         {
             if (target is not Player targetPlayer) continue;
 
-            // CR 702.18 — shroud blocks all targeting, even self-targeting.
-            if (targetPlayer.HasShroud)
+            // #5299 — the one targetability predicate: shroud (CR 702.18a),
+            // hexproof (702.11c), hexproof from a quality (702.11d) and
+            // protection (702.16b).
+            if (Targetability.RefusalOf(targetPlayer, sourcePlayer, source) is { } refusal)
             {
                 return ValidationResult.Invalid(
-                    $"{targetPlayer.Name} has shroud",
-                    new RuleViolation("702.18", "player-shroud"));
-            }
-
-            // CR 702.11 — hexproof only blocks opponents' targeting.
-            if (targetPlayer.HasHexproof
-                && !ReferenceEquals(targetPlayer, sourcePlayer))
-            {
-                return ValidationResult.Invalid(
-                    $"{targetPlayer.Name} has hexproof",
-                    new RuleViolation("702.11", "player-hexproof"));
-            }
-
-            // CR 702.16b — protection from a quality of the source (Serra's
-            // Emissary's player half), read by the one predicate (#3892).
-            if (source != null && Protection.IsProtectedFrom(targetPlayer, source))
-            {
-                return ValidationResult.Invalid(
-                    $"{targetPlayer.Name} has protection from {source.Name}",
-                    new RuleViolation("702.16", "player-protection"));
+                    refusal.Reason,
+                    new RuleViolation(refusal.Rule, "player-untargetable"));
             }
         }
         return null;

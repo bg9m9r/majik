@@ -98,7 +98,7 @@ public class PlayerLevelProtectionTests : IDisposable
 
         var result = new ActionValidator().ValidateAction(action);
         result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("702.16");
+        result.Violation!.RuleNumber.Should().Be("702.16b");
 
         // A sorcery (different card type) is unaffected.
         var sorcery = new Sorcery("Lava Spike", "{R}") { Owner = _bob };

@@ -60,17 +60,17 @@ public class TargetLegalityTests
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new ProtectionAbility("red"));
 
-        // #3892 — protection is read by the one predicate, through the target
-        // filter; TargetLegality.IsLegal reads hexproof and shroud only.
+        // #3892, #5299 — protection is read by the one targetability
+        // predicate, which TargetLegality.IsLegal asks too.
         TargetCandidateService.IsTargetableBy(bear, _alice, new Instant("Lightning Bolt", "R")).Should().BeFalse();
         TargetCandidateService.IsTargetableBy(bear, _alice, new Instant("Removal", "1U")).Should().BeTrue();
-        TargetLegality.IsLegal(spec, bear, _alice, sourceColor: "Red").Should().BeTrue();
+        TargetLegality.IsLegal(spec, bear, _alice, source: new Instant("Red probe", "{R}")).Should().BeFalse();
     }
 
     [Fact]
     public void HexproofFromRed_BlocksOpponentRedSpell_AllowsOpponentBlueSpell()
     {
-        // CR 702.11e — "hexproof from [quality]" means the creature can't be
+        // CR 702.11d — "hexproof from [quality]" means the creature can't be
         // the target of spells or abilities your OPPONENTS control that match
         // that quality. A red source controlled by an opponent can't target;
         // a blue one can.
@@ -78,21 +78,21 @@ public class TargetLegalityTests
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new KeywordAbility("Hexproof from Red", bear, _bob));
 
-        TargetLegality.IsLegal(spec, bear, _alice, sourceColor: "Red").Should().BeFalse();
-        TargetLegality.IsLegal(spec, bear, _alice, sourceColor: "Blue").Should().BeTrue();
+        TargetLegality.IsLegal(spec, bear, _alice, source: new Instant("Red probe", "{R}")).Should().BeFalse();
+        TargetLegality.IsLegal(spec, bear, _alice, source: new Instant("Blue probe", "{U}")).Should().BeTrue();
     }
 
     [Fact]
     public void HexproofFromRed_DoesNotBlockControllersOwnRedSpell()
     {
-        // CR 702.11e — hexproof (colour-qualified or not) only restricts the
+        // CR 702.11d — hexproof (colour-qualified or not) only restricts the
         // creature's OPPONENTS; the controller may still target it with a red
         // source.
         var spec = new TargetTypeFilter("creature").Creatures();
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new KeywordAbility("Hexproof from Red", bear, _bob));
 
-        TargetLegality.IsLegal(spec, bear, _bob, sourceColor: "Red").Should().BeTrue();
+        TargetLegality.IsLegal(spec, bear, _bob, source: new Instant("Red probe", "{R}")).Should().BeTrue();
     }
 
     [Fact]
