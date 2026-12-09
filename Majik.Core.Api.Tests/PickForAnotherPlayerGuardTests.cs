@@ -26,20 +26,20 @@ public sealed class PickForAnotherPlayerGuardTests
 
     /// <summary>The same picks as questions on the decisions channel
     /// (<c>EffectQuestions</c>), which name the player asked first.</summary>
-    private const string PickQuestion = "MayFromPileAsync|FromPileAsync|FromRevealedAsync|LibraryPickAsync";
+    private const string PickQuestion = "MayFromPileAsync|FromPileAsync|FromRevealedAsync|SearchLibraryAsync|FromLookedAtAsync";
 
     /// <summary>A pick asked through the channel, or built as its record: the
     /// player asked is the first argument. <c>EffectQuestions.X(agent, who</c>
     /// names the agent first and the player second.</summary>
     private static readonly Regex ChannelPick = new(
         @"(?:(?<!EffectQuestions\s*)\.\s*(?:" + PickQuestion + @")\(\s*" +
-        @"|EffectQuestions\s*\.\s*(?:" + PickQuestion + @")\(\s*[^,()]+,\s*" +
+        @"|EffectQuestions\s*\.\s*(?:" + PickQuestion + @")\(\s*[^,()]+(?:\([^()]*\))?,\s*" +
         @"|new\s+ChooseOne<ICard>\(\s*)(\w+)\s*,");
 
     /// <summary>Names that hold the acting player: the controller, caster or
     /// owner asking its own seat.</summary>
     private static readonly Regex ActingPlayer = new(
-        "^(?:controller|caster|owner|player|p|pl|you|self|searcher|ctrl|surveiller|explorerController|triggerController|landController|rifController|Player)$");
+        "^(?:controller|caster|owner|player|p|pl|you|self|searcher|ctrl|surveiller|revealer|explorerController|triggerController|landController|rifController|Player)$");
 
     /// <summary>Shrink-only: definitions that still ask another player's seat
     /// for a pick themselves. Each moves onto the step under #3880.</summary>
@@ -80,8 +80,9 @@ public sealed class PickForAnotherPlayerGuardTests
     [InlineData("var pick = await PlayerDecisions.Of(victim).FromRevealedAsync(victim, view, all, eligible, false, label);")]
     [InlineData("var pick = await EffectQuestions.FromPileAsync(agent, opponent, cards, label, intent, false, ct);")]
     [InlineData("var d = new ChooseOne<ICard>(targetOpponent, cx, cards);")]
-    [InlineData("var c = await ctx.Decisions.LibraryPickAsync(opponent, ctx.Game, cards, label, ctx.Ct);")]
-    [InlineData("var c = await EffectQuestions.LibraryPickAsync(agent, targetOpponent, ctx.Game, cards, label, ctx.Ct);")]
+    [InlineData("var c = await ctx.Decisions.SearchLibraryAsync(opponent, ctx.Game, cards, label, ctx.Ct);")]
+    [InlineData("var c = await EffectQuestions.SearchLibraryAsync(agent, targetOpponent, ctx.Game, cards, label, ctx.Ct);")]
+    [InlineData("var c = await EffectQuestions.FromLookedAtAsync(AgentDecisions.Of(agent), opponent, ctx.Game, cards, cards, label);")]
     public void TheCheck_CatchesAPickAskedOfAnotherSeat(string code) =>
         Offends(code).Should().BeTrue();
 

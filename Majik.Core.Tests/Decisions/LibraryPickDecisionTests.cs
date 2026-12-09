@@ -54,6 +54,37 @@ public sealed class LibraryPickDecisionTests
         library[1].Zone.Should().Be(ZoneType.Hand, "the second answer is taken");
     }
 
+    /// <summary>"Your library and/or graveyard": the record shows the library
+    /// searched and the candidate that is not in it.</summary>
+    [Fact]
+    public async Task ASearchThatAlsoOffersAGraveyardCard_ShowsItWithTheLibrary()
+    {
+        using var game = new TestGame();
+        var library = game.Place(game.Alice, "Forest", ZoneType.Library);
+        var buried = game.Place(game.Alice, "Island", ZoneType.Graveyard);
+        var seat = new Records();
+
+        await seat.SearchLibraryAsync(game.Alice, null, [buried], "card");
+
+        var asked = seat.Asked.Should().BeOfType<ChooseOne<ICard>>().Subject;
+        asked.Context.Reason.Should().Be(DecisionReason.LibrarySearch);
+        asked.Shown.Should().Equal(library, buried);
+        asked.Options.Should().Equal(buried);
+    }
+
+    private sealed class Records : IDecisions
+    {
+        public Decision? Asked { get; private set; }
+
+        public Task<TAnswer> Ask<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
+        {
+            Asked = decision;
+            return Task.FromResult(decision.Fallback);
+        }
+
+        public bool IsSeated(Majik.Core.Players.Player player) => true;
+    }
+
     /// <summary>A search for a card with a stated quality may find nothing.</summary>
     [Fact]
     public async Task ASearchForAStatedQuality_MayFindNothing()

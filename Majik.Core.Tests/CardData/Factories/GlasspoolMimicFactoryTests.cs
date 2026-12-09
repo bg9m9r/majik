@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -106,7 +107,7 @@ public class GlasspoolMimicFactoryTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var mimic = GlasspoolMimicFactory.Create(_alice, replacements: bus, effects: effects);
+        var mimic = GlasspoolMimicFactory.Create(_alice).Bound(bus, effects);
         mimic.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mimic);
 
@@ -132,7 +133,7 @@ public class GlasspoolMimicFactoryTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var mimic = GlasspoolMimicFactory.Create(_alice, replacements: bus, effects: effects);
+        var mimic = GlasspoolMimicFactory.Create(_alice).Bound(bus, effects);
         mimic.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mimic);
 
@@ -163,7 +164,7 @@ public class GlasspoolMimicFactoryTests
         // PickSource returns null → no CopyEffect registered → mimic enters as
         // its printed 0/0. v1 stand-in for declining the "may" (the
         // replacement is auto-yes-when-able — see EntersAsCopyReplacement).
-        var mimic = GlasspoolMimicFactory.Create(_alice, replacements: bus, effects: effects);
+        var mimic = GlasspoolMimicFactory.Create(_alice).Bound(bus, effects);
         mimic.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mimic);
 

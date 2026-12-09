@@ -204,7 +204,7 @@ public static class GiftsUngivenFactory
         int slotIndex)
     {
         if (!ctx.Decisions.IsSeated(controller)) return libSnapshot[0];
-        return await ctx.Decisions.LibraryPickAsync(
+        return await ctx.Decisions.SearchLibraryAsync(
             controller, null, libSnapshot,
             $"card #{slotIndex + 1} of up to {MaxTutorPicks} with a different name", ctx.Ct)
             .ConfigureAwait(false);

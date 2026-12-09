@@ -31,8 +31,6 @@ internal static class LayerIssues
     public const int Dependency = 4479;
     /// <summary>Tezzeret's later set-base never reaches an animated manland (not offered as an artifact).</summary>
     public const int SetBaseTimestamp = 4482;
-    /// <summary>Copy effects keep the copier's creature-ness and drop their exceptions.</summary>
-    public const int CopyExceptions = 4483;
     /// <summary>"Loses all abilities" misses animated permanents (stripped set is the Creature class).</summary>
     public const int StrippedSetIsCreatureClassOnly = 4484;
     // Filed or reused by #4583.

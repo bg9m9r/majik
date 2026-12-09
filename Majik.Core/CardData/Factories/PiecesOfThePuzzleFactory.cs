@@ -188,8 +188,8 @@ public static class PiecesOfThePuzzleFactory
             ICard? pick;
             if (ctx.Decisions.IsSeated(caster))
             {
-                pick = await ctx.Decisions.LibraryPickAsync(
-                    caster, ctx.Game, remainingEligible,
+                pick = await ctx.Decisions.FromLookedAtAsync(
+                    caster, ctx.Game, revealed, remainingEligible,
                     "instant or sorcery card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false);
 

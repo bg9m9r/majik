@@ -68,6 +68,14 @@ public static class VanillaShellClassifier
         // whose abilities are bound entirely from keywords. Be
         // conservative and only flag when there are no abilities AND no
         // oracle text at all (vanilla creatures / lands).
+        // A card whose one line is "enter as a copy", read whole, is run by a
+        // replacement on the game's bus, not by an ability of the card (#5194).
+        if (!oracle.Contains('\n')
+            && EntersAsCopyBinder.Read(oracle, card.Name) is { Line: not null, Unread.Count: 0 })
+        {
+            return false;
+        }
+
         var hasAnyAbility = card.Abilities.Count > 0;
         if (hasAnyAbility) return false;
         return !string.IsNullOrWhiteSpace(entity.OracleText);

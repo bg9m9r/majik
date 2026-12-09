@@ -169,7 +169,7 @@ public static class WayfarersBaubleFactory
         }
 
         ICard? pick = ctx.Decisions.IsSeated(player)
-            ? await ctx.Decisions.LibraryPickAsync(
+            ? await ctx.Decisions.SearchLibraryAsync(
                 player, ctx.Game, candidates,
                 "basic land card", ctx.Ct)
                 .ConfigureAwait(false)

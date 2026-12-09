@@ -37,7 +37,6 @@ Festival of Embers	replacement:FestivalOfEmbersGraveToExileReplacement
 Flinthoof Boar	effect:MountainSelfPumpStaticEffect | handler:CardMovedEvent
 Garruk's Uprising	effect:DefinedStaticEffect
 Ghitu Lavarunner	effect:GhituHasteStaticEffect | effect:GhituPumpStaticEffect | handler:CardMovedEvent
-Glasspool Mimic	effect:DefinedEffectx2 | replacement:EntersAsCopyReplacement
 Glimmerlight	effect:DefinedStaticEffect
 Goblin Rabblemaster	effect:DefinedStaticEffect
 Goblin Tomb Raider	effect:ArtifactHasteStaticEffect | effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
@@ -85,7 +84,6 @@ Omnath, Locus of Creation	handler:TurnStartedEvent
 Outcaster Greenblade	effect:DesertPumpStaticEffect | handler:CardMovedEvent
 Pacifism	handler:CardMovedEvent
 Pelt Collector	effect:PeltCollectorTrampleEffect
-Phantasmal Image	effect:DefinedEffect
 Pinnacle Monk	ability:TriggeredAbility
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:DefinedEffect

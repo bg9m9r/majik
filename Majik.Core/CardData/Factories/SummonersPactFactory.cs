@@ -152,7 +152,7 @@ public static class SummonersPactFactory
     private static async ValueTask<ICard?> PickGreenCreatureAsync(Player caster, List<ICard> candidates, ResolutionContext ctx)
     {
         if (!ctx.Decisions.IsSeated(caster)) return candidates[0];
-        return await ctx.Decisions.LibraryPickAsync(
+        return await ctx.Decisions.SearchLibraryAsync(
             caster, ctx.Game, candidates,
             "green creature card", ctx.Ct)
             .ConfigureAwait(false);

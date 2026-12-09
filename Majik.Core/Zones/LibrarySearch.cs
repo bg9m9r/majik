@@ -58,7 +58,7 @@ public static class LibrarySearch
             // UIs render the full library with all cards muted and a single
             // Acknowledge button so the player SEES the failed search.
             // CR 701.18a — declining (returning null) is always legal.
-            pick = await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(agent, searcher, ctx.Game, candidates, kindLabel, ctx.Ct)
+            pick = await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(agent, searcher, ctx.Game, candidates, kindLabel, ctx.Ct)
                 .ConfigureAwait(false);
         }
         else

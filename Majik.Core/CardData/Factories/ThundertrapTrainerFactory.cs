@@ -125,8 +125,8 @@ public static class ThundertrapTrainerFactory
                 ICard? toHand = eligible.FirstOrDefault();
                 if (eligible.Count > 0 && ctx.Decisions.IsSeated(controller))
                 {
-                    toHand = await ctx.Decisions.LibraryPickAsync(
-                        controller, ctx.Game, eligible,
+                    toHand = await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, peeked, eligible,
                         "noncreature, nonland card", ctx.Ct)
                         .ConfigureAwait(false);
                 }
