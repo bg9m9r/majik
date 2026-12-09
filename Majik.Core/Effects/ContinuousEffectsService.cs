@@ -213,7 +213,8 @@ public sealed class ContinuousEffectsService
         // ControlEffects restoring the prior controller) as soon as
         // the game next processes events — the SBA-style condition check the
         // persistent-steal duration needs, without a separate sweep boundary.
-        if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } && !_pruning)
+        if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } && _expiryHeld > 0) _expiryPending = true;
+        else if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } && !_pruning)
         {
             // Re-entrancy guard: OnExpired teardown inside Prune can ripple
             // further events; a single pass per departure is sufficient.
@@ -224,6 +225,36 @@ public sealed class ContinuousEffectsService
     }
 
     private bool _pruning;
+
+    // CR 704.3 — what leaves the battlefield during one pass of state-based
+    // actions leaves at the same time, so nothing that ends with one of them
+    // (control that lasts while a Sower of Temptation stays) ends before the
+    // others' leaves-the-battlefield abilities have looked back (CR 603.10a).
+    private int _expiryHeld;
+    private bool _expiryPending;
+
+    /// <summary>Hold the ending of effects whose source or object has left the
+    /// battlefield until the returned scope is disposed, which ends them then
+    /// (<see cref="Prune"/>). Scopes nest.</summary>
+    internal IDisposable HoldExpiry()
+    {
+        _expiryHeld++;
+        return new ExpiryHold(this);
+    }
+
+    private sealed class ExpiryHold(ContinuousEffectsService service) : IDisposable
+    {
+        private bool _released;
+
+        public void Dispose()
+        {
+            if (_released) return;
+            _released = true;
+            if (--service._expiryHeld > 0 || !service._expiryPending) return;
+            service._expiryPending = false;
+            service.Prune();
+        }
+    }
 
     /// <summary>
     /// Invalidate the whole memoization cache by advancing the global

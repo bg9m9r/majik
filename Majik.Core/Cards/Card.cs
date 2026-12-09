@@ -123,7 +123,7 @@ public partial class Card : ICard
     private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
     {
         if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
-        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy()));
+        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller));
     }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();

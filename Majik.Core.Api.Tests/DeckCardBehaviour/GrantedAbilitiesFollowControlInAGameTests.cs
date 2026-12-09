@@ -289,4 +289,84 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
         (t.Bob.LifeTotal - bobLife).Should().Be(1, "the thief gains 1");
         (aliceLife - t.Alice.LifeTotal).Should().Be(1, "the owner loses 1");
     }
+
+    /// <summary>Bob steals one of Alice's creatures with Sower of Temptation and
+    /// Alice sweeps the board with Pyroclasm: the stolen creature, Sower and
+    /// Bob's Ornithopter die together (CR 704.3), so control that lasts while
+    /// Sower stays ends only after they have left (CR 603.10a). Returns, for
+    /// each firing of the stolen creature's trigger, the player who controls it
+    /// and the dying card it is for.</summary>
+    private static async Task<List<(string Controller, string Dying)>> StolenThenSweptAsync(
+        string stolenName, params string[] alicesOthers)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Pyroclasm"], Battlefield: [stolenName, .. alicesOthers, "Mountain", "Mountain"]),
+            new Seat(Hand: ["Sower of Temptation"], Battlefield: [.. FourIslands, "Ornithopter"]));
+        var stolen = t.In(t.Alice, ZoneType.Battlefield, stolenName);
+        var sweeper = t.In(t.Alice, ZoneType.Hand, "Pyroclasm");
+        var sower = t.In(t.Bob, ZoneType.Hand, "Sower of Temptation");
+        var firings = new List<(string Controller, string Dying)>();
+        t.Facade.EventBus.Subscribe<TriggeredAbilityTriggeredEvent>(e =>
+        {
+            if (ReferenceEquals(e.Ability.Source, stolen) && e.TriggeringEvent is CardMovedEvent moved)
+                firings.Add((e.Ability.Controller.Name, moved.Card.Name));
+        });
+        bool cast = false, swept = false;
+        GameCommand? Bob(PromptDto p)
+        {
+            if (cast || t.AliceTurn || !t.IsMain || t.StackCount > 0 || !HasPriority(p)) return null;
+            cast = true;
+            t.PreferTargets.Add(stolen.InstanceId);
+            return LiveTable.Cast(sower);
+        }
+        GameCommand? Alice(PromptDto p)
+        {
+            if (swept || !t.AliceTurn || !t.IsMain || t.StackCount > 0 || !HasPriority(p)
+                || !ReferenceEquals(stolen.Controller, t.Bob)) return null;
+            swept = true;
+            return LiveTable.Cast(sweeper);
+        }
+
+        await t.RunAsync(Alice, Bob, maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        swept.Should().BeTrue();
+        stolen.Zone.Should().Be(ZoneType.Graveyard);
+        return firings;
+    }
+
+    /// <summary>#5248 — every firing of a stolen Blood Artist that dies with the
+    /// creatures it sees die is the thief's, not only the one for its own death.</summary>
+    [Fact]
+    public async Task ADiesTrigger_OfAStolenCreatureThatDiesWithOthers_IsTheThiefsForEveryDeath()
+    {
+        var firings = await StolenThenSweptAsync("Blood Artist");
+
+        firings.Select(f => f.Dying).Should().BeEquivalentTo("Blood Artist", "Sower of Temptation", "Ornithopter");
+        firings.Should().OnlyContain(f => f.Controller == "Bob");
+    }
+
+    /// <summary>#5248 — the creature a stolen Blood Artist sees die may die after
+    /// it: Alice's own Ornithopter dies in the same sweep, and the trigger for it
+    /// is still the thief's, whichever of them left first.</summary>
+    [Fact]
+    public async Task ADiesTrigger_OfAStolenCreature_IsTheThiefsForAnOwnersCreatureThatDiesWithIt()
+    {
+        var firings = await StolenThenSweptAsync("Blood Artist", "Ornithopter");
+
+        firings.Select(f => f.Dying).Should().Contain("Ornithopter").And.HaveCount(4);
+        firings.Should().OnlyContain(f => f.Controller == "Bob");
+    }
+
+    /// <summary>#5248 (#5288) — the condition of a stolen Zulaport Cutthroat that
+    /// dies with Bob's other creatures judges "you control" by the thief too: all
+    /// three die under Bob's control, so all three trigger it, as Bob's.</summary>
+    [Fact]
+    public async Task ADiesCondition_OfAStolenCreatureThatDiesWithOthers_JudgesByTheThief()
+    {
+        var firings = await StolenThenSweptAsync("Zulaport Cutthroat");
+
+        firings.Select(f => f.Dying).Should().BeEquivalentTo("Zulaport Cutthroat", "Sower of Temptation", "Ornithopter");
+        firings.Should().OnlyContain(f => f.Controller == "Bob");
+    }
 }
