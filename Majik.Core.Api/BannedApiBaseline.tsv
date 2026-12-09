@@ -36,7 +36,7 @@ ICard.HasType(CardType)	CardPlayability.cs	2
 ICard.CardTypes	EventPayloadBuilder.cs	4
 ICard.HasType(CardType)	PriorityKinds.cs	3
 ICard.HasType(CardType)	PriorityLegalActions.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	RemoteAgent.cs	2
+IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	RemoteAgent.cs	1
 IPlayerAgent.ChooseCardNameAsync(GameContext?, CardNameRequest, CancellationToken)	RemoteAgent.cs	1
 IPlayerAgent.ChooseModeAmongAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<string?>, IReadOnlyList<BotIntent>?, CancellationToken)	RemoteAgent.cs	2
 IPlayerAgent.ChooseModesAmongAsync(GameContext, IReadOnlyList<string>, int, int, IReadOnlyList<string?>, IReadOnlyList<BotIntent>?, CancellationToken)	RemoteAgent.cs	1

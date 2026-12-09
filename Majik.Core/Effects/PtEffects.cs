@@ -221,6 +221,24 @@ public static class PtEffects
         new(ContinuousEffectDef.Of(Selector.SourceMatching(ObjectFilter.Attacking), Modify(power, toughness)),
             Layer.PT_Modify, Required(source));
 
+    /// <summary>"This gets +p/+t as long as you control a [permanent matching
+    /// <paramref name="what"/>]" (7c).</summary>
+    public static DefinedStaticEffect WhileYouControl(Permanent source, ObjectFilter what, int power, int toughness) =>
+        new(ContinuousEffectDef.Of(Selector.SourceMatching(ObjectFilter.YouControlA(what)), Modify(power, toughness)),
+            Layer.PT_Modify, Required(source));
+
+    /// <summary>"This gets +p/+t for each [<paramref name="count"/>]" (7c).</summary>
+    public static DefinedStaticEffect ForEach(Permanent source, Quantity count, int power, int toughness) =>
+        new(ContinuousEffectDef.Of(Selector.Source, new LayerPart.PtModify(new PtFormula(Times(count, power), Times(count, toughness)))),
+            Layer.PT_Modify, Required(source));
+
+    private static Quantity Times(Quantity count, int each)
+    {
+        var total = count;
+        for (var i = 1; i < each; i++) total += count;
+        return total;
+    }
+
     /// <summary>"During your turn, this gets +p/+t" (7c).</summary>
     public static DefinedStaticEffect DuringYourTurn(Permanent source, int power, int toughness) =>
         new(ContinuousEffectDef.Of(Selector.SourceMatching(ObjectFilter.DuringYourTurn), Modify(power, toughness)),

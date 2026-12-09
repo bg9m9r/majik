@@ -12,6 +12,7 @@ namespace Majik.Core.Tests.Analyzers;
 /// namespace; these tests hold what the rule stands on, and the projects it
 /// does not run in. The count is zero and there is no baseline.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CardFactoryBoundaryTests
 {
     private static readonly string Namespace = CardFactoryReferenceAnalyzer.Namespace;

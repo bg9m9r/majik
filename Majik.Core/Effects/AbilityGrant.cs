@@ -126,6 +126,22 @@ internal sealed class AbilityGrant
     private void GiveTo(Permanent bearer)
     {
         var abilities = Ability.Build(bearer);
+        // CR 113.7, 113.8 — a granted ability is the bearer's. A triggered or
+        // mana ability reads "you" off its source as it is used, so any other
+        // source would leave it with that object's controller (#5204).
+        foreach (var ability in abilities)
+        {
+            var source = ability switch
+            {
+                ITriggeredAbility t => t.Source,
+                IActivatedAbility a => a.Source,
+                IManaAbility m => m.Source,
+                _ => bearer,
+            };
+            if (!ReferenceEquals(source, bearer))
+                throw new InvalidOperationException(
+                    $"An ability granted to {bearer.Name} must have it as its source: {Ability.Def}");
+        }
         TriggerManager? registeredWith = null;
         foreach (var ability in abilities)
         {

@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests;
 /// implemented card with another such cost, is offered at a priority prompt when
 /// the cost can be paid and not offered when it cannot.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class TapCostClassGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

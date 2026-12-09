@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.CardData;
 /// the embedded seed carried no keyword list, so a card had only the keyword
 /// markers its factory typed by hand.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PrintedKeywordsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

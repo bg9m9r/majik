@@ -1,4 +1,4 @@
 card	line	proved by	text
 Loam Lion	hash	f1c8378f15d21582	
-Loam Lion	0	-	{W} Creature — Cat 1/1
-Loam Lion	1	-	This creature gets +1/+2 as long as you control a Forest.
+Loam Lion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Cat 1/1
+Loam Lion	1	UncalledOverloadCardsHToLInAGameTests.ThePump_HoldsOnlyWhileYouControlTheThing	This creature gets +1/+2 as long as you control a Forest.

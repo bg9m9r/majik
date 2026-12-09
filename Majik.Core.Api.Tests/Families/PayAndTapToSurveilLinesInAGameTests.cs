@@ -31,6 +31,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:pay-and-tap-to-surveil(2RW;1)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PayAndTapToSurveilLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

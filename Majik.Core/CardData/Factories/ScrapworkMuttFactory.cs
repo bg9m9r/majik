@@ -162,7 +162,7 @@ public static class ScrapworkMuttFactory
     private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        agent = ctx.AgentFor(controller) ?? agent;
+        var decisions = ctx.DecisionsOf(controller, agent);
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // "you may discard" — nothing to discard.
@@ -170,8 +170,8 @@ public static class ScrapworkMuttFactory
         // "You may" — CR 117.x. Agent-less defaults to YES: discard-then-draw
         // is card-neutral (net 0 hand size) and digs one card deep, so the
         // upside branch is the deterministic v1 default.
-        bool wantsToLoot = agent == null
-            || await AgentDecisions.Of(agent).MayAsync(
+        bool wantsToLoot = decisions == null
+            || await decisions.MayAsync(
                     controller, ctx.Game, $"{CardName}: discard a card to draw a card?",
                     BotIntent.Discard | BotIntent.Draw, CardName)
                 .ConfigureAwait(false);
@@ -180,8 +180,8 @@ public static class ScrapworkMuttFactory
 
         // CR 701.16 — discard a card. A refused answer, or no agent to ask:
         // the last card.
-        var pick = agent != null
-            ? await AgentDecisions.Of(agent)
+        var pick = decisions != null
+            ? await decisions
                 .FromHandAsync(controller, hand, BotIntent.Discard, otherwise: hand[^1])
                 .ConfigureAwait(false)
             : hand[^1];

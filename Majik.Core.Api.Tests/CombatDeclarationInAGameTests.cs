@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -111,7 +112,8 @@ public partial class CombatDeclarationInAGameTests
         });
         await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
         var game = f.FullGameTask!;
-        (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20)))).Should().BeSameAs(game, "the game finishes");
+        (await Task.WhenAny(game, Task.Delay(HangGuard.Bound))).Should().BeSameAs(game,
+            "the game finishes (refused: {0}; problems: {1})", run.Refusals, run.Problems);
         await game;
         return (t, run);
     }

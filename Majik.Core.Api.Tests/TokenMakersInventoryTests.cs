@@ -18,6 +18,7 @@ namespace Majik.Core.Api.Tests;
 /// that way is affected like a card permanent (or "same funnel" when it only
 /// builds the token and adds it to a battlefield like the others).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class TokenMakersInventoryTests(ITestOutputHelper output)
 {
     private static readonly Dictionary<string, string> Paths = new()

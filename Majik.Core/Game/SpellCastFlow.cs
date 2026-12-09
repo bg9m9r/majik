@@ -120,7 +120,7 @@ public sealed class SpellCastFlow
         var taxContext = PaymentContextFor(caster, _eventBus);
         var receipt = agent is null
             ? Payment.Propose(tax, taxContext) is { } proposed ? Payment.Execute(tax, proposed, taxContext) : null
-            : await Payment.PayAsync(tax, taxContext, card, agent, ctx, ct).ConfigureAwait(false);
+            : await Payment.PayAsync(tax, taxContext, card, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, ct).ConfigureAwait(false);
         if (receipt is not { Paid: true })
         {
             throw new InvalidOperationException(

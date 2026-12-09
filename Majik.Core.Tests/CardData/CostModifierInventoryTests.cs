@@ -33,6 +33,7 @@ namespace Majik.Core.Tests.CardData;
 /// card with such text is not registered and is not on
 /// <see cref="KnownUnregistered"/>, a shrink-only list.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CostModifierInventoryTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

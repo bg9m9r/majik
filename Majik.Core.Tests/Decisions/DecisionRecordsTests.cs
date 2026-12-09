@@ -22,6 +22,7 @@ namespace Majik.Core.Tests.Decisions;
 /// always an answer the check allows). The channel enforces the check on every
 /// answer (#4610, <see cref="AnswerValidationTests"/>).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DecisionRecordsTests : IDisposable
 {
     private readonly TestGame _game = new(carol: new());

@@ -25,6 +25,7 @@ namespace Majik.Core.Tests.TargetingGuards;
 ///   <item>the opt-in switch for the resolution recheck coming back.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public class TargetSpecGuardTests(ITestOutputHelper output)
 {
     private static readonly Regex Primitive = new(

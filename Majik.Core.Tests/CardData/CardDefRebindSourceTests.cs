@@ -37,6 +37,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="CardDefActivatedAbility"/> mark its output
 /// <see cref="ActivatedAbility.RebindSafe"/>.
 /// </summary>
+[Trait("Category", "Guard")]
 public class CardDefRebindSourceTests
 {
     private readonly TestGame _game = new();

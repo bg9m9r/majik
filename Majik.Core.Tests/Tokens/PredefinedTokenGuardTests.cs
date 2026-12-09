@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.Tokens;
 /// <see cref="TokenFactory.CreatePredefined"/>. No other code builds one, and a
 /// card's factory creates only the ones its card prints.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PredefinedTokenGuardTests(ITestOutputHelper output)
 {
     private static readonly string Names = string.Join("|", PredefinedToken.All.Select(t => t.Name));

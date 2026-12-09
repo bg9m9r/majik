@@ -35,6 +35,7 @@ namespace Majik.Core.Api.Tests.Simulation;
 /// The walk is generic: a new card shape, a new ability class, a new field
 /// on a card is covered without being listed.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHelper output)
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

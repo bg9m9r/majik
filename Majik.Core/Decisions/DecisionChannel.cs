@@ -103,6 +103,13 @@ public sealed class DecisionChannel : IDecisions
 
     public bool IsSeated(Player player) => DeciderFor(player) is not null;
 
+    /// <summary><see cref="OfferedOnly.PicksOnlyFromOffered"/> for this game's seats.</summary>
+    internal bool AnswersOnlyFromOffered(Player player) =>
+        SeatFor(player) is { } seat
+        && (seat.Decider is AgentDecider adapter
+            ? adapter.Agent.WantsSynthesizedTargetCandidates
+            : seat.Kind == SeatKind.Remote);
+
     /// <summary>
     /// Who answers <paramref name="player"/>'s decisions now: the decider of
     /// the player who controls them, if another does, else their own. Null

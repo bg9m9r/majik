@@ -39,6 +39,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// the test fails on a mismatch that is not listed, and on a listed one that
 /// no longer occurs, so the list has to be shrunk as the binder is fixed.
 /// </summary>
+[Trait("Category", "Guard")]
 public class TemplateTargetFilterScannerTests
 {
     private readonly ITestOutputHelper _out;

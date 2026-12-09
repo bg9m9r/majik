@@ -23,7 +23,7 @@ public sealed class AmassEffect(CardSubtype subtype, int count, Player? controll
     {
         var you = KeywordActionEffects.You(ctx, controllerAsBuilt);
         if (you is null) return;
-        await AmassAction.AmassAsync(you, Subtype, Count, ctx.AgentFor(you), ctx.Ct).ConfigureAwait(false);
+        await AmassAction.AmassAsync(you, Subtype, Count, ctx.Decisions, ctx.Ct).ConfigureAwait(false);
     }
 }
 
@@ -40,7 +40,7 @@ public sealed class PopulateEffect(Player? controllerAsBuilt = null) : IEffect
     {
         var you = KeywordActionEffects.You(ctx, controllerAsBuilt);
         if (you is null) return;
-        await PopulateAction.PopulateAsync(you, ctx.AgentFor(you), ctx.Ct).ConfigureAwait(false);
+        await PopulateAction.PopulateAsync(you, ctx.Decisions, ctx.Ct).ConfigureAwait(false);
     }
 }
 

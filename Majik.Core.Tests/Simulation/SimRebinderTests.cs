@@ -20,6 +20,7 @@ namespace Majik.Core.Tests.Simulation;
 /// the copy's: the copy's card, the copy's player, the copy's service, and a
 /// counter of its own that starts where the live one was.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SimRebinderTests
 {
     private readonly TestGame _game = new();

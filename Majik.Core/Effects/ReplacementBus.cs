@@ -200,9 +200,9 @@ public sealed class ReplacementBus
         var pick = 0;
         if (choices.Count > 1 && Affected(intent) is { } affected)
         {
-            if (ctx.Game != null && ctx.AgentFor(affected) is { } agent)
+            if (ctx.Game != null && ctx.DecisionsOf(affected) is { } decisions)
             {
-                pick = (await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                pick = (await decisions.Ask(
                     new Majik.Core.Decisions.ChooseOption(
                         affected,
                         new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.ReplacementOrder) { View = ctx.Game },

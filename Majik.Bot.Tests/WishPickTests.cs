@@ -26,7 +26,8 @@ public class WishPickTests
     {
         for (var i = 0; i < 6; i++) Put("Wastes", ZoneType.Battlefield);
         var tutor = new WishTutorEffect(WishTutorEffect.Predicates.ArtifactCard, includeFaceUpExile: true);
-        return await tutor.ResolveAsync(_bot, new BotPlayerAgent(_bot, new BotConfig("EldraziTron")), game: null);
+        return await tutor.ResolveAsync(
+            _bot, Majik.Core.Decisions.AgentDecisions.Of(new BotPlayerAgent(_bot, new BotConfig("EldraziTron"))), game: null);
     }
 
     [Fact]

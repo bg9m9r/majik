@@ -75,6 +75,18 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
         });
     }
 
+    /// <summary><see cref="ContinuousEffectWhileOnBattlefield(Majik.Core.Cards.ICard, Func{ContinuousEffect})"/>
+    /// for a <c>static</c> function, which is handed the card.</summary>
+    public void ContinuousEffectWhileOnBattlefield<TCard>(TCard card, Func<TCard, ContinuousEffect> build)
+        where TCard : Majik.Core.Cards.ICard =>
+        WhileOnBattlefield(card, BattlefieldRegistrations.Effect(card, Services.Effects, build));
+
+    /// <summary><see cref="WhileOnBattlefield(Majik.Core.Cards.ICard, Func{Action})"/>
+    /// for a <c>static</c> function, which is handed the card and the game's services.</summary>
+    public void WhileOnBattlefield<TCard>(TCard card, Func<TCard, GameServices, Action> register)
+        where TCard : Majik.Core.Cards.ICard =>
+        WhileOnBattlefield(card, BattlefieldRegistrations.Of(card, Services, register));
+
     /// <summary>
     /// A fact about the turn that a card's text asks for ("if you attacked this
     /// turn"): cleared as every turn starts, whoever's it is (CR 500.1).

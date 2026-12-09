@@ -62,20 +62,20 @@ public static class AdditionalCostChooserPrompt
             // CR 601.2h — "As an additional cost to cast this spell, sacrifice
             // a [kind]": the shared sacrifice choice, with Cancel.
             if (cost is ISacrificeChoiceCost sacrifice and not IChooseAdditionalCostPayment)
-                await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, agent, ctx, ct, usedUp)
+                await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, ct, usedUp)
                     .ConfigureAwait(false);
             // CR 601.2h — "discard a card" (and the discard half of an "or"
             // cost): the same card choice an activation's discard uses.
             if (cost is IChooseCardToDiscardCost discard)
-                await SacrificeCostPrompt.ChooseDiscardAsync(discard, caster, agent, ctx, taken, ct)
+                await SacrificeCostPrompt.ChooseDiscardAsync(discard, caster, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, taken, ct)
                     .ConfigureAwait(false);
             // CR 601.2h — "exile six cards from your graveyard" and the like.
             if (cost is IChooseCardsCost cards)
-                await SacrificeCostPrompt.ChooseCardsAsync(cards, caster, agent, ctx, taken, ct)
+                await SacrificeCostPrompt.ChooseCardsAsync(cards, caster, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, taken, ct)
                     .ConfigureAwait(false);
             // CR 601.2h — "tap three untapped white creatures you control".
             if (cost is ITapChoiceCost tap)
-                await Majik.Core.Primitives.TapChoice.ChooseForCostAsync(tap, caster, agent, ctx, ct, tapped)
+                await Majik.Core.Primitives.TapChoice.ChooseForCostAsync(tap, caster, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, ct, tapped)
                     .ConfigureAwait(false);
             if (cost is not IChooseAdditionalCostPayment chooser) continue;
 

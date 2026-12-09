@@ -29,6 +29,7 @@ namespace Majik.Core.Tests.Services;
 /// on #3593 (storm reads no turn state in a real game); the Reverberate cases
 /// are proved in <c>FactorySpellsInAGameTests.SpellCopies</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public class SpellCopyEffectsTests
 {
     private readonly TestGame _game = new();
@@ -94,7 +95,7 @@ public class SpellCopyEffectsTests
 
         var keeps = new ScriptedAgent();
         keeps.QueueTargets(Array.Empty<object>());
-        await SpellCopier.PushCopyOfTopSpellAsync(_stack, original, keeps, Ctx());
+        await SpellCopier.PushCopyOfTopSpellAsync(_stack, original, Majik.Core.Decisions.AgentDecisions.Of(keeps), Ctx());
         var copy = (Majik.Core.Spells.Spell)_stack.Top!;
 
         copy.Effects.Should().NotBeEmpty();
@@ -117,7 +118,7 @@ public class SpellCopyEffectsTests
         // one-target slot are not a legal new choice, so the slot is kept.
         var greedy = new ScriptedAgent();
         greedy.QueueTargets(new object[] { _alice, _bob });
-        await SpellCopier.PushCopyOfTopSpellAsync(_stack, original, greedy, Ctx());
+        await SpellCopier.PushCopyOfTopSpellAsync(_stack, original, Majik.Core.Decisions.AgentDecisions.Of(greedy), Ctx());
         var copy = (Majik.Core.Spells.Spell)_stack.Top!;
 
         copy.ChosenTargets.Should().Equal(_bob);

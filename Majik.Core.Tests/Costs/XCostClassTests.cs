@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.Costs;
 /// reads the cost, not a card's definition. Real games: Majik.Core.Api.Tests
 /// <c>XCostsInAGameTests</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public class XCostClassTests(ITestOutputHelper output)
 {
     private readonly TestGame _game = new();

@@ -136,6 +136,29 @@ public sealed record ResolutionContext(
     private IPlayerAgent? HandedAgent(Player chooser) => ReferenceEquals(chooser, Controller) ? Agent : null;
 
     /// <summary>
+    /// <see cref="Decisions"/> when somebody answers for
+    /// <paramref name="player"/>; else the seat <paramref name="otherwise"/>
+    /// names (the agent a card was built with, a test seat). Null when nobody
+    /// does: the effect then does what it does unasked, and no decision is
+    /// recorded.
+    /// </summary>
+    internal Majik.Core.Decisions.IDecisions? DecisionsOf(Player player, IPlayerAgent? otherwise = null)
+    {
+        var decisions = Decisions;
+        if (decisions.IsSeated(player)) return decisions;
+        return otherwise is null ? null : Majik.Core.Decisions.AgentDecisions.Of(otherwise);
+    }
+
+    /// <summary>
+    /// This game and token as a resolution in which <paramref name="player"/>
+    /// is "you", for an instruction another player carries out ("its
+    /// controller may search their library"). The agent this resolution was
+    /// handed goes along only if it is that player's.
+    /// </summary>
+    internal ResolutionContext AsYou(Player player) =>
+        For(player, HandedAgent(player), Game, chosenTargets: null, Ct);
+
+    /// <summary>
     /// CR 701.27f — how many times the source of the resolving ACTIVATED
     /// ability had transformed when the ability went on the stack
     /// (<see cref="ActivatedAbility.SourceTransformsWhenActivated"/>). Null on

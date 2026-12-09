@@ -22,6 +22,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// the prompt shows; and the listed sources are then named and accepted.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class ManaPromptSourcesGuardTests(ITestOutputHelper output)
 {
     public static TheoryData<string> Decks => new() { "Yawg", "Burn", "Affinity", "AzoriusBlink", "EldraziTron", "DomainZoo", "Prowess", "SultaiMidrange" };

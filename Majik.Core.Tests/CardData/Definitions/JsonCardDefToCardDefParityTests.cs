@@ -36,6 +36,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// <c>MAJIK_REGEN_JSON_PARITY=1</c> env var to rewrite it.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class JsonCardDefToCardDefParityTests
 {
     private const string ResourcePrefix = "Majik.Core.CardData.Cards.";

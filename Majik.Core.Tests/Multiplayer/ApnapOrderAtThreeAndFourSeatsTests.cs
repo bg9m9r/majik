@@ -371,8 +371,7 @@ public class ApnapOrderAtThreeAndFourSeatsTests
         {
             await ClashAction.ClashAsync(
                 alice, carol,
-                game.Services.Decisions.Through(alice, game.Script(alice)),
-                game.Services.Decisions.Through(carol, game.Script(carol)),
+                new Majik.Core.Decisions.AgentDecisions(p => game.Services.Decisions.Through(p, game.Script(p))),
                 game.Context(alice));
         }
 

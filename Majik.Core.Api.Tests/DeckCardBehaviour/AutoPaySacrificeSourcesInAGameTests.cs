@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// remote seat.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class AutoPaySacrificeSourcesInAGameTests
 {
     [Fact]

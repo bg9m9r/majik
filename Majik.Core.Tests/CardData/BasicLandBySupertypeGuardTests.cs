@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.CardData;
 /// Assassin's Trophy, Field of Ruin and others). They now call
 /// <see cref="BasicLand.Is"/>, and this scan keeps a name set from coming back.
 /// </summary>
+[Trait("Category", "Guard")]
 public class BasicLandBySupertypeGuardTests
 {
     private static readonly Regex NameSet = new(

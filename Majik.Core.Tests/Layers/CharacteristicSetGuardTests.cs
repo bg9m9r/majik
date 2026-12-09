@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.Layers;
 /// A new kind fails these tests until it has a case.
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class CharacteristicSetGuardTests
 {
     private static readonly CharacteristicSet[] Each = Enum.GetValues<CharacteristicSet>()
@@ -213,6 +214,8 @@ public sealed class CharacteristicSetGuardTests
         { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
         { "the attached host", ObjectFilter.AttachedHost, (int)(CharacteristicSet.None) },
         { "shares a creature type with the host", ObjectFilter.SharesCreatureTypeWithAttachedHost, (int)(CharacteristicSet.Subtypes) },
+        { "you control one", ObjectFilter.YouControlA(Creatures), (int)(CharacteristicSet.Types | CharacteristicSet.Controller) },
+        { "attached to the source", ObjectFilter.AttachedToSource, (int)(CharacteristicSet.None) },
         { "the source is attached", ObjectFilter.SourceAttached, (int)(CharacteristicSet.None) },
         { "your devotion is below", ObjectFilter.YourDevotionBelow(1, ManaColor.White), (int)(CharacteristicSet.ManaCost | CharacteristicSet.Controller) },
     };

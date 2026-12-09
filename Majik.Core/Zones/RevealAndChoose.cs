@@ -92,12 +92,12 @@ public static class RevealAndChoose
         // eligible when no agent is registered (matches the historical
         // FirstOrDefault auto-pick the helper replaces).
         ICard? picked;
-        var agent = ctx.AgentFor(caster);
-        if (agent != null)
+        var decisions = ctx.DecisionsOf(caster);
+        if (decisions != null)
         {
             // PLAN 01 (Slice D) — genuinely prompt off the live context.
             picked = await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
-                agent, caster, ctx.Game, revealed, eligible, optional, label, ctx.Ct).ConfigureAwait(false);
+                decisions, caster, ctx.Game, revealed, eligible, optional, label, ctx.Ct).ConfigureAwait(false);
         }
         else
         {
@@ -153,7 +153,7 @@ public static class RevealAndChoose
     /// #3795 — CR 701.20, 608.2d: "<i>player</i> reveals their hand [or: look
     /// at <i>player</i>'s hand]. You [may] choose a <i>[filter]</i> card from
     /// it." The one asking site for every "choose a card from a revealed (or
-    /// looked-at) hand" effect: the chooser's seat (<see cref="ResolutionContext.AgentFor"/>,
+    /// looked-at) hand" effect: the chooser's seat (<see cref="ResolutionContext.DecisionsOf"/>,
     /// never an agent captured when the card was built) is shown the whole
     /// hand with the cards it may choose (<see cref="IPlayerAgent.ChooseFromRevealedAsync"/>,
     /// a reveal prompt), and picks one; when <paramref name="optional"/> it may
@@ -195,9 +195,11 @@ public static class RevealAndChoose
         ArgumentNullException.ThrowIfNull(ctx);
         if (eligible.Count == 0) return null;
         // A context with no controller (a legacy direct call) asks its own agent.
-        if ((chooser is null ? ctx.Agent : ctx.AgentFor(chooser)) is not { } agent) return eligible[0];
+        var decisions = chooser is not null ? ctx.DecisionsOf(chooser)
+            : ctx.Agent is { } handed ? Majik.Core.Decisions.AgentDecisions.Of(handed) : null;
+        if (decisions is null) return eligible[0];
         return await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
-                agent, (chooser ?? ctx.Controller ?? eligible[0].Owner)!, ctx.Game, revealed, eligible, optional,
+                decisions, (chooser ?? ctx.Controller ?? eligible[0].Owner)!, ctx.Game, revealed, eligible, optional,
                 label, ctx.Ct)
             .ConfigureAwait(false);
     }

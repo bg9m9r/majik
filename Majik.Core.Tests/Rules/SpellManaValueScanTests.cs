@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.Rules;
 /// <c>.TotalValue</c> mana value: such code adds X once, whatever the number
 /// of X symbols.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SpellManaValueScanTests
 {
     [Fact]

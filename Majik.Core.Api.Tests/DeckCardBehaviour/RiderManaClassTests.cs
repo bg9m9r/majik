@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// beyond tapping, the card's ability carries the reaction the payment prefers.
 /// The others are listed here with why the payment does not choose them.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class RiderManaClassTests
 {
     private static readonly Regex RiderLine = new(

@@ -22,6 +22,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// Majik-Gaming-LLC/majik.client#45 lands), so a cost or cast-option change the client's
 /// bot can use moves gate games.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GateBotIsTheClientBotTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

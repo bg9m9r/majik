@@ -47,7 +47,7 @@ public static class AmassAction
         Player player,
         CardSubtype subtype,
         int count,
-        IPlayerAgent? agent = null,
+        IDecisions? decisions = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(player);
@@ -65,7 +65,7 @@ public static class AmassAction
         {
             0 => null,
             1 => armies[0],
-            _ => await ChooseAsync(player, armies, agent, ct).ConfigureAwait(false),
+            _ => await ChooseAsync(player, armies, decisions, ct).ConfigureAwait(false),
         };
 
         if (army is not null)
@@ -93,9 +93,9 @@ public static class AmassAction
         player.Zones.Battlefield.GetCards().Creatures().Where(c => CurrentTypes.HasSubtype(c, CardSubtype.Army));
 
     private static async ValueTask<Permanent> ChooseAsync(
-        Player player, List<Permanent> armies, IPlayerAgent? agent, CancellationToken ct)
+        Player player, List<Permanent> armies, IDecisions? asking, CancellationToken ct)
     {
-        var decisions = PlayerDecisions.Of(player, agent);
+        var decisions = asking ?? PlayerDecisions.Of(player);
         if (!decisions.IsSeated(player)) return armies[0];
         var picked = await decisions.Ask(new ChooseOne<ICard>(
             player, new DecisionContext(DecisionReason.FromBattlefield) { Intent = BotIntent.Buff }, armies), ct)

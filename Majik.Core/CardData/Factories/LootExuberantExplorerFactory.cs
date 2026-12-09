@@ -166,9 +166,9 @@ public static class LootExuberantExplorerFactory
     /// <see cref="ZoneServiceRegistry.Get"/> is consulted, falling back to
     /// raw zone manipulation.</param>
     /// <param name="agent">Optional explicit agent that owns the "you may"
-    /// pick decision. When null, falls back to <see cref="ResolutionContext.Agent"/>
-    /// then <see cref="AgentRegistry.Get"/>; when no agent is registered
-    /// either, picks the first eligible candidate (deterministic pre-agent
+    /// pick decision. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody
+    /// answers, picks the first eligible candidate (deterministic pre-agent
     /// posture).</param>
     public static async ValueTask ResolveAsync(
         Player caster,

@@ -22,6 +22,7 @@ namespace Majik.Core.Tests.Layers;
 /// every kind of filter and quantity until the switch (6.10, #4592).
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class PtEffectsAsDataTests
 {
     private static readonly ObjectFilter[] Filters =
@@ -47,6 +48,9 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.AttachedHost,
         ObjectFilter.SharesCreatureTypeWithAttachedHost,
         ObjectFilter.SourceAttached,
+        ObjectFilter.YouControlA(ObjectFilter.Is(CardSubtype.Elf)),
+        ObjectFilter.YouControlA(ObjectFilter.Is(CardSubtype.Forest) & ObjectFilter.Tapped),
+        ObjectFilter.AttachedToSource,
         ObjectFilter.YourDevotionBelow(2, ManaColor.Green),
         ObjectFilter.YourDevotionBelow(3, ManaColor.White, ManaColor.Green),
         ObjectFilter.Is(CardSubtype.Elf) | ObjectFilter.Tapped,

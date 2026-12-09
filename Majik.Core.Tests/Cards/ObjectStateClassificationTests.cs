@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.Cards;
 /// replaced as a whole; anything stored anywhere else has to be listed here with
 /// what it is, and what a zone change keeps is listed move by move below.
 /// </summary>
+[Trait("Category", "Guard")]
 public class ObjectStateClassificationTests
 {
     private const BindingFlags DeclaredInstance =

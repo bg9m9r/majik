@@ -174,8 +174,8 @@ public static class CardNameChoice
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(chooser);
-        if (ctx.AgentFor(chooser) is not { } agent) return null;
-        var name = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+        if (ctx.DecisionsOf(chooser) is not { } decisions) return null;
+        var name = await decisions.Ask(
             new Majik.Core.Decisions.ChooseName(
                 chooser,
                 new Majik.Core.Decisions.DecisionContext(
@@ -321,7 +321,7 @@ public sealed class ChooseCardNameReplacement : IReplacementEffect<ZoneMoveInten
     {
         _choice.Clear();
         var chooser = intent.Controller ?? _card.Owner;
-        if (chooser is null || ctx.AgentFor(chooser) is null)
+        if (chooser is null || ctx.DecisionsOf(chooser) is null)
         {
             _zones?.ReportChoiceSkipped(_card, this);
             return intent;
@@ -330,7 +330,7 @@ public sealed class ChooseCardNameReplacement : IReplacementEffect<ZoneMoveInten
         // picks whose hand (CR 102.3).
         var opponent = _lookAtHand
             ? await ContextOpponents.ChooseAsync(
-                _players(), chooser, ctx.AgentFor(chooser), ctx.Game,
+                _players(), chooser, ctx.Decisions, ctx.Game,
                 $"{_card.Name}: choose an opponent whose hand to look at", ct: ctx.Ct).ConfigureAwait(false)
             : null;
         using var looking = opponent is null

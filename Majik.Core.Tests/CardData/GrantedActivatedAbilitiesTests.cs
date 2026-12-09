@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.CardData;
 /// one construction is <see cref="GrantedActivatedAbilities"/>; the set is
 /// re-read on every reconcile of the group grant.
 /// </summary>
+[Trait("Category", "Guard")]
 public class GrantedActivatedAbilitiesTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

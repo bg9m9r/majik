@@ -37,6 +37,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// </para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class TriggeredMayInventoryTests
 {
     private readonly ITestOutputHelper _out;

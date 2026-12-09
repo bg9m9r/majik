@@ -19,6 +19,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// graveyard by CR 704.5f (Blinkmoth Nexus was, once built by its definition).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class AnimatedLandsInAGameTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

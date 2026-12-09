@@ -14,6 +14,7 @@ namespace Majik.Core.Api.Tests;
 /// first candidate fails one of them. A named target the prompt does not
 /// offer is reported, not replaced by the first candidate.
 /// </summary>
+[Trait("Category", "Guard")]
 public partial class FactorySpellsInAGameTests
 {
     [Theory]

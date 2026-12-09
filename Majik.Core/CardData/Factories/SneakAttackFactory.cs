@@ -170,7 +170,7 @@ public static class SneakAttackFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.AgentFor(controller) ?? agent;
+        var decisions = ctx.DecisionsOf(controller, agent);
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // Agent path (prompts MVP): ChooseYesNoAsync(CheatIntoPlay) +
@@ -185,16 +185,16 @@ public static class SneakAttackFactory
         if (creatures.Count == 0) return;
 
         Creature? pick;
-        if (agent != null)
+        if (decisions != null)
         {
             // CR 117.x — "you may" prompt. Decline = no-op (the {R} was
             // still paid for the activation).
-            var yes = await AgentDecisions.Of(agent).MayAsync(
+            var yes = await decisions.MayAsync(
                 controller, ctx.Game, "Put a creature card from your hand onto the battlefield?",
                 BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
 
-            var chosen = await AgentDecisions.Of(agent)
+            var chosen = await decisions
                 .MayFromHandAsync(controller, creatures, BotIntent.CheatIntoPlay)
                 .ConfigureAwait(false);
             if (chosen is not Creature c) return;

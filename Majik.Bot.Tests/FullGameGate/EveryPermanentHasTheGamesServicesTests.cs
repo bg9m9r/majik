@@ -20,6 +20,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// pump, -X/-X or "can't block" on it did nothing.</para>
 /// </summary>
 [Collection(HandlerHookCollection.Name)]
+[Trait("Category", "Guard")]
 public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper output)
 {
     /// <summary>

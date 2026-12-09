@@ -56,16 +56,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Devotion to a color (CR 700.5)
 /// "Your devotion to a color is the number of mana symbols of that color in
-/// the mana costs of permanents you control." Mirrors
-/// <see cref="HeliodSunCrownedFactory.ComputeDevotionToWhite"/>, generalised
-/// across all five colors via <see cref="ComputeDevotionToColor"/>.
+/// <see cref="Majik.Core.Game.Devotion"/> counts them.
 ///
 /// ## Deferred (v1 gaps — shared with the rest of the devotion surface)
-/// - <b>Hybrid / Phyrexian pips</b>: CR 700.5a counts every mana symbol that
-///   includes the color toward devotion. v1 reads the pure-color pip fields
-///   on <see cref="ManaCost"/> only (no hybrid / Phyrexian buckets yet) —
-///   the same gap documented on
-///   <see cref="HeliodSunCrownedFactory.ComputeDevotionToWhite"/>.
 /// - <b>Agent-driven color prompt</b>: deferred engine-wide as above.
 /// </summary>
 [CardName("Nykthos, Shrine to Nyx")]
@@ -133,13 +126,9 @@ public static class NykthosShrineToNyxFactory
     }
 
     /// <summary>
-    /// CR 700.5 — devotion to <paramref name="color"/>. Sum of that color's
-    /// mana symbols among the mana costs of permanents
-    /// <paramref name="player"/> controls. Reads the pure-color pip fields on
-    /// <see cref="ManaCost"/> (hybrid / Phyrexian contributions deferred —
-    /// same gap as Heliod). Returns 0 for a null player or a non-color
-    /// (colorless / generic) argument. Exposed publicly so tests / bots can
-    /// read the live count.
+    /// CR 700.5 — devotion to <paramref name="color"/>
+    /// (<see cref="Majik.Core.Game.Devotion"/>). 0 for a null player or a
+    /// non-color argument. Public so tests and bots can read the live count.
     /// </summary>
     public static int ComputeDevotionToColor(Player player, ManaColor color)
     {

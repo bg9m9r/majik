@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.Zones;
 /// and in response the card is moved away. Afterwards it is where the response
 /// put it, as that same object, and in one zone only.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AMoveOfALeftObjectDoesNothingGuardTests(ITestOutputHelper output)
 {
     [Fact]

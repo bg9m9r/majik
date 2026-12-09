@@ -59,7 +59,7 @@ public static class RepeatableManaPayment
         ArgumentNullException.ThrowIfNull(ctx);
 
         // No live decision surface ⇒ the optional payment is declined (0).
-        if (ctx.Game == null || ResolutionPayment.AgentFor(controller, ctx) == null) return 0;
+        if (ctx.Game == null || ctx.DecisionsOf(controller) is null) return 0;
 
         var offer = PaymentOffer.MayPay(controller, perPaymentCost, source, benefit, intent);
         return await ResolutionPayment.PayRepeatedlyAsync(offer, ctx, maxPayments).ConfigureAwait(false);

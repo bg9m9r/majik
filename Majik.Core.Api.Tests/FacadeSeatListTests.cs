@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests;
 /// players). Two seats are the smallest table, not a special case.
 /// </summary>
 [Collection(FuzzCollection.Name)] // serial: shares the full-game driver model
+[Trait("Category", "Guard")]
 public sealed class FacadeSeatListTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);

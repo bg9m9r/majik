@@ -58,6 +58,6 @@ public sealed class CastPayment
         // is one or nothing can pay (the cast then fails and is reversed,
         // CR 732.1); otherwise it is refused with why.
         var request = new PaymentRequest(cost, context, card, stackEntryId) { UnpayableGoesToPayment = true };
-        return await Payment.AskAsync(request, agent, ctx, sacrificed, ct).ConfigureAwait(false) ?? throw new CastCancelledException();
+        return await Payment.AskAsync(request, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, sacrificed, ct).ConfigureAwait(false) ?? throw new CastCancelledException();
     }
 }

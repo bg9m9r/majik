@@ -136,8 +136,8 @@ public static class GhostQuarterFactory
                 // accepts Tutor-tagged prompts (free basic land is strict
                 // upside), preserving the auto-accept posture for
                 // agentless test paths.
-                var agent = ctx.AgentFor(destroyedController);
-                if (agent != null)
+                var decisions = ctx.DecisionsOf(destroyedController);
+                if (decisions != null)
                 {
                     var yes = (await ctx.Decisions.MayAsync(
                         destroyedController, ctx.Game,
@@ -157,10 +157,7 @@ public static class GhostQuarterFactory
                 // be an opponent of the Ghost Quarter activator) — prompt
                 // THAT player's agent, not ctx.Agent. Thread it through a
                 // context bound to the destroyed-land controller.
-                var searchCtx = ResolutionContext.For(
-                    destroyedController,
-                    agent ?? AgentRegistry.Get(destroyedController),
-                    ctx.Game, chosenTargets: null, ctx.Ct);
+                var searchCtx = ctx.AsYou(destroyedController);
                 await TutorBasicLandToBattlefieldAsync(destroyedController, searchCtx)
                     .ConfigureAwait(false);
             });

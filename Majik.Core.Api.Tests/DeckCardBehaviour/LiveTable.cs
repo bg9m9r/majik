@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
@@ -373,9 +374,9 @@ public sealed class LiveTable
         });
         await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(Seed));
         var game = Facade.FullGameTask!;
-        if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
+        if (await Task.WhenAny(game, Task.Delay(HangGuard.Bound)) != game)
         {
-            lock (Problems) Problems.Add("the game did not finish in 20 seconds");
+            lock (Problems) Problems.Add("the game did not finish: it hung");
             return;
         }
         try { await game; }

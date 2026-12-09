@@ -10,6 +10,7 @@ namespace Majik.Core.Tests.TestSupportGuards;
 /// site: the ones there were are listed in <c>wall-clock-test-sites.tsv</c>,
 /// which only shrinks. <see cref="WallClockScan"/> says what a site is.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class WallClockInTestsGuardTests
 {
     private const string Table = "Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv";

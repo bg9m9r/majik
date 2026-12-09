@@ -12,6 +12,7 @@ namespace Majik.Core.Api.Tests;
 /// problem the check reports. Partner variants the pool has no card of use a
 /// synthetic row.
 /// </summary>
+[Trait("Category", "Guard")]
 public class CommanderDeckRulesTests
 {
     private const GameFormat Commander = GameFormat.Commander;

@@ -41,6 +41,7 @@ namespace Majik.Core.Api.Tests;
 /// <item><b>Shared</b>: process-wide game state. A defect, each with an item.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed partial class ProcessWideStateInventoryTests(ITestOutputHelper output)
 {
     private const string ThisFile = "Majik.Core.Api.Tests/ProcessWideStateInventoryTests.cs";
@@ -79,7 +80,6 @@ public sealed partial class ProcessWideStateInventoryTests(ITestOutputHelper out
         ["Majik.Core.CardData.CardRecords.Verdicts"] = "Cache: whether a card is proved, from the embedded records",
         ["Majik.Core.CardData.ConditionalEntersTappedBinder.SubtypeByPlural"] = "Table: printed or rules data",
         ["Majik.Core.CardData.Definitions.CardDefRuntime._fallbackController"] = "Shared: the controller of a definition effect built with none (#4181)",
-        ["Majik.Core.CardData.Factories.KlothysGodOfDestinyFactory.<LandManaColor>k__BackingField"] = "Shared: the colour a test or host gives the land mana (#4181)",
         ["Majik.Core.CardData.Factories.MazemindTomeFactory.ThresholdTriggerDef"] = "Table: printed or rules data",
         ["Majik.Core.CardData.FactoryRouting.<RouteThroughNamedFactories>k__BackingField"] = "Host: how the process builds cards",
         ["Majik.Core.CardData.LandActivatedAbilityBinder.GrantableKeywords"] = "Table: printed or rules data",

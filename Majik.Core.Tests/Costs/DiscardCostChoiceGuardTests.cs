@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.Costs;
 /// prompts among the eligible cards) or is on the exact list below with the
 /// reason it does not.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
 {
     private readonly TestGame _game = new();

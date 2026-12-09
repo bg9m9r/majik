@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.Rules;
 /// factory grants as a literal ("red", "artifacts") is one the model reads.
 /// Gaps are listed with their issue and the lists are shrink-only.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ProtectionQualityGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

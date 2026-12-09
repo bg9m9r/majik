@@ -61,18 +61,15 @@ public static class ClashAction
     /// <param name="initiator">The player initiating the clash — the "you" a
     /// follow-up "if you win the clash" clause resolves for.</param>
     /// <param name="other">The opponent participating in the clash.</param>
-    /// <param name="initiatorAgent">Agent consulted for the initiator's
-    /// top-or-bottom choice; falls back to the initiator's seat then
-    /// keep-on-top.</param>
-    /// <param name="otherAgent">Agent consulted for the opponent's
-    /// top-or-bottom choice; same fallback chain.</param>
-    /// <param name="game">Live game context passed to the agent prompts
+    /// <param name="decisions">How both participants are asked their
+    /// top-or-bottom choice; each player's own game channel when not given. A
+    /// player nobody answers for keeps the card on top.</param>
+    /// <param name="game">Live game context passed to the prompts
     /// (nullable on the v1 sync-over-async closure path).</param>
     public static async ValueTask<ClashResult> ClashAsync(
         Player initiator,
         Player other,
-        IPlayerAgent? initiatorAgent,
-        IPlayerAgent? otherAgent,
+        IDecisions? decisions,
         Majik.Core.Game.GameContext? game,
         CancellationToken ct = default)
     {
@@ -99,13 +96,13 @@ public static class ClashAction
         // in APNAP order (CR 101.4), whoever started the clash.
         var clashers = new[]
         {
-            (Player: initiator, Card: initiatorCard, Agent: initiatorAgent),
-            (Player: other, Card: otherCard, Agent: otherAgent),
+            (Player: initiator, Card: initiatorCard),
+            (Player: other, Card: otherCard),
         };
         foreach (var clasher in ApnapOrdering.By(
             clashers, static c => c.Player, game?.AllPlayers ?? Array.Empty<Player>(), game?.ActivePlayer))
         {
-            await ApplyTopOrBottomChoiceAsync(clasher.Player, clasher.Card, clasher.Agent, game, ct)
+            await ApplyTopOrBottomChoiceAsync(clasher.Player, clasher.Card, decisions, game, ct)
                 .ConfigureAwait(false);
         }
 
@@ -136,21 +133,21 @@ public static class ClashAction
         if (opponent is null) return null;
 
         return await ClashAsync(
-            initiator, opponent, ctx.AgentFor(initiator), otherAgent: null, ctx.Game, ctx.Ct)
+            initiator, opponent, ctx.Decisions, ctx.Game, ctx.Ct)
             .ConfigureAwait(false);
     }
 
     private static async ValueTask ApplyTopOrBottomChoiceAsync(
         Player player,
         ICard? revealed,
-        IPlayerAgent? agent,
+        IDecisions? asking,
         Majik.Core.Game.GameContext? game,
         CancellationToken ct)
     {
         // CR 701.32a — no card revealed (empty library) → no choice to make.
         if (revealed is null) return;
 
-        var decisions = PlayerDecisions.Of(player, agent);
+        var decisions = asking ?? PlayerDecisions.Of(player);
         var keepOnTop = !decisions.IsSeated(player)
             // Nobody to ask — keep on top (library-preserving default).
             || await decisions.Ask(new YesNo(

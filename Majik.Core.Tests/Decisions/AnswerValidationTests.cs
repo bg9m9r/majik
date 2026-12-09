@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.Decisions;
 /// answer leads to. The illegal answer used here is a negative X (CR 107.3),
 /// whose fallback is 0.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AnswerValidationTests : IDisposable
 {
     private readonly TestGame _game = new();

@@ -16,6 +16,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// The class guard is
 /// <c>LandRouteClassTests.EveryLandThatPrintsEntersTapped_EntersTapped_WhenPlayed</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class EntersTappedWithASacrificeUnlessInAGameTests
 {
     private static async Task<(LiveTable T, ICard Land, bool? EnteredTapped)> Play(string land, bool pay, string[] battlefield)

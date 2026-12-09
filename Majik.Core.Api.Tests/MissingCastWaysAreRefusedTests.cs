@@ -25,6 +25,7 @@ namespace Majik.Core.Api.Tests;
 /// (<see cref="UnimplementedCards.AbilityKeywords"/>, #4863). Delve,
 /// improvise and escape stay playable (#4860).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class MissingCastWaysAreRefusedTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

@@ -20,6 +20,8 @@ internal static class LayerIssues
     /// <summary>A factory whose effects overload takes more parameters than the dispatcher calls wires no effect
     /// (Magus of the Moon, Leyline of the Guildpact, Harbinger of the Seas, Dryad of the Ilysian Grove, Garruk's Uprising).</summary>
     public const int LongerOverloadNotDispatched = 3654;
+    /// <summary>A creature that loses all abilities takes its layer 4 effect with it (CR 613.6).</summary>
+    public const int TypeEffectDroppedWithAbilities = 5166;
     /// <summary>Dress Down does nothing in a real game.</summary>
     public const int DressDownDoesNothing = 3773;
     /// <summary>Copies do not copy name or supertypes/subtypes (CR 707.2).</summary>

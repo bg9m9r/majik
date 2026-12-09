@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.CardData;
 /// give it no loyalty counters. The card data carries no text for double-faced
 /// cards, so the printed values are written here.
 /// </summary>
+[Trait("Category", "Guard")]
 public class TransformingPlaneswalkerGuardTests
 {
     private sealed record Printed(string Factory, int Loyalty, int[] Costs);

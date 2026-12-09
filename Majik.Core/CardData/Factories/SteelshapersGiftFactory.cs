@@ -121,9 +121,7 @@ public static class SteelshapersGiftFactory
                     // which is legal. No agent registered = deterministic
                     // first-match fallback (shape / dispatcher test path).
                     var pick = await LibrarySearch.PromptOnlyAsync(
-                        ResolutionContext.For(
-                            caster, ctx.AgentFor(caster),
-                            game: ctx.Game, chosenTargets: null, ctx.Ct),
+                        ctx.AsYou(caster),
                         caster, candidates, "Equipment card")
                         .ConfigureAwait(false);
                     if (pick != null)

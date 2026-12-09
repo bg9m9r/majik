@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.Layers;
 /// <see cref="PtEffectsAsDataTests"/>.
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class TypeAndColorEffectsAsDataTests
 {
     private static readonly TypeChange[] TypeChanges =

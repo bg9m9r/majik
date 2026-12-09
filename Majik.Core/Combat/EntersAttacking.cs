@@ -173,8 +173,8 @@ public static class EntersAttacking
     private static async ValueTask<object> ChooseDefenderAsync(
         ResolutionContext ctx, Player controller, Permanent permanent, IReadOnlyList<object> legal)
     {
-        if (legal.Count == 1 || ctx.AgentFor(controller) is not { } agent) return legal[0];
-        var chosen = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+        if (legal.Count == 1 || ctx.DecisionsOf(controller) is not { } decisions) return legal[0];
+        var chosen = await decisions.Ask(
             Majik.Core.Decisions.DeclarativeChoice.Of(
                 controller,
                 ctx.Game,

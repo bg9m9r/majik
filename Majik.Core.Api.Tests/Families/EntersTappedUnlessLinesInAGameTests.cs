@@ -22,6 +22,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:enters-tapped-unless-you-control(Mountain or Plains)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EntersTappedUnlessLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

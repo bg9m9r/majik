@@ -29,7 +29,6 @@ public static class UnprovedThreeSeatLines
         ["Drannith Stinger|1"] = 5069,
         ["Kaya's Guile|2"] = 4043,
         ["Liliana's Triumph|1"] = 4043,
-        ["Lunar Convocation|1"] = 4788,
         ["Magmakin Artillerist|1"] = 5069,
         ["Magmakin Artillerist|3"] = 5069,
         ["Malboro|1"] = 5069,

@@ -43,7 +43,7 @@ public static class SacrificeCostPrompt
         CancellationToken ct = default) =>
         actor == null || ability == null || agent == null
             ? Task.CompletedTask
-            : ChooseForCostsAsync(ability.Costs, actor, ability.Source, agent, ctx, ct);
+            : ChooseForCostsAsync(ability.Costs, actor, ability.Source, AgentDecisions.Of(agent), ctx, ct);
 
     /// <summary>
     /// CR 601.2h / 602.2b / 118.3 — ask <paramref name="actor"/> for every
@@ -61,23 +61,23 @@ public static class SacrificeCostPrompt
         IEnumerable<ICost> costs,
         Player actor,
         object? source,
-        IPlayerAgent agent,
+        IDecisions decisions,
         GameContext ctx,
         CancellationToken ct = default)
     {
-        if (costs == null || actor == null || agent == null) return;
+        if (costs == null || actor == null || decisions == null) return;
         var taken = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
         foreach (var cost in costs.ToList())
         {
             if (cost is ISacrificeChoiceCost choice)
-                await ChooseAsync(choice, cost.Description, actor, source, agent, ctx, ct).ConfigureAwait(false);
+                await ChooseAsync(choice, cost.Description, actor, source, decisions, ctx, ct).ConfigureAwait(false);
             else if (cost is IChooseCardToDiscardCost discard)
-                await ChooseDiscardAsync(discard, actor, agent, ctx, taken, ct).ConfigureAwait(false);
+                await ChooseDiscardAsync(discard, actor, decisions, ctx, taken, ct).ConfigureAwait(false);
             if (cost is IChooseCardsCost cards)
-                await ChooseCardsAsync(cards, actor, agent, ctx, taken, ct).ConfigureAwait(false);
+                await ChooseCardsAsync(cards, actor, decisions, ctx, taken, ct).ConfigureAwait(false);
             // CR 702.122a — which creatures crew; "tap two untapped artifacts".
             if (cost is ITapChoiceCost tap)
-                await TapChoice.ChooseForCostAsync(tap, actor, agent, ctx, ct).ConfigureAwait(false);
+                await TapChoice.ChooseForCostAsync(tap, actor, decisions, ctx, ct).ConfigureAwait(false);
         }
     }
 
@@ -155,7 +155,7 @@ public static class SacrificeCostPrompt
     public static async Task ChooseDiscardAsync(
         IChooseCardToDiscardCost discard,
         Player actor,
-        IPlayerAgent agent,
+        IDecisions decisions,
         GameContext ctx,
         ISet<ICard>? taken,
         CancellationToken ct = default)
@@ -165,7 +165,7 @@ public static class SacrificeCostPrompt
         if (eligible.Count == 0) return; // unaffordable, or this cost does not discard: handled upstream.
         // A cost discard of exactly one card; bots answer with
         // DiscardCostPolicy (BotIntent.DiscardCost and the chooser).
-        var picks = await CardChoice.ChooseForCostAsync(agent, ctx, actor, eligible, 1,
+        var picks = await CardChoice.ChooseForCostAsync(decisions, ctx, actor, eligible, 1,
                 $"Choose a card to discard ({discard.Description})", BotIntent.DiscardCost, ct)
             .ConfigureAwait(false);
         discard.Target = picks[0];
@@ -181,7 +181,7 @@ public static class SacrificeCostPrompt
     public static async Task ChooseCardsAsync(
         IChooseCardsCost cost,
         Player actor,
-        IPlayerAgent agent,
+        IDecisions decisions,
         GameContext ctx,
         ISet<ICard>? taken,
         CancellationToken ct = default)
@@ -190,7 +190,7 @@ public static class SacrificeCostPrompt
         var eligible = cost.EligibleCards(actor).Where(c => taken == null || !taken.Contains(c)).ToList();
         if (eligible.Count == 0) return;
         var count = Math.Max(1, cost.CardCount);
-        var picks = await CardChoice.ChooseForCostAsync(agent, ctx, actor, eligible, count,
+        var picks = await CardChoice.ChooseForCostAsync(decisions, ctx, actor, eligible, count,
                 $"Choose {count} card{(count == 1 ? "" : "s")} ({cost.Description})", cost.ChoiceIntent, ct)
             .ConfigureAwait(false);
         cost.ChooseCards(picks);
@@ -209,7 +209,7 @@ public static class SacrificeCostPrompt
         string costText,
         Player actor,
         object? source,
-        IPlayerAgent agent,
+        IDecisions decisions,
         GameContext ctx,
         CancellationToken ct = default,
         IReadOnlySet<ICard>? excluded = null)
@@ -223,7 +223,7 @@ public static class SacrificeCostPrompt
             throw new InvalidOperationException(
                 $"Cannot pay {costText}: the mana abilities chosen sacrifice what it needs (CR 601.2g-h).");
         if (eligible.Count == 0) return Array.Empty<Permanent>();
-        var picks = await SacrificeChoice.ChooseForCostAsync(agent, ctx, actor, eligible, count,
+        var picks = await SacrificeChoice.ChooseForCostAsync(decisions, ctx, actor, eligible, count,
                 $"Choose {What(costText, count, eligible)} to sacrifice ({costText})", source, ct)
             .ConfigureAwait(false);
         cost.ChoosePermanents(picks);

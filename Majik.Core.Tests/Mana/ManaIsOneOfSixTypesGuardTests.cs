@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.Mana;
 /// and no implemented card's mana ability writes the mana it makes as a bare
 /// number, so nothing relies on the reading a number is given (colorless).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ManaIsOneOfSixTypesGuardTests(ITestOutputHelper output)
 {
     [Fact]

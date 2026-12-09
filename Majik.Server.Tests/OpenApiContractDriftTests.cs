@@ -23,6 +23,7 @@ namespace Majik.Server.Tests;
 /// <c>document.json</c> for the rest, so that changes to different parts of the
 /// contract never meet in one file (#4898). See <c>majik.core/CLAUDE.md</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OpenApiContractDriftTests : IClassFixture<WebApplicationFactory<Program>>
 {
     // Resolved relative to the source file so the snapshot is read from the

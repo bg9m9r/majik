@@ -120,7 +120,7 @@ public static class SubterraneanSchoonerFactory
                 await ExploreAction.ExploreAsync(
                     creature: explorer,
                     controller: controller,
-                    agent: ctx.AgentFor(controller),
+                    decisions: ctx.Decisions,
                     game: ctx.Game,
                     replacements: null,
                     eventBus: ResolvingGame.EventBus(ctx, eventBus),

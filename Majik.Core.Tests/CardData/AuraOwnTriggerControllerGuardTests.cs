@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.CardData;
 /// enchanted ..." trigger, with the player its words point at, reviewed
 /// against the factory. A new such Aura fails until it is reviewed here.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AuraOwnTriggerControllerGuardTests
 {
     /// <summary>Who the trigger's words name, as the factory reads it.</summary>

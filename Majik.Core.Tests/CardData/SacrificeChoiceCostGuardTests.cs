@@ -28,6 +28,7 @@ namespace Majik.Core.Tests.CardData;
 /// list with its reason.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SacrificeChoiceCostGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -124,6 +125,7 @@ public sealed class SacrificeChoiceCostGuardTests
     [InlineData("Skirk Prospector")]
     [InlineData("Goblin Trashmaster")]
     [InlineData("Goblin Engineer")]
+    [InlineData("Knight of the Reliquary")]
     public void TheInventory_FindsTheKnownCards(string name)
     {
         ImplementedWithCostWording().Should().Contain(name);

@@ -165,7 +165,7 @@ public static class PlaguecrafterFactory
                     "Choose a creature or planeswalker to sacrifice")
                 // CR 701.8 — "Each player who can't discards a card."
                 ?? EachPlayer.DiscardDecision(rc, player),
-            agentOverride is null ? null : _ => agentOverride).ConfigureAwait(false);
+            agentOverride is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agentOverride)).ConfigureAwait(false);
 
         foreach (var (player, pick) in chosen)
         {

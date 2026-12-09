@@ -10,6 +10,7 @@ namespace Majik.Core.Tests.Decisions;
 /// (<c>Decision.Via</c>), to hand a prompt method's call back to that method.
 /// Code that asks a question says what it is with a reason and an intent.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PromptMethodOverrideGuardTests
 {
     private static readonly Regex Override = new(@"\bVia\s*=(?![=>])", RegexOptions.CultureInvariant);

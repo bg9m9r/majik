@@ -84,37 +84,7 @@ public static class HiredClawFactory
     /// <summary>CR 121.1 — counters added per activation.</summary>
     public const int CounterAmount = 1;
 
-    /// <summary>
-    /// Construct Hired Claw with no live runtime services. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to on the production routed
-    /// build. Both abilities are fully live on prod: the attack-trigger damage
-    /// reads its target off the trigger's <c>ChosenTargets</c> (falling back to
-    /// the first live opponent off <see cref="ContextOpponents.Of"/>) at
-    /// resolution, and the +1/+1 ability's "an opponent lost life this turn"
-    /// gate reads the opponent set off the live
-    /// <see cref="Majik.Core.Game.GameContext"/> the engine threads into the
-    /// activation check — neither depends on a build-time resolver any longer.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, eventBus: null, triggers: null, replacements: null);
-
-    /// <summary>
-    /// Construct Hired Claw with optional runtime services.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">The +1/+1 counter placement publishes
-    /// <see cref="CounterAddedEvent"/> on it when no game is resolving.</param>
-    /// <param name="triggers">TriggerManager the attack trigger registers with
-    /// so it surfaces as pending. May be null — the trigger is still attached
-    /// to the card shape.</param>
-    /// <param name="replacements">Optional <see cref="ReplacementBus"/> routed
-    /// through <see cref="CountersService.Add"/> for the +1/+1 placement
-    /// (Hardened Scales / Doubling Season — CR 614).</param>
-    public static Creature Create(
-        Player owner,
-        IEventBus? eventBus,
-        TriggerManager? triggers,
-        ReplacementBus? replacements)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -124,18 +94,15 @@ public static class HiredClawFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        BuildAttackTrigger(card, owner, triggers);
-        BuildCounterAbility(card, owner, eventBus, replacements);
+        BuildAttackTrigger(card, owner);
+        BuildCounterAbility(card, owner);
 
         return card;
     }
 
     // --- Attack-with-Lizards trigger (CR 508.1f / 119.3) -------------------
 
-    private static void BuildAttackTrigger(
-        Creature card,
-        Player owner,
-        TriggerManager? triggers)
+    private static void BuildAttackTrigger(Creature card, Player owner)
     {
         // CR 603.1 / CR 508.1f — "Whenever you attack with one or more Lizards,
         // this creature deals 1 damage to target opponent." Fires on
@@ -150,7 +117,7 @@ public static class HiredClawFactory
                 // player is the one targeted as the trigger went on the stack;
                 // with no target the ability does nothing (CR 608.2b).
                 var opponent = ContextOpponents.Target(attackTrigger?.ChosenTargets, card.Controller ?? owner);
-                if (opponent != null) Fx.DealDamage(opponent, DamageAmount);
+                if (opponent != null) Fx.DealDamageAny(opponent, DamageAmount, card);
                 return ValueTask.CompletedTask;
             });
 
@@ -167,7 +134,6 @@ public static class HiredClawFactory
             });
 
         card.AddAbility(attackTrigger);
-        triggers?.RegisterTriggeredAbility(attackTrigger);
     }
 
     private static bool IsAttackWithLizardsMatch(AttackersDeclaredEvent e, Creature card, Player owner)
@@ -186,11 +152,7 @@ public static class HiredClawFactory
 
     // --- {1}{R}: +1/+1 counter (CR 602.1 / 121.1 / 602.5c / 602.5e) --------
 
-    private static void BuildCounterAbility(
-        Creature card,
-        Player owner,
-        IEventBus? eventBus,
-        ReplacementBus? replacements)
+    private static void BuildCounterAbility(Creature card, Player owner)
     {
         // CR 602.5b — "Activate only if an opponent lost life this turn": a
         // context-aware gate, so the opponent set is read off the live game.
@@ -209,8 +171,8 @@ public static class HiredClawFactory
                     card,
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
-                    ResolvingGame.Replacements(rc, replacements),
-                    ResolvingGame.EventBus(rc, eventBus));
+                    ResolvingGame.Replacements(rc, null),
+                    ResolvingGame.EventBus(rc, null));
             });
 
         var counterAbility = new ActivatedAbility(

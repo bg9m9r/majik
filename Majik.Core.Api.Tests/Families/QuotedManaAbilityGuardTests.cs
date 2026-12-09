@@ -18,6 +18,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// but the ones whose text gives the ability to the card itself.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class QuotedManaAbilityGuardTests(ITestOutputHelper output)
 {
     private static readonly Regex Quoted = new("\"[^\"]*\"", RegexOptions.CultureInvariant);

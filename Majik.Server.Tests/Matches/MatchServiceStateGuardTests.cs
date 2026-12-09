@@ -23,6 +23,7 @@ namespace Majik.Server.Tests.Matches;
 /// helper <see cref="MatchService.ResolveViewerStateResult"/>, which we drive
 /// directly with a null snapshot to exercise the refusal branch.
 /// </summary>
+[Trait("NotAGuard", "tests one refusal of the service")]
 public class MatchServiceStateGuardTests : IClassFixture<TestMongoFixture>
 {
     private readonly TestMongoFixture _fixture;

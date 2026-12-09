@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 ///   hand;</item>
 ///   <item>the CHOOSER is the spell's controller (the target player's
 ///   OPPONENT, CR 608.2g), resolved here through the controller's agent
-///   (<see cref="AgentRegistry.Get"/> over <see cref="SpellBindContext.Caster"/>),
+///   (the resolution's decisions for <see cref="SpellBindContext.Caster"/>),
 ///   not the target player's;</item>
 ///   <item>the chosen card moves to the BOTTOM OF THE LIBRARY (CR 701.21),
 ///   not the graveyard.</item>

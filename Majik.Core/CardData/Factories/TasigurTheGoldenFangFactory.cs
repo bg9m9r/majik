@@ -126,7 +126,7 @@ public static class TasigurTheGoldenFangFactory
                 // "An opponent's choice": you choose which opponent (CR 102.3).
                 var opponent = opponentChooser?.Invoke()
                     ?? await ContextOpponents.ChooseAsync(
-                        ctx.Game?.AllPlayers ?? allPlayersResolver?.Invoke(), you, ctx.AgentFor(you), ctx.Game,
+                        ctx.Game?.AllPlayers ?? allPlayersResolver?.Invoke(), you, ctx.Decisions, ctx.Game,
                         "Tasigur: choose an opponent to pick the card", ct: ctx.Ct).ConfigureAwait(false);
                 if (opponent == null || ReferenceEquals(opponent, you)) return;
 

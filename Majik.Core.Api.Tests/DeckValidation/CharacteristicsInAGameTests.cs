@@ -40,6 +40,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// this proof and not in <see cref="NotYet"/>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CharacteristicsInAGameTests
 {
     /// <summary>The name the validation tables show for this proof.</summary>
@@ -370,7 +371,9 @@ public sealed class CharacteristicsInAGameTests
         t.Problems.Should().BeEmpty();
         t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == printed.Name).Should().Be(1,
             $"two legendary {printed.Name} on one side: the legend rule puts one into the graveyard (CR 704.5j)");
-        t.Alice.Zones.Graveyard.GetCards().Count(c => c.Name == printed.Name).Should().Be(1);
+        // Klothys's own first-main trigger then exiles that card from the graveyard.
+        t.Alice.Zones.Graveyard.GetCards().Concat(t.Alice.Zones.Exile.GetCards())
+            .Count(c => c.Name == printed.Name).Should().Be(1);
     }
 
     // ── the game ────────────────────────────────────────────────────────
@@ -387,13 +390,21 @@ public sealed class CharacteristicsInAGameTests
         var fodder = text.Contains("Target creature you control fights", StringComparison.Ordinal)
             || text.Contains("additional cost to cast this spell, sacrifice an artifact or creature", StringComparison.Ordinal)
             ? new[] { "Memnite" } : [];
+        // A God shows its printed types only with its devotion (CR 700.5).
+        var devotion = text.Contains("your devotion to white is less than five", StringComparison.Ordinal)
+            ? Enumerable.Repeat("Savannah Lions", 4)
+            : text.Contains("your devotion to red and green is less than seven", StringComparison.Ordinal)
+                ? Enumerable.Repeat("Burning-Tree Emissary", 3) : [];
         var t = LiveTable.Create(
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.
             new Seat(Hand: [printed.Faces?[0].Name ?? printed.Name, .. spare, .. SpellItAnswers(text) is { } spell ? new[] { spell } : []],
-                Battlefield: [.. lands, .. fodder]),
+                Battlefield: [.. lands, .. fodder, .. devotion]),
             new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(bobAlso).ToArray()));
         t.PreferTargets.Add(t.Bob.Id);
+        // A Leyline is declined before the game (CR 103.6), to be cast from hand.
+        if (text.Contains("in your opening hand, you may begin the game with", StringComparison.Ordinal))
+            t.YesNoAnswer = false;
         return t;
     }
 
