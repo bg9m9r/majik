@@ -187,7 +187,7 @@ public class CopyCharacteristicsEffectTests
             svc, land, source,
             abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
 
-        svc.Compute(land); // drives the GrantAbilityEffect sync
+        svc.Compute(land); // drives the ability grant sync
 
         var granted = land.Abilities.OfType<ActivatedAbility>().Single();
         granted.Source.Should().BeSameAs(land,
@@ -483,7 +483,7 @@ public class CopyCharacteristicsEffectTests
             svc, copier, source,
             abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
 
-        svc.Compute((Permanent)copier); // drives the GrantAbilityEffect sync
+        svc.Compute((Permanent)copier); // drives the ability grant sync
 
         // CR 707.2 / 606 — the copy gets the back face's loyalty abilities,
         // bound to the copy's own Permanent-typed loyalty surface (4A) so
