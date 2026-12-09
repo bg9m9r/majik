@@ -80,4 +80,25 @@ public sealed class AbilityOriginTests
         origins.OfKeyword("Trample").Should().NotBeNull("no spell or ability resolving here, so no source object is known")
             .And.BeEquivalentTo(new AbilityOrigin(null));
     }
+
+    [Fact]
+    public void LosingAllAbilities_DropsTheAddedKeyword_AndALaterGrantIsAddedAgain()
+    {
+        // CR 613.1f, 613.7 — "loses all abilities" removes what earlier effects added;
+        // a later grant adds it anew, with its own origin.
+        var bearer = Original();
+        bearer.ActiveEffects = Effects;
+        Effects.Register(AbilityEffects.Grant(bearer, "Trample"));
+        Effects.Register(AbilityEffects.LoseAll(bearer));
+
+        Effects.Compute(bearer).Keywords.Should().BeEmpty();
+        Effects.OriginsOf(bearer).OfKeyword("Trample").Should().BeNull();
+        Effects.OriginsOf(bearer).OfKeyword("Flying").Should().BeNull();
+
+        Effects.Register(AbilityEffects.Grant(bearer, "Flying"));
+
+        Effects.Compute(bearer).Keywords.Should().BeEquivalentTo("Flying");
+        Effects.OriginsOf(bearer).OfKeyword("Flying").Should().NotBeNull(
+            "it lost its printed flying; the flying it has now an effect gave it");
+    }
 }

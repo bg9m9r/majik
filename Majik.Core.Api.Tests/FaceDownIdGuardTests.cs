@@ -174,6 +174,7 @@ public class FaceDownIdGuardTests
         _game.Services.EventBus.Subscribe<CardMovedEvent>(moves.Add);
         var (hidden, card) = Hide(kind);
         var events = moves.ToList().Concat(EventsNaming(hidden)).ToList();
+        AddAbilitiesBy(hidden);
         var cardId = card.InstanceId.ToString();
 
         SnapshotJson(Alice).Should().Contain(Secret, "its controller may look at it");
@@ -227,6 +228,22 @@ public class FaceDownIdGuardTests
             .Except(NameNoFaceDownObject)
             .Should().BeEmpty("a payload that can name a face-down object takes its id from "
                 + "StateSnapshotter.IdFor, is listed in EventPayloadBuilder.CardsNamed and is built in EventsNaming");
+    }
+
+    // #5351 — what an ability was added by is named only as the viewer may know it:
+    // a keyword counter on the face-down object, and a keyword its ability gives
+    // another creature, carry neither the card's id nor its name (CR 708.2).
+    private void AddAbilitiesBy(Permanent hidden)
+    {
+        if (hidden.Zone != ZoneType.Battlefield) return;
+        hidden.Counters.Add(new CounterType("Flying"), 1);
+        var onlooker = new Creature("Onlooker", "{1}", 1, 1);
+        onlooker.SetController(Bob);
+        _game.Place(Bob, onlooker);
+        using (DamageSourceScope.Enter(new ActivatedAbility(hidden, Alice)))
+            _game.Services.Effects.Register(AbilityEffects.GrantUntilEndOfTurn(onlooker, "Trample"));
+        _game.Services.Effects.OriginsOf(onlooker).OfKeyword("Trample")!.By.Should().BeSameAs(hidden);
+        _game.Services.Effects.OriginsOf(hidden).OfKeyword("Flying")!.By.Should().BeSameAs(hidden);
     }
 
     private sealed class HiddenSourceEffect : ContinuousEffect
