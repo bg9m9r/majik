@@ -122,22 +122,25 @@ public partial class FactorySpellsInAGameTests
         bears.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "only the original puts a counter on Alice's creature");
     }
 
-    // Search (SearchLibrarySpell): "Search your library for a land card, reveal it, put it into your hand, then shuffle."
+    // Search (SearchLandToBattlefieldSpell, from Rampant Growth's factory): "Search your library for a
+    // basic land card, put it onto the battlefield tapped, then shuffle."
     [Fact]
-    public async Task SylvanScrying_CopiedByBob_SearchesBobsLibrary()
+    public async Task RampantGrowth_CopiedByBob_SearchesBobsLibrary()
     {
-        var alice = new Seat { Hand = ["Sylvan Scrying"], Library = ["Plains"], Picks = ["Plains"], Lands = Lands(CardSubtype.Forest, 2) };
+        var alice = new Seat { Hand = ["Rampant Growth"], Library = ["Plains"], Picks = ["Plains"], Lands = Lands(CardSubtype.Forest, 2) };
         var bob = new Seat { Hand = ["Reverberate"], Library = ["Island"], Picks = ["Island"], Lands = Lands(CardSubtype.Mountain, 2) };
         var t = Build(alice, bob);
-        var spell = t.Find(t.Alice, "Sylvan Scrying", ZoneType.Hand)!;
+        var spell = t.Find(t.Alice, "Rampant Growth", ZoneType.Hand)!;
 
         await Play(t, alice, bob, 1, 0,
-            new Step(true, "Sylvan Scrying", () => true),
-            new Step(false, "Reverberate", () => spell.Zone == ZoneType.Stack) { Targets = ["Sylvan Scrying"] });
+            new Step(true, "Rampant Growth", () => true),
+            new Step(false, "Reverberate", () => spell.Zone == ZoneType.Stack) { Targets = ["Rampant Growth"] });
 
-        t.Find(t.Bob, "Island", ZoneType.Hand).Should().NotBeNull("CR 701.23a: the copy's controller searches their own library");
-        t.Find(t.Alice, "Plains", ZoneType.Hand).Should().NotBeNull("the original searches Alice's");
-        t.Alice.Zones.Hand.GetCards().Count(c => c.Name == "Plains").Should().Be(1, "Alice searches once, not twice");
+        // Bob's two Mountains and the basic land the copy found in his own library.
+        var bobLands = t.Bob.Zones.Battlefield.GetCards().Where(c => c.Name != "Mountain").ToList();
+        bobLands.Should().ContainSingle("CR 701.23a: the copy's controller searches their own library");
+        bobLands[0].Owner.Should().BeSameAs(t.Bob, "and puts the land onto the battlefield under their control");
+        t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name != "Forest").Should().Be(1, "the original searches Alice's library, once");
     }
 
     // Library (LookAtTopPutKInHandSpell): "Look at the top four cards of your library. Put two of those

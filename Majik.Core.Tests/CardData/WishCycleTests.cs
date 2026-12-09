@@ -165,6 +165,25 @@ public class WishCycleTests : IDisposable
         _alice.Wishboard.GetCards().Should().Contain(bears);
     }
 
+    /// <summary>#5274 — "a card you own from outside the game" is read for the
+    /// spell's controller as it resolves (CR 109.5; a copy's controller, CR
+    /// 707.10), not for the player the wish was built for.</summary>
+    [Fact]
+    public async Task CunningWish_ResolvedForBob_TutorsFromBobsWishboard()
+    {
+        var alicesBolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice };
+        var bobsBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
+        _alice.Wishboard.AddCard(alicesBolt);
+        _bob.Wishboard.AddCard(bobsBolt);
+
+        var def = CunningWishFactory.BuildDefinition(_alice);
+        var rc = new Majik.Core.Abilities.ResolutionContext(_bob, null, null, Array.Empty<IReadOnlyList<object>>());
+        foreach (var e in def.EffectFactory(Empty(new[] { _alice, _bob }))) await e.ExecuteAsync(rc);
+
+        _bob.Zones.Hand.GetCards().Should().Contain(bobsBolt, "Bob controls the resolving wish");
+        _alice.Wishboard.GetCards().Should().Contain(alicesBolt);
+    }
+
     // -----------------------------------------------------------------------
     // Glittering Wish — {G}{W} sorcery; multicolored-card tutor.
     // -----------------------------------------------------------------------
