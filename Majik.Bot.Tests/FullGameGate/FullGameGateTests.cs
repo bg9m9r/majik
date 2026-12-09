@@ -42,7 +42,7 @@ public class FullGameGateTests
 {
     private const int MaxTurns = 30;
     private static readonly int[] Seeds = { 0, 1 };
-    private static readonly TimeSpan GameTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan GameTimeout = HangGuard.Bound;
 
     private static readonly Lazy<IReadOnlySet<GateGame>> ShadowedBotGames = new(() =>
     {

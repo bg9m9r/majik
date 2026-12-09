@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -212,7 +213,8 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
         // Resolve the loyalty ability: answer any prompts (destroy target +
         // sacrifice choice) as they arrive, passing priority otherwise, until
         // the stack is empty (the −2 has resolved).
-        await DrainPrompts(facade, channel, fodder.InstanceId, bobCreature.InstanceId);
+        await DrainPrompts(facade, channel, fodder.InstanceId, bobCreature.InstanceId,
+            resolved: () => bob.Zones.Graveyard.GetCards().Contains((ICard)bobCreature));
 
         _out.WriteLine("prompt kinds: " + string.Join(" | ",
             prompts.Select(p => $"{(p.PlayerId == alice.Id ? "A" : "B")}:{string.Join(",", p.ExpectedKinds)}")));
@@ -249,16 +251,20 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
     /// <summary>Answer every prompt that arrives while resolving Grist's −2:
     /// pick the fodder creature for any sacrifice choice, pick Bob's creature
     /// for any destroy-target choice, and pass priority otherwise — until the
-    /// stack empties (the −2 has resolved).</summary>
+    /// stack empties (the −2 has resolved).
+    /// <paramref name="resolved"/> says when it has: the loop ends there, not
+    /// after a pause with no prompt. A submit returns once the engine has
+    /// reached its next prompt, so the board is settled when it is asked.</summary>
     private static async Task DrainPrompts(
         GameFacade facade,
         System.Threading.Channels.Channel<PromptDto> channel,
-        Guid sacrificeId, Guid destroyId)
+        Guid sacrificeId, Guid destroyId, Func<bool> resolved)
     {
-        for (var step = 0; step < 60; step++)
+        for (var step = 0; step < 60 && !resolved(); step++)
         {
+            // Only a hang reaches the bound.
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            if (await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(3))) != read) break;
+            await read.WaitAsync(HangGuard.Bound);
             if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
 

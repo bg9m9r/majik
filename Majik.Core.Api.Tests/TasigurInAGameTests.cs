@@ -6,6 +6,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -101,16 +102,24 @@ public sealed class TasigurInAGameTests
         await facade.SubmitAsync(new ChooseManaCommand(islands.Select(i => i.InstanceId).ToList()) { PlayerId = alice.Id });
         facade.LiveStack.Count.Should().Be(1);
         await facade.SubmitAsync(new PassPriorityCommand { PlayerId = alice.Id });
-        await WaitUntil(() => facade.LiveStack.Count == 0);
+        await WaitUntil(facade, () => facade.LiveStack.Count == 0);
 
         memnite.Zone.Should().Be(ZoneType.Hand, "the bot opponent returns the card worth least to Alice");
         goyf.Zone.Should().Be(ZoneType.Graveyard);
         bolt.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    private static async Task WaitUntil(Func<bool> condition)
+    /// <summary>The bot answers on its own flow, so the stack empties after the
+    /// submit returns. The board only changes with an event or a prompt: look
+    /// at each, and wait for the one that meets <paramref name="condition"/>.</summary>
+    private static async Task WaitUntil(GameFacade facade, Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(25);
+        var met = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Look() { if (condition()) met.TrySetResult(); }
+        using var events = facade.Subscribe(_ => Look());
+        using var prompts = facade.SubscribePrompts(_ => Look());
+        Look(); // it may have happened before the subscriptions
+        await Task.WhenAny(met.Task, Task.Delay(HangGuard.Bound));
         condition().Should().BeTrue("the ability resolves once the bot passes priority");
     }
 

@@ -30,7 +30,7 @@ public class FullGameGateRunnerTests
         GateGameResult result;
         using (FullGameGateRunner.CaptureHandlerFaults())
         {
-            result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, TimeSpan.FromSeconds(20),
+            result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, HangGuard.Bound,
                 configure: f => f.EventBus.Subscribe<TurnStartedEvent>(
                     _ => throw new InvalidOperationException("injected handler fault")));
         }
@@ -54,20 +54,20 @@ public class FullGameGateRunnerTests
         using var done = new ManualResetEventSlim();
         var otherFlow = new Thread(() =>
         {
-            if (!go.Wait(TimeSpan.FromSeconds(30))) return;
+            if (!go.Wait(HangGuard.Bound)) return;
             Majik.Core.Game.EngineDiagnostics.Report(new ArgumentException("another game's"), "zz other");
             done.Set();
         });
         otherFlow.Start();
         var reported = false;
 
-        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, TimeSpan.FromSeconds(20),
+        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, HangGuard.Bound,
             configure: f => f.EventBus.Subscribe<TurnStartedEvent>(_ =>
             {
                 if (reported) return;
                 reported = true;
                 go.Set();
-                done.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue();
+                done.Wait(HangGuard.Bound).Should().BeTrue();
                 Majik.Core.Game.EngineDiagnostics.Report(new InvalidOperationException("this game's"), "zz mine");
             }));
         otherFlow.Join();
@@ -158,7 +158,7 @@ public class FullGameGateRunnerTests
         // the draw signature, since the exception is built, never thrown, and
         // would read "<no engine frame>".
         var published = false;
-        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, TimeSpan.FromSeconds(20),
+        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, HangGuard.Bound,
             configure: f => f.EventBus.Subscribe<TurnStartedEvent>(_ =>
             {
                 if (published) return;

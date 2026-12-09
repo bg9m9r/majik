@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using FluentAssertions;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests.FullGameGate;
@@ -17,7 +18,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 public sealed class GateReplaysTheSameGameTests
 {
     private const int MaxTurns = 30;
-    private static readonly TimeSpan GameTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan GameTimeout = HangGuard.Bound;
 
     /// <summary>Creature decks, where the combat search decides most turns.</summary>
     private static readonly string[] Decks = { "Burn", "Prowess", "BorosEnergy", "Rhinos", "DomainZoo", "Affinity" };

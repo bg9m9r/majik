@@ -5,6 +5,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -48,7 +49,7 @@ public class PromptFanOutTests
 
         await facade.StartAsync();
 
-        var prompt = await seenBySecond.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var prompt = await seenBySecond.Task.WaitAsync(HangGuard.Bound);
         prompt.ExpectedKinds.Should().Contain(nameof(PassPriorityCommand));
         prompt.LegalActions.Should().NotBeNull("the payload is captured before anyone can answer the prompt");
         prompt.LegalActions!.PlayableLandIds.Should().Contain(land.InstanceId);
@@ -81,7 +82,7 @@ public class PromptFanOutTests
             });
 
             await facade.StartAsync();
-            if (!await observed.Task.WaitAsync(TimeSpan.FromSeconds(10))) settledEarly++;
+            if (!await observed.Task.WaitAsync(HangGuard.Bound)) settledEarly++;
         }
         settledEarly.Should().Be(0, "SubmitAsync must not be released by the pulse of the prompt it answered");
     }

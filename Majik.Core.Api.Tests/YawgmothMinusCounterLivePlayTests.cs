@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -120,8 +121,11 @@ public sealed class YawgmothMinusCounterLivePlayTests
         var sawTargetPrompt = false;
         for (var step = 0; step < 30; step++)
         {
+            // Every answer is followed by a prompt (at least the priority one
+            // that ends the loop below), so the next one is waited for, not
+            // guessed to be absent after a pause; only a hang reaches the bound.
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            if (await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(3))) != read) break;
+            await read.WaitAsync(HangGuard.Bound);
             if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
 
