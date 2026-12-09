@@ -312,6 +312,9 @@ public sealed class ContinuousEffectsService
         // expire only at its controller's NEXT untap step (see
         // ExpireAtControllersNextUntap). Harmless for all other effects.
         effect.CreatedOnTurn = _currentTurnNumber;
+        // CR 609.7 — the object whose spell or ability is resolving made it; the
+        // origin of the abilities it adds (AbilityOrigin).
+        effect.CreatedBy ??= DamageSourceScope.SourceOf(DamageSourceScope.Current) as Majik.Core.Cards.ICard;
         // CR 400.7 / 611.3a — a static ability's effect remembers whether its
         // source was on the battlefield as it was registered (see
         // StaticAbilityEffect.HasEnded).
@@ -595,7 +598,11 @@ public sealed class ContinuousEffectsService
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 if (group.Key == (int)Layer.Abilities) counters.ApplyBefore(chars, effect.Timestamp);
+                // CR 707.2 — what a copy effect copies is the object's own; any other
+                // effect adds, and a keyword it adds says whose effect it was.
+                chars.Keywords.Applying = effect.Layer == Layer.Copy ? null : effect.Origin;
                 effect.ApplyIn((Layer)group.Key, chars);
+                chars.Keywords.Applying = null;
                 if (group.Key == (int)Layer.PT_Switch && chars is CreatureCharacteristics creatureRow)
                     creatureRow.Switched = !creatureRow.Switched;
             }
@@ -831,7 +838,7 @@ public sealed class ContinuousEffectsService
         foreach (var t in src.Types) dst.Types.Add(t);
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
         foreach (var sup in src.Supertypes) dst.Supertypes.Add(sup);
-        foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
+        dst.Keywords.CopyFrom(src.Keywords);
         dst.KeywordValues.AddRange(src.KeywordValues);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
@@ -859,7 +866,7 @@ public sealed class ContinuousEffectsService
         foreach (var t in src.Types) dst.Types.Add(t);
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
         foreach (var sup in src.Supertypes) dst.Supertypes.Add(sup);
-        foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
+        dst.Keywords.CopyFrom(src.Keywords);
         dst.KeywordValues.AddRange(src.KeywordValues);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
@@ -872,9 +879,10 @@ public sealed class ContinuousEffectsService
     /// before it, not later ones. The layered cache holds them, and a change of
     /// counters ends it (<see cref="Majik.Core.Counters.CounterCollection.OnMutated"/>).
     /// </summary>
-    private sealed class KeywordCounters(List<(Majik.Core.Layers.Timestamp Since, string Keyword)> pending)
+    private sealed class KeywordCounters(
+        Permanent? holder, List<(Majik.Core.Layers.Timestamp Since, string Keyword)> pending)
     {
-        private static readonly KeywordCounters None = new([]);
+        private static readonly KeywordCounters None = new(null, []);
         private int _next;
 
         public static KeywordCounters On(Permanent permanent)
@@ -888,18 +896,27 @@ public sealed class ContinuousEffectsService
             }
             if (found is null) return None;
             found.Sort(static (a, b) => a.Since.CompareTo(b.Since));
-            return new KeywordCounters(found);
+            return new KeywordCounters(permanent, found);
         }
 
         public void ApplyBefore(PermanentCharacteristics chars, Majik.Core.Layers.Timestamp stamp)
         {
             while (_next < pending.Count && pending[_next].Since.CompareTo(stamp) < 0)
-                chars.Keywords.Add(pending[_next++].Keyword);
+                Give(chars, pending[_next++].Keyword);
         }
 
         public void ApplyRest(PermanentCharacteristics chars)
         {
-            while (_next < pending.Count) chars.Keywords.Add(pending[_next++].Keyword);
+            while (_next < pending.Count) Give(chars, pending[_next++].Keyword);
+        }
+
+        // CR 122.1b — a keyword counter gives the permanent the keyword: added, by the
+        // permanent that has the counter (nothing records who put it there).
+        private void Give(PermanentCharacteristics chars, string keyword)
+        {
+            chars.Keywords.Applying = new AbilityOrigin(holder);
+            chars.Keywords.Add(keyword);
+            chars.Keywords.Applying = null;
         }
     }
 
@@ -1247,6 +1264,36 @@ public sealed class ContinuousEffectsService
             foreach (var trigger in grant.TriggersOn(permanent)) (triggers ??= []).Add(trigger);
         }
         return triggers ?? (IReadOnlyList<GrantedTrigger>)[];
+    }
+
+    /// <summary>
+    /// CR 613.1f, 707.2 — where each keyword and ability of <paramref name="permanent"/>
+    /// comes from, as the layers have it now: native (its copiable values: printed, or
+    /// copied) or added by an effect, with the object that effect came from. The
+    /// keywords are answered by the pass that works them out
+    /// (<see cref="KeywordSet.Applying"/>); the ability objects by the grant that put
+    /// each on the permanent. A grant a copy effect makes is native (CR 707.2); a
+    /// keyword object a grant adds takes its keyword's origin, so a keyword printed
+    /// and granted is native.
+    /// </summary>
+    public AbilityOrigins OriginsOf(Permanent permanent)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        var keywords = Compute(permanent).Keywords.Added;
+        Dictionary<IAbility, AbilityOrigin>? objects = null;
+        foreach (var effect in _effects)
+        {
+            if (DefinedEffects.GrantOf(effect) is not { IsCopiedValue: false } grant) continue;
+            foreach (var ability in grant.On(permanent))
+            {
+                var origin = ability is KeywordAbility keyword
+                    ? (keywords.TryGetValue(keyword.Keyword, out var added) ? added : null)
+                    : effect.Origin;
+                if (origin is null) continue;
+                (objects ??= new(ReferenceEqualityComparer.Instance)).TryAdd(ability, origin);
+            }
+        }
+        return new AbilityOrigins(keywords, (IReadOnlyDictionary<IAbility, AbilityOrigin>?)objects ?? AbilityOrigins.None.Objects);
     }
 
     /// <summary>The ability objects on <paramref name="permanent"/> that grants put there.</summary>

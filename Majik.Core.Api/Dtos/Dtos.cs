@@ -278,7 +278,39 @@ public sealed record CardSnapshotDto(
     // (and its FaceDownCard) is marked only for a player who may look at it
     // (CR 708.2, 406.3). False for a card the viewer may not look at, the
     // "(hidden)" placeholder included, and in a game without commanders.
-    bool IsCommander = false);
+    bool IsCommander = false,
+    // #5351 — every keyword of Keywords and UnprovenKeywords once more, with where
+    // it comes from: native (printed, or copied by a copy effect, CR 707.2) or
+    // added by an effect (CR 613.1f). Same names, Keywords first, then
+    // UnprovenKeywords. Additive: Keywords and UnprovenKeywords are unchanged
+    // for older clients. Null only from constructions predating this field.
+    IReadOnlyList<KeywordDto>? KeywordDetails = null);
+
+/// <summary>
+/// #5351 — one keyword of a card and where it comes from (CR 613.1f, 707.2).
+/// A keyword is native when it is one of the object's copiable values: printed
+/// on the card, or copied by a copy effect. Anything else is added: a layer 6
+/// effect (equipment, an aura, an anthem, "gains flying until end of turn", a
+/// granting permanent such as Agatha's Soul Cauldron), a keyword counter (added
+/// by the permanent that has it), or an exception of a copy effect (CR 707.9b).
+/// A keyword that is printed and also granted is native.
+/// </summary>
+/// <param name="Name">The name as <see cref="CardSnapshotDto.Keywords"/> lists it
+/// ("Flying", "Ward 2", "Protection from red").</param>
+/// <param name="Added">True when an effect added it; false when it is native.</param>
+/// <param name="AddedByCardId">The instance id of the object whose effect added
+/// it: the permanent with the static ability (equipment, aura, anthem), the card
+/// whose spell or ability created the effect, the permanent itself for a keyword
+/// counter. Null when it is native, when no object is known for the effect, or
+/// when the object is hidden from the viewer.</param>
+/// <param name="AddedByCardName">That object's name; null in the same cases.</param>
+/// <param name="Unproven">True for a keyword of <see cref="CardSnapshotDto.UnprovenKeywords"/>.</param>
+public sealed record KeywordDto(
+    string Name,
+    bool Added = false,
+    Guid? AddedByCardId = null,
+    string? AddedByCardName = null,
+    bool Unproven = false);
 
 /// <summary>One ability of a card.</summary>
 /// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>
@@ -302,6 +334,16 @@ public sealed record CardSnapshotDto(
 /// card, listed in the granting permanent's <c>ImprintedCards</c>).</param>
 /// <param name="GrantedByCardId">#4350 — the instance id of the permanent whose
 /// effect grants the ability (the Cauldron).</param>
+/// <param name="Added">#5351 — true when an effect added the ability to the
+/// object (CR 613.1f): an aura or equipment, an anthem, a granting permanent such
+/// as Agatha's Soul Cauldron, "gains ... until end of turn", a granted keyword's
+/// ward trigger. False when it is native: one of the object's copiable values,
+/// printed or copied by a copy effect (CR 707.2). Holds for every kind of ability.</param>
+/// <param name="AddedByCardId">#5351 — the instance id of the object whose effect
+/// added the ability (the permanent with the static ability, the card whose spell
+/// or ability created the effect). Null when it is native, when no object is known
+/// for the effect, or when the object is hidden from the viewer.</param>
+/// <param name="AddedByCardName">#5351 — that object's name; null in the same cases.</param>
 public sealed record AbilityDto(
     string Kind,
     string Description,
@@ -310,7 +352,10 @@ public sealed record AbilityDto(
     string? Cost = null,
     string? GrantedFromCardName = null,
     Guid? GrantedFromCardId = null,
-    Guid? GrantedByCardId = null);
+    Guid? GrantedByCardId = null,
+    bool Added = false,
+    Guid? AddedByCardId = null,
+    string? AddedByCardName = null);
 
 /// <summary>One object on the stack. <see cref="GameStateDto.Stack"/> lists
 /// them BOTTOM to TOP: the last element is the top of the stack, the object

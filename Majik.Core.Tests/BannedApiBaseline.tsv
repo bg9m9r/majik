@@ -5574,7 +5574,7 @@ new ContinuousEffectsService	CardData/MortivoreTests.cs	1
 new EventBus	CardData/MortivoreTests.cs	1
 new Player	CardData/MortivoreTests.cs	2
 new ZoneService	CardData/MortivoreTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/MosswoodDreadknightTests.cs	7
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/MosswoodDreadknightTests.cs	5
 new Player	CardData/MosswoodDreadknightTests.cs	2
 new Player	CardData/MoxAmberTests.cs	2
 new Player	CardData/MoxJasperTests.cs	2

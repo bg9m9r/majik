@@ -46,7 +46,9 @@ public class PermanentCharacteristics
     /// </summary>
     public HashSet<Majik.Core.Cards.Types.CardSupertype> Supertypes { get; } = new();
 
-    public HashSet<string> Keywords { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The keyword abilities, each with where it came from
+    /// (<see cref="KeywordSet.Added"/>) once an effect has added it.</summary>
+    public KeywordSet Keywords { get; } = new();
 
     /// <summary>
     /// The numbers of the numbered keyword abilities ("toxic 2"), one entry per

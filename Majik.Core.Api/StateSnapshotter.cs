@@ -318,7 +318,7 @@ public static class StateSnapshotter
 
     private static CardSnapshotDto SnapshotFaceUp(ICard card, bool includeImprints, Player? viewer)
     {
-        var f = BuildPermanentFields(card);
+        var f = BuildPermanentFields(card, viewer: viewer);
         var chars = CharacteristicsOf(card);
 
         // CR 702.49 — imprinted cards are exiled face up: visible to all.
@@ -333,7 +333,7 @@ public static class StateSnapshotter
         if (IsFaceDown(card))
             return SnapshotFaceDown((Permanent)card, f, imprinted, viewer);
 
-        var keywords = SplitKeywords(card);
+        var keywords = KeywordsWithOrigins(card, viewer);
         var playable = CardPlayability.Of(card);
         return new CardSnapshotDto(
             IsPlayable: playable.IsPlayable,
@@ -353,6 +353,7 @@ public static class StateSnapshotter
             ImprintedCards: imprinted,
             Keywords: keywords.Enforced,
             UnprovenKeywords: keywords.Unproven,
+            KeywordDetails: keywords.Details,
             Colors: chars.Colors,
             Supertypes: chars.Supertypes,
             Subtypes: chars.Subtypes,
@@ -412,8 +413,9 @@ public static class StateSnapshotter
         // a face-down spell does not have (CR 708.2a).
         var onBattlefield = perm.Zone == ZoneType.Battlefield;
         var keywords = onBattlefield
-            ? SplitKeywords(perm)
-            : (Enforced: System.Array.Empty<string>(), Unproven: System.Array.Empty<string>());
+            ? KeywordsWithOrigins(perm, viewer)
+            : (Enforced: System.Array.Empty<string>(), Unproven: System.Array.Empty<string>(),
+                Details: System.Array.Empty<KeywordDto>());
         return new CardSnapshotDto(
             InstanceId: IdFor(perm, viewer),
             Name: looks ? represented.Name : FaceDownName,
@@ -425,13 +427,14 @@ public static class StateSnapshotter
             SummoningSickness: f.SummoningSickness,
             Abilities: looks
                 ? f.Abilities
-                : perm.EffectiveAbilities.Where(a => a is not FaceDownActivatedAbility).Select(SnapshotAbility).ToList(),
+                : SnapshotAbilities(perm, perm.EffectiveAbilities.Where(a => a is not FaceDownActivatedAbility), viewer),
             ProducedManaColors: "",
             Counters: f.Counters,
             ImprintedCards: imprinted,
             IsFaceDown: true,
             Keywords: keywords.Enforced,
             UnprovenKeywords: keywords.Unproven,
+            KeywordDetails: keywords.Details,
             FaceDownCard: looks && !ReferenceEquals(represented, perm)
                 ? SnapshotCard(represented, includeImprints: false, viewer: null)
                 : null);
@@ -477,7 +480,8 @@ public static class StateSnapshotter
     /// <param name="zone">The zone the card is shown in (a move event passes
     /// its destination); defaults to the card's current zone. Counters are
     /// emitted only for the battlefield.</param>
-    internal static PermanentFields BuildPermanentFields(ICard card, ZoneType? zone = null)
+    internal static PermanentFields BuildPermanentFields(
+        ICard card, ZoneType? zone = null, Player? viewer = null)
     {
         int? power = null;
         int? toughness = null;
@@ -534,7 +538,7 @@ public static class StateSnapshotter
             Toughness: toughness,
             Tapped: tapped,
             SummoningSickness: summoningSickness,
-            Abilities: card.Abilities.Select(SnapshotAbility).ToList(),
+            Abilities: SnapshotAbilities(card, card.Abilities, viewer),
             ProducedManaColors: ComputeProducedManaColors(card),
             Counters: counters);
     }
@@ -634,16 +638,34 @@ public static class StateSnapshotter
     /// </summary>
     internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven) SplitKeywords(ICard card)
     {
+        var (enforced, unproven, _) = KeywordsWithOrigins(card, viewer: null);
+        return (enforced, unproven);
+    }
+
+    /// <summary>
+    /// <see cref="SplitKeywords"/> and, for every keyword in either list, where it
+    /// comes from (#5351): native (printed, or copied, CR 707.2) or added by an
+    /// effect, with the object the effect came from (CR 613.1f). The origin is the
+    /// layer pass's (<see cref="Majik.Core.Effects.ContinuousEffectsService.OriginsOf"/>),
+    /// one answer for every way a keyword is added.
+    /// </summary>
+    internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven, IReadOnlyList<KeywordDto> Details)
+        KeywordsWithOrigins(ICard card, Player? viewer)
+    {
         var printed = card.Abilities.OfType<KeywordAbility>().ToList();
         var unproven = new List<string>();
         bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
+        var origins = OriginsOf(card);
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
             : printed.Select(k => k.Keyword);
         var result = new List<string>();
-        void Add(string name)
+        var details = new Dictionary<string, KeywordDto>(StringComparer.OrdinalIgnoreCase);
+        void Add(string name, AbilityOrigin? origin)
         {
-            if (!result.Contains(name, StringComparer.OrdinalIgnoreCase)) result.Add(name);
+            if (result.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
+            result.Add(name);
+            details[name] = KeywordDtoOf(name, origin, unproven: false, viewer);
         }
         foreach (var name in names)
         {
@@ -651,11 +673,16 @@ public static class StateSnapshotter
             var arg = printed.FirstOrDefault(k => k.Arg is not null
                 && string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase))?.Arg;
             var display = arg is int n ? $"{shown} {n}" : shown;
+            var origin = origins.OfKeyword(name);
             if (LabelOnly(name))
             {
-                if (!unproven.Contains(display, StringComparer.OrdinalIgnoreCase)) unproven.Add(display);
+                if (!unproven.Contains(display, StringComparer.OrdinalIgnoreCase))
+                {
+                    unproven.Add(display);
+                    details[display] = KeywordDtoOf(display, origin, unproven: true, viewer);
+                }
             }
-            else Add(display);
+            else Add(display, origin);
         }
         foreach (var p in card.Abilities.OfType<ProtectionAbility>().Where(p => p.IsCurrentlyActive))
         {
@@ -663,10 +690,51 @@ public static class StateSnapshotter
             // names the qualities its protection abilities carry.
             if (result.Any(r => r.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase)
                     && r.Contains(p.Quality, StringComparison.OrdinalIgnoreCase))) continue;
-            if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
+            if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown, origins.Of(p));
         }
         unproven.RemoveAll(n => result.Contains(n, StringComparer.OrdinalIgnoreCase));
-        return (result, unproven);
+        var listed = result.Concat(unproven).Select(n => details[n]).ToList();
+        return (result, unproven, listed);
+    }
+
+    /// <summary>#5351 — the layer pass's answer for a permanent on the battlefield;
+    /// every other card has only what it prints, native.</summary>
+    private static AbilityOrigins OriginsOf(ICard card) =>
+        card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm ? fx.OriginsOf(perm) : AbilityOrigins.None;
+
+    private static KeywordDto KeywordDtoOf(string name, AbilityOrigin? origin, bool unproven, Player? viewer)
+    {
+        if (origin is null) return new KeywordDto(name, Unproven: unproven);
+        var (id, by) = OriginIdentity(origin, viewer);
+        return new KeywordDto(name, Added: true, AddedByCardId: id, AddedByCardName: by, Unproven: unproven);
+    }
+
+    /// <summary>#5351 — the id and name of the object an ability was added by, as
+    /// <paramref name="viewer"/> may know them: none for a face-down object they may
+    /// not look at (CR 708.2), and for a card in a zone hidden from them (CR 706).</summary>
+    internal static (Guid? Id, string? Name) OriginIdentity(AbilityOrigin origin, Player? viewer)
+    {
+        if (origin.By is not { } by) return (null, null);
+        if (by is Card { FaceDownId: not null } && IsFaceDownTo(by, viewer)) return (null, null);
+        if (IsHiddenFrom(by, viewer)) return (null, null);
+        return (IdFor(by, viewer), DisplayName(by, viewer));
+    }
+
+    /// <summary>#5351 — every ability of <paramref name="card"/> as a DTO, each saying
+    /// whether it is native or added and by what (<see cref="AbilityOrigin"/>).</summary>
+    private static IReadOnlyList<AbilityDto> SnapshotAbilities(
+        ICard card, IEnumerable<IAbility> abilities, Player? viewer)
+    {
+        var origins = OriginsOf(card);
+        return abilities.Select(a => SnapshotAbility(a, origins.Of(a), viewer)).ToList();
+    }
+
+    private static AbilityDto SnapshotAbility(IAbility ability, AbilityOrigin? origin, Player? viewer)
+    {
+        var dto = SnapshotAbility(ability);
+        if (origin is null) return dto;
+        var (id, by) = OriginIdentity(origin, viewer);
+        return dto with { Added = true, AddedByCardId = id, AddedByCardName = by };
     }
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch

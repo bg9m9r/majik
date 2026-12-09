@@ -45,6 +45,8 @@ public sealed record CopyExceptions(
                     .Select(k => AbilityInstance.Printed(new AbilityDef.Keyword(k)))),
             },
             DefinedPowerToughness = PowerToughness is null ? copied.DefinedPowerToughness : null,
+            // CR 707.9a — the ones the copied object does not have already.
+            ExceptionKeywords = [.. (AddKeywords ?? []).Where(k => !values.Abilities.Any(a => a.Def is AbilityDef.Keyword has && has.Name == k))],
         };
     }
 }
@@ -151,6 +153,8 @@ public static class CopyEffects
             // copy binds its own.
             return spec with
             {
+                // CR 707.9b — the exceptions are copiable values of what is copied next.
+                ExceptionKeywords = [],
                 Values = spec.Values with
                 {
                     Abilities = spec.Values.Abilities.RemoveAll(static a => a.Def is not AbilityDef.Keyword),
