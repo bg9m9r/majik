@@ -114,6 +114,53 @@ internal static class EffectQuestions
         return new ScryAction.ScryDecision(ToBottom: separated.Rest, TopOrder: separated.Kept);
     }
 
+    /// <summary>
+    /// CR 401.4 — "look at the top <paramref name="n"/> cards of a library, then
+    /// put them back in any order". The one question of every reorder-only
+    /// effect (Ponder, Halimar Depths, Architects of Will, Sensei's Divining
+    /// Top): <paramref name="chooser"/> orders the cards, first on top, and
+    /// every one goes back on top. It is not a scry (CR 701.22): no card goes
+    /// to the bottom and the game is told of no scry. A chooser with no seat
+    /// leaves the order as it is; with one card or no seat no question is
+    /// asked, and the look is published to the chooser through <c>LookAt</c>. Returns the cards looked at, in the order
+    /// they were put back.
+    /// </summary>
+    public static async Task<IReadOnlyList<ICard>> ReorderTopAsync(
+        this IDecisions decisions, Player chooser, Player libraryOwner, GameContext? view, int n, string label,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(decisions);
+        ArgumentNullException.ThrowIfNull(chooser);
+        ArgumentNullException.ThrowIfNull(libraryOwner);
+        var peeked = ScryAction.Peek(libraryOwner, n);
+        if (peeked.Count == 0) return peeked;
+        IReadOnlyList<ICard> order = peeked;
+        if (peeked.Count < 2 || !decisions.IsSeated(chooser))
+        {
+            // No order to choose, so no question shows the cards: the look is
+            // still told to the chooser alone (CR 401.7, #4391).
+            Majik.Core.Events.LookAt.Publish(
+                Majik.Core.Events.EventBusRegistry.Get(chooser) ?? Majik.Core.Events.EventBusRegistry.Get(libraryOwner),
+                chooser, libraryOwner, Majik.Core.Zones.ZoneType.Library, peeked, label);
+        }
+        else
+        {
+            order = await decisions.Ask(
+                new ChooseOrder<ICard>(
+                    chooser,
+                    new DecisionContext(DecisionReason.ReorderLibrary, label)
+                    {
+                        View = view,
+                        Intent = BotIntent.LibraryReorder,
+                    },
+                    peeked),
+                ct).ConfigureAwait(false);
+        }
+        ScryAction.PutBack(libraryOwner, peeked.Count, new ScryAction.ScryDecision(
+            ToBottom: Array.Empty<ICard>(), TopOrder: order));
+        return order;
+    }
+
     /// <summary>CR 701.25 — surveil.</summary>
     public static async Task<SurveilAction.SurveilDecision> SurveilAsync(
         this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,

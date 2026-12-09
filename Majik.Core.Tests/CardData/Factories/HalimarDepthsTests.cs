@@ -118,9 +118,7 @@ public class HalimarDepthsTests : IDisposable
         var d = SeedLibraryCard("D");
 
         var agent = new ScriptedAgent();
-        agent.QueueScryDecision(new ScryAction.ScryDecision(
-            ToBottom: Array.Empty<ICard>(),
-            TopOrder: new ICard[] { c, b, a }));
+        agent.QueueChoice(_ => new object[] { c, b, a });
         AgentRegistry.Set(_alice, agent);
 
         var land = (Land)NamedCardFactory.Create("Halimar Depths", _alice);
@@ -133,21 +131,22 @@ public class HalimarDepthsTests : IDisposable
     }
 
     [Fact]
-    public void HalimarDepths_Etb_BottomBoundPicks_FoldBackOntoTop_NeverBottoms()
+    public void HalimarDepths_Etb_AsksAnOrder_NotAScry_AndNeverBottoms()
     {
-        // Halimar Depths is reorder-only (CR 701.20 scry does NOT apply): any
-        // agent that mistakenly returns bottom-bound cards still puts every
-        // peeked card back on top. Library [a, b, c, d]; agent sends a to the
-        // "bottom" → it is folded onto the top, leaving the window on top.
+        // Halimar Depths is reorder-only (CR 401.4; CR 701.22 scry does NOT
+        // apply): the seat is asked to order the three cards, not to scry, so
+        // no scry answer is consumed and no card goes to the bottom.
         var a = SeedLibraryCard("A");
         var b = SeedLibraryCard("B");
         var c = SeedLibraryCard("C");
         var d = SeedLibraryCard("D");
 
         var agent = new ScriptedAgent();
+        // A scry answer that would bottom `a`; it must stay unasked.
         agent.QueueScryDecision(new ScryAction.ScryDecision(
             ToBottom: new ICard[] { a },
             TopOrder: new ICard[] { b, c }));
+        agent.QueueChoice(_ => new object[] { b, a, c });
         AgentRegistry.Set(_alice, agent);
 
         var land = (Land)NamedCardFactory.Create("Halimar Depths", _alice);
@@ -155,8 +154,7 @@ public class HalimarDepthsTests : IDisposable
 
         foreach (var e in etb.Effects) e.Execute();
 
-        // d is untouched at the back; every peeked card stayed on top.
-        _alice.Zones.Library.GetCards().Should().Equal(new[] { b, c, a, d });
+        _alice.Zones.Library.GetCards().Should().Equal(new[] { b, a, c, d });
     }
 
     [Fact]

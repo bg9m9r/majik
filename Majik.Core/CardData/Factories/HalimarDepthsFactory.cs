@@ -37,11 +37,9 @@ namespace Majik.Core.CardData.Factories;
 ///   enters-the-battlefield-<i>self</i> trigger (CR 603.6e) rather than from a
 ///   {T} activated ability, but the resolution is identical: peek up to three
 ///   cards off the controller's library via <see cref="ScryAction.Peek"/> and
-///   apply the agent-supplied reorder via <see cref="ScryAction.Apply"/> with
-///   <c>ToBottom = []</c> — Halimar Depths is reorder-only and never bottoms a
-///   card, so CR 701.20 (scry) does not apply. The reorder decision is sourced
-///   from the registered <see cref="IPlayerAgent"/> (same pattern as Sensei's
-///   Divining Top / Ponder); the pre-agent default preserves the peeked order.
+///   put them back in any order through the shared reorder question
+///   <see cref="Majik.Core.Decisions.EffectQuestions.ReorderTopAsync"/> (CR 401.4). It is not a scry (CR 701.22): nothing goes to
+///   the bottom. The pre-agent default preserves the peeked order.
 ///   Short libraries (&lt; 3 cards) and empty libraries are handled — Peek
 ///   returns what exists; an empty peek skips the apply altogether.</item>
 /// </list>
@@ -110,8 +108,8 @@ public static class HalimarDepthsFactory
         // "When this land enters, look at the top three cards of your
         // library, then put them back in any order." — CR 603.6e
         // (enters-the-battlefield trigger). Reorder-only look (never bottoms a
-        // card), so CR 701.20 (scry) does not apply; modelled off the
-        // SenseisDiviningTop peek-and-reorder path via ScryAction.
+        // card), so CR 701.20 (scry) does not apply; shares the
+        // reorder question with Ponder and Sensei's Divining Top.
         // ----------------------------------------------------------------
         var etbLookEffect = new Effect(
             $"{land.Name}: when this enters, look at top 3 of your library, reorder",
@@ -131,49 +129,18 @@ public static class HalimarDepthsFactory
     }
 
     /// <summary>
-    /// Peek up to three cards off the controller's library and apply the
-    /// agent-supplied reorder. Mirrors the SenseisDiviningTop reorder path:
-    /// ToBottom is collapsed into TopOrder defensively so any agent returning a
-    /// partition still ends up putting every peeked card back on top (Halimar
-    /// Depths is reorder-only — it never bottoms a card). The pre-agent default
-    /// preserves the peeked order.
+    /// Look at the top three cards of the controller's library and put them
+    /// back in any order (CR 401.4), through the shared reorder question. Not
+    /// a scry: nothing goes to the bottom.
     /// </summary>
     private static async ValueTask LookAtTopThreeAndReorderAsync(
         Land land, Player owner, ResolutionContext ctx)
     {
         var controller = land.Controller ?? owner;
 
-        var peeked = ScryAction.Peek(controller, 3);
-        if (peeked.Count == 0) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            var agentDecision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                .ConfigureAwait(false);
-            if (agentDecision.ToBottom.Count > 0)
-            {
-                // Halimar Depths never bottoms — fold any bottom-bound picks
-                // back onto the top so every peeked card returns to the top.
-                var collapsed = agentDecision.TopOrder
-                    .Concat(agentDecision.ToBottom)
-                    .ToList();
-                decision = new ScryAction.ScryDecision(
-                    ToBottom: Array.Empty<ICard>(),
-                    TopOrder: collapsed);
-            }
-            else
-            {
-                decision = agentDecision;
-            }
-        }
-        else
-        {
-            decision = new ScryAction.ScryDecision(
-                ToBottom: Array.Empty<ICard>(),
-                TopOrder: peeked.ToList());
-        }
-
-        ScryAction.PutBack(controller, peeked.Count, decision);
+        // CR 401.4 — put them back in any order; not a scry (CR 701.22).
+        await ctx.Decisions.ReorderTopAsync(
+            controller, controller, ctx.Game, 3, "Put the cards back on top of your library in any order")
+            .ConfigureAwait(false);
     }
 }

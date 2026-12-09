@@ -23,10 +23,9 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Sorcery shape, mana cost {U}.
 /// - Resolve effect (via <see cref="BuildResolveEffect"/>) peeks up to three
-///   cards off the top of the controller's library, asks the registered
-///   <see cref="IPlayerAgent"/> for a reorder via <see cref="ScryAction"/>
-///   semantics (<c>ToBottom</c> must be empty — Ponder puts all peeked
-///   cards back on top), then resolves the "you may shuffle your library"
+///   cards off the top of the controller's library, has the controller
+///   put them back in any order through the shared reorder question
+///   <see cref="Majik.Core.Decisions.EffectQuestions.ReorderTopAsync"/> (CR 401.4; not a scry, nothing goes to the bottom), then resolves the "you may shuffle your library"
 ///   rider via <see cref="IPlayerAgent.ChooseYesNoAsync"/> tagged with
 ///   <see cref="BotIntent.LibraryReorder"/> (CR 701.20 — shuffle routes
 ///   through <see cref="LibraryShuffle.ShuffleLibrary"/>), then draws a
@@ -68,47 +67,11 @@ public static class PonderFactory
         {
             new Effect("Ponder: look at top 3, reorder, may shuffle, draw 1.", async ctx =>
             {
-                // Peek up to 3 cards. ScryAction.Peek tolerates short libraries
-                // (returns up to N) so empty-library handling falls out for free.
-                var peeked = ScryAction.Peek(caster, 3);
-                if (peeked.Count > 0)
-                {
-                    // Reuse the ScryAction.Apply pipeline with ToBottom = [] —
-                    // Ponder puts ALL peeked cards back on top in a chosen
-                    // order. Sourced from the registered agent; the pre-agent
-                    // default keeps the original order (TopOrder = peeked).
-                    ScryAction.ScryDecision decision;
-                    if (ctx.Decisions.IsSeated(caster))
-                    {
-                        // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                        var agentDecision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
-                        // Defensive: if an agent returns a non-empty ToBottom
-                        // (Ponder is reorder-only, not partition), collapse it
-                        // into TopOrder so the engine still puts everything
-                        // back on top. Preserve the agent's relative ordering:
-                        // its TopOrder first, then anything it tried to bottom.
-                        if (agentDecision.ToBottom.Count > 0)
-                        {
-                            var collapsed = agentDecision.TopOrder
-                                .Concat(agentDecision.ToBottom)
-                                .ToList();
-                            decision = new ScryAction.ScryDecision(
-                                ToBottom: Array.Empty<ICard>(),
-                                TopOrder: collapsed);
-                        }
-                        else
-                        {
-                            decision = agentDecision;
-                        }
-                    }
-                    else
-                    {
-                        decision = new ScryAction.ScryDecision(
-                            ToBottom: Array.Empty<ICard>(),
-                            TopOrder: peeked.ToList());
-                    }
-                    ScryAction.PutBack(caster, peeked.Count, decision);
-                }
+                // CR 401.4 — look at the top 3 and put them back in any order;
+                // not a scry (CR 701.22), so nothing goes to the bottom.
+                await ctx.Decisions.ReorderTopAsync(
+                    caster, caster, ctx.Game, 3, "Put the cards back on top of your library in any order")
+                    .ConfigureAwait(false);
 
                 // "You may shuffle your library." CR 701.20 — route the
                 // yes/no through IPlayerAgent.ChooseYesNoAsync tagged with

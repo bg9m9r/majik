@@ -97,9 +97,7 @@ public class PonderTests : IDisposable
         var d = SeedLibraryCard("D");
 
         var agent = new ScriptedAgent();
-        agent.QueueScryDecision(new ScryAction.ScryDecision(
-            ToBottom: Array.Empty<ICard>(),
-            TopOrder: new ICard[] { c, b, a }));
+        agent.QueueChoice(_ => new object[] { c, b, a });
         // Ponder's "may shuffle" rider now consults ChooseYesNoAsync
         // (CR 701.20 + BotIntent.LibraryReorder). Decline so the reorder
         // assertion below still observes the post-reorder top.
