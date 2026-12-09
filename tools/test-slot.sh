@@ -46,7 +46,13 @@ failed=()
 for project in *.Tests*/*.csproj; do
     started=$SECONDS
     "${wrapper[@]}" ${slots[@]+"${slots[@]}"} -- dotnet test "$project" --no-build --nologo \
-        --filter Category=Guard ${extra[@]+"${extra[@]}"} || failed+=("${project%%/*}")
+        --filter Category=Guard ${extra[@]+"${extra[@]}"} && status=0 || status=$?
+    # Stopped by Ctrl+C: the wrapper exits 130 itself, so bash would carry on.
+    if ((status == 130)); then
+        echo "test-slot: guards interrupted in ${project%%/*}" >&2
+        exit 130
+    fi
+    ((status == 0)) || failed+=("${project%%/*}")
     echo "test-slot: ${project%%/*} guards took $((SECONDS - started))s"
 done
 

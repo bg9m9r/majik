@@ -17,7 +17,7 @@ namespace Majik.Core.Api.Tests;
 /// if every player has lost, the game is a draw; a concession that arrives
 /// after the game result exists is a no-op.
 /// </summary>
-[Trait("NotAGuard", "reflects only to arrange a race")]
+[Trait("Category", "Guard")]
 public class ConcedeRaceTests
 {
     // Only a hang reaches this: no assertion here is about how long it takes.

@@ -254,6 +254,30 @@ Start-Sleep -Seconds 1
         $code = $LASTEXITCODE
         Assert ($code -eq 7) "exit code passes through (got $code)"
         Assert (($out -join "`n") -ceq $expected) "arguments and stdout pass through unchanged: $($out -join ' ')"
+
+        # --guards, with a stand-in for dotnet that records each call and exits as told.
+        $stub = Join-Path $work 'stub'
+        $calls = Join-Path $stub 'calls.txt'
+        New-Item -ItemType Directory $stub | Out-Null
+        Set-Content (Join-Path $stub 'dotnet.cmd') "@echo %2>>`"$calls`"", '@exit /b %STUB_EXIT%'
+        $path = $env:PATH
+        $env:PATH = "$stub;$path"
+        try {
+            $projects = @(Get-ChildItem (Join-Path $PSScriptRoot '..\*\*.csproj') |
+                Where-Object { $_.Directory.Name.Split('.') -contains 'Tests' }).Count
+            # What each project's run exits with; what --guards must exit with, after how many runs.
+            foreach ($case in @(@(0, 0, $projects), @(1, 1, $projects), @(130, 130, 1))) {
+                $env:STUB_EXIT = $case[0]
+                Remove-Item $calls -ErrorAction SilentlyContinue
+                $null = & $gitBash $bashWrapper --guards --no-build 2>&1
+                $code = $LASTEXITCODE
+                $ran = @(Get-Content $calls -ErrorAction SilentlyContinue).Count
+                Assert ($code -eq $case[1] -and $ran -eq $case[2]) "--guards when runs exit $($case[0]): exit $code after $ran of $projects projects"
+            }
+        } finally {
+            $env:PATH = $path
+            $env:STUB_EXIT = $null
+        }
     } else {
         Assert $false "Git Bash not found at $gitBash"
     }
