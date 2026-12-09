@@ -77,20 +77,11 @@ public sealed record ChooseOne<T>(Player For, DecisionContext Context, IReadOnly
 
     private bool IsOption(T value) => Pool.Contains(value, EqualityComparer<T>.Default);
 
-    /// <summary>
-    /// The <c>IPlayerAgent</c> prompts for a card of a hand, of the
-    /// battlefield or of a pile do not say whether the card must be taken:
-    /// the call site treats "none" as it sees fit. Until that call site asks
-    /// natively and says so (steps 8.3 and 8.4), "none" is not judged.
-    /// </summary>
-    private bool DecliningIsNotSaid =>
-        Via is PromptMethod.ChooseFromHand or PromptMethod.ChooseFromBattlefield or PromptMethod.ChooseFromPile;
-
     public override DecisionCheck Check(T? answer)
     {
         if (answer is null)
         {
-            return Optional || Pool.Count == 0 || DecliningIsNotSaid
+            return Optional || Pool.Count == 0
                 ? DecisionCheck.Legal
                 : DecisionCheck.Illegal("one of the options must be chosen");
         }

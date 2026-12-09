@@ -25,7 +25,7 @@ namespace Majik.Core.Effects;
 ///         (e.g. "artifact card" for Karn the Great Creator,
 ///         "sorcery card" for Burning Wish, "any card" for Mastermind's
 ///         Acquisition mode 2).</item>
-///   <item>Prompt the caster's <see cref="IPlayerAgent.ChooseOptionalFromPileAsync"/>
+///   <item>Prompt the caster's <see cref="IPlayerAgent.ChooseFromPileAsync"/>
 ///         (or <see cref="IPlayerAgent.ChooseFromPileAsync"/> when the text has no
 ///         "you may") with the filtered list and the human-readable
 ///         <see cref="PileLabel"/>.</item>
@@ -164,7 +164,7 @@ public sealed class WishTutorEffect
 
     /// <summary>
     /// PLAN 01 (Slice D) — async resolution. Genuinely PROMPTS the supplied
-    /// <paramref name="agent"/> via <see cref="IPlayerAgent.ChooseOptionalFromPileAsync"/>
+    /// <paramref name="agent"/> via <see cref="IPlayerAgent.ChooseFromPileAsync"/>
     /// (bot returns its policy pick; remote agent surfaces a real prompt)
     /// rather than auto-picking <c>candidates[0]</c>. When
     /// <paramref name="agent"/> is <see langword="null"/> (no live resolution

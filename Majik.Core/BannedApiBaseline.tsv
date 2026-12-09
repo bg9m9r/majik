@@ -3489,7 +3489,6 @@ ResolutionContext.AgentFor(Player)	Keywords/KeywordActionEffects.cs	2
 ResolutionContext.AgentFor(Player)	Keywords/TypedCyclingFactory.cs	1
 IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	Players/Agents/BaselineAnswers.cs	18
 IPlayerAgent.ChooseCardNameAsync(GameContext?, IReadOnlyList<string>, string, string, CancellationToken)	Players/Agents/BaselineAnswers.cs	1
-IPlayerAgent.ChooseFromPileAsync(Player, IReadOnlyList<ICard>, string, BotIntent, CancellationToken)	Players/Agents/BaselineAnswers.cs	1
 IPlayerAgent.ChooseModeAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<BotIntent>?, CancellationToken)	Players/Agents/BaselineAnswers.cs	1
 IPlayerAgent.ChooseModesAsync(GameContext, IReadOnlyList<string>, int, int, IReadOnlyList<BotIntent>?, CancellationToken)	Players/Agents/BaselineAnswers.cs	1
 IPlayerAgent.ChooseYesNoAsync(string, BotIntent, CancellationToken)	Players/Agents/BaselineAnswers.cs	2
