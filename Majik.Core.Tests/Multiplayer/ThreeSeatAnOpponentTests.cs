@@ -53,6 +53,14 @@ public class ThreeSeatAnOpponentTests
         await _game.ResolveAsync();
     }
 
+    /// <summary><paramref name="player"/> discards a card, by a spell of Alice's.</summary>
+    private async Task DiscardOneAsync(Player player)
+    {
+        _game.PushSpell(Alice, new Sorcery("Probe", "{0}"), new Effect("probe", async rc =>
+            await DiscardChoice.DiscardAsync(rc, player, 1)));
+        await _game.ResolveAsync();
+    }
+
     private async Task<bool> BoltAsync(Player caster, object target)
     {
         var bolt = _game.Place(caster, "Lightning Bolt", ZoneType.Hand);
@@ -360,11 +368,11 @@ public class ThreeSeatAnOpponentTests
         GiveEach("Island", ZoneType.Hand);
         var before = Power(tourach);
 
-        await DoAsync(() => Fx.Discard(Bob, 1));
+        await DiscardOneAsync(Bob);
         Power(tourach).Should().Be(before + 1);
-        await DoAsync(() => Fx.Discard(Carol, 1));
+        await DiscardOneAsync(Carol);
         Power(tourach).Should().Be(before + 2, "Carol is an opponent too");
-        await DoAsync(() => Fx.Discard(Alice, 1));
+        await DiscardOneAsync(Alice);
         Power(tourach).Should().Be(before + 2, "Alice is not her own opponent");
     }
 

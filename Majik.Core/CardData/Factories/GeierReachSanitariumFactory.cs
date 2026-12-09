@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// Academy Ruins shell (declared in the embedded JSON), and the activated
 /// ability is the each-player draw-then-discard suite shared with Etched Oracle
 /// / Burning Inquiry — except the discard here is a normal (player-chosen, not
-/// "at random") discard, so it routes through <see cref="Fx.Discard"/> rather
+/// "at random") discard, so it routes through <see cref="DiscardChoice"/> rather
 /// than the per-game RNG. No new engine mechanic is required.
 ///
 /// ## Implemented (v1)
@@ -50,10 +50,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Fx.DrawCards"/>, so an empty library flags the SBA loss
 ///   (CR 704.5b) via <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/>.
 /// - <b>"...then discards a card"</b> (CR 701.16): a normal discard — the
-///   player chooses which card. v1 routes through <see cref="Fx.Discard"/>,
-///   which takes the deterministic first-card-in-hand pick (agent-driven
-///   choice is the same deferred gap as Faithless Looting / Liliana of the
-///   Veil). An empty hand discards nothing (CR 701.16a — discard up to one).
+///   player chooses which card. each player chooses through
+///   <see cref="EachPlayer.DiscardAsync"/> (CR 101.4). An empty hand discards nothing (CR 701.16a — discard up to one).
 /// - <b>APNAP order</b> (CR 101.4): "each player" effects resolve in APNAP
 ///   order. The effect reads every player off the live resolution context
 ///   (<c>ctx.Game.AllPlayers</c>) at resolution and iterates in that order —
@@ -62,10 +60,6 @@ namespace Majik.Core.CardData.Factories;
 ///   discards (#2551 land cleanup — no captured resolver, so correct on the
 ///   routed prod build).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Player-chosen discard</b>: <see cref="Fx.Discard"/> takes the
-///   first-card-in-hand deterministically rather than prompting the discarder;
-///   the same gap the rest of the discard family carries.
 /// </summary>
 [CardName("Geier Reach Sanitarium")]
 public static class GeierReachSanitariumFactory

@@ -21,9 +21,10 @@ internal static class ResourceSpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"discard {n}", () =>
+            return new IEffect[] { new Effect($"discard {n}", async rc =>
             {
-                if (target is Player pl) DiscardCards(pl, n);
+                // CR 701.9a — the targeted player chooses the cards.
+                if (target is Player pl) await DiscardChoice.DiscardAsync(rc, pl, n).ConfigureAwait(false);
             }) };
         });
 
@@ -78,10 +79,4 @@ internal static class ResourceSpellFactory
     // and Opt / Serum Visions already resolve through.
     private static void DrawCards_(Player player, int n)
         => Majik.Core.Primitives.Fx.DrawCards(player, n);
-
-    private static void DiscardCards(Player player, int n)
-        // CR 701.8 — route through Fx.Discard (effect discard, wasCost: false)
-        // so a DiscardedEvent fires per card and "Whenever you discard …"
-        // triggers see it (Mind Rot et al.).
-        => Majik.Core.Primitives.Fx.Discard(player, n);
 }

@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - <b>+2: You may discard a card. If you do, draw a card.</b>
 ///   (CR 606 loyalty + CR 701.16 discard + CR 121 draw.) Uses
-///   <see cref="Fx.Discard"/> for the controller's first hand card; the
+///   <see cref="DiscardChoice"/> for the controller's first hand card; the
 ///   "if you do" rider (CR 700.6 — the draw is conditional on the discard
 ///   actually happening) gates the <see cref="Fx.DrawCards"/> on a non-empty
 ///   discard result. Empty hand ⇒ no discard ⇒ no draw (the "may" resolves
@@ -86,9 +86,8 @@ namespace Majik.Core.CardData.Factories;
 ///   The −8 is NON-targeted (it searches the controller's own library), so
 ///   agent-driven search choice is a separate gap from the target-prompt
 ///   wiring.
-/// - <b>"You may discard"</b>: +2 auto-discards the first hand card rather
-///   than prompting which card (or whether) to discard — same deterministic
-///   posture as Liliana of the Veil / Faithless Looting (<see cref="Fx.Discard"/>).
+/// - <b>"You may discard"</b>: the +2 asks the controller which card to
+///   discard, or none (<see cref="DiscardChoice"/>, CR 701.9a).
 /// - <b>ZoneService routing</b>: the −2 exile and the −8 delayed return use
 ///   raw zone manipulation on the no-service path, so
 ///   <see cref="CardMovedEvent"/> isn't published there (same posture as
@@ -156,12 +155,14 @@ public static class NahiriTheHarbingerFactory
         // -- +2: You may discard a card. If you do, draw a card. -----------
         // CR 606 (loyalty) + CR 701.16 (discard) + CR 121 (draw). The "if you
         // do" rider (CR 700.6) makes the draw conditional on a discard
-        // actually occurring; Fx.Discard returns the cards discarded, so an
+        // actually occurring; DiscardChoice returns the cards discarded, so an
         // empty hand (zero discarded) skips the draw.
-        nahiri.AddAbility(new LoyaltyAbility(nahiri, Plus2Loyalty, () =>
+        nahiri.AddAbility(new LoyaltyAbility(nahiri, Plus2Loyalty, async rc =>
         {
-            var controller = nahiri.Controller ?? owner;
-            var discarded = Fx.Discard(controller, 1);
+            var controller = rc.You(nahiri);
+            // "You may discard a card": the controller chooses a card or none.
+            var discarded = await DiscardChoice.DiscardAsync(
+                rc, controller, new DiscardRule(1) { UpTo = true }).ConfigureAwait(false);
             if (discarded.Count > 0)
             {
                 Fx.DrawCards(controller, 1);

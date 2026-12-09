@@ -233,11 +233,13 @@ public sealed class RingState
             }),
             effects: new IEffect[]
             {
-                new Effect("The Ring (2+): draw a card, then discard a card", () =>
+                new Effect("The Ring (2+): draw a card, then discard a card", async rc =>
                 {
-                    var drawn = Majik.Core.Primitives.Fx.DrawCards(_owner, 1);
+                    var you = rc.YouOf(_owner);
+                    var drawn = Majik.Core.Primitives.Fx.DrawCards(you, 1);
                     if (drawn.Count == 0) return;
-                    Majik.Core.Primitives.Fx.Discard(_owner, 1);
+                    // CR 701.9a — the Ring-bearer's controller chooses the card.
+                    await Majik.Core.Primitives.DiscardChoice.DiscardAsync(rc, you, 1).ConfigureAwait(false);
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Command });

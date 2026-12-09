@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Triggers.OnAttackSelf"/> against
 ///   <see cref="Majik.Core.Domain.DomainEvents.CreatureAttacksEvent"/>
 ///   (CR 508.1f). This is a "rummage" (discard FIRST, then draw): the
-///   effect discards a card via <see cref="Majik.Core.Primitives.Fx.Discard"/>;
+///   effect discards a card via <see cref="Majik.Core.Primitives.DiscardChoice"/>;
 ///   only if a card was actually discarded does the intervening "if you do"
 ///   clause (CR 603.4) allow the draw via
 ///   <see cref="Majik.Core.Primitives.Fx.DrawCards"/>. The trigger is
@@ -64,11 +64,6 @@ namespace Majik.Core.CardData.Factories;
 ///   has no colour-setting effect primitive yet. The Insect body should be
 ///   black and red while animated; v1 records the intent in the effect-name
 ///   string but doesn't apply it to the animated land.
-/// - <b>"You may" prompt + discard choice</b> — same gap as every other
-///   looter (Smuggler's Copter, Psychic Frog, Faithless Looting): v1 takes
-///   the rummage unconditionally and <see cref="Majik.Core.Primitives.Fx.Discard"/>
-///   picks the first card in hand deterministically. The "if you do, draw"
-///   intervening clause IS honoured (empty hand → no draw).
 /// - <b>Combat math through Compute</b>: same gap as the rest of the
 ///   manland cycle — until
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> upgrades to
@@ -179,17 +174,17 @@ public static class RestlessVentsFactory
         //
         // CR 508.1f / CR 603.4 (intervening "if you do"). This is a
         // "rummage": discard FIRST, then draw only if a card was discarded.
-        // v1 takes the rummage unconditionally (the "you may" opt-out and
-        // the discard pick are deferred — same gap as the looter family),
-        // but the intervening "if you do" clause is honoured: an empty hand
-        // discards nothing and therefore draws nothing.
+        // The controller chooses a card or none (CR 701.9a); the "if you do"
+        // clause is honoured: no discard, no draw.
         // ----------------------------------------------------------------
         var rummageEffect = new Effect(
             $"{CardName}: discard a card, if you do draw a card (attack trigger, CR 508.1f)",
-            () =>
+            async rc =>
             {
-                var controller = land.Controller ?? owner;
-                var discarded = Majik.Core.Primitives.Fx.Discard(controller, 1);
+                var controller = rc.You(land);
+                // "You may discard a card": the controller chooses a card or none.
+                var discarded = await Majik.Core.Primitives.DiscardChoice.DiscardAsync(
+                    rc, controller, new Majik.Core.Primitives.DiscardRule(1) { UpTo = true }).ConfigureAwait(false);
                 if (discarded.Count == 0) return; // "if you do" — no discard, no draw
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });

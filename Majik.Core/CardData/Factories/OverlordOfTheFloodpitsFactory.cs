@@ -42,9 +42,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Triggers.OnAttackSelf"/> (same dual-trigger shape as
 ///   <see cref="OverlordOfTheBalemurkFactory"/>'s "enters or attacks"). On
 ///   resolution: draw two cards (CR 120), then discard a card (CR 701.16),
-///   via <see cref="Fx.DrawCards"/> + <see cref="Fx.Discard"/>. Discard is
-///   the engine's deterministic first-card-in-hand pick (agent-driven
-///   which-card-to-discard choice is the same v1 gap as Faithless Looting).
+///   via <see cref="Fx.DrawCards"/> + <see cref="DiscardChoice"/>. The
+///   controller chooses the discard (CR 701.9a).
 ///
 /// ## Impending — modelled as a marker keyword (deferred mechanic)
 /// "Impending 4—{1}{U}{U}" is an alternative-cost keyword (Duskmourn). The
@@ -116,11 +115,11 @@ public static class OverlordOfTheFloodpitsFactory
         // (CR 120 draw + CR 701.16 discard.)
         // ----------------------------------------------------------------
         IEffect BuildTriggerEffect(string label) =>
-            new Effect(label, _ =>
+            new Effect(label, async rc =>
             {
-                Fx.DrawCards(owner, DrawCount);
-                Fx.Discard(owner, DiscardCount);
-                return default;
+                var you = rc.You(card);
+                Fx.DrawCards(you, DrawCount);
+                await DiscardChoice.DiscardAsync(rc, you, DiscardCount).ConfigureAwait(false);
             });
 
         // ETB trigger — CR 603.1.

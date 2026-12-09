@@ -42,8 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "any number of target creatures") is attached; the controller's agent
 ///   populates <see cref="TriggeredAbility.ChosenTargets"/> before resolution.
 ///   On resolution each chosen player still in the game discards one card of
-///   their own choice (CR 701.8 — routed through <see cref="Fx.Discard"/>,
-///   v1 deterministic first-card pick; empty hand is a clean no-op,
+///   their own choice (CR 701.8 — routed through <see cref="EachPlayer.DiscardAsync"/>; empty hand is a clean no-op,
 ///   CR 701.8d "can't discard what you don't have").
 /// - <b>Legendary-creature-enters trigger</b> (CR 603.1, fires off a
 ///   <see cref="CardMovedEvent"/> to the battlefield filtered to a creature
@@ -69,9 +68,6 @@ namespace Majik.Core.CardData.Factories;
 ///   matching <see cref="CardMovedEvent"/> queues the ability on the stack.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Agent-driven discard pick</b>: each target player's discard uses the
-///   deterministic first-card-in-hand pick inside <see cref="Fx.Discard"/>
-///   (same gap as Mind Rot's no-agent fallback / Liliana of the Veil +1).
 /// </summary>
 [CardName("Tinybones Joins Up")]
 public static class TinybonesJoinsUpFactory

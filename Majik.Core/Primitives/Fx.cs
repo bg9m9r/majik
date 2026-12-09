@@ -412,35 +412,6 @@ public static class Fx
     }
 
     /// <summary>
-    /// CR 701.16 — <paramref name="player"/> discards up to
-    /// <paramref name="count"/> cards from hand. v1 deterministic
-    /// first-card-in-hand pick (agent-driven choice is deferred — same
-    /// gap as Faithless Looting / Liliana of the Veil). Empty-hand halts
-    /// the loop cleanly. Returns the cards actually discarded in discard
-    /// order.
-    ///
-    /// <para>Each card discarded routes through <see cref="DiscardCard"/>,
-    /// which performs the hand→graveyard move AND publishes a
-    /// <see cref="DiscardedEvent"/> (<c>wasCost: false</c> — this is an
-    /// effect discard) so "Whenever you discard a card …" triggers fire.</para>
-    /// </summary>
-    public static IReadOnlyList<ICard> Discard(Player player, int count)
-    {
-        if (player is null) throw new ArgumentNullException(nameof(player));
-        if (count <= 0) return Array.Empty<ICard>();
-
-        var discarded = new List<ICard>(count);
-        for (var i = 0; i < count; i++)
-        {
-            var pick = player.Zones.Hand.GetCards().FirstOrDefault();
-            if (pick is null) break;
-            DiscardCard(player, pick, wasCost: false);
-            discarded.Add(pick);
-        }
-        return discarded;
-    }
-
-    /// <summary>
     /// CR 701.8 — central discard chokepoint. Moves <paramref name="card"/>
     /// from <paramref name="player"/>'s hand to their graveyard as a discard,
     /// then publishes a <see cref="DiscardedEvent"/> on the player's
@@ -451,7 +422,7 @@ public static class Fx
     /// observe the post-move state.
     ///
     /// <para>EVERY real discard route funnels through here: effect discards
-    /// (<see cref="Discard(Player, int)"/>), the discard-cost surface in
+    /// (<see cref="DiscardChoice"/>), the discard-cost surface in
     /// <c>Majik.Core/Costs/</c>, and the cleanup-step max-hand-size trim
     /// (<c>TurnDriver.DiscardToMaximumHandSizeAsync</c>, CR 514.1).</para>
     /// </summary>
