@@ -173,7 +173,7 @@ public static class OmenOfTheSeaFactory
                 new ManaCostCost(ActivatedManaCost),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { scryEffect });
 
@@ -223,7 +223,7 @@ public static class OmenOfTheSeaFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

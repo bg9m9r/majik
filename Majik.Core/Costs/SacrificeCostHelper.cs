@@ -35,8 +35,7 @@ internal static class SacrificeCostHelper
     /// (CR 601.2f — the cost is paid by the spell/ability's controller, who is
     /// the permanent's controller at sacrifice time, CR 701.16a).</param>
     /// <param name="permanent">The permanent being sacrificed.</param>
-    /// <param name="eventBus">Not read: the zone service announces the sacrifice.</param>
-    public static void Sacrifice(Player payer, ICard permanent, IEventBus? eventBus)
+    public static void Sacrifice(Player payer, ICard permanent)
     {
         if (payer is null) throw new ArgumentNullException(nameof(payer));
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));

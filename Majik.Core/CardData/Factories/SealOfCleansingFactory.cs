@@ -155,7 +155,7 @@ public static class SealOfCleansingFactory
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent;
                 // SacrificeSelf is the bus-aware resolve-only fallback.
-                AdditionalCost.Sacrifice(seal, eventBus),
+                AdditionalCost.Sacrifice(seal),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
@@ -193,7 +193,7 @@ public static class SealOfCleansingFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(seal, seal.Controller ?? owner, eventBus);
+            Fx.Sacrifice(seal);
             return;
         }
 

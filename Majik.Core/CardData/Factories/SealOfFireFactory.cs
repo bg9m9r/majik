@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Sacrifice payment (no longer deferred)
 ///
-/// - <see cref="AdditionalCost.Sacrifice(Cards.Permanent, IEventBus?)"/> now
+/// - <see cref="AdditionalCost.Sacrifice(Cards.Permanent)"/> now
 ///   performs the move-to-graveyard itself (via <c>ZoneService</c> when a
 ///   per-player service is registered, raw zones otherwise) AND — when a bus
 ///   is supplied OR routed through the central <see cref="IBusAwareCost"/>
@@ -132,7 +132,7 @@ public static class SealOfFireFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { pingEffect },
             targetRequests: new[]
@@ -151,10 +151,10 @@ public static class SealOfFireFactory
     /// the closure used by <see cref="PyriteSpellbombFactory"/>.
     ///
     /// <para>CR 701.16a — when a bus is supplied (prod effects-aware build),
-    /// route through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/> so a
+    /// route through <see cref="Fx.Sacrifice(ICard)"/> so a
     /// <see cref="PermanentSacrificedEvent"/> is published crediting the
     /// cost-payer. In the live activation path the
-    /// <see cref="AdditionalCost.Sacrifice(Cards.Permanent, IEventBus?)"/> cost
+    /// <see cref="AdditionalCost.Sacrifice(Cards.Permanent)"/> cost
     /// already moved the seal, so this closure no-ops (single publish either
     /// way). Mirrors <see cref="SealOfCleansingFactory"/>'s bus-aware
     /// self-sac fallback.</para>
@@ -165,7 +165,7 @@ public static class SealOfFireFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(seal, seal.Controller ?? owner, eventBus);
+            Fx.Sacrifice(seal);
             return;
         }
 

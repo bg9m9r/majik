@@ -180,7 +180,7 @@ public static class PlaguecrafterFactory
                 // is the sacrificing player. Publish a PermanentSacrificedEvent
                 // when a bus is supplied so aristocrat payoffs (Mayhem Devil,
                 // It That Betrays) fire; else the bare publish-nothing overload.
-                if (eventBus != null) Fx.Sacrifice(pick, player, eventBus);
+                if (eventBus != null) Fx.Sacrifice(pick);
                 else Fx.Sacrifice(pick);
             }
             else if (pick.Zone == ZoneType.Hand)

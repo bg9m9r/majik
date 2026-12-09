@@ -193,7 +193,7 @@ public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRe
                 $"Cannot pay {Description}: no eligible permanent to sacrifice.");
 
         var record = new SacrificeRecord(pick, pick.Ref);
-        SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
+        SacrificeCostHelper.Sacrifice(player, pick);
         Record = record;
         Target = pick;
         Sacrificed = pick;

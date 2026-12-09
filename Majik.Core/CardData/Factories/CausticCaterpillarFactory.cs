@@ -191,7 +191,7 @@ public static class CausticCaterpillarFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sacEffect },
             rebindSafe: true,
@@ -222,7 +222,7 @@ public static class CausticCaterpillarFactory
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Fx.Sacrifice(card);
         else Fx.Sacrifice(card);
     }
 }

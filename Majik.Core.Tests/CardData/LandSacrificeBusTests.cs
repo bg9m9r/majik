@@ -31,7 +31,7 @@ namespace Majik.Core.Tests.CardData;
 /// at <c>DeckCardBuilder.BindCardAbilities</c>) into both land binders
 /// (<see cref="OracleLandActivatedAbilityBinder"/> +
 /// <see cref="LandActivatedAbilityBinder"/>), which forward it to
-/// <see cref="AdditionalCost.Sacrifice(Permanent, IEventBus?)"/> so paying the
+/// <see cref="AdditionalCost.Sacrifice(Permanent)"/> so paying the
 /// self-sacrifice cost publishes a <see cref="PermanentSacrificedEvent"/>
 /// crediting the cost-payer. The bus-less binder calls (no event bus) preserve
 /// the legacy publish-nothing posture.</para>

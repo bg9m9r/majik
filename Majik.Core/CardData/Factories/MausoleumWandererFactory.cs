@@ -237,7 +237,7 @@ public static class MausoleumWandererFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { counterEffect },
             rebindSafe: true,
@@ -298,7 +298,7 @@ public static class MausoleumWandererFactory
         // fires crediting the controller; bus-less = move only.
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card);
         else Majik.Core.Primitives.Fx.Sacrifice(card);
     }
 

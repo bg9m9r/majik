@@ -133,7 +133,7 @@ public static class BurnishedHartFactory
                 // activation path publishes PermanentSacrificedEvent (the
                 // closure's SacrificeSelf is a bus-aware fallback for the
                 // resolve-only dispatcher/test path).
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -157,7 +157,7 @@ public static class BurnishedHartFactory
 
         if (eventBus != null)
         {
-            Primitives.Fx.Sacrifice(card, controller, eventBus);
+            Primitives.Fx.Sacrifice(card);
             return;
         }
 

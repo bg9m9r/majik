@@ -120,7 +120,7 @@ public static class ArmillarySphereFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(sphere, eventBus),
+                AdditionalCost.Sacrifice(sphere),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -133,7 +133,7 @@ public static class ArmillarySphereFactory
     /// CR 701.16 — move <paramref name="sphere"/> from the battlefield to its
     /// owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
     /// supplied (prod effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null bus = bare
     /// owner-routed move. In the live activation path the cost already moved
     /// the sphere, so this closure no-ops (single publish either way).
@@ -144,7 +144,7 @@ public static class ArmillarySphereFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(sphere, sphere.Controller ?? owner, eventBus);
+            Fx.Sacrifice(sphere);
             return;
         }
 

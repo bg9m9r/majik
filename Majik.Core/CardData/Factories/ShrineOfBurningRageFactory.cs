@@ -221,7 +221,7 @@ public static class ShrineOfBurningRageFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(shrine, shrine.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(shrine);
                     }
                     else
                     {
@@ -246,7 +246,7 @@ public static class ShrineOfBurningRageFactory
             {
                 new ManaCostCost("{3}"),
                 AdditionalCost.Tap(shrine),
-                AdditionalCost.Sacrifice(shrine, eventBus),
+                AdditionalCost.Sacrifice(shrine),
             },
             effects: new IEffect[] { burnEffect },
             targetRequests: new[]

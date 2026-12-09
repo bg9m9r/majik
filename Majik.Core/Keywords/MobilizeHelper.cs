@@ -104,7 +104,7 @@ public static class MobilizeHelper
                     // CR 701.21a — a player sacrifices only what they control.
                     if (!created.Names(token)) continue;
                     if (token.Zone != ZoneType.Battlefield || !ReferenceEquals(token.Controller, you)) continue;
-                    if (EventBusRegistry.Get(you) is { } bus) Fx.Sacrifice(token, you, bus);
+                    if (EventBusRegistry.Get(you) is { } bus) Fx.Sacrifice(token);
                     else Fx.Sacrifice(token);
                 }
             });

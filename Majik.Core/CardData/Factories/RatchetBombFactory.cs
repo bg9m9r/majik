@@ -163,7 +163,7 @@ public static class RatchetBombFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(bomb, bomb.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(bomb);
                     }
                     else
                     {
@@ -211,7 +211,7 @@ public static class RatchetBombFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(bomb),
-                AdditionalCost.Sacrifice(bomb, eventBus),
+                AdditionalCost.Sacrifice(bomb),
             },
             effects: new IEffect[] { sweepEffect }));
 

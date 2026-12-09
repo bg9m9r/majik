@@ -274,6 +274,6 @@ public static class KeldonMaraudersFactory
         // CR 701.21a — the trigger's controller sacrifices it only if they
         // still control it, through the zone service to its owner's
         // graveyard (the leaves-the-battlefield damage trigger sees it).
-        Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, owner, null);
+        Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, owner);
     }
 }

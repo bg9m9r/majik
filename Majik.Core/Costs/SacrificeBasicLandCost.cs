@@ -51,7 +51,7 @@ public sealed class SacrificeBasicLandCost : IAdditionalCost, ISacrificeChoiceCo
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        SacrificeCostHelper.Sacrifice(caster, Target, _eventBus);
+        SacrificeCostHelper.Sacrifice(caster, Target);
         return true;
     }
 

@@ -181,7 +181,7 @@ public static class FanaticalFirebrandFactory
                     // the bus-aware Fx.Sacrifice overload when a bus is wired so
                     // PermanentSacrificedEvent fires; bus-less = move only.
                     var controller = subject.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(subject, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Fx.Sacrifice(subject);
                     else Fx.Sacrifice(subject);
                 }
 
@@ -204,7 +204,7 @@ public static class FanaticalFirebrandFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(card),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { pingEffect },
             targetRequests: new[]

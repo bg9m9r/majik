@@ -115,7 +115,7 @@ public static class BottleGnomesFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { effect });
 
@@ -127,7 +127,7 @@ public static class BottleGnomesFactory
     /// <summary>
     /// CR 701.16 — sacrifice <paramref name="card"/> from the RESOLVE closure.
     /// When <paramref name="eventBus"/> is supplied the sacrifice routes through
-    /// the bus-aware <see cref="Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
+    /// the bus-aware <see cref="Primitives.Fx.Sacrifice(ICard)"/>
     /// overload so a <see cref="PermanentSacrificedEvent"/> (CR 701.16a) fires;
     /// when null the bare overload moves it without publishing. Idempotent —
     /// guarded so a cost-already-paid re-entry is a no-op (the cost-seam publish
@@ -136,7 +136,7 @@ public static class BottleGnomesFactory
     private static void SacrificeSelf(Creature card, Player controller, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
-        if (eventBus != null) Primitives.Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Primitives.Fx.Sacrifice(card);
         else Primitives.Fx.Sacrifice(card);
     }
 }

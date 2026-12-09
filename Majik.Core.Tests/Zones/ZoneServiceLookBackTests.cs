@@ -96,11 +96,10 @@ public sealed class ZoneServiceLookBackTests
     private static readonly (string Name, Action<TestGame, Permanent> Sacrifice)[] Ways =
     [
         ("Fx.Sacrifice(card)", (_, p) => Fx.Sacrifice(p)),
-        ("Fx.Sacrifice(card, player, bus)", (g, p) => Fx.Sacrifice(p, g.Alice, g.Services.EventBus)),
         ("Fx.MoveToGraveyard(card, Sacrifice)", (_, p) => Fx.MoveToGraveyard(p, ZoneMoveReason.Sacrifice)),
         ("SacrificeSelfCost", (g, p) => new SacrificeSelfCost(p).Pay(g.Alice, g.Services.EventBus)),
         ("AdditionalCost.Sacrifice", (g, p) => AdditionalCost.Sacrifice(p).Pay(g.Alice, g.Services.EventBus)),
-        ("SacrificeCostHelper (the Sacrifice*Cost family)", (g, p) => SacrificeCostHelper.Sacrifice(g.Alice, p, null)),
+        ("SacrificeCostHelper (the Sacrifice*Cost family)", (g, p) => SacrificeCostHelper.Sacrifice(g.Alice, p)),
     ];
 
     public static IEnumerable<object[]> EverySacrifice() => Ways.Select((w, i) => new object[] { i, w.Name });

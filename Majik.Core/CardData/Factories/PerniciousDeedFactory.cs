@@ -154,7 +154,7 @@ public static class PerniciousDeedFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(card);
                     }
                     else
                     {
@@ -212,7 +212,7 @@ public static class PerniciousDeedFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{X}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sweepEffect });
 

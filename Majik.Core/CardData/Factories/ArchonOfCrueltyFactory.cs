@@ -227,7 +227,7 @@ public static class ArchonOfCrueltyFactory
         // fall back to the bare publish-nothing overload (legacy posture).
         if (eventBus != null)
         {
-            Fx.Sacrifice(sacPick, opponent, eventBus);
+            Fx.Sacrifice(sacPick);
         }
         else
         {

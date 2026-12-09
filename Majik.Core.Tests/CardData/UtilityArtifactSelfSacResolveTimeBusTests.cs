@@ -40,7 +40,7 @@ namespace Majik.Core.Tests.CardData;
 /// overload the source generator dispatches in the production routed build
 /// threads <c>effects.EventBus</c> into the resolve closure, which now routes
 /// the self-sacrifice through the bus-aware
-/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
+/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>
 /// overload. The bus-less single-arg overload still sacrifices (publish-nothing
 /// legacy posture) for shape / dispatcher tests. The on-battlefield guard keeps
 /// it idempotent so the cost-seam publish and the resolve publish never both

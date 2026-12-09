@@ -82,7 +82,7 @@ public static class AllIsDustFactory
         {
             if (permanent.Zone != ZoneType.Battlefield) continue;
             if (bus is null) Fx.Sacrifice(permanent);
-            else Fx.Sacrifice(permanent, player, bus);
+            else Fx.Sacrifice(permanent);
         }
     }
 

@@ -120,7 +120,7 @@ public static class PyriteSpellbombFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(spellbomb),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
@@ -147,7 +147,7 @@ public static class PyriteSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{R}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

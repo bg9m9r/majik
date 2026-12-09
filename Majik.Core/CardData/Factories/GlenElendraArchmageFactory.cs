@@ -134,7 +134,7 @@ public static class GlenElendraArchmageFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(card, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Fx.Sacrifice(card);
                     else Fx.Sacrifice(card);
                 }
 
@@ -160,7 +160,7 @@ public static class GlenElendraArchmageFactory
             costs: new ICost[]
             {
                 new ManaCostCost(ActivationCost),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]

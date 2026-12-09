@@ -33,7 +33,7 @@ namespace Majik.Core.Tests.CardData;
 /// <para>
 /// Traveler's Amulet / Wayfarer's Bauble / Renegade Map already route their
 /// resolve-closure <c>SacrificeSelf</c> through
-/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
+/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>
 /// when an effects-aware bus was wired at construction. This test nails the
 /// residual subset — <b>Hedron Archive + Sojourner's Companion</b> — to the same
 /// guarantee: build via the effects-aware <c>Create(Player, IEventBus)</c>

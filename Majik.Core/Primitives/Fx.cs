@@ -825,60 +825,32 @@ public static class Fx
         OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
     }
 
-    /// <summary><see cref="SacrificeIfYouControl(ICard, Player, IEventBus?)"/>
+    /// <summary><see cref="SacrificeIfYouControl(ICard, Player)"/>
     /// for a resolving ability's "sacrifice it": nothing happens to a source
     /// that has left the battlefield, also when it is back (CR 400.7).</summary>
-    public static bool SacrificeIfYouControl(ResolutionContext ctx, ICard permanent, Player you, IEventBus? eventBus)
+    public static bool SacrificeIfYouControl(ResolutionContext ctx, ICard permanent, Player you)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return ctx.SourceIsStillThatPermanent(permanent) && SacrificeIfYouControl(permanent, you, eventBus);
+        return ctx.SourceIsStillThatPermanent(permanent) && SacrificeIfYouControl(permanent, you);
     }
 
-    /// <summary>
-    /// CR 701.16 — sacrifice <paramref name="permanent"/>. The sacrifice is
-    /// announced by the game's zone service with the move
-    /// (<see cref="PermanentSacrificedEvent"/>, #5315), whoever calls this; the
-    /// bus and <paramref name="sacrificingPlayer"/> are not read (the
-    /// sacrificing player is the permanent's controller before the move, CR
-    /// 701.21a). With no game nothing is announced. Like the bare overload the
-    /// move routes through
-    /// <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>
-    /// with <see cref="ZoneMoveReason.Sacrifice"/> (bypasses Indestructible
-    /// / regeneration — sacrifice is not a "destroy" effect).
-    /// </summary>
     /// <summary>
     /// CR 701.21a — "sacrifice this" for <paramref name="you"/>, the resolving
     /// ability's controller (#4225): a player can sacrifice only a permanent
     /// they control, so if <paramref name="permanent"/> has left the
     /// battlefield or another player controls it now (control changed while
-    /// the ability waited on the stack), nothing happens. Otherwise it moves
-    /// through the zone service to its owner's graveyard (CR 400.3), out of
-    /// whichever battlefield list holds it, and the sacrifice is announced
-    /// when a bus is given. Returns whether it was sacrificed.
+    /// the ability waited on the stack), nothing happens. Otherwise it is
+    /// sacrificed (<see cref="Sacrifice(ICard)"/>: to its owner's graveyard,
+    /// CR 400.3, announced by the game's zone service, #5315). Returns whether
+    /// it was sacrificed.
     /// </summary>
-    public static bool SacrificeIfYouControl(ICard permanent, Player you, IEventBus? eventBus)
+    public static bool SacrificeIfYouControl(ICard permanent, Player you)
     {
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));
         if (you is null) throw new ArgumentNullException(nameof(you));
         if (permanent.Zone != ZoneType.Battlefield || !ReferenceEquals(permanent.Controller, you)) return false;
-        if (eventBus is not null) Sacrifice(permanent, you, eventBus);
-        else Sacrifice(permanent);
+        Sacrifice(permanent);
         return true;
-    }
-
-    public static void Sacrifice(ICard permanent, Player sacrificingPlayer, IEventBus eventBus)
-    {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (sacrificingPlayer is null) throw new ArgumentNullException(nameof(sacrificingPlayer));
-        if (eventBus is null) throw new ArgumentNullException(nameof(eventBus));
-        if (permanent.Zone != ZoneType.Battlefield) return; // CR 701.21a
-
-        // CR 701.16 — the zone service announces the sacrifice with its move
-        // (#5315): after the zone move, so a steal-on-sacrifice payoff finds the
-        // card in the graveyard, and inside the one event of everything
-        // sacrificed together (#5344). A sacrifice that does not happen (nothing
-        // moved) is not announced, and with no game nothing is.
-        OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
     }
 
     // ------------------------------------------------------------------

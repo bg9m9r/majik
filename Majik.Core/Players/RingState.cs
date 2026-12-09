@@ -293,7 +293,7 @@ public sealed class RingState
         {
             // CR 701.21a — a player sacrifices only a permanent they still
             // control; the move goes through the zone service.
-            Fx.SacrificeIfYouControl(blocker, controller, _eventBus);
+            Fx.SacrificeIfYouControl(blocker, controller);
         }
         _pendingEndOfCombatSacrifices.Clear();
         _lastBlockedCombat = null;

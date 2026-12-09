@@ -64,7 +64,7 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
         {
             // CR 400.7 — the choice counts only while it is still eligible.
             var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
-            SacrificeCostHelper.Sacrifice(caster, sacPick, null);
+            SacrificeCostHelper.Sacrifice(caster, sacPick);
             Sacrificed = (Permanent)sacPick;
             return true;
         }

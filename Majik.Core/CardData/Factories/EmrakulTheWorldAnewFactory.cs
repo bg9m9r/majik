@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///   exile / flicker — the engine's "leaves the battlefield" signal, same
 ///   condition shape as the exile-enchantment LTB pair). On resolution every
 ///   creature Emrakul's controller controls is sacrificed via
-///   <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>.
+///   <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>.
 ///   Active in the Battlefield zone so the trigger fires on the leave event.
 ///
 /// ## Deferred sub-caveat (documented, not modelled — see stillMissing)
@@ -231,7 +231,7 @@ public static class EmrakulTheWorldAnewFactory
                 {
                     if (bus is not null)
                     {
-                        Majik.Core.Primitives.Fx.Sacrifice(creature, controller, bus);
+                        Majik.Core.Primitives.Fx.Sacrifice(creature);
                     }
                     else
                     {
