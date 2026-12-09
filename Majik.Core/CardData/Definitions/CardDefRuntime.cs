@@ -2367,7 +2367,7 @@ public static class CardDefRuntime
             });
     }
 
-    internal static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card)
+    internal static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card, PumpSelfRider? rider = null)
     {
         // CR 611 / CR 514.2 — the Subject=self +X/+X (signed: also −X/−X) verb.
         // Registers a Layer-7c PumpUntilEndOfTurnEffect on the SOURCE creature's
@@ -2385,8 +2385,13 @@ public static class CardDefRuntime
         // the legacy null-context path (Effect.Execute) falls back to the card.
         var p = def.Power;
         var t = def.Toughness;
+        var perP = rider?.PowerPerX ?? 0;
+        var perT = rider?.ToughnessPerX ?? 0;
+        static string Leg(int number, int perX) =>
+            perX != 0 ? (perX < 0 ? "-X" : "+X") : (number < 0 ? $"{number}" : $"+{number}");
+        var gains = rider?.Keyword is { } named ? $" and gains {named}" : string.Empty;
         return new Effect(
-            $"{card.Name}: gets {(p < 0 ? "" : "+")}{p}/{(t < 0 ? "" : "+")}{t} until EOT",
+            $"{card.Name}: gets {Leg(p, perP)}/{Leg(t, perT)}{gains} until EOT",
             ctx =>
             {
                 var subject = ctx.Source ?? (card as Permanent);
@@ -2395,8 +2400,14 @@ public static class CardDefRuntime
                     && !ctx.SourceHasLeft(subject) // CR 400.7
                     && subject.ActiveEffects != null)
                 {
+                    var x = rider?.ReadX(ctx, subject) ?? 0;
                     subject.ActiveEffects.Register(
-                        PtEffects.PumpUntilEndOfTurn(subject, p, t));
+                        PtEffects.PumpUntilEndOfTurn(subject, p + (perP * x), t + (perT * x)));
+                    if (rider?.Keyword is { } keyword)
+                    {
+                        subject.ActiveEffects.Register(
+                            AbilityEffects.GrantUntilEndOfTurn(subject, keyword));
+                    }
                 }
                 return ValueTask.CompletedTask;
             });

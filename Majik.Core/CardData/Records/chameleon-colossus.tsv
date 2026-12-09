@@ -1,0 +1,6 @@
+card	line	proved by	text
+Chameleon Colossus	hash	902f75c50f287ec8	
+Chameleon Colossus	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Shapeshifter 4/4
+Chameleon Colossus	1	-	Changeling
+Chameleon Colossus	2	-	Protection from black
+Chameleon Colossus	3	PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{2}{G}{G}: This creature gets +X/+X until end of turn, where X is its power.

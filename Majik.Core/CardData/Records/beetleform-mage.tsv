@@ -1,0 +1,4 @@
+card	line	proved by	text
+Beetleform Mage	hash	e6e0e7d9e05dbd8d	
+Beetleform Mage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{U} Creature — Human Insect Wizard 2/2
+Beetleform Mage	1	PrintedSelfPumpRiderInAGameTests.AOnceEachTurnAbility_IsRefusedTheSecondTime, PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{G}{U}: This creature gets +2/+2 and gains flying until end of turn. Activate only once each turn.

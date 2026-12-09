@@ -1,0 +1,4 @@
+card	line	proved by	text
+Viscid Lemures	hash	abba267a435548a0	
+Viscid Lemures	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Spirit 4/3
+Viscid Lemures	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{0}: This creature gets -1/-0 and gains swampwalk until end of turn.
