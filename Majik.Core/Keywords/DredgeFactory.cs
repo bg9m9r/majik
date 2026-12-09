@@ -174,11 +174,11 @@ public static class DredgeFactory
             // prompt never blocks a thread-pool thread on a human's think-time.
             replaceAsync: async (intent, _, ctx) =>
             {
-                var agent = ctx.AgentFor(owner);
-                if (agent is null) return intent;
+                var decisions = ctx.DecisionsOf(owner);
+                if (decisions is null) return intent;
 
                 var yes = await Majik.Core.Decisions.EffectQuestions.MayAsync(
-                        agent, owner, ctx.Game, DredgeQuestion(source, n),
+                        decisions, owner, ctx.Game, DredgeQuestion(source, n),
                         Majik.Core.Cards.BotIntent.CardAdvantage, source.Name, ctx.Ct)
                     .ConfigureAwait(false);
                 return yes ? RunDredge(owner, source, n) : intent;

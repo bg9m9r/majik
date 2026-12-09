@@ -68,9 +68,9 @@ public static class ResolutionPayment
         var cost = CostOf(payer, mana, offer.OtherCosts, subject?.Name);
         if (!Payment.IsPayable(cost, context)) return false;
 
-        var agent = AgentFor(payer, ctx);
+        var decisions = ctx.DecisionsOf(payer);
         // No seat to ask: the historical posture (pay from the pool if able).
-        if (agent is null) return Payment.PayFromPool(cost, context).Paid;
+        if (decisions is null) return Payment.PayFromPool(cost, context).Paid;
 
         var game = ctx.Game?.AsSeenBy(payer);
         var whether = new YesNo(
@@ -84,7 +84,7 @@ public static class ResolutionPayment
         {
             Offer = offer,
         };
-        if (!await AgentDecisions.Of(agent).Ask(whether, ctx.Ct).ConfigureAwait(false)) return false;
+        if (!await decisions.Ask(whether, ctx.Ct).ConfigureAwait(false)) return false;
 
         // CR 118.3 / 601.2h — a non-mana part that uses permanents or cards
         // the payer chooses (ward's "discard a card", "sacrifice two nonland
@@ -98,7 +98,7 @@ public static class ResolutionPayment
             try
             {
                 await Majik.Core.Game.SacrificeCostPrompt.ChooseForCostsAsync(
-                    offer.OtherCosts, payer, offer.Source, agent, game, ctx.Ct).ConfigureAwait(false);
+                    offer.OtherCosts, payer, offer.Source, decisions, game, ctx.Ct).ConfigureAwait(false);
             }
             catch (CastCancelledException)
             {
@@ -107,7 +107,7 @@ public static class ResolutionPayment
         }
 
         if (subject is not null && game is not null)
-            return await Payment.PayAsync(cost, context, subject, agent, game, ctx.Ct).ConfigureAwait(false) is { Paid: true };
+            return await Payment.PayAsync(cost, context, subject, decisions, game, ctx.Ct).ConfigureAwait(false) is { Paid: true };
 
         // Nothing to name the mana prompt after (a delayed trigger built with
         // no card), or no game to prompt in: paid as the engine proposes,
@@ -146,19 +146,6 @@ public static class ResolutionPayment
         ArgumentNullException.ThrowIfNull(payer);
         return Payment.PayFromPool(
             TotalCost.Of(costs, payer, ManaSpendContext.None), PaymentContext.For(payer)).Paid;
-    }
-
-    /// <summary>
-    /// The agent that answers for <paramref name="payer"/>: the payer's seat,
-    /// else (an effect resolved outside a game, with an agent on the context)
-    /// the resolving context's agent when the payer controls it.
-    /// </summary>
-    public static IPlayerAgent? AgentFor(Player payer, ResolutionContext ctx)
-    {
-        ArgumentNullException.ThrowIfNull(payer);
-        ArgumentNullException.ThrowIfNull(ctx);
-        return Majik.Core.Decisions.PlayerDecisions.AgentOf(payer)
-            ?? (ReferenceEquals(ctx.Controller, payer) ? ctx.Agent : null);
     }
 
     private static TotalCost CostOf(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts, string? what) =>

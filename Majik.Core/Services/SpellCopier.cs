@@ -98,17 +98,17 @@ public static class SpellCopier
     /// CR 707.10 / 706.10a + CR 707.10a — like <see cref="PushCopyOfTopSpell"/>,
     /// but the copier's controller MAY choose new targets for the copy. If the
     /// original spell carries retained per-slot <see cref="TargetRequest"/>s
-    /// (<see cref="Spell.RetargetRequests"/>) and a live
-    /// <paramref name="agent"/> + <paramref name="game"/> are supplied, the agent
-    /// is prompted per slot ("you may choose new targets for the copy"); a slot
-    /// the agent declines (empty pick) keeps the original's target verbatim.
-    /// Falls back to verbatim reuse when there are no requests, no agent, or no
-    /// game context.
+    /// (<see cref="Spell.RetargetRequests"/>) and
+    /// <paramref name="decisions"/> + <paramref name="game"/> are supplied, the
+    /// player is asked per slot ("you may choose new targets for the copy"); a
+    /// slot they decline (empty pick) keeps the original's target verbatim.
+    /// Falls back to verbatim reuse when there are no requests, nobody to ask, or
+    /// no game context.
     /// </summary>
     public static async System.Threading.Tasks.ValueTask PushCopyOfTopSpellAsync(
         Majik.Core.Stack.Stack stack,
         IStackObject originalSpell,
-        IPlayerAgent? agent,
+        IDecisions? decisions,
         GameContext? game,
         Player? copyController = null,
         CancellationToken ct = default)
@@ -123,10 +123,10 @@ public static class SpellCopier
         // CR 707.10a — "you may choose new targets for the copy". Only when the
         // original retained its per-slot requests and we have a live decision
         // surface; otherwise the copy keeps the original's targets verbatim.
-        if (agent != null && game != null
+        if (decisions != null && game != null
             && spell.RetargetRequests is { Count: > 0 } requests)
         {
-            await RetargetCopyAsync(copy, requests, agent, game, ct).ConfigureAwait(false);
+            await RetargetCopyAsync(copy, requests, decisions, game, ct).ConfigureAwait(false);
         }
 
         stack.Push(copy);
@@ -161,7 +161,7 @@ public static class SpellCopier
     /// Iteration, Doublecast, Pyromancer Ascension, Sea Gate Stormcaller,
     /// Leyline of Resonance, Mirrorpool …). The copy is controlled by
     /// <paramref name="copyController"/> (default: the original's controller),
-    /// whose own seat (<see cref="ResolutionContext.AgentFor"/>) may choose new
+    /// whose own seat (<see cref="ResolutionContext.DecisionsOf"/>) may choose new
     /// targets for it.
     /// </summary>
     public static System.Threading.Tasks.ValueTask PushCopyAsync(
@@ -172,8 +172,8 @@ public static class SpellCopier
     {
         ArgumentNullException.ThrowIfNull(rc);
         var controller = copyController ?? (originalSpell as Spell)?.Controller;
-        var agent = controller is null ? rc.Agent : rc.AgentFor(controller);
-        return PushCopyOfTopSpellAsync(stack, originalSpell, agent, rc.Game, copyController, rc.Ct);
+        var decisions = controller is null ? null : rc.DecisionsOf(controller);
+        return PushCopyOfTopSpellAsync(stack, originalSpell, decisions, rc.Game, copyController, rc.Ct);
     }
 
     /// <summary>
@@ -189,7 +189,7 @@ public static class SpellCopier
     private static async System.Threading.Tasks.ValueTask RetargetCopyAsync(
         Spell copy,
         IReadOnlyList<TargetRequest> requests,
-        IPlayerAgent agent,
+        IDecisions decisions,
         GameContext game,
         CancellationToken ct)
     {
@@ -233,7 +233,7 @@ public static class SpellCopier
 
             // #4611 — the decision judges the answer: all of the slot's new
             // targets from the pool, or none.
-            var picks = await AgentDecisions.Of(agent).Ask(
+            var picks = await decisions.Ask(
                 new ChooseTargets(
                     copy.Controller,
                     new DecisionContext(DecisionReason.Targets, prompt.Description) { View = game, Intent = prompt.Intent },

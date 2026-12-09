@@ -241,7 +241,7 @@ public class WishTutorEffectTests
             });
 
         var tutor = new WishTutorEffect(WishTutorEffect.Predicates.ArtifactCard);
-        var picked = await tutor.ResolveAsync(_alice, agent.Object, game: null);
+        var picked = await tutor.ResolveAsync(_alice, Majik.Core.Decisions.AgentDecisions.Of(agent.Object), game: null);
 
         picked.Should().BeSameAs(wurmcoil, "the agent's pick must be honoured, not candidates[0]");
         observed.Should().HaveCount(2);

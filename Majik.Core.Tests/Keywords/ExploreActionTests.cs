@@ -38,7 +38,7 @@ public class ExploreActionTests
         await ExploreAction.ExploreAsync(
             creature: explorer,
             controller: _alice,
-            agent: agent,
+            decisions: agent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agent),
             game: null,
             replacements: null,
             eventBus: _bus,

@@ -137,7 +137,7 @@ public static class LilianasTriumphFactory
 
                         // CR 102.1, 800.4a — the caster's opponents still in the game.
                         var opponents = players.Where(pl => pl is { HasLost: false } && !ReferenceEquals(pl, caster)).ToList();
-                        Func<Player, IPlayerAgent?>? asked = agent is null ? null : _ => agent;
+                        var asked = agent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agent);
 
                         // --- Sacrifice half: each opponent sacrifices a creature
                         // of their choice (CR 701.16). CR 101.4 — they choose in

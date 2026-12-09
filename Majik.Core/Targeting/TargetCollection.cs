@@ -89,7 +89,7 @@ public static class TargetCollection
     /// being chosen in all; defaults to <paramref name="requests"/>' count. Both
     /// land on the prompted request's <see cref="TargetRequest.RequirementIndex"/>
     /// and <see cref="TargetRequest.RequirementCount"/>.</param>
-    public static async Task<List<IReadOnlyList<object>>> CollectAsync(
+    public static Task<List<IReadOnlyList<object>>> CollectAsync(
         IReadOnlyList<TargetRequest> requests,
         ICard? card,
         GameContext ctx,
@@ -104,7 +104,44 @@ public static class TargetCollection
         int requirementOffset = 0,
         int? requirementTotal = null,
         Majik.Core.Players.Player? thatPlayer = null,
-        Func<object, bool>? payable = null)
+        Func<object, bool>? payable = null) =>
+        CollectCoreAsync(requests, card, ctx, agent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agent),
+            offeredOnly: agent?.WantsSynthesizedTargetCandidates == true, throwOnInsufficient, ct, onSlotChosen,
+            labelSource, verb, chooser, legalCounts, requirementOffset, requirementTotal, thatPlayer, payable);
+
+    /// <summary><see cref="CollectAsync"/> for card code and what resolves for
+    /// it: <paramref name="chooser"/> is asked through
+    /// <paramref name="decisions"/>, null when nobody answers for them.</summary>
+    internal static Task<List<IReadOnlyList<object>>> CollectThroughAsync(
+        IReadOnlyList<TargetRequest> requests,
+        ICard? card,
+        GameContext ctx,
+        Majik.Core.Decisions.IDecisions? decisions,
+        bool throwOnInsufficient,
+        CancellationToken ct,
+        Majik.Core.Players.Player chooser) =>
+        CollectCoreAsync(requests, card, ctx, decisions,
+            offeredOnly: decisions is not null && Majik.Core.Decisions.OfferedOnly.PicksOnlyFromOffered(decisions, chooser),
+            throwOnInsufficient, ct, onSlotChosen: null, labelSource: null, verb: "cast", chooser, legalCounts: null,
+            requirementOffset: 0, requirementTotal: null, thatPlayer: null, payable: null);
+
+    private static async Task<List<IReadOnlyList<object>>> CollectCoreAsync(
+        IReadOnlyList<TargetRequest> requests,
+        ICard? card,
+        GameContext ctx,
+        Majik.Core.Decisions.IDecisions? decisions,
+        bool offeredOnly,
+        bool throwOnInsufficient,
+        CancellationToken ct,
+        Action<IReadOnlyList<IReadOnlyList<object>>>? onSlotChosen,
+        object? labelSource,
+        string verb,
+        Majik.Core.Players.Player? chooser,
+        List<int>? legalCounts,
+        int requirementOffset,
+        int? requirementTotal,
+        Majik.Core.Players.Player? thatPlayer,
+        Func<object, bool>? payable)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -179,7 +216,7 @@ public static class TargetCollection
             // pool can't answer a required request whose pool is too small: the
             // action is illegal, so reverse it now rather than raise a prompt
             // with no legal answer.
-            if (throwOnInsufficient && agent is { WantsSynthesizedTargetCandidates: true }
+            if (throwOnInsufficient && offeredOnly
                 && live.Count < req.MinTargets)
             {
                 throw new InvalidOperationException(
@@ -213,14 +250,14 @@ public static class TargetCollection
             // A remote seat's prompt with 0 candidates deadlocks its client
             // (#3495): no prompt then. A bot with an empty pool still guesses
             // from the label, and its guess is judged like any answer.
-            var asked = agent != null && !cannotBeMet && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates);
+            var asked = decisions != null && !cannotBeMet && (live.Count > 0 || !offeredOnly);
             IReadOnlyList<object> picked = Array.Empty<object>();
             if (asked)
             {
                 // #4611 — the decision carries the whole legality and judges
                 // the answer: a cast or activation it does not allow is
                 // reversed (CR 732.1), a trigger is asked again (CR 603.3d).
-                picked = (await Majik.Core.Decisions.AgentDecisions.Of(agent!).Ask(
+                picked = (await decisions!.Ask(
                     new Majik.Core.Decisions.ChooseTargets(
                         who.Controller,
                         new Majik.Core.Decisions.DecisionContext(

@@ -317,8 +317,8 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
         var chooser = intent.Controller ?? _card.Owner;
         // The entering permanent's controller chooses (CR 614.12), even when
         // the move resolves in another player's context (#4195).
-        var agent = chooser is null ? null : ctx.AgentFor(chooser);
-        if (chooser is null || agent is null)
+        var decisions = chooser is null ? null : ctx.DecisionsOf(chooser);
+        if (chooser is null || decisions is null)
         {
             _zones?.ReportChoiceSkipped(_card, this);
             return intent;
@@ -331,7 +331,7 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
             Min: 1, Max: 1,
             Candidates: ranked.Select(n => (object)new CreatureTypeOption(n)).ToList(),
             Intent: _againstOpponents ? BotIntent.Removal : BotIntent.Buff);
-        var picked = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+        var picked = await decisions.Ask(
             Majik.Core.Decisions.DeclarativeChoice.Of(chooser, ctx.Game, req), ctx.Ct).ConfigureAwait(false);
         var type = ((CreatureTypeOption)picked[0]).Name;
         _choice.Choose(type);

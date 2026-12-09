@@ -134,7 +134,8 @@ public static class LilianaOfTheVeilFactory
                     // chokepoint so DiscardedEvent fires (madness / "whenever
                     // you discard …" triggers observe it); an effect discard,
                     // not a cost.
-                    await EachPlayer.DiscardAsync(rc, EachPlayer.Of(rc), agentFor: agentSelector)
+                    await EachPlayer.DiscardAsync(rc, EachPlayer.Of(rc), through: agentSelector is null
+                            ? null : new Majik.Core.Decisions.AgentDecisions(agentSelector, rc.Decisions))
                         .ConfigureAwait(false);
                 }),
             }));

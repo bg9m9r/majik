@@ -135,7 +135,7 @@ public static class SpringbloomDruidFactory
     /// </summary>
     private static async ValueTask MaybeSacLandThenTutorAsync(Player player, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(player);
+        var decisions = ctx.DecisionsOf(player);
 
         // CR 701.21a — every land the controller controls, whoever owns it.
         // No land => the "may" can't be paid, so the search never happens.
@@ -155,7 +155,7 @@ public static class SpringbloomDruidFactory
 
         // Which land (CR 701.21a — the controller's choice, the shared prompt).
         var sac = await SacrificeChoice.ChooseAsync(ctx, player, c => c.HasType(CardType.Land),
-                "Choose a land to sacrifice (search for up to two basic lands)", BotIntent.Ramp, agent: agent)
+                "Choose a land to sacrifice (search for up to two basic lands)", BotIntent.Ramp, decisions: decisions)
             .ConfigureAwait(false);
         if (sac == null) return;
 
@@ -181,7 +181,6 @@ public static class SpringbloomDruidFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.AgentFor(player);
         var picks = new List<ICard>(capacity: 2);
 
         // First pick.

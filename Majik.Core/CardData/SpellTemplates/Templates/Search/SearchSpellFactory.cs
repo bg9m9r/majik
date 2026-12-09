@@ -57,9 +57,7 @@ internal static class SearchSpellFactory
             // designed to prevent).
             var pickCtx = BuildPickContext(caster, p);
             var pick = await LibrarySearch.PromptOnlyAsync(
-                ResolutionContext.For(
-                    caster, ctx.AgentFor(caster),
-                    ctx.Game ?? pickCtx, chosenTargets: null, ctx.Ct),
+                ctx.AsYou(caster) with { Game = ctx.Game ?? pickCtx },
                 caster, candidates,
                 string.IsNullOrEmpty(kindRaw) ? "card" : kindRaw + " card",
                 revealReason)
@@ -140,9 +138,7 @@ internal static class SearchSpellFactory
             // no-op (see LibrarySearch xmldoc).
             var pickCtx = BuildPickContext(caster, p);
             var pick = await LibrarySearch.PromptOnlyAsync(
-                ResolutionContext.For(
-                    caster, ctx.AgentFor(caster),
-                    ctx.Game ?? pickCtx, chosenTargets: null, ctx.Ct),
+                ctx.AsYou(caster) with { Game = ctx.Game ?? pickCtx },
                 caster, candidates,
                 isFarseekKind
                     ? "Plains, Island, Swamp, or Mountain card"
@@ -309,9 +305,7 @@ internal static class SearchSpellFactory
                 // no green creatures matching the chosen X.
                 var pickCtx = BuildPickContext(caster, p);
                 var pick = await LibrarySearch.PromptOnlyAsync(
-                    ResolutionContext.For(
-                        caster, ctx.AgentFor(caster),
-                        ctx.Game ?? pickCtx, chosenTargets: null, ctx.Ct),
+                    ctx.AsYou(caster) with { Game = ctx.Game ?? pickCtx },
                     caster, candidates,
                     $"{colorRaw} creature card with mana value {x} or less")
                     .ConfigureAwait(false);

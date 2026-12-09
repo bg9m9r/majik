@@ -78,7 +78,7 @@ public class SpellCopierRetargetTests
         agent.QueueTargets(new[] { (object)_carol });
         var game = _game.Context();
 
-        await SpellCopier.PushCopyOfTopSpellAsync(stack, original, agent, game);
+        await SpellCopier.PushCopyOfTopSpellAsync(stack, original, Majik.Core.Decisions.AgentDecisions.Of(agent), game);
 
         stack.Count.Should().Be(2, "the copy is a distinct stack object above the original");
         var copy = stack.Top.Should().BeOfType<Spell>().Subject;
@@ -109,7 +109,7 @@ public class SpellCopierRetargetTests
         agent.QueueTargets(System.Array.Empty<object>());
         var game = _game.Context();
 
-        await SpellCopier.PushCopyOfTopSpellAsync(stack, original, agent, game);
+        await SpellCopier.PushCopyOfTopSpellAsync(stack, original, Majik.Core.Decisions.AgentDecisions.Of(agent), game);
 
         var copy = stack.Top.Should().BeOfType<Spell>().Subject;
         copy.ChosenTargets.Should().ContainSingle()
@@ -137,7 +137,7 @@ public class SpellCopierRetargetTests
         agent.QueueTargets(new[] { (object)_carol }); // would-be retarget, ignored
         var game = _game.Context();
 
-        await SpellCopier.PushCopyOfTopSpellAsync(stack, original, agent, game);
+        await SpellCopier.PushCopyOfTopSpellAsync(stack, original, Majik.Core.Decisions.AgentDecisions.Of(agent), game);
 
         var copy = stack.Top.Should().BeOfType<Spell>().Subject;
         copy.ChosenTargets.Should().ContainSingle().Which.Should().BeSameAs(_bob);

@@ -215,7 +215,7 @@ public static class HollowMarauderFactory
             rc,
             opponents,
             (opponent, _) => EachPlayer.DiscardDecision(rc, opponent),
-            opponentAgent is null ? null : _ => opponentAgent).ConfigureAwait(false);
+            opponentAgent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(opponentAgent)).ConfigureAwait(false);
 
         var drawsOwed = opponents.Count;
         foreach (var (opponent, pick) in chosen)

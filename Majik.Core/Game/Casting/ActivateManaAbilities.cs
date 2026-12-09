@@ -65,7 +65,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         {
             plan = Majik.Core.Payments.Payment.Propose(cost, paymentContext)
                 ?? await Majik.Core.Payments.Payment.AskAsync(
-                    new PaymentRequest(cost, paymentContext, card), agent, ctx, usedUp, ct).ConfigureAwait(false)
+                    new PaymentRequest(cost, paymentContext, card), Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, usedUp, ct).ConfigureAwait(false)
                 ?? throw new InvalidOperationException($"Cannot cast {card.Name}: mana payment failed (CR 601.2h).");
         }
         foreach (var use in plan.Activations)
@@ -153,7 +153,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         // "Sacrifice [permanents] rather than pay this spell's mana cost", built
         // without them chosen.
         if (alternative is SacrificeRatherThanPayAlternativeCost { Chosen: null } sacrificeInstead)
-            await SacrificeCostPrompt.ChooseAsync(sacrificeInstead, sacrificeInstead.Description, caster, card, agent, ctx,
+            await SacrificeCostPrompt.ChooseAsync(sacrificeInstead, sacrificeInstead.Description, caster, card, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx,
                 ct, usedUp).ConfigureAwait(false);
 
         // CR 702.138a — escape's other graveyard cards; what delve exiles is not offered again.
@@ -162,7 +162,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
             var taken = new HashSet<ICard>(
                 additional.OfType<IPaysPartOfTotal>().SelectMany(p => p.PaidWith), ReferenceEqualityComparer.Instance);
             taken.UnionWith(usedUp);
-            await SacrificeCostPrompt.ChooseCardsAsync(exiles, caster, agent, ctx, taken, ct).ConfigureAwait(false);
+            await SacrificeCostPrompt.ChooseCardsAsync(exiles, caster, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, taken, ct).ConfigureAwait(false);
         }
 
         if (alternative != null && !alternative.CanPayAtCast(card, caster))

@@ -81,7 +81,7 @@ internal static class OptionalManaRider
                 // you do" effect block.
                 // Through the one resolution payment (#3952, CR 605.3a): asked
                 // only when payable from the pool and untapped sources.
-                if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return; // no seat: not paid (as before)
+                if (ctx.DecisionsOf(controller) is null) return; // no seat: not paid (as before)
                 var offer = PaymentOffer.MayPay(controller, cost, card, WhatItBuys(cardName), BotIntent.Buff);
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
 

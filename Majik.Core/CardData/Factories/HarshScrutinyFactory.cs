@@ -172,7 +172,7 @@ public static class HarshScrutinyFactory
                             if (agent != null)
                             {
                                 decision = await EffectQuestions
-                                    .ScryAsync(agent, caster, null, peeked, default)
+                                    .ScryAsync(Majik.Core.Decisions.AgentDecisions.Of(agent), caster, null, peeked, default)
                                     .ConfigureAwait(false);
                             }
                             else

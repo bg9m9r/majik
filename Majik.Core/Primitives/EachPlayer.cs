@@ -66,19 +66,19 @@ public static class EachPlayer
     /// decision's fallback, here and nowhere in the calling card, until the
     /// channel refuses it itself (step 8.2).</para>
     /// </summary>
-    /// <param name="agentFor">An agent to ask in place of a player's seat (a
-    /// test seat); null, or null for a player: the seat.</param>
+    /// <param name="through">How to ask, where the caller says (a test seat);
+    /// null: the resolution's channel.</param>
     public static async Task<IReadOnlyList<Answered<TAnswer>>> ChooseAsync<TAnswer>(
         ResolutionContext rc,
         IEnumerable<Player> players,
         Func<Player, IReadOnlyList<Answered<TAnswer>>, Decision<TAnswer>?> decisionFor,
-        Func<Player, IPlayerAgent?>? agentFor = null)
+        IDecisions? through = null)
     {
         ArgumentNullException.ThrowIfNull(rc);
         ArgumentNullException.ThrowIfNull(players);
         ArgumentNullException.ThrowIfNull(decisionFor);
 
-        var decisions = agentFor is null ? rc.Decisions : new AgentDecisions(agentFor, rc.Decisions);
+        var decisions = through ?? rc.Decisions;
         var asked = new Dictionary<Player, Decision<TAnswer>>(ReferenceEqualityComparer.Instance);
         Decision<TAnswer>? Remembered(Player player, IReadOnlyList<Answered<TAnswer>> earlier)
         {
@@ -172,7 +172,7 @@ public static class EachPlayer
         Func<Permanent, bool> kind,
         string prompt,
         IEventBus? eventBus = null,
-        Func<Player, IPlayerAgent?>? agentFor = null)
+        IDecisions? through = null)
     {
         ArgumentNullException.ThrowIfNull(kind);
         var chosen = await ChooseAsync<ICard?>(
@@ -180,7 +180,7 @@ public static class EachPlayer
             players,
             (player, _) => SacrificeDecision(
                 rc, player, SacrificeChoice.Eligible(player, kind).Cast<ICard>().ToList(), prompt),
-            agentFor).ConfigureAwait(false);
+            through).ConfigureAwait(false);
         return Sacrifice(rc, chosen, eventBus);
     }
 
@@ -216,10 +216,10 @@ public static class EachPlayer
         ResolutionContext rc,
         IEnumerable<Player> players,
         IEventBus? eventBus = null,
-        Func<Player, IPlayerAgent?>? agentFor = null)
+        IDecisions? through = null)
     {
         var chosen = await ChooseAsync<ICard?>(
-            rc, players, (player, _) => DiscardDecision(rc, player), agentFor).ConfigureAwait(false);
+            rc, players, (player, _) => DiscardDecision(rc, player), through).ConfigureAwait(false);
         return Discard(rc, chosen, eventBus);
     }
 
