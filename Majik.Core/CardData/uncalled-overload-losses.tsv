@@ -19,8 +19,8 @@ Cori-Steel Cutter	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
 Court Homunculus	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
 Crippling Blight	effect:DefinedStaticEffect | handler:CardMovedEvent
 Cryptcaller Chariot	handler:CardMovedEvent
-Cryptic Coat	effect:CombatRestrictionEffect | effect:DefinedStaticEffect
-Cynical Loner	effect:CantBeBlockedExceptByEffect
+Cryptic Coat	effect:DefinedStaticEffectx2
+Cynical Loner	effect:DefinedEffect
 Darksteel Forge	handler:CardMovedEvent
 Diamond Pick-Axe	effect:DefinedStaticEffect
 Dryad of the Ilysian Grove	effect:DefinedStaticEffectx5 | handler:CardMovedEventx5
@@ -59,7 +59,7 @@ Klothys, God of Destiny	effect:DefinedStaticEffect
 Knight of the Reliquary	effect:LandsInGraveyardPumpEffect | handler:CardMovedEvent
 Kor Spiritdancer	effect:AuraCountPumpEffect
 Ledger Shredder	handler:TurnStartedEvent
-Leonin Arbiter	effect:LeoninArbiterSearchRestrictionEffect | handler:CardMovedEvent
+Leonin Arbiter	effect:DefinedStaticEffect
 Leyline of Sanctity	handler:CardMovedEvent
 Leyline of the Guildpact	effect:DefinedStaticEffectx6 | handler:CardMovedEventx5
 Loam Lion	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
@@ -88,7 +88,7 @@ Pelt Collector	effect:PeltCollectorTrampleEffect
 Phantasmal Image	effect:DefinedEffect
 Pinnacle Monk	ability:TriggeredAbility
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
-Questing Beast	effect:CantBeBlockedExceptByEffect
+Questing Beast	effect:DefinedEffect
 Rancor	effect:DefinedStaticEffect
 Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent
@@ -132,7 +132,7 @@ Tameshi, Reality Architect	handler:TurnStartedEvent
 Tarrian's Soulcleaver	effect:DefinedStaticEffect
 Tezzeret's Touch	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
 Thing in the Ice // Awoken Horror	ability:TriggeredAbility | ability:keyword defender
-Topiary Stomper	effect:CombatRestrictionEffectx2
+Topiary Stomper	effect:DefinedStaticEffectx2
 Torpor Orb	handler:CardMovedEvent
 Underworld Breach	handler:CardMovedEventx2
 Valley Floodcaller	handler:CardMovedEvent

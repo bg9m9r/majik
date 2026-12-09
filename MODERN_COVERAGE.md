@@ -2063,7 +2063,7 @@ Cards under `Majik.Core/CardData/Cards/*.json`:
 | Layer 7b set-base P/T | Done | `Effects/BecomesPTEffect.cs` |
 | Layer 7c modify P/T (auras / counters) | Done | `Effects/AttachedBoostEffect.cs`, `UntilEndOfTurnEffects.cs` |
 | Layer 7d switch P/T | Done | `Effects/SwitchPTEffect.cs` |
-| Combat restriction | Done | `Effects/CombatRestrictionEffect.cs`, `CombatRestriction.cs` |
+| Combat restriction | Done | `Effects/RuleEffects.cs`, `CombatRestriction.cs` |
 | Sorcery-speed restriction (Teferi static) | Done (#182) | `Effects/SorcerySpeedRestrictionEffect.cs` |
 | Name-targeted activated suppression (Pithing Needle) | Done (#189) | `Effects/PithingNeedleStaticEffect.cs` |
 | ETB-trigger suppression (Torpor Orb) | Done | `Effects/TorporOrbStaticEffect.cs` |

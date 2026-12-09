@@ -18,11 +18,11 @@ namespace Majik.Core.CardData.Factories;
 ///   wired. <see cref="CardSubtype.Elf"/> + <see cref="CardSubtype.Knight"/>
 ///   subtypes so Elf / Knight tribal scopes (Elvish Archdruid, etc.) see it.
 /// - <b>Conditional block restriction (CR 509.1b)</b>: registered as a
-///   <see cref="CantBeBlockedExceptByEffect"/> on the supplied
+///   <c>RuleEffects.BlockableOnlyBy</c> on the supplied
 ///   <see cref="ContinuousEffectsService"/>. "Can't be blocked by creatures
 ///   with power 2 or less" is the complement of "can't be blocked except by
 ///   creatures with power 3 or more" — the effect's
-///   <see cref="CantBeBlockedExceptByEffect.AllowedBlockerPredicate"/> accepts
+///   blocker predicate accepts
 ///   a would-be blocker iff its (layer-computed) power is ≥ 3.
 ///   <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/> walks the
 ///   attacker's <see cref="Creature.ActiveEffects"/> and rejects any blocker
@@ -98,9 +98,9 @@ public static class SteelLeafChampionFactory
             // blocker iff it is a creature whose CURRENT (layer-computed) power
             // is at least MinBlockerPower. Non-creature blockers are already
             // disallowed by CR 509.1a; we narrow to Creature for the power read.
-            effects.Register(new CantBeBlockedExceptByEffect(
+            effects.Register(RuleEffects.BlockableOnlyBy(
                 source: card,
-                predicate: blocker => blocker is Creature c
+                blocker => blocker is Creature c
                     && c.Power >= MinBlockerPower));
         }
 

@@ -48,10 +48,10 @@ public static class CarrionFeederFactory
         var card = Build(ctx.Owner, ctx.Services.EventBus);
 
         // "Carrion Feeder can't block." CR 509.1b, 611.3a.
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new CombatRestrictionEffect(
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => RuleEffects.Cant(
             CombatRestriction.CannotBlock,
             target: card,
-            expiresAtEndOfTurn: false));
+            untilEndOfTurn: false));
         return card;
     }
 

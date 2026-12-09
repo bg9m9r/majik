@@ -282,7 +282,7 @@ public class RejectedAnswerKeepsPromptTests
     {
         var forest = Put(new Land("Forest"), _alice, ZoneType.Library);
         var island = Put(new Land("Island"), _alice, ZoneType.Library);
-        var task = _agent.ChooseLibraryPickAsync(Ctx(), new ICard[] { forest }, "a Forest card");
+        var task = _agent.ChooseLibraryPickAsync(Ctx(), new ICard[] { forest }, "a Forest card", optional: true);
 
         var picked = await RejectThenAccept(task,
             Cmd(new ChooseLibraryPickCommand(island.InstanceId)), "*is not in the offered candidate list*",

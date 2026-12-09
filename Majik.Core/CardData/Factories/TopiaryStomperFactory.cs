@@ -56,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SolemnSimulacrumFactory"/>.
 /// - <b>"can't attack or block unless you control seven or more lands"
 ///   (CR 508.1c / CR 509.1c)</b>: two predicate-mode
-///   <see cref="CombatRestrictionEffect"/> instances
+///   <c>RuleEffects.Cant</c> instances
 ///   (<see cref="CombatRestriction.CannotAttack"/> +
 ///   <see cref="CombatRestriction.CannotBlock"/>), each self-scoped (the
 ///   predicate matches only when the queried creature IS this Stomper) and
@@ -158,7 +158,7 @@ public static class TopiaryStomperFactory
         // "This creature can't attack or block unless you control seven or
         // more lands." CR 508.1c (attack) + CR 509.1c (block).
         //
-        // Predicate-mode CombatRestrictionEffect, self-scoped: the predicate
+        // Predicate-mode RuleEffects.Cant, self-scoped: the predicate
         // matches only when the queried creature IS this Stomper, and only
         // while the controller controls FEWER than seven lands ("unless seven
         // or more" == "while six or fewer"). The land count is read live every
@@ -177,21 +177,15 @@ public static class TopiaryStomperFactory
                 return ControlledLandCount(ctrl) < LandsRequiredToAttackOrBlock;
             }
 
-            bool OnBattlefield() => card.Zone == ZoneType.Battlefield;
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
+                CombatRestriction.CannotAttack,
+                LockedForCombat));
 
-            continuousEffects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotAttack,
-                predicate: LockedForCombat,
-                isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
-
-            continuousEffects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotBlock,
-                predicate: LockedForCombat,
-                isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
+                CombatRestriction.CannotBlock,
+                LockedForCombat));
         }
 
         return card;

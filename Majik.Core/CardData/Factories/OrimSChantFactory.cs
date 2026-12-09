@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 514.2). Queried by
 ///   <see cref="Majik.Core.Rules.ActionValidator.ValidateCastSpell"/>.
 /// - <b>"Creatures can't attack this turn" (CR 508.1c, kicked only)</b> —
-///   mass <see cref="CombatRestrictionEffect"/> with
+///   mass <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotAttack"/>, no predicate, no target,
 ///   <c>expiresAtEndOfTurn = true</c>. Registered on the supplied
 ///   <see cref="ContinuousEffectsService"/> when the spell resolves kicked;
@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Cast restriction: <see cref="VoiceOfVictoryFactory"/> /
 ///   <see cref="RangerCaptainOfEosFactory"/>.
 /// - Mass can't-attack: <see cref="SunderingEruptionFactory"/>'s
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> expanded to CannotAttack.
 /// </summary>
 [CardName("Orim's Chant")]
@@ -97,7 +97,7 @@ public static class OrimSChantFactory
     /// to the live engine object. Pass <c>o =&gt; o</c> for tests.</param>
     /// <param name="continuousEffects">Optional <see cref="ContinuousEffectsService"/>
     /// on which the mass "creatures can't attack this turn"
-    /// <see cref="CombatRestrictionEffect"/> will be registered when kicked.
+    /// <c>RuleEffects.Cant</c> will be registered when kicked.
     /// When null the combat restriction is skipped (shape-only tests).</param>
     public static SpellDefinition BuildDefinition(
         ICard card,
@@ -147,10 +147,10 @@ public static class OrimSChantFactory
         if (wasKicked && continuousEffects != null)
         {
             // Mass CannotAttack: target = null → applies to every creature.
-            continuousEffects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotAttack,
+            continuousEffects.Register(RuleEffects.Cant(
+                CombatRestriction.CannotAttack,
                 target: null,
-                expiresAtEndOfTurn: true));
+                untilEndOfTurn: true));
         }
     }
 }

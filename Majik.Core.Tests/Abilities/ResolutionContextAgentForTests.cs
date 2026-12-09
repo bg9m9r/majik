@@ -60,7 +60,7 @@ public sealed class ResolutionContextAgentForTests
         land.SetOwner(_bob);
         var alices = new Mock<IPlayerAgent>(MockBehavior.Strict);
         var bobs = new Mock<IPlayerAgent>();
-        bobs.Setup(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        bobs.Setup(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(land);
         AgentRegistry.Set(_bob, bobs.Object);
         try
@@ -70,7 +70,7 @@ public sealed class ResolutionContextAgentForTests
             var pick = await LibrarySearch.PromptOnlyAsync(ctx, _bob, new ICard[] { land }, "basic land");
 
             pick.Should().BeSameAs(land);
-            bobs.Verify(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            bobs.Verify(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
         }
         finally { AgentRegistry.Remove(_bob); }
     }

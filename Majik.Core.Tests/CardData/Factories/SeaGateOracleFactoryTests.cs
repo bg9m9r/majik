@@ -257,7 +257,7 @@ public class SeaGateOracleFactoryTests
         public Task<ICard?> ChooseLibraryPickAsync(
             Majik.Core.Game.GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(_pick);
 

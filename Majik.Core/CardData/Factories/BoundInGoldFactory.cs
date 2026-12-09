@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   registered on the bearer's <see cref="ContinuousEffectsService"/>:
 ///     * <see cref="CombatRestriction.CannotAttack"/> — "can't attack"
 ///     * <see cref="CombatRestriction.CannotBlock"/> — "can't block"
-///     * <see cref="ActivationRestrictionEffect"/> with
+///     * <c>RuleEffects.CantActivate</c> with
 ///       <c>ExcludesManaAbilities = true</c> — "its activated abilities
 ///       can't be activated unless they're mana abilities" (CR 605.1a
 ///       — mana abilities are explicitly excluded).
@@ -65,7 +65,7 @@ namespace Majik.Core.CardData.Factories;
 ///   then <see cref="BoundInGoldLifecycle.Sync"/> (or the LTB
 ///   equivalent).
 /// - <b>Activation restriction enforcement</b>: the
-///   <see cref="ActivationRestrictionEffect"/> primitive is registered
+///   <c>RuleEffects.CantActivate</c> primitive is registered
 ///   correctly, but the engine activator does not yet consult
 ///   <see cref="ContinuousEffectsService.HasActivationRestriction"/>
 ///   on every activation attempt — same gap Leyline Binding documents.
@@ -152,7 +152,7 @@ public static class BoundInGoldFactory
 ///
 /// Mirrors <c>LeylineBindingLifecycle</c> structurally — three
 /// restrictions registered as a unit (CombatRestriction.CannotAttack +
-/// CombatRestriction.CannotBlock + ActivationRestrictionEffect with
+/// CombatRestriction.CannotBlock + RuleEffects.CantActivate with
 /// ExcludesManaAbilities = true). The "can't crew Vehicles" piece is
 /// deferred — no crew-restriction primitive exists yet (see factory
 /// xmldoc "Deferred (v1 gaps)").
@@ -164,9 +164,9 @@ public sealed class BoundInGoldLifecycle
     private readonly Action<CardMovedEvent> _handler;
 
     private Creature? _registeredOn;
-    private CombatRestrictionEffect? _cantAttack;
-    private CombatRestrictionEffect? _cantBlock;
-    private ActivationRestrictionEffect? _cantActivate;
+    private DefinedEffect? _cantAttack;
+    private DefinedEffect? _cantBlock;
+    private DefinedEffect? _cantActivate;
     private bool _attached;
 
     public BoundInGoldLifecycle(Permanent auraSource, IEventBus eventBus)
@@ -237,18 +237,18 @@ public sealed class BoundInGoldLifecycle
         {
             var effects = creatureBearer!.ActiveEffects!;
 
-            _cantAttack = new CombatRestrictionEffect(
+            _cantAttack = RuleEffects.Cant(
                 CombatRestriction.CannotAttack,
                 target: creatureBearer,
-                expiresAtEndOfTurn: false);
-            _cantBlock = new CombatRestrictionEffect(
+                untilEndOfTurn: false);
+            _cantBlock = RuleEffects.Cant(
                 CombatRestriction.CannotBlock,
                 target: creatureBearer,
-                expiresAtEndOfTurn: false);
-            _cantActivate = new ActivationRestrictionEffect(
+                untilEndOfTurn: false);
+            _cantActivate = RuleEffects.CantActivate(
                 target: creatureBearer,
                 excludesManaAbilities: true,
-                expiresAtEndOfTurn: false);
+                untilEndOfTurn: false);
 
             effects.Register(_cantAttack);
             effects.Register(_cantBlock);
