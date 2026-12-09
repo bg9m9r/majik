@@ -496,41 +496,21 @@ public sealed class BotPlayerAgent : IPlayerAgent
     public Task<Majik.Core.Keywords.SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickSurveil(ctx, _self, peeked), ct);
 
-    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickLibraryCard(ctx, _self, candidates, kindLabel), ct);
+    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
+        => WrapAsync(
+            // A strategy may find nothing only where that is allowed (CR 608.2d).
+            () => _strategy.PickLibraryCard(ctx, _self, candidates, kindLabel)
+                ?? (optional ? null : candidates.FirstOrDefault()),
+            ct);
 
-    /// <summary>
-    /// CR 117.x / 605.1 — wire-shaped Yes/No prompt. Heuristic posture:
-    /// always accept. Shock-land "pay 2 life to enter untapped?" is the
-    /// only current caller and bots want to curve out, so paying is the
-    /// strictly better choice in nearly every game state (the alternative
-    /// is a tapped land, which delays the next-turn curve). Smarter
-    /// per-context overrides can land later (e.g. decline at low life
-    /// or under specific aggro pressure); the simple "yes" baseline keeps
-    /// the bot's mana on schedule and matches the way real ladder players
-    /// play untapped shocks by default.
-    /// </summary>
+    // #5179 — the three yes-or-no prompts and the declarative one below all
+    // answer by YesNoPolicy, each with what its signature carries.
     public Task<bool> ChooseYesNoAsync(
         GameContext? ctx,
         string question,
         string? sourceCardName,
         CancellationToken ct = default)
-        // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
-        // 0 or less loses the game, so the bot declines it.
-        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question)
-            && !DeclinesEmptyCascade(ctx, question, sourceCardName), ct);
-
-    /// <summary>
-    /// #4318 / CR 702.85a — "you may cast that card": the bot does not cast the
-    /// card a cascade found when its effect is empty now (Living End with no
-    /// creature anywhere). The card is in exile, found by the name the prompt gives.
-    /// </summary>
-    private bool DeclinesEmptyCascade(GameContext? ctx, string question, string? cardName)
-    {
-        if (ctx is null || cardName is null || !question.StartsWith("Cascade: cast ", StringComparison.Ordinal)) return false;
-        var card = _self.Zones.Exile.GetCards().FirstOrDefault(c => c.Name == cardName);
-        return card is not null && Majik.Bot.Search.EmptySpellRule.DoesNothing(ctx, _self, card, free: true);
-    }
+        => WrapAsync(() => YesNoPolicy.Accepts(_self, ctx, question, BotIntent.None, sourceCardName), ct);
 
     /// <summary>
     /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
@@ -542,8 +522,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
         => WrapAsync(() => PaymentOfferPolicy.ShouldPay(offer), ct);
 
     /// <summary>
-    /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this
-    /// bot's wire Yes/No posture (always accept); PickOne/PickN return the
+    /// PLAN 01 (Slice C) — declarative choice sink. Yes/No is answered by
+    /// <see cref="YesNoPolicy"/>; PickOne/PickN return the
     /// first candidate(s) (or decline when optional with no candidates),
     /// matching the bot's first-pick posture on bespoke pick prompts.
     /// </summary>
@@ -609,10 +589,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
             }
 
             if (req.Kind == ChoiceKind.YesNo)
-            {
-                // Bot always accepts (mirrors the wire Yes/No posture above).
-                return candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true };
-            }
+                return YesNoPolicy.Answer(_self, ctx, req);
             // A wish that also reaches face-up exile (CR 400.11b, 406.3): weigh both piles as a
             // tutor does. The sideboard is listed first, so "first candidate" would never take the
             // exiled card. A sideboard-only wish keeps the deck's authored order below.
@@ -684,19 +661,19 @@ public sealed class BotPlayerAgent : IPlayerAgent
         BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
 
     public Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseYesNoAsync(this, question, intent, ct);
+        WrapAsync(() => YesNoPolicy.Accepts(_self, view: null, question, intent, sourceName: null), ct);
 
     public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseOptionalAsync(this, question, intent, sourceCardName, ct);
+        WrapAsync(() => YesNoPolicy.Accepts(_self, view: null, question, intent, sourceCardName), ct);
 
-    public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, intent, ct);
+    public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, optional, intent, ct);
 
     public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
         BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
 
-    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, intent, ct);
+    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, optional, intent, ct);
 
     public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
         BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
@@ -707,11 +684,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
     public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
         BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
 
-    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, intent, ct);
-
-    public Task<ICard?> ChooseOptionalFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseOptionalFromPileAsync(this, chooser, candidates, pileLabel, intent, ct);
+    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, optional, intent, ct);
 
     public Task<ICard?> ChooseFromRevealedAsync(GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) =>
         BaselineAnswers.ChooseFromRevealedAsync(this, ctx, revealed, eligible, optional, label, ct);

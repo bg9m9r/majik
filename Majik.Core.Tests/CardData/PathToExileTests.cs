@@ -228,7 +228,7 @@ public class PathToExileTests : IDisposable
         public string? LastLabel { get; private set; }
 
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             Calls++;
@@ -315,7 +315,7 @@ public class PathToExileTests : IDisposable
     private sealed class DecliningPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 

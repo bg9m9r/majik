@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -132,11 +133,10 @@ public static class FadingHopeFactory
             var peeked = ScryAction.Peek(caster, 1);
             if (!ScryAction.NothingToSee(caster, 1, peeked))
             {
-                var agent = ctx.AgentFor(caster);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(caster))
                 {
-                    decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                    decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                         .ConfigureAwait(false);
                 }
                 else

@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 /// - 3/1 Creature — Human Survivor at printed cost {1}{B}, owner / controller
 ///   wired.
 /// - <b>"This creature can't be blocked by Glimmers" (CR 509.1b / 702.x
-///   evasion)</b> — a <see cref="CantBeBlockedExceptByEffect"/> registered on
+///   evasion)</b> — a <c>RuleEffects.BlockableOnlyBy</c> registered on
 ///   the supplied <see cref="ContinuousEffectsService"/>, with the source's
 ///   <see cref="Creature.ActiveEffects"/> wired to that same service so
 ///   <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/> consults it. The
@@ -125,7 +125,7 @@ public static class CynicalLonerFactory
         // ----------------------------------------------------------------
         // "This creature can't be blocked by Glimmers." — CR 509.1b.
         // BlockLegality.CanBlock walks the ATTACKER's Creature.ActiveEffects
-        // for every active CantBeBlockedExceptByEffect, so the source must read
+        // for every active RuleEffects.BlockableOnlyBy, so the source must read
         // the same service the effect is registered against. The allowed-blocker
         // predicate accepts a would-be blocker iff it is NOT a Glimmer (the
         // complement of "can't be blocked by Glimmers").
@@ -133,9 +133,9 @@ public static class CynicalLonerFactory
         if (continuousEffects != null)
         {
             card.ActiveEffects = continuousEffects;
-            continuousEffects.Register(new CantBeBlockedExceptByEffect(
+            continuousEffects.Register(RuleEffects.BlockableOnlyBy(
                 source: card,
-                predicate: blocker => !BlockerIsGlimmer(blocker)));
+                blocker => !BlockerIsGlimmer(blocker)));
         }
 
         // ----------------------------------------------------------------
@@ -203,7 +203,8 @@ public static class CynicalLonerFactory
         if (ctx.Decisions.IsSeated(controller))
         {
             var wantsTo = await ctx.Decisions
-                .YesNoAsync(controller, ctx.Game, "Survival — search your library for a card to mill?", CardName, ctx.Ct)
+                .MayAsync(controller, ctx.Game, "Survival — search your library for a card to mill?",
+                    BotIntent.Tutor, CardName, ctx.Ct)
                 .ConfigureAwait(false);
             if (!wantsTo) return;
         }

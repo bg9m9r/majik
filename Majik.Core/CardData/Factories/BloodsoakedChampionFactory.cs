@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Bloodsoaked Champion composes two analogue shapes already in the engine:
 /// - <b>"This creature can't block." (CR 509.1c)</b> — the same non-expiring
-///   <see cref="CombatRestrictionEffect"/> rider as
+///   <c>RuleEffects.Cant</c> rider as
 ///   <see cref="GravecrawlerFactory"/> / Bloodghast / Bloodbraid Marauder.
 /// - <b>Graveyard-activated self-return (CR 113.6 / 117.1a)</b> — the
 ///   <c>{cost}: Return this card from your graveyard to the battlefield</c>
@@ -102,10 +102,10 @@ public static class BloodsoakedChampionFactory
         var card = Build(owner, attacked);
 
         // "This creature can't block." CR 509.1b, 611.3a.
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new CombatRestrictionEffect(
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => RuleEffects.Cant(
             CombatRestriction.CannotBlock,
             target: card,
-            expiresAtEndOfTurn: false));
+            untilEndOfTurn: false));
         return card;
     }
 

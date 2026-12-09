@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -211,7 +212,6 @@ internal static class SearchSpellFactory
         {
             bool IsBasicLand(ICard c) => Majik.Core.Cards.BasicLand.Is(c);
 
-            var agent = ctx.AgentFor(caster);
             var pickCtx = BuildPickContext(caster, p);
             var picks = new List<ICard>(capacity: 2);
 
@@ -219,9 +219,10 @@ internal static class SearchSpellFactory
             var firstCandidates = caster.Zones.Library.GetCards().Where(IsBasicLand).ToList();
             if (firstCandidates.Count > 0)
             {
-                ICard? first = agent != null
-                    ? (await agent.ChooseLibraryPickAsync(pickCtx, firstCandidates,
-                        "basic land card to put onto the battlefield tapped").ConfigureAwait(false))
+                ICard? first = ctx.Decisions.IsSeated(caster)
+                    ? (await ctx.Decisions.LibraryPickAsync(
+                        caster, pickCtx, firstCandidates,
+                        "basic land card to put onto the battlefield tapped", ctx.Ct).ConfigureAwait(false))
                     : firstCandidates[0];
                 if (first != null) picks.Add(first);
             }
@@ -232,9 +233,10 @@ internal static class SearchSpellFactory
                 .ToList();
             if (secondCandidates.Count > 0)
             {
-                ICard? second = agent != null
-                    ? (await agent.ChooseLibraryPickAsync(pickCtx, secondCandidates,
-                        "basic land card to put into your hand").ConfigureAwait(false))
+                ICard? second = ctx.Decisions.IsSeated(caster)
+                    ? (await ctx.Decisions.LibraryPickAsync(
+                        caster, pickCtx, secondCandidates,
+                        "basic land card to put into your hand", ctx.Ct).ConfigureAwait(false))
                     : secondCandidates[0];
                 if (second != null) picks.Add(second);
             }

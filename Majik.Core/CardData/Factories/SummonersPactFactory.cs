@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -150,12 +151,10 @@ public static class SummonersPactFactory
 
     private static async ValueTask<ICard?> PickGreenCreatureAsync(Player caster, List<ICard> candidates, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(caster);
-        if (agent == null) return candidates[0];
-        return await agent.ChooseLibraryPickAsync(
-            ctx.Game,
-            candidates: candidates,
-            kindLabel: "green creature card")
+        if (!ctx.Decisions.IsSeated(caster)) return candidates[0];
+        return await ctx.Decisions.LibraryPickAsync(
+            caster, ctx.Game, candidates,
+            "green creature card", ctx.Ct)
             .ConfigureAwait(false);
     }
 

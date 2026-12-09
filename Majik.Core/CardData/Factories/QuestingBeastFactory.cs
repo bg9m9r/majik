@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   summoning sickness (CR 302.6) so Questing Beast can attack the turn it
 ///   enters.
 /// - <b>Can't be blocked by creatures with power 2 or less (CR 509.1b)</b>:
-///   registered as a <see cref="CantBeBlockedExceptByEffect"/> on the
+///   registered as a <c>RuleEffects.BlockableOnlyBy</c> on the
 ///   supplied <see cref="ContinuousEffectsService"/>. The effect's contract
 ///   is an <i>allowed-blocker</i> predicate (a blocker is legal iff the
 ///   predicate returns true), so the printed "can't be blocked by power ≤ 2"
@@ -138,16 +138,16 @@ public static class QuestingBeastFactory
         // ----------------------------------------------------------------
         // CR 509.1b — "Questing Beast can't be blocked by creatures with
         // power 2 or less." Modeled as the inverse allowed-blocker predicate
-        // on CantBeBlockedExceptByEffect: a blocker is legal iff its power is
+        // on RuleEffects.BlockableOnlyBy: a blocker is legal iff its power is
         // >= 3 (MinBlockerPower). Power is read live so pump/shrink flips
         // legality. Only wired when a layers service is supplied.
         // ----------------------------------------------------------------
         if (effects != null)
         {
             card.ActiveEffects = effects;
-            effects.Register(new CantBeBlockedExceptByEffect(
+            effects.Register(RuleEffects.BlockableOnlyBy(
                 source: card,
-                predicate: blocker => blocker is Creature c && c.Power >= MinBlockerPower));
+                blocker => blocker is Creature c && c.Power >= MinBlockerPower));
         }
 
         // ----------------------------------------------------------------

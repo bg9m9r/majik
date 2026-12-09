@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   loss flagged via the SBA path, CR 704.5c). Same cantrip path as every
 ///   ETB-draw artifact (Bygone Bishop's Clue, Faerie Mastermind).
 /// - <b>"Target creature can't be blocked this turn" — CR 509.1c</b>: a
-///   single-target <see cref="CombatRestrictionEffect"/> with
+///   single-target <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/>, EOT-scoped (CR 514.2) —
 ///   the same restriction Slip Through Space / Rogue's Passage install.
 /// - <b>Vampire lifelink rider — CR 613.1c</b>: when the chosen target has the
@@ -172,7 +172,7 @@ public static class WeddingInvitationFactory
 
                 // CR 509.1c — "can't be blocked this turn" (EOT default, CR 514.2).
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(
+                    RuleEffects.Cant(
                         CombatRestriction.CannotBeBlocked, target));
 
                 // CR 613.1c — "If it's a Vampire, it also gains lifelink until

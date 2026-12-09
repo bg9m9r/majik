@@ -363,7 +363,7 @@ public class ChannelLandBinderTests
             agent.Setup(a => a.ChooseLibraryPickAsync(
                     It.IsAny<Majik.Core.Game.GameContext?>(),
                     It.IsAny<IReadOnlyList<ICard>>(),
-                    It.IsAny<string>(),
+                    It.IsAny<string>(), It.IsAny<bool>(),
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ICard?)giant);
             AgentRegistry.Set(_alice, agent.Object);
@@ -404,7 +404,7 @@ public class ChannelLandBinderTests
             agent.Setup(a => a.ChooseLibraryPickAsync(
                     It.IsAny<Majik.Core.Game.GameContext?>(),
                     It.IsAny<IReadOnlyList<ICard>>(),
-                    It.IsAny<string>(),
+                    It.IsAny<string>(), It.IsAny<bool>(),
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync((ICard?)null);
             AgentRegistry.Set(_alice, agent.Object);

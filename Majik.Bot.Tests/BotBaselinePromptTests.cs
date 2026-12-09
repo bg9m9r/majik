@@ -124,10 +124,9 @@ public class BotBaselinePromptTests
     [Fact]
     public async Task ACardFromHandBattlefieldOrPile_TheFirst()
     {
-        (await _bot.ChooseFromHandAsync(_s.Self, Cards, BotIntent.None)).Should().BeSameAs(_first);
-        (await _bot.ChooseFromBattlefieldAsync(_s.Self, Cards, BotIntent.None)).Should().BeSameAs(_first);
-        (await _bot.ChooseFromPileAsync(_s.Self, Cards, "a pile", BotIntent.None)).Should().BeSameAs(_first);
-        (await _bot.ChooseOptionalFromPileAsync(_s.Self, Cards, "a pile", BotIntent.None)).Should().BeSameAs(_first);
+        (await _bot.ChooseFromHandAsync(_s.Self, Cards, optional: false, BotIntent.None)).Should().BeSameAs(_first);
+        (await _bot.ChooseFromBattlefieldAsync(_s.Self, Cards, optional: false, BotIntent.None)).Should().BeSameAs(_first);
+        (await _bot.ChooseFromPileAsync(_s.Self, Cards, "a pile", optional: false, BotIntent.None)).Should().BeSameAs(_first);
         TheAnswerWasAllowed();
     }
 
@@ -185,9 +184,9 @@ public class BotBaselinePromptTests
             .Should().BeEquivalentTo(
                 "ChoosePlayer", "ChooseDamageDivision", "ChooseCombatDamageAssignment", "ChooseColor",
                 "ChooseRevealCardFromHand", "ChooseCardName", "ChooseReplacementOrder", "ChooseExploreKeepOnTop",
-                "ChooseClashTopOrBottom", "ChooseYesNo", "ChooseOptional", "ChooseFromHand",
+                "ChooseClashTopOrBottom", "ChooseFromHand",
                 "ChooseAndOrderFromHand", "ChooseFromBattlefield", "ChooseSubsetToSacrifice", "SplitIntoPiles",
-                "ChoosePile", "ChooseFromPile", "ChooseOptionalFromPile", "ChooseFromRevealed");
+                "ChoosePile", "ChooseFromPile", "ChooseFromRevealed");
     }
 
     private static string RepoRoot()

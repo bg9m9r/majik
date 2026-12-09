@@ -215,7 +215,7 @@ public class LootExuberantExplorerTests
     private sealed class DeclineAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 

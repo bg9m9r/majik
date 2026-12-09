@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -94,11 +95,10 @@ internal static class LibrarySpellFactory
             // Consult the registered agent when available; fall back to the
             // pre-agent default (all-to-graveyard) when none is registered.
             // TODO: remove sync-over-async once IEffect.Execute becomes async.
-            var agent = ctx.AgentFor(caster);
             SurveilAction.SurveilDecision decision;
-            if (agent != null)
+            if (ctx.Decisions.IsSeated(caster))
             {
-                decision = (await agent.ChooseSurveilDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                decision = await ctx.Decisions.SurveilAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
             }
             else
             {
@@ -120,11 +120,10 @@ internal static class LibrarySpellFactory
                 // Consult the registered agent when available; fall back to the
                 // pre-agent default (all-to-bottom) when none is registered.
                 // TODO: remove sync-over-async once IEffect.Execute becomes async.
-                var agent = ctx.AgentFor(caster);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(caster))
                 {
-                    decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {

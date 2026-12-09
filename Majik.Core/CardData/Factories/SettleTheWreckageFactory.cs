@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -128,7 +129,7 @@ public static class SettleTheWreckageFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Settle the Wreckage: exile attackers + basic-land tutor", async _ =>
+                    new Effect("Settle the Wreckage: exile attackers + basic-land tutor", async ctx =>
                     {
                         // CR 608.2b — illegal-target fizzle is handled by
                         // the cast flow; guard defensively.
@@ -163,7 +164,7 @@ public static class SettleTheWreckageFactory
                         var n = attackers.Count;
                         if (n <= 0) return;
 
-                        await TutorBasicLandsTappedAsync(victim, n).ConfigureAwait(false);
+                        await TutorBasicLandsTappedAsync(ctx, victim, n).ConfigureAwait(false);
                     }),
                 };
             });
@@ -178,11 +179,10 @@ public static class SettleTheWreckageFactory
     /// to multiple picks. Each picked basic goes to the battlefield
     /// tapped; the library is shuffled once at the end (CR 701.20a).
     /// </summary>
-    private static async ValueTask TutorBasicLandsTappedAsync(Player player, int count)
+    private static async ValueTask TutorBasicLandsTappedAsync(ResolutionContext ctx, Player player, int count)
     {
         if (count <= 0) return;
 
-        var agent = AgentRegistry.Get(player);
         var picked = 0;
 
         for (var i = 0; i < count; i++)
@@ -192,8 +192,10 @@ public static class SettleTheWreckageFactory
                 .ToList();
             if (candidates.Count == 0) break;
 
-            ICard? pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
+            ICard? pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, null, candidates,
+                    "basic land card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
 

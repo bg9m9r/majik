@@ -80,6 +80,8 @@ public sealed class PickForAnotherPlayerGuardTests
     [InlineData("var pick = await PlayerDecisions.Of(victim).FromRevealedAsync(victim, view, all, eligible, false, label);")]
     [InlineData("var pick = await EffectQuestions.FromPileAsync(agent, opponent, cards, label, intent, false, ct);")]
     [InlineData("var d = new ChooseOne<ICard>(targetOpponent, cx, cards);")]
+    [InlineData("var c = await ctx.Decisions.LibraryPickAsync(opponent, ctx.Game, cards, label, ctx.Ct);")]
+    [InlineData("var c = await EffectQuestions.LibraryPickAsync(agent, targetOpponent, ctx.Game, cards, label, ctx.Ct);")]
     public void TheCheck_CatchesAPickAskedOfAnotherSeat(string code) =>
         Offends(code).Should().BeTrue();
 

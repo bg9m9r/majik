@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -217,7 +218,7 @@ public static class KozileksCommandFactory
         Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: target player scries {x}, then draws a card",
-            async _ =>
+            async rc =>
             {
                 var target = ResolveTargetPlayer(p, ModeScryDraw, resolver);
                 if (target == null) return;
@@ -230,12 +231,10 @@ public static class KozileksCommandFactory
                     var peeked = ScryAction.Peek(target, x);
                     if (!ScryAction.NothingToSee(target, x, peeked))
                     {
-                        var agent = AgentRegistry.Get(target);
                         ScryAction.ScryDecision decision;
-                        if (agent != null)
+                        if (rc.Decisions.IsSeated(target))
                         {
-                            // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = await agent.ChooseScryDecisionAsync(null, peeked)
+                            decision = await rc.Decisions.ScryAsync(target, null, peeked)
                                 .ConfigureAwait(false);
                         }
                         else

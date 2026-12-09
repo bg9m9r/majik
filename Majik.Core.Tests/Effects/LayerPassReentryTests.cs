@@ -46,8 +46,8 @@ public class LayerPassReentryTests
         var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2);
         var evaluated = 0;
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock,
-            predicate: c => { evaluated++; return !svc.Compute(c).Keywords.Contains("Flying"); }));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock,
+            which: c => { evaluated++; return !svc.Compute(c).Keywords.Contains("Flying"); }));
 
         svc.Compute(bear);
         evaluated.Should().Be(0, "a restriction changes no characteristic, so the layer pass does not evaluate it");

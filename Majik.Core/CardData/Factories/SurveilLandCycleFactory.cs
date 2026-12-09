@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -137,11 +138,10 @@ public static class SurveilLandCycleFactory
                 var peeked = SurveilAction.Peek(ctrl, 1);
                 if (SurveilAction.NothingToSee(ctrl, 1, peeked)) return;
 
-                var agent = ctx.AgentFor(ctrl);
                 SurveilAction.SurveilDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(ctrl))
                 {
-                    decision = (await agent.ChooseSurveilDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.SurveilAsync(ctrl, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {

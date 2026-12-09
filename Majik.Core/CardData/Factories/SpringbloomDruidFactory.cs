@@ -144,7 +144,7 @@ public static class SpringbloomDruidFactory
         // "you may sacrifice a land" — optional. Net +1 land is an upside so
         // the default bot accepts (BotIntent.Ramp). A remote agent overrides
         // ChooseYesNoAsync to prompt the UI.
-        bool wantsToSac = agent != null
+        bool wantsToSac = ctx.Decisions.IsSeated(player)
             ? await ctx.Decisions.MayAsync(
                     player, ctx.Game,
                     "Sacrifice a land to search for up to two basic lands?",
@@ -189,9 +189,10 @@ public static class SpringbloomDruidFactory
             .Where(IsBasicLand).ToList();
         if (firstCandidates.Count > 0)
         {
-            ICard? first = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, firstCandidates,
-                        "basic land card to put onto the battlefield tapped")
+            ICard? first = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, firstCandidates,
+                    "basic land card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
                 : firstCandidates[0];
             if (first != null) picks.Add(first);
@@ -203,9 +204,10 @@ public static class SpringbloomDruidFactory
             .ToList();
         if (secondCandidates.Count > 0)
         {
-            ICard? second = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, secondCandidates,
-                        "basic land card to put onto the battlefield tapped")
+            ICard? second = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, secondCandidates,
+                    "basic land card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
                 : secondCandidates[0];
             if (second != null) picks.Add(second);

@@ -58,10 +58,10 @@ public static class BloodghastFactory
         var players = ctx.Services.Players;
 
         // "Bloodghast can't block." CR 509.1b, 611.3a.
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new CombatRestrictionEffect(
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => RuleEffects.Cant(
             CombatRestriction.CannotBlock,
             target: card,
-            expiresAtEndOfTurn: false));
+            untilEndOfTurn: false));
 
         // "Bloodghast has haste as long as an opponent has 10 or less life."
         ctx.ContinuousEffectWhileOnBattlefield(card, () => new ConditionalSelfKeywordEffect(

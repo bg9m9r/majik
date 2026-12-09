@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -95,7 +96,7 @@ public static class DemolitionFieldFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target nonbasic land an opponent controls; that land's controller then you may tutor a basic to battlefield",
-            async _ =>
+            async ctx =>
             {
                 if (destroyAbility == null) return;
 
@@ -127,10 +128,10 @@ public static class DemolitionFieldFactory
                 // "you" (the activator). Each is a separate "may" search.
                 if (destroyedLandController != null)
                 {
-                    await TutorBasicLandToBattlefieldAsync(destroyedLandController).ConfigureAwait(false);
+                    await TutorBasicLandToBattlefieldAsync(ctx, destroyedLandController).ConfigureAwait(false);
                 }
 
-                await TutorBasicLandToBattlefieldAsync(land.Controller ?? owner).ConfigureAwait(false);
+                await TutorBasicLandToBattlefieldAsync(ctx, land.Controller ?? owner).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -160,7 +161,7 @@ public static class DemolitionFieldFactory
     /// then shuffle the library (CR 701.20a). Declined / empty-candidate
     /// searches still trigger the shuffle.
     /// </summary>
-    private static async ValueTask TutorBasicLandToBattlefieldAsync(Player player)
+    private static async ValueTask TutorBasicLandToBattlefieldAsync(ResolutionContext ctx, Player player)
     {
         if (player == null) return;
 
@@ -171,12 +172,10 @@ public static class DemolitionFieldFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            var agent = AgentRegistry.Get(player);
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(
-                        ctx: null,
-                        candidates,
-                        "basic land card")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, null, candidates,
+                    "basic land card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

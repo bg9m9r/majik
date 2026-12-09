@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Single-arg dispatcher fallback</b>: when the target has no live
 ///   <see cref="ContinuousEffectsService"/> wired (shape-only tests), the
 ///   lose-abilities registration silently no-ops — same posture as
-///   Earthshaker Khenra's <see cref="CombatRestrictionEffect"/> grant.
+///   Earthshaker Khenra's <c>RuleEffects.Cant</c> grant.
 /// </summary>
 [CardName("Merfolk Trickster")]
 public static class MerfolkTricksterFactory
@@ -135,7 +135,7 @@ public static class MerfolkTricksterFactory
                 // step. Registered against the target's own
                 // ContinuousEffectsService (Creature.ActiveEffects) —
                 // when null (shape-only path), silently no-op (same
-                // posture as Earthshaker Khenra's CombatRestrictionEffect
+                // posture as Earthshaker Khenra's RuleEffects.Cant
                 // grant).
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(AbilityEffects.LoseAllUntilEndOfTurn(target));

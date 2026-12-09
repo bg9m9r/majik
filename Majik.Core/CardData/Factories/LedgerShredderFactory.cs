@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -131,11 +132,10 @@ public static class LedgerShredderFactory
                 if (Majik.Core.Keywords.SurveilAction.NothingToSee(owner, 1, peeked, ResolvingGame.EventBus(ctx, eventBus)))
                     return;
 
-                var agent = ctx.AgentFor(owner);
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(owner))
                 {
-                    decision = (await agent.ChooseSurveilDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.SurveilAsync(owner, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {

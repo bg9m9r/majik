@@ -155,7 +155,7 @@ public static class TamiyoInquisitiveStudentFactory
             };
 
             triggers.RegisterDelayed(watch);
-            effects.Register(new UntilNextTurnTeardownEffect(() => triggers.UnregisterTriggeredAbility(watch))
+            effects.Register(RuleEffects.WhenItEnds(() => triggers.UnregisterTriggeredAbility(watch))
                 .UntilNextTurnOf(you));
         });
 

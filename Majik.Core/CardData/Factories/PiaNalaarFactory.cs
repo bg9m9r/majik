@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="WhirlerVirtuosoFactory"/>'s token spec, the targeted +1/+0 pump
 /// reuses <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (the Blinkmoth Nexus / Berserk
 /// pump primitive), the "can't block" rider reuses
-/// <see cref="CombatRestrictionEffect"/> with <see cref="CombatRestriction.CannotBlock"/>
+/// <c>RuleEffects.Cant</c> with <see cref="CombatRestriction.CannotBlock"/>
 /// (the Earthshaker Khenra primitive), and the sac-cost reuses
 /// <see cref="SacrificeAnArtifactCost"/> (Arcbound Ravager / Voltage Surge).
 ///
@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Target creature can't block this turn." Costs
 ///   <see cref="ManaCostCost"/>("{1}") + <see cref="SacrificeAnArtifactCost"/>;
 ///   single 1..1 "target creature" request. On resolution registers a
-///   <see cref="CombatRestrictionEffect"/>(<see cref="CombatRestriction.CannotBlock"/>)
+///   <c>RuleEffects.Cant</c>(<see cref="CombatRestriction.CannotBlock"/>)
 ///   scoped to the chosen creature with default end-of-turn expiry — matching
 ///   the printed "this turn" rider (CR 509.1c; CR 514.2).
 ///
@@ -208,7 +208,7 @@ public static class PiaNalaarFactory
         // CR 509.1c CannotBlock restriction, CR 514.2 end-of-turn expiry.
         // SacrificeAnArtifactCost is the Arcbound Ravager / Voltage Surge
         // primitive (source eligible — Pia herself is NOT an artifact, so the
-        // cost only ever picks a real artifact). CombatRestrictionEffect is
+        // cost only ever picks a real artifact). RuleEffects.Cant is
         // the Earthshaker Khenra primitive.
         // ----------------------------------------------------------------
         ActivatedAbility? cantBlockAbility = null;
@@ -225,7 +225,7 @@ public static class PiaNalaarFactory
 
                 if (target.ActiveEffects == null) return; // shape-only — no-op
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         cantBlockAbility = new ActivatedAbility(

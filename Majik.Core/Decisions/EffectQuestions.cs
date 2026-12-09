@@ -38,24 +38,6 @@ internal static class EffectQuestions
             }),
             ct);
 
-    /// <summary>A yes or no a seat answers from the game it is shown, with no
-    /// intent for a bot: not the same prompt as <c>MayAsync</c>, and a bot
-    /// answers the two differently. One of the two goes with
-    /// <c>IPlayerAgent</c> (step 8.6).</summary>
-    public static Task<bool> YesNoAsync(
-        this IDecisions decisions, Player player, GameContext? view, string question, string? sourceName,
-        CancellationToken ct = default) =>
-        decisions.Ask(
-            new YesNo(player, new DecisionContext(DecisionReason.May, question)
-            {
-                View = view,
-                SourceName = sourceName,
-            })
-            {
-                Via = PromptMethod.ChooseYesNoNamed,
-            },
-            ct);
-
     /// <summary>CR 700.2 — one mode of <paramref name="modes"/>, by index.</summary>
     public static async Task<int> ModeAsync(
         this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<string> modes,
@@ -133,20 +115,32 @@ internal static class EffectQuestions
             ct);
 
     /// <summary>CR 701.22 — scry.</summary>
+    public static Task<ScryAction.ScryDecision> ScryAsync(
+        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct) =>
+        AgentDecisions.Of(agent).ScryAsync(player, view, peeked, ct);
+
+    /// <summary>CR 701.22 — scry.</summary>
     public static async Task<ScryAction.ScryDecision> ScryAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct)
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,
+        CancellationToken ct = default)
     {
-        var separated = await AgentDecisions.Of(agent).Ask(
+        var separated = await decisions.Ask(
             new Separate(player, new DecisionContext(DecisionReason.Scry) { View = view }, peeked),
             ct).ConfigureAwait(false);
         return new ScryAction.ScryDecision(ToBottom: separated.Rest, TopOrder: separated.Kept);
     }
 
     /// <summary>CR 701.25 — surveil.</summary>
+    public static Task<SurveilAction.SurveilDecision> SurveilAsync(
+        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct) =>
+        AgentDecisions.Of(agent).SurveilAsync(player, view, peeked, ct);
+
+    /// <summary>CR 701.25 — surveil.</summary>
     public static async Task<SurveilAction.SurveilDecision> SurveilAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct)
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,
+        CancellationToken ct = default)
     {
-        var separated = await AgentDecisions.Of(agent).Ask(
+        var separated = await decisions.Ask(
             new Separate(player, new DecisionContext(DecisionReason.Surveil) { View = view }, peeked),
             ct).ConfigureAwait(false);
         return new SurveilAction.SurveilDecision(ToGraveyard: separated.Rest, TopOrder: separated.Kept);
@@ -158,7 +152,21 @@ internal static class EffectQuestions
     public static Task<ICard?> LibraryPickAsync(
         IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> candidates, string label,
         CancellationToken ct, bool mayDecline = true) =>
-        AgentDecisions.Of(agent).Ask(
+        AgentDecisions.Of(agent).LibraryPickAsync(player, view, candidates, label, ct, mayDecline);
+
+    /// <summary>
+    /// A card taken from a library: one a search finds, or one of the cards
+    /// an effect looks at there. A search for a card with a stated quality may
+    /// find nothing (CR 701.23b), as may a "you may" or an "up to".
+    /// <paramref name="mayDecline"/> is false where a card must be taken: "put
+    /// one of them into your hand" (CR 608.2d). The channel then refuses
+    /// "none", and the seat's prompt offers none (#5199). A search for just "a card" must find one too (CR 701.23d);
+    /// the searches do not all say so yet (#5132).
+    /// </summary>
+    public static Task<ICard?> LibraryPickAsync(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> candidates, string label,
+        CancellationToken ct = default, bool mayDecline = true) =>
+        decisions.Ask(
             new ChooseOne<ICard>(
                 player,
                 new DecisionContext(DecisionReason.LibrarySearch, label) { View = view, Intent = BotIntent.Tutor },
@@ -227,16 +235,11 @@ internal static class EffectQuestions
         CancellationToken ct = default) =>
         (await decisions.Ask(PileCard(player, candidates, label, intent, optional: false), ct).ConfigureAwait(false))!;
 
-    /// <summary>A card of a pile, or none, put to the same prompt as a pick
-    /// that must be made. <c>IPlayerAgent</c> has a second prompt for "you may"
-    /// (<c>ChooseOptionalFromPileAsync</c>); the callers of this one never used
-    /// it. One of the two goes with <c>IPlayerAgent</c> (step 8.6).</summary>
+    /// <summary>"You may": a card of a pile, or none.</summary>
     public static Task<ICard?> MayFromPileAsync(
         this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent,
         CancellationToken ct = default) =>
-        decisions.Ask(
-            PileCard(player, candidates, label, intent, optional: true) with { Via = PromptMethod.ChooseFromPile },
-            ct);
+        decisions.Ask(PileCard(player, candidates, label, intent, optional: true), ct);
 
     /// <summary>One of <paramref name="eligible"/> among the cards revealed.</summary>
     public static Task<ICard?> FromRevealedAsync(

@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Flying (CR 702.9) + Haste (CR 702.10)</b> — <see cref="KeywordAbility"/>
 ///   markers consumed by the combat / summoning-sickness subsystem.
 /// - <b>"This creature can't block" (CR 509.1b)</b> — a non-expiring
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> targeting the Chick itself,
 ///   registered on the card's <see cref="Creature.ActiveEffects"/> so the
 ///   combat validator (<c>CombatValidator.CanBlock</c>) rejects it as a
@@ -109,8 +109,8 @@ public static class PhoenixChickFactory
         // CombatValidator.CanBlock via the card's ContinuousEffectsService.
         card.ActiveEffects ??= new ContinuousEffectsService();
         card.ActiveEffects.Register(
-            new CombatRestrictionEffect(
-                CombatRestriction.CannotBlock, card, expiresAtEndOfTurn: false));
+            RuleEffects.Cant(
+                CombatRestriction.CannotBlock, card, untilEndOfTurn: false));
 
         // CR 508.1f / CR 603.6d — "Whenever you attack with three or more
         // creatures, you may pay {R}{R}. If you do, return this card from your

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -176,24 +177,18 @@ public static class ConsultTheStarChartsFactory
     /// </summary>
     private static async ValueTask<List<ICard>> SelectForHandAsync(Player caster, List<ICard> peeked, int take, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(caster);
         var remaining = new List<ICard>(peeked);
         var chosen = new List<ICard>(take);
 
         for (var i = 0; i < take && remaining.Count > 0; i++)
         {
             ICard pick;
-            if (agent != null)
+            if (ctx.Decisions.IsSeated(caster))
             {
-                var result = await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: remaining,
-                    kindLabel: "card to put into your hand")
-                    .ConfigureAwait(false);
-
-                pick = result != null && remaining.Contains(result)
-                    ? result
-                    : remaining[0];
+                pick = (await ctx.Decisions.LibraryPickAsync(
+                    caster, ctx.Game, remaining,
+                    "card to put into your hand", ctx.Ct, mayDecline: false)
+                    .ConfigureAwait(false))!;
             }
             else
             {

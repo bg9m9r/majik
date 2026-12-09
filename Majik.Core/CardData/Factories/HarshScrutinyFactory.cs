@@ -159,10 +159,10 @@ public static class HarshScrutinyFactory
                             pick.SetZone(ZoneType.Graveyard);
                         }
 
-                        // CR 701.20 — "Scry 1." The caster looks at the top
-                        // card and may bottom it. Decision via the agent's
-                        // ChooseScryDecisionAsync (ctx may be null in a v1
-                        // effect closure); with no agent the peeked card goes
+                        // CR 701.22 — "Scry 1." The caster looks at the top
+                        // card and may bottom it. Decision via the handed
+                        // agent (no view in a v1 effect closure); with no
+                        // agent the peeked card goes
                         // to the bottom (pre-agent default). Empty library →
                         // peek is empty → no-op.
                         var peeked = ScryAction.Peek(caster, ScryAmount);
@@ -171,8 +171,8 @@ public static class HarshScrutinyFactory
                             ScryAction.ScryDecision decision;
                             if (agent != null)
                             {
-                                decision = await agent
-                                    .ChooseScryDecisionAsync(null, peeked)
+                                decision = await EffectQuestions
+                                    .ScryAsync(agent, caster, null, peeked, default)
                                     .ConfigureAwait(false);
                             }
                             else

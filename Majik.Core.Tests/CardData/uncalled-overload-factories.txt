@@ -207,7 +207,6 @@ DeathcapMarionetteFactory
 DecreeOfPainFactory
 DefenseGridFactory
 DelverOfSecretsFactory
-DemilichFactory
 DemonicDreadFactory
 DenOfTheBugbearFactory
 DesertCerodonFactory

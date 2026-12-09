@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -166,11 +167,10 @@ public static class SojournersCompanionFactory
                     return;
                 }
 
-                var agent = ctx.AgentFor(owner);
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                            candidates: candidates,
-                            kindLabel: "basic land card").ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(owner)
+                    ? (await ctx.Decisions.LibraryPickAsync(
+                        owner, ctx.Game, candidates,
+                        "basic land card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];
 
                 if (pick != null)

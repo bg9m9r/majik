@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -89,21 +90,12 @@ public static class AnticipateFactory
                 // SleightOfHandFactory / every other look-and-pick factory's
                 // default).
                 ICard pickForHand;
-                var agent = ctx.AgentFor(caster);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(caster))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    var chosen = (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                        candidates: peeked,
-                        kindLabel: "card to put into your hand").ConfigureAwait(false));
-
-                    // Defensive: if the agent returns null (declines) or a
-                    // card the peek didn't surface, fall back to the
-                    // deterministic first-card pick. Anticipate is mandatory
-                    // — the controller MUST put one of them into their hand.
-                    pickForHand = chosen != null && peeked.Contains(chosen)
-                        ? chosen
-                        : peeked[0];
+                    pickForHand = (await ctx.Decisions.LibraryPickAsync(
+                        caster, ctx.Game, peeked,
+                        "card to put into your hand", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
                 }
                 else
                 {

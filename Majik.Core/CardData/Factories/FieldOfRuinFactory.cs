@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -145,7 +146,7 @@ public static class FieldOfRuinFactory
                 // their land onto the battlefield and shuffles in turn.
                 foreach (var p in EachPlayer.Of(ctx))
                 {
-                    await TutorBasicLandToBattlefieldAsync(p).ConfigureAwait(false);
+                    await TutorBasicLandToBattlefieldAsync(ctx, p).ConfigureAwait(false);
                 }
 
             });
@@ -177,7 +178,7 @@ public static class FieldOfRuinFactory
     /// fire), then shuffle the library (CR 701.20a). Declined / empty-
     /// candidate searches still trigger the shuffle.
     /// </summary>
-    private static async ValueTask TutorBasicLandToBattlefieldAsync(Player player)
+    private static async ValueTask TutorBasicLandToBattlefieldAsync(ResolutionContext ctx, Player player)
     {
         if (player == null) return;
 
@@ -188,20 +189,17 @@ public static class FieldOfRuinFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            var agent = AgentRegistry.Get(player);
             // Build a minimal pick context — the engine's BuildPickContext
             // helper isn't reachable from a factory (internal), so we hand
             // the agent the candidate list and a label and let it score
             // (the LibraryPickPolicy reads off the candidate list only for
             // basic-land prompts — basic picks are uniform).
-            // ctx may be null in v1 factory closures (IPlayerAgent
-            // contract). The basic-land tutor is uniform across picks so
+            // No game view is shown, as before: the basic-land tutor is uniform across picks so
             // LibraryPickPolicy doesn't need board context for scoring.
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(
-                        ctx: null,
-                        candidates,
-                        "basic land card")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, null, candidates,
+                    "basic land card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }
