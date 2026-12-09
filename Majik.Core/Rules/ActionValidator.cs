@@ -60,7 +60,7 @@ public class ActionValidator
             ?? CheckCastZoneGates(action)
             ?? CheckProposalGates(action.Card, action.Player, action.AlternativeCost, out minimumX)
             ?? CheckPlayerTargetGate(action.Player, action.Targets, action.Card)
-            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec)
+            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec, action.Card)
             ?? ValidationResult.Valid(minimumX);
     }
 
@@ -421,12 +421,14 @@ public class ActionValidator
     /// <see cref="CheckPlayerTargetGate"/>; this gate additionally type-filters
     /// every chosen object against the declared spec.</para></summary>
     private static ValidationResult? CheckDeclaredTargetGate(
-        Player? caster, IReadOnlyList<object>? targets, TargetTypeFilter? spec)
+        Player? caster, IReadOnlyList<object>? targets, TargetTypeFilter? spec, Cards.ICard? source)
     {
         if (spec == null || targets == null || caster == null) return null;
         foreach (var target in targets)
         {
-            if (!Majik.Core.Targeting.TargetLegality.IsLegal(spec, target, caster))
+            // #5299 — with the source, so "hexproof from" and protection
+            // (CR 702.11d, 702.16b) agree with the prompt and the 608.2b recheck.
+            if (!Majik.Core.Targeting.TargetLegality.IsLegal(spec, target, caster, source))
             {
                 var label = (target as Cards.ICard)?.Name
                     ?? (target as Player)?.Name
@@ -508,7 +510,7 @@ public class ActionValidator
                 action.Player, action.Targets, action.Ability.Source as Cards.ICard)
             // CR 602.1b / 601.2c — declared-target-type legality (shared with
             // cast path); reject an illegal target at activation declaration.
-            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec)
+            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec, action.Ability.Source as Cards.ICard)
             ?? ValidationResult.Valid();
     }
 

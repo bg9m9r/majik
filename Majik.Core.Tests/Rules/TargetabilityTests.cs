@@ -114,6 +114,17 @@ public class TargetabilityTests
     }
 
     [Fact]
+    public void APermanentThatLostHexproof_CanBeTargeted()
+    {
+        var relic = Bobs(new Artifact("Relic", "{2}"), "Hexproof");
+        Targetability.CanTarget(relic, Alice, Spell("{R}")).Should().BeFalse("CR 702.11b");
+
+        _game.Services.Effects.Register(AbilityEffects.RemoveUntilEndOfTurn(relic, "Hexproof"));
+
+        Targetability.CanTarget(relic, Alice, Spell("{R}")).Should().BeTrue("its keywords are read after the layers, now (CR 613.1f)");
+    }
+
+    [Fact]
     public void APlayersHexproofFrom_StopsOpponentsMatchingSources()
     {
         _game.Services.Effects.Register(RuleEffects.PlayersHaveHexproofFromThisTurn(

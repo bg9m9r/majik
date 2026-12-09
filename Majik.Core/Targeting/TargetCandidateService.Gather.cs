@@ -237,7 +237,7 @@ public static partial class TargetCandidateService
         s.Card is { } card && CurrentTypes.HasType(card, CardType.Creature);
 
     /// <summary>
-    /// CR 115.4 / 702.11 / 702.16 / 702.18 — can a spell or ability
+    /// CR 115.2 / 702.11 / 702.16 / 702.18 — can a spell or ability
     /// controlled by <paramref name="controller"/>, from
     /// <paramref name="source"/>, target <paramref name="o"/> right now? The
     /// one targetability predicate, <see cref="Majik.Core.Rules.Targetability"/>
