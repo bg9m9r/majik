@@ -110,12 +110,13 @@ public sealed class BloodForBonesTemplate : ISpellTemplate
     {
         if (!Detect(ctx.RawText, ctx.Text)) return null;
 
-        var caster = ctx.Caster;
+        var bound = ctx.Caster;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("blood for bones", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("blood for bones", rc =>
             {
+                var caster = rc.YouOf(bound);
                 var gy = caster.Zones.Graveyard.GetCards()
                     .OfType<Creature>()
                     .ToList();
@@ -171,7 +172,7 @@ public sealed class InfernalPlungeTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[] { Effect.WithContext("add RRR", rc =>
             {
-                caster.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("RRR"), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
+                rc.YouOf(caster).AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("RRR"), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }) },
             AdditionalCosts: new IAdditionalCost[] { new SacrificeACreatureAdditionalCost() });
     }
@@ -233,13 +234,13 @@ public sealed class FlingLikeTemplate : ISpellTemplate
             {
                 var target = resolver(p.Targets[0][0]);
                 var sacrificed = SacrificeCostHelpers.SacrificedCreature(p);
-                return new IEffect[] { new Effect("fling-like damage", () =>
+                return new IEffect[] { Effect.WithContext("fling-like damage", rc =>
                 {
                     if (sacrificed == null) return;
                     var dmg = sacrificed.View.Power;
                     if (dmg <= 0) return;
                     Majik.Core.Primitives.Fx.DealDamageAny(target, dmg);
-                    if (lifeGain) Fx.GainLife(caster, dmg);
+                    if (lifeGain) Fx.GainLife(rc.YouOf(caster), dmg);
                 }) };
             },
             AdditionalCosts: new IAdditionalCost[] { new SacrificeACreatureAdditionalCost() });
@@ -361,20 +362,21 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var sacrificed = SacrificeCostHelpers.SacrificedCreature(p);
-                return new IEffect[] { new Effect("life's legacy", () =>
+                return new IEffect[] { Effect.WithContext("life's legacy", rc =>
                 {
+                    var you = rc.YouOf(caster);
                     if (sacrificed == null) return;
                     var n = sacrificed.View.Power;
                     for (var i = 0; i < n; i++)
                     {
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
+                        var top = you.Zones.Library.GetCards().FirstOrDefault();
                         if (top == null) break;
-                        Fx.CompleteDraw(caster, top);
+                        Fx.CompleteDraw(you, top);
                     }
                     if (drawAndGain)
                     {
                         var t = sacrificed.View.Toughness;
-                        if (t > 0) Fx.GainLife(caster, t);
+                        if (t > 0) Fx.GainLife(you, t);
                     }
                 }) };
             },
@@ -570,7 +572,7 @@ public sealed class KuldothaRebirthTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[]
             {
-                new Effect("kuldotha rebirth: create three 1/1 red Goblins", () =>
+                Effect.WithContext("kuldotha rebirth: create three 1/1 red Goblins", rc =>
                 {
                     // CR 111 / CR 111.4 — three 1/1 red Goblin creature tokens.
                     var spec = new Majik.Core.Tokens.TokenFactory.TokenSpec(
@@ -582,7 +584,7 @@ public sealed class KuldothaRebirthTemplate : ISpellTemplate
                         Colors: new[] { Majik.Core.ValueObjects.ManaColor.Red });
 
                     for (var i = 0; i < TokenCount; i++)
-                        Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(spec, caster, zones);
+                        Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(spec, rc.YouOf(caster), zones);
                 }),
             },
             // CR 601.2f — "As an additional cost to cast this spell, sacrifice

@@ -62,9 +62,10 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: targets,
-            EffectFactory: p => new IEffect[] { new Effect($"multi copy ({pool})", () =>
+            EffectFactory: p => new IEffect[] { Effect.WithContext($"multi copy ({pool})", rc =>
             {
-                var sources = ResolveSources(pool, caster, resolver, p);
+                var you = rc.YouOf(caster);
+                var sources = ResolveSources(pool, you, resolver, p);
                 foreach (var src in sources)
                 {
                     var keywords = src.Abilities.OfType<KeywordAbility>()
@@ -83,7 +84,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                         Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),
                         Keywords: keywords,
                         Colors: colours);
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones: null);
+                    TokenFactory.CreateOnBattlefield(spec, you, zones: null);
                 }
             }) });
     }

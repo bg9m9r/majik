@@ -1,5 +1,7 @@
 using FluentAssertions;
+using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Zones;
 using Xunit;
@@ -82,5 +84,83 @@ public partial class FactorySpellsInAGameTests
 
         t.Bob.Zones.Battlefield.GetCards().Count(c => c.Name == "Treasure").Should().Be(1, "the copy's Treasure is its controller's");
         t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Treasure").Should().Be(1);
+    }
+
+    // Tokens (CreateTokensSpell): "Create two 1/1 red Goblin creature tokens."
+    [Fact]
+    public async Task DragonFodder_CopiedByBob_MakesBobsGoblins()
+    {
+        var alice = new Seat { Hand = ["Dragon Fodder"], Lands = Lands(CardSubtype.Mountain, 2) };
+        var bob = new Seat { Hand = ["Reverberate"], Lands = Lands(CardSubtype.Mountain, 2) };
+        var t = Build(alice, bob);
+        var spell = t.Find(t.Alice, "Dragon Fodder", ZoneType.Hand)!;
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Dragon Fodder", () => true),
+            new Step(false, "Reverberate", () => spell.Zone == ZoneType.Stack) { Targets = ["Dragon Fodder"] });
+
+        t.Bob.Zones.Battlefield.GetCards().OfType<Permanent>().Count(c => c.IsToken).Should().Be(2, "CR 707.10: the copy's \"create\" is for Bob");
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(c => c.IsToken).Should().Be(2);
+    }
+
+    // Counters (CreaturesGetPlusCounterSpell): "Put a +1/+1 counter on each creature you control."
+    [Fact]
+    public async Task BasrisSolidarity_CopiedByBob_CountersOnBobsCreatures()
+    {
+        var alice = new Seat { Hand = ["Basri's Solidarity"], Battlefield = ["Grizzly Bears"], Lands = Lands(CardSubtype.Plains, 2) };
+        var bob = new Seat { Hand = ["Reverberate"], Battlefield = ["Runeclaw Bear"], Lands = Lands(CardSubtype.Mountain, 2) };
+        var t = Build(alice, bob);
+        var spell = t.Find(t.Alice, "Basri's Solidarity", ZoneType.Hand)!;
+        var bears = (Permanent)t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield)!;
+        var runeclaw = (Permanent)t.Find(t.Bob, "Runeclaw Bear", ZoneType.Battlefield)!;
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Basri's Solidarity", () => true),
+            new Step(false, "Reverberate", () => spell.Zone == ZoneType.Stack) { Targets = ["Basri's Solidarity"] });
+
+        runeclaw.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "the copy's \"each creature you control\" is Bob's");
+        bears.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1, "only the original puts a counter on Alice's creature");
+    }
+
+    // Search (SearchLibrarySpell): "Search your library for a land card, reveal it, put it into your hand, then shuffle."
+    [Fact]
+    public async Task SylvanScrying_CopiedByBob_SearchesBobsLibrary()
+    {
+        var alice = new Seat { Hand = ["Sylvan Scrying"], Library = ["Plains"], Picks = ["Plains"], Lands = Lands(CardSubtype.Forest, 2) };
+        var bob = new Seat { Hand = ["Reverberate"], Library = ["Island"], Picks = ["Island"], Lands = Lands(CardSubtype.Mountain, 2) };
+        var t = Build(alice, bob);
+        var spell = t.Find(t.Alice, "Sylvan Scrying", ZoneType.Hand)!;
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Sylvan Scrying", () => true),
+            new Step(false, "Reverberate", () => spell.Zone == ZoneType.Stack) { Targets = ["Sylvan Scrying"] });
+
+        t.Find(t.Bob, "Island", ZoneType.Hand).Should().NotBeNull("CR 701.23a: the copy's controller searches their own library");
+        t.Find(t.Alice, "Plains", ZoneType.Hand).Should().NotBeNull("the original searches Alice's");
+        t.Alice.Zones.Hand.GetCards().Count(c => c.Name == "Plains").Should().Be(1, "Alice searches once, not twice");
+    }
+
+    // Library (LookAtTopPutKInHandSpell): "Look at the top four cards of your library. Put two of those
+    // cards into your hand and the rest into your graveyard."
+    [Fact]
+    public async Task ScatteredThoughts_CopiedByBob_LooksAtBobsLibrary()
+    {
+        var alice = new Seat { Hand = ["Scattered Thoughts"], Lands = Lands(CardSubtype.Island, 4) };
+        var bob = new Seat { Hand = ["Reverberate"], Lands = Lands(CardSubtype.Mountain, 2) };
+        var t = Build(alice, bob);
+        var spell = t.Find(t.Alice, "Scattered Thoughts", ZoneType.Hand)!;
+        var bobLibrary = t.Bob.Zones.Library.GetCards().Count();
+        var aliceLibrary = t.Alice.Zones.Library.GetCards().Count();
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Scattered Thoughts", () => true),
+            new Step(false, "Reverberate", () => spell.Zone == ZoneType.Stack) { Targets = ["Scattered Thoughts"] });
+
+        // Each library gave its opening hand and four cards to one Scattered Thoughts.
+        (aliceLibrary - t.Alice.Zones.Library.GetCards().Count()).Should().Be(
+            bobLibrary - t.Bob.Zones.Library.GetCards().Count(),
+            "the copy looks at the top four of Bob's own library, the original at Alice's");
+        t.Bob.Zones.Graveyard.GetCards().Count(c => c.Name != "Reverberate" && ReferenceEquals(c.Owner, t.Bob))
+            .Should().Be(2, "the copy puts the other two of Bob's four into his graveyard");
     }
 }

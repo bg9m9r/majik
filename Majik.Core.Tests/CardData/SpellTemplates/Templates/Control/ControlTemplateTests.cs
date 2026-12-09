@@ -1,8 +1,11 @@
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.CardData.SpellTemplates.Templates.Control;
 using Majik.Core.Effects;
+using Majik.Core.Game;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Xunit;
 using Majik.TestSupport;
@@ -62,5 +65,27 @@ public class ControlTemplateTests
         new GainControlTemplate()
             .TryBind(Ctx("Gain control of target creature.", effects: null))
             .Should().BeNull();
+    }
+
+    /// <summary>
+    /// #5274 — "Gain control of target creature." gives control to the
+    /// controller of the spell as it resolves (CR 109.5; a copy's controller,
+    /// CR 707.10), not to the player the template was bound for. No castable
+    /// card of the pool reaches this permanent-steal template yet (Dominate is
+    /// a new card), so the proof is at the effect.
+    /// </summary>
+    [Fact]
+    public async Task GainControlSpell_GivesControlToTheResolvingController_NotToThePlayerItWasBuiltFor()
+    {
+        var def = new GainControlTemplate()
+            .TryBind(Ctx("Gain control of target creature.", _game.Services.Effects))!;
+        var bears = _game.Place(_game.Alice, "Grizzly Bears");
+        var targets = new[] { new object[] { bears } };
+
+        var effects = def.EffectFactory(new ChosenSpellParams(null, null, targets, PaymentPlan.Empty));
+        var rc = new ResolutionContext(_game.Bob, null, _game.Context(_game.Bob), targets);
+        foreach (var effect in effects) await effect.ExecuteAsync(rc);
+
+        bears.Controller.Should().BeSameAs(_game.Bob, "Bob controls the resolving spell, so Bob is \"you\"");
     }
 }

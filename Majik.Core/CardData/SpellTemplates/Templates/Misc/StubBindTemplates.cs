@@ -204,9 +204,9 @@ public sealed class UntapAllYourCreaturesTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("untap your creatures", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("untap your creatures", rc =>
             {
-                foreach (var p in caster.Zones.Battlefield.GetCards().Creatures())
+                foreach (var p in rc.YouOf(caster).Zones.Battlefield.GetCards().Creatures())
                 {
                     Majik.Core.Primitives.Fx.Untap(p);
                 }
@@ -241,9 +241,9 @@ public sealed class PlusOneCounterEachYouControlTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("+1/+1 each you control", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("+1/+1 each you control", rc =>
             {
-                foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
+                foreach (var c in rc.YouOf(caster).Zones.Battlefield.GetCards().Creatures())
                 {
                     CountersService.Add(c, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                 }
@@ -542,7 +542,7 @@ public sealed class AddFixedManaTemplate : ISpellTemplate
             EffectFactory: _ => new IEffect[] { Effect.WithContext($"add {compact}", rc =>
             {
                 var cost = Majik.Core.ValueObjects.ManaCost.Parse(compact);
-                caster.AddManaToPool(cost, rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
+                rc.YouOf(caster).AddManaToPool(cost, rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }) });
     }
 }
@@ -1056,11 +1056,11 @@ public sealed class ReturnAllPermanentsTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: p => new IEffect[] { new Effect($"return all {kind} permanents", () =>
+            EffectFactory: p => new IEffect[] { Effect.WithContext($"return all {kind} permanents", rc =>
             {
                 // #4005 — every permanent of the named kind, whoever controls
                 // it, to its owner's hand.
-                var snap = EveryBattlefield.Permanents(caster, p).Where(matches).ToList();
+                var snap = EveryBattlefield.Permanents(rc.YouOf(caster), p).Where(matches).ToList();
                 foreach (var c in snap)
                 {
                     var owner = c.Owner;

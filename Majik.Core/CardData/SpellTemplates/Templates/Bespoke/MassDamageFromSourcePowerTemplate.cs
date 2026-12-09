@@ -75,7 +75,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
             {
                 var source = resolver(param.Targets[0][0]);
                 var allPlayers = param.AllPlayers;
-                return new IEffect[] { new Effect("mass damage from source power", () =>
+                return new IEffect[] { Effect.WithContext("mass damage from source power", rc =>
                 {
                     if (source is not Creature sc) return;
                     var power = sc.Power;
@@ -86,7 +86,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                     // canonical handle (plumbed through SpellCastFlow); for
                     // legacy callers that build params by hand, fall back to
                     // the caster's own battlefield view.
-                    var players = allPlayers ?? new[] { caster };
+                    var players = allPlayers ?? new[] { rc.YouOf(caster) };
                     var seen = new HashSet<Permanent>();
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                     {
@@ -101,7 +101,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                     {
                         foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                         {
-                            if (ReferenceEquals(pl, caster)) continue;
+                            if (ReferenceEquals(pl, rc.YouOf(caster))) continue;
                             Majik.Core.Primitives.Fx.DealDamageFrom(sc, pl, power);
                         }
                     }

@@ -111,6 +111,7 @@ activated	CardData/Factories/WishclawTalismanFactory.cs	1
 activated	CardData/Factories/YavimayaElderFactory.cs	1
 activated	CardData/Factories/YawgmothFactory.cs	1
 activated	CardData/Factories/YawgmothsBargainFactory.cs	1
+effect	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	1
 triggered	CardData/Factories/AbbotOfKeralKeepFactory.cs	1
 triggered	CardData/Factories/AbhorrentOculusFactory.cs	1
 triggered	CardData/Factories/AbolethSpawnFactory.cs	1

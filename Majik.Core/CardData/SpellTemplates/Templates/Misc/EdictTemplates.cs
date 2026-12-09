@@ -185,16 +185,21 @@ public static class Edict
                 : Array.Empty<TargetRequest>(),
             EffectFactory: p =>
             {
-                IReadOnlyList<Player> victims = targeted
-                    ? (p.Targets.Count > 0 && p.Targets[0].Count > 0 && ctx.Resolver(p.Targets[0][0]) is Player tp
+                IReadOnlyList<Player> targetedVictims =
+                    p.Targets.Count > 0 && p.Targets[0].Count > 0 && ctx.Resolver(p.Targets[0][0]) is Player tp
                         ? new[] { tp }
-                        : Array.Empty<Player>())
-                    : (p.AllPlayers ?? ctx.Players ?? Array.Empty<Player>())
-                        .Where(pl => !ReferenceEquals(pl, caster)).ToList();
+                        : Array.Empty<Player>();
                 return new IEffect[]
                 {
                     new Effect($"{who} sacrifices a {kind} of their choice", async rc =>
                     {
+                        // "Each opponent": the opponents of the spell's controller
+                        // as it resolves (CR 109.5; a copy's, CR 707.10).
+                        var you = rc.YouOf(caster);
+                        IReadOnlyList<Player> victims = targeted
+                            ? targetedVictims
+                            : (p.AllPlayers ?? ctx.Players ?? Array.Empty<Player>())
+                                .Where(pl => !ReferenceEquals(pl, you)).ToList();
                         // CR 101.4 — the victims choose in APNAP order, then
                         // the chosen permanents are sacrificed together. CR
                         // 701.21a — each chooses among every permanent of the

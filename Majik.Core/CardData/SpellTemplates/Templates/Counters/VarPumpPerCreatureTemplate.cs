@@ -58,10 +58,10 @@ public sealed class VarPumpPerCreatureTemplate : ISpellTemplate
             EffectFactory: param =>
             {
                 var target = resolver(param.Targets[0][0]);
-                return new IEffect[] { new Effect("var pump per creature EOT", () =>
+                return new IEffect[] { Effect.WithContext("var pump per creature EOT", rc =>
                 {
                     if (target is not Permanent c || !c.IsEffectivelyCreature() || c.ActiveEffects is null) return;
-                    var n = caster.Zones.Battlefield.GetCards().Creatures().Count();
+                    var n = rc.YouOf(caster).Zones.Battlefield.GetCards().Creatures().Count();
                     if (n > 0) c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, n, n));
                     if (!string.IsNullOrEmpty(kw))
                     {

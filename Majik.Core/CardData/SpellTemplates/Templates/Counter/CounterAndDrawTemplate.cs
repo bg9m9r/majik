@@ -64,7 +64,7 @@ public sealed class CounterAndDrawTemplate : ISpellTemplate
                         if (!live.GetAll().Contains(spell)) return ValueTask.CompletedTask;
                         // CR 701.5b — an uncounterable spell survives; the draw still happens.
                         OracleSpellBinder.CounterSpell(live, spell, destination);
-                        Fx.DrawCards(caster, count);
+                        Fx.DrawCards(rc.YouOf(caster), count);
                         return ValueTask.CompletedTask;
                     }),
                 };

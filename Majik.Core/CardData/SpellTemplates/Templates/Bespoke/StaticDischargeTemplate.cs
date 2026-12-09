@@ -94,13 +94,14 @@ public sealed class StaticDischargeTemplate : ISpellTemplate
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect(
+                    Effect.WithContext(
                         "Static Discharge: deal intensity damage, then intensify by 1",
-                        () =>
+                        rc =>
                         {
-                            var intensity = IntensifyHelper.IntensityOf(caster, cardName);
+                            var you = rc.YouOf(caster);
+                            var intensity = IntensifyHelper.IntensityOf(you, cardName);
                             if (intensity > 0) Fx.DealDamageAny(target, intensity);
-                            IntensifyHelper.IntensifyOwnedCopies(caster, cardName, intensifyBy);
+                            IntensifyHelper.IntensifyOwnedCopies(you, cardName, intensifyBy);
                         }),
                 };
             });
