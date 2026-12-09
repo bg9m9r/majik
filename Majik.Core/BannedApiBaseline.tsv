@@ -70,8 +70,6 @@ non-static card lambda	CardData/Factories/AgathasSoulCauldronFactory.cs	5
 non-static card lambda	CardData/Factories/AgnaQelaFactory.cs	2
 class test: Creature	CardData/Factories/AjaniCallerOfThePrideFactory.cs	2
 non-static card lambda	CardData/Factories/AjaniCallerOfThePrideFactory.cs	5
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/AjaniNacatlPariahFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/AjaniNacatlPariahFactory.cs	1
 non-static card lambda	CardData/Factories/AjaniNacatlPariahFactory.cs	7
 class test: Creature	CardData/Factories/AjaniPridemateFactory.cs	1
 non-static card lambda	CardData/Factories/AkoumHellhoundFactory.cs	1
@@ -122,8 +120,6 @@ ICard.HasType(CardType)	CardData/Factories/ArborealGrazerFactory.cs	1
 non-static card lambda	CardData/Factories/ArborealGrazerFactory.cs	1
 non-static card lambda	CardData/Factories/ArcboundRavagerFactory.cs	1
 non-static card lambda	CardData/Factories/ArchitectOfRestorationFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/ArchitectsOfWillFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/ArchitectsOfWillFactory.cs	1
 non-static card lambda	CardData/Factories/ArchitectsOfWillFactory.cs	1
 non-static card lambda	CardData/Factories/ArchiveTrapFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/ArchmageOfRunesFactory.cs	4
@@ -228,8 +224,6 @@ non-static card lambda	CardData/Factories/BedlamRevelerFactory.cs	3
 class test: Creature	CardData/Factories/BefoulFactory.cs	1
 class test: Land	CardData/Factories/BefoulFactory.cs	2
 non-static card lambda	CardData/Factories/BefoulFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/BeholdTheMultiverseFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/BeholdTheMultiverseFactory.cs	1
 non-static card lambda	CardData/Factories/BeholdTheMultiverseFactory.cs	1
 ResolutionContext.AgentFor(Player)	CardData/Factories/BellowingCrierFactory.cs	1
 non-static card lambda	CardData/Factories/BellowingCrierFactory.cs	1
@@ -288,7 +282,6 @@ non-static card lambda	CardData/Factories/BloodmadVampireFactory.cs	2
 non-static card lambda	CardData/Factories/BloodrageVampireFactory.cs	2
 non-static card lambda	CardData/Factories/BloodsoakedChampionFactory.cs	4
 Card.HasType(CardType)	CardData/Factories/BloodthirstyAdversaryFactory.cs	2
-IPlayerAgent.ChooseTargetsAsync(GameContext, TargetRequest, CancellationToken)	CardData/Factories/BloodthirstyAdversaryFactory.cs	1
 non-static card lambda	CardData/Factories/BloodthirstyAdversaryFactory.cs	3
 non-static card lambda	CardData/Factories/BloodthirstyConquerorFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/BloodtitheHarvesterFactory.cs	1
@@ -304,8 +297,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/BoilFactory.cs	1
 non-static card lambda	CardData/Factories/BoilFactory.cs	1
 non-static card lambda	CardData/Factories/BojukaBogFactory.cs	1
 non-static card lambda	CardData/Factories/BolassCitadelFactory.cs	3
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/BoltOfKeranosFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/BoltOfKeranosFactory.cs	1
 non-static card lambda	CardData/Factories/BoltOfKeranosFactory.cs	2
 non-static card lambda	CardData/Factories/BoltwaveFactory.cs	1
 non-static card lambda	CardData/Factories/BomatCourierFactory.cs	2
@@ -445,8 +436,6 @@ non-static card lambda	CardData/Factories/CantripEffectComposer.cs	1
 non-static card lambda	CardData/Factories/CaptainsCallFactory.cs	1
 non-static card lambda	CardData/Factories/CaretakersTalentFactory.cs	7
 non-static card lambda	CardData/Factories/CarrionFeederFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/CarrotCakeFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/CarrotCakeFactory.cs	1
 non-static card lambda	CardData/Factories/CarrotCakeFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/CartoucheOfSolidarityFactory.cs	1
 non-static card lambda	CardData/Factories/CartoucheOfSolidarityFactory.cs	2
@@ -494,8 +483,6 @@ non-static card lambda	CardData/Factories/ChandraTorchOfDefianceFactory.cs	7
 ICard.HasType(CardType)	CardData/Factories/ChannelLandCycleFactory.cs	3
 non-static card lambda	CardData/Factories/ChannelLandCycleFactory.cs	6
 non-static card lambda	CardData/Factories/CharFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/CharmingPrinceFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/CharmingPrinceFactory.cs	1
 class test: Creature	CardData/Factories/CharmingPrinceFactory.cs	1
 non-static card lambda	CardData/Factories/CharmingPrinceFactory.cs	3
 ICard.HasSubtype(CardSubtype)	CardData/Factories/CheckLandCycleFactory.cs	1
@@ -622,8 +609,6 @@ non-static card lambda	CardData/Factories/CrypticSerpentFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/CultivatorColossusFactory.cs	2
 non-static card lambda	CardData/Factories/CultivatorColossusFactory.cs	3
 non-static card lambda	CardData/Factories/CunningWishFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/CuratorOfMysteriesFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/CuratorOfMysteriesFactory.cs	1
 non-static card lambda	CardData/Factories/CuratorOfMysteriesFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/CuriosityFactory.cs	1
 non-static card lambda	CardData/Factories/CuriosityFactory.cs	3
@@ -664,8 +649,6 @@ non-static card lambda	CardData/Factories/DarksteelForgeFactory.cs	1
 non-static card lambda	CardData/Factories/DarksteelReactorFactory.cs	1
 non-static card lambda	CardData/Factories/DauntlessBodyguardFactory.cs	1
 non-static card lambda	CardData/Factories/DauntlessVeteranFactory.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/DauthiVoidwalkerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/DauthiVoidwalkerFactory.cs	1
 non-static card lambda	CardData/Factories/DauthiVoidwalkerFactory.cs	2
 non-static card lambda	CardData/Factories/DayOfJudgmentFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/DaybreakCoronetFactory.cs	1
@@ -697,8 +680,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/DefileFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/DefileFactory.cs	1
 non-static card lambda	CardData/Factories/DefileFactory.cs	2
 non-static card lambda	CardData/Factories/DeflectingPalmFactory.cs	3
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/DeliberateFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/DeliberateFactory.cs	1
 non-static card lambda	CardData/Factories/DeliberateFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DelverOfSecretsFactory.cs	2
 non-static card lambda	CardData/Factories/DelverOfSecretsFactory.cs	1
@@ -737,8 +718,6 @@ non-static card lambda	CardData/Factories/DispatchFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/DispelFactory.cs	1
 non-static card lambda	CardData/Factories/DispelFactory.cs	2
 non-static card lambda	CardData/Factories/DisruptingShoalFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/DissolveFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/DissolveFactory.cs	1
 non-static card lambda	CardData/Factories/DissolveFactory.cs	2
 non-static card lambda	CardData/Factories/DistemperOfTheBloodFactory.cs	2
 non-static card lambda	CardData/Factories/DistortionStrikeFactory.cs	2
@@ -942,15 +921,11 @@ ICard.HasType(CardType)	CardData/Factories/FabledPassageFactory.cs	2
 non-static card lambda	CardData/Factories/FabledPassageFactory.cs	1
 non-static card lambda	CardData/Factories/FacelessHavenFactory.cs	1
 non-static card lambda	CardData/Factories/FactOrFictionFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/FadingHopeFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/FadingHopeFactory.cs	1
 non-static card lambda	CardData/Factories/FadingHopeFactory.cs	2
 non-static card lambda	CardData/Factories/FaebloomTrickFactory.cs	3
 non-static card lambda	CardData/Factories/FaerieConclaveFactory.cs	1
 non-static card lambda	CardData/Factories/FaerieMacabreFactory.cs	1
 non-static card lambda	CardData/Factories/FaerieMastermindFactory.cs	4
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/FaerieSeerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/FaerieSeerFactory.cs	1
 non-static card lambda	CardData/Factories/FaerieSeerFactory.cs	1
 non-static card lambda	CardData/Factories/FaithfulMendingFactory.cs	1
 non-static card lambda	CardData/Factories/FaithlessLootingFactory.cs	1
@@ -1318,8 +1293,6 @@ ICard.HasType(CardType)	CardData/Factories/GuttersnipeFactory.cs	2
 non-static card lambda	CardData/Factories/GuttersnipeFactory.cs	2
 class test: Land	CardData/Factories/HagraMaulingFactory.cs	1
 non-static card lambda	CardData/Factories/HagraMaulingFactory.cs	4
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/HalimarDepthsFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/HalimarDepthsFactory.cs	1
 non-static card lambda	CardData/Factories/HalimarDepthsFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/HallOfHeliodsGenerosityFactory.cs	1
 non-static card lambda	CardData/Factories/HallOfHeliodsGenerosityFactory.cs	1
@@ -1344,7 +1317,6 @@ non-static card lambda	CardData/Factories/HardenedTacticianFactory.cs	1
 class test: Creature	CardData/Factories/HarnessedLightningFactory.cs	1
 non-static card lambda	CardData/Factories/HarnessedLightningFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/HarshScrutinyFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/HarshScrutinyFactory.cs	1
 non-static card lambda	CardData/Factories/HarshScrutinyFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/HauntedRidgeFactory.cs	1
 non-static card lambda	CardData/Factories/HauntedRidgeFactory.cs	1
@@ -1551,8 +1523,6 @@ class test: Creature	CardData/Factories/KikiJikiMirrorBreakerFactory.cs	1
 non-static card lambda	CardData/Factories/KikiJikiMirrorBreakerFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/KilnFiendFactory.cs	2
 non-static card lambda	CardData/Factories/KilnFiendFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/KindledHeroismFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/KindledHeroismFactory.cs	1
 non-static card lambda	CardData/Factories/KindledHeroismFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/KirdApeFactory.cs	1
 class test: Creature	CardData/Factories/KirdApeFactory.cs	1
@@ -1596,8 +1566,6 @@ class test: Land	CardData/Factories/KothOfTheHammerFactory.cs	2
 non-static card lambda	CardData/Factories/KothOfTheHammerFactory.cs	3
 non-static card lambda	CardData/Factories/KozilekButcherOfTruthFactory.cs	4
 non-static card lambda	CardData/Factories/KozilekTheGreatDistortionFactory.cs	3
-AgentRegistry.Get(Player)	CardData/Factories/KozileksCommandFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/KozileksCommandFactory.cs	1
 non-static card lambda	CardData/Factories/KozileksCommandFactory.cs	5
 non-static card lambda	CardData/Factories/KozileksPredatorFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/KozileksReturnFactory.cs	1
@@ -1616,8 +1584,6 @@ ICard.HasType(CardType)	CardData/Factories/KrosanTuskerFactory.cs	1
 non-static card lambda	CardData/Factories/KrosanTuskerFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/KroxaTitanFactory.cs	1
 non-static card lambda	CardData/Factories/KroxaTitanFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/KutzilsFlankerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/KutzilsFlankerFactory.cs	1
 non-static card lambda	CardData/Factories/KutzilsFlankerFactory.cs	1
 non-static card lambda	CardData/Factories/LaboratoryManiacFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/LairOfTheHydraFactory.cs	1
@@ -1636,16 +1602,12 @@ non-static card lambda	CardData/Factories/LavaDartFactory.cs	2
 non-static card lambda	CardData/Factories/LavaSpikeFactory.cs	2
 non-static card lambda	CardData/Factories/LavaclawReachesFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/LeadTheStampedeFactory.cs	1
-IPlayerAgent.ChooseSurveilDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/LedgerShredderFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/LedgerShredderFactory.cs	1
 non-static card lambda	CardData/Factories/LedgerShredderFactory.cs	4
 non-static card lambda	CardData/Factories/LegionLeadershipFactory.cs	3
 non-static card lambda	CardData/Factories/LegionLoyalistFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/LegionWarbossFactory.cs	1
 new ContinuousEffectsService	CardData/Factories/LegionWarbossFactory.cs	1
 non-static card lambda	CardData/Factories/LegionWarbossFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/LembasFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/LembasFactory.cs	1
 non-static card lambda	CardData/Factories/LembasFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/LeoninRelicWarderFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/LeoninRelicWarderFactory.cs	2
@@ -1746,8 +1708,6 @@ non-static card lambda	CardData/Factories/MagebaneLizardFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/MagesAttendantFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/MagesAttendantFactory.cs	1
 non-static card lambda	CardData/Factories/MagesAttendantFactory.cs	3
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/MagmaJetFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/MagmaJetFactory.cs	1
 non-static card lambda	CardData/Factories/MagmaJetFactory.cs	2
 class test: Creature	CardData/Factories/MagmaSprayFactory.cs	1
 non-static card lambda	CardData/Factories/MagmaSprayFactory.cs	2
@@ -1833,9 +1793,7 @@ non-static card lambda	CardData/Factories/MightOfOldKrosaFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/MightOfTheMeekFactory.cs	1
 non-static card lambda	CardData/Factories/MightOfTheMeekFactory.cs	2
 non-static card lambda	CardData/Factories/MikokoroCenterOfTheSeaFactory.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/MimeoplasmReveredOneFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/MimeoplasmReveredOneFactory.cs	1
-class test: Creature	CardData/Factories/MimeoplasmReveredOneFactory.cs	4
+class test: Creature	CardData/Factories/MimeoplasmReveredOneFactory.cs	3
 non-static card lambda	CardData/Factories/MimeoplasmReveredOneFactory.cs	2
 class test: Creature	CardData/Factories/MindDrillAssailantFactory.cs	1
 non-static card lambda	CardData/Factories/MindDrillAssailantFactory.cs	1
@@ -1991,8 +1949,6 @@ non-static card lambda	CardData/Factories/NettlecystFactory.cs	1
 ICard.CardTypes	CardData/Factories/NighthawkScavengerFactory.cs	1
 non-static card lambda	CardData/Factories/NighthawkScavengerFactory.cs	1
 non-static card lambda	CardData/Factories/NightsWhisperFactory.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/NightshadeAssassinFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/NightshadeAssassinFactory.cs	1
 class test: Creature	CardData/Factories/NightshadeAssassinFactory.cs	3
 non-static card lambda	CardData/Factories/NightshadeAssassinFactory.cs	1
 non-static card lambda	CardData/Factories/NihilSpellbombFactory.cs	2
@@ -2013,8 +1969,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/NurturingPixieFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/NurturingPixieFactory.cs	2
 non-static card lambda	CardData/Factories/NurturingPixieFactory.cs	2
 non-static card lambda	CardData/Factories/NykthosShrineToNyxFactory.cs	2
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/OblivionSowerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/OblivionSowerFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/OblivionStoneFactory.cs	2
 non-static card lambda	CardData/Factories/OblivionStoneFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ObscuraStorefrontFactory.cs	1
@@ -2033,8 +1987,6 @@ Card.HasType(CardType)	CardData/Factories/OldGrowthTrollFactory.cs	1
 non-static card lambda	CardData/Factories/OldGrowthTrollFactory.cs	3
 ICard.HasSubtype(CardSubtype)	CardData/Factories/OliphantFactory.cs	1
 non-static card lambda	CardData/Factories/OliphantFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/OmenOfTheSeaFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/OmenOfTheSeaFactory.cs	1
 class test: Enchantment	CardData/Factories/OmenOfTheSeaFactory.cs	1
 non-static card lambda	CardData/Factories/OmenOfTheSeaFactory.cs	2
 non-static card lambda	CardData/Factories/OmnathLocusOfCreationFactory.cs	3
@@ -2162,16 +2114,12 @@ non-static card lambda	CardData/Factories/PlagueEngineerFactory.cs	3
 non-static card lambda	CardData/Factories/PlagueMyrFactory.cs	1
 non-static card lambda	CardData/Factories/PlaguecrafterFactory.cs	1
 non-static card lambda	CardData/Factories/PlatedGeopedeFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/PlayWithFireFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/PlayWithFireFactory.cs	1
 non-static card lambda	CardData/Factories/PlayWithFireFactory.cs	2
 class test: Creature	CardData/Factories/PlazaOfHeroesFactory.cs	1
 non-static card lambda	CardData/Factories/PlazaOfHeroesFactory.cs	3
 class test: Creature	CardData/Factories/PlumecreedEscortFactory.cs	1
 non-static card lambda	CardData/Factories/PlumecreedEscortFactory.cs	1
 non-static card lambda	CardData/Factories/PlummetFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/PonderFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/PonderFactory.cs	1
 non-static card lambda	CardData/Factories/PonderFactory.cs	1
 non-static card lambda	CardData/Factories/PongifyFactory.cs	2
 non-static card lambda	CardData/Factories/PortTownFactory.cs	1
@@ -2192,8 +2140,6 @@ non-static card lambda	CardData/Factories/PrimeSpeakerVannifarFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/PrimevalTitanFactory.cs	2
 non-static card lambda	CardData/Factories/PrimevalTitanFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/PrismariCharmFactory.cs	1
-IPlayerAgent.ChooseSurveilDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/PrismariCharmFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/PrismariCharmFactory.cs	1
 class test: Creature	CardData/Factories/PrismariCharmFactory.cs	1
 non-static card lambda	CardData/Factories/PrismariCharmFactory.cs	4
 Card.HasType(CardType)	CardData/Factories/PrismaticEndingFactory.cs	1
@@ -2245,8 +2191,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/QuirionRangerFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/QuirionRangerFactory.cs	2
 non-static card lambda	CardData/Factories/QuirionRangerFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/RabbitResponseFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/RabbitResponseFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/RabbitResponseFactory.cs	1
 non-static card lambda	CardData/Factories/RabbitResponseFactory.cs	1
 class test: Creature	CardData/Factories/RaffineSchemingSeerFactory.cs	2
 non-static card lambda	CardData/Factories/RaffineSchemingSeerFactory.cs	2
@@ -2282,8 +2226,6 @@ non-static card lambda	CardData/Factories/RazortrapGorgeFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/RazorvergeThicketFactory.cs	1
 non-static card lambda	CardData/Factories/RazorvergeThicketFactory.cs	1
 non-static card lambda	CardData/Factories/RazzleDazzlerFactory.cs	3
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/ReadTheBonesFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/ReadTheBonesFactory.cs	1
 non-static card lambda	CardData/Factories/ReadTheBonesFactory.cs	2
 non-static card lambda	CardData/Factories/RealityShiftFactory.cs	2
 non-static card lambda	CardData/Factories/RealitySmasherFactory.cs	2
@@ -2353,8 +2295,6 @@ non-static card lambda	CardData/Factories/RestlessFortressFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessPrairieFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessReefFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessRidgelineFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/RestlessSpireFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/RestlessSpireFactory.cs	1
 non-static card lambda	CardData/Factories/RestlessSpireFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessVentsFactory.cs	2
 non-static card lambda	CardData/Factories/RestlessVinestalkFactory.cs	2
@@ -2402,8 +2342,6 @@ non-static card lambda	CardData/Factories/RoxanneStarfallSavantFactory.cs	5
 non-static card lambda	CardData/Factories/RubyMedallionFactory.cs	2
 non-static card lambda	CardData/Factories/RuinCrabFactory.cs	1
 non-static card lambda	CardData/Factories/RuinationGuideFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/RumblingSentryFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/RumblingSentryFactory.cs	1
 non-static card lambda	CardData/Factories/RumblingSentryFactory.cs	1
 non-static card lambda	CardData/Factories/RuneScarredDemonFactory.cs	1
 non-static card lambda	CardData/Factories/RuptureSpireFactory.cs	2
@@ -2498,8 +2436,6 @@ non-static card lambda	CardData/Factories/SejiriSteppeFactory.cs	2
 non-static card lambda	CardData/Factories/SelflessSpiritFactory.cs	1
 class test: Creature	CardData/Factories/SengirVampireFactory.cs	3
 non-static card lambda	CardData/Factories/SengirVampireFactory.cs	6
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/SenseisDiviningTopFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SenseisDiviningTopFactory.cs	1
 non-static card lambda	CardData/Factories/SenseisDiviningTopFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/SenselessRageFactory.cs	1
 non-static card lambda	CardData/Factories/SentinelOfTheNamelessCityFactory.cs	1
@@ -2510,8 +2446,6 @@ class test: Creature	CardData/Factories/SepticRatsFactory.cs	1
 non-static card lambda	CardData/Factories/SepticRatsFactory.cs	1
 class test: Creature	CardData/Factories/SerraAscendantFactory.cs	1
 non-static card lambda	CardData/Factories/SerraAscendantFactory.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/SerrasEmissaryFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SerrasEmissaryFactory.cs	1
 non-static card lambda	CardData/Factories/SerrasEmissaryFactory.cs	3
 non-static card lambda	CardData/Factories/ServantOfTheScaleFactory.cs	1
 non-static card lambda	CardData/Factories/ServoExhibitionFactory.cs	2
@@ -2579,8 +2513,6 @@ non-static card lambda	CardData/Factories/SilundiVisionFactory.cs	2
 non-static card lambda	CardData/Factories/SimianSpiritGuideFactory.cs	2
 non-static card lambda	CardData/Factories/SimicCharmFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/SimulacrumSynthesizerFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/SimulacrumSynthesizerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SimulacrumSynthesizerFactory.cs	1
 non-static card lambda	CardData/Factories/SimulacrumSynthesizerFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/SinkIntoStuporFactory.cs	2
 non-static card lambda	CardData/Factories/SinkIntoStuporFactory.cs	3
@@ -2600,8 +2532,6 @@ Card.HasType(CardType)	CardData/Factories/SkyclaveApparitionFactory.cs	1
 non-static card lambda	CardData/Factories/SkyclaveApparitionFactory.cs	3
 non-static card lambda	CardData/Factories/SkyclaveClericFactory.cs	1
 non-static card lambda	CardData/Factories/SkyscannerFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/SkywhalersShotFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SkywhalersShotFactory.cs	1
 class test: Creature	CardData/Factories/SkywhalersShotFactory.cs	1
 non-static card lambda	CardData/Factories/SkywhalersShotFactory.cs	2
 non-static card lambda	CardData/Factories/SlagstormFactory.cs	3
@@ -2802,8 +2732,6 @@ non-static card lambda	CardData/Factories/StirringWildwoodFactory.cs	1
 non-static card lambda	CardData/Factories/StitchersSupplierFactory.cs	1
 non-static card lambda	CardData/Factories/StockUpFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/StockpilingCelebrantFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/StockpilingCelebrantFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/StockpilingCelebrantFactory.cs	1
 non-static card lambda	CardData/Factories/StockpilingCelebrantFactory.cs	1
 non-static card lambda	CardData/Factories/StokeTheFlamesFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/StoneforgeMysticFactory.cs	1
@@ -2823,8 +2751,6 @@ Creature.BaseToughness	CardData/Factories/StormsplitterFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/StormsplitterFactory.cs	2
 non-static card lambda	CardData/Factories/StormsplitterFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/StormwingEntityFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/StormwingEntityFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/StormwingEntityFactory.cs	1
 non-static card lambda	CardData/Factories/StormwingEntityFactory.cs	4
 non-static card lambda	CardData/Factories/StrangledCemeteryFactory.cs	2
 non-static card lambda	CardData/Factories/StrikeItRichFactory.cs	1
@@ -2845,8 +2771,6 @@ ResolutionContext.AgentFor(Player)	CardData/Factories/SubterraneanSchoonerFactor
 class test: Creature	CardData/Factories/SubterraneanSchoonerFactory.cs	1
 non-static card lambda	CardData/Factories/SubterraneanSchoonerFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SubtletyFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/SubtletyFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SubtletyFactory.cs	1
 non-static card lambda	CardData/Factories/SubtletyFactory.cs	2
 non-static card lambda	CardData/Factories/SulfuricVortexFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SummonersPactFactory.cs	1
@@ -2867,8 +2791,6 @@ ICard.HasType(CardType)	CardData/Factories/SunderingTitanFactory.cs	1
 non-static card lambda	CardData/Factories/SunderingTitanFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/SundownPassFactory.cs	1
 non-static card lambda	CardData/Factories/SundownPassFactory.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/SungoldSentinelFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SungoldSentinelFactory.cs	1
 non-static card lambda	CardData/Factories/SungoldSentinelFactory.cs	4
 non-static card lambda	CardData/Factories/SunkenCitadelFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SunkenHollowFactory.cs	1
@@ -2881,9 +2803,7 @@ ICard.HasType(CardType)	CardData/Factories/SunspineLynxFactory.cs	1
 class test: Creature	CardData/Factories/SunspineLynxFactory.cs	1
 non-static card lambda	CardData/Factories/SunspineLynxFactory.cs	6
 class test: Creature	CardData/Factories/SuperiorSpiderManFactory.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/SuppressionRayFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SuppressionRayFactory.cs	1
-class test: Creature	CardData/Factories/SuppressionRayFactory.cs	2
+class test: Creature	CardData/Factories/SuppressionRayFactory.cs	1
 non-static card lambda	CardData/Factories/SuppressionRayFactory.cs	3
 non-static card lambda	CardData/Factories/SupremeVerdictFactory.cs	1
 non-static card lambda	CardData/Factories/SurgeOfSalvationFactory.cs	2
@@ -2893,8 +2813,6 @@ Card.HasType(CardType)	CardData/Factories/SurrakElusiveHunterFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SurrakElusiveHunterFactory.cs	1
 class test: Creature	CardData/Factories/SurrakElusiveHunterFactory.cs	2
 non-static card lambda	CardData/Factories/SurrakElusiveHunterFactory.cs	2
-IPlayerAgent.ChooseSurveilDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/SurveilLandCycleFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SurveilLandCycleFactory.cs	1
 non-static card lambda	CardData/Factories/SurveilLandCycleFactory.cs	1
 non-static card lambda	CardData/Factories/SvogthosTheRestlessTombFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/SvyelunOfSeaAndSkyFactory.cs	1
@@ -3087,8 +3005,6 @@ non-static card lambda	CardData/Factories/TopiaryPantherFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/TopiaryStomperFactory.cs	2
 non-static card lambda	CardData/Factories/TopiaryStomperFactory.cs	5
 ICard.HasType(CardType)	CardData/Factories/TorchTheTowerFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/TorchTheTowerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/TorchTheTowerFactory.cs	1
 class test: Creature	CardData/Factories/TorchTheTowerFactory.cs	2
 class test: Planeswalker	CardData/Factories/TorchTheTowerFactory.cs	1
 non-static card lambda	CardData/Factories/TorchTheTowerFactory.cs	2
@@ -3181,8 +3097,6 @@ non-static card lambda	CardData/Factories/UsherOfTheFallenFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/UtopiaSprawlFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/UtopiaSprawlFactory.cs	1
 non-static card lambda	CardData/Factories/UtopiaSprawlFactory.cs	3
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	CardData/Factories/ValakutAwakeningFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/ValakutAwakeningFactory.cs	1
 non-static card lambda	CardData/Factories/ValakutAwakeningFactory.cs	3
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ValakutTheMoltenPinnacleFactory.cs	2
 non-static card lambda	CardData/Factories/ValakutTheMoltenPinnacleFactory.cs	3
@@ -3236,8 +3150,6 @@ non-static card lambda	CardData/Factories/VineglimmerSnarlFactory.cs	2
 non-static card lambda	CardData/Factories/VinesOfVastwoodFactory.cs	2
 non-static card lambda	CardData/Factories/ViolentOutburstFactory.cs	3
 non-static card lambda	CardData/Factories/ViolentUrgeFactory.cs	2
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/VisceraSeerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/VisceraSeerFactory.cs	1
 non-static card lambda	CardData/Factories/VisceraSeerFactory.cs	1
 non-static card lambda	CardData/Factories/VisionsOfBeyondFactory.cs	1
 non-static card lambda	CardData/Factories/VitoThornOfTheDuskRoseFactory.cs	2
@@ -3283,8 +3195,6 @@ class test: Creature	CardData/Factories/WanderingFumaroleFactory.cs	1
 non-static card lambda	CardData/Factories/WanderingFumaroleFactory.cs	3
 class test: Creature	CardData/Factories/WarScreecherFactory.cs	2
 non-static card lambda	CardData/Factories/WarScreecherFactory.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/Factories/WardenOfTheInnerSkyFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/WardenOfTheInnerSkyFactory.cs	1
 non-static card lambda	CardData/Factories/WardenOfTheInnerSkyFactory.cs	1
 non-static card lambda	CardData/Factories/WarleadersCallFactory.cs	1
 non-static card lambda	CardData/Factories/WarlordsFuryFactory.cs	2
@@ -3473,7 +3383,6 @@ non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/PreventAllComba
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/PreventAllDamageToYouAndPermanentsTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/PreventNextNDamageToAnyTargetTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/PumpThenReturnTemplate.cs	3
-IPlayerAgent.ChooseTargetsAsync(GameContext, TargetRequest, CancellationToken)	CardData/SpellTemplates/Templates/Bespoke/RedirectTemplate.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/RedirectTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/RevealHandGraveOrHandExileTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/RevealHandMayChooseTemplate.cs	2
@@ -3529,9 +3438,6 @@ non-static card lambda	CardData/SpellTemplates/Templates/Destroy/DestroyPermanen
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Destroy/DestroySpellFactory.cs	4
 non-static card lambda	CardData/SpellTemplates/Templates/Destroy/DestroySpellFactory.cs	20
 non-static card lambda	CardData/SpellTemplates/Templates/Destroy/DestroyTargetTypeListTemplate.cs	1
-IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	1
-IPlayerAgent.ChooseSurveilDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	24
 non-static card lambda	CardData/SpellTemplates/Templates/Library/WheelTemplate.cs	2
 Card.HasType(CardType)	CardData/SpellTemplates/Templates/Misc/EdictTemplates.cs	2

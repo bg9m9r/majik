@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -295,8 +296,7 @@ public static class MimeoplasmReveredOneFactory
 
         var cap = Math.Min(max, pool.Count);
 
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return Array.Empty<Creature>();
+        if (!ctx.Decisions.IsSeated(controller)) return Array.Empty<Creature>();
 
         var req = new ChoiceRequest(
             Kind: ChoiceKind.PickN,
@@ -307,19 +307,9 @@ public static class MimeoplasmReveredOneFactory
             Intent: BotIntent.None,
             Optional: true);
 
-        var picked = await agent.ChooseAsync(ctx.Game!, req, ctx.Ct).ConfigureAwait(false);
-
-        // Sanitise: distinct creature cards drawn from the graveyard pool only,
-        // capped at X.
-        var allowed = new HashSet<Creature>(pool);
-        var seen = new HashSet<Creature>();
-        var result = new List<Creature>(cap);
-        foreach (var o in picked)
-        {
-            if (result.Count >= cap) break;
-            if (o is Creature c && allowed.Contains(c) && seen.Add(c)) result.Add(c);
-        }
-        return result;
+        var picked = await ctx.Decisions.Ask(DeclarativeChoice.Of(controller, ctx.Game, req), ctx.Ct)
+            .ConfigureAwait(false);
+        return picked.Cast<Creature>().ToList();
     }
 
     /// <summary>

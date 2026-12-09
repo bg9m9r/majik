@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -229,8 +230,7 @@ public static class NightshadeAssassinFactory
     {
         if (blackInHand.Count == 0) return Array.Empty<ICard>();
 
-        var agent = rc.AgentFor(controller);
-        if (agent == null)
+        if (!rc.Decisions.IsSeated(controller))
         {
             // Deterministic fallback — reveal every black card (max X).
             return blackInHand;
@@ -245,17 +245,9 @@ public static class NightshadeAssassinFactory
             Intent: BotIntent.Removal,
             Optional: true);
 
-        var chosen = await agent.ChooseAsync(rc.Game!, req, rc.Ct).ConfigureAwait(false);
-
-        // Sanitise: distinct cards drawn from the black-hand pool only.
-        var pool = new HashSet<ICard>(blackInHand);
-        var seen = new HashSet<ICard>();
-        var result = new List<ICard>(blackInHand.Count);
-        foreach (var o in chosen)
-        {
-            if (o is ICard c && pool.Contains(c) && seen.Add(c)) result.Add(c);
-        }
-        return result;
+        var chosen = await rc.Decisions.Ask(DeclarativeChoice.Of(controller, rc.Game, req), rc.Ct)
+            .ConfigureAwait(false);
+        return chosen.Cast<ICard>().ToList();
     }
 
     /// <summary>

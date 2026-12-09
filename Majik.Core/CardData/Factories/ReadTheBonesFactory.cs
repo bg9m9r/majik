@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -99,12 +100,11 @@ public static class ReadTheBonesFactory
                     var peeked = ScryAction.Peek(caster, ScryAmount);
                     if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
                     {
-                        var agent = ctx.AgentFor(caster);
                         ScryAction.ScryDecision decision;
-                        if (agent != null)
+                        if (ctx.Decisions.IsSeated(caster))
                         {
                             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                         }
                         else
                         {

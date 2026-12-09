@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
@@ -210,11 +211,10 @@ public static class TorchTheTowerFactory
                             var peeked = ScryAction.Peek(caster, ScryAmount);
                             if (ScryAction.NothingToSee(caster, ScryAmount, peeked)) return; // empty library — clean no-op.
 
-                            var agent = ctx.AgentFor(caster);
                             ScryAction.ScryDecision decision;
-                            if (agent != null)
+                            if (ctx.Decisions.IsSeated(caster))
                             {
-                                decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                                decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                                     .ConfigureAwait(false);
                             }
                             else

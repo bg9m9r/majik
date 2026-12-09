@@ -77,12 +77,11 @@ public static class PonderFactory
                     // Ponder puts ALL peeked cards back on top in a chosen
                     // order. Sourced from the registered agent; the pre-agent
                     // default keeps the original order (TopOrder = peeked).
-                    var agent = ctx.AgentFor(caster);
                     ScryAction.ScryDecision decision;
-                    if (agent != null)
+                    if (ctx.Decisions.IsSeated(caster))
                     {
                         // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                        var agentDecision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                        var agentDecision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                         // Defensive: if an agent returns a non-empty ToBottom
                         // (Ponder is reorder-only, not partition), collapse it
                         // into TopOrder so the engine still puts everything

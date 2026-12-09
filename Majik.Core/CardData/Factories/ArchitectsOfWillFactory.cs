@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -146,12 +147,11 @@ public static class ArchitectsOfWillFactory
                 if (peeked.Count == 0) return;
 
                 var controller = card.Controller ?? owner;
-                var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    var agentDecision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    var agentDecision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
                     // Architects of Will is reorder-only — current oracle
                     // does not include "you may put them on the bottom".
                     // Collapse any ToBottom entries into the TopOrder
