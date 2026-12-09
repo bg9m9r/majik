@@ -1,0 +1,15 @@
+{
+  "/webhooks/github": {
+    "post": {
+      "operationId": "GitHubWebhook",
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Meta"
+      ]
+    }
+  }
+}

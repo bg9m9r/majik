@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "blockers"
+      ],
+      "type": "string"
+    },
+    "blockers": {
+      "items": {
+        "$ref": "#/components/schemas/BlockerDeclarationDto"
+      },
+      "type": "array"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "blockers"
+  ]
+}

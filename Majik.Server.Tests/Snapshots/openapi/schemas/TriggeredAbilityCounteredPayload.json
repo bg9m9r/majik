@@ -1,0 +1,33 @@
+{
+  "properties": {
+    "controllerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "sourceId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "sourceName": {
+      "type": "string"
+    },
+    "stackId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "stackId",
+    "sourceId",
+    "sourceName",
+    "controllerId",
+    "reason"
+  ],
+  "type": "object"
+}

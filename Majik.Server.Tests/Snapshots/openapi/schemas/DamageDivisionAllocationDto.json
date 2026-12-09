@@ -1,0 +1,21 @@
+{
+  "properties": {
+    "amount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "targetId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "targetId",
+    "amount"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "createdAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "handle": {
+      "type": "string"
+    },
+    "sub": {
+      "type": "string"
+    },
+    "updatedAt": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "sub",
+    "handle",
+    "createdAt",
+    "updatedAt"
+  ],
+  "type": "object"
+}

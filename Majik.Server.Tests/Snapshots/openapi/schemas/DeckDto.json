@@ -1,0 +1,44 @@
+{
+  "properties": {
+    "createdAt": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "mainboard": {
+      "items": {
+        "$ref": "#/components/schemas/DeckCardEntryDto"
+      },
+      "type": "array"
+    },
+    "name": {
+      "type": "string"
+    },
+    "ownerSub": {
+      "type": "string"
+    },
+    "sideboard": {
+      "items": {
+        "$ref": "#/components/schemas/DeckCardEntryDto"
+      },
+      "type": "array"
+    },
+    "updatedAt": {
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "ownerSub",
+    "name",
+    "mainboard",
+    "sideboard",
+    "createdAt",
+    "updatedAt"
+  ],
+  "type": "object"
+}

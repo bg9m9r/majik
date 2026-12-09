@@ -1,0 +1,26 @@
+{
+  "/matches/{id}/roll": {
+    "post": {
+      "operationId": "SubmitRoll",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "blockers": {
+      "items": {
+        "$ref": "#/components/schemas/DeclaredBlockerPayload"
+      },
+      "type": "array"
+    },
+    "defendingPlayerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "defendingPlayerId",
+    "blockers"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "cancelCast"
+      ],
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  }
+}

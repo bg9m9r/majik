@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Majik.Core.Cards;
 
 namespace Majik.Core.Cards.MultiFace;
@@ -33,7 +32,7 @@ namespace Majik.Core.Cards.MultiFace;
 /// </summary>
 public sealed class PlotFaceTransform : IFaceTransform
 {
-    private static readonly ConcurrentDictionary<Guid, bool> Plotted = new();
+    private readonly HashSet<ICard> _plotted = new(ReferenceEqualityComparer.Instance);
 
     public string Name => "Plot";
 
@@ -41,7 +40,7 @@ public sealed class PlotFaceTransform : IFaceTransform
     {
         ArgumentNullException.ThrowIfNull(card);
         // Idempotent: a card already plotted re-plots to itself.
-        Plotted[card.InstanceId] = true;
+        _plotted.Add(card);
         // Real implementation will:
         //   1. ctx.ZoneService.MoveToZone(card, exile, ctx.ActingPlayer)
         //   2. card.GrantRuntimeExileCast(...)  // sorcery-speed, zero-cost
@@ -51,7 +50,7 @@ public sealed class PlotFaceTransform : IFaceTransform
     public void Revert(ICard card, FaceContext ctx)
     {
         ArgumentNullException.ThrowIfNull(card);
-        Plotted.TryRemove(card.InstanceId, out _);
+        _plotted.Remove(card);
         // Real implementation will clear the runtime exile-cast permission
         // and publish a CardUnplottedEvent.
     }
@@ -59,6 +58,6 @@ public sealed class PlotFaceTransform : IFaceTransform
     public bool IsActive(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return Plotted.TryGetValue(card.InstanceId, out var v) && v;
+        return _plotted.Contains(card);
     }
 }

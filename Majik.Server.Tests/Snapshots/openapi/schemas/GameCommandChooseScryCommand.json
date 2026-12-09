@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "chooseScry"
+      ],
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "toBottomInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "topOrderInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "toBottomInstanceIds",
+    "topOrderInstanceIds"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "cast"
+      ],
+      "type": "string"
+    },
+    "cardInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "castOptionId": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "modeIndex": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "targetInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "xValue": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "cardInstanceId",
+    "targetInstanceIds",
+    "xValue",
+    "modeIndex"
+  ]
+}

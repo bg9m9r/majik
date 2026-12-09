@@ -48,6 +48,17 @@ public enum CardType
     Kindred
 }
 
+/// <summary>What card types allow.</summary>
+internal static class CardTypeRules
+{
+    /// <summary>CR 205.3d, 205.3m, 308 — only a creature or a kindred object has
+    /// creature types. Both layer systems ask once layer 4 has applied
+    /// (CR 613.1d) and take every creature type from any other object, whatever
+    /// gave it them (#5164).</summary>
+    public static bool CanHaveCreatureTypes(this IReadOnlyCollection<CardType> types) =>
+        types.Contains(CardType.Creature) || types.Contains(CardType.Kindred);
+}
+
 /// <summary>Reads a card type as card data writes it.</summary>
 public static class CardTypeWords
 {

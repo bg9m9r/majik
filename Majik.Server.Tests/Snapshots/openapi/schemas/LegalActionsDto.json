@@ -1,0 +1,48 @@
+{
+  "properties": {
+    "activatableAbilities": {
+      "items": {
+        "$ref": "#/components/schemas/AbilityRefDto"
+      },
+      "type": "array"
+    },
+    "castOptions": {
+      "items": {
+        "$ref": "#/components/schemas/CastOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "castableCardIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "playableLandIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "unavailableAbilities": {
+      "items": {
+        "$ref": "#/components/schemas/UnavailableAbilityDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "playableLandIds",
+    "castableCardIds",
+    "activatableAbilities"
+  ],
+  "type": "object"
+}

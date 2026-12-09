@@ -1,0 +1,81 @@
+{
+  "properties": {
+    "battlefield": {
+      "$ref": "#/components/schemas/ZoneDto"
+    },
+    "command": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/ZoneDto"
+        }
+      ]
+    },
+    "commanderDamage": {
+      "items": {
+        "$ref": "#/components/schemas/CommanderDamageDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "commanders": {
+      "items": {
+        "$ref": "#/components/schemas/CommanderDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "exile": {
+      "$ref": "#/components/schemas/ZoneDto"
+    },
+    "graveyard": {
+      "$ref": "#/components/schemas/ZoneDto"
+    },
+    "hand": {
+      "$ref": "#/components/schemas/ZoneDto"
+    },
+    "hasLost": {
+      "type": "boolean"
+    },
+    "id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "library": {
+      "$ref": "#/components/schemas/ZoneDto"
+    },
+    "life": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "mana": {
+      "$ref": "#/components/schemas/ManaPoolDto"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "life",
+    "hasLost",
+    "mana",
+    "hand",
+    "battlefield",
+    "graveyard",
+    "library",
+    "exile"
+  ],
+  "type": "object"
+}

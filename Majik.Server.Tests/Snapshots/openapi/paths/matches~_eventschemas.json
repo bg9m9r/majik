@@ -1,0 +1,22 @@
+{
+  "/matches/_eventschemas": {
+    "get": {
+      "operationId": "GetEventPayloadSchemas",
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventPayloadCatalog"
+              }
+            }
+          },
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

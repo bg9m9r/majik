@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "amount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "controllerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "counterType": {
+      "type": "string"
+    },
+    "targetInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "targetInstanceId",
+    "counterType",
+    "amount"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "count": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "count"
+  ],
+  "type": "object"
+}

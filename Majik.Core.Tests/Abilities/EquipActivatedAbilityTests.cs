@@ -33,26 +33,12 @@ namespace Majik.Core.Tests.Abilities;
 ///   path doesn't accidentally regress it).</description></item>
 /// </list>
 ///
-/// Process-global <see cref="ZeroEquipCostEffect"/> registry is cleared
-/// per-test via <see cref="Dispose"/> — mirrors PuresteelPaladinTests.
 /// </summary>
-public class EquipActivatedAbilityTests : IDisposable
+public class EquipActivatedAbilityTests
 {
     private readonly TestGame _game = new();
     private Player _alice => _game.Alice;
     private Player _bob => _game.Bob;
-
-    public EquipActivatedAbilityTests()
-    {
-        ZeroEquipCostEffect.ResetForTests();
-        EquipCostReductionEffect.ResetForTests();
-    }
-
-    public void Dispose()
-    {
-        ZeroEquipCostEffect.ResetForTests();
-        EquipCostReductionEffect.ResetForTests();
-    }
 
     // -----------------------------------------------------------------------
     // Construction shape
@@ -221,14 +207,8 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void CostProvider_PuresteelActive_WithThreeArtifacts_OverridesToZero()
     {
-        // Stand up Puresteel + 3 artifacts on Alice's battlefield to flip
-        // the ZeroEquipCostEffect registry.
-        var paladin = (Creature)_game.Place(_alice, "Puresteel Paladin");
-        var zeroLifecycle = new ZeroEquipCostEffect(
-            source: paladin,
-            controller: _alice,
-            eventBus: null);
-        zeroLifecycle.Attach();
+        // Puresteel + 3 artifacts on Alice's battlefield.
+        _game.Place(_alice, "Puresteel Paladin");
 
         // 3 artifacts on Alice's battlefield (NOT including Puresteel — it's
         // a creature).
@@ -256,12 +236,7 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void CostProvider_PuresteelActive_WithTwoArtifacts_KeepsPrintedCost()
     {
-        var paladin = (Creature)_game.Place(_alice, "Puresteel Paladin");
-        var zeroLifecycle = new ZeroEquipCostEffect(
-            source: paladin,
-            controller: _alice,
-            eventBus: null);
-        zeroLifecycle.Attach();
+        _game.Place(_alice, "Puresteel Paladin");
 
         // Hammer itself is an Artifact (Equipment) — counts toward
         // Puresteel's "three or more artifacts" threshold. Add ONE more
@@ -281,7 +256,7 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void CostProvider_NoPuresteel_KeepsPrintedCost()
     {
-        // No Puresteel registered.
+        // No Puresteel.
         var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer");
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
@@ -302,10 +277,10 @@ public class EquipActivatedAbilityTests : IDisposable
     public void CostProvider_EquipTargetsReducerCreature_ReducesGenericPortion()
     {
         // Fervent Champion: an equip ability that TARGETS this creature costs
-        // {3} less. Stand up a creature with the reducer registered for it,
+        // {3} less. Stand up a creature with the reduction,
         // then point an Equip {8} ability at that creature → effective {5}.
         var champ = _game.Place(_alice, new Creature("Fervent Stand-In", "{R}", 1, 1));
-        new EquipCostReductionEffect(source: champ, target: champ, eventBus: null).Attach();
+        champ.AddAbility(new EquipCostReductionAbility(3));
 
         var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer"); // Equip {8}
 
@@ -328,7 +303,7 @@ public class EquipActivatedAbilityTests : IDisposable
         // creature"). Targeting a different creature → no reduction.
         var champ = _game.Place(_alice, new Creature("Fervent Stand-In", "{R}", 1, 1));
         var other = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
-        new EquipCostReductionEffect(source: champ, target: champ, eventBus: null).Attach();
+        champ.AddAbility(new EquipCostReductionAbility(3));
 
         var jitte = (Artifact)_game.Place(_alice, "Umezawa's Jitte"); // Equip {2}
 
@@ -347,7 +322,7 @@ public class EquipActivatedAbilityTests : IDisposable
         // Cori-Steel Cutter is Equip {1}{R}. Reduced by {3}: the {1} generic
         // is removed (floor at 0), the {R} pip survives (CR 117.7c).
         var champ = _game.Place(_alice, new Creature("Fervent Stand-In", "{R}", 1, 1));
-        new EquipCostReductionEffect(source: champ, target: champ, eventBus: null).Attach();
+        champ.AddAbility(new EquipCostReductionAbility(3));
 
         var cori = (Artifact)_game.Place(_alice, "Cori-Steel Cutter");
 

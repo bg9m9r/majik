@@ -10,7 +10,6 @@ delay	Majik.Core.Api.Tests/FetchLandShockLivePromptTests.cs	3
 delay	Majik.Core.Api.Tests/GameStateSnapshotThreadSafetyTests.cs	1
 delay	Majik.Core.Api.Tests/IndependentReprove/WireTable.cs	1
 delay	Majik.Core.Api.Tests/MultiDefenderCombatPromptTests.cs	1
-delay	Majik.Core.Api.Tests/OptionalChoiceSitesAskThePersonTests.cs	1
 delay	Majik.Core.Api.Tests/PhyrexianBotsInAFullGameTests.cs	1
 delay	Majik.Core.Api.Tests/PriorityLegalActionsTests.cs	1
 delay	Majik.Core.Api.Tests/PriorityPlayerIdTests.cs	1

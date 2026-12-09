@@ -1,0 +1,112 @@
+{
+  "/me": {
+    "get": {
+      "operationId": "GetMyProfile",
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileDto"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "401": {
+          "description": "Unauthorized"
+        },
+        "404": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileError"
+              }
+            }
+          },
+          "description": "Not Found"
+        },
+        "503": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileError"
+              }
+            }
+          },
+          "description": "Service Unavailable"
+        }
+      },
+      "tags": [
+        "Profile"
+      ]
+    },
+    "put": {
+      "operationId": "UpdateMyHandle",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/PutHandleRequest"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileDto"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileError"
+              }
+            }
+          },
+          "description": "Bad Request"
+        },
+        "401": {
+          "description": "Unauthorized"
+        },
+        "409": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileError"
+              }
+            }
+          },
+          "description": "Conflict"
+        },
+        "503": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileError"
+              }
+            }
+          },
+          "description": "Service Unavailable"
+        }
+      },
+      "tags": [
+        "Profile"
+      ]
+    }
+  }
+}

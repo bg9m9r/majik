@@ -216,7 +216,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["PowerWordKillFactory.cs"] = 2,
         ["PrismariCharmFactory.cs"] = 1,
         ["PullFactory.cs"] = 1,
-        ["PuresteelPaladinFactory.cs"] = 1,
         ["RaffineSchemingSeerFactory.cs"] = 1,
         ["ReaveSoulFactory.cs"] = 1,
         ["RepelCalamityFactory.cs"] = 2,

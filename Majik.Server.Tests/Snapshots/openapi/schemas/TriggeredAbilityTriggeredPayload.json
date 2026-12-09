@@ -1,0 +1,42 @@
+{
+  "properties": {
+    "abilityId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "controllerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "hidden": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "sourceId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "sourceName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "text": {
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "abilityId",
+    "controllerId"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "controllerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "costs": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "stackId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "stackId",
+    "controllerId",
+    "costs"
+  ],
+  "type": "object"
+}

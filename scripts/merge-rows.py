@@ -41,9 +41,12 @@ def list_rows():
                 if line.strip() and not line.startswith("#")]
 
 
+# The judges of what is no row table: never run, a folder of one file per record, a file gone.
+NOT_ROWS = ("manual", "files", "old")
+
 # (path pattern, key columns, True when the last column is a count that only falls).
 # Key columns 0: the whole line is the key (a list of names).
-TABLES = [(row[1], int(row[2]), row[3] in ("count", "total")) for row in list_rows() if row[3] != "manual"]
+TABLES = [(row[1], int(row[2]), row[3] in ("count", "total")) for row in list_rows() if row[3] not in NOT_ROWS]
 
 
 class Conflict(Exception):
@@ -192,7 +195,7 @@ def report_worse(base, ours, theirs):
 
     status = 0
     for path in sys.stdin.read().splitlines():
-        row = next((r for r in list_rows() if r[3] != "manual" and fnmatch.fnmatchcase(path, r[1])), None)
+        row = next((r for r in list_rows() if r[3] not in NOT_ROWS and fnmatch.fnmatchcase(path, r[1])), None)
         if row is None or not os.path.exists(path):
             continue
         for line in worse(at(base, path), at(ours, path), at(theirs, path), split(read(path)),
