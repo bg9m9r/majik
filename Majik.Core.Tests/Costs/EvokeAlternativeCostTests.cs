@@ -94,9 +94,11 @@ public class EvokeAlternativeCostTests
     }
 
     [Fact]
-    public void Pitch_CanCastFor_SpellNotInHand_False()
+    public void Pitch_CanCastFor_SpellNotInHand_LeavesTheZoneToCastFrom()
     {
-        // Evoke must be announced from hand (CR 601.2).
+        // #5246: evoke no longer judges the zone; CastFrom does (CR 601.3), and any
+        // zone the player may cast from allows the alternative cost (CR 118.9a, 601.2b).
+        // A graveyard cast with no permission is refused in CastOptionsInAGameTests.
         var solitude = MakeCreatureInHand(_alice, "Solitude", "{3}{W}{W}", 3, 2);
         // Move spell out of hand to simulate Solitude in graveyard.
         _game.Services.Zones.MoveCard(solitude, ZoneType.Hand, ZoneType.Graveyard);
@@ -104,7 +106,7 @@ public class EvokeAlternativeCostTests
         var pitch = MakeCreatureInHand(_alice, "Savannah Lions", "{W}", 2, 1);
         var cost = new EvokeAlternativeCost(ManaCost.Zero, ManaColor.White, pitch);
 
-        cost.CanCastFor(solitude, _alice).Should().BeFalse();
+        cost.CanCastFor(solitude, _alice).Should().BeTrue();
     }
 
     [Fact]

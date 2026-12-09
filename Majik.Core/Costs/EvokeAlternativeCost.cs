@@ -69,15 +69,14 @@ public sealed class EvokeAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Evoke is announced at the same step as the normal cast (CR 601.2b),
-    /// so the spell's card must still be in the caster's hand. When a pitch
-    /// component is required, the chosen <see cref="ExiledCard"/> must also
-    /// be a hand-resident card of the right color owned by the caster.
+    /// Evoke is announced at the same step as the normal cast (CR 601.2b).
+    /// It asks nothing of the zone the spell is cast from (CastFrom judges
+    /// that, CR 601.3), so it is paid under any permission that names no
+    /// price (CR 118.9a, #5246). When a pitch component is required, the
+    /// chosen <see cref="ExiledCard"/> must be a hand-resident card of the
+    /// right color owned by the caster.
     /// </summary>
-    // The spell card itself is in hand (CR 601.2 / CR 702.74), unless an
-    // effect casts it from where it is (ConditionsHold).
-    public bool CanCastFor(ICard card, Player caster) =>
-        card.Zone == ZoneType.Hand && ConditionsHold(card, caster);
+    public bool CanCastFor(ICard card, Player caster) => ConditionsHold(card, caster);
 
     public bool ConditionsHold(ICard card, Player caster)
     {
