@@ -671,13 +671,22 @@ public static class Payment
         ArgumentNullException.ThrowIfNull(ability);
         if (ability.Source is not ICard source) return new ManaAbilityUse(default, 0);
         var abilities = AbilitiesOf(source, layers);
-        var index = 0;
         for (var i = 0; i < abilities.Count; i++)
         {
-            if (ReferenceEquals(abilities[i], ability)) { index = i; break; }
+            if (ReferenceEquals(abilities[i], ability)) return new ManaAbilityUse(RefOf(source), i);
         }
-        return new ManaAbilityUse(RefOf(source), index);
+        // CR 305.6 — the ability a basic land type gives is built anew on each
+        // read, so it is found by what it makes. Those follow the printed ones.
+        for (var i = abilities.Count - 1; i >= 0; i--)
+        {
+            if (IsPlain(abilities[i]) && IsPlain(ability) && abilities[i].ManaGenerated.Equals(ability.ManaGenerated))
+                return new ManaAbilityUse(RefOf(source), i);
+        }
+        return new ManaAbilityUse(RefOf(source), 0);
     }
+
+    private static bool IsPlain(IManaAbility ability) =>
+        ability is ManaAbility { ExtraCost: null, SpendRestriction: null };
 
     private static ObjectRef RefOf(ICard card) => card is Card concrete ? concrete.Ref : default;
 

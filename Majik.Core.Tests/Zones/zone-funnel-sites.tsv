@@ -313,7 +313,6 @@ set-after-add	CardData/Factories/KalitasTraitorOfGhetFactory.cs	1
 set-after-add	CardData/Factories/KarnLiberatedFactory.cs	2
 set-after-add	CardData/Factories/KayasGuileFactory.cs	1
 set-after-add	CardData/Factories/KikiJikiMirrorBreakerFactory.cs	1
-set-after-add	CardData/Factories/KnightOfTheReliquaryFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheWhiteOrchidFactory.cs	1
 set-after-add	CardData/Factories/KolaghansCommandFactory.cs	1
 set-after-add	CardData/Factories/KonaRescueBeastieFactory.cs	1
@@ -425,7 +424,6 @@ set-after-add	CardData/Factories/SoulGuideLanternFactory.cs	3
 set-after-add	CardData/Factories/SoulherderFactory.cs	2
 set-after-add	CardData/Factories/SpelunkingFactory.cs	1
 set-after-add	CardData/Factories/SplashPortalFactory.cs	2
-set-after-add	CardData/Factories/SplinterTwinFactory.cs	1
 set-after-add	CardData/Factories/SqueeDubiousMonarchFactory.cs	2
 set-after-add	CardData/Factories/StargazeFactory.cs	1
 set-after-add	CardData/Factories/SterlingGroveFactory.cs	1

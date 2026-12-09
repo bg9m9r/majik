@@ -134,7 +134,7 @@ public class FakeYourOwnDeathFactoryTests
     // =========================================================================
 
     [Fact]
-    public void GrantedCreatureDies_ReturnsTapped_UnderOwnersControl_AndCasterGetsTreasure()
+    public void GrantedCreatureDies_ReturnsTapped_UnderOwnersControl_AndItsControllerGetsTreasure()
     {
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
@@ -161,14 +161,14 @@ public class FakeYourOwnDeathFactoryTests
         bear.Controller.Should().BeSameAs(_bob,
             "returns under its OWNER's control (printed 'under its owner's control')");
 
-        // "you create a Treasure token" — "you" = the caster (Alice), NOT the
-        // creature's owner (Bob). CR 603.3d / 111.10.
-        _alice.Zones.Battlefield.GetCards().OfType<Artifact>()
-            .Count(a => a.HasSubtype(CardSubtype.Treasure)).Should().Be(1,
-                "the caster creates exactly one Treasure token");
+        // "you create a Treasure token": the ability is the creature's, so "you"
+        // is its controller (Bob), not the caster (CR 109.5, 113.8; #5204).
         _bob.Zones.Battlefield.GetCards().OfType<Artifact>()
+            .Count(a => a.HasSubtype(CardSubtype.Treasure)).Should().Be(1,
+                "the creature's controller creates exactly one Treasure token");
+        _alice.Zones.Battlefield.GetCards().OfType<Artifact>()
             .Any(a => a.HasSubtype(CardSubtype.Treasure)).Should().BeFalse(
-                "the Treasure goes to the caster, not the creature's owner");
+                "the Treasure does not go to the caster");
     }
 
     [Fact]

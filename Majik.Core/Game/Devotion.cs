@@ -5,16 +5,15 @@ using Majik.Core.ValueObjects;
 namespace Majik.Core.Game;
 
 /// <summary>
-/// CR 700.5 — a player's devotion to a colour: the number of mana symbols of
-/// that colour among the mana costs of permanents that player controls. Reads
-/// the single-colour symbols of <see cref="ManaCost"/>; hybrid and Phyrexian
-/// symbols (CR 700.5a) are not counted yet.
+/// CR 700.5 — a player's devotion to one or more colors: the number of mana
+/// symbols of those colors among the mana costs of permanents that player
+/// controls, hybrid and Phyrexian symbols included.
 /// </summary>
 public static class Devotion
 {
-    /// <summary>Devotion of <paramref name="player"/> to <paramref name="color"/>;
-    /// 0 for no player or for a value that is not a colour.</summary>
-    public static int To(Player? player, ManaColor color)
+    /// <summary>Devotion of <paramref name="player"/> to <paramref name="colors"/>;
+    /// 0 for no player or for a value that is not a color.</summary>
+    public static int To(Player? player, params ReadOnlySpan<ManaColor> colors)
     {
         if (player == null) return 0;
         var total = 0;
@@ -23,20 +22,36 @@ public static class Devotion
             if (perm is Card concrete)
             {
                 var cost = concrete.ManaCostValue;
-                total += Pips(cost, color);
+                total += Symbols(cost, colors);
             }
         }
         return total;
     }
 
-    /// <summary>The mana symbols of <paramref name="color"/> in one cost (CR 700.5).</summary>
-    internal static int Pips(ManaCost cost, ManaColor color) => color switch
+    /// <summary>
+    /// CR 700.5 — the mana symbols of <paramref name="cost"/> that are any of
+    /// <paramref name="colors"/>, each counted once: a hybrid or Phyrexian
+    /// symbol is a symbol of its color or colors (CR 107.4e, 107.4f).
+    /// </summary>
+    internal static int Symbols(ManaCost cost, ReadOnlySpan<ManaColor> colors)
     {
-        ManaColor.White => cost.White,
-        ManaColor.Blue => cost.Blue,
-        ManaColor.Black => cost.Black,
-        ManaColor.Red => cost.Red,
-        ManaColor.Green => cost.Green,
-        _ => 0,
-    };
+        var total = 0;
+        foreach (var color in colors)
+        {
+            total += color switch
+            {
+                ManaColor.White => cost.White,
+                ManaColor.Blue => cost.Blue,
+                ManaColor.Black => cost.Black,
+                ManaColor.Red => cost.Red,
+                ManaColor.Green => cost.Green,
+                _ => 0,
+            };
+        }
+        foreach (var pip in cost.HybridPips)
+            if (colors.Contains(pip.Color1) || colors.Contains(pip.Color2)) total++;
+        foreach (var color in cost.PhyrexianPips)
+            if (colors.Contains(color)) total++;
+        return total;
+    }
 }

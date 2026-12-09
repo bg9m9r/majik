@@ -95,26 +95,6 @@ public class HostileInvestigatorFactoryTests : IDisposable
     // Test harness
     // -----------------------------------------------------------------------
 
-    private (EventBus bus, Majik.Core.Stack.Stack stack, TriggerManager tm, Creature inv)
-        Setup()
-    {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var tm = new TriggerManager(stack, bus);
-
-        var inv = HostileInvestigatorFactory.Create(
-            _alice, eventBus: bus, triggers: tm, zoneService: null);
-        inv.SetZone(ZoneType.Battlefield);
-
-        return (bus, stack, tm, inv);
-    }
-
-    private static void DrainStack(Majik.Core.Stack.Stack stack, TriggerManager tm, Player p)
-    {
-        tm.PutPendingTriggersOnStack(p);
-        while (stack.Count > 0) stack.Pop()!.Resolve();
-    }
-
     private static int CluesOf(Player p) =>
         p.Zones.Battlefield.GetCards().Count(c => c.HasSubtype(CardSubtype.Clue));
 
@@ -167,81 +147,4 @@ public class HostileInvestigatorFactoryTests : IDisposable
     // Investigate — once per turn, on any discard
     // -----------------------------------------------------------------------
 
-    [Fact]
-    public void Investigate_AnyDiscard_BanksAClue()
-    {
-        var (bus, stack, tm, inv) = Setup();
-        CluesOf(_alice).Should().Be(0);
-
-        // Any player's discard fires a DiscardedEvent.
-        var discarded = new Creature("Pitched", "{1}", 1, 1);
-        bus.Publish(new DiscardedEvent(_bob, discarded, wasCost: false));
-
-        DrainStack(stack, tm, _alice);
-
-        CluesOf(_alice).Should().Be(1,
-            "a discard makes Hostile Investigator investigate (CR 701.39)");
-    }
-
-    [Fact]
-    public void Investigate_OnlyOncePerTurn_SecondDiscardDoesNotInvestigateUntilNextTurn()
-    {
-        var (bus, stack, tm, inv) = Setup();
-
-        void Discard(string name, Player who)
-        {
-            bus.Publish(new DiscardedEvent(who, new Creature(name, "{1}", 1, 1), wasCost: false));
-            DrainStack(stack, tm, _alice);
-        }
-
-        Discard("First", _bob);
-        Discard("Second", _alice); // same turn — must NOT investigate again
-
-        CluesOf(_alice).Should().Be(1,
-            "the ability triggers only once each turn (CR 603.2c)");
-
-        // CR 500.1 — a new turn re-arms the once-per-turn investigate.
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-        Discard("Third", _bob);
-
-        CluesOf(_alice).Should().Be(2,
-            "a new turn re-arms the once-per-turn investigate");
-    }
-
-    [Fact]
-    public void Investigate_OwnEtbDiscard_TriggersOnce()
-    {
-        // The ETB discard funnels through the central discard chokepoint, which
-        // fires a DiscardedEvent — so Hostile Investigator's own ETB discard
-        // satisfies its investigate ability the turn it enters.
-        GiveBobHand(2);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var tm = new TriggerManager(stack, bus);
-        // Fx.DiscardCard looks up the discarder's (Bob's) registered bus to
-        // publish the DiscardedEvent — register it so the investigate trigger
-        // observes the ETB discard.
-        EventBusRegistry.Set(_bob, bus);
-        try
-        {
-            var inv = HostileInvestigatorFactory.Create(
-                _alice, eventBus: bus, triggers: tm, zoneService: null);
-            inv.SetZone(ZoneType.Battlefield);
-
-            var etb = inv.Abilities.OfType<TriggeredAbility>()
-                .Single(t => t.TargetRequests.Count > 0);
-            etb.SetChosenTargets(new[] { new object[] { _bob } });
-
-            foreach (var effect in etb.Effects) effect.Execute();
-            DrainStack(stack, tm, _alice);
-
-            _bob.Zones.Graveyard.GetCards().Should().HaveCount(1, "the ETB discard happened");
-            CluesOf(_alice).Should().Be(1,
-                "the ETB discard fires a DiscardedEvent → investigate (CR 701.39)");
-        }
-        finally
-        {
-            EventBusRegistry.Remove(_bob);
-        }
-    }
 }

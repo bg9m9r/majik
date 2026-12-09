@@ -35,7 +35,7 @@ public class UnimplementedCardsTests
         "Abzan Kin-Guard",      // a vanilla shell with no factory
         "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
         "Ragavan, Nimble Pilferer", // UnimplementedCards.CastWayKeywords (#4163, #4825): dash is never offered
-        "Kird Ape",             // UncalledOverloadLosses (#4885, #4887): built without its Forest bonus
+        "Dwynen, Gilt-Leaf Daen", // UncalledOverloadLosses (#4885, #4887): built without its Elf bonus
     ];
 
     private const string ShellLand = "Arena";
@@ -184,7 +184,7 @@ public class UnimplementedCardsTests
         ["Abzan Kin-Guard"] = "Its rules text is not supported yet.",
         ["Old Thrush"] = "This card is new and not supported yet.",
         ["Ragavan, Nimble Pilferer"] = "Dash is not supported yet.",
-        ["Kird Ape"] = "Part of this card is not supported yet: a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied.",
+        ["Dwynen, Gilt-Leaf Daen"] = "Part of this card is not supported yet: a continuous effect it prints is not applied.",
         [ShellLand] = "Its rules text is not supported yet.",
     };
 
@@ -354,7 +354,6 @@ public class UnimplementedCardsTests
         ["Wrenn's Resolve"] = 3617, ["Boom // Bust"] = 3617,
         // UncalledOverloadLosses: built with less than their factory gives (owner decision, 2026-12-07, #4885).
         ["Cori-Steel Cutter"] = 4786,
-        ["Harbinger of the Seas"] = 4788, ["Leyline of the Guildpact"] = 4788,
         ["Magus of the Moon"] = 4789, ["Ocelot Pride"] = 4789, ["Pinnacle Monk"] = 4789,
         ["Skateboard"] = 4790,
         ["Tameshi, Reality Architect"] = 4791,

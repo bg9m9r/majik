@@ -41,6 +41,8 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk
 pwsh -NoProfile -File tools/test-slot.tests.ps1
 ```
 
+A wrapped run ends everything it started, and stops when the shell that called it exits (#5244). For a long run use your tool's background mode, which keeps that shell waiting; never detach the wrapper with `&`, `nohup` or `Start-Process`.
+
 ## Merging: `main` has a merge queue
 
 The repository is `Majik-Gaming/majik` (moved from the `bg9m9r` user account on 2026-12-07, organization renamed from `Majik-Gaming-LLC` the same day; old URLs redirect). `main` has a merge queue (ruleset `main merge queue`, id 28968594: squash, `ALLGREEN` grouping, at most 5 entries built and merged together, 30-minute check timeout). The queue builds each pull request merged with everything ahead of it and runs the required checks (`build-test`, `dco`) on that result before it lands, so two pull requests that are green alone can no longer break `main` together (`Majik-Gaming/majik#4834`).
@@ -203,6 +205,8 @@ Dispatchers that collect targets must not swallow `CastCancelledException` as an
 ### Abilities + effects
 
 `Majik.Core/Abilities/` — the four ability shapes (`ActivatedAbility`, `TriggeredAbility` + `TriggerManager`, `StaticAbility` + `StaticAbilityManager`, `ReplacementEffect` + `ReplacementEffectManager`) plus `ManaAbility`. Effects live under `Majik.Core/Effects/` (each `IEffect` is its own class; one-shot effects are also built inline via `Fx.Inline`). Costs (`Majik.Core/Costs/`), targeting (`Majik.Core/Targeting/`), spells (`Majik.Core/Spells/`) are separate subsystems composed by the cast and activation stages and by `ManaAbilityActivator` in `Majik.Core/Services/`.
+
+A granted ability's source is its bearer, and its "you" is read as it runs (`rc.Controller` / `rc.You(bearer)`, CR 109.5, 113.8, 603.3a), never a player taken at the grant: the bearer can change controller (#5204). `GrantedAbilityPlayerCaptureGuardTests` fails on a grant builder that uses one outside the ability's `controller:` argument.
 
 ### Cards + zones
 

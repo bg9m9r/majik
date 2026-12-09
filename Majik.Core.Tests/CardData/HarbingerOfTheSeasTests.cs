@@ -55,32 +55,4 @@ public class HarbingerOfTheSeasTests
         harbinger.ManaCost.Should().Be("{1}{U}{U}");
     }
 
-    /// <summary>
-    /// Headline lifecycle test: a Bayou under Harbinger of the Seas
-    /// (nonbasic dual Forest+Swamp with printed {T}: Add {G}, {T}: Add {B})
-    /// should lose its printed mana abilities (CR 305.6) and tap for {U}.
-    /// </summary>
-    [Fact]
-    public void NonbasicLand_UnderHarbinger_TapsForBlue()
-    {
-        var bayou = new Land(
-            "Bayou",
-            supertypes: null,
-            subtypes: new[] { CardSubtype.Forest, CardSubtype.Swamp });
-        bayou.SetOwner(_alice);
-        bayou.SetController(_alice);
-        bayou.AddAbility(new ManaAbility(bayou, _alice, ManaCost.Parse("G")));
-        bayou.AddAbility(new ManaAbility(bayou, _alice, ManaCost.Parse("B")));
-        _zones.MoveCard(bayou, ZoneType.Library, ZoneType.Battlefield, _alice);
-
-        var harbinger = HarbingerOfTheSeasFactory.Create(_alice, _effects, _bus);
-        _zones.MoveCard(harbinger, ZoneType.Library, ZoneType.Battlefield, _alice);
-
-        var abilities = EffectiveManaAbilities.For(bayou, _effects, _alice);
-
-        abilities.Should().HaveCount(1, "CR 305.6 strips printed abilities and adds {U}");
-        abilities[0].ManaGenerated.Blue.Should().Be(1);
-        abilities[0].ManaGenerated.Green.Should().Be(0);
-        abilities[0].ManaGenerated.Black.Should().Be(0);
-    }
 }

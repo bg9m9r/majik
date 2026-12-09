@@ -327,7 +327,8 @@ public static class Triggers
     public static ITriggerCondition OnLifeGainedByPlayer(Player player)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
-        return OnLifeGained(p => ReferenceEquals(p, player));
+        // "You" is the ability's controller as the life is gained (CR 109.5).
+        return OnLifeGained((p, ability) => ReferenceEquals(p, You(ability, player)));
     }
 
     /// <summary>
@@ -342,15 +343,18 @@ public static class Triggers
     public static ITriggerCondition OnLifeGainedByOpponent(Player controller)
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
-        return OnLifeGained(p => !ReferenceEquals(p, controller));
+        return OnLifeGained((p, ability) => !ReferenceEquals(p, You(ability, controller)));
     }
 
     /// <summary>"Whenever [a player] gains life" (CR 119.9: once for each gain),
     /// the amount stamped as <see cref="TriggeredAbility.TriggeringAmount"/>.</summary>
     internal static ITriggerCondition OnLifeGained(Func<Player?, bool> who) =>
+        OnLifeGained((p, _) => who(p));
+
+    private static ITriggerCondition OnLifeGained(Func<Player?, ITriggeredAbility, bool> who) =>
         new EventTriggerCondition<LifeChangedEvent>((e, ability) =>
         {
-            if (e.NewLife <= e.PreviousLife || !who(e.Player)) return false;
+            if (e.NewLife <= e.PreviousLife || !who(e.Player, ability)) return false;
             (ability as TriggeredAbility)?.SetTriggeringAmount(e.NewLife - e.PreviousLife);
             return true;
         });

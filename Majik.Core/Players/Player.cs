@@ -104,6 +104,11 @@ public class Player
     /// </summary>
     public int LifeLostThisTurn { get; private set; }
 
+    /// <summary>CR 119.3 — total life gained this turn ("if you gained life
+    /// this turn"), counted before the gain's triggered abilities are checked
+    /// and reset with <see cref="LifeLostThisTurn"/>.</summary>
+    public int LifeGainedThisTurn { get; private set; }
+
     /// <summary>
     /// #4023 — this player's auto-pay never chooses a mana ability that costs
     /// their last life (Mana Confluence, a horizon land or a painland at 1
@@ -157,6 +162,7 @@ public class Player
     public void ResetTurnTrackers()
     {
         LifeLostThisTurn = 0;
+        LifeGainedThisTurn = 0;
         WasDealtDamageThisTurn = false;
         SpellsCastThisTurn = 0;
         InstantAndSorcerySpellsCastThisTurn = 0;
@@ -696,6 +702,7 @@ public class Player
         if (amount == 0) return null;
         var previous = _lifeTotal.Value;
         _lifeTotal = _lifeTotal.Add(amount);
+        LifeGainedThisTurn += amount;
         return new LifeChangedEvent(this, previous, _lifeTotal.Value);
     }
 
@@ -941,6 +948,7 @@ public class Player
         clone._hasLost = _hasLost;
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
+        clone.LifeGainedThisTurn = LifeGainedThisTurn;
         clone.SpellsCastThisTurn = SpellsCastThisTurn;
         clone.InstantAndSorcerySpellsCastThisTurn = InstantAndSorcerySpellsCastThisTurn;
         clone.CardsDrawnThisTurn = CardsDrawnThisTurn;

@@ -170,6 +170,7 @@ public sealed class MutableFieldTripwireTests
             "Game",                     // SET BY THE SANDBOX: SandboxGame seats each cloned player in its own services (#4001)
             "HasNoMaximumHandSizeForRestOfGame", // COPIED (clone.HasNoMaximumHandSizeForRestOfGame = ...)
             "Id",                       // COPIED (clone.Id = Id — stable identity)
+            "LifeGainedThisTurn",       // COPIED (clone.LifeGainedThisTurn = LifeGainedThisTurn)
             "LifeLostThisTurn",         // COPIED (clone.LifeLostThisTurn = LifeLostThisTurn)
             "Name",                     // SHARED-IMMUT (passed as ctor arg)
             "PoisonCounters",           // COPIED (clone.PoisonCounters = PoisonCounters)

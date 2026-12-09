@@ -20,13 +20,13 @@ namespace Majik.Bot.Tests.Search;
 /// production path.
 ///
 /// Categories covered:
-///   1. Self-pump CDA-style conditional (Kird Ape — ForestSelfPumpStaticEffect)
+///   1. Self-pump CDA-style conditional (Kird Ape)
 ///   2. Bespoke anthem without allPlayersResolver (ControllerCreatureAnthemEffect /
 ///      Heartless Summoning shape — but since Heartless Summoning gives -1/-1 we
 ///      test a +1/+1 anthem via KaheeraAnthemEffect)
 ///   3. allPlayersResolver anthem (SliverLegionAnthemEffect)
-///   4. +1/+1-counter-driven / graveyard-driven pump (KnightOfReliquary /
-///      LandsInGraveyardPumpEffect) — counters and graveyard correctly value-cloned
+///   4. +1/+1-counter-driven / graveyard-driven pump (Knight of the
+///      Reliquary) — counters and graveyard correctly value-cloned
 ///   5. BecomesPTEffect base-case (Layer 7b target-captured set-base)
 ///   6. PumpUntilEndOfTurnEffect mid-turn snapshot (ExpiresAtEndOfTurn clone)
 /// </summary>
@@ -50,21 +50,17 @@ public sealed class ContinuousEffectsCloneTailTests
         forest.ChangeController(alice);
         game.Place(alice, forest);
 
-        // The card has none of its static ability in a real game (#3654).
-        ExpectedFailure.Because(3654, () =>
-        {
-            // Live sanity: Kird Ape reads 2/3 when controller has a Forest.
-            kirdApe.Power.Should().Be(2, "live: Kird Ape 1/1 + Forest pump +1/+2 = 2/3");
-            kirdApe.Toughness.Should().Be(3);
+        // Live sanity: Kird Ape reads 2/3 when controller has a Forest.
+        kirdApe.Power.Should().Be(2, "live: Kird Ape 1/1 + Forest pump +1/+2 = 2/3");
+        kirdApe.Toughness.Should().Be(3);
 
-            // Clone and verify the buff persists.
-            var cloned = GameStateCloner.Clone(new[] { alice, bob });
-            var clonedKirdApe = (Creature)cloned.CardMap[kirdApe.InstanceId];
+        // Clone and verify the buff persists.
+        var cloned = GameStateCloner.Clone(new[] { alice, bob });
+        var clonedKirdApe = (Creature)cloned.CardMap[kirdApe.InstanceId];
 
-            clonedKirdApe.Power.Should().Be(2,
-                "sandbox: Kird Ape still gets +1/+2 from re-registered ForestSelfPumpStaticEffect");
-            clonedKirdApe.Toughness.Should().Be(3);
-        });
+        clonedKirdApe.Power.Should().Be(2,
+            "sandbox: Kird Ape still gets +1/+2 from its re-registered static ability");
+        clonedKirdApe.Toughness.Should().Be(3);
     }
 
     // ── 2. Bespoke anthem — KaheeraAnthemEffect ─────────────────────────────
@@ -142,7 +138,7 @@ public sealed class ContinuousEffectsCloneTailTests
         });
     }
 
-    // ── 4. Graveyard-driven pump — LandsInGraveyardPumpEffect ───────────────
+    // ── 4. Graveyard-driven pump — Knight of the Reliquary ──────────────────
 
     [Fact]
     public void Clone_KnightOfReliquaryPump_CorrectlyReadsCopiedGraveyard()
@@ -163,21 +159,17 @@ public sealed class ContinuousEffectsCloneTailTests
         land2.ChangeOwner(alice);
         game.Place(alice, land2, ZoneType.Graveyard);
 
-        // The card has none of its static ability in a real game (#3654).
-        ExpectedFailure.Because(3654, () =>
-        {
-            // Live sanity: Knight is 2+2 / 2+2 = 4/4.
-            knight.Power.Should().Be(4, "live: Knight 2/2 + 2 lands in GY = 4/4");
-            knight.Toughness.Should().Be(4);
+        // Live sanity: Knight is 2+2 / 2+2 = 4/4.
+        knight.Power.Should().Be(4, "live: Knight 2/2 + 2 lands in GY = 4/4");
+        knight.Toughness.Should().Be(4);
 
-            // Clone.
-            var cloned = GameStateCloner.Clone(new[] { alice, bob });
-            var clonedKnight = (Creature)cloned.CardMap[knight.InstanceId];
+        // Clone.
+        var cloned = GameStateCloner.Clone(new[] { alice, bob });
+        var clonedKnight = (Creature)cloned.CardMap[knight.InstanceId];
 
-            clonedKnight.Power.Should().Be(4,
-                "sandbox: Knight reads cloned graveyard (2 lands) via re-registered effect");
-            clonedKnight.Toughness.Should().Be(4);
-        });
+        clonedKnight.Power.Should().Be(4,
+            "sandbox: Knight reads cloned graveyard (2 lands) via re-registered effect");
+        clonedKnight.Toughness.Should().Be(4);
     }
 
     // ── 5. BecomesPTEffect (Layer 7b) — base case ───────────────────────────

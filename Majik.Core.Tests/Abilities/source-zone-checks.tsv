@@ -38,6 +38,7 @@ GlissaSunslayerFactory.cs	1	acts only on itself (counters, transform, tap, sacri
 GoldhoundFactory.cs	1	sacrifices, exiles or moves itself
 GraspingDunesFactory.cs	1	sacrifices, exiles or moves itself
 HangarbackWalkerFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
+HeartfireHeroFactory.cs	1	acts only on itself (a +1/+1 counter)
 HedronArchiveFactory.cs	1	sacrifices, exiles or moves itself
 HellsparkElementalFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile); sacrifices, exiles or moves itself
 HorizonSpellbombFactory.cs	1	sacrifices, exiles or moves itself

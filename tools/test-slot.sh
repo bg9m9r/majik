@@ -4,6 +4,9 @@
 set -euo pipefail
 
 dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The calling shell as a Windows process id, so the run stops when that shell dies
+# (Git Bash breaks the Windows parent chain). Empty if the caller is not MSYS.
+export MAJIK_TEST_SLOT_CALLER="$(cat "/proc/$PPID/winpid" 2>/dev/null)"
 shell=$(command -v pwsh || command -v powershell) || {
     echo "test-slot: neither pwsh nor powershell is on PATH" >&2
     exit 127
