@@ -101,10 +101,10 @@ public static class LunarConvocationFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             $"{CardName}: draw a card",
-            () =>
+            ctx =>
             {
-                var controller = card.Controller ?? owner;
-                Fx.DrawCards(controller, 1);
+                Fx.DrawCards(ctx.You(card), 1);
+                return ValueTask.CompletedTask;
             });
 
         card.AddAbility(new ActivatedAbility(

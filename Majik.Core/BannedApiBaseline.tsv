@@ -1530,7 +1530,6 @@ Card.HasType(CardType)	CardData/Factories/KnightOfAutumnFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/KnightOfAutumnFactory.cs	2
 non-static card lambda	CardData/Factories/KnightOfAutumnFactory.cs	1
 non-static card lambda	CardData/Factories/KnightOfTheEbonLegionFactory.cs	2
-class test: Creature	CardData/Factories/KnightOfTheReliquaryFactory.cs	1
 non-static card lambda	CardData/Factories/KnightOfTheReliquaryFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/KnightOfTheWhiteOrchidFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/KnightOfTheWhiteOrchidFactory.cs	1

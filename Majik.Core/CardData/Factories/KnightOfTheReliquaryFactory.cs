@@ -56,8 +56,9 @@ public static class KnightOfTheReliquaryFactory
             $"{CardName}: sac Forest/Plains, tutor a land -> battlefield, shuffle",
             async ctx =>
             {
-                var source = ctx.Source as Creature ?? card;
-                var controller = source.Controller ?? ctx.Controller ?? owner;
+                // "You" is the player who activated the ability, even if the
+                // Knight has since left or changed hands (CR 109.5, 113.7a).
+                var controller = ctx.You(ctx.Source as ICard ?? card);
                 var lands = controller.Zones.Library.GetCards()
                     .Where(c => CurrentTypes.HasType(c, CardType.Land))
                     .ToList();

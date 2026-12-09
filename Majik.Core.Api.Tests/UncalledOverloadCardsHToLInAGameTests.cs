@@ -66,6 +66,8 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
 
         CurrentTypes.HasSubtype(vents, CardSubtype.Island).Should().BeTrue();
         CurrentTypes.HasSubtype(vents, CardSubtype.Forest).Should().BeFalse();
+        EffectiveManaAbilities.For(vents, game.Services.Effects, game.Bob)
+            .Should().ContainSingle().Which.ManaGenerated.Blue.Should().Be(1, "an Island taps for blue (CR 305.6)");
         CurrentTypes.HasSubtype(mountain, CardSubtype.Island).Should().BeFalse("a basic land is not nonbasic");
 
         Die(game, harbinger);
@@ -124,6 +126,7 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
         using var game = NewGame();
         var heliod = Put(game, game.Alice, "Heliod, Sun-Crowned");
         Lions(game, 3);
+        Put(game, game.Bob, "Savannah Lions"); // an opponent's symbols do not count
 
         CurrentTypes.HasType(heliod, CardType.Creature).Should().BeFalse("devotion 4");
         CurrentTypes.HasSubtype(heliod, CardSubtype.God).Should().BeFalse("CR 205.3d");
@@ -248,6 +251,7 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
 
         chosen.Zone.Should().Be(ZoneType.Graveyard);
         kept.Zone.Should().Be(ZoneType.Hand);
+        Count(game.Alice, "Clue").Should().Be(1, "its own discard is a discard");
     }
 
     [Fact]
@@ -485,6 +489,26 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
     private static void Mill(TestGame game, string name) =>
         game.Services.Zones.MoveCard(InHand(game, game.Alice, name), ZoneType.Hand, ZoneType.Graveyard);
 
+    // ---------------------------------------------------------------- "you" after the source is gone
+
+    [Theory]
+    [InlineData("Lunar Convocation", "1B")]
+    [InlineData("Imperious Perfect", "G")]
+    public async Task AnAbilityOfAStolenPermanentThatThenLeaves_IsStillItsActivators(string name, string mana)
+    {
+        using var game = NewGame();
+        var permanent = Put(game, game.Alice, name);
+        permanent.ChangeController(game.Bob);
+        game.AddMana(game.Bob, mana);
+        (await game.ActivateAsync(game.Bob, Ability(permanent))).Should().BeTrue();
+        Die(game, permanent);
+
+        await game.ResolveAsync();
+
+        (game.Bob.Zones.Hand.GetCards().Count() + Count(game.Bob, "Elf Warrior")).Should().Be(1);
+        (game.Alice.Zones.Hand.GetCards().Count() + Count(game.Alice, "Elf Warrior")).Should().Be(0);
+    }
+
     // ---------------------------------------------------------------- Kor Spiritdancer
 
     [Fact]
@@ -508,6 +532,9 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
 
         await Cast(game, game.Alice, "Giant Growth", "G", dancer);
         game.Alice.Zones.Hand.GetCards().Should().ContainSingle("not an Aura spell");
+
+        await Cast(game, game.Bob, "Ethereal Armor", "W", dancer);
+        game.Alice.Zones.Hand.GetCards().Should().ContainSingle("the opponent cast it");
     }
 
     // ---------------------------------------------------------------- Ledger Shredder
