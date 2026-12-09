@@ -139,7 +139,11 @@ public sealed class TestGame : IDisposable
     }
 
     /// <summary>A real card by name, built by the route a deck card takes, then
-    /// placed like <see cref="Place{T}"/>.</summary>
+    /// placed like <see cref="Place{T}"/>. A card that "enters with" counters
+    /// (Star Pupil, Servant of the Scale: printed 0/0) is placed without them, so
+    /// the next state-based check puts it in the graveyard (CR 704.5f) and its
+    /// dies trigger takes the targets queued for the next cast; use
+    /// <see cref="Enter(Player, string)"/> for such a card (CR 614.1d). #5255.</summary>
     public Card Place(Player player, string name, ZoneType zone = ZoneType.Battlefield) =>
         (Card)Game.Place(player, Game.CreateCard(player, name), zone);
 
