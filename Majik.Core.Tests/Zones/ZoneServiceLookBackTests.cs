@@ -3,6 +3,8 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.CardData;
 using Majik.Core.Costs;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
@@ -14,10 +16,10 @@ namespace Majik.Core.Tests.Zones;
 
 /// <summary>
 /// #5344, #5315 — the abilities of cards that moved in one simultaneous event
-/// look back at the game before it (CR 603.10a), for every kind of move that
-/// looks back in time: a permanent leaving the battlefield, a card leaving a
-/// graveyard, a visible object put into a hand or a library, and a sacrifice. And
-/// a sacrifice announces itself whoever makes it (CR 701.21a).
+/// look back at the game before it (CR 603.10a) for a permanent leaving the
+/// battlefield and for a sacrifice, and judge every other move after it
+/// (CR 603.6a; the other kinds of look-back are #5364's). And a sacrifice
+/// announces itself whoever makes it (CR 701.21a).
 /// </summary>
 public sealed class ZoneServiceLookBackTests
 {
@@ -25,54 +27,22 @@ public sealed class ZoneServiceLookBackTests
 
     private Player Alice => _game.Alice;
 
-    /// <summary>A watcher on the battlefield: it triggers on a move that matches
+    /// <summary>A watcher (on the battlefield unless told): it triggers on a move that matches
     /// <paramref name="watches"/>.</summary>
-    private TriggeredAbility Watcher(Card source, Func<CardMovedEvent, bool> watches)
+    private TriggeredAbility Watcher(Card source, Func<CardMovedEvent, bool> watches, ZoneType activeIn = ZoneType.Battlefield)
     {
         var ability = new TriggeredAbility(
             source: source,
             controller: Alice,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) => watches(e)),
             effects: new IEffect[] { new Effect("watch", () => { }) },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { activeIn });
         source.AddAbility(ability);
         _game.Services.Triggers.RegisterTriggeredAbility(ability);
         return ability;
     }
 
     private int Pending => _game.Services.Triggers.PendingCount;
-
-    [Fact]
-    public void ACardLeavingAGraveyard_IsSeenByAWatcherThatLeftTheBattlefieldInTheSameEvent()
-    {
-        var watcher = _game.Place(Alice, "Grizzly Bears", ZoneType.Battlefield);
-        var inGraveyard = _game.Place(Alice, "Memnite", ZoneType.Graveyard);
-        Watcher(watcher, e => e.FromZone == ZoneType.Graveyard && ReferenceEquals(e.Card, inGraveyard));
-
-        using (_game.Services.Zones.Simultaneously())
-        {
-            _game.Services.Zones.MoveCardTo(watcher, ZoneType.Graveyard);
-            _game.Services.Zones.MoveCardTo(inGraveyard, ZoneType.Exile);
-        }
-
-        Pending.Should().Be(1, "it was on the battlefield when the card left the graveyard (CR 603.10a)");
-    }
-
-    [Fact]
-    public void AVisibleObjectPutIntoAHand_IsSeenByAWatcherThatLeftTheBattlefieldInTheSameEvent()
-    {
-        var watcher = _game.Place(Alice, "Grizzly Bears", ZoneType.Battlefield);
-        var bounced = _game.Place(Alice, "Memnite", ZoneType.Exile);
-        Watcher(watcher, e => e.ToZone == ZoneType.Hand && ReferenceEquals(e.Card, bounced));
-
-        using (_game.Services.Zones.Simultaneously())
-        {
-            _game.Services.Zones.MoveCardTo(watcher, ZoneType.Graveyard);
-            _game.Services.Zones.MoveCardTo(bounced, ZoneType.Hand);
-        }
-
-        Pending.Should().Be(1, "an object everyone could see was put into a hand: the watcher looks back (CR 603.10a)");
-    }
 
     [Fact]
     public void AMoveThatDoesNotLookBack_IsStillJudgedAfterTheEvent()
@@ -92,6 +62,33 @@ public sealed class ZoneServiceLookBackTests
         Pending.Should().Be(0);
     }
 
+    [Fact]
+    public void ACardEnteringFromAGraveyard_IsNotSeenByAnAbilityOfACardThatLeftTheGraveyardInTheSameEvent()
+    {
+        // Prized Amalgam in a mass reanimation (#5364): a graveyard card's "whenever a creature
+        // enters from a graveyard" is judged after the event (CR 603.6a). The card that left the
+        // graveyard in it sees no entry; one that stayed there sees it.
+        var leaver = _game.Place(Alice, "Memnite", ZoneType.Graveyard);
+        var stayer = _game.Place(Alice, "Ornithopter", ZoneType.Graveyard);
+        var entering = _game.Place(Alice, "Grizzly Bears", ZoneType.Graveyard);
+        Func<CardMovedEvent, bool> entersFromAGraveyard = e =>
+            e.FromZone == ZoneType.Graveyard && e.ToZone == ZoneType.Battlefield && ReferenceEquals(e.Card, entering);
+        var leaverSees = Watcher(leaver, entersFromAGraveyard, ZoneType.Graveyard);
+        var stayerSees = Watcher(stayer, entersFromAGraveyard, ZoneType.Graveyard);
+        var fired = new List<ITriggeredAbility>();
+        _game.Services.EventBus.Subscribe<TriggeredAbilityTriggeredEvent>(e => fired.Add(e.Ability));
+
+        using (_game.Services.Zones.Simultaneously())
+        {
+            _game.Services.Zones.MoveCardTo(leaver, ZoneType.Exile);
+            _game.Services.Zones.MoveCardTo(entering, ZoneType.Battlefield);
+        }
+
+        Pending.Should().Be(1, "only the card still in the graveyard sees the entry");
+        fired.Should().ContainSingle().Which.Should().BeSameAs(stayerSees);
+        fired.Should().NotContain(leaverSees);
+    }
+
     // -----------------------------------------------------------------------
     // #5315 — a sacrifice announces itself, however it is made.
     // -----------------------------------------------------------------------
@@ -102,6 +99,8 @@ public sealed class ZoneServiceLookBackTests
         ("Fx.Sacrifice(card, player, bus)", (g, p) => Fx.Sacrifice(p, g.Alice, g.Services.EventBus)),
         ("Fx.MoveToGraveyard(card, Sacrifice)", (_, p) => Fx.MoveToGraveyard(p, ZoneMoveReason.Sacrifice)),
         ("SacrificeSelfCost", (g, p) => new SacrificeSelfCost(p).Pay(g.Alice, g.Services.EventBus)),
+        ("AdditionalCost.Sacrifice", (g, p) => AdditionalCost.Sacrifice(p).Pay(g.Alice, g.Services.EventBus)),
+        ("SacrificeCostHelper (the Sacrifice*Cost family)", (g, p) => SacrificeCostHelper.Sacrifice(g.Alice, p, null)),
     ];
 
     public static IEnumerable<object[]> EverySacrifice() => Ways.Select((w, i) => new object[] { i, w.Name });
@@ -120,6 +119,53 @@ public sealed class ZoneServiceLookBackTests
         announced.SacrificedCard.Should().BeSameAs(bears);
         announced.SacrificingPlayer.Should().BeSameAs(Alice);
         announced.WasToken.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ASacrificedFaceDownPermanent_IsAnnouncedOnce_AsTheCreatureThatLeft()
+    {
+        // CR 708.9, 701.21a — the sacrifice is of the face-down creature, which is revealed as it
+        // leaves (the path that builds the event for a stand-in).
+        var land = new Land("Forest");
+        land.SetOwner(Alice);
+        var wrapper = ManifestEffect.ManifestCard(Alice, land, _game.Services.Zones);
+        var sacrificed = _game.Record<PermanentSacrificedEvent>();
+
+        Fx.Sacrifice(wrapper);
+
+        wrapper.Zone.Should().NotBe(ZoneType.Battlefield);
+        land.Zone.Should().Be(ZoneType.Graveyard, "it is the card it represented, face up (CR 400.7)");
+        var announced = sacrificed.Should().ContainSingle().Subject;
+        announced.SacrificedCard.Should().BeSameAs(wrapper);
+        announced.SacrificingPlayer.Should().BeSameAs(Alice);
+        announced.WasToken.Should().BeFalse();
+        announced.Move.Should().NotBeNull();
+        announced.Move!.RevealedCard.Should().BeSameAs(land);
+    }
+
+    [Fact]
+    public void ASacrificedFaceDownPermanent_IsSeenByASacrificeTriggerThatLeftWithIt()
+    {
+        var land = new Land("Forest");
+        land.SetOwner(Alice);
+        var wrapper = ManifestEffect.ManifestCard(Alice, land, _game.Services.Zones);
+        var watcher = _game.Place(Alice, "Grizzly Bears", ZoneType.Battlefield);
+        var ability = new TriggeredAbility(
+            source: watcher,
+            controller: Alice,
+            condition: new EventTriggerCondition<PermanentSacrificedEvent>((e, _) => ReferenceEquals(e.SacrificedCard, wrapper)),
+            effects: new IEffect[] { new Effect("watch", () => { }) },
+            activeZones: new[] { ZoneType.Battlefield });
+        watcher.AddAbility(ability);
+        _game.Services.Triggers.RegisterTriggeredAbility(ability);
+
+        using (_game.Services.Zones.Simultaneously())
+        {
+            Fx.Sacrifice(wrapper);
+            Fx.Sacrifice((Permanent)watcher);
+        }
+
+        Pending.Should().Be(1, "the watcher left with the face-down creature and looks back at its sacrifice (CR 603.10a)");
     }
 
     [Fact]

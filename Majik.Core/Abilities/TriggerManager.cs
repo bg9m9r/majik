@@ -1002,27 +1002,23 @@ public class TriggerManager
         /// judged against the game as it was immediately before the event: an
         /// ability of a card of the event triggers when the card was then in one
         /// of the ability's zones (a creature dying with it looks back; one
-        /// entering with it was not there). The other moves that look back in time
-        /// (<see cref="CardMovedEvent.LooksBack"/>: a card leaving a graveyard, a
-        /// visible object put into a hand or a library) are judged by the zone it
-        /// was in before the event as well as the zone it is in after it: the
-        /// card leaving a graveyard for the battlefield still triggers its own
-        /// enters-the-battlefield ability. Any other move is judged after the event
-        /// (CR 603.6a): when the card is now in one of them (creatures entering
-        /// together see each other; one that left sees none of them).
+        /// entering with it was not there). Any other move is judged after the
+        /// event (CR 603.6a): when the card is now in one of them (creatures
+        /// entering together see each other; one that left sees none of them,
+        /// and a card that left a graveyard in it does not see a card entering
+        /// from a graveyard in it: the other moves that look back in time are
+        /// #5364's).
         /// </summary>
         public ITriggeredAbility[] Seeing(ITriggeredAbility[] registered, CardMovedEvent move, bool sacrifice)
         {
             var lookBack = sacrifice || (move.FromZone == ZoneType.Battlefield && move.ToZone != ZoneType.Battlefield);
-            var alsoBefore = !lookBack && move.LooksBack;
             List<ITriggeredAbility>? kept = null;
             for (var i = 0; i < registered.Length; i++)
             {
                 var ability = registered[i];
                 var sees = ability is DelayedTriggeredAbility
                     || ability.Source is not ICard source || !From.TryGetValue(source, out var from)
-                    || ability.ActiveZones.Contains(lookBack ? from : source.Zone)
-                    || (alsoBefore && ability.ActiveZones.Contains(from));
+                    || ability.ActiveZones.Contains(lookBack ? from : source.Zone);
                 if (sees)
                 {
                     kept?.Add(ability);

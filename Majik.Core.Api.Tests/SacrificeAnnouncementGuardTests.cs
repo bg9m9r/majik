@@ -8,21 +8,16 @@ namespace Majik.Core.Api.Tests;
 /// #5315, #5344 — a sacrifice is announced by the zone service, with the move
 /// (CR 701.21a), inside the one event of what is sacrificed together so that the
 /// abilities of what left look back at it (CR 603.10a). A caller that builds the
-/// event itself would announce it twice in a game, or outside that event: the
-/// only other places are the fallbacks for a position with no game, which have
-/// no zone service to do it.
+/// event itself would announce it twice in a game, or outside that event. With no
+/// game there is no zone service, and a sacrifice announces nothing.
 /// </summary>
 [Trait("Category", "Guard")]
 public sealed class SacrificeAnnouncementGuardTests
 {
     [Fact]
-    public void OnlyTheZoneService_AndTheNoGameFallbacks_BuildASacrificeEvent() =>
-        // One line per use, so a second hand-built event in an allowed file fails too.
+    public void OnlyTheZoneService_BuildsASacrificeEvent() =>
+        // One line per use, so a second hand-built event in the zone service fails too.
         Uses(@"new PermanentSacrificedEvent\(").Should().Equal(
-            "Majik.Core/Costs/AdditionalCost.cs",
-            "Majik.Core/Costs/SacrificeCostHelper.cs",
-            "Majik.Core/Costs/SacrificeSelfCost.cs",
-            "Majik.Core/Primitives/Fx.cs",
             "Majik.Core/Services/ZoneService.Simultaneous.cs");
 
     private static IEnumerable<string> Uses(string pattern)

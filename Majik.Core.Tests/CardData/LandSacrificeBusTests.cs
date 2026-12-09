@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -58,25 +59,13 @@ public class LandSacrificeBusTests
     [Fact]
     public void FetchLand_BinderThreadsBus_SacCostPublishes()
     {
-        var alice = new Player("Alice", 20);
-        var (bus, seen) = Wired();
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var fetch = new Land("Misty Rainforest") { Owner = alice, Controller = alice };
-        var entity = new CardEntity
-        {
-            Name = "Misty Rainforest",
-            TypeLine = "Land",
-            OracleText = "{T}, Pay 1 life, Sacrifice Misty Rainforest: Search your library " +
-                         "for a Forest or Island card, put it onto the battlefield, then shuffle.",
-        };
+        var fetch = game.Place(alice, "Misty Rainforest");
 
-        var bound = OracleLandActivatedAbilityBinder.Bind(fetch, entity, alice, bus);
-        bound.Should().BeTrue();
-
-        alice.Zones.Battlefield.AddCard(fetch);
-        fetch.SetZone(ZoneType.Battlefield);
-
-        // Pay only the sacrifice leg in isolation (the bus-bearing cost).
+        // Pay only the sacrifice leg in isolation; the game announces it.
         SacCost(fetch).Pay(alice);
 
         fetch.Zone.Should().Be(ZoneType.Graveyard);
@@ -123,24 +112,11 @@ public class LandSacrificeBusTests
     [Fact]
     public void UtilityLand_BinderThreadsBus_SacCostPublishes()
     {
-        var alice = new Player("Alice", 20);
-        var (bus, seen) = Wired();
-        var effects = new ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var land = new Land("Treasure Vault") { Owner = alice, Controller = alice };
-        var entity = new CardEntity
-        {
-            Name = "Treasure Vault",
-            TypeLine = "Artifact Land",
-            OracleText = "{T}: Add {C}.\n" +
-                         "{X}{X}, {T}, Sacrifice this land: Create X Treasure tokens.",
-        };
-
-        var bound = LandActivatedAbilityBinder.Bind(land, entity, alice, effects, triggers: null, eventBus: bus);
-        bound.Should().BeTrue();
-
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        var land = game.Place(alice, "Treasure Vault");
 
         SacCost(land).Pay(alice);
 
@@ -251,13 +227,13 @@ public class LandSacrificeBusTests
     [Fact]
     public void TypedSacrifice_RamunapRuins_CanSacrificeAnotherDesert_NotItself()
     {
-        var alice = new Player("Alice", 20);
-        var (bus, seen) = Wired();
-        var effects = new ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var ruins = BindRamunapRuins(alice, effects, bus);
+        var ruins = game.Place(alice, "Ramunap Ruins");
         // A SECOND Desert the controller controls — the non-self choice.
-        var otherDesert = DesertLand("Sunscorched Desert", alice);
+        var otherDesert = (Land)game.Place(alice, "Sunscorched Desert");
 
         var sac = TypedSacCost(ruins);
         sac.CanPay(alice).Should().BeTrue("the controller controls at least one Desert");
@@ -277,11 +253,11 @@ public class LandSacrificeBusTests
     [Fact]
     public void TypedSacrifice_RamunapRuins_SacrificesItself_WhenOnlyDesert_AndPublishes()
     {
-        var alice = new Player("Alice", 20);
-        var (bus, seen) = Wired();
-        var effects = new ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var ruins = BindRamunapRuins(alice, effects, bus);
+        var ruins = game.Place(alice, "Ramunap Ruins");
 
         var sac = TypedSacCost(ruins);
         // No Target pre-set + Ramunap Ruins is the only Desert → it qualifies and

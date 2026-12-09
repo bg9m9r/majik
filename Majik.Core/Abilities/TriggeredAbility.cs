@@ -665,7 +665,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // is false (e.g. a front-face trigger on a back-face-up transform DFC).
         // A leaves-the-battlefield ability looks back at the face that was up
         // as its source left (CR 603.10a).
-        if (looksBack && Source is Card left && departure!.FromZone == ZoneType.Battlefield
+        if (departure is not null && Source is Card left
                 ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this, departure.LastKnown ?? left.Memory?.LatestPermanent(left.Ref.CardId)?.Status))
                 : !IsActiveFace())
         {
@@ -686,16 +686,16 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
 
     /// <summary>
-    /// CR 603.10a — an ability that triggers on a move that looks back in time
-    /// (a permanent leaving the battlefield, a card leaving a graveyard, a
-    /// visible object put into a hand or a library, a sacrifice) is judged
-    /// against the game immediately before the move, of which the source was
-    /// part. Returns the move that took the source out of a zone this ability
-    /// is active in, when it is the event itself ("When this creature dies",
-    /// #3929) or one of the simultaneous event the event belongs to (#5293: a
-    /// Blood Artist dying in a sweeper sees every other creature dying in it;
-    /// #5344: a Mayhem Devil sacrificed with the rest sees each sacrifice); null
-    /// when the source did not move in it or the event does not look back.
+    /// CR 603.10a — an ability that triggers on a permanent leaving the
+    /// battlefield or on a sacrifice looks back in time: it is judged against
+    /// the game immediately before the move, of which the source was part.
+    /// Returns the move by which the source left the battlefield, when it is the
+    /// event itself ("When this creature dies", #3929) or one of the
+    /// simultaneous event the event belongs to (#5293: a Blood Artist dying in a
+    /// sweeper sees every other creature dying in it; #5344: a Mayhem Devil
+    /// sacrificed with the rest sees each sacrifice); null when the source did
+    /// not leave the battlefield in it or the event does not look back (the other
+    /// kinds of look-back are #5364's).
     /// </summary>
     private CardMovedEvent? LookedBackAtDeparture(GameEvent e, ICard card)
     {
@@ -706,8 +706,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             _ => (null, null),
         };
         if (move is null) return null;
-        var departure = ReferenceEquals(move.Card, card) ? move : batch?.DepartureOf(card);
-        return departure is not null && ActiveZones.Contains(departure.FromZone) ? departure : null;
+        var departure = ReferenceEquals(move.Card, card) ? move : batch?.LeaveOf(card);
+        return departure is not null && ActiveZones.Contains(ZoneType.Battlefield) ? departure : null;
     }
 
     /// <summary>

@@ -835,27 +835,16 @@ public static class Fx
     }
 
     /// <summary>
-    /// CR 701.16 — sacrifice <paramref name="permanent"/> AND publish a
-    /// dedicated <see cref="PermanentSacrificedEvent"/> (the game's zone service
-    /// does, with the move; <paramref name="eventBus"/> only outside a game) so "whenever a/an [opponent] sacrifices
-    /// …" aristocrat triggers (It That Betrays, Mayhem Devil, Writhing
-    /// Chrysalis) fire with the correct sacrifice-only firing semantics —
-    /// distinct from a destroy / SBA death, which the bare
-    /// <see cref="Sacrifice(ICard)"/> overload (publishing nothing) can't
-    /// be told apart from.
-    ///
-    /// <para>
-    /// The sacrificing player (<paramref name="sacrificingPlayer"/>) is the
-    /// permanent's controller at sacrifice time (CR 701.16a). Token-ness is
-    /// snapshotted BEFORE the move (the permanent may be cleaned up as an
-    /// SBA the instant it hits the graveyard, CR 111.7), and the event is
-    /// published AFTER the zone move so a payoff that pulls the sacrificed
-    /// card back (It That Betrays) reads it from the graveyard. Like the
-    /// bare overload the move routes through
+    /// CR 701.16 — sacrifice <paramref name="permanent"/>. The sacrifice is
+    /// announced by the game's zone service with the move
+    /// (<see cref="PermanentSacrificedEvent"/>, #5315), whoever calls this; the
+    /// bus and <paramref name="sacrificingPlayer"/> are not read (the
+    /// sacrificing player is the permanent's controller before the move, CR
+    /// 701.21a). With no game nothing is announced. Like the bare overload the
+    /// move routes through
     /// <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>
     /// with <see cref="ZoneMoveReason.Sacrifice"/> (bypasses Indestructible
     /// / regeneration — sacrifice is not a "destroy" effect).
-    /// </para>
     /// </summary>
     /// <summary>
     /// CR 701.21a — "sacrifice this" for <paramref name="you"/>, the resolving
@@ -884,19 +873,12 @@ public static class Fx
         if (eventBus is null) throw new ArgumentNullException(nameof(eventBus));
         if (permanent.Zone != ZoneType.Battlefield) return; // CR 701.21a
 
-        // CR 701.16, 111.7 — in a game the zone service announces the sacrifice
-        // with its move (#5315): after the zone move, so a steal-on-sacrifice
-        // payoff finds the card in the graveyard, and inside the one event of
-        // everything sacrificed together (#5344). The player it credits is the
-        // permanent's controller as it was before the move (CR 701.21a), the
-        // token-ness is read before it, and a sacrifice that does not happen
-        // (nothing moved) is not announced.
-        var wasToken = permanent is Permanent p && p.IsToken;
-        var announcedByTheGame = OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
-
-        // Outside a game (a hand-built shape test) there is no zone service.
-        if (!announcedByTheGame)
-            eventBus.Publish(new PermanentSacrificedEvent(permanent, sacrificingPlayer, wasToken));
+        // CR 701.16 — the zone service announces the sacrifice with its move
+        // (#5315): after the zone move, so a steal-on-sacrifice payoff finds the
+        // card in the graveyard, and inside the one event of everything
+        // sacrificed together (#5344). A sacrifice that does not happen (nothing
+        // moved) is not announced, and with no game nothing is.
+        OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
     }
 
     // ------------------------------------------------------------------

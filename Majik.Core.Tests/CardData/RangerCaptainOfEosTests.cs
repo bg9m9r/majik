@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -155,21 +156,19 @@ public class RangerCaptainOfEosTests : IDisposable
         // threads it, so paying the cost publishes PermanentSacrificedEvent
         // (CR 701.16a) — the seam aristocrat "whenever an opponent sacrifices…"
         // payoffs read.
-        var bus = new EventBus();
-        var captured = new List<Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
-        var rc = RangerCaptainOfEosFactory.Create(_alice, eventBus: bus, triggers: null);
-        _alice.Zones.Battlefield.AddCard(rc);
-        rc.SetZone(ZoneType.Battlefield);
+        var rc = (Creature)game.Place(alice, "Ranger-Captain of Eos");
 
         var sacCost = rc.Abilities.OfType<ActivatedAbility>().First()
             .Costs.OfType<Majik.Core.Costs.AdditionalCost>().Single();
-        sacCost.Pay(_alice);
+        sacCost.Pay(alice);
 
         captured.Should().ContainSingle()
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(rc);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(rc);
     }
 
     [Fact]

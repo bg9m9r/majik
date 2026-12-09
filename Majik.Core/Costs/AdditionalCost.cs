@@ -88,12 +88,10 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// Create a sacrifice cost (sacrifice a permanent).
     /// </summary>
     /// <param name="permanent">The permanent sacrificed as the cost.</param>
-    /// <param name="eventBus">Optional event bus. When supplied, paying the
-    /// cost publishes a <see cref="PermanentSacrificedEvent"/> (CR 701.16a)
-    /// crediting the cost-payer (the permanent's controller) as the
-    /// sacrificing player, so "whenever an opponent sacrifices …" aristocrat
-    /// payoffs fire on sac-cost activation paths. Null preserves the legacy
-    /// publish-nothing posture.</param>
+    /// <param name="eventBus">Optional event bus, read by the other costs of
+    /// this class (life). Paying a sacrifice cost does not read it: in a game the
+    /// zone service announces the sacrifice with the move
+    /// (<see cref="PermanentSacrificedEvent"/>, CR 701.16a, #5315).</param>
     public static AdditionalCost Sacrifice(Cards.Permanent permanent, IEventBus? eventBus = null)
     {
         if (permanent == null)
@@ -310,15 +308,10 @@ public class AdditionalCost : ICost, IBusAwareCost
                     var holder = sac.Controller ?? ownerOfSac;
                     if (sac.Zone != ZoneType.Battlefield) break;
 
-                    // CR 111.7 — snapshot token-ness BEFORE the move; a token
-                    // ceases to exist as an SBA the instant it reaches the
-                    // graveyard, so the flag must be read while it is still the
-                    // live battlefield object.
-                    var wasToken = sac.IsToken;
-
-                    // In a game the zone service makes the move and announces the
-                    // sacrifice with it (#5315), inside the event of what is
-                    // sacrificed together (#5344).
+                    // The zone service makes the move and announces the sacrifice
+                    // with it, inside the event of what is sacrificed together
+                    // (#5315, #5344). With no game there is no zone service and
+                    // nothing announces a sacrifice.
                     var zones = ZoneServiceRegistry.Get(holder);
                     if (zones != null)
                     {
@@ -329,12 +322,6 @@ public class AdditionalCost : ICost, IBusAwareCost
                     holder.Zones.Battlefield.RemoveCard(sac);
                     ownerOfSac.Zones.Graveyard.AddCard(sac);
                     sac.SetZone(ZoneType.Graveyard);
-
-                    // CR 701.16a — the cost-payer (the permanent's controller)
-                    // is the sacrificing player. Publish AFTER the move so a
-                    // payoff that reads the sacrificed card finds it in the
-                    // graveyard (mirrors Fx.Sacrifice's bus-aware overload).
-                    (eventBus ?? EventBusRegistry.Get(player))?.Publish(new PermanentSacrificedEvent(sac, player, wasToken));
                 }
                 break;
 

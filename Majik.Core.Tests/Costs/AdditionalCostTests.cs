@@ -7,6 +7,7 @@ using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Moq;
 using Xunit;
 using Majik.TestSupport;
 
@@ -276,38 +277,34 @@ public class AdditionalCostTests
     }
 
     [Fact]
-    public void IBusAwareCost_SeamBus_TakesPrecedence_OverConstructionBus_NoDoublePublish()
+    public void IBusAwareCost_SacrificeIsAnnouncedOnce_ByTheGamePayingIt_NotByTheConstructionBus()
     {
-        // Arrange — a cost built WITH a construction bus, then ALSO paid via
-        // the central seam with a DIFFERENT bus. The cost must publish exactly
-        // once (no double-fire), on the seam's bus: the bus of the game paying
-        // the cost. The construction bus is the game the card was built in,
-        // which in a bot's simulated copy is the live game (#4001).
+        // Arrange — a cost built WITH a construction bus (a bot's simulated copy
+        // shares costs with the live game, #4001), then paid via the central seam.
+        // The sacrifice is announced exactly once, by the zone service of the game
+        // paying the cost, on its bus; the construction bus never sees it.
         var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2);
         permanent.SetOwner(player);
         permanent.SetController(player);
         _game.Place(player, permanent);
 
-        using var otherGame = new TestGame();
-        var ctorBus = otherGame.Services.EventBus;
-        var ctorSeen = new List<PermanentSacrificedEvent>();
-        ctorBus.Subscribe<PermanentSacrificedEvent>(ctorSeen.Add);
+        var ctorBus = new Moq.Mock<IEventBus>();
 
         var seamBus = _game.Services.EventBus;
         var seamSeen = new List<PermanentSacrificedEvent>();
         seamBus.Subscribe<PermanentSacrificedEvent>(seamSeen.Add);
 
-        var cost = AdditionalCost.Sacrifice(permanent, ctorBus);
+        var cost = AdditionalCost.Sacrifice(permanent, ctorBus.Object);
 
         // Act
         new CostPayment().PayCosts(
             player, new ICost[] { cost }, Majik.Core.Mana.ManaSpendContext.None, seamBus);
 
-        // Assert — exactly one publish, on the seam bus only.
+        // Assert — exactly one announcement, on the game's bus only.
         permanent.Zone.Should().Be(ZoneType.Graveyard);
         seamSeen.Should().ContainSingle();
-        ctorSeen.Should().BeEmpty();
+        ctorBus.Verify(b => b.Publish(It.IsAny<PermanentSacrificedEvent>()), Moq.Times.Never);
     }
 
     [Fact]

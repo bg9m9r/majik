@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -65,24 +66,18 @@ public class MindStoneTests
         // routes on the prod GameFacade build threads effects.EventBus so the
         // {1},{T},Sac draw ability's self-sacrifice publishes
         // PermanentSacrificedEvent (CR 701.16a).
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
-        var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Mind Stone", _alice, effects);
-        built.Should().BeOfType<Artifact>();
-        var stone = (Artifact)built;
-        _alice.Zones.Battlefield.AddCard(stone);
-        stone.SetZone(ZoneType.Battlefield);
+        var stone = (Artifact)game.Place(alice, "Mind Stone");
 
         var draw = stone.Abilities.OfType<ActivatedAbility>().Single();
         draw.Resolve();
 
         captured.Should().ContainSingle()
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(stone);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(stone);
     }
 
     // --------------------------------------------------------------
