@@ -243,11 +243,9 @@ public static class BonnyPallClearcutterFactory
 
         if (handLands.Count == 0 && graveyardLands.Count == 0) return;
 
-        var agent = ctx.AgentFor(controller);
-
         ICard? land;
         ZoneType fromZone;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
             // CR 117.1a — optional "you may", resolved by the agent.
             var optIn = await ctx.Decisions.MayAsync(
@@ -257,12 +255,11 @@ public static class BonnyPallClearcutterFactory
                 .ConfigureAwait(false);
             if (!optIn) return;
 
-            // Offer the combined hand+graveyard land pool; default the pick to
-            // the first eligible land if the agent declines to pick a member.
+            // Offer the combined hand+graveyard land pool.
             var pool = handLands.Concat(graveyardLands).ToList();
-            land = await agent.ChooseFromHandAsync(controller, pool, BotIntent.Ramp)
+            land = await ctx.Decisions.MayFromHandAsync(controller, pool, BotIntent.Ramp)
                 .ConfigureAwait(false);
-            if (land == null || !pool.Contains(land)) return; // CR 608.2b re-check
+            if (land == null) return; // "may": none taken.
             fromZone = handLands.Contains(land) ? ZoneType.Hand : ZoneType.Graveyard;
         }
         else

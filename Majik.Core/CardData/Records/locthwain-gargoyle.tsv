@@ -1,0 +1,4 @@
+card	line	proved by	text
+Locthwain Gargoyle	hash	f09c1db3b8dc0b57	
+Locthwain Gargoyle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact Creature — Gargoyle 0/3
+Locthwain Gargoyle	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{4}: This creature gets +2/+0 and gains flying until end of turn.

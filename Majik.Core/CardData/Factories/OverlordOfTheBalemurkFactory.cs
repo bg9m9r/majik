@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -190,13 +191,13 @@ public static class OverlordOfTheBalemurkFactory
         }
         else
         {
-            var agent = ctx.AgentFor(controller);
-            pick = agent != null
-                ? await agent.ChooseFromPileAsync(
-                    chooser: controller,
-                    candidates: candidates,
-                    pileLabel: "a non-Avatar creature or planeswalker in your graveyard",
-                    intent: BotIntent.Reanimate)
+            pick = ctx.Decisions.IsSeated(controller)
+                ? await ctx.Decisions
+                    .MayFromPileAsync(
+                        controller,
+                        candidates,
+                        "a non-Avatar creature or planeswalker in your graveyard",
+                        BotIntent.Reanimate)
                     .ConfigureAwait(false)
                 // No agent registered — deterministic accept-first (matches
                 // every retrofitted "may" factory's pre-agent posture; the

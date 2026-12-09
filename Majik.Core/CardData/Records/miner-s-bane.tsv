@@ -1,0 +1,4 @@
+card	line	proved by	text
+Miner's Bane	hash	5a3a47bd413b5476	
+Miner's Bane	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Elemental 6/3
+Miner's Bane	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{2}{R}: This creature gets +1/+0 and gains trample until end of turn.

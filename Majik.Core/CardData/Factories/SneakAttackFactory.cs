@@ -194,8 +194,8 @@ public static class SneakAttackFactory
                 BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
 
-            var chosen = await agent.ChooseFromHandAsync(
-                controller, creatures, BotIntent.CheatIntoPlay)
+            var chosen = await AgentDecisions.Of(agent)
+                .MayFromHandAsync(controller, creatures, BotIntent.CheatIntoPlay)
                 .ConfigureAwait(false);
             if (chosen is not Creature c) return;
             // Sanity — pick must still be in hand.
