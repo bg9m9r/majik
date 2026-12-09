@@ -104,7 +104,8 @@ jobs:
 
   api-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Passing runs reached 9 m 53 s on 2026-12-09 (#5259); leave headroom.
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
