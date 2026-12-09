@@ -46,12 +46,31 @@ jobs:
   # on the project files (there is no lock file, so setup-dotnet's own cache
   # does not apply).
 
+  # #5261: core-tests and api-tests are split into shards by namespace
+  # (scripts/ci-shards.json; scripts/ci-shard.py prints each shard's filter, and
+  # the shard with no prefixes takes everything the others do not, so every test
+  # runs exactly once). Each leg builds on its own runner. The required check is
+  # still build-test below, which needs every leg of every job. A passing leg
+  # should stay under about 70% of its timeout-minutes; each job's step summary
+  # prints its time against the limit (JOB_LIMIT_MIN repeats timeout-minutes, and
+  # `ci-shard.py --self-test` fails when they differ).
+
   core-tests:
+    name: core-tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      JOB_LIMIT_MIN: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [factories, card-data, engine]
     permissions:
       contents: read
     steps:
+      - name: Job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
@@ -76,24 +95,37 @@ jobs:
         run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release -p:BannedApiReport=true
 
       - name: Banned-API baseline
+        if: matrix.shard == 'engine'
         # #4467 — a use over the baseline already fails the build. This step
         # warns about rows that now allow more uses than there are, so they get
         # lowered (python scripts/banned-api-baseline.py --update).
         run: python3 scripts/banned-api-baseline.py --check
 
       - name: Row merge of the generated tables
+        if: matrix.shard == 'engine'
         # #4869 — the merge driver's own checks (scripts/merge-rows.py).
         run: python3 scripts/merge-rows.py --self-test
 
       - name: Pull request refresh script
+        if: matrix.shard == 'engine'
         # #4925 — tools/pr-refresh.sh against a throwaway repository, and that
         # it still knows every generated table and generator test.
         run: tools/pr-refresh.tests.sh
 
+      - name: Test shard layout
+        # #5261 — scripts/ci-shards.json against the test sources and this file.
+        if: matrix.shard == 'engine'
+        run: python3 scripts/ci-shard.py --self-test
+
       - name: Test Majik.Core.Tests
-        run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
+        run: |
+          SHARD_FILTER="$(python3 scripts/ci-shard.py filter Majik.Core.Tests '${{ matrix.shard }}')"
+          dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal \
+            --filter "(Category!=Scanner)&($SHARD_FILTER)" \
+            --logger "trx" --results-directory "$RUNNER_TEMP/trx"
 
       - name: Target-filter scanner
+        if: matrix.shard == 'card-data'
         # CR 115.1 / 601.2c — every template-bound target request in the
         # embedded pool against its oracle phrase; fails on a mismatch not on
         # the shrink-only allow-list in
@@ -102,13 +134,33 @@ jobs:
         # mismatch table (detailed logger) is readable in the log.
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --filter "Category=Scanner" --logger "console;verbosity=detailed"
 
+      - name: Job time and slowest classes
+        if: always()
+        run: |
+          {
+            python3 scripts/ci-job-summary.py duration "core-tests (${{ matrix.shard }})" "$JOB_START" "$JOB_LIMIT_MIN"
+            echo
+            python3 scripts/ci-job-summary.py classes "$RUNNER_TEMP/trx" 15 || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
   api-tests:
+    name: api-tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # Passing runs reached 9 m 53 s on 2026-12-09 (#5259); leave headroom.
+    # Unsplit, passing runs reached 9 m 53 s on 2026-12-09 (#5259, #5261); each
+    # shard is a fraction of that.
     timeout-minutes: 15
+    env:
+      JOB_LIMIT_MIN: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [deck-behaviour, families, rest]
     permissions:
       contents: read
     steps:
+      - name: Job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
@@ -131,9 +183,14 @@ jobs:
         run: dotnet build Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --configuration Release
 
       - name: Test Majik.Core.Api.Tests
-        run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=DeckCoverage"
+        run: |
+          SHARD_FILTER="$(python3 scripts/ci-shard.py filter Majik.Core.Api.Tests '${{ matrix.shard }}')"
+          dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal \
+            --filter "(Category!=DeckCoverage)&($SHARD_FILTER)" \
+            --logger "trx" --results-directory "$RUNNER_TEMP/trx"
 
       - name: Built-in deck coverage
+        if: matrix.shard == 'rest'
         # Every card of every built-in deck (main deck and sideboard) played in
         # a real game through GameFacade, against the checked-in tables in
         # Majik.Core.Api.Tests/DeckCoverage (deck-coverage.tsv, card-lines.tsv).
@@ -141,6 +198,15 @@ jobs:
         # verdict differs in either direction (~5 s on 4 cores). Its own step so
         # the differing rows (detailed logger) are readable in the log.
         run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --filter "Category=DeckCoverage" --logger "console;verbosity=detailed"
+
+      - name: Job time and slowest classes
+        if: always()
+        run: |
+          {
+            python3 scripts/ci-job-summary.py duration "api-tests (${{ matrix.shard }})" "$JOB_START" "$JOB_LIMIT_MIN"
+            echo
+            python3 scripts/ci-job-summary.py classes "$RUNNER_TEMP/trx" 15 || true
+          } >> "$GITHUB_STEP_SUMMARY"
 
   bot-server-gate:
     # Read-only token: it is in the environment of the step that runs the
@@ -150,7 +216,12 @@ jobs:
       issues: read
     runs-on: ubuntu-latest
     timeout-minutes: 9
+    env:
+      JOB_LIMIT_MIN: 9
     steps:
+      - name: Job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
@@ -208,6 +279,10 @@ jobs:
           MAJIK_GATE_GONE: ${{ runner.temp }}/gate-gone.txt
           GITHUB_TOKEN: ${{ github.token }}
         run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --filter "Category=FullGameGate" --logger "console;verbosity=detailed"
+
+      - name: Job time
+        if: always()
+        run: python3 scripts/ci-job-summary.py duration bot-server-gate "$JOB_START" "$JOB_LIMIT_MIN" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Full-game gate warnings
         # Turn the gate's warnings (allow-list entries not reached on a pull
