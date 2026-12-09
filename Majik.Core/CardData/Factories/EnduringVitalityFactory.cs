@@ -148,7 +148,11 @@ public static class EnduringVitalityFactory
             {
                 Majik.Core.Abilities.Effect.WithContext(
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
-                    rc => ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects))),
+                    rc =>
+                    {
+                        if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                            ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
+                    }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(diesTrigger);

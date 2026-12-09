@@ -154,7 +154,11 @@ public static class FestivalOfEmbersFactory
         // ----------------------------------------------------------------
         var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice this enchantment",
-            rc => SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus)));
+            rc =>
+            {
+                if (rc.SourceIsStillThatPermanent(card))
+                    SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+            });
 
         card.AddAbility(new ActivatedAbility(
             source: card,

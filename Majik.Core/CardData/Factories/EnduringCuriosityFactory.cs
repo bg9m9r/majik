@@ -152,7 +152,11 @@ public static class EnduringCuriosityFactory
             {
                 Majik.Core.Abilities.Effect.WithContext(
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
-                    rc => ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects))),
+                    rc =>
+                    {
+                        if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                            ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects));
+                    }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(diesTrigger);

@@ -110,9 +110,9 @@ public static class SenseisDiviningTopFactory
         // {1}, {T}: Draw a card, then put Sensei's Divining Top on top of
         // its owner's library. (CR 602.1.)
         // ----------------------------------------------------------------
-        var drawReturnEffect = new Effect(
+        var drawReturnEffect = Effect.WithContext(
             "Sensei's Divining Top: draw 1, then return to top of owner's library",
-            () => DrawThenReturnToTop(top, owner));
+            ctx => DrawThenReturnToTop(ctx, top, owner));
 
         var drawReturnAbility = new ActivatedAbility(
             source: top,
@@ -178,7 +178,7 @@ public static class SenseisDiviningTopFactory
     /// library flags the draw-from-empty SBA (CR 704.5b) via
     /// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/>.
     /// </summary>
-    private static void DrawThenReturnToTop(Artifact top, Player controller)
+    private static void DrawThenReturnToTop(ResolutionContext ctx, Artifact top, Player controller)
     {
         // ----- Draw a card -----
         var drawn = controller.Zones.Library.GetCards().FirstOrDefault();
@@ -201,7 +201,7 @@ public static class SenseisDiviningTopFactory
         // un-tap here — when Top arrives in its new zone it loses the
         // tapped-state per CR 614 (zone change = new object). The reset is
         // applied centrally by Card.Zone's setter on every battlefield exit.
-        if (top.Zone != ZoneType.Battlefield) return;
+        if (!ctx.SourceIsStillThatPermanent(top)) return;
 
         var holder = top.Controller ?? owner;
         holder.Zones.Battlefield.RemoveCard(top);

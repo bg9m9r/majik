@@ -149,25 +149,30 @@ public static class LembasFactory
         // library, not the controller's.
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: its owner shuffles it into their library",
-            () =>
+            ctx =>
             {
                 var dest = card.Owner ?? owner;
 
-                if (capturedZones != null)
+                // CR 400.7 / 608.2b — a Lembas that has left the graveyard is a new
+                // object and stays where it is; its owner still shuffles.
+                if (ctx.SourceIsStillThatCard(card, ZoneType.Graveyard))
                 {
-                    capturedZones.MoveCard(
-                        card,
-                        ZoneType.Graveyard,
-                        ZoneType.Library,
-                        controller: null);
-                }
-                else
-                {
-                    // Raw zone manipulation — shape-only path.
-                    dest.Zones.Graveyard.RemoveCard(card);
-                    dest.Zones.Library.AddCard(card);
+                    if (capturedZones != null)
+                    {
+                        capturedZones.MoveCard(
+                            card,
+                            ZoneType.Graveyard,
+                            ZoneType.Library,
+                            controller: null);
+                    }
+                    else
+                    {
+                        // Raw zone manipulation — shape-only path.
+                        dest.Zones.Graveyard.RemoveCard(card);
+                        dest.Zones.Library.AddCard(card);
+                    }
                 }
 
                 // CR 701.20 — shuffle the owner's library after the card lands.

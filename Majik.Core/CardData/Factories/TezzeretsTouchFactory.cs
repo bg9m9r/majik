@@ -150,17 +150,24 @@ public sealed class TezzeretsTouchFactory
         // -----------------------------------------------------------------
         ICard? lastBearer = null;
 
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LeftWithAttached(card)) return false;
             lastBearer = e.ArrivedCard; // "return that card" (latched for the resolving effect)
+            if (e.ArrivedCard is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
         var ltbEffect = Effect.WithContext(
             $"{CardName} — return enchanted artifact to its owner's hand",
-            rc => ReturnToOwnersHand(lastBearer ?? card.AttachedTo, ResolvingGame.Zones(rc, zoneService)));
+            rc =>
+            {
+                // CR 400.7 — a card that has left the graveyard is a new object.
+                if (rc.TriggeringObject is { Card: var named } && !rc.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard))
+                    return;
+                ReturnToOwnersHand(lastBearer ?? card.AttachedTo, ResolvingGame.Zones(rc, zoneService));
+            });
 
         var ltbTrigger = new TriggeredAbility(
             source: card,

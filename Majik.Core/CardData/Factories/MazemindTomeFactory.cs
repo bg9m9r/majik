@@ -155,10 +155,13 @@ public static class MazemindTomeFactory
         // Declarative state_when_counters_ge condition (rising-edge over
         // "≥4 Page counters"), evaluated after each SBA pass.
         // ----------------------------------------------------------------
-        var thresholdEffect = new Effect(
+        var thresholdEffect = Effect.WithContext(
             "Mazemind Tome: exile it; if you do, gain 4 life",
-            () =>
+            ctx =>
             {
+                // CR 400.7 — "exile it": the Tome that triggered, no later object.
+                if (!ctx.SourceIsStillThatPermanent(tome)) return;
+
                 var controller = tome.Controller ?? owner;
 
                 // CR 603.8 "exile it". Move battlefield → exile directly

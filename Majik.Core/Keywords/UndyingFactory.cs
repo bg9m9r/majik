@@ -54,11 +54,11 @@ public static class UndyingFactory
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
-        var effect = new Effect("Undying — return to battlefield with +1/+1 counter", () =>
+        var effect = Effect.WithContext("Undying — return to battlefield with +1/+1 counter", ctx =>
         {
             // Guard: creature must still be in graveyard (replacement effects
             // could have moved it, though this is rare).
-            if (source.Zone != ZoneType.Graveyard) return;
+            if (!ctx.SourceIsStillThatCard(source, ZoneType.Graveyard)) return;
 
             var owner = source.Owner;
             if (owner == null) return;

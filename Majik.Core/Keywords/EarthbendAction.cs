@@ -127,7 +127,7 @@ public static class EarthbendAction
         // card back on the battlefield and leaving again is another land.
         var earthbent = About.Watching(land);
         DelayedTriggeredAbility? returnTrigger = null;
-        var returnEffect = new Effect("Earthbend — return to battlefield tapped", () =>
+        var returnEffect = Effect.WithContext("Earthbend — return to battlefield tapped", ctx =>
         {
             // Detach the one-shot from the land's ability list so a later
             // zone change of the (now plain) returned land can't re-register
@@ -135,7 +135,8 @@ public static class EarthbendAction
             // dropped it from its own set when it fired (CR 603.7a).
             if (returnTrigger != null) land.RemoveAbility(returnTrigger);
 
-            if (land.Zone is not (ZoneType.Graveyard or ZoneType.Exile)) return;
+            // CR 400.7e — "return it": the card it became as it died or was exiled.
+            if (!ctx.SourceIsStillThatCard(land, ZoneType.Graveyard) && !ctx.SourceIsStillThatCard(land, ZoneType.Exile)) return;
 
             // CR 110.5b — it returns tapped.
             Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));

@@ -164,11 +164,11 @@ public static class BridgeFromBelowFactory
             return !ReferenceEquals(e.ArrivedCard.Owner, owner);
         });
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             "Bridge from Below: exile this from controller's graveyard",
-            () =>
+            ctx =>
             {
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
                 owner.Zones.Graveyard.RemoveCard(card);
                 owner.Zones.Exile.AddCard(card);

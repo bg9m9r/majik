@@ -99,7 +99,7 @@ public static class ArclightPhoenixFactory
             {
                 // CR 603.6d — the ability functions from the graveyard. The
                 // Phoenix may have left it since the ability triggered.
-                if (card.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return ValueTask.CompletedTask;
                 ResolvingGame.Zones(ctx, null)?.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
                 return ValueTask.CompletedTask;
             });

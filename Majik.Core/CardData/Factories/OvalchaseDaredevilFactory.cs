@@ -130,7 +130,7 @@ public static class OvalchaseDaredevilFactory
                 // CR 603.6d — re-check zone at resolution. If the Daredevil
                 // has left the graveyard since the trigger was put on the
                 // stack, do nothing.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves

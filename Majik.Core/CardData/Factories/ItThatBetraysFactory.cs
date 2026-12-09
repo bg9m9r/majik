@@ -175,7 +175,7 @@ public static class ItThatBetraysFactory
                 // battlefield under their control. Guard: only steal a card
                 // still resident in a graveyard (CR 608.2 — if it has since
                 // moved, the steal does nothing).
-                if (sacrificed.Zone != ZoneType.Graveyard) return;
+                if (!rc.TriggeringCardIsStillThatCard(sacrificed, ZoneType.Graveyard)) return;
                 // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
                 // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
                 // enters, choose") is asked.

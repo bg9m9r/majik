@@ -198,9 +198,9 @@ public static class FblthpTheLostFactory
                 && ReferenceEquals(concrete.TargetObject, card));
         });
 
-        var shuffleEffect = new Effect(
+        var shuffleEffect = Effect.WithContext(
             $"{CardName}: shuffle self into owner's library",
-            () =>
+            ctx =>
             {
                 // CR 603.7c — idempotent: if Fblthp is already gone from
                 // the battlefield (the targeting spell resolved and destroyed
@@ -209,7 +209,7 @@ public static class FblthpTheLostFactory
                 // but the zone-move is skipped.
                 var ownerPlayer = card.Owner ?? owner;
 
-                if (card.Zone == ZoneType.Battlefield)
+                if (ctx.SourceIsStillThatPermanent(card))
                 {
                     ownerPlayer.Zones.Battlefield.RemoveCard(card);
                     ownerPlayer.Zones.Library.AddCard(card);
