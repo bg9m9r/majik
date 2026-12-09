@@ -214,10 +214,11 @@ public sealed class PrintedSelfPumpRiderInAGameTests
         seen.Should().Be((8, 8), "the Atog was a 3/4 when it was sacrificed");
     }
 
-    /// <summary>CR 107.1b — a negative X modifies power as it is.</summary>
+    /// <summary>CR 107.1b — a negative power gives an X of zero, not a
+    /// penalty.</summary>
     [Theory]
     [InlineData("Hill Giant", 4)]
-    [InlineData("Char-Rumbler", 0)]
+    [InlineData("Char-Rumbler", 1)]
     public async Task Dina_GetsTheSacrificedCreaturesPower(string sacrificed, int power)
     {
         var t = LiveTable.Create(new Seat(Battlefield: new[] { "Dina, Soul Steeper", sacrificed, "Wastes" }), new Seat());
@@ -271,6 +272,28 @@ public sealed class PrintedSelfPumpRiderInAGameTests
         t.Problems.Should().BeEmpty();
         drake.Zone.Should().Be(ZoneType.Graveyard);
         t.Bob.LifeTotal.Should().Be(20);
+    }
+
+    /// <summary>CR 702.14c — the swampwalk it gains forbids the block only
+    /// beside a Swamp.</summary>
+    [Theory]
+    [Validates("Viscid Lemures", 1)]
+    [InlineData("Swamp", false)]
+    [InlineData("Forest", true)]
+    public async Task ViscidLemures_WithSwampwalk_CannotBeBlockedBesideASwamp(string land, bool blockable)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: new[] { "Viscid Lemures" }),
+            new Seat(Battlefield: new[] { "Hill Giant", land }));
+        var lemures = (Creature)t.In(t.Alice, ZoneType.Battlefield, "Viscid Lemures");
+        t.Attack.Add(lemures.InstanceId);
+        var offered = false;
+        t.Observe = p => offered |= p.BlockOptions?.Any(o => o.AttackerIds.Contains(lemures.InstanceId)) == true;
+
+        await t.RunAsync(t.InMain(() => Activate(lemures)));
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(17, "the 3/3 attacked and nothing blocked it");
+        offered.Should().Be(blockable);
     }
 
     private static ActivateAbilityCommand Activate(ICard card) =>

@@ -40,12 +40,13 @@ internal sealed record PumpSelfRider
     /// <summary>
     /// CR 608.2h — X is read once, as the ability resolves, from the game or,
     /// for the sacrificed creature, as it last existed. "You" is the ability's
-    /// controller (CR 109.5). A negative value stays negative (CR 107.1b).
+    /// controller (CR 109.5). A negative result is zero (CR 107.1b): none of
+    /// these lines says it doubles, so 701.10c does not apply.
     /// </summary>
     public int ReadX(ResolutionContext ctx, Permanent subject)
     {
         var you = ctx.Controller ?? subject.Controller ?? subject.Owner;
-        return X switch
+        var value = X switch
         {
             PumpSelfX.ItsPower => subject.GetEffectivePower(),
             PumpSelfX.ItsToughness => subject.GetEffectiveToughness(),
@@ -58,5 +59,6 @@ internal sealed record PumpSelfRider
             PumpSelfX.SacrificedCreaturesPower => ctx.CostSacrifice?.View.Power ?? 0,
             _ => 0,
         };
+        return Math.Max(0, value);
     }
 }
