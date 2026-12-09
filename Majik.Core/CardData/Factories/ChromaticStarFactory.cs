@@ -117,9 +117,10 @@ public static class ChromaticStarFactory
         // Graveyard} so the gate matches whether the engine evaluates
         // pre- or post-move (mirrors Wurmcoil Engine's dies-trigger).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        // CR 603.10a, 109.5 — "you" is the controller it had as it left.
+        var drawEffect = Effect.WithContext(
             "Chromatic Star: draw a card on LTB battlefield->graveyard",
-            () => Fx.DrawCards(owner, 1));
+            rc => Fx.DrawCards(rc.You(star), 1));
 
         var ltbTrigger = new TriggeredAbility(
             source: star,

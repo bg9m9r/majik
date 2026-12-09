@@ -194,7 +194,7 @@ public static class KrenkoBaronOfTinStreetFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card); // CR 109.5, 603.3a
 
                 // "You may pay {R}" — consult the controller's agent.
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek /

@@ -193,10 +193,10 @@ public static class DisturbingMirthFactory
         // in its owner's graveyard (CR 701.16a).
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var manifestDreadEffect = new Effect(
+        var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
-            () => ManifestDreadEffect.Resolve(
-                card.Controller ?? owner,
+            rc => ManifestDreadEffect.Resolve(
+                rc.You(card), // CR 109.5, 603.3a: not the graveyard card's own controller
                 capturedZones));
 
         var selfSacCondition = new EventTriggerCondition<PermanentSacrificedEvent>(
