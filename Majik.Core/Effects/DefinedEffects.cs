@@ -362,7 +362,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     public override bool IsActive() =>
         _bearer.Zone == ZoneType.Battlefield
         && (_def.Affects is not AttachedToSelector || _bearer.AttachedTo is { Zone: ZoneType.Battlefield })
-        && Grant?.While?.Invoke() is not false;
+        && Grant?.While?.Invoke(_bearer) is not false;
 
     public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
 

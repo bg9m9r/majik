@@ -242,25 +242,22 @@ public sealed class TriggeredMayInventoryTests
         var repo = new EmbeddedCardRepository();
         var rows = new List<string>();
         var notAsked = new List<string>();
-        foreach (var (name, line) in Candidates())
+        var measured = await GuardSweep.SelectAsync(Candidates(), async candidate =>
         {
-            string verdict;
-            if (line.StartsWith("permission:", StringComparison.Ordinal)) verdict = "permission";
-            else
+            var (name, line) = candidate;
+            if (line.StartsWith("permission:", StringComparison.Ordinal)) return (name, line, verdict: "permission", drive: Drive.Unmeasured, problems: "");
+            var typeLine = repo.GetByName(name)?.TypeLine ?? "";
+            var drive = DriveFor(line, typeLine);
+            if (drive == Drive.Unmeasured) return (name, line, verdict: "unmeasured", drive, problems: "");
+            var m = await Play(name, drive, typeLine);
+            return (name, line, verdict: !m.Resolved ? "unmeasured" : m.Asked ? "asks" : "not-asked", drive, problems: m.Problems);
+        });
+        foreach (var (name, line, verdict, drive, problems) in measured)
+        {
+            if (verdict == "not-asked")
             {
-                var typeLine = repo.GetByName(name)?.TypeLine ?? "";
-                var drive = DriveFor(line, typeLine);
-                if (drive == Drive.Unmeasured) verdict = "unmeasured";
-                else
-                {
-                    var m = await Play(name, drive, typeLine);
-                    verdict = !m.Resolved ? "unmeasured" : m.Asked ? "asks" : "not-asked";
-                    if (verdict == "not-asked")
-                    {
-                        notAsked.Add(name);
-                        _out.WriteLine($"{name}: not asked ({drive}){(m.Problems.Length > 0 ? " problems: " + m.Problems : "")}\n  {line}");
-                    }
-                }
+                notAsked.Add(name);
+                _out.WriteLine($"{name}: not asked ({drive}){(problems.Length > 0 ? " problems: " + problems : "")}\n  {line}");
             }
             rows.Add($"{name}\t{verdict}");
         }

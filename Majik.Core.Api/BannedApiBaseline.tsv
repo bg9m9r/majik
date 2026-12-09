@@ -33,7 +33,6 @@ IPlayerAgent.DeclareAttackersAsync(GameContext, IReadOnlyList<Permanent>, Cancel
 IPlayerAgent.DeclareBlockersAsync(GameContext, IReadOnlyList<Permanent>, IReadOnlyList<Permanent>, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
 IPlayerAgent.OrderTriggersAsync(GameContext, IReadOnlyList<ITriggeredAbility>, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
 ICard.HasType(CardType)	CardPlayability.cs	2
-ICard.HasType(CardType)	CastOptions.cs	1
 ICard.CardTypes	EventPayloadBuilder.cs	4
 ICard.HasType(CardType)	PriorityKinds.cs	3
 ICard.HasType(CardType)	PriorityLegalActions.cs	1

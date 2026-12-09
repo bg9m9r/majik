@@ -605,7 +605,7 @@ public partial class CastOptionsInAGameTests
                 // An accepted cast would wait on this prompt callback for its
                 // target; bound the wait so a regression fails, not hangs.
                 var submitted = t.Facade.SubmitAsync(stale);
-                try { staleAccepted = !submitted.Wait(TimeSpan.FromSeconds(5)); }
+                try { staleAccepted = !submitted.Wait(HangGuard.Bound); }
                 catch (AggregateException ex) when (ex.InnerException is InvalidOperationException inner) { staleRejected = inner; }
             }
             return null;

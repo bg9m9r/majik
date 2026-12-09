@@ -157,8 +157,12 @@ public static class PriorityLegalActions
             }
         }
 
-        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList(), unavailable), castOptions);
+        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(ToDto).ToList(), unavailable), castOptions);
     }
+
+    private static CastOptionDto ToDto(CastOption option) =>
+        new(option.Id, option.Card.InstanceId, option.Zone.ToString(), option.Kind,
+            CastOptions.Braces(option.ManaCost), option.Label);
 
     /// <summary>Run one card-supplied check; a throw counts as "not legal" for
     /// that item only, and is reported (not swallowed, not fail-fast).</summary>

@@ -1,3 +1,4 @@
+using Majik.Core.Game.Offering;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Api.Commands;

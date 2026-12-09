@@ -313,21 +313,21 @@ public class Player
     /// committed (may be 0 when prevented). A non-positive
     /// <paramref name="amount"/> is a no-op (returns 0).
     /// </summary>
-    public int AddCounters(Counters.CounterType type, int amount)
+    public int AddCounters(Counters.CounterType type, int amount, Player? putBy = null)
     {
         ArgumentNullException.ThrowIfNull(type);
         return Majik.Core.Services.PlayerCountersService.Add(
-            this, type, amount, Replacements, _citysBlessingBus);
+            this, type, amount, Replacements, _citysBlessingBus, putBy);
     }
 
     /// <summary>Add poison counters (CR 122 / 704.5c). Routes through the
     /// attached <see cref="ReplacementBus"/> when present so "can't get
     /// counters" locks (Solemnity / Suncleanser) prevent the placement.</summary>
-    public void AddPoisonCounters(int amount)
+    public void AddPoisonCounters(int amount, Player? putBy = null)
     {
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
         if (amount == 0) return;
-        AddCounters(Counters.CounterType.Poison, amount);
+        AddCounters(Counters.CounterType.Poison, amount, putBy);
     }
 
     /// <summary>

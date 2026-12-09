@@ -28,20 +28,27 @@ public static class PlayerCountersService
     /// rewrite or cancel the placement before it commits. When
     /// <paramref name="eventBus"/> is supplied AND the commit landed
     /// (amount &gt; 0), a <see cref="PlayerCounterAddedEvent"/> is
-    /// published. Returns the actual amount placed (0 when cancelled).
+    /// published. <paramref name="putBy"/> is who puts them
+    /// (<see cref="PlayerCounterAddIntent.PutBy"/>). Returns the actual amount placed (0 when cancelled).
     /// </summary>
     public static int Add(
         Player target,
         CounterType type,
         int amount,
         ReplacementBus? replacements,
-        IEventBus? eventBus = null)
+        IEventBus? eventBus = null,
+        Player? putBy = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(type);
         if (amount <= 0) return 0;
 
-        var intent = new PlayerCounterAddIntent(target, type, amount);
+        // CR 122.1 — the controller of the spell or ability resolving puts them,
+        // unless the source (infect, toxic) names its controller.
+        var intent = new PlayerCounterAddIntent(target, type, amount)
+        {
+            PutBy = putBy ?? CountersService.PutBy(target),
+        };
 
         if (replacements != null)
         {

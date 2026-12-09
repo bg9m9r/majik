@@ -163,10 +163,10 @@ public sealed class EntersTriggerLookBackInventoryTests
         var rows = new List<string>();
         var lost = new List<string>();
         var exiledForGood = new List<string>();
-        foreach (var name in Candidates())
+        var played = await GuardSweep.SelectAsync(Candidates(), async name =>
+            (name, stays: await Play(name, leaveAtOnce: false), leaves: await Play(name, leaveAtOnce: true)));
+        foreach (var (name, stays, leaves) in played)
         {
-            var stays = await Play(name, leaveAtOnce: false);
-            var leaves = await Play(name, leaveAtOnce: true);
             var verdict =
                 !stays.Cast || !leaves.Cast ? "unmeasured"
                 : stays.After == stays.Before ? "no-effect"

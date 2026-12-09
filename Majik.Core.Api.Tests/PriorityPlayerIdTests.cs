@@ -37,6 +37,9 @@ public sealed class PriorityPlayerIdTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
         var mismatches = new List<string>();
         var seen = 0;
+        // The round ends when the last pass is answered: that submit returns
+        // because the engine's round task is over, not for a next prompt.
+        var roundEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var sub = facade.SubscribePrompts(p =>
         {
             if (!p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return;
@@ -47,12 +50,12 @@ public sealed class PriorityPlayerIdTests
                 if (holder != p.PlayerId) lock (mismatches) mismatches.Add($"viewer {viewer}: {holder} != {p.PlayerId}");
             }
             if (facade.GetState().PriorityPlayerId != p.PlayerId) lock (mismatches) mismatches.Add("spectator");
-            _ = facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId });
+            _ = facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId })
+                .ContinueWith(_ => { if (facade.IsRoundComplete) roundEnded.TrySetResult(); });
         });
 
         await facade.StartAsync();
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!facade.IsRoundComplete && DateTime.UtcNow < deadline) await Task.Delay(5);
+        await roundEnded.Task.WaitAsync(HangGuard.Bound);
 
         seen.Should().BeGreaterThan(1);
         mismatches.Should().BeEmpty();

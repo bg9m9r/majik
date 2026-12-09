@@ -16,6 +16,14 @@ public interface IAlternativeCost
     string Description { get; }
     ManaCost AlternativeManaCost { get; }
     bool CanCastFor(ICard card, Player caster);
+
+    /// <summary>
+    /// <see cref="CanCastFor"/> apart from where the card is: what a cast an
+    /// effect makes while it resolves asks, since the effect chose the card
+    /// where it lies (CR 608.2g). A cost that asks nothing of the zone keeps
+    /// the default.
+    /// </summary>
+    bool ConditionsHold(ICard card, Player caster) => CanCastFor(card, caster);
     /// <summary>Called after the spell resolves to apply any side-effect
     /// the alternative cost imposes (e.g. exile the card).</summary>
     void OnResolved(ICard card, Player caster);

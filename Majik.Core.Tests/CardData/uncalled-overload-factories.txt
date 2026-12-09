@@ -438,7 +438,6 @@ IndathaCrystalFactory
 IndathaTriomeFactory
 InfernoTitanFactory
 IngotChewerFactory
-InnkeepersTalentFactory
 InnocuousRatFactory
 InsidiousFungusFactory
 InsolentNeonateFactory
@@ -455,7 +454,6 @@ IzzetStaticasterFactory
 JaceTheMindSculptorFactory
 JadelightRangerFactory
 JetmirsGardenFactory
-JoragaTreespeakerFactory
 JourneyToNowhereFactory
 JungleHollowFactory
 JwarIsleRefugeFactory
@@ -463,7 +461,6 @@ JwariRuinsFactory
 KabiraCrossroadsFactory
 KabiraPlateauFactory
 KaitoBaneOfNightmaresFactory
-KaldraCompleatFactory
 KalitasTraitorOfGhetFactory
 KambalConsulOfAllocationFactory
 KappaCannoneerFactory

@@ -74,10 +74,13 @@ public sealed class EvokeAlternativeCost : IAlternativeCost
     /// component is required, the chosen <see cref="ExiledCard"/> must also
     /// be a hand-resident card of the right color owned by the caster.
     /// </summary>
-    public bool CanCastFor(ICard card, Player caster)
+    // The spell card itself is in hand (CR 601.2 / CR 702.74), unless an
+    // effect casts it from where it is (ConditionsHold).
+    public bool CanCastFor(ICard card, Player caster) =>
+        card.Zone == ZoneType.Hand && ConditionsHold(card, caster);
+
+    public bool ConditionsHold(ICard card, Player caster)
     {
-        // Spell card itself must be in hand (CR 601.2 / CR 702.74).
-        if (card.Zone != ZoneType.Hand) return false;
         if (!ReferenceEquals(card.Owner, caster)) return false;
 
         // Pitch validation (mirrors ExileColoredCardAlternativeCost).

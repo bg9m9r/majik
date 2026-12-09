@@ -102,7 +102,10 @@ internal sealed class ProposeTheSpell : ICastStage
         if (CastFrom.WhyNot(proposal, ctx) is { } from) return from;
 
         // Alternative cost legality check (CR 118.9 — zone restriction etc.).
-        if (alternativeCost != null && !alternativeCost.CanCastFor(card, caster))
+        // An effect casts the card from where it found it (CR 608.2g).
+        if (alternativeCost != null && !(proposal.WhileResolving
+                ? alternativeCost.ConditionsHold(card, caster)
+                : alternativeCost.CanCastFor(card, caster)))
         {
             return $"Cannot use alternative cost {alternativeCost.Description} for {card.Name}";
         }
@@ -126,7 +129,7 @@ internal sealed class ProposeTheSpell : ICastStage
         }
 
         // CR 117.1 / 715.3b / 709.3 — a sorcery adventure or split half.
-        if (alternativeCost is IFaceCastCost face
+        if (!proposal.WhileResolving && alternativeCost is IFaceCastCost face
             && !face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, stackIsEmpty, caster))
         {
             return alternativeCost is AdventureAlternativeCost

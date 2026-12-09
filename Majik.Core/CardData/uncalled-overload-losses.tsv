@@ -44,9 +44,6 @@ Goldvein Pick	effect:DefinedStaticEffect
 Golgari Grave-Troll	replacement:LambdaReplacement`1
 Grim Flayer	effect:DeliriumPumpEffect | handler:CardMovedEvent
 Hammer of Nazahn	effect:DefinedStaticEffectx2
-Innkeeper's Talent	effect:DefinedStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
-Joraga Treespeaker	effect:DefinedStaticEffectx3
-Kaldra Compleat	effect:DefinedStaticEffectx6
 Leonin Arbiter	effect:DefinedStaticEffect
 Mabel, Heir to Cragflame	effect:DefinedStaticEffect
 Magmatic Channeler	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent

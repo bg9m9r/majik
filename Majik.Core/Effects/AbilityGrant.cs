@@ -29,6 +29,22 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
     public static GrantedAbility Activated(string text, Func<Permanent, IAbility> build) =>
         new(new AbilityDef.Activated(text), bearer => [build(bearer)]);
 
+    /// <summary>"Has ward [cost]" (CR 702.21a): the keyword and the triggered
+    /// ability it stands for (CR 702.21b), each the bearer's own (CR 113.8): a
+    /// ward that is only the keyword counters nothing.</summary>
+    public static GrantedAbility Ward(int amount)
+    {
+        if (amount < 1) throw new ArgumentOutOfRangeException(nameof(amount));
+        return new(new AbilityDef.Keyword("Ward") { Value = amount },
+            bearer =>
+            [
+                new KeywordAbility("Ward", bearer, bearer.Controller ?? bearer.Owner!, arg: amount),
+                Majik.Core.Keywords.WardTriggerWiring.Build(
+                    new Majik.Core.Keywords.WardEffect(bearer, Majik.Core.ValueObjects.ManaCost.Parse($"{{{amount}}}")),
+                    bearer.Controller ?? bearer.Owner!),
+            ]);
+    }
+
     /// <summary>Several activated abilities one clause gives ("add one mana of any color").</summary>
     public static GrantedAbility ActivatedSet(string text, Func<Permanent, IReadOnlyList<IAbility>> build) =>
         new(new AbilityDef.Activated(text), build);
@@ -55,6 +71,14 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
     public static GrantedAbility Other(string text, Func<Permanent, IAbility> build) =>
         new(new AbilityDef.Other(text), bearer => [build(bearer)]);
 }
+
+/// <summary>
+/// CR 603.10a — a triggered ability a grant had put on a permanent, with the
+/// trigger manager that had it registered: what the permanent's last known
+/// information keeps of its granted abilities, for the abilities that look back
+/// at its leaving the battlefield (<see cref="Cards.PermanentState.GrantedTriggers"/>).
+/// </summary>
+internal readonly record struct GrantedTrigger(ITriggeredAbility Ability, TriggerManager Manager);
 
 /// <summary>
 /// The ability objects one grant has put on its bearers (until step 9.1). It
@@ -84,8 +108,9 @@ internal sealed class AbilityGrant
     /// of the cards exiled with it", CR 607.2a). A change makes them again.</summary>
     public Func<IReadOnlyList<object>>? BuiltFrom { get; init; }
 
-    /// <summary>A condition of the ability that is no fact of the board (a Class's level, CR 716).</summary>
-    public Func<bool>? While { get; init; }
+    /// <summary>A condition of the ability, asked of the permanent that has the
+    /// static ability, that is no fact of the board (a Class's level, CR 716).</summary>
+    public Func<Permanent, bool>? While { get; init; }
 
     /// <summary>The ability is one a copy effect gives (CR 707.2): a copiable
     /// value, which every "loses all abilities" removes, whenever it began.</summary>
@@ -95,6 +120,19 @@ internal sealed class AbilityGrant
 
     public IReadOnlyList<IAbility> On(Permanent bearer) =>
         _bearers.TryGetValue(bearer, out var held) ? held.Abilities : [];
+
+    /// <summary>The triggered abilities of this grant that are registered on
+    /// <paramref name="bearer"/> now (CR 603.10a: the ones a leaves-the-battlefield
+    /// ability of it can still look back at).</summary>
+    public IEnumerable<GrantedTrigger> TriggersOn(Permanent bearer)
+    {
+        if (!_bearers.TryGetValue(bearer, out var held) || held.RegisteredWith is not { } triggers) yield break;
+        foreach (var ability in held.Abilities)
+        {
+            if (ability is ITriggeredAbility triggered && triggers.IsRegistered(triggered))
+                yield return new GrantedTrigger(triggered, triggers);
+        }
+    }
 
     /// <summary>Makes the bearers exactly <paramref name="desired"/> (CR 611.3a).</summary>
     public void Reconcile(IReadOnlyCollection<Permanent> desired)
@@ -167,7 +205,10 @@ internal sealed class AbilityGrant
         foreach (var ability in held.Abilities)
         {
             bearer.RemoveAbility(ability);
-            if (ability is ITriggeredAbility triggered) held.RegisteredWith?.UnregisterTriggeredAbility(triggered);
+            // CR 113.7a, 603.10a — what has triggered stays: the ability stops
+            // being registered, and the permanent's last known information still
+            // holds it for the move that is being announced.
+            if (ability is ITriggeredAbility triggered) held.RegisteredWith?.RetireTriggeredAbility(triggered);
         }
     }
 }

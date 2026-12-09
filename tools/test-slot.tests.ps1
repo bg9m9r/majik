@@ -342,7 +342,10 @@ Start-Sleep -Seconds 1
         $stub = Join-Path $work 'stub'
         $calls = Join-Path $stub 'calls.txt'
         New-Item -ItemType Directory $stub | Out-Null
-        Set-Content (Join-Path $stub 'dotnet.cmd') "@echo %2>>`"$calls`"", '@exit /b %STUB_EXIT%'
+        $holders = Join-Path $stub 'holders.txt'
+        # Each call also writes down who holds slot 1 as the call runs.
+        Set-Content (Join-Path $stub 'dotnet.cmd') "@echo %2>>`"$calls`"",
+            "@type `"%MAJIK_TEST_SLOT_DIR%\slot-1.lock`" >> `"$holders`" 2>nul", "@echo.>>`"$holders`"", '@exit /b %STUB_EXIT%'
         $path = $env:PATH
         $env:PATH = "$stub;$path"
         try {
@@ -357,6 +360,18 @@ Start-Sleep -Seconds 1
                 $ran = @(Get-Content $calls -ErrorAction SilentlyContinue).Count
                 Assert ($code -eq $case[1] -and $ran -eq $case[2]) "--guards when runs exit $($case[0]): exit $code after $ran of $projects projects"
             }
+            # One slot for the whole run (#5245): with a single slot, a run that took one
+            # for each project would wait for its own parent's slot and never end.
+            $env:STUB_EXIT = 0
+            Remove-Item $calls, $holders -ErrorAction SilentlyContinue
+            $single = Start-Process $gitBash -PassThru -NoNewWindow -ArgumentList (
+                @($bashWrapper, '-Slots', '1', '--guards', '--no-build') | ForEach-Object { '"' + $_.Replace('\', '/') + '"' })
+            $started.Add($single)
+            $ended = $single.WaitForExit(120000)
+            $ran = @(Get-Content $calls -ErrorAction SilentlyContinue).Count
+            Assert ($ended -and $single.ExitCode -eq 0 -and $ran -eq $projects) "--guards with one slot ends and runs every project: ended $ended, exit $(if ($ended) { $single.ExitCode }), $ran of $projects projects"
+            $distinct = @(Get-Content $holders -ErrorAction SilentlyContinue | Where-Object { $_ } | Sort-Object -Unique).Count
+            Assert ($distinct -eq 1) "--guards takes one slot for every project: $distinct different holders"
         } finally {
             $env:PATH = $path
             $env:STUB_EXIT = $null

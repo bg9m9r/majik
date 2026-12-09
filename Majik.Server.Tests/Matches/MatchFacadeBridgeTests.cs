@@ -11,6 +11,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Server.Matches;
 using Microsoft.Extensions.Logging.Abstractions;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Server.Tests.Matches;
@@ -44,6 +45,15 @@ public class MatchFacadeBridgeTests
         public List<UserCall> PerRecipient { get; } = new();
         public List<ConnectionCall> Connection { get; } = new();
 
+        // Set by the engine's own thread as the bridge publishes a prompt, so a
+        // test that waits for one needs no clock. The bridge buffers a prompt
+        // before it publishes it.
+        public TaskCompletionSource<PromptDto> FirstPrompt { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<PromptDto> MulliganPrompt { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public void Publish(Guid matchId, string @event, object payload) =>
             Group.Add(new GroupCall(matchId, @event, payload));
 
@@ -56,7 +66,13 @@ public class MatchFacadeBridgeTests
             foreach (var sub in recipientSubs)
             {
                 if (string.IsNullOrEmpty(sub)) continue;
-                PerRecipient.Add(new UserCall(matchId, @event, sub, payloadFor(sub)));
+                var payload = payloadFor(sub);
+                PerRecipient.Add(new UserCall(matchId, @event, sub, payload));
+                if (@event == "prompt" && payload is PromptDto prompt)
+                {
+                    FirstPrompt.TrySetResult(prompt);
+                    if (prompt.ExpectedKinds.Contains(nameof(MulliganCommand))) MulliganPrompt.TrySetResult(prompt);
+                }
             }
         }
 
@@ -1222,7 +1238,7 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromSeconds(30), out var errors, out var firstError);
+            hub, HangGuard.Bound, out var errors, out var firstError);
         var matchId = Guid.NewGuid();
         var boom = new InvalidOperationException("boom");
 
@@ -1230,7 +1246,7 @@ public class MatchFacadeBridgeTests
 
         // Bounded wait for the async continuation → report path.
         // Generous for a loaded CI runner (#3581); completes as soon as it reports.
-        var call = await firstError.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var call = await firstError.Task.WaitAsync(HangGuard.Bound);
 
         call.MatchId.Should().Be(matchId);
         call.Reason.Should().Be(EngineFaultReason.Fault);
@@ -1243,7 +1259,7 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromSeconds(30), out var errors, out _);
+            hub, HangGuard.Bound, out var errors, out _);
         var matchId = Guid.NewGuid();
 
         bridge.SuperviseLoop(matchId, Task.CompletedTask);
@@ -1275,7 +1291,7 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromSeconds(30), out var errors, out _);
+            hub, HangGuard.Bound, out var errors, out _);
 
         var act = () => bridge.SuperviseLoop(Guid.NewGuid(), loopTask: null!);
         act.Should().NotThrow();
@@ -1470,19 +1486,8 @@ public class MatchFacadeBridgeTests
         // The engine's FIRST decision owed to the human is the opening mulligan.
         // Spin briefly until ForwardPrompt has buffered it (the engine raised it
         // on the driver task during StartFullGameAsync).
-        PromptDto? mulliganPrompt = null;
-        // Deadline, not a fixed 200 x 5 ms (= 1 s) budget that a slow runner can miss (#3581).
-        var mulliganDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (mulliganPrompt == null && DateTime.UtcNow < mulliganDeadline)
-        {
-            var b = bridge.PeekBufferedPrompt(matchId, creatorSub);
-            if (b != null && b.ExpectedKinds.Contains(nameof(MulliganCommand)))
-            {
-                mulliganPrompt = b;
-                break;
-            }
-            await Task.Delay(5);
-        }
+        // Waited for, not polled for under a budget that a slow runner can miss (#3581).
+        var mulliganPrompt = await hub.MulliganPrompt.Task.WaitAsync(HangGuard.Bound);
 
         mulliganPrompt.Should().NotBeNull(
             "the engine's first decision owed to the human seat is the opening " +
@@ -1564,14 +1569,8 @@ public class MatchFacadeBridgeTests
         // Wait for the engine's first prompt (opening mulligan) to be buffered.
         // Crucially, submit NOTHING — simulate a client that reloads the page
         // before it ever answers the opening decision.
-        PromptDto? first = null;
-        // Deadline, not a fixed 200 x 5 ms (= 1 s) budget that a slow runner can miss (#3581).
-        var firstDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (first == null && DateTime.UtcNow < firstDeadline)
-        {
-            first = bridge.PeekBufferedPrompt(matchId, creatorSub);
-            if (first == null) await Task.Delay(5);
-        }
+        // Waited for, not polled for under a budget that a slow runner can miss (#3581).
+        var first = await hub.FirstPrompt.Task.WaitAsync(HangGuard.Bound);
 
         first.Should().NotBeNull("the engine raises the opening mulligan as the first prompt");
 

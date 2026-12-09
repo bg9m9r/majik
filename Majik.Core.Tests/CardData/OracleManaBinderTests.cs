@@ -52,6 +52,25 @@ public class OracleManaBinderTests
             .Activate().Should().Be(ManaCost.Parse("R"));
     }
 
+    /// <summary>CR 711.2, 711.2a — a level band's lines are the creature's only
+    /// while it has the levels. The binder cannot see counters, so a mana ability
+    /// printed under a LEVEL band is bound by the card's factory, never from the
+    /// text: reading it whole gave Joraga Treespeaker a {G}{G} ability at level 0.</summary>
+    [Fact]
+    public void ALevelBand_IsNotRead_AsTheCardsOwnManaAbility()
+    {
+        var card = new Creature("Leveler", "G", 1, 1);
+        var entity = new CardEntity
+        {
+            Name = "Leveler", TypeLine = "Creature — Elf Druid",
+            OracleText = "Level up {1}{G}\nLEVEL 1-4\n1/2\n{T}: Add {G}{G}.\nLEVEL 5+\n1/4\nElves you control have \"{T}: Add {G}{G}.\"",
+        };
+
+        OracleManaBinder.Bind(card, entity, _alice);
+
+        card.Abilities.OfType<IManaAbility>().Should().BeEmpty();
+    }
+
     [Fact]
     public void NoManaText_NoAbility()
     {

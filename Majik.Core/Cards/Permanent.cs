@@ -600,7 +600,9 @@ public class Permanent : Card
     /// <param name="was">The state of the object that ended, if it had any.</param>
     /// <param name="power">Its power on the battlefield, read before the zone changed.</param>
     /// <param name="toughness">Toughness companion to <paramref name="power"/>.</param>
-    internal PermanentState? OnBecameNewObject(ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness)
+    internal PermanentState? OnBecameNewObject(
+        ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness,
+        IReadOnlyList<Majik.Core.Effects.GrantedTrigger> grantedTriggers)
     {
         if (from != ZoneType.Battlefield)
         {
@@ -615,6 +617,7 @@ public class Permanent : Card
         var gone = was ?? new PermanentState(this);
         gone.Power = power;
         gone.Toughness = toughness;
+        gone.GrantedTriggers = grantedTriggers;
         gone.Counters.OnMutated = null;
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
@@ -665,6 +668,11 @@ public class Permanent : Card
         IsEffectivelyCreature()
             ? (GetEffectivePower(), GetEffectiveToughness())
             : (null, null);
+
+    /// <summary>CR 603.10a — the triggered abilities layer 6 effects have given
+    /// it, to record as it leaves; read while it is still on the battlefield.</summary>
+    internal IReadOnlyList<Majik.Core.Effects.GrantedTrigger> GrantedTriggersAsItLeaves() =>
+        ActiveEffects?.GrantedTriggersOf(this) ?? [];
 
     /// <summary>
     /// CR 508.1f, 732.1 — NOT a tap anyone is told of yet: a creature chosen to

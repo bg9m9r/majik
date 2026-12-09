@@ -24,8 +24,7 @@ public sealed class GrantedAbilitiesFollowControlTests
     public void KaldrasGrantedTrigger_IsTheEquippedCreatures()
     {
         var game = new TestGame();
-        var kaldra = game.Place(game.Alice, KaldraCompleatFactory.Create(
-            game.Alice, game.Services.Effects, game.Services.Triggers, game.Services.Zones));
+        var kaldra = (Permanent)game.Place(game.Alice, "Kaldra Compleat");
         var bears = (Permanent)game.Place(game.Bob, "Grizzly Bears");
         kaldra.AttachTo(bears);
         game.Services.Effects.SyncAbilityGrants();

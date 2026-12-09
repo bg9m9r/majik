@@ -1213,6 +1213,20 @@ public sealed class ContinuousEffectsService
         return removals;
     }
 
+    /// <summary>CR 603.10a — the triggered abilities grants have on
+    /// <paramref name="permanent"/> now, for its last known information as it
+    /// leaves the battlefield.</summary>
+    internal IReadOnlyList<GrantedTrigger> GrantedTriggersOf(Permanent permanent)
+    {
+        List<GrantedTrigger>? triggers = null;
+        foreach (var effect in _effects)
+        {
+            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
+            foreach (var trigger in grant.TriggersOn(permanent)) (triggers ??= []).Add(trigger);
+        }
+        return triggers ?? (IReadOnlyList<GrantedTrigger>)[];
+    }
+
     /// <summary>The ability objects on <paramref name="permanent"/> that grants put there.</summary>
     internal HashSet<IAbility>? GrantedAbilityObjects(Permanent permanent)
     {

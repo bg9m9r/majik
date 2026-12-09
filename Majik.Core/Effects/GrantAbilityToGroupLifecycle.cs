@@ -124,7 +124,8 @@ public sealed class GrantAbilityToGroupLifecycle
         if (shouldBeActive && _registered == null)
         {
             _registered = AbilityEffects.PermanentsHave(
-                _source, _affected, _ability, _membershipProvider, _triggers, _grantedFrom, _onlyWhile);
+                _source, _affected, _ability, _membershipProvider, _triggers, _grantedFrom,
+                _onlyWhile is { } whileTrue ? _ => whileTrue() : null);
             _effects.Register(_registered);
             _registered.Sync();
         }
