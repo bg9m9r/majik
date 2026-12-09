@@ -137,6 +137,75 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
         t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Spirit").Should().BeEmpty();
     }
 
+    /// <summary>#5274 — the dies and leaves triggers of the card factories read
+    /// "you" off the resolution too (CR 109.5, 603.3a, 603.10a), never the owner
+    /// the card has gone back to in the graveyard (CR 400.3). Bob takes Alice's
+    /// creature with Sower of Temptation and Alice bolts it; <paramref name="check"/>
+    /// reads what the trigger did for Bob (the thief), not Alice.</summary>
+    private async Task AStolenCreatureThatDies_TriggersForTheThief(string creature, Action<LiveTable> check, string? boltsInstead = null)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: boltsInstead is null ? [creature, "Mountain"] : [creature, boltsInstead, "Mountain"]),
+            new Seat(Hand: ["Sower of Temptation"], Battlefield: FourIslands));
+        var stolen = t.In(t.Alice, ZoneType.Battlefield, creature);
+        var bolted_ = boltsInstead is null ? stolen : t.In(t.Alice, ZoneType.Battlefield, boltsInstead);
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var sower = t.In(t.Bob, ZoneType.Hand, "Sower of Temptation");
+        bool cast = false, bolted = false;
+        GameCommand? Bob(PromptDto p)
+        {
+            if (cast || t.AliceTurn || !t.IsMain || t.StackCount > 0 || !HasPriority(p)) return null;
+            cast = true;
+            t.PreferTargets.Add(stolen.InstanceId);
+            return LiveTable.Cast(sower);
+        }
+        GameCommand? Alice(PromptDto p)
+        {
+            if (bolted || t.StackCount > 0 || !HasPriority(p) || !ReferenceEquals(stolen.Controller, t.Bob)) return null;
+            bolted = true;
+            if (boltsInstead is not null) t.PreferTargets.Insert(0, bolted_.InstanceId);
+            return LiveTable.Cast(bolt);
+        }
+
+        await t.RunAsync(Alice, Bob, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        bolted_.Zone.Should().Be(ZoneType.Graveyard);
+        check(t);
+    }
+
+    [Fact]
+    public Task ADiesTriggersToken_OfAStolenDoomedDissenter_IsTheThiefs() =>
+        AStolenCreatureThatDies_TriggersForTheThief("Doomed Dissenter", t =>
+        {
+            t.Bob.Zones.Battlefield.GetCards().Where(c => c.Name == "Zombie").Should().ContainSingle("the thief's trigger makes the thief's token");
+            t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Zombie").Should().BeEmpty();
+        });
+
+    [Fact]
+    public Task ADiesTriggersLifeGain_OfAStolenConclaveMentor_IsTheThiefs() =>
+        AStolenCreatureThatDies_TriggersForTheThief("Conclave Mentor", t =>
+        {
+            t.Bob.LifeTotal.Should().Be(22, "the thief gains life equal to its power");
+            t.Alice.LifeTotal.Should().Be(20);
+        });
+
+    [Fact]
+    public Task AControlsDiesTrigger_OfAStolenCruelCelebrant_IsTheThiefsOnItsOwnDeath() =>
+        AStolenCreatureThatDies_TriggersForTheThief("Cruel Celebrant", t =>
+        {
+            t.Bob.LifeTotal.Should().Be(21, "the thief controlled it as it died (CR 603.10a)");
+            t.Alice.LifeTotal.Should().Be(19);
+        });
+
+    [Fact]
+    public Task AControlsDiesTrigger_OfAStolenCruelCelebrant_IgnoresTheVictimsOwnCreature() =>
+        AStolenCreatureThatDies_TriggersForTheThief("Cruel Celebrant", t =>
+        {
+            t.Bob.LifeTotal.Should().Be(20, "a creature Bob does not control dying is not his trigger (CR 603.2)");
+            t.Alice.LifeTotal.Should().Be(20);
+        }, boltsInstead: "Grizzly Bears");
+
     /// <summary>#5274 — the dies trigger a card factory builds reads "you" off
     /// the resolution (CR 109.5, 603.3a, 603.10a), not the owner the factory
     /// built it for and not the controller of a card now in a graveyard
@@ -177,7 +246,7 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
         (aliceLibrary - t.Alice.Zones.Library.GetCards().Count()).Should().BeLessThan(3, "the owner does not");
     }
 
-    /// <summary>#5274 � the condition of a factory-built dies trigger asks
+    /// <summary>#5274 — the condition of a factory-built dies trigger asks
     /// whose creature it is against the controller of the trigger now, not
     /// the owner the factory built it for (CR 109.5, 603.2). Bob takes Alice's
     /// Zulaport Cutthroat with Sower of Temptation; Alice then kills Bob's

@@ -141,7 +141,7 @@ public static class CarrotCakeFactory
             source: card,
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
-            effects: new IEffect[] { BuildEnterOrSacrificeEffect(card, owner, zoneService) },
+            effects: new IEffect[] { BuildEnterOrSacrificeEffect(card, zoneService) },
             activeZones: new[] { ZoneType.Battlefield });
         card.AddAbility(enterTrigger);
         triggers?.RegisterTriggeredAbility(enterTrigger);
@@ -158,7 +158,7 @@ public static class CarrotCakeFactory
             source: card,
             controller: owner,
             condition: OnYouSacrificeThis(card),
-            effects: new IEffect[] { BuildEnterOrSacrificeEffect(card, owner, zoneService) },
+            effects: new IEffect[] { BuildEnterOrSacrificeEffect(card, zoneService) },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(sacTrigger);
         triggers?.RegisterTriggeredAbility(sacTrigger);
@@ -210,12 +210,14 @@ public static class CarrotCakeFactory
     /// independent.
     /// </summary>
     private static IEffect BuildEnterOrSacrificeEffect(
-        Artifact card, Player owner, ZoneService? zoneService) =>
+        Artifact card, ZoneService? zoneService) =>
         new Effect(
             $"{CardName}: create a 1/1 white Rabbit creature token and scry {ScryAmount}",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a — "you" is the controller of the ability as it resolves;
+                // a sacrificed Cake is in its owner's graveyard, so its own controller says nothing.
+                var controller = ctx.You(card);
 
                 // CR 111.4 — 1/1 white Rabbit creature token.
                 TokenFactory.CreateOnBattlefield(

@@ -105,9 +105,9 @@ public static class IchorWellspringFactory
         // Graveyard} so the gate matches whether the engine evaluates pre-
         // or post-move (mirrors Chromatic Star's LTB trigger).
         // ----------------------------------------------------------------
-        var ltbDraw = new Effect(
+        var ltbDraw = Effect.WithContext(
             "Ichor Wellspring: draw a card on LTB battlefield->graveyard",
-            () => Fx.DrawCards(owner, 1));
+            rc => Fx.DrawCards(rc.You(well), 1)); // CR 603.10a, 109.5
 
         var ltbTrigger = new TriggeredAbility(
             source: well,

@@ -118,7 +118,7 @@ public static class FlagstonesOfTrokairFactory
             $"{CardName}: search a Plains card -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land); // CR 603.10a, 109.5: its controller as it died
                 await TutorPlainsToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 

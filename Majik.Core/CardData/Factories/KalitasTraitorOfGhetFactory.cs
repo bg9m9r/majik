@@ -164,7 +164,7 @@ public static class KalitasTraitorOfGhetFactory
         // (mirrors EidolonOfTheGreatRevel's pending-caster pattern).
         var pendingDying = new ICard?[] { null };
 
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             // Battlefield → Graveyard.
             if (e.FromZone != ZoneType.Battlefield) return false;
@@ -179,7 +179,8 @@ public static class KalitasTraitorOfGhetFactory
             // Threaten / Act of Treason temporary control changes route
             // correctly per CR 109.5 (the new controller's creature
             // dying counts as theirs).
-            if (ReferenceEquals(e.DepartedCard.Controller, owner)) return false;
+            if (ReferenceEquals(e.DepartedCard, card)) return false; // not an opponent's creature
+            if (ReferenceEquals(e.LkiController, Triggers.You(ability, owner))) return false; // CR 603.2, 109.5, 603.10a
 
             pendingDying[0] = e.ArrivedCard;
             return true;
@@ -229,7 +230,7 @@ public static class KalitasTraitorOfGhetFactory
                     // CR 105 / CR 111.4 — printed "2/2 black Zombie".
                     Colors: new[] { ManaColor.Black });
 
-                TokenFactory.CreateOnBattlefield(spec, owner, zoneServiceInPlay);
+                TokenFactory.CreateOnBattlefield(spec, rc.You(card), zoneServiceInPlay); // CR 109.5: "you" create it
             });
 
         var diesTrigger = new TriggeredAbility(

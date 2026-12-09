@@ -120,10 +120,10 @@ public static class InnocuousRatFactory
         // ----------------------------------------------------------------
         var capturedCard = card;
         var capturedZones = zones;
-        var manifestDreadEffect = new Effect(
+        var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
-            () => ManifestDreadEffect.Resolve(
-                capturedCard.Controller ?? owner,
+            rc => ManifestDreadEffect.Resolve(
+                rc.You(capturedCard), // CR 603.10a, 109.5
                 capturedZones));
 
         var diesTrigger = new TriggeredAbility(

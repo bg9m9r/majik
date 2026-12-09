@@ -104,7 +104,7 @@ public static class ConclaveMentorFactory
             $"{CardName} dies: gain life equal to its power",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it died
                 var power = rc.SourceView(card).Power; // CR 603.10a
                 if (power > 0)
                 {

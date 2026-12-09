@@ -138,12 +138,13 @@ public static class BastionOfRemembranceFactory
         // Plain "a creature you control" — creatures only (no planeswalker
         // clause, unlike Cruel Celebrant).
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LkiHasType(CardType.Creature)) return false;
-            return ReferenceEquals(e.DepartedCard.Controller, owner);
+            // "you control": the source's controller now (CR 603.2, 109.5), the creature's as it died (CR 603.10a).
+            return ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
         var drainEffect = new Effect(
@@ -155,7 +156,7 @@ public static class BastionOfRemembranceFactory
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549). The
                 // lifegain side always fires.
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card); // CR 603.10a, 109.5: its controller as it died
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, DrainAmount);

@@ -179,18 +179,19 @@ public static class HorizonSpellbombFactory
                 // v1 auto-accepts when the pool has the mana (same posture
                 // as Nihil Spellbomb).
                 var cost = ManaCost.Parse("{G}");
+                var you = ctx.You(spellbomb); // CR 603.10a, 109.5: its controller as it died
                 // "You may pay": through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(owner, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
+                var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
+                    you.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                Fx.CompleteDraw(owner, top);
+                Fx.CompleteDraw(you, top);
             });
 
         var diesTrigger = new TriggeredAbility(
