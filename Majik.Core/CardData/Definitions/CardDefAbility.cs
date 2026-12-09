@@ -223,7 +223,7 @@ public sealed class CardDefTriggeredAbility : CardDefAbility
         // so the engine still collects targets as the trigger goes on the stack
         // (CR 603.3d), independent of the later payment.
         var resolveEffects = OptionalManaCost is { } cost
-            ? new IEffect[] { OptionalManaRider.Wrap(card, controller, cost, effects) }
+            ? new IEffect[] { OptionalManaRider.Wrap(card, cost, effects) }
             : effects;
         // CR 603.5 — the free "you may …" (no payment) is asked by the trigger
         // itself as it resolves (#4141).

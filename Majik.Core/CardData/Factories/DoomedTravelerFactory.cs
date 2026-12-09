@@ -101,7 +101,11 @@ public static class DoomedTravelerFactory
             $"{CardName} dies: create a 1/1 white Spirit creature token with flying",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a — "you" is the controller of the ability as it
+                // resolves. The card is in its owner's graveyard by now, so its
+                // own controller says nothing (CR 400.3): a Doomed Traveler that
+                // was stolen makes the thief's Spirit.
+                var controller = rc.You(card);
                 // CR 111 / 111.4 / CR 702.9 — create one 1/1 white Spirit
                 // creature token with Flying for the controller. Delegates
                 // to MidnightHauntingFactory.CreateSpiritToken so Spirit-

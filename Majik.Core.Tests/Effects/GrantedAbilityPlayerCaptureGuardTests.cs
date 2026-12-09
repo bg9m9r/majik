@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using FluentAssertions;
+using Majik.TestSupport;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -37,6 +38,8 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
         "WardTriggerWiring.Build",             // permanent.Controller ?? owner
         "ToResolveEffect()",                   // ctx.Controller ?? controller
         "Triggers.OnStepBegin",                // the source's controller (StepTriggerYouGuardTests)
+        "ExileUntilSourceLeaves.For",          // the return trigger's built-for controller; stamped per firing
+        "YouOf",
         "GrantedActivatedAbilities.For",       // a "you control" grant: it is made again on a change
         "ArgumentNullException.ThrowIfNull",
     ];
@@ -87,6 +90,253 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
         """, false)]
     public void TheReader_FindsAPlayerTakenAtTheGrant(string code, bool captures) =>
         SitesIn("sample.cs", code).Single().Why.Should().Match(why => (why != null) == captures);
+
+    // ------------------------------------------------------------------
+    // #5238 — the same rule for every triggered and activated ability
+    // ------------------------------------------------------------------
+
+    private const string AbilityTable = "Majik.Core.Tests/Effects/ability-you-capture-sites.tsv";
+
+    /// <summary>
+    /// #5238 — "you" in an ability is its controller as it resolves (CR 109.5,
+    /// 603.3a), which is not the player the card was built for (its owner) nor
+    /// the source's controller read after it has left the battlefield (a dies
+    /// or leaves trigger of a stolen creature: CR 603.10a, 400.3). The effects
+    /// of every <c>new TriggeredAbility(…)</c> and <c>new ActivatedAbility(…)</c>
+    /// read "you" off the resolution (<c>rc.Controller</c>, <c>rc.You(card)</c>).
+    /// A delayed trigger is made by the ability that resolves (CR 603.7d): its
+    /// controller is that ability's, so it is no site.
+    ///
+    /// <para>What is found: in the effects (followed through locals, local
+    /// functions and the methods of the file, as <see cref="Captured"/> does) a
+    /// use of a <c>Player</c> the building method holds (a parameter, or a
+    /// local read from <c>.Controller</c> / <c>.Owner</c>), of the source's
+    /// <c>.Controller</c> (a trigger only: an activated ability's source is
+    /// where it was activated, so <c>x.Controller ?? owner</c> stands there), or
+    /// a card's <c>.Owner</c> acted on as a player
+    /// (<see cref="SyntaxScope.OwnerAsYou"/>). One site is one ability.</para>
+    ///
+    /// <para>The sites left in the card factories are counted per file in
+    /// <c>ability-you-capture-sites.tsv</c> and only fall; the shared data
+    /// runtime (<c>CardDefRuntime</c>, <c>OptionalManaRider</c>) has none. A new
+    /// site fails.</para>
+    /// </summary>
+    [Fact]
+    public void NoNewAbility_ReadsYouFromThePlayerItWasBuiltFor()
+    {
+        var found = AbilityScan();
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_ABILITY_YOU_SITES") == "1")
+        {
+            File.WriteAllLines(Path.Combine(RepoRoot(), AbilityTable),
+                new[] { "# kind\tfile\tcount (#5238; shrink-only; MAJIK_UPDATE_ABILITY_YOU_SITES=1)" }
+                    .Concat(found.OrderBy(kv => kv.Key.Kind, StringComparer.Ordinal).ThenBy(kv => kv.Key.File, StringComparer.Ordinal)
+                        .Select(kv => $"{kv.Key.Kind}\t{kv.Key.File}\t{kv.Value}")));
+        }
+
+        var listed = AbilityRows(File.ReadAllText(Path.Combine(RepoRoot(), AbilityTable)));
+        foreach (var d in Details.Where(d => !d.Contains(" CardData/Factories/", StringComparison.Ordinal))) output.WriteLine(d);
+        foreach (var kind in new[] { "triggered", "activated", "effect" })
+        {
+            var ofKind = found.Where(kv => kv.Key.Kind == kind).ToList();
+            output.WriteLine($"{kind}: {ofKind.Sum(kv => kv.Value)} abilities in {ofKind.Count} files");
+        }
+
+        found.Where(kv => kv.Value > listed.GetValueOrDefault(kv.Key))
+            .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({kv.Value}, listed {listed.GetValueOrDefault(kv.Key)})")
+            .Should().BeEmpty(
+                "an ability's effects read \"you\" off the resolution (rc.Controller, rc.You(card); CR 109.5, 603.3a), " +
+                "not the player the card was built for or the source's controller after it left the battlefield");
+        listed.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
+            .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})")
+            .Should().BeEmpty($"a listed site is gone: lower or remove its entry; {GeneratedTables.HowToRegenerate("abilityyou")}");
+    }
+
+    [Fact]
+    public void TheAbilitySitesTotals_OnlyFall() =>
+        Ratchet.Rises("ability-you-capture-sites", tree => AbilityRows(tree.Read(AbilityTable) ?? Ratchet.Working.Read(AbilityTable))
+                .GroupBy(kv => kv.Key.Kind, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value), StringComparer.Ordinal))
+            .Should().BeEmpty("an ability reads \"you\" off the resolution, never off the player it was built for (#5238)");
+
+    [Theory]
+    // The build-time player in an effect of a trigger or an activated ability.
+    [InlineData("TriggeredAbility", "Effect.WithContext(\"x\", rc => { owner.LoseLife(1); })", true)]
+    [InlineData("ActivatedAbility", "Effect.WithContext(\"x\", rc => { Make(owner); })", true)]
+    // The fallback of a live read: wrong after the source left (a trigger), right for an activation.
+    [InlineData("TriggeredAbility", "Effect.WithContext(\"x\", rc => { Make(card.Controller ?? owner); })", true)]
+    [InlineData("ActivatedAbility", "Effect.WithContext(\"x\", rc => { Make(card.Controller ?? owner); })", false)]
+    // The source's controller, and its owner as a player.
+    [InlineData("TriggeredAbility", "Effect.WithContext(\"x\", rc => { Make(card.Controller!); })", true)]
+    [InlineData("ActivatedAbility", "Effect.WithContext(\"x\", rc => { card.Owner!.LoseLife(1); })", true)]
+    // Read off the resolution; the owner only for where a card goes; a target's controller.
+    [InlineData("TriggeredAbility", "Effect.WithContext(\"x\", rc => { Make(rc.You(card)); card.Owner!.Zones.Graveyard.AddCard(card); })", false)]
+    [InlineData("TriggeredAbility", "Effect.WithContext(\"x\", rc => { Make(rc.Controller); Make(target.Controller); })", false)]
+    // A local function and a method of the file are followed.
+    [InlineData("TriggeredAbility", "Build(card)", false)]
+    [InlineData("TriggeredAbility", "Build(owner)", true)]
+    public void TheAbilityReader_FindsAPlayerTakenAtTheBuild(string type, string effect, bool captures)
+    {
+        var code = $$"""
+            class F { static void Create(Player owner, Card card, Permanent target) {
+            var a = new {{type}}(source: card, controller: owner, {{(type == "TriggeredAbility" ? "condition: Triggers.OnDies(card)," : "")}}
+                effects: new IEffect[] { {{effect}} });
+            }
+            static IEffect Build(Player who) => Effect.WithContext("x", rc => { who.LoseLife(1); }); }
+            """;
+        AbilitySitesIn("sample.cs", code).Count(s => s.Why is not null).Should().Be(captures ? 1 : 0);
+    }
+
+    [Fact]
+    public void TheAbilityReader_LeavesADelayedTriggerToItsMaker()
+    {
+        const string code = """
+            class F { static void Create(Player owner, Card card) {
+            var a = new DelayedTriggeredAbility(source: card, controller: owner, condition: c, about: x,
+                effects: new IEffect[] { Effect.WithContext("x", rc => { owner.LoseLife(1); }) });
+            } }
+            """;
+        AbilitySitesIn("sample.cs", code).Should().BeEmpty();
+    }
+
+    private static Dictionary<(string Kind, string File), int> AbilityRows(string? table) =>
+        Ratchet.Rows(table).ToDictionary(f => (Kind: f[0], File: f[1]), f => int.Parse(f[2]));
+
+    private static readonly List<string> Details = [];
+
+    private static Dictionary<(string Kind, string File), int> AbilityScan()
+    {
+        Details.Clear();
+        var core = Path.Combine(RepoRoot(), "Majik.Core");
+        var found = new Dictionary<(string Kind, string File), int>();
+        foreach (var f in Directory.GetFiles(core, "*.cs", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(core, f).Replace('\\', '/');
+            if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
+            var text = File.ReadAllText(f);
+            if (!text.Contains("Ability(", StringComparison.Ordinal)) continue;
+            foreach (var site in AbilitySitesIn(rel, text).Where(s => s.Why is not null))
+            {
+                var key = (site.Kind, rel);
+                Details.Add($"{site.Kind} {rel}:{site.Line} {site.Why}");
+                found[key] = found.GetValueOrDefault(key) + 1;
+            }
+        }
+        return found;
+    }
+
+    private sealed record AbilitySite(string Kind, int Line, string? Why);
+
+    private static IEnumerable<AbilitySite> AbilitySitesIn(string file, string text)
+    {
+        var root = CSharpSyntaxTree.ParseText(text).GetRoot();
+        foreach (var creation in root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
+        {
+            var type = creation.Type.ToString();
+            if (type is "Effect" && !file.StartsWith("CardData/Factories/", StringComparison.Ordinal)
+                && creation.ArgumentList is { } effectArgs)
+            {
+                // The shared builders (runtime, binders, templates) make effects
+                // that abilities run: the same rule holds for each of them.
+                var at = creation.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+                yield return new AbilitySite("effect", at, TakenAtTheBuild(creation, effectArgs, null, trigger: false));
+                continue;
+            }
+            if (type is not ("TriggeredAbility" or "ActivatedAbility")) continue;
+            if (creation.ArgumentList is not { } args) continue;
+            var effects = args.Arguments.FirstOrDefault(a => a.NameColon?.Name.Identifier.Text == "effects")?.Expression;
+            if (effects is null) continue;
+            var sourceArg = args.Arguments.FirstOrDefault(a => a.NameColon?.Name.Identifier.Text == "source")?.Expression
+                ?? args.Arguments.FirstOrDefault(a => a.NameColon is null)?.Expression;
+            var source = sourceArg is IdentifierNameSyntax s ? Bind(s) : null;
+            var line = creation.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+            yield return new AbilitySite(type == "TriggeredAbility" ? "triggered" : "activated", line,
+                TakenAtTheBuild(creation, effects, source, trigger: type == "TriggeredAbility"));
+        }
+    }
+
+    /// <summary>The first use in <paramref name="effects"/> (and what it reaches)
+    /// of a player the building method holds, of the source's controller (a
+    /// trigger), or of a card's owner as a player; null when there is none.</summary>
+    private static string? TakenAtTheBuild(SyntaxNode creation, SyntaxNode effects, SyntaxNode? source, bool trigger)
+    {
+        var seen = new HashSet<SyntaxNode>();
+        var work = new Stack<SyntaxNode>();
+        work.Push(effects);
+        while (work.Count > 0)
+        {
+            var node = work.Pop();
+            if (!seen.Add(node)) continue;
+            if (OwnerAsYou(node)) return Where(node);
+            foreach (var id in node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+            {
+                if (id.Parent is MemberAccessExpressionSyntax ma && ma.Name == id) continue;
+                if (id.Parent is NameColonSyntax) continue;
+                var decl = Bind(id);
+                if (decl is not null && ReferenceEquals(decl, source))
+                {
+                    if (trigger && id.Parent is MemberAccessExpressionSyntax read && read.Expression == id
+                        && read.Name.Identifier.Text == "Controller")
+                        return Where(read);
+                    continue;
+                }
+                if (HeldByTheBuilder(decl, creation, effects))
+                {
+                    if (!trigger && FallbackOfALiveRead(id)) continue;
+                    if (IsNullCheck(id) || GivenToAReviewedHelper(id)) continue;
+                    return Where(id.Ancestors().FirstOrDefault(a => a is InvocationExpressionSyntax) ?? id);
+                }
+                switch (decl)
+                {
+                    case VariableDeclaratorSyntax { Initializer: { } init }:
+                        work.Push(init.Value);
+                        break;
+                    case LocalFunctionStatementSyntax local:
+                        work.Push(local);
+                        break;
+                    case null when id.Parent is InvocationExpressionSyntax call && call.Expression == id:
+                        foreach (var method in MethodsNamed(id)) work.Push(method);
+                        break;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>A <c>Player</c> parameter, or a local read from <c>.Controller</c>
+    /// / <c>.Owner</c>, of a method that builds the ability (outside what it
+    /// does as it resolves).</summary>
+    private static bool HeldByTheBuilder(SyntaxNode? decl, SyntaxNode creation, SyntaxNode effects) =>
+        decl is not null
+        && !effects.Span.Contains(decl.Span)
+        // Declared by a method (or local function) the ability is built in: not
+        // by a helper it only calls, whose parameter takes what it is given.
+        && decl.Ancestors().FirstOrDefault(a => a is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or LambdaExpressionSyntax)
+            is { } holder
+        && creation.Ancestors().Contains(holder)
+        && IsEarlierPlayer(decl);
+
+    /// <summary><c>x.Controller ?? player</c>: a live read, the player only its fallback.</summary>
+    private static bool FallbackOfALiveRead(IdentifierNameSyntax id)
+    {
+        for (SyntaxNode node = id; node.Parent is ExpressionSyntax parent; node = parent)
+        {
+            if (parent is BinaryExpressionSyntax coalesce && coalesce.IsKind(SyntaxKind.CoalesceExpression)
+                && coalesce.Right == node && coalesce.Left.ToString().Contains(".Controller", StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The player is handed to a helper that only keeps it as the player
+    /// the ability is built for (<see cref="Reviewed"/>).</summary>
+    private static bool GivenToAReviewedHelper(IdentifierNameSyntax id) =>
+        Value(id).Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
+        && Reviewed.Any(r => call.Expression.ToString().EndsWith(r, StringComparison.Ordinal));
+
+    private static bool IsNullCheck(IdentifierNameSyntax id) =>
+        Value(id).Parent is BinaryExpressionSyntax test
+            && (test.IsKind(SyntaxKind.EqualsExpression) || test.IsKind(SyntaxKind.NotEqualsExpression))
+        || id.Parent is IsPatternExpressionSyntax;
 
     private static IEnumerable<(string File, int Line, string? Why)> SitesIn(string file, string text)
     {

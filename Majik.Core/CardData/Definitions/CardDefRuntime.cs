@@ -742,6 +742,20 @@ public static class CardDefRuntime
             .Cast<object>()
             .ToList();
 
+    /// <summary>
+    /// CR 109.5, 603.3a — "you" is the controller of the spell or ability as it
+    /// resolves, not the player the effect was built for (#5238): a permanent
+    /// that changed hands, or whose trigger fires as it leaves, acts for the
+    /// player who controls the ability. <paramref name="builtFor"/> answers only
+    /// a context that carries no controller (an effect run by hand).
+    /// </summary>
+    private static Player YouOf(ResolutionContext rc, Player builtFor) =>
+        (Player?)rc.Controller ?? builtFor;
+
+    /// <inheritdoc cref="YouOf(ResolutionContext, Player)"/>
+    private static Player YouOf(ResolutionContext rc, ICard card, Player builtFor) =>
+        (Player?)rc.Controller ?? card.Controller ?? card.Owner ?? builtFor;
+
     private static IEffect MaterializeStep(
         CardDef def,
         ResolveEffect step,
@@ -832,32 +846,33 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.Mill:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: mill {step.IntArg}",
-                    () => Fx.Mill(controller, step.IntArg));
+                    rc => Fx.Mill(YouOf(rc, controller), step.IntArg));
 
             case ResolveEffectKind.DrawCards:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: draw {step.IntArg} card(s)",
-                    () =>
+                    rc =>
                     {
+                        var you = YouOf(rc, controller);
                         for (var i = 0; i < step.IntArg; i++)
                         {
-                            var top = controller.Zones.Library.GetCards().FirstOrDefault();
+                            var top = you.Zones.Library.GetCards().FirstOrDefault();
                             if (top == null) return;
-                            Fx.CompleteDraw(controller, top);
+                            Fx.CompleteDraw(you, top);
                         }
                     });
 
             case ResolveEffectKind.GainLife:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: gain {step.IntArg} life",
-                    () => Fx.GainLife(controller, step.IntArg));
+                    rc => Fx.GainLife(YouOf(rc, controller), step.IntArg));
 
             case ResolveEffectKind.LoseLife:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: lose {step.IntArg} life",
-                    () => Fx.LoseLife(controller, step.IntArg));
+                    rc => Fx.LoseLife(YouOf(rc, controller), step.IntArg));
 
             case ResolveEffectKind.Counter:
                 return Effect.WithContext(
@@ -1680,7 +1695,7 @@ public static class CardDefRuntime
             $"{card.Name}: amass {def.Tribe} {amount}",
             async rc =>
             {
-                var you = rc.You(card);
+                var you = YouOf(rc, card, controller);
                 await Majik.Core.Keywords.AmassAction.AmassAsync(you, tribe, amount, rc.Decisions, rc.Ct).ConfigureAwait(false);
             });
     }
@@ -1881,9 +1896,9 @@ public static class CardDefRuntime
     private static IEffect BuildGainLifeSelfEffect(GainLifeSelfEffectDef def, ICard card, Player controller)
     {
         var amount = def.Amount;
-        return new Effect(
+        return Effect.WithContext(
             $"{card.Name}: gain {amount} life",
-            () => Fx.GainLife(controller, amount));
+            rc => Fx.GainLife(YouOf(rc, card, controller), amount));
     }
 
     private static IEffect BuildGainEnergySelfEffect(GainEnergySelfEffectDef def, ICard card, Player controller)
@@ -1891,9 +1906,9 @@ public static class CardDefRuntime
         // CR 107.14, 122.1 — "you get {E}": the ability's controller (read live,
         // CR 109.5) gets that many energy counters.
         var amount = def.Amount;
-        return new Effect(
+        return Effect.WithContext(
             $"{card.Name}: get {amount} energy",
-            () => (card.Controller ?? controller).GainEnergy(amount));
+            rc => YouOf(rc, card, controller).GainEnergy(amount));
     }
 
     private static IEffect BuildLoseLifeSelfEffect(LoseLifeSelfEffectDef def, ICard card, Player controller)
@@ -1902,9 +1917,9 @@ public static class CardDefRuntime
         // Fx.LoseLife primitive (Player.LoseLife) against the ability's
         // controller. The mirror of BuildGainLifeSelfEffect.
         var amount = def.Amount;
-        return new Effect(
+        return Effect.WithContext(
             $"{card.Name}: lose {amount} life",
-            () => Fx.LoseLife(controller, amount));
+            rc => Fx.LoseLife(YouOf(rc, card, controller), amount));
     }
 
     private static IEffect BuildLoseLifeTargetEffect(LoseLifeTargetEffectDef def, ICard card, int targetRequestIndex)
@@ -2023,7 +2038,8 @@ public static class CardDefRuntime
             $"{card.Name}: mill {amount}, may put one matching milled card into hand",
             async ctx =>
             {
-                var milled = Fx.Mill(controller, amount);
+                var you = YouOf(ctx, card, controller);
+                var milled = Fx.Mill(you, amount);
                 if (types.Length == 0 || milled.Count == 0) return;
 
                 var eligible = milled
@@ -2031,13 +2047,13 @@ public static class CardDefRuntime
                     .ToList();
 
                 ICard? pick;
-                var decisions = ctx.DecisionsOf(controller);
+                var decisions = ctx.DecisionsOf(you);
                 if (decisions != null)
                 {
                     // Genuinely prompt — even with empty eligible so the player
                     // sees the milled pile (mirrors RevealAndChoose's UX).
                     pick = await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
-                        decisions, controller, ctx.Game, milled, eligible, optional: true,
+                        decisions, you, ctx.Game, milled, eligible, optional: true,
                         $"{card.Name}: put a card into your hand", ctx.Ct).ConfigureAwait(false);
                 }
                 else
@@ -2050,14 +2066,14 @@ public static class CardDefRuntime
 
                 // The zone service announces the move, so "cards leave your
                 // graveyard" triggers (Dredger's Insight's own) see it.
-                if (ZoneServiceRegistry.Get(controller) is { } zones)
+                if (ZoneServiceRegistry.Get(you) is { } zones)
                 {
-                    zones.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, controller);
+                    zones.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, you);
                 }
                 else
                 {
-                    controller.Zones.Graveyard.RemoveCard(pick);
-                    controller.Zones.Hand.AddCard(pick);
+                    you.Zones.Graveyard.RemoveCard(pick);
+                    you.Zones.Hand.AddCard(pick);
                     pick.SetZone(ZoneType.Hand);
                 }
             });
@@ -2085,7 +2101,7 @@ public static class CardDefRuntime
             {
                 await Majik.Core.Zones.RevealAndChoose.RevealTopAndChooseAsync(
                     ctx: ctx,
-                    caster: controller,
+                    caster: YouOf(ctx, card, controller),
                     count: amount,
                     eligiblePredicate: _ => true,
                     optional: false,
@@ -2239,7 +2255,7 @@ public static class CardDefRuntime
                 if (live is ICard target && TargetFilters.Matches(filter, target))
                 {
                     Fx.MoveToExile(target);
-                    Fx.GainLife(controller, amount);
+                    Fx.GainLife(YouOf(ctx, card, controller), amount);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2268,7 +2284,7 @@ public static class CardDefRuntime
             async ctx =>
             {
                 var explorer = (ctx.Source as ICard) ?? card;
-                var explorerController = (explorer as Permanent)?.Controller ?? controller;
+                var explorerController = YouOf(ctx, explorer, controller);
                 for (var i = 0; i < count; i++)
                 {
                     await Majik.Core.Keywords.ExploreAction.ExploreAsync(
@@ -2453,11 +2469,11 @@ public static class CardDefRuntime
         // ActiveEffects null (pure-shape test path) → that creature is skipped.
         var keywords = def.Keywords.ToArray();
         var label = keywords.Length == 0 ? "(no keywords)" : string.Join(" and ", keywords).ToLowerInvariant();
-        return new Effect(
+        return Effect.WithContext(
             $"{card.Name}: creatures you control gain {label} until end of turn",
-            () =>
+            rc =>
             {
-                foreach (var creature in controller.Zones.Battlefield.GetCards()
+                foreach (var creature in YouOf(rc, card, controller).Zones.Battlefield.GetCards()
                              .Creatures().ToList())
                 {
                     if (creature.ActiveEffects is null) continue;
@@ -2551,7 +2567,7 @@ public static class CardDefRuntime
         // controls" (CR 109.5) + "another" (exclude self) + mana-value cap
         // (CR 202.3). The source controller is read live so a control change
         // carries the ability (CR 109.5).
-        bool IsLegalTarget(Permanent target)
+        bool IsLegalTarget(Permanent target, Player you)
         {
             if (target.Zone != ZoneType.Battlefield) return false;
             if (!TargetFilters.Matches(filter, target)) return false;
@@ -2567,8 +2583,8 @@ public static class CardDefRuntime
             }
             if (opponentOnly)
             {
-                var sourceController = card.Controller ?? controller;
-                if (ReferenceEquals(target.Controller, sourceController)) return false;
+                // CR 109.5 — "an opponent controls": opponent of the resolving ability's controller.
+                if (ReferenceEquals(target.Controller, you)) return false;
             }
             if (maxMv is int cap && target is Card mvCard
                 && mvCard.ManaCostValue.TotalValue > cap)
@@ -2593,7 +2609,7 @@ public static class CardDefRuntime
                 ctx =>
                 {
                     // CR 603.5 — a declined "you may" (no target) does nothing.
-                    if (ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && IsLegalTarget(target))
+                    if (ChosenTargetAt(ctx, targetRequestIndex) is Permanent target && IsLegalTarget(target, YouOf(ctx, card, controller)))
                         until.Exile(ctx, target);
                     return ValueTask.CompletedTask;
                 });
@@ -2658,7 +2674,7 @@ public static class CardDefRuntime
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 // CR 603.5 — a "you may" trigger whose controller declined (no
                 // target chosen) does nothing, so the LTB later returns nothing.
-                if (live is not Permanent target || !IsLegalTarget(target))
+                if (live is not Permanent target || !IsLegalTarget(target, YouOf(ctx, card, controller)))
                 {
                     return ValueTask.CompletedTask;
                 }
@@ -2677,7 +2693,7 @@ public static class CardDefRuntime
                 // Maelstrom Pulse snapshot pattern). The collateral cards are
                 // not separately targeted (the spell has one target).
                 var targetName = target.Name;
-                var toExile = CollectSameNamePermanents(ctx, card, controller, target, targetName);
+                var toExile = CollectSameNamePermanents(ctx, card, YouOf(ctx, card, controller), target, targetName);
                 foreach (var perm in toExile)
                 {
                     // CR 608.2b — a prior same-step move may have already pulled
@@ -2802,7 +2818,9 @@ public static class CardDefRuntime
 
                 var delayed = new DelayedTriggeredAbility(
                     source: card,
-                    controller: controller,
+                    // CR 603.7d — a delayed trigger is controlled by the player who
+                    // controlled the ability that created it.
+                    controller: YouOf(ctx, card, controller),
                     about: exiledObjects,
                     condition: new EventTriggerCondition<Majik.Core.Events.StepStartedEvent>(
                         (e, _) => e.StepType == returnStep && e.Timestamp > resolvedAt),
@@ -3012,6 +3030,8 @@ public static class CardDefRuntime
                 + (optionalCost != null ? $" (may pay {def.OptionalManaCost})" : ""),
             async ctx =>
             {
+                // CR 109.5, 613.2 — the player who gains control is the ability's controller.
+                var you = YouOf(ctx, card, controller);
                 var continuousInPlay = ResolvingGame.Effects(ctx, continuous);
                 if (continuousInPlay == null) return;
                 if (ChosenTargetAt(ctx, targetRequestIndex) is not Permanent permanent
@@ -3028,21 +3048,21 @@ public static class CardDefRuntime
                 if (optionalCost != null)
                 {
                     // Through the one resolution payment (#3952, CR 605.3a).
-                    if (ctx.DecisionsOf(controller) is null) return; // no seat: not paid
-                    var offer = Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, optionalCost, sourceCard,
+                    if (ctx.DecisionsOf(you) is null) return; // no seat: not paid
+                    var offer = Majik.Core.Players.Agents.PaymentOffer.MayPay(you, optionalCost, sourceCard,
                         $"gain control of {permanent.Name}", BotIntent.Removal);
                     if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
                 }
 
                 // CR 613.2 — only swap if we don't already control it.
-                if (!ReferenceEquals(permanent.Controller, controller))
+                if (!ReferenceEquals(permanent.Controller, you))
                 {
                     // CR 611.2b — "for as long as this remains on the
                     // battlefield" ends with the ability's own permanent; the
                     // Threaten steal ends at cleanup (CR 514.2).
                     continuousInPlay.Register(whileSourceOnBattlefield
-                        ? ControlEffects.GainWhileOnBattlefield(permanent, controller, sourceCard)
-                        : ControlEffects.GainUntilEndOfTurn(permanent, controller));
+                        ? ControlEffects.GainWhileOnBattlefield(permanent, you, sourceCard)
+                        : ControlEffects.GainUntilEndOfTurn(permanent, you));
                 }
 
                 // CR 701.21 — "Untap that permanent."
@@ -3196,7 +3216,7 @@ public static class CardDefRuntime
                 // CR 109.5 — "you" is the controller of the resolving spell or
                 // ability, not whoever the effect was built for: an ability a
                 // creature was granted follows it to a new controller (#4942).
-                var you = ctx.Controller ?? controller;
+                var you = YouOf(ctx, card, controller);
                 var peeked = Majik.Core.Keywords.ScryAction.Peek(you, amount);
                 if (Majik.Core.Keywords.ScryAction.NothingToSee(you, amount, peeked)) return;
 
@@ -3226,16 +3246,17 @@ public static class CardDefRuntime
             $"{card.Name}: surveil {amount}",
             async ctx =>
             {
-                var peeked = Majik.Core.Keywords.SurveilAction.Peek(controller, amount);
-                if (Majik.Core.Keywords.SurveilAction.NothingToSee(controller, amount, peeked)) return;
+                var you = YouOf(ctx, card, controller);
+                var peeked = Majik.Core.Keywords.SurveilAction.Peek(you, amount);
+                if (Majik.Core.Keywords.SurveilAction.NothingToSee(you, amount, peeked)) return;
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-graveyard.
-                var decisions = ctx.DecisionsOf(controller);
+                var decisions = ctx.DecisionsOf(you);
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
                 if (decisions != null)
                 {
-                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, controller, ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, you, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -3244,20 +3265,20 @@ public static class CardDefRuntime
                         ToGraveyard: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                Majik.Core.Keywords.SurveilAction.Apply(controller, amount, decision);
+                Majik.Core.Keywords.SurveilAction.Apply(you, amount, decision);
             });
     }
 
     private static IEffect BuildMillSelfEffect(MillSelfEffectDef def, ICard card, Player controller)
     {
         var amount = def.Amount;
-        return new Effect(
+        return Effect.WithContext(
             $"{card.Name}: mill {amount} card(s)",
             // CR 701.13 — the controller mills the top N cards of their own
             // library into their graveyard. Routed through Fx.Mill (the shared
             // MillAction wrapper); milling more than remain mills all of them and
             // does not by itself cause the loss (CR 104.3c).
-            () => Fx.Mill(controller, amount));
+            rc => Fx.Mill(YouOf(rc, card, controller), amount));
     }
 
     private static IEffect BuildDrawCardEffect(DrawCardEffectDef def, ICard card, Player controller) =>

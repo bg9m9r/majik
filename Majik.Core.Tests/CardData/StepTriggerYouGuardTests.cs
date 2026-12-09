@@ -271,24 +271,6 @@ public sealed class StepTriggerYouGuardTests(ITestOutputHelper output)
         return $"line {line}: {(text.Length > 80 ? text[..80] : text)}";
     }
 
-    /// <summary>P3 — <c>x.Owner</c> (or <c>x.Owner!</c>) acted on as a player
-    /// (<c>.LoseLife</c>, <c>.DrawCards</c>, <c>.ManaPool</c>, …). Where a card
-    /// goes, <c>x.Owner.Zones</c>, is the owner's by rule (CR 400.3).</summary>
-    private static bool OwnerAsYou(SyntaxNode node) =>
-        node.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>().Any(ma =>
-            ma.Name.Identifier.Text == "Owner"
-            && Unwrapped(ma).Parent switch
-            {
-                MemberAccessExpressionSyntax next when next.Expression == Unwrapped(ma) => next.Name.Identifier.Text != "Zones",
-                ConditionalAccessExpressionSyntax c when c.Expression == Unwrapped(ma) =>
-                    !c.WhenNotNull.ToString().StartsWith(".Zones", StringComparison.Ordinal),
-                _ => false,
-            });
-
-    /// <summary><paramref name="node"/>, or the <c>!</c> around it.</summary>
-    private static SyntaxNode Unwrapped(SyntaxNode node) =>
-        node.Parent is PostfixUnaryExpressionSyntax bang && bang.IsKind(SyntaxKind.SuppressNullableWarningExpression) ? bang : node;
-
     private static string RepoRoot([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 }
