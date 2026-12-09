@@ -68,7 +68,9 @@ public static class MobilizeHelper
     private static async ValueTask ResolveAsync(
         ResolutionContext ctx, Creature source, int count, TriggerManager? triggers)
     {
-        var controller = source.Controller ?? source.Owner!;
+        // CR 109.5, 603.3a: the controller of the resolving trigger; the delayed
+        // sacrifice it makes takes the same player (CR 603.7d).
+        var controller = ctx.You(source);
         var tokens = await EntersAttacking.CreateTokensAsync(ctx, controller, WarriorTokenSpec, count)
             .ConfigureAwait(false);
         if (triggers is not null)
@@ -92,16 +94,17 @@ public static class MobilizeHelper
 
         // CR 603.7c / 400.7 — "those tokens" are these objects.
         var created = About.Objects(tokens);
-        var sacrifice = new Effect(
+        var sacrifice = Effect.WithContext(
             $"{source.Name}: sacrifice {tokens.Count} tokens at the next end step",
-            () =>
+            rc =>
             {
+                var you = rc.YouOf(controller);
                 foreach (var token in tokens)
                 {
                     // CR 701.21a — a player sacrifices only what they control.
                     if (!created.Names(token)) continue;
-                    if (token.Zone != ZoneType.Battlefield || !ReferenceEquals(token.Controller, controller)) continue;
-                    if (EventBusRegistry.Get(controller) is { } bus) Fx.Sacrifice(token, controller, bus);
+                    if (token.Zone != ZoneType.Battlefield || !ReferenceEquals(token.Controller, you)) continue;
+                    if (EventBusRegistry.Get(you) is { } bus) Fx.Sacrifice(token, you, bus);
                     else Fx.Sacrifice(token);
                 }
             });

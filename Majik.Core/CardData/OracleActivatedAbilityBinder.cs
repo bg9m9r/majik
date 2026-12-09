@@ -1491,7 +1491,7 @@ public static class OracleActivatedAbilityBinder
         if (costs == null) return null; // unsound cost token
         IEffect effect = m.Groups["n"].Success
             ? new Majik.Core.Keywords.AdaptEffect(int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture))
-            : new Majik.Core.Keywords.PopulateEffect(controller);
+            : new Majik.Core.Keywords.PopulateEffect();
         return new ActivatedAbility(
             source: bearer, controller: controller, costs: costs, effects: new[] { effect },
             rebindSafe: true);
@@ -2010,11 +2010,11 @@ public static class OracleActivatedAbilityBinder
         }
         if (count <= 0) return null;
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"Granted: draw {count} card(s)",
-            // CR 121.1 / 613.1f — the BEARER's controller draws from their own
-            // library. No source-card reference, so re-homing is trivially sound.
-            () => Fx.DrawCards(controller, count));
+            // CR 121.1 / 613.1f — the controller of the ability as it resolves
+            // draws from their own library (CR 109.5, 603.3a).
+            rc => Fx.DrawCards(rc.YouOf(controller), count));
 
         return new ActivatedAbility(
             source: bearer,
@@ -2110,11 +2110,11 @@ public static class OracleActivatedAbilityBinder
         }
         if (amount <= 0) return null;
 
-        var gainEffect = new Effect(
+        var gainEffect = Effect.WithContext(
             $"Granted: you gain {amount} life",
-            // CR 119.3 / 613.1f — the BEARER's controller gains life. No
-            // source-card reference, so re-homing is trivially sound.
-            () => Fx.GainLife(controller, amount));
+            // CR 119.3 / 613.1f — the controller of the ability as it resolves
+            // gains life (CR 109.5, 603.3a).
+            rc => Fx.GainLife(rc.YouOf(controller), amount));
 
         return new ActivatedAbility(
             source: bearer,
@@ -2223,19 +2223,20 @@ public static class OracleActivatedAbilityBinder
             $"Granted: scry {count}",
             async ctx =>
             {
-                // CR 701.20 / 613.1f — peek the BEARER's controller's own top N.
-                // No source-card reference, so re-homing is trivially sound.
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, count);
-                if (Majik.Core.Keywords.ScryAction.NothingToSee(controller, count, peeked)) return;
+                // CR 701.20 / 613.1f — peek the top N of the library of the
+                // controller of the ability as it resolves (CR 109.5, 603.3a).
+                var you = ctx.YouOf(controller);
+                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, count);
+                if (Majik.Core.Keywords.ScryAction.NothingToSee(you, count, peeked)) return;
 
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then to the deterministic all-to-bottom default
                 // (the SAME posture as the declarative scry_self verb).
-                var decisions = ctx.DecisionsOf(controller);
+                var decisions = ctx.DecisionsOf(you);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
                 if (decisions != null)
                 {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, controller, ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -2244,7 +2245,7 @@ public static class OracleActivatedAbilityBinder
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                Fx.Scry(controller, count, decision);
+                Fx.Scry(you, count, decision);
             });
 
         return new ActivatedAbility(
@@ -2977,9 +2978,9 @@ public static class OracleActivatedAbilityBinder
     {
         ActivatedAbility? ability = null;
         var verb = untap ? "untap" : "tap";
-        var tapEffect = new Effect(
+        var tapEffect = Effect.WithContext(
             $"Granted: {verb} target creature",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -2991,7 +2992,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets[0][0] is Permanent chosen)
                 {
                     if (untap) Fx.Untap(chosen);
-                    else Fx.Tap(chosen, controller);
+                    else Fx.Tap(chosen, rc.YouOf(controller));
                 }
             });
 
@@ -3105,9 +3106,9 @@ public static class OracleActivatedAbilityBinder
             : "target " + cardTypeForm.ToLowerInvariant() + " card in your graveyard";
 
         ActivatedAbility? ability = null;
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"Granted: return {description} to your hand",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -3120,7 +3121,7 @@ public static class OracleActivatedAbilityBinder
                 // filter, else fizzle (shape-only / illegal chosen target no-ops).
                 if (ability.ChosenTargets[0][0] is not ICard chosen) return;
                 if (chosen.Zone != ZoneType.Graveyard) return;
-                if (!ReferenceEquals(chosen.Owner, controller)) return;
+                if (!ReferenceEquals(chosen.Owner, rc.YouOf(controller))) return;
                 if (!predicate(chosen)) return;
 
                 // Fx.ReturnFromGraveyardToHand reads chosen.Owner — which is the

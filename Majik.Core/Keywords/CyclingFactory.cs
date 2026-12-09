@@ -132,11 +132,11 @@ public static class CyclingFactory
         // hand); DiscardSelfCost.CanPay returns false when the card is
         // anywhere else, so activation fails before the ability hits
         // the stack.
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{source.Name}: cycling — draw a card",
-            () =>
+            rc =>
             {
-                Fx.DrawCards(owner, 1);
+                Fx.DrawCards(rc.YouOf(owner), 1);
             });
 
         var ability = new ActivatedAbility(

@@ -192,7 +192,7 @@ public static class TypedCyclingFactory
                 // the live ResolutionContext rather than auto-picking the
                 // first match.
                 await TutorTypedCardAsync(
-                        ctx, owner, predicate, kind, source.Name,
+                        ctx, ctx.YouOf(owner), predicate, kind, source.Name,
                         // CR 702.32d — typecycling prints "reveal it".
                         revealReason: source.Name)
                     .ConfigureAwait(false);

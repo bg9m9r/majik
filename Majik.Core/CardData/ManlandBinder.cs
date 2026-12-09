@@ -413,21 +413,21 @@ public static class ManlandBinder
         {
             keywords.Add(grantedKeywordFromQuote);
         }
-        var grantedAttackQuote = ParseQuotedAttackTrigger(rest, land, controller, triggers);
+        var grantedAttackQuote = ParseQuotedAttackTrigger(rest, land, triggers);
 
         // CR 613.1f — granted quoted ACTIVATED ability ("with \"{X}: …\"").
         // Two firebreathing-family shapes bind (Lavaclaw Reaches, Wandering
         // Fumarole); the rest defer. Registered at animate-resolution via a
         // layer 6 grant so it is revoked when the animation expires
         // (CR 613.6e). Returns null when no such quoted activated rider exists.
-        var grantedActivatedQuote = ParseQuotedActivatedAbility(rest, land, controller, effects);
+        var grantedActivatedQuote = ParseQuotedActivatedAbility(rest, land, effects);
 
         // CR 603.1 — granted quoted "Whenever you cast an instant or sorcery
         // spell, this creature gets +N/+0 until end of turn." cast-pump trigger
         // (Great Hall of the Biblioplex). Kiln-Fiend-shaped; registered at
         // animate-resolution and attached to the land.
         var grantedCastPumpQuote = ParseQuotedCastPumpTrigger(
-            rest, land, controller, effects, triggers);
+            rest, land, effects, triggers);
 
         var costText = m.Groups["cost"].Value;
 
@@ -707,11 +707,11 @@ public static class ManlandBinder
             // Restless Vents — "you may discard a card. If you do, draw a card."
             // Same rummage shape as RestlessVentsFactory (v1: discard taken
             // unconditionally, "if you do" honoured via discard-count gate).
-            effect = new Effect(
+            effect = Effect.WithContext(
                 $"{land.Name}: discard a card, if you do draw a card (attack trigger, CR 508.1f)",
-                () =>
+                rc =>
                 {
-                    var ctrl = land.Controller ?? controller;
+                    var ctrl = rc.You(land); // CR 109.5, 603.3a
                     var discarded = Majik.Core.Primitives.Fx.Discard(ctrl, 1);
                     if (discarded.Count == 0) return;
                     Majik.Core.Primitives.Fx.DrawCards(ctrl, 1);
@@ -725,7 +725,7 @@ public static class ManlandBinder
                 $"{land.Name}: scry {n} (attack trigger)",
                 async ctx =>
                 {
-                    var ctrl = land.Controller ?? controller;
+                    var ctrl = ctx.You(land); // CR 109.5, 603.3a
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(ctrl, n);
                     if (Majik.Core.Keywords.ScryAction.NothingToSee(ctrl, n, peeked)) return;
 
@@ -755,7 +755,7 @@ public static class ManlandBinder
                 $"{land.Name}: other creatures you control get +{p}/+{t} until end of turn (attack trigger)",
                 rc =>
                 {
-                    var ctrl = land.Controller ?? controller;
+                    var ctrl = rc.You(land); // CR 109.5, 603.3a
                     var others = ctrl.Zones.Battlefield.GetCards()
                         .Creatures()
                         .Where(c => !ReferenceEquals(c, land))
@@ -771,11 +771,11 @@ public static class ManlandBinder
             // Restless Anchorage — "create a Map token." Non-targeted artifact
             // token mint (CR 111.10). TokenFactory.CreateMap ships the Map's
             // "{1},{T}, Sacrifice: target creature you control explores" ability.
-            effect = new Effect(
+            effect = Effect.WithContext(
                 $"{land.Name}: create a Map token (attack trigger, CR 111.10)",
-                () =>
+                rc =>
                 {
-                    var ctrl = land.Controller ?? controller;
+                    var ctrl = rc.You(land); // CR 109.5, 603.3a
                     Majik.Core.Tokens.TokenFactory.CreateMap(ctrl);
                 });
         }
@@ -826,17 +826,17 @@ public static class ManlandBinder
         if (!CounterOnTargetYouControl.IsMatch(effectText)) return false;
 
         TriggeredAbility? trigger = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: put a +1/+1 counter on target creature you control (attack trigger)",
-            () =>
+            rc =>
             {
                 var chosen = FirstChosen(trigger);
                 if (chosen is not Permanent target) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!CurrentTypes.HasType(target, CardType.Creature)) return;
                 // CR 608.2b — "you control" recheck against the trigger's
-                // controller (land.Controller may be unset pre-game).
-                var you = land.Controller ?? controller;
+                // controller (CR 109.5, 603.3a).
+                var you = rc.You(land);
                 if (!ReferenceEquals(target.Controller, you)) return;
                 CountersService.Add(target, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
             });
@@ -876,7 +876,7 @@ public static class ManlandBinder
             $"{land.Name}: create a Food token, then exile up to one target card from a graveyard (attack trigger)",
             ctx =>
             {
-                var ctrl = land.Controller ?? controller;
+                var ctrl = ctx.You(land); // CR 109.5, 603.3a
                 Majik.Core.Tokens.TokenFactory.CreateFood(ctrl);
 
                 var chosen = FirstChosen(trigger);
@@ -1057,7 +1057,7 @@ public static class ManlandBinder
             {
                 // CR 508.5, 802.2a — the firing's defending player.
                 if (rc.DefendingPlayer is { } defender) Fx.LoseLife(defender, lose);
-                var ctrl = land.Controller ?? controller;
+                var ctrl = rc.You(land); // CR 109.5, 603.3a
                 Fx.GainLife(ctrl, gain);
             });
 
@@ -1146,7 +1146,7 @@ public static class ManlandBinder
     /// </list>
     /// </summary>
     private static Action<ResolutionContext>? ParseQuotedAttackTrigger(
-        string rest, Land land, Player controller, TriggerManager? triggers)
+        string rest, Land land, TriggerManager? triggers)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;
         var qm = QuotedAttackTrigger.Match(rest);
@@ -1171,7 +1171,7 @@ public static class ManlandBinder
                     $"{land.Name}: create a {p}/{t} {subtype} token (granted attack trigger, CR 508.1f)",
                     async ctx =>
                     {
-                        var ctrl = land.Controller ?? controller;
+                        var ctrl = ctx.You(land); // CR 109.5, 603.3a
                         var spec = new Majik.Core.Tokens.TokenFactory.TokenSpec(
                             Name: subtype.ToString(),
                             Power: p,
@@ -1187,7 +1187,7 @@ public static class ManlandBinder
                     });
                 var trigger = new TriggeredAbility(
                     source: land,
-                    controller: controller,
+                    controller: rc.You(land), // CR 603.7d: made as the animation resolves
                     condition: Triggers.OnAttackSelf(land),
                     effects: new IEffect[] { tokenEffect },
                     activeZones: new[] { ZoneType.Battlefield });
@@ -1211,7 +1211,7 @@ public static class ManlandBinder
                     });
                 var trigger = new TriggeredAbility(
                     source: land,
-                    controller: controller,
+                    controller: rc.You(land), // CR 603.7d: made as the animation resolves
                     condition: Triggers.OnAttackSelf(land),
                     effects: new IEffect[] { counterEffect },
                     activeZones: new[] { ZoneType.Battlefield });
@@ -1241,7 +1241,7 @@ public static class ManlandBinder
                     });
                 trigger = new TriggeredAbility(
                     source: land,
-                    controller: controller,
+                    controller: rc.You(land), // CR 603.7d: made as the animation resolves
                     condition: Triggers.OnAttackSelf(land),
                     effects: new IEffect[] { exileEffect },
                     activeZones: new[] { ZoneType.Battlefield },
@@ -1305,7 +1305,7 @@ public static class ManlandBinder
     /// </list>
     /// </summary>
     private static Action<ResolutionContext>? ParseQuotedActivatedAbility(
-        string rest, Land land, Player controller, ContinuousEffectsService effects)
+        string rest, Land land, ContinuousEffectsService effects)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;
         var qm = QuotedActivatedAbility.Match(rest);
@@ -1321,7 +1321,7 @@ public static class ManlandBinder
             var isXPump = fb.Groups["p"].Value.Equals("x", StringComparison.OrdinalIgnoreCase);
             var fixedPump = isXPump ? 0 : int.Parse(fb.Groups["p"].Value);
             return rc => RegisterGrantedActivated(
-                land, controller, ResolvingGame.Effects(rc, effects), costText,
+                land, rc.You(land), ResolvingGame.Effects(rc, effects), costText,
                 resolve: ctx =>
                 {
                     if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
@@ -1339,7 +1339,7 @@ public static class ManlandBinder
         if (SwitchPTBody.IsMatch(effectText))
         {
             return rc => RegisterGrantedActivated(
-                land, controller, ResolvingGame.Effects(rc, effects), costText,
+                land, rc.You(land), ResolvingGame.Effects(rc, effects), costText,
                 resolve: ctx =>
                 {
                     if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
@@ -1434,7 +1434,7 @@ public static class ManlandBinder
     /// end-of-turn pump on the animated land body.
     /// </summary>
     private static Action<ResolutionContext>? ParseQuotedCastPumpTrigger(
-        string rest, Land land, Player controller,
+        string rest, Land land,
         ContinuousEffectsService effects, TriggerManager? triggers)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;
@@ -1445,6 +1445,9 @@ public static class ManlandBinder
 
         return rc =>
         {
+            // CR 603.7d — the trigger is made as the animation resolves, for the
+            // player who controls that ability.
+            var madeFor = rc.You(land);
             var pump = Effect.WithContext(
                 $"{land.Name}: +{p}/+{t} until end of turn (cast instant or sorcery, CR 603.1)",
                 ctx => ResolvingGame.Effects(ctx, effects).Register(
@@ -1456,7 +1459,7 @@ public static class ManlandBinder
             var condition = new Majik.Core.Abilities.EventTriggerCondition<
                 Majik.Core.Domain.DomainEvents.SpellCastEvent>((e, _) =>
             {
-                var caster = land.Controller ?? controller;
+                var caster = land.Controller ?? madeFor;
                 return ReferenceEquals(e.Spell.Controller, caster)
                     && (CurrentTypes.HasType(e.Spell.Card, CardType.Instant)
                         || CurrentTypes.HasType(e.Spell.Card, CardType.Sorcery));
@@ -1464,7 +1467,7 @@ public static class ManlandBinder
 
             var trigger = new TriggeredAbility(
                 source: land,
-                controller: controller,
+                controller: madeFor,
                 condition: condition,
                 effects: new IEffect[] { pump },
                 activeZones: new[] { ZoneType.Battlefield });

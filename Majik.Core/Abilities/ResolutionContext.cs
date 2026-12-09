@@ -94,6 +94,15 @@ public sealed record ResolutionContext(
         ?? (SourceObject is { } self ? Majik.Core.Combat.CombatStatus.Of(Controller)?.DefendingPlayerOf(self) : null);
 
     /// <summary>
+    /// #5274 — "you" for an effect that has no source card to ask: the
+    /// resolving ability's controller (CR 109.5, 603.3a), or
+    /// <paramref name="builtFor"/> when the context carries none (an effect run
+    /// by hand). The shared builders read their player through this, never from
+    /// the player they were built for.
+    /// </summary>
+    public Player YouOf(Player builtFor) => (Player?)Controller ?? builtFor;
+
+    /// <summary>
     /// #4225 — "you" for an ability of <paramref name="source"/>: the
     /// resolving ability's controller (CR 603.3a). A context with no
     /// controller (<see cref="Legacy"/>, an effect run by hand) falls back to

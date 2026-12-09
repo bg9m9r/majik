@@ -271,9 +271,10 @@ public static class SagaBinder
         // Rabblemaster's attack trigger), so when this specific Goblin
         // attacks the Treasure is minted.
         var treasureEffect = Effect.WithContext(
+            // CR 109.5, 603.3a: the player who controls the trigger as it resolves.
             "Fable Goblin: create a Treasure token on attack",
             rc => Majik.Core.Tokens.TokenFactory.CreateTreasure(
-                goblin.Controller ?? controller, ResolvingGame.Zones(rc, zones)));
+                rc.Controller, ResolvingGame.Zones(rc, zones)));
 
         var attackTrigger = new Majik.Core.Abilities.TriggeredAbility(
             source: goblin,
