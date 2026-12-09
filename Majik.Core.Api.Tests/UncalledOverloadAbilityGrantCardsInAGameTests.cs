@@ -312,6 +312,50 @@ public sealed class UncalledOverloadAbilityGrantCardsInAGameTests
 
     [Fact]
     [Validates("Kaldra Compleat", 3)]
+    public async Task Kaldra_TwoBlockersDamagedAtOnce_AreEachExiled_ByTheirOwnFiring()
+    {
+        using var game = NewGame();
+        var kaldra = Put(game, game.Alice, "Kaldra Compleat");
+        var bears = Put(game, game.Alice, "Grizzly Bears");
+        kaldra.AttachTo(bears);
+        // Indestructible, so each is still there as its firing resolves.
+        var first = Put(game, game.Bob, "Darksteel Myr");
+        var second = Put(game, game.Bob, "Darksteel Myr");
+
+        game.Script(game.Alice).QueueAttackers(Attack(game.Bob, bears));
+        game.Script(game.Bob).QueueBlockers(new BlockPlan(
+            [new BlockerDeclaration(first, bears), new BlockerDeclaration(second, bears)]));
+        await game.RunTurnAsync(game.Alice);
+
+        // CR 603.2, 603.3 — one event per creature dealt damage, one firing each,
+        // each naming the creature it was dealt to.
+        first.Zone.Should().Be(ZoneType.Exile, "the first blocker was dealt combat damage");
+        second.Zone.Should().Be(ZoneType.Exile, "the second blocker was dealt combat damage");
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
+    [Validates("Kaldra Compleat", 3)]
+    public async Task Kaldra_ABlockerThatDiesOfTheDamage_StaysInTheGraveyard()
+    {
+        using var game = NewGame();
+        var kaldra = Put(game, game.Alice, "Kaldra Compleat");
+        var bears = Put(game, game.Alice, "Grizzly Bears");
+        kaldra.AttachTo(bears);
+        var blocker = Put(game, game.Bob, "Grizzly Bears");
+
+        game.Script(game.Alice).QueueAttackers(Attack(game.Bob, bears));
+        game.Script(game.Bob).QueueBlockers(new BlockPlan([new BlockerDeclaration(blocker, bears)]));
+        await game.RunTurnAsync(game.Alice);
+
+        // CR 704.5g, 400.7, 608.2b — it dies before the trigger resolves; the card
+        // in the graveyard is a new object, which "exile that creature" does not follow.
+        blocker.Zone.Should().Be(ZoneType.Graveyard, "destroyed by the damage, then not chased into the graveyard");
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
+    [Validates("Kaldra Compleat", 3)]
     public async Task Kaldra_EquippedCreature_ThatDealsDamageToAPlayer_ExilesNothing()
     {
         using var game = NewGame();
