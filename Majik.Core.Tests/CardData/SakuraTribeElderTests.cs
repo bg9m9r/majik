@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
@@ -78,19 +79,13 @@ public class SakuraTribeElderTests
         // (NamedCardFactory.Create(name, owner, effects)) — threads
         // effects.EventBus to Fx.Sacrifice(perm, player, bus) so the event
         // now fires. This drives the card EXACTLY as prod does.
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
-
-        var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
         // Prod dispatch path: GameFacade.BuildDeckCard → NamedCardFactory
         // .Create(name, owner, effects) → effects-aware overload.
-        var built = NamedCardFactory.Create("Sakura-Tribe Elder", _alice, effects);
-        built.Should().BeOfType<Creature>();
-        var elder = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(elder);
-        elder.SetZone(ZoneType.Battlefield);
+        var elder = (Creature)game.Place(alice, "Sakura-Tribe Elder");
 
         var sac = elder.Abilities.OfType<ActivatedAbility>().Single();
         sac.Resolve();
@@ -98,8 +93,8 @@ public class SakuraTribeElderTests
         captured.Should().ContainSingle(
             "the prod effects-aware dispatch threads the bus so the self-sacrifice "
             + "publishes PermanentSacrificedEvent (CR 701.16a)")
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(elder);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(elder);
         elder.Zone.Should().Be(ZoneType.Graveyard);
     }
 

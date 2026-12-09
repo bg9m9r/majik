@@ -237,7 +237,6 @@ triggered	CardData/Factories/GingerbreadCabinFactory.cs	1
 triggered	CardData/Factories/GlaringFleshrakerFactory.cs	2
 triggered	CardData/Factories/GlassCasketFactory.cs	1
 triggered	CardData/Factories/GlimmerlightFactory.cs	1
-triggered	CardData/Factories/GlintHawkFactory.cs	1
 triggered	CardData/Factories/GlintHornBuccaneerFactory.cs	1
 triggered	CardData/Factories/GlintNestCraneFactory.cs	1
 triggered	CardData/Factories/GlintSleeveSiphonerFactory.cs	2
@@ -310,7 +309,7 @@ triggered	CardData/Factories/KrangMasterMindFactory.cs	1
 triggered	CardData/Factories/KraulHarpoonerFactory.cs	1
 triggered	CardData/Factories/KrenkoTinStreetKingpinFactory.cs	1
 triggered	CardData/Factories/KrosanTuskerFactory.cs	1
-triggered	CardData/Factories/KroxaTitanFactory.cs	3
+triggered	CardData/Factories/KroxaTitanFactory.cs	2
 triggered	CardData/Factories/KutzilsFlankerFactory.cs	1
 triggered	CardData/Factories/LathlissDragonQueenFactory.cs	1
 triggered	CardData/Factories/LegionLoyalistFactory.cs	1

@@ -162,6 +162,6 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
         // effects (Prime Speaker Vannifar — "1 plus the sacrificed creature's
         // mana value", CR 202.3) can read its mana value after payment.
         Sacrificed = pick;
-        SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
+        SacrificeCostHelper.Sacrifice(player, pick);
     }
 }

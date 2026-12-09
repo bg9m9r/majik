@@ -110,7 +110,7 @@ public static class HedronArchiveFactory
                 AdditionalCost.Tap(archive),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(archive, eventBus),
+                AdditionalCost.Sacrifice(archive),
             },
             effects: new IEffect[] { drawEffect });
 
@@ -123,7 +123,7 @@ public static class HedronArchiveFactory
     /// CR 701.16 — move <paramref name="archive"/> from the battlefield to its
     /// owner's graveyard. Idempotent — no-op if already off the battlefield.
     /// When <paramref name="eventBus"/> is supplied (prod effects-aware build)
-    /// the move routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>,
+    /// the move routes through <see cref="Fx.Sacrifice(ICard)"/>,
     /// publishing a <see cref="PermanentSacrificedEvent"/> (CR 701.16a) crediting
     /// the cost-payer so aristocrat payoffs read the resolve-time sacrifice. Null
     /// bus = bare owner-routed move (legacy publish-nothing posture). In the live
@@ -137,7 +137,7 @@ public static class HedronArchiveFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(archive, archive.Controller ?? owner, eventBus);
+            Fx.Sacrifice(archive);
             return;
         }
 

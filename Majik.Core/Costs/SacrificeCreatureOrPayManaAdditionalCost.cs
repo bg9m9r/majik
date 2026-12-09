@@ -80,7 +80,7 @@ public sealed class SacrificeCreatureOrPayManaAdditionalCost : IAddsManaToTotalC
             // CR 400.7 — the choice counts only while it is still eligible.
             var sacPick = _chosenSacrifice is { } c && eligible.Contains(c) ? c : eligible[0];
             _chosenSacrifice = null;
-            SacrificeCostHelper.Sacrifice(caster, sacPick, _eventBus);
+            SacrificeCostHelper.Sacrifice(caster, sacPick);
             Sacrificed = sacPick;
             return true;
         }

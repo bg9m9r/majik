@@ -132,7 +132,7 @@ public static class WeldingJarFactory
                     var controller = jar.Controller ?? owner;
                     if (eventBusInPlay != null)
                     {
-                        Majik.Core.Primitives.Fx.Sacrifice(jar, controller, eventBusInPlay);
+                        Majik.Core.Primitives.Fx.Sacrifice(jar);
                     }
                     else
                     {
@@ -168,7 +168,7 @@ public static class WeldingJarFactory
             {
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(jar, eventBus),
+                AdditionalCost.Sacrifice(jar),
             },
             effects: new IEffect[] { regenerateEffect },
             targetRequests: new[]

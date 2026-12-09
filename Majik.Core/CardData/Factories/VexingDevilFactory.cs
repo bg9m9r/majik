@@ -132,7 +132,7 @@ public static class VexingDevilFactory
     /// LTB / zone-change events fire. May be null — raw-zone sacrifice path.</param>
     /// <param name="eventBus">Bus the self-sacrifice publishes
     /// <see cref="PermanentSacrificedEvent"/> on (CR 701.16a). When supplied the
-    /// sac routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>;
+    /// sac routes through <see cref="Fx.Sacrifice(ICard)"/>;
     /// null falls back to the publish-nothing path.</param>
     public static Creature Create(
         Player owner,
@@ -207,7 +207,7 @@ public static class VexingDevilFactory
 
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, controller, eventBusInPlay);
+                        Fx.Sacrifice(card);
                     }
                     else if (zoneServiceInPlay != null)
                     {

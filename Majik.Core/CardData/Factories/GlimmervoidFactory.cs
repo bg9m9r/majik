@@ -139,7 +139,7 @@ public static class GlimmervoidFactory
 
                 // CR 701.21a — only if you still control it; to its owner's
                 // graveyard through the zone service (#4225).
-                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you, ResolvingGame.EventBus(rc, null));
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you);
             });
 
         // Every player's end step (CR 513.1a).

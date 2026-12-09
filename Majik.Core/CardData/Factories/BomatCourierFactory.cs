@@ -166,7 +166,7 @@ public static class BomatCourierFactory
                 new DiscardYourHandCost(owner, zones),
                 // CR 701.16a — pass the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { returnEffect });
 

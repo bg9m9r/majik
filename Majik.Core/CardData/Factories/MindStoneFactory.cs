@@ -111,7 +111,7 @@ public static class MindStoneFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(stone, eventBus),
+                AdditionalCost.Sacrifice(stone),
             },
             effects: new IEffect[] { drawEffect });
 
@@ -125,7 +125,7 @@ public static class MindStoneFactory
     /// graveyard. Idempotent — no-op if already off the battlefield. When
     /// <paramref name="eventBus"/> is supplied (prod effects-aware build) the
     /// move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null bus = bare
     /// owner-routed move. In the live activation path the cost already moved
     /// the stone, so this closure no-ops (single publish either way).
@@ -136,7 +136,7 @@ public static class MindStoneFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(stone, stone.Controller ?? owner, eventBus);
+            Fx.Sacrifice(stone);
             return;
         }
 

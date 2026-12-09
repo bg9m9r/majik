@@ -133,7 +133,7 @@ public static class NecrogenSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{B}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { discardEffect },
             targetRequests: new[]
@@ -161,7 +161,7 @@ public static class NecrogenSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

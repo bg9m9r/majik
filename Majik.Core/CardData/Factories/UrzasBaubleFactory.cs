@@ -175,7 +175,7 @@ public static class UrzasBaubleFactory
                 AdditionalCost.Tap(bauble),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(bauble, eventBus),
+                AdditionalCost.Sacrifice(bauble),
             },
             effects: new IEffect[] { effect });
 

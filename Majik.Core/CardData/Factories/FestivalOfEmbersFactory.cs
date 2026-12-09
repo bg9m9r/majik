@@ -185,7 +185,7 @@ public static class FestivalOfEmbersFactory
 
     /// <summary>
     /// Move Festival from the battlefield to its owner's graveyard (CR 701.16a).
-    /// When a bus is supplied, route through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>
+    /// When a bus is supplied, route through <see cref="Fx.Sacrifice(ICard)"/>
     /// so a <see cref="PermanentSacrificedEvent"/> is published. Idempotent —
     /// no-op if Festival is already off the battlefield.
     /// </summary>
@@ -195,7 +195,7 @@ public static class FestivalOfEmbersFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(festival, festival.Controller ?? owner, eventBus);
+            Fx.Sacrifice(festival);
             return;
         }
 

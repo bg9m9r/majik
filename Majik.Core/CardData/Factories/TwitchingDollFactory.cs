@@ -165,7 +165,7 @@ public static class TwitchingDollFactory
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(doll, controller, eventBus);
+                        Fx.Sacrifice(doll);
                     }
                     else
                     {
@@ -191,7 +191,7 @@ public static class TwitchingDollFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(doll),
-                AdditionalCost.Sacrifice(doll, eventBus),
+                AdditionalCost.Sacrifice(doll),
             },
             effects: new IEffect[] { sacEffect },
             sorcerySpeed: true));

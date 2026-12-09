@@ -394,6 +394,11 @@ public static class OracleSpellBinder
     /// <see cref="Majik.Core.Rules.Sba.Checks.CreatureDeathCheck"/>), and
     /// other graveyard-bound moves all bypass indestructible /
     /// regeneration per CR 702.12b.
+    ///
+    /// <para>With <see cref="ZoneMoveReason.Sacrifice"/> the game's zone service
+    /// announces the sacrifice with the move
+    /// (<see cref="Majik.Core.Events.PermanentSacrificedEvent"/>, #5315); a raw
+    /// move outside a game announces nothing.</para>
     /// </summary>
     internal static void MoveToGraveyard(ICard card, ZoneMoveReason reason)
     {
@@ -428,7 +433,9 @@ public static class OracleSpellBinder
         if (card.Zone == ZoneType.Battlefield
             && Majik.Core.Services.ZoneServiceRegistry.Get(owner) is { } zones)
         {
-            zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+            // CR 701.21a — a sacrifice announces itself with its move (#5315).
+            if (reason == ZoneMoveReason.Sacrifice) zones.Sacrifice(card);
+            else zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
             return;
         }
 

@@ -148,7 +148,7 @@ public static class InsolentNeonateFactory
                 if (subject.Zone == ZoneType.Battlefield)
                 {
                     var sacrificer = subject.Controller ?? drawer;
-                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(subject, sacrificer, eventBusInPlay);
+                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(subject);
                     else Primitives.Fx.Sacrifice(subject);
                 }
 
@@ -165,7 +165,7 @@ public static class InsolentNeonateFactory
             costs: new ICost[]
             {
                 new DiscardACardCost(),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { drawEffect },
             rebindSafe: true);

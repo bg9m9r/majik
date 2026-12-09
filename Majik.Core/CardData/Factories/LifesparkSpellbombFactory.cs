@@ -155,7 +155,7 @@ public static class LifesparkSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{G}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { animateEffect },
             targetRequests: new[]
@@ -183,7 +183,7 @@ public static class LifesparkSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

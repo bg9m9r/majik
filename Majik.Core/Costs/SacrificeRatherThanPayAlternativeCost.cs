@@ -111,7 +111,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     {
         if (Picks(caster) is not { } picks) return;
         foreach (var p in picks.ToList())
-            SacrificeCostHelper.Sacrifice(caster, p, Majik.Core.Events.EventBusRegistry.Get(caster));
+            SacrificeCostHelper.Sacrifice(caster, p);
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast.</summary>

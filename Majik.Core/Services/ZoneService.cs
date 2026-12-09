@@ -57,13 +57,32 @@ public partial class ZoneService
     /// <param name="entersTapped">CR 110.5b — "put onto the battlefield tapped":
     /// the status it enters with, which replacements may change (CR 614.1d). It
     /// never becomes tapped (CR 603.2e).</param>
-    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false)
+    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false) =>
+        MoveCard(card, fromZone, toZone, controller, entersTapped, sacrificed: false);
+
+    /// <summary>
+    /// CR 701.21a — sacrifice <paramref name="card"/>: it moves from the battlefield
+    /// to its owner's graveyard like any move (replacements apply, a sacrifice
+    /// is no destroy), and the move announces the sacrifice itself
+    /// (<see cref="PermanentSacrificedEvent"/>, with its sacrificing player and
+    /// token-ness read before the move), inside the event of the move and so
+    /// where the abilities of what left look back at it (CR 603.10a, #5344).
+    /// Nothing happens to a card that is not on the battlefield.
+    /// </summary>
+    internal void Sacrifice(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (card.Zone != ZoneType.Battlefield) return;
+        MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, controller: null, entersTapped: false, sacrificed: true);
+    }
+
+    private void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller, bool entersTapped, bool sacrificed)
     {
         card = Revealed(card);
         if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, Sacrificed = sacrificed };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -304,7 +323,7 @@ public partial class ZoneService
             LkiCardTypes = lki.Types,
             LkiSubtypes = lki.Subtypes,
             Departed = standIn.Memory?.Of(departing),
-        }, []);
+        }, [], SacrificeOf(intent, fromZone, standIn, lki));
     }
 
     /// <summary>
@@ -724,7 +743,8 @@ public partial class ZoneService
             return;
         }
 
-        Announce(Commit(card, fromZone, intent, lki, faceDownLookers, direct));
+        // A sacrifice is announced with the move it is part of (AnnounceTogether).
+        AnnounceTogether([Commit(card, fromZone, intent, lki, faceDownLookers, direct)]);
     }
 
     /// <summary>Make one move: the zone change and its bookkeeping, not yet
@@ -855,7 +875,7 @@ public partial class ZoneService
             LkiSubtypes = lki.Subtypes,
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
             LeftFaceDown = lki.LeftFaceDown,
-        }, entryCounters);
+        }, entryCounters, SacrificeOf(intent, fromZone, card, lki));
     }
 
     /// <summary>Announce one move (a batch of one, or one move of a

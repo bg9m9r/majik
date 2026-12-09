@@ -30,7 +30,7 @@ namespace Majik.Core.Tests.CardData;
 /// so the factory IS the prod path. Each now exposes the source-generator-
 /// recognised effects-aware <c>Create(Player, ContinuousEffectsService?)</c>
 /// overload that threads <c>effects.EventBus</c> into
-/// <see cref="AdditionalCost.Sacrifice(Permanent, IEventBus?)"/> so paying the
+/// <see cref="AdditionalCost.Sacrifice(Permanent)"/> so paying the
 /// self-sacrifice cost publishes a <see cref="PermanentSacrificedEvent"/>
 /// (CR 701.16a) crediting the cost-payer. The single-arg overload stays
 /// bus-less (publish-nothing legacy posture) for shape / dispatcher tests.</para>
