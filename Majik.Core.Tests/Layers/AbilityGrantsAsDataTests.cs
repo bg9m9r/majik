@@ -1,0 +1,159 @@
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
+using Majik.Core.Effects;
+using Majik.Core.Layers;
+using Majik.Core.Layers.Legacy;
+using Majik.Core.Simulation;
+using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
+using Majik.TestSupport;
+using Xunit;
+
+namespace Majik.Core.Tests.Layers;
+
+/// <summary>
+/// #5159 — grants of abilities that are not keywords are data (CR 613.1f): the
+/// view holds the granted abilities by timestamp, and the ability objects on the
+/// bearer, which the game reads until step 9.1, follow the same rules.
+/// </summary>
+[Trait("Category", "LayerEngine")]
+public sealed class AbilityGrantsAsDataTests : IDisposable
+{
+    private readonly TestGame _game = new();
+
+    public void Dispose() => _game.Dispose();
+
+    [Fact]
+    public void EveryGrant_GivesTheSameKeywordsInTheViewAsInTheGame_AndTheViewHoldsTheOtherAbilities()
+    {
+        var bear = Place("Bear");
+        var elf = Place("Elf", CardSubtype.Elf);
+        var sword = _game.Place(_game.Alice, new Artifact("Sword", "{3}"));
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+        var tutor = Place("Tutor");
+        sword.AttachTo(bear);
+        elf.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        tutor.Counters.Add(CounterType.Level, 2);
+
+        using var scope = _game.Game.EnterScope();
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.AttachedHas(sword, GrantedAbility.Keyword("Haste")));
+        effects.Register(AbilityEffects.AttachedHas(sword, GrantedAbility.Protection("red")));
+        effects.Register(AbilityEffects.PermanentsHave(
+            lord, ObjectFilter.Is(CardSubtype.Elf) & ObjectFilter.HasCounters(CounterType.PlusOnePlusOne),
+            GrantedAbility.Keyword("Ward", 1)));
+        effects.Register(AbilityEffects.PermanentsHave(
+            lord, ObjectFilter.HasCounters(), Mana()));
+        effects.Register(AbilityEffects.HasWhile(
+            tutor, ObjectFilter.SourceHasCounters(CounterType.Level, 1, 4), Upkeep(static () => { })));
+        effects.Register(AbilityEffects.Gains(bear, GrantedAbility.Keyword("Trample")));
+        effects.SyncAbilityGrants();
+
+        Compare(bear, ["Haste", "Trample"], new AbilityDef.Other("protection from red"));
+        Compare(elf, ["Ward"], new AbilityDef.Activated("mana"));
+        Compare(tutor, [], new AbilityDef.Triggered("upkeep"), new AbilityDef.Activated("mana"));
+        elf.Abilities.OfType<ManaAbility>().Should().ContainSingle()
+            .Which.Source.Should().BeSameAs(elf, "the granted ability is the bearer's (CR 113.7)");
+        tutor.Abilities.OfType<TriggeredAbility>().Should().ContainSingle();
+        effects.EffectiveKeywords(elf).Should().Contain("Ward");
+    }
+
+    [Fact]
+    public void Rule613_7_ARemovalTakesAnEarlierGrant_AndALaterOneStays()
+    {
+        var bear = Place("Bear");
+
+        using var scope = _game.Game.EnterScope();
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.Gains(bear, Mana()));
+        effects.Register(AbilityEffects.LoseAllUntilEndOfTurn(bear));
+        effects.SyncAbilityGrants();
+        Compare(bear, []);
+        bear.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+
+        effects.Register(AbilityEffects.Gains(bear, Upkeep(static () => { })));
+        effects.SyncAbilityGrants();
+
+        Compare(bear, [], new AbilityDef.Triggered("upkeep"));
+        bear.Abilities.OfType<TriggeredAbility>().Should().ContainSingle();
+        bear.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+    }
+
+    /// <summary>CR 603.2 — a granted triggered ability triggers, and its controller is the
+    /// bearer's, not the controller of what grants it.</summary>
+    [Fact]
+    public async Task AGrantedTrigger_Fires_ForTheBearersController()
+    {
+        var theirs = _game.Place(_game.Bob, new Creature("Their Bear", "{1}{G}", 2, 2));
+        var aura = _game.Place(_game.Alice, new Enchantment("Aura", "{1}"));
+        aura.AttachTo(theirs);
+        var fired = 0;
+        _game.SetTurn(_game.Bob);
+
+        using var scope = _game.Game.EnterScope();
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.AttachedHas(aura, Upkeep(() => fired++)));
+        effects.SyncAbilityGrants();
+
+        theirs.Abilities.OfType<TriggeredAbility>().Single().Controller.Should().BeSameAs(_game.Bob);
+        await _game.BeginStepAsync(StepStateType.Upkeep);
+        await _game.ResolveAsync();
+
+        fired.Should().Be(1);
+    }
+
+    [Fact]
+    public void ASimulatedCopy_HasTheGrant_BoundToItsOwnBearers()
+    {
+        var bear = Place("Bear");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+
+        using var scope = _game.Game.EnterScope();
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(lord, ObjectFilter.Is(CardType.Creature), Mana()));
+        effects.Register(AbilityEffects.Gains(bear, Upkeep(static () => { })));
+        effects.SyncAbilityGrants();
+
+        var copy = GameStateCloner.Clone([_game.Alice, _game.Bob]);
+
+        var copied = (Creature)copy.CardMap[bear.InstanceId];
+        var copiedEffects = copied.ActiveEffects!;
+        copiedEffects.SyncAbilityGrants();
+        copied.Abilities.OfType<ManaAbility>().Should().ContainSingle("the grant is not made twice")
+            .Which.Source.Should().BeSameAs(copied);
+        copied.Abilities.OfType<TriggeredAbility>().Should().ContainSingle()
+            .Which.Source.Should().BeSameAs(copied);
+
+        copiedEffects.Register(AbilityEffects.LoseAll(copied));
+        copiedEffects.SyncAbilityGrants();
+
+        copied.Abilities.Where(a => a is ManaAbility or TriggeredAbility).Should().BeEmpty("the copy's grants end in the copy");
+        bear.Abilities.OfType<ManaAbility>().Should().ContainSingle("the live game is untouched");
+    }
+
+    private static GrantedAbility Mana() => GrantedAbility.Activated("mana", static bearer =>
+        new ManaAbility(bearer, bearer.Controller!, Majik.Core.ValueObjects.ManaCost.Parse("{G}")));
+
+    private static GrantedAbility Upkeep(Action resolve) => GrantedAbility.Triggered("upkeep", bearer =>
+        new TriggeredAbility(
+            source: bearer,
+            controller: bearer.Controller!,
+            condition: Majik.Core.Abilities.Triggers.OnStepBegin(bearer.Controller!, StepStateType.Upkeep),
+            effects: [new Effect("upkeep", resolve)]));
+
+    private void Compare(Permanent permanent, string[] keywords, params AbilityDef[] others)
+    {
+        var view = LegacyBoard.Capture(_game.Game).Compute();
+        view[permanent.Ref].Keywords.Should().BeEquivalentTo(keywords, $"the view's keywords of {permanent.Name}");
+        view[permanent.Ref].Abilities.Select(a => a.Def).Where(d => d is not (AbilityDef.Keyword or AbilityDef.Static))
+            .ToHashSet().SetEquals(others).Should().BeTrue($"the view holds the granted abilities of {permanent.Name}");
+        _game.Services.Effects.EffectiveKeywords(permanent)
+            .Should().BeEquivalentTo(keywords, $"the game's keywords of {permanent.Name}");
+    }
+
+    private Creature Place(string name, params CardSubtype[] subtypes) =>
+        _game.Place(_game.Alice, new Creature(name, "{1}{G}", 2, 2, subtypes: subtypes));
+}

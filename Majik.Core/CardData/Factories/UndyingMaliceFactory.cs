@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> wires a single 1..1 "target creature"
 ///   <see cref="TargetRequest"/>. On resolve (CR 608.2b illegal-target guard
 ///   first), <see cref="Resolve(object)"/> registers a self-sourced
-///   <see cref="GrantAbilityEffect"/> (CR 613.1f Layer-6 ability grant) that
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f Layer-6 ability grant) that
 ///   adds the death-trigger to the target, expiring at end of turn
 ///   (CR 514.2). Self-sourced (source == the granted creature) so the grant
 ///   survives the spell card leaving the stack — same posture as
@@ -113,11 +113,9 @@ public static class UndyingMaliceFactory
         // CR 613.1f — Layer-6 ability grant. Self-sourced (the granted creature
         // is the effect source) so the grant outlives the spell card leaving
         // the stack; expires at end of turn (CR 514.2).
-        var grant = new GrantAbilityEffect(
-            source: target,
-            target: target,
-            ability: BuildDeathTrigger(target),
-            expiresAtEndOfTurn: true);
+        var grant = AbilityEffects.Gains(
+            target, GrantedAbility.Of(BuildDeathTrigger(target),
+                "When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it."));
         target.ActiveEffects.Register(grant);
         // Materialise the grant on the same priority window so the death-trigger
         // is attached immediately (CR 700.2a).

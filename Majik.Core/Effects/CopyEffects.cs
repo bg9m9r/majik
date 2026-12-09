@@ -107,11 +107,8 @@ public static class CopyEffects
                     Majik.Core.CardData.OracleLoyaltyAbilityBinder.RebindOracleText(
                         target, backFace.OracleText!, controller))
                 {
-                    effects.Register(new GrantAbilityEffect(
-                        source: target,
-                        target: target,
-                        ability: loyaltyAbility,
-                        expiresAtEndOfTurn: expiresAtEndOfTurn));
+                    effects.Register(AbilityEffects.Copied(
+                        target, GrantedAbility.Of(loyaltyAbility, "a copied loyalty ability"), expiresAtEndOfTurn, tracking));
                 }
             }
         }
@@ -121,12 +118,9 @@ public static class CopyEffects
             foreach (var ability in abilityRebind(source, target))
             {
                 if (ability == null) continue;
-                // Source = target, so the grant lives as long as the copy does.
-                effects.Register(new GrantAbilityEffect(
-                    source: target,
-                    target: target,
-                    ability: ability,
-                    expiresAtEndOfTurn: expiresAtEndOfTurn));
+                // CR 707.2 — an ability of the copy, which lives as long as the copy does.
+                effects.Register(AbilityEffects.Copied(
+                    target, GrantedAbility.Of(ability, "a copied ability"), expiresAtEndOfTurn, tracking));
             }
         }
 

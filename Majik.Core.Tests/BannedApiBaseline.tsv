@@ -6415,12 +6415,7 @@ new EventBus	CardData/SpiritedCompanionFactoryTests.cs	1
 new Player	CardData/SpiritedCompanionFactoryTests.cs	1
 new Stack	CardData/SpiritedCompanionFactoryTests.cs	1
 new TriggerManager	CardData/SpiritedCompanionFactoryTests.cs	1
-new EventBus	CardData/SplinterTwinTests.cs	1
-new Player	CardData/SplinterTwinTests.cs	1
-new Stack	CardData/SplinterTwinTests.cs	1
 new StackResolver	CardData/SplinterTwinTests.cs	1
-new TriggerManager	CardData/SplinterTwinTests.cs	1
-new ZoneService	CardData/SplinterTwinTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SpreadingSeasTests.cs	4
 new ContinuousEffectsService	CardData/SpreadingSeasTests.cs	1
 new EventBus	CardData/SpreadingSeasTests.cs	1

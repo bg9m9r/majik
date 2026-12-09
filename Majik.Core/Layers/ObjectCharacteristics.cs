@@ -190,14 +190,26 @@ public abstract record AbilityDef
     private protected AbilityDef() { }
 
     /// <summary>A keyword ability, by name ("Flying").</summary>
-    public sealed record Keyword(string Name) : AbilityDef;
+    public sealed record Keyword(string Name) : AbilityDef
+    {
+        /// <summary>The number the keyword is printed with ("ward {1}"), if any.</summary>
+        public int? Value { get; init; }
+    }
+
+    /// <summary>An activated ability, a mana ability included (CR 602, 605),
+    /// named by its text. The layer engine carries it and does not interpret it.</summary>
+    public sealed record Activated(string Text) : AbilityDef;
+
+    /// <summary>A triggered ability (CR 603), named by its text; carried like
+    /// <see cref="Activated"/>.</summary>
+    public sealed record Triggered(string Text) : AbilityDef;
 
     /// <summary>CR 305.6 — the intrinsic mana ability of a basic land type. The
     /// engine gives it to every land with that type after layer 4.</summary>
     public sealed record BasicLandMana(CardSubtype LandType) : AbilityDef;
 
-    /// <summary>An activated, triggered or other ability the layer engine does
-    /// not interpret, named by its text.</summary>
+    /// <summary>Any other ability the layer engine does not interpret, named by
+    /// its text.</summary>
     public sealed record Other(string Text) : AbilityDef;
 
     /// <summary>

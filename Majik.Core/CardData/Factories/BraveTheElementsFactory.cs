@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creature the caster controls on the battlefield
 ///   (<see cref="CardColors.GetColors"/> contains
 ///   <see cref="ManaColor.White"/> — CR 105 / CR 202.2) receives a
-///   self-sourced <see cref="GrantAbilityEffect"/> adding a
+///   self-sourced <see cref="Majik.Core.Effects.AbilityEffects"/> grant adding a
 ///   <see cref="ProtectionAbility"/> with the chosen colour's quality, expiring
 ///   at end of turn (CR 514.2 / CR 613.1f). Self-sourced (source == the granted
 ///   creature) so the grant survives the spell card leaving the stack — same
@@ -214,11 +214,7 @@ public static class BraveTheElementsFactory
                 // CR 613.1f — Layer 6 ability grant. Self-sourced (the granted
                 // creature is the effect source) so the grant outlives the spell
                 // card leaving the stack; expires at end of turn (CR 514.2).
-                var grant = new GrantAbilityEffect(
-                    source: creature,
-                    target: creature,
-                    ability: new ProtectionAbility(quality),
-                    expiresAtEndOfTurn: true);
+                var grant = AbilityEffects.Gains(creature, GrantedAbility.Protection(quality));
                 creature.ActiveEffects.Register(grant);
                 // Materialise the grant on the same priority window so target /
                 // damage / attach legality reads it immediately (CR 700.2a).

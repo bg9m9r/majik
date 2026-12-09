@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// fixed +X/+X aura posture of <see cref="EtherealArmorFactory"/> /
 /// <see cref="CartoucheOfSolidarityFactory"/> with the dynamic
 /// protection-grant wiring of <see cref="SwordOfFireAndIceFactory"/>
-/// (a Layer-6 <see cref="GrantAbilityEffect"/> re-projecting a
+/// (a Layer-6 <see cref="Majik.Core.Effects.AbilityEffects"/> grant re-projecting a
 /// <see cref="ProtectionAbility"/> onto the live enchanted creature).
 ///
 /// ## Implementation
@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a real ability, not a keyword string.
 /// - <b>"Protection from creatures"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, a Layer-6
-///   <see cref="GrantAbilityEffect"/> re-projects
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant re-projects
 ///   <see cref="ProtectionAbility"/>("creatures") onto the live enchanted
 ///   creature; the selector reads <see cref="Permanent.AttachedTo"/> at sync
 ///   time so re-attaching transfers the grant and an LTB / Humility-class
@@ -141,10 +141,7 @@ public static class SpiritMantleFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility(ProtectionQuality)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection(ProtectionQuality)));
         }
         else
         {

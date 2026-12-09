@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -22,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// The "All artifacts have '…'" clause is a CR 613.1f Layer-6 group
 /// ability-grant of a TRIGGERED ability, wired via
 /// <see cref="GrantAbilityToGroupLifecycle"/> /
-/// <see cref="GrantAbilityToGroupStaticEffect"/>. This is the triggered
+/// <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>. This is the triggered
 /// sibling of #2322 (Chromatic Lantern), which granted only activated / mana
 /// abilities to a group. The new piece is the live
 /// <see cref="TriggerManager"/> wiring: a group-granted triggered ability
@@ -152,9 +153,10 @@ public static class KatakiWarsWageFactory
                 kataki,
                 effects,
                 eventBus,
-                scope: p => p.HasType(CardType.Artifact),
-                abilityFactory: member => BuildUpkeepTax(member),
-                membershipProvider: membership,
+                ObjectFilter.Is(CardType.Artifact),
+                GrantedAbility.Triggered(
+                    "At the beginning of your upkeep, sacrifice this artifact unless you pay {1}.", static member => BuildUpkeepTax(member)[0]),
+                membership,
                 triggers: triggers);
             lifecycle.Attach();
         }

@@ -404,7 +404,7 @@ public class EntersAsCopyGeneralizedTests
         var zones = new ZoneService(eventBus: null, replacements: bus);
         zones.MoveCard(sd, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
-        // Drive the layer pass so the GrantAbilityEffect syncs the mirrored
+        // Drive the layer pass so the grant syncs the mirrored
         // ability onto the clone.
         effects.Compute(sd);
 

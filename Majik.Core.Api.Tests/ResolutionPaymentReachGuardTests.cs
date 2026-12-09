@@ -45,7 +45,6 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Pact of the Titan"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Slaughter Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Summoner's Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
-        ["Kataki, War's Wage"] = "its granted upkeep trigger is never registered in a game (#4034)",
     };
 
     private static readonly string[] AliceLands =
@@ -97,6 +96,14 @@ public sealed class ResolutionPaymentReachGuardTests
         s["Mogg War Marshal"] = () => AliceCasts("Mogg War Marshal", maxTurns: 3);
         foreach (var c in new[] { "Gateway Plaza", "Rupture Spire", "Transguild Promenade" })
             s[c] = () => AlicePlaysLand(c, battlefield: ["Wastes"]);
+
+        // The granted upkeep trigger's source is the artifact that has it (CR 113.7).
+        s["Kataki, War's Wage"] = async () =>
+        {
+            var (t, _) = await Play(new Seat(Battlefield: ["Kataki, War's Wage", "Witch's Oven", .. AliceLands]),
+                new Seat(), _ => null, maxTurns: 3);
+            return (t, p => p.YesNoView!.Question.StartsWith("Witch's Oven: pay {1}", StringComparison.Ordinal));
+        };
 
         // Attack taxes (CombatFlow asks, the same yes/no and mana prompt).
         foreach (var c in new[] { "Ghostly Prison", "Propaganda", "Sphere of Safety" })

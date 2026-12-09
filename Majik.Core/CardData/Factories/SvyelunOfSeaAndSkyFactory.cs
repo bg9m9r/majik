@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using System;
 using System.Linq;
 using Majik.Core.Abilities;
@@ -203,20 +204,12 @@ public static class SvyelunOfSeaAndSkyFactory
         if (continuousEffects != null)
         {
             var wardGrant = new GrantAbilityToGroupLifecycle(
-                source: card,
-                layers: continuousEffects,
-                eventBus: eventBus,
-                scope: p => !ReferenceEquals(p, card)
-                            && p is Creature cr
-                            && cr.HasSubtype(CardSubtype.Merfolk)
-                            && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: member => new IAbility[]
-                {
-                    // CR 702.21 — Ward {1} keyword marker (arg: 1).
-                    new KeywordAbility(
-                        "Ward", member, member.Controller ?? owner, arg: WardAmount),
-                },
-                membershipProvider: () => ControllerBattlefield(card));
+                card,
+                continuousEffects,
+                eventBus,
+                ObjectFilter.Other & ObjectFilter.Is(CardSubtype.Merfolk) & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+                GrantedAbility.Keyword("Ward", WardAmount),
+                () => ControllerBattlefield(card));
             wardGrant.Attach();
         }
 

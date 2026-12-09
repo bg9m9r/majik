@@ -22,8 +22,6 @@ internal static class LayerIssues
     public const int LongerOverloadNotDispatched = 3654;
     /// <summary>Dress Down does nothing in a real game.</summary>
     public const int DressDownDoesNothing = 3773;
-    /// <summary>Triggered abilities granted by a static ability never fire (Kataki).</summary>
-    public const int GrantedTriggersNeverFire = 4034;
     /// <summary>Copies do not copy name or supertypes/subtypes (CR 707.2).</summary>
     public const int CopyNameAndTypes = 3960;
     /// <summary>"Creature" selectors use the C# class, so animated lands are missed.</summary>

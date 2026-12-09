@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="TypeEffects.Animation"/> + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (see <see cref="ManlandCycleTests"/>), but unlike the rest of the cycle the
 /// animated body also gains a granted activated ability
-/// (<c>{0}: Switch P/T</c>) via <see cref="GrantAbilityEffect"/> +
+/// (<c>{0}: Switch P/T</c>) via <c>AbilityEffects</c> +
 /// <see cref="Majik.Core.Effects.PtEffects.SwitchPt"/> (CR 613.7d).
 /// </summary>
 [Trait("Color", "C")]
@@ -108,8 +108,8 @@ public class WanderingFumaroleTests
         // Granted "{0}: Switch P/T" ability — CR 613.1f Layer 6 ability grant,
         // EOT-expiring (CR 514.2).
         var grant = GetRegisteredEffects(effects)
-            .OfType<GrantAbilityEffect>()
-            .SingleOrDefault(e => ReferenceEquals(e.Source, land));
+            .AbilityGrants()
+            .SingleOrDefault(e => ReferenceEquals(e.Anchor, land));
         grant.Should().NotBeNull("the animated body gains \"{0}: Switch P/T\"");
         grant!.Layer.Should().Be(Layer.Abilities);
         grant.ExpiresAtEndOfTurn.Should().BeTrue();
@@ -146,7 +146,7 @@ public class WanderingFumaroleTests
         effects.Compute(land); // sync the grant onto the bearer
 
         GetRegisteredEffects(effects).Animations().Should().NotBeEmpty();
-        GetRegisteredEffects(effects).OfType<GrantAbilityEffect>().Should().NotBeEmpty();
+        GetRegisteredEffects(effects).AbilityGrants().Should().NotBeEmpty();
 
         // CR 514.2 — "until end of turn" effects end during cleanup.
         effects.ExpireEndOfTurn();
@@ -156,8 +156,8 @@ public class WanderingFumaroleTests
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
         GetRegisteredEffects(effects)
-            .OfType<GrantAbilityEffect>()
-            .Where(e => ReferenceEquals(e.Source, land))
+            .AbilityGrants()
+            .Where(e => ReferenceEquals(e.Anchor, land))
             .Should().BeEmpty();
 
         var chars = effects.Compute(land);

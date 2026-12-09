@@ -64,7 +64,7 @@ public class LegendRuleTests
     public void CheckLegendRule_CloneCopiesLegendarySupertype_TriggersLegendRule()
     {
         // CR 707.2 — supertypes are copiable. A non-legendary permanent that
-        // becomes a copy of a Legendary source (via CopyCharacteristicsEffect)
+        // becomes a copy of a Legendary source (via CopyEffects)
         // gains the Legendary supertype and, sharing a name with an existing
         // legend, triggers the legend-rule SBA. Without the copy-supertype fix
         // the second permanent stays non-legendary and no SBA fires.

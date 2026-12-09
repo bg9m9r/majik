@@ -197,7 +197,7 @@ public class NewObjectOnBattlefieldEntryTests
 
         var aura = Majik.Core.Effects.ReturnAsAuraOnDeathEffect.Apply(
             troll, "Old-Growth Troll", "{G}{G}{G}", p => ReferenceEquals(p, host),
-            Array.Empty<Func<Permanent, Majik.Core.Abilities.IAbility>>(), null, _zones);
+            Array.Empty<Majik.Core.Effects.GrantedAbility>(), null, _zones);
         RunSbasTwice();
 
         aura.Should().NotBeNull();

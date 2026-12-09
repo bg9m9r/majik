@@ -234,19 +234,13 @@ public static class InnkeepersTalentFactory
         if (continuousEffects != null)
         {
             var wardGrant = new GrantAbilityToGroupLifecycle(
-                source: card,
-                layers: continuousEffects,
-                eventBus: eventBus,
-                scope: p => classState.CurrentLevel >= 2
-                            && p.Counters.HasAny
-                            && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: member => new IAbility[]
-                {
-                    // CR 702.21 — Ward {1} keyword marker (arg: 1).
-                    new KeywordAbility(
-                        "Ward", member, member.Controller ?? owner, arg: WardAmount),
-                },
-                membershipProvider: () => ControllerBattlefield(card));
+                card,
+                continuousEffects,
+                eventBus,
+                ObjectFilter.HasCounters() & ObjectFilter.YouControl,
+                GrantedAbility.Keyword("Ward", WardAmount),
+                () => ControllerBattlefield(card),
+                onlyWhile: () => classState.CurrentLevel >= 2);
             wardGrant.Attach();
         }
 
