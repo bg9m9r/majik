@@ -25,11 +25,12 @@ internal sealed class OfferDryRun
     private readonly Player _self;
     private readonly PaymentContext _payer;
 
-    public OfferDryRun(GameContext ctx, ContinuousEffectsService? layers)
+    /// <param name="self">The player asked about, when not <c>ctx.Self</c>.</param>
+    public OfferDryRun(GameContext ctx, ContinuousEffectsService? layers, Player? self = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         _ctx = ctx;
-        _self = ctx.Self;
+        _self = self ?? ctx.Self;
         _payer = new PaymentContext(_self, layers, _self.Bus);
         Mana = new ManaAvailability(_payer);
     }
@@ -63,11 +64,18 @@ internal sealed class OfferDryRun
     /// it is.
     /// </summary>
     /// <param name="backFace">The back face of a modal double-faced card (CR 712.3).</param>
+    /// <param name="byEffect">The effect that would cast it while it resolves
+    /// (CR 608.2g); null: a cast with priority.</param>
     public string? WhyNotCast(
-        ICard card, IAlternativeCost? alternative, IReadOnlyList<IAdditionalCost>? additional, bool backFace = false)
+        ICard card, IAlternativeCost? alternative, IReadOnlyList<IAdditionalCost>? additional, bool backFace = false,
+        EffectCast? byEffect = null)
     {
         // #4156 — a face the engine does not implement is not offered.
-        if (!CardImplementation.IsFacePlayable(card, backFace, out var notImplemented)) return notImplemented;
+        if ((byEffect is null || _ctx.RefusesUnimplementedCards)
+            && !CardImplementation.IsFacePlayable(card, backFace, out var notImplemented))
+        {
+            return notImplemented;
+        }
 
         MdfcFace? back = null;
         if (backFace)
@@ -100,7 +108,9 @@ internal sealed class OfferDryRun
                 Definition = definition,
                 Alternative = alternative,
                 Offered = additional ?? Array.Empty<IAdditionalCost>(),
-                WithPriority = true,
+                WithPriority = byEffect is null,
+                WhileResolving = byEffect is not null,
+                WithoutPayingManaCost = byEffect is { WithoutPayingManaCost: true },
             },
             new CastDryContext(_ctx, Mana, back is null ? null : face));
     }

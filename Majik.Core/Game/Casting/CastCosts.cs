@@ -9,8 +9,8 @@ using Majik.Core.ValueObjects;
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
-/// CR 601.2b — the costs a player with priority may announce for this cast: the
-/// one judge of them (#5147). An alternative cost (CR 118.9: one at most, given
+/// CR 601.2b — the costs a player may announce for this cast: the one judge of
+/// them (#5147). An alternative cost (CR 118.9: one at most, given
 /// by a rule or effect) must be one the card has, or the price a permission
 /// names (<see cref="PlayPermissions.Casts"/>), at that price. A proposed
 /// additional cost (CR 118.8) must be an optional one the card has (kicker,
@@ -19,9 +19,11 @@ namespace Majik.Core.Game.Casting;
 /// <para>A proposed cost object is a claim: its price, and a condition it was
 /// built with, count only when the card or the game says the same. A kind
 /// of cost no case here names is refused.</para>
-/// <para>Asked by <see cref="AnnounceChoices"/>, so by the priority offer's dry
-/// run and by every proposed cast alike. A cast an effect makes while it
-/// resolves (CR 608.2g) does not come here: the effect names its price.</para>
+/// <para>Asked by <see cref="AnnounceChoices"/>, so by the dry run and by every
+/// proposed cast alike, one an effect makes while it resolves included
+/// (CR 608.2g, #5211). A permission is a way for a player with priority, and a
+/// cast without paying the mana cost takes no other alternative cost
+/// (CR 118.9a): only the choice of face.</para>
 /// </summary>
 internal static class CastCosts
 {
@@ -34,10 +36,18 @@ internal static class CastCosts
         CastProposal proposal, GameContext game, out IReadOnlyList<IAdditionalCost> announced)
     {
         announced = proposal.Offered;
-        if (!proposal.WithPriority) return null;
+        if (!proposal.WithPriority && !proposal.WhileResolving) return null;
         var (card, caster, alternative) = (proposal.Card, proposal.Caster, proposal.Alternative);
 
-        if (alternative is not null && !IsGiven(alternative, card, caster, game))
+        if (proposal.WithoutPayingManaCost)
+        {
+            if (!IsWithoutPaying(alternative, card))
+            {
+                return $"Cannot cast {card.Name}: it is cast without paying its mana cost, so no other "
+                    + "alternative cost can be paid (CR 118.9a).";
+            }
+        }
+        else if (alternative is not null && !IsGiven(alternative, proposal, game))
         {
             return $"Cannot cast {card.Name}: nothing gives it the cost \"{alternative.Description}\" (CR 118.9, 601.2b).";
         }
@@ -116,11 +126,28 @@ internal static class CastCosts
         && (permitted is not GraveyardCastAlternativeCost graveyard
             || graveyard.SameRidersAs((GraveyardCastAlternativeCost)proposed));
 
+    // CR 118.9a — the effect's price of nothing, for the card or one face of it.
+    private static bool IsWithoutPaying(IAlternativeCost? proposed, ICard card) => proposed switch
+    {
+        CastFromExileAlternativeCost free => free.AlternativeManaCost.IsZero,
+        SplitCardCastCost { WithoutPayingManaCost: true, Fused: false } split => IsHalfOf(split, card),
+        AdventureAlternativeCost { WithoutPayingManaCost: true } adventure => IsAdventureOf(adventure, card),
+        _ => false,
+    };
+
+    private static bool IsHalfOf(SplitCardCastCost split, ICard card) =>
+        SplitCards.For(card) is { } spec && spec.Equals(split.Spec);
+
+    private static bool IsAdventureOf(AdventureAlternativeCost adventure, ICard card) =>
+        card is Card concrete && adventure.Spec is { } spec && spec.Equals(concrete.AdventureSpec);
+
     // CR 118.9 — whether a permission or the card itself gives this cost.
     // Where the card may be cast from is CastFrom's question (CR 601.3).
-    private static bool IsGiven(IAlternativeCost proposed, ICard card, Player caster, GameContext game)
+    private static bool IsGiven(IAlternativeCost proposed, CastProposal proposal, GameContext game)
     {
-        if (PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber)
+        var (card, caster) = (proposal.Card, proposal.Caster);
+        if (!proposal.WhileResolving
+            && PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber)
             .Any(way => ReferenceEquals(way.Card, card) && way.Cost is { } price && SamePrice(price, proposed)))
         {
             return true;
@@ -130,11 +157,12 @@ internal static class CastCosts
         return proposed switch
         {
             FlashbackAlternativeCost or EscapeAlternativeCost => IsOwnGraveyardWay(card, caster, proposed),
-            // CR 709.3 / 702.102a — a half of the split card, or both with fuse.
-            SplitCardCastCost split => SplitCards.For(card) is { } spec
-                && spec.Equals(split.Spec) && (!split.Fused || spec.Fuse),
+            // CR 709.3 / 702.102a — a half of the split card, or both with
+            // fuse, which is a cast from the hand.
+            SplitCardCastCost split => !split.WithoutPayingManaCost && IsHalfOf(split, card)
+                && (!split.Fused || (split.Spec.Fuse && !proposal.WhileResolving)),
             // CR 715.3 — its own adventure.
-            AdventureAlternativeCost adventure => adventure.Spec is { } spec && spec.Equals(concrete.AdventureSpec),
+            AdventureAlternativeCost adventure => !adventure.WithoutPayingManaCost && IsAdventureOf(adventure, card),
             // CR 702.74a
             EvokeAlternativeCost evoke => PrintedCastCosts.Evokes(card, caster).Any(own =>
                 own.AlternativeManaCost.Equals(evoke.AlternativeManaCost)

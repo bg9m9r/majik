@@ -54,9 +54,11 @@ public sealed class SpectacleAlternativeCost : IAlternativeCost
     /// opponent list — callers (binder/dispatcher) know the game shape and
     /// pass only the relevant non-caster players.
     /// </summary>
-    public bool CanCastFor(ICard card, Player caster)
+    public bool CanCastFor(ICard card, Player caster) =>
+        card.Zone == ZoneType.Hand && ConditionsHold(card, caster);
+
+    public bool ConditionsHold(ICard card, Player caster)
     {
-        if (card.Zone != ZoneType.Hand) return false;
         if (!ReferenceEquals(card.Owner, caster)) return false;
         foreach (var opp in _opponents)
         {

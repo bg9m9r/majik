@@ -56,7 +56,7 @@ public sealed class GateBotIsTheClientBotTests
     [Fact]
     public void EveryCastOptionKind_IsEnumeratedByTheBot_OrListed()
     {
-        var engineKinds = typeof(GameFacade).Assembly.GetType("Majik.Core.Api.CastOptions", throwOnError: true)!
+        var engineKinds = typeof(Majik.Core.Game.GameContext).Assembly.GetType("Majik.Core.Game.Offering.CastOptions", throwOnError: true)!
             .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             .Where(f => f.IsLiteral && f.Name.EndsWith("Kind", StringComparison.Ordinal))
             .Select(f => (string)f.GetRawConstantValue()!)

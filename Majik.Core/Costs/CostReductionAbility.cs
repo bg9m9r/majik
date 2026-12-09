@@ -436,16 +436,18 @@ public static class CostReduction
             return partPayment.PayPartOf(locked);
         }
         // A face cast (a half, an adventure, a back face) starts from the
-        // face's own mana cost, which the card now reads as.
-        var start = alternative is null or IFaceCastCost
+        // face's own mana cost, which the card now reads as; one cast without
+        // paying it starts from nothing (CR 118.9).
+        var paysFace = alternative is null or IFaceCastCost { WithoutPayingManaCost: false };
+        var start = paysFace
             ? ManaCost.Parse(card.ManaCost ?? "")
-            : alternative.AlternativeManaCost;
+            : alternative!.AlternativeManaCost;
         // CR 107.3 / 601.2f — once X is chosen the total includes it. An
         // alternative cost with no {X} ignores it; the spell's own cost adds it
         // even where the engine's cost string omits the {X} (as it always did).
         // Each {X} symbol is paid with X (CR 107.3): WithXPaid charges X per
         // symbol the cost counts ({X}{X} with X = 2 adds four).
-        if (xValue is { } x && (start.HasX || alternative is null or IFaceCastCost)) start = start.WithXPaid(Math.Max(0, x));
+        if (xValue is { } x && (start.HasX || paysFace)) start = start.WithXPaid(Math.Max(0, x));
         // CR 601.2f, 118.8 — each additional cost's mana (a kicker, an "or
         // pay {N}" paid with mana) joins the total, which the one mana
         // payment pays (lands included).

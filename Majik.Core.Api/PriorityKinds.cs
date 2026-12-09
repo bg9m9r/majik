@@ -1,3 +1,4 @@
+using Majik.Core.Game.Offering;
 using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Cards;

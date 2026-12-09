@@ -3481,7 +3481,7 @@ PlayerDecisions.AgentOf(Player)	Game/PriorityLoop.cs	1
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1
 GetAwaiter().GetResult()	Game/TurnDriver.cs	1
-new EventBus	Game/TurnDriver.cs	2
+new EventBus	Game/TurnDriver.cs	1
 ResolutionContext.AgentFor(Player)	Keywords/ClashAction.cs	1
 ResolutionContext.AgentFor(Player)	Keywords/DredgeFactory.cs	1
 ResolutionContext.AgentFor(Player)	Keywords/ExertLinkedEffects.cs	1
