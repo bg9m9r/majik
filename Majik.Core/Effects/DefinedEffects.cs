@@ -114,7 +114,10 @@ internal static class DefinedEffects
             if (part is LayerPart.Copy copy)
             {
                 // CR 613.2b: face-down status applies after copy effects.
-                if (effect.Anchor is not { IsFaceDown: true }) LiveDefinition.Apply(copy.Spec, row);
+                if (effect.Anchor is not { IsFaceDown: true })
+                    LiveDefinition.Apply(copy.Spec, row, copy.Spec.ExceptionKeywords.IsEmpty
+                        ? null
+                        : new AbilityOrigin(((ContinuousEffect)effect).OriginObject ?? effect.Anchor));
                 continue;
             }
             if (part is LayerPart.Abilities abilities)

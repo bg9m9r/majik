@@ -33,17 +33,15 @@ echo "Ability catalog (done / total)"
 awk -F'\t' 'NR > 1 { printf "  %-40s %7d / %-7d", $1, $2, $3; if ($1 ~ /^families/) print ""; else printf " %5.1f%%\n", ($3 ? 100 * $2 / $3 : 0) }' "$summary"
 
 if [[ -n $history ]]; then
-    metrics=("rows" "cards" "lines" "rows on 2 or more cards" "rows: keyword" "rows: triggered" "rows: activated" "rows: static"
-        "rows: spell" "rows: mana" "rows: replacement" "families" "lines" "cards")
+    # Every metric of the summary, in its order: the history can't drift from the summary.
+    header="date	commit$(awk -F'\t' 'NR > 1 { printf "\t%s done\t%s total", $1, $1 }' "$summary")"
     if [[ ! -s $history ]]; then
-        header="date	commit"
-        for m in "${metrics[@]}"; do header+="	$m done	$m total"; done
         printf '%s\n' "$header" >"$history"
+    elif [[ $(head -n 1 "$history") != "$header" ]]; then
+        echo "error: $history has other columns than the summary; start a new history file" >&2
+        exit 1
     fi
-    line="$(date -u +%F)	$(git rev-parse --short=9 HEAD)"
-    for m in "${metrics[@]}"; do
-        line+="	$(awk -F'\t' -v m="$m" '$1 == m { print $2 "\t" $3; f = 1 } END { if (!f) print "0\t0" }' "$summary")"
-    done
+    line="$(date -u +%F)	$(git rev-parse --short=9 HEAD)$(awk -F'\t' 'NR > 1 { printf "\t%s\t%s", $2, $3 }' "$summary")"
     printf '%s\n' "$line" >>"$history"
     echo "appended to $history"
 fi
