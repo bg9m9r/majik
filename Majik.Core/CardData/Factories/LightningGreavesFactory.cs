@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - <b>"has haste"</b> (CR 702.10) — a Layer-6 <see cref="GrantAbilityEffect"/>
+/// - <b>"has haste"</b> (CR 702.10) — a Layer-6 <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   (CR 613.1f) re-projecting a fresh <see cref="KeywordAbility"/>("Haste")
 ///   onto the live equipped creature. The selector reads
 ///   <see cref="Permanent.AttachedTo"/> at sync time, so re-equipping
@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   reads the granted marker through the computed keyword set. Mirrors
 ///   <see cref="LavaspurBootsFactory"/>.
 /// - <b>"has shroud"</b> (CR 702.18) — a Layer-6
-///   <see cref="GrantAbilityEffect"/> projecting a
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant projecting a
 ///   <see cref="KeywordAbility"/>("Shroud") onto the equipped creature.
 ///   Shroud is enforced by <see cref="Majik.Core.Targeting.TargetLegality"/>,
 ///   which reads "Shroud" off the bearer's computed keyword set and rejects
@@ -110,25 +110,17 @@ public static class LightningGreavesFactory
         // --------------------------------------------------------------
         // "Equipped creature has haste and shroud."
         // Both gate on the source being on the battlefield AND attached
-        // (GrantAbilityEffect selector reads AttachedTo). CR 613.1f, Layer 6.
+        // (layer 6 grant selector reads AttachedTo). CR 613.1f, Layer 6.
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
             // CR 702.10 — grant Haste.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Haste", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Haste")));
 
             // CR 702.18 — grant Shroud. TargetLegality reads "Shroud" off the
             // bearer's computed keyword set and rejects it as a target for any
             // spell or ability, including the controller's own.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Shroud", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Shroud")));
         }
 
         // --------------------------------------------------------------

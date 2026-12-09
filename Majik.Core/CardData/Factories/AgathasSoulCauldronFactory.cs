@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///   702.49): "creatures you control with +1/+1 counters on them have all
 ///   activated abilities of all creature cards exiled with Agatha's Soul
 ///   Cauldron." Wired via the Layer-6 group-grant primitive
-///   (<see cref="Majik.Core.Effects.GrantAbilityToGroupStaticEffect"/> /
+///   (<see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/> /
 ///   <see cref="Majik.Core.Effects.GrantAbilityToGroupLifecycle"/>):
 ///   <list type="bullet">
 ///     <item><b>scope</b> — every <see cref="Creature"/> the Cauldron
@@ -277,21 +277,12 @@ public static class AgathasSoulCauldronFactory
                 cauldron,
                 effects,
                 eventBus,
-                // CR 613.1f scope: creatures the Cauldron controller controls
-                // that currently bear a +1/+1 counter.
-                // #4352 — a creature by its types after layer 4 (CR 613.8): an
-                // animated land with a counter is a bearer. The scope is read
-                // while the layer-6 grant reconciles; IsEffectivelyCreature
-                // stops at layer 4, so it does not re-enter that pass.
-                scope: p => ReferenceEquals(p.Controller, cauldron.Controller)
-                            && p.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) > 0
-                            && CurrentTypes.IsCreature(p),
-                abilityFactory: bearer => BuildGrantedAbilities(cauldron, bearer, lookup),
-                membershipProvider: membership,
-                // CR 607.2a / 400.7 — the set the grant copies from: the
-                // creature cards exiled with THIS Cauldron right now. Any change
-                // (a card exiled with it, a card leaving exile as a new object)
-                // re-grants every bearer on the next reconcile.
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl
+                    & ObjectFilter.HasCounters(Majik.Core.Counters.CounterType.PlusOnePlusOne),
+                GrantedAbility.ActivatedSet(
+                    "All activated abilities of all creature cards exiled with Agatha's Soul Cauldron.",
+                    bearer => BuildGrantedAbilities(cauldron, bearer, lookup)),
+                membership,
                 grantedFrom: () => LinkedCreatureCards(cauldron).Cast<object>().ToList());
             grantLifecycle.Attach();
         }

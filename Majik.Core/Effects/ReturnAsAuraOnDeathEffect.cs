@@ -21,7 +21,7 @@ namespace Majik.Core.Effects;
 ///      <see cref="Enchantment"/> Aura carrying the dead permanent's name;
 ///   2. the host-attachment rail (<see cref="Permanent.AttachTo"/>, CR 303.4f
 ///      — an Aura enters the battlefield already attached to its host);
-///   3. the ability-granting rail (<see cref="GrantAbilityEffect"/>, CR 613.1f
+///   3. the ability-granting rail (<see cref="Majik.Core.Effects.AbilityEffects"/> grant, CR 613.1f
 ///      — the granted abilities live on the host while the Aura is attached).
 ///
 /// <para>Host selection (CR 303.4 — an Aura can only enter if there is a legal
@@ -34,7 +34,7 @@ namespace Majik.Core.Effects;
 /// agent-driven; "which host" is a target detail, not the return-as-Aura
 /// mechanic this primitive ships. Granted abilities are reconciled by the
 /// <see cref="ContinuousEffectsService.Compute"/> pass via each
-/// <see cref="GrantAbilityEffect"/> (keyed on the Aura's
+/// <see cref="Majik.Core.Effects.AbilityEffects"/> grant (keyed on the Aura's
 /// <see cref="Permanent.AttachedTo"/>), so they follow the Aura and drop when
 /// it leaves play (CR 613.6e).</para>
 /// </summary>
@@ -46,8 +46,8 @@ public static class ReturnAsAuraOnDeathEffect
     /// the first host on the controller's battlefield matching
     /// <paramref name="hostPredicate"/>, puts the Aura onto the battlefield
     /// attached to that host (CR 303.4f), and registers a
-    /// <see cref="GrantAbilityEffect"/> for each ability built by
-    /// <paramref name="grantedAbilityFactories"/> against the supplied
+    /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant for each ability built by
+    /// <paramref name="grantedAbilities"/> against the supplied
     /// <paramref name="continuousEffects"/> service.
     /// </summary>
     /// <returns>The materialised Aura, or <c>null</c> when no legal host was
@@ -57,14 +57,14 @@ public static class ReturnAsAuraOnDeathEffect
         string auraName,
         string auraManaCost,
         Func<Permanent, bool> hostPredicate,
-        IReadOnlyList<Func<Permanent, IAbility>> grantedAbilityFactories,
+        IReadOnlyList<GrantedAbility> grantedAbilities,
         ContinuousEffectsService? continuousEffects,
         ZoneService? zones)
     {
         ArgumentNullException.ThrowIfNull(deadPermanent);
         ArgumentNullException.ThrowIfNull(auraName);
         ArgumentNullException.ThrowIfNull(hostPredicate);
-        ArgumentNullException.ThrowIfNull(grantedAbilityFactories);
+        ArgumentNullException.ThrowIfNull(grantedAbilities);
 
         var controller = deadPermanent.Controller ?? deadPermanent.Owner;
         if (controller == null)
@@ -105,12 +105,9 @@ public static class ReturnAsAuraOnDeathEffect
         // tracks re-attachment and drops when the Aura leaves play.
         if (continuousEffects != null)
         {
-            foreach (var abilityFactory in grantedAbilityFactories)
+            foreach (var ability in grantedAbilities)
             {
-                var grant = new GrantAbilityEffect(
-                    source: aura,
-                    targetSelector: () => aura.AttachedTo,
-                    abilityFactory: abilityFactory);
+                var grant = AbilityEffects.AttachedHas(aura, ability);
                 continuousEffects.Register(grant);
                 // Reconcile the grant immediately so the host carries the
                 // ability without waiting for the next Compute pass.

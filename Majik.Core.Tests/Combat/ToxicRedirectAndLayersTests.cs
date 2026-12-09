@@ -210,8 +210,7 @@ public class ToxicRedirectAndLayersTests
     private static void Grant(TestGame game, Permanent creature, int toxic)
     {
         using var scope = game.Game.EnterScope();
-        var effect = new GrantAbilityEffect(creature, creature,
-            new KeywordAbility("toxic", creature, game.Alice, arg: toxic));
+        var effect = AbilityEffects.Gains(creature, GrantedAbility.Keyword("toxic", toxic), untilEndOfTurn: false);
         game.Services.Effects.Register(effect);
         effect.Sync();
     }

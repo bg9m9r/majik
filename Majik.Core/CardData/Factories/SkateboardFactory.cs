@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   re-equipping transfers the boost without re-registration.
 ///
 /// - <b>Haste grant (Layer 6, CR 702.10 / CR 613.1f)</b> — registered via
-///   <see cref="GrantAbilityEffect"/> projecting a fresh
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant projecting a fresh
 ///   <see cref="KeywordAbility"/>("Haste") onto the live equipped creature
 ///   on each layer pass / re-equip (same shape as
 ///   <see cref="BatterskullFactory"/>'s Vigilance + Lifelink grants and
@@ -123,7 +123,7 @@ public static class SkateboardFactory
         // --------------------------------------------------------------
         // "Equipped creature has haste" — CR 702.10 marker +
         // CR 613.1f Layer 6 grant. With a ContinuousEffectsService wired,
-        // GrantAbilityEffect re-projects a fresh KeywordAbility("Haste")
+        // layer 6 grant re-projects a fresh KeywordAbility("Haste")
         // onto the live equipped creature; the marker is what
         // CombatAbilities.HasHaste reads (CR 302.6 summoning-sickness
         // bypass). Shape-only path falls back to leaving the Haste marker
@@ -132,11 +132,7 @@ public static class SkateboardFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer => new KeywordAbility(
-                    "Haste", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Haste")));
         }
         else
         {

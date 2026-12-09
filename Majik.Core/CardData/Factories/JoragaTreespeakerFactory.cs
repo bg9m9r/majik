@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -61,14 +62,14 @@ namespace Majik.Core.CardData.Factories;
 ///    <list type="bullet">
 ///      <item><b>{LEVEL 1-4} — {T}: Add {G}{G}</b>: a self
 ///        <see cref="ManaAbility"/> granted via a
-///        <see cref="GrantAbilityEffect"/> whose target selector returns this
+///        <see cref="Majik.Core.Effects.AbilityEffects"/> grant whose target selector returns this
 ///        creature only while its level is in <c>[1, 4]</c> (and null
 ///        otherwise, so the grant lifts when it levels to 5 — CR 107.8). The
 ///        granted mana ability materialises on
 ///        <see cref="Card.Abilities"/>, so
 ///        <see cref="EffectiveManaAbilities"/> surfaces it.</item>
 ///      <item><b>{LEVEL 5+} — "Elves you control have '{T}: Add {G}{G}.'"</b>:
-///        a <see cref="GrantAbilityToGroupStaticEffect"/> whose membership
+///        a <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/> whose membership
 ///        scope is "Elf you control" AND level &gt;= 5, granting each Elf
 ///        (including Joraga itself, an Elf) a {T}: Add {G}{G} mana ability.
 ///        Live membership recomputes as Elves enter / leave and as the band
@@ -218,31 +219,28 @@ public static class JoragaTreespeakerFactory
         //     level is in [1, 4]; the selector returns null outside that band
         //     so the grant lifts at level 5 (CR 107.8 — bands non-cumulative).
         // ----------------------------------------------------------------
-        var band1Grant = new GrantAbilityEffect(
-            source: card,
-            targetSelector: () => IsInBand1(card) ? card : null,
-            abilityFactory: bearer => BuildSelfMana(bearer));
-        continuousEffects.Register(band1Grant);
+        continuousEffects.Register(AbilityEffects.HasWhile(
+            card,
+            ObjectFilter.SourceHasCounters(CounterType.Level, Band1Min, Band1Max),
+            GrantedAbility.Activated("{T}: Add {G}{G}.", static bearer => BuildSelfMana(bearer))));
 
         // ----------------------------------------------------------------
         // 3b. {LEVEL 5+} group ability — "Elves you control have
         //     '{T}: Add {G}{G}.'" Granted to every Elf the controller
         //     controls (including Joraga, an Elf) while the level is >= 5.
         //     Registered directly with the layer system (mirrors the band-1
-        //     GrantAbilityEffect and PeltCollectorTrampleEffect): the
+        //     self grant and PeltCollectorTrampleEffect): the
         //     effect's own battlefield gate + the band-5 scope predicate
         //     drive grant/revoke each Compute, so no event-bus lifecycle is
         //     required for correctness; membership is recomputed live as
         //     Elves enter / leave (CR 611.2c) and as the band switches.
         // ----------------------------------------------------------------
-        continuousEffects.Register(new GrantAbilityToGroupStaticEffect(
-            source: card,
-            scope: p => IsInBand2(card)
-                && p is Creature c
-                && c.HasSubtype(CardSubtype.Elf)
-                && ReferenceEquals(p.Controller, card.Controller),
-            abilityFactory: member => new IAbility[] { BuildGroupMana(member) },
-            membershipProvider: () => ControllerBattlefield(card)));
+        continuousEffects.Register(AbilityEffects.PermanentsHave(
+            card,
+            ObjectFilter.SourceHasCounters(CounterType.Level, Band2Min)
+                & ObjectFilter.Is(CardType.Creature) & ObjectFilter.Is(CardSubtype.Elf) & ObjectFilter.YouControl,
+            GrantedAbility.Activated("{T}: Add {G}{G}.", static member => BuildGroupMana(member)),
+            candidates: () => ControllerBattlefield(card)));
 
         return card;
     }

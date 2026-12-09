@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c).
 /// - <b>"Protection from white and from red"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
-///   <see cref="GrantAbilityEffect"/> instances re-project
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances re-project
 ///   <see cref="ProtectionAbility"/>("white") /
 ///   <see cref="ProtectionAbility"/>("red") onto the live equipped
 ///   creature.
@@ -111,14 +111,8 @@ public static class SwordOfWarAndPeaceFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("white")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("red")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("white")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("red")));
         }
         else
         {

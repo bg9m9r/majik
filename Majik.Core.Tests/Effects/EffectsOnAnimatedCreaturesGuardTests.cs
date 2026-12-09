@@ -12,6 +12,7 @@ using Majik.Core.Zones;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Majik.Core.Targeting;
 using Xunit;
 using Xunit.Abstractions;
 using Majik.TestSupport;
@@ -134,12 +135,11 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         // pass that reconciles the grant; the type read must not re-enter it.
         var w = Build(source);
         if (source == "manland") w.Animated.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
-        var granted = new KeywordAbility("Lifelink");
-        var grant = new GrantAbilityToGroupStaticEffect(
-            source: w.Animated,
-            scope: p => p.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) > 0 && CurrentTypes.IsCreature(p),
-            abilityFactory: _ => new IAbility[] { granted },
-            membershipProvider: () => w.Alice.Zones.Battlefield.GetCards().OfType<Permanent>());
+        var grant = AbilityEffects.PermanentsHave(
+            w.Animated,
+            ObjectFilter.HasCounters(Majik.Core.Counters.CounterType.PlusOnePlusOne) & ObjectFilter.Is(CardType.Creature),
+            GrantedAbility.Keyword("Lifelink"),
+            candidates: () => w.Alice.Zones.Battlefield.GetCards().OfType<Permanent>());
         w.Svc.Register(grant);
 
         using var faults = Majik.Core.Game.EngineDiagnostics.Collect();

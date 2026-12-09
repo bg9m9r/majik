@@ -220,8 +220,6 @@ public sealed class LayerShadow : IGameObserver
     {
         if (permanent is null) return [NoEffect];
         var classes = layers.RegisteredEffects
-            // An ability grant writes no characteristic: its abilities are on the bearer.
-            .Where(e => e is not (GrantAbilityEffect or GrantAbilityToGroupStaticEffect))
             .Where(e => e.IsLive() && (e is ControlEffect control
                 ? ReferenceEquals(control.Target, permanent)
                 : e.ChangesCharacteristics && e.AppliesTo(permanent)))

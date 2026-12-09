@@ -279,7 +279,9 @@ internal static class LegacyBoard
                 });
             }
 
-            var seed = ContinuousEffectsService.SeedPrintedCharacteristics(permanent);
+            // The keywords a grant put on the permanent come from the grant's own
+            // effect, with its stamp (CR 613.7), not from what the object has itself.
+            var seed = ContinuousEffectsService.SeedPrintedCharacteristics(permanent, layers.GrantedAbilityObjects(permanent));
             var seededCreature = seed as CreatureCharacteristics;
             var printedNumbers = permanent.PrintedPowerToughness;
             var captured = new Captured(card, zone, owner, new ObjectCharacteristics

@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Mirrors <see cref="SwordOfFireAndIceFactory"/>.
 /// - <b>"Protection from green and from blue"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f, Layer 6)
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f, Layer 6)
 ///   re-project <see cref="ProtectionAbility"/>("green") /
 ///   <see cref="ProtectionAbility"/>("blue") onto the live equipped
 ///   creature. Shape-only path leaves both markers on the equipment card.
@@ -121,14 +121,8 @@ public static class SwordOfBodyAndMindFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("green")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("blue")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("green")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("blue")));
         }
         else
         {

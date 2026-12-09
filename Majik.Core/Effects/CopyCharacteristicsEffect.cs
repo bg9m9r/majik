@@ -78,7 +78,7 @@ namespace Majik.Core.Effects;
 /// that capture the source permanent) cannot be re-pointed in place — their
 /// closures reference the original source. They are instead RE-INSTANTIATED
 /// bound to the target via a caller-supplied <c>abilityRebind</c> delegate and
-/// granted onto the copy through the existing <see cref="GrantAbilityEffect"/>
+/// granted onto the copy through the existing <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 /// primitive by <see cref="RegisterCopy"/>. The grant shares the copy's
 /// lifetime: it follows the copy onto the battlefield, is revoked when the copy
 /// leaves play (CR 613.6e), and (for an until-EOT copy) is dropped at the
@@ -257,7 +257,7 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
     /// Builds on the existing primitives: the characteristic copy is the
     /// ordinary <see cref="CopyCharacteristicsEffect"/>; each rebuilt non-keyword
     /// ability is granted onto the target through a companion
-    /// <see cref="GrantAbilityEffect"/> (source = target), so the grant follows
+    /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant (source = target), so the grant follows
     /// the copy's lifetime, revokes when the copy leaves play (CR 613.6e), and
     /// — when <paramref name="expiresAtEndOfTurn"/> is set — is dropped at the
     /// cleanup step alongside the copy (CR 514.2). Triggered abilities auto-bind
@@ -317,7 +317,7 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
             // CR 707.2 / 606 — mirror the back face's loyalty abilities onto the
             // copy, bound to ITS Permanent-typed loyalty surface (4A) via the
             // same OracleLoyaltyAbilityBinder the transform path uses, so "[+1]"
-            // raises the COPY's loyalty. Granted through GrantAbilityEffect so
+            // raises the COPY's loyalty. Granted through layer 6 grant so
             // the grant shares the copy's lifetime (revoked on LTB / EOT).
             var controller = target.Controller ?? target.Owner;
             if (controller != null && !string.IsNullOrWhiteSpace(backFace.OracleText))
@@ -326,11 +326,8 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
                     Majik.Core.CardData.OracleLoyaltyAbilityBinder.RebindOracleText(
                         target, backFace.OracleText!, controller))
                 {
-                    effects.Register(new GrantAbilityEffect(
-                        source: target,
-                        target: target,
-                        ability: loyaltyAbility,
-                        expiresAtEndOfTurn: expiresAtEndOfTurn));
+                    effects.Register(AbilityEffects.Copied(
+                        target, GrantedAbility.Of(loyaltyAbility, "a copied loyalty ability"), expiresAtEndOfTurn, tracking));
                 }
             }
         }
@@ -340,13 +337,9 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
             foreach (var ability in abilityRebind(source, target))
             {
                 if (ability == null) continue;
-                // CR 613.1f Layer-6 grant; source = target so the grant lives
-                // exactly as long as the copy does (and shares its EOT lifetime).
-                effects.Register(new GrantAbilityEffect(
-                    source: target,
-                    target: target,
-                    ability: ability,
-                    expiresAtEndOfTurn: expiresAtEndOfTurn));
+                // CR 707.2 — an ability of the copy, which lives as long as the copy does.
+                effects.Register(AbilityEffects.Copied(
+                    target, GrantedAbility.Of(ability, "a copied ability"), expiresAtEndOfTurn, tracking));
             }
         }
 

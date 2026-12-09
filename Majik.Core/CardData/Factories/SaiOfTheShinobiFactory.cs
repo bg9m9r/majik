@@ -78,10 +78,10 @@ namespace Majik.Core.CardData.Factories;
 ///   Donate / control-swap shenanigans on the equipped creature would
 ///   diverge from paper (the granted ability should follow the
 ///   equipped creature's controller, not the equipment's).
-///   <see cref="GrantAbilityEffect"/> exists for the layer-6 path; a
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant exists for the layer-6 path; a
 ///   future revision can route through it once granted-trigger
 ///   registration with <see cref="TriggerManager"/> at grant time is
-///   wired up (today <c>GrantAbilityEffect</c> only adds the ability
+///   wired up (today a layer 6 grant only adds the ability
 ///   to <see cref="Card.Abilities"/>; the trigger manager has no
 ///   layer-6 binding hook).
 /// - <b>"You may" prompt</b>: the untap is unconditional in v1 (auto-

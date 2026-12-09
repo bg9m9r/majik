@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ColossusHammerFactory"/> / <see cref="SkullclampFactory"/>.
 /// - <b>"Protection from red and from blue"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f, Layer 6)
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f, Layer 6)
 ///   re-project <see cref="ProtectionAbility"/>("red") /
 ///   <see cref="ProtectionAbility"/>("blue") onto the live equipped
 ///   creature. The grant selectors read <see cref="Permanent.AttachedTo"/>
@@ -157,14 +157,8 @@ public static class SwordOfFireAndIceFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("red")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("blue")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("red")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("blue")));
         }
         else
         {

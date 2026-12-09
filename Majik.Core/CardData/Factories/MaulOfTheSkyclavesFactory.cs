@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the boost without re-registration. Mirrors
 ///   <see cref="SwordOfFireAndIceFactory"/> / <see cref="LavaspurBootsFactory"/>.
 /// - <b>"has flying and first strike"</b> (CR 702.9 / CR 702.7) — two Layer-6
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f) re-projecting fresh
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f) re-projecting fresh
 ///   <see cref="KeywordAbility"/>("Flying") / ("First strike") onto the live
 ///   equipped creature. The selectors read <see cref="Permanent.AttachedTo"/>
 ///   at sync time, so re-equipping transfers the grants; detach / LTB revoke
@@ -124,7 +124,7 @@ public static class MaulOfTheSkyclavesFactory
         // --------------------------------------------------------------
         // "Equipped creature gets +2/+2 and has flying and first strike."
         // All three gate on the source being on the battlefield AND
-        // attached (effect IsActive checks / GrantAbilityEffect selector).
+        // attached (effect IsActive checks / layer 6 grant selector).
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
@@ -133,19 +133,11 @@ public static class MaulOfTheSkyclavesFactory
                 PtEffects.AttachedBoost(card, power: 2, toughness: 2));
 
             // CR 702.9 — grant Flying (CR 613.1f, Layer 6 ability-adding).
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Flying", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Flying")));
 
             // CR 702.7 — grant First strike (CR 613.1f, Layer 6). Keyword
             // string is "First strike" to match CombatAbilities.HasFirstStrike.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("First strike", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("First strike")));
         }
 
         // --------------------------------------------------------------

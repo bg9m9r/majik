@@ -213,12 +213,9 @@ public static class BorosCharmFactory
             {
                 ContinuousEffect grant = permanent is Creature creature
                     ? AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible")
-                    : new GrantAbilityEffect(
-                        permanent, permanent,
-                        new KeywordAbility("Indestructible", permanent, caster),
-                        expiresAtEndOfTurn: true);
+                    : AbilityEffects.Gains(permanent, GrantedAbility.Keyword("Indestructible"));
                 continuousEffectsInPlay.Register(grant);
-                (grant as GrantAbilityEffect)?.Sync();
+                (grant as DefinedEffect)?.Sync();
             }
         });
 

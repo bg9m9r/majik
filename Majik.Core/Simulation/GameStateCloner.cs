@@ -271,6 +271,7 @@ public static class GameStateCloner
                     // live effect (a power function, a keyword list) is the
                     // copy's own.
                     rebinder.RebindInPlace(cloned2);
+                    cloned2.CopyCreationTimeFrom(liveEffect);
                     cloned2.CopyNextTurnDurationFrom(liveEffect, live => playerMap.TryGetValue(live, out var c) ? c : null);
                     freshCes.Register(cloned2);
                 }

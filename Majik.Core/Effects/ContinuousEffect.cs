@@ -86,6 +86,10 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// <summary>The player a duration given by <see cref="UntilNextTurnOf"/> names, or null.</summary>
     internal Player? NextTurnDuration => _untilNextTurnOf;
 
+    /// <summary>A sim clone is the same effect: it keeps its creation stamp, so the
+    /// copy orders it as the live game does (CR 613.7).</summary>
+    internal void CopyCreationTimeFrom(ContinuousEffect other) => CreatedAt = other.CreatedAt;
+
     /// <summary>Carry another effect's duration (a sim clone), the player named by <paramref name="map"/>.</summary>
     internal void CopyNextTurnDurationFrom(ContinuousEffect other, Func<Player, Player?> map)
     {
@@ -154,7 +158,7 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// timestamp authority as the effect object is made, which for the effect
     /// of a resolving spell or ability is as it resolves.
     /// </summary>
-    internal Majik.Core.Layers.Timestamp CreatedAt { get; } = TimestampAuthority.Current.ForAnEffect();
+    internal Majik.Core.Layers.Timestamp CreatedAt { get; private set; } = TimestampAuthority.Current.ForAnEffect();
 
     /// <summary>
     /// CR 611.3 — the permanent whose own static ability generates this effect,
@@ -250,7 +254,7 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// state when their duration ends. The service drops the effect from
     /// <c>_effects</c> in the same pass, so the hook fires at most once per
     /// removal; making the override idempotent is still recommended (mirrors
-    /// <see cref="GrantAbilityEffect.Revoke"/>).</para>
+    /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant).</para>
     /// </summary>
     public virtual void OnExpired() { }
 

@@ -679,7 +679,7 @@ public static class OracleActivatedAbilityBinder
     // A self-source on-demand protection grant is a classic activated payoff on
     // real creature cards. Sound to re-home: the BEARER is ONLY the source /
     // cost-payer (its own {T} cost taps it); the ProtectionAbility lands on the
-    // CHOSEN target creature via a self-sourced GrantAbilityEffect against the
+    // CHOSEN target creature via a self-sourced layer 6 grant against the
     // target's OWN ActiveEffects (CR 613.1f Layer 6) — never the exiled imprinted
     // card and never the bearer itself. The "you control" candidate filter scopes
     // to the bearer's controller-side creatures (a RESTRICTED filter, but a sound
@@ -3397,7 +3397,7 @@ public static class OracleActivatedAbilityBinder
     /// (Mother of Runes / Giver of Runes shape, CR 702.16 / 601.2c.) Re-homed so
     /// the BEARER is ONLY the source / cost-payer; the
     /// <see cref="ProtectionAbility"/> lands on the CHOSEN target creature via a
-    /// self-sourced <see cref="GrantAbilityEffect"/> (CR 613.1f Layer 6, EOT
+    /// self-sourced <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f Layer 6, EOT
     /// expiry per CR 514.2) registered against the TARGET's own
     /// <see cref="Creature.ActiveEffects"/> — never the exiled imprinted card and
     /// never the bearer. The bearer need NOT be a creature (a non-creature bearer
@@ -3436,11 +3436,8 @@ public static class OracleActivatedAbilityBinder
                     // through the continuous-effects layer. Source = the target
                     // itself (the grant lives while the target is on the
                     // battlefield), never the exiled imprinted card.
-                    var grant = new GrantAbilityEffect(
-                        source: chosen,
-                        target: chosen,
-                        ability: protection,
-                        expiresAtEndOfTurn: true);
+                    var grant = AbilityEffects.Gains(
+                        chosen, GrantedAbility.Of(protection, "protection from the chosen color"));
                     chosen.ActiveEffects.Register(grant);
                     // Sync immediately so target legality reads the grant on the
                     // same priority window (CR 117.5 / CR 700.2a).

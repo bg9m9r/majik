@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// "grant a mana ability to the equipped creature" cousin of the keyword-
 /// granting equipment cycle (<see cref="LavaspurBootsFactory"/>,
 /// <see cref="SwordOfFireAndIceFactory"/>), built on the same
-/// <see cref="GrantAbilityEffect"/> primitive — but here the granted ability
+/// <see cref="Majik.Core.Effects.AbilityEffects"/> grant primitive — but here the granted ability
 /// is a <see cref="Abilities.ManaAbility"/> rather than a keyword marker.
 ///
 /// ## Why a hand-rolled C# factory (not a pure JSON CardDefinition)
@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="OrnithopterOfParadiseFactory"/> use — the mana picker
 ///   satisfies any single colour pip by selecting the matching slot. Each
 ///   slot is projected onto the live equipped creature by its own
-///   <see cref="GrantAbilityEffect"/> (CR 613.1f, Layer 6 ability-adding):
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f, Layer 6 ability-adding):
 ///   the source is THIS mantle, the target selector reads
 ///   <see cref="Permanent.AttachedTo"/>, and the ability factory builds a
 ///   fresh <see cref="ManaAbility"/> whose source is the bearer (so the
@@ -60,7 +60,7 @@ namespace Majik.Core.CardData.Factories;
 /// the five mana grants are not registered against any
 /// <see cref="ContinuousEffectsService"/> on that path. Use the two-arg
 /// overload to wire the grants. Each grant gates on the mantle being on the
-/// battlefield AND attached (the <see cref="GrantAbilityEffect"/> selector
+/// battlefield AND attached (the <see cref="Majik.Core.Effects.AbilityEffects"/> grant selector
 /// returns null otherwise).
 ///
 /// ## Deferred
@@ -112,7 +112,7 @@ public static class ParadiseMantleFactory
         // --------------------------------------------------------------
         // "Equipped creature has \"{T}: Add one mana of any color.\""
         // Five colour slots (WUBRG); each projected onto the live equipped
-        // creature via its own GrantAbilityEffect (CR 613.1f, Layer 6).
+        // creature via its own layer 6 grant (CR 613.1f, Layer 6).
         // The granted ManaAbility's source is the BEARER, so the default
         // {T} self-tap taps the creature — the creature "has" the ability
         // (CR 605.1). Selector reads AttachedTo, so re-equip transfers the
@@ -123,13 +123,12 @@ public static class ParadiseMantleFactory
             foreach (var pip in Colors)
             {
                 var colorPip = pip;
-                continuousEffects.Register(new GrantAbilityEffect(
-                    source: card,
-                    targetSelector: () => card.AttachedTo,
-                    abilityFactory: bearer => new ParadiseMantleManaAbility(
+                continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Activated(
+                    $"{{T}}: Add {{{colorPip}}}.",
+                    bearer => new ParadiseMantleManaAbility(
                         source: bearer,
                         controller: bearer.Controller ?? owner,
-                        colorPip: colorPip)));
+                        colorPip: colorPip))));
             }
         }
 
