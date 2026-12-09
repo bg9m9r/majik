@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -202,9 +203,10 @@ public static class KnightOfTheReliquaryFactory
 
                 if (candidates.Count > 0)
                 {
-                    var agent = ctx.AgentFor(controller);
-                    ICard? pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, candidates, "land card").ConfigureAwait(false))
+                    ICard? pick = ctx.Decisions.IsSeated(controller)
+                        ? (await ctx.Decisions.LibraryPickAsync(
+                            controller, ctx.Game, candidates,
+                            "land card", ctx.Ct).ConfigureAwait(false))
                         : candidates[0];
 
                     if (pick != null)

@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -204,18 +205,13 @@ public static class TurntimberSymbiosisFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            agent = ctx.AgentFor(caster) ?? agent;
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: candidates,
-                    kindLabel: "creature card")
+            var decisions = agent is null || ctx.Decisions.IsSeated(caster) ? ctx.Decisions : AgentDecisions.Of(agent);
+            pick = decisions.IsSeated(caster)
+                ? await decisions.LibraryPickAsync(
+                    caster, ctx.Game, candidates,
+                    "creature card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
-
-            // CR 117.x — "you may" lets the agent decline (null).
-            // Defensive: the agent must pick from the offered candidates.
-            if (pick != null && !candidates.Contains(pick)) pick = null;
         }
 
         // 4. Move the picked creature Library → Battlefield, then apply the
