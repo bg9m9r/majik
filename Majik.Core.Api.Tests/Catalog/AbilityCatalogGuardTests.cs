@@ -51,5 +51,18 @@ public sealed class AbilityCatalogGuardTests
         N("{T}: Add {G}.").Should().Be("{T}: Add {G}.").And.NotBe(N("{T}: Add {R}."));
         N("{2}{R}, {T}: Add {R}{G}.").Should().Be("{M}, {T}: Add {R}{G}.");
         N("{W/P}{2/U} Draw a card.").Should().Be("{M} Draw a card.");
+        N("Draw two cards.").Should().Be(N("Draw three cards.")).And.Be(N("Draw 4 cards.")).And.Be(N("Draw X cards."));
+        N("Two target creatures each get +X/+X.").Should().Be(N("Three target creatures each get +2/+2."));
+        N("Draw two cards.").Should().NotBe(N("Discard two cards."));
+    }
+
+    [Fact]
+    public void AKeywordList_IsOneAbilityPerKeyword()
+    {
+        AbilityCatalog.Abilities("Flying, lifelink").Should().Equal("Flying", "Lifelink");
+        AbilityCatalog.Abilities("Flying").Should().Equal("Flying");
+        AbilityCatalog.Abilities("Flying, first strike, ward {2}").Should().Equal("Flying", "First strike", "Ward {2}");
+        AbilityCatalog.Abilities("Protection from red, from blue").Should().Equal("Protection from red, from blue");
+        AbilityCatalog.Abilities("Draw a card, then discard a card.").Should().Equal("Draw a card, then discard a card.");
     }
 }

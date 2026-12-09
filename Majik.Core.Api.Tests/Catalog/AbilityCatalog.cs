@@ -36,6 +36,8 @@ public static class AbilityCatalog
     public const string FamilyProved = "family proved";
     public const string ProvedOwnTest = "proved (own test)";
 
+    public const string FamiliesMetric = "families proved / cited (not progress)";
+
     public const string Unique = "unique";
     public const string Unowned = "unowned";
 
@@ -68,7 +70,10 @@ public static class AbilityCatalog
     // What a mana ability adds is not a cost: "Add {R}{G}", "Add {W} or {U}" keep their symbols.
     private static readonly Regex Produced = new(@"(?<=\b[Aa]dd )(?:\{[^}]+\}|, | or | and )+", RegexOptions.Compiled);
 
-    private static readonly Regex Number = new(@"\d+(?![^\u0001\u0002]*\u0002)", RegexOptions.Compiled);
+    // Digits, spelled-out numbers ("two", "three") and a bare X are all numbers: "Draw two cards" and "draw three cards" are one row.
+    private static readonly Regex Number = new(
+        @"(?:\d+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b|(?<![\w{])X(?![\w}]))(?![^\u0001\u0002]*\u0002)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>The row of a printed line: the card's own names, numbers and
     /// mana costs replaced by <c>~</c>, <c>N</c> and <c>{M}</c>.</summary>
@@ -119,6 +124,7 @@ public static class AbilityCatalog
         var rows = new Dictionary<string, Acc>(StringComparer.Ordinal);
         var pool = Pool();
         var cardsDone = 0;
+        var lineRows = new List<List<string>>(); // the row texts of each printed line
         foreach (var card in pool)
         {
             var record = records.GetValueOrDefault(card.Name);
@@ -130,25 +136,29 @@ public static class AbilityCatalog
             {
                 if (number == 0) continue;
                 var line = StripFacePrefix(printed, card);
-                var text = Normalise(line, names);
-                if (!rows.TryGetValue(text, out var acc)) rows[text] = acc = new Acc(text);
-                acc.Lines++;
-                acc.Cards.Add(card.Name);
                 var kind = KindOf(line, spell);
-                acc.Kinds[kind] = acc.Kinds.GetValueOrDefault(kind) + 1;
-                if (record is not null) acc.RecordCards.Add(card.Name);
-                if (readBy.TryGetValue((card.Name, number), out var reader)) acc.Readers.Add(reader);
-                var recorded = valid ? record!.Lines.FirstOrDefault(l => l.Line == number) : null;
-                if (recorded is null || !recorded.IsProved) continue;
-                acc.ProvedCards.Add(card.Name);
-                foreach (var proof in recorded.ProvedBy)
+                var texts = Abilities(line).Select(a => Normalise(a, names)).Distinct(StringComparer.Ordinal).ToList();
+                lineRows.Add(texts);
+                foreach (var text in texts)
                 {
-                    if (Citation.Match(proof) is { Success: true } cited)
+                    if (!rows.TryGetValue(text, out var acc)) rows[text] = acc = new Acc(text);
+                    acc.Lines++;
+                    acc.Cards.Add(card.Name);
+                    acc.Kinds[kind] = acc.Kinds.GetValueOrDefault(kind) + 1;
+                    if (record is not null) acc.RecordCards.Add(card.Name);
+                    if (readBy.TryGetValue((card.Name, number), out var reader)) acc.Readers.Add(reader);
+                    var recorded = valid ? record!.Lines.FirstOrDefault(l => l.Line == number) : null;
+                    if (recorded is null || !recorded.IsProved) continue;
+                    acc.ProvedCards.Add(card.Name);
+                    foreach (var proof in recorded.ProvedBy)
                     {
-                        acc.Family = true;
-                        acc.Cited[cited.Groups["name"].Value] = acc.Cited.GetValueOrDefault(cited.Groups["name"].Value) + 1;
+                        if (Citation.Match(proof) is { Success: true } cited)
+                        {
+                            acc.Family = true;
+                            acc.Cited[cited.Groups["name"].Value] = acc.Cited.GetValueOrDefault(cited.Groups["name"].Value) + 1;
+                        }
+                        else acc.OwnTest = true;
                     }
-                    else acc.OwnTest = true;
                 }
             }
         }
@@ -187,18 +197,41 @@ public static class AbilityCatalog
             })
             .OrderBy(f => f.Id, StringComparer.Ordinal).ToList();
 
+        // Headline: rows done out of all rows, with cards and lines next to it. A line is done when every
+        // ability on it (each keyword of a keyword list) is a done row.
+        var doneRows = built.Where(r => r.Done).Select(r => r.Text).ToHashSet(StringComparer.Ordinal);
         var summary = new List<(string, int, int)>
         {
             ("rows", built.Count(r => r.Done), built.Count),
+            ("cards", cardsDone, pool.Count),
+            ("lines", lineRows.Count(texts => texts.All(doneRows.Contains)), lineRows.Count),
             ("rows on 2 or more cards", built.Count(r => r.Done && r.Cards >= 2), built.Count(r => r.Cards >= 2)),
         };
         foreach (var kind in built.Select(r => r.Kind).Distinct().OrderBy(k => k, StringComparer.Ordinal))
             summary.Add(($"rows: {kind}", built.Count(r => r.Kind == kind && r.Done), built.Count(r => r.Kind == kind)));
+        // Not progress: only the families a record already cites or a reader already reads exist, so this is
+        // "proved / cited" of those, however much of the pool no family covers yet.
         var realFamilies = families.Where(f => f.Id is not ("candidate" or Unique)).ToList();
-        summary.Add(("families", realFamilies.Count(f => f.Status == "family proved"), realFamilies.Count));
-        summary.Add(("lines", built.Where(r => r.Done).Sum(r => r.Lines), built.Sum(r => r.Lines)));
-        summary.Add(("cards", cardsDone, pool.Count));
+        summary.Add((FamiliesMetric, realFamilies.Count(f => f.Status == "family proved"), realFamilies.Count));
         return new Result(built, families, summary);
+    }
+
+    /// <summary>
+    /// The abilities of a printed line: a keyword list ("Flying, lifelink"; CR 702.1) is one ability per keyword,
+    /// a "from" tail stays with its keyword ("Protection from red, from blue"); any other line is one ability.
+    /// Each keyword is done when the line is proved, since a done record proves the line.
+    /// </summary>
+    public static IReadOnlyList<string> Abilities(string line)
+    {
+        var keywords = OracleLines.Classify(line, false).Count(l => l.Kind == LineKind.Keyword && l.Keyword is not null);
+        if (keywords < 2) return [line];
+        var pieces = new List<string>();
+        foreach (var piece in line.TrimEnd('.').Split([", ", "; "], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (piece.StartsWith("from ", StringComparison.Ordinal) && pieces.Count > 0) pieces[^1] += ", " + piece;
+            else pieces.Add(char.ToUpperInvariant(piece[0]) + piece[1..]);
+        }
+        return pieces.Count == keywords ? pieces : [line];
     }
 
     private static bool IsSpell(string typeLine)

@@ -30,10 +30,10 @@ MAJIK_UPDATE_CATALOG=1 "${slot[@]}" dotnet test Majik.Core.Api.Tests --no-build 
 summary=Majik.Core/CardData/Catalog/summary.tsv
 echo
 echo "Ability catalog (done / total)"
-awk -F'\t' 'NR > 1 { printf "  %-26s %7d / %-7d %5.1f%%\n", $1, $2, $3, ($3 ? 100 * $2 / $3 : 0) }' "$summary"
+awk -F'\t' 'NR > 1 { printf "  %-40s %7d / %-7d", $1, $2, $3; if ($1 ~ /^families/) print ""; else printf " %5.1f%%\n", ($3 ? 100 * $2 / $3 : 0) }' "$summary"
 
 if [[ -n $history ]]; then
-    metrics=("rows" "rows on 2 or more cards" "rows: keyword" "rows: triggered" "rows: activated" "rows: static"
+    metrics=("rows" "cards" "lines" "rows on 2 or more cards" "rows: keyword" "rows: triggered" "rows: activated" "rows: static"
         "rows: spell" "rows: mana" "rows: replacement" "families" "lines" "cards")
     if [[ ! -s $history ]]; then
         header="date	commit"
