@@ -13,8 +13,10 @@
 #   --no-regenerate   rewrite only the generated files that conflict
 #
 # The tables and their generators are listed in scripts/generated-tables.tsv. A
-# regeneration is committed only when no row got worse and the guard tests of the
-# tables pass. It costs less when nothing drifted: the guards run first and the
+# conflicted table is first merged by row, so a ban the branch adds keeps its
+# baseline rows (#5184). A regeneration is committed only when no row got worse
+# (for the banned-API baselines: no member above both sides' totals) and the
+# guard tests of the tables pass. It costs less when nothing drifted: the guards run first and the
 # generators only when one fails (not for a conflicted table or --regenerate),
 # and nothing is built when one side of a clean merge changed only documents,
 # workflows or tools/.
@@ -222,7 +224,7 @@ inputs_from_one_side() {
 # tree, stages them and proves the result. Sets REGEN_FILES to what changed;
 # non-zero with REGEN_PROBLEM when a generator or guard fails or a row got worse.
 regenerate() {
-    local wt=$1 main=$2 before rsp='' status=0 path worse
+    local wt=$1 main=$2 before rsp='' status=0 path worse judged
     shift 2
     local wanted=" $* "
     REGEN_FILES='' REGEN_PROBLEM=''
@@ -268,9 +270,13 @@ regenerate() {
                git -C "$wt" -c core.quotePath=false ls-files --others --exclude-standard; } | sort -u)
     REGEN_FILES=$(git -C "$wt" -c core.quotePath=false diff --cached --name-only "$before")
 
-    if [[ $status == 0 && -n $REGEN_FILES ]]; then
+    # Judged: what was rewritten, and what the merge made that neither side has.
+    judged=$({ printf '%s\n' "$REGEN_FILES"
+               comm -12 <(git -C "$wt" -c core.quotePath=false diff --cached --name-only HEAD | sort) \
+                        <(git -C "$wt" -c core.quotePath=false diff --cached --name-only "$main" | sort); } | grep . | sort -u)
+    if [[ $status == 0 && -n $judged ]]; then
         worse=$(cd "$wt" && "$PYTHON" "$SCRIPTS/merge-rows.py" --worse \
-            "$(git -C "$wt" merge-base HEAD "$main")" HEAD "$main" <<<"$REGEN_FILES" 2>>"$LOG") || {
+            "$(git -C "$wt" merge-base HEAD "$main")" HEAD "$main" <<<"$judged" 2>>"$LOG") || {
             status=1
             REGEN_PROBLEM="regeneration shows a regression: $(head -4 <<<"$worse" | tr '\t' ' ' | paste -sd';' -)"
         }
@@ -531,13 +537,13 @@ merge_main() {
         load_tables
     fi
 
-    local generators=() rows=0 source=0
+    local generators=() source=0
     if [[ $clean == 0 ]]; then
         while IFS= read -r path; do
             classify_path "$path"
             case $KIND in
                 source) source=1 ;;
-                rows) rows=1 ;;
+                rows) ;;
                 *) generators+=("$KIND") ;;
             esac
         done <<<"$conflicted"
@@ -548,26 +554,30 @@ merge_main() {
             return
         fi
 
-        # Generated files: main's side now, rebuilt from the merged tree below.
+        # Row by row first, so that a row only one side added or lowered stays:
+        # the baseline rows of a ban this branch adds are nowhere else (#5184).
+        (cd "$wt" && "$PYTHON" scripts/merge-rows.py --resolve) >>"$LOG" 2>&1
+        # What is left has a row both sides changed. A hand-kept table needs an
+        # agent; a generated file takes main's side and is rebuilt below.
         while IFS= read -r path; do
+            [[ -n $path ]] || continue
             classify_path "$path"
-            [[ $KIND != rows ]] || continue
+            if [[ $KIND == rows ]]; then
+                git -C "$wt" merge --abort >>"$LOG" 2>&1
+                MERGE=conflict
+                return
+            fi
             if git -C "$wt" cat-file -e ":3:$path" 2>/dev/null; then
                 git -C "$wt" checkout --theirs -- "$path" >>"$LOG" 2>&1
                 git -C "$wt" add -- "$path" >>"$LOG" 2>&1
             else
                 git -C "$wt" rm -q --force -- "$path" >>"$LOG" 2>&1
             fi
-        done <<<"$conflicted"
-        if [[ $rows == 1 ]] && ! (cd "$wt" && "$PYTHON" scripts/merge-rows.py --resolve) >>"$LOG" 2>&1; then
-            git -C "$wt" merge --abort >>"$LOG" 2>&1
-            MERGE=conflict
-            return
-        fi
+        done < <(git -C "$wt" -c core.quotePath=false diff --name-only --diff-filter=U)
     fi
 
-    # A generated file that conflicted took main's side, so it has to be written;
-    # otherwise the guards are asked first. A forced run always writes.
+    # A generated file that conflicted holds a mix of two sides, so it has to be
+    # written; otherwise the guards are asked first. A forced run always writes.
     CHECK_FIRST=0
     [[ $mode != on || ${#generators[@]} != 0 ]] || CHECK_FIRST=1
     if [[ $mode == on && $clean == 1 ]] && inputs_from_one_side "$wt" "$main"; then

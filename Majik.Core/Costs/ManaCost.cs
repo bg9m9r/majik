@@ -42,6 +42,18 @@ public class ManaCostCost : ICost, ISpendContextCost
     /// </summary>
     public virtual ValueObjects.ManaCost CostFor(Player? player) => _manaCost;
 
+    /// <summary>CR 601.2f — what this cost asks for depends on the targets of
+    /// the ability it is the cost of (an equip cost), so the ability is priced
+    /// per target (<see cref="CostTargeting"/>).</summary>
+    public virtual bool ReadsTargets => false;
+
+    /// <summary><see cref="CostFor(Player?)"/> with <paramref name="targets"/>
+    /// chosen for the ability (CR 601.2c comes before 601.2f). The targets are
+    /// what the caller says they are: a cost never reads the ones an ability
+    /// object holds, which are an earlier activation's.</summary>
+    public virtual ValueObjects.ManaCost CostTargeting(Player? player, IReadOnlyList<IReadOnlyList<object>> targets) =>
+        CostFor(player);
+
     /// <summary>
     /// <see cref="CostFor(Player?)"/> as paid under <paramref name="context"/>:
     /// when the spend may use mana as though it were mana of any color
@@ -51,6 +63,14 @@ public class ManaCostCost : ICost, ISpendContextCost
     /// </summary>
     public ValueObjects.ManaCost CostFor(Player? player, ManaSpendContext context) =>
         context.SpendsAsAnyColor ? CostFor(player).WithColoredFoldedToGeneric() : CostFor(player);
+
+    /// <summary><see cref="CostTargeting"/> as paid under <paramref name="context"/>.</summary>
+    internal ValueObjects.ManaCost CostTargeting(
+        Player? player, IReadOnlyList<IReadOnlyList<object>> targets, ManaSpendContext context)
+    {
+        var asked = CostTargeting(player, targets);
+        return context.SpendsAsAnyColor ? asked.WithColoredFoldedToGeneric() : asked;
+    }
 
     public bool CanPay(Player player) => CanPay(player, ManaSpendContext.None);
 

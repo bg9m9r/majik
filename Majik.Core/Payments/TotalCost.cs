@@ -174,7 +174,11 @@ public sealed record TotalCost
     /// <paramref name="spend"/>; every other cost is one of
     /// <see cref="Parts"/>.
     /// </summary>
-    public static TotalCost Of(IEnumerable<ICost> costs, Player payer, ManaSpendContext spend, string? what = null)
+    /// <param name="targets">The targets chosen for the ability, for a mana
+    /// cost that reads them (<see cref="ManaCostCost.ReadsTargets"/>); null:
+    /// none.</param>
+    public static TotalCost Of(IEnumerable<ICost> costs, Player payer, ManaSpendContext spend, string? what = null,
+        IReadOnlyList<IReadOnlyList<object>>? targets = null)
     {
         ArgumentNullException.ThrowIfNull(costs);
         ArgumentNullException.ThrowIfNull(payer);
@@ -184,7 +188,7 @@ public sealed record TotalCost
         {
             if (cost is ManaCostCost part)
             {
-                var asked = part.CostFor(payer, spend);
+                var asked = part.CostTargeting(payer, targets ?? [], spend);
                 mana = mana is null ? asked : mana.Combine(asked);
             }
             else
