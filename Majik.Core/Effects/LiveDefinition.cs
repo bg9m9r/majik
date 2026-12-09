@@ -42,7 +42,9 @@ internal static class LiveDefinition
             ? obj.Supertypes.Contains(f.Supertype)
             : LiveRead.HasSupertype(obj, f.Supertype),
         ObjectFilter.SourceIsAttached => scope.Source?.AttachedTo is not null,
-        ObjectFilter.DevotionBelow f => DevotionOf(scope.You, f.Colors) < f.Threshold,
+        ObjectFilter.YouControlOne f => YouControl(f.Matching, scope),
+        ObjectFilter.IsAttachedToTheSource => obj is Permanent { AttachedTo: { } host } && ReferenceEquals(host, scope.Source),
+        ObjectFilter.DevotionBelow f => Devotion.To(scope.You, f.Colors.AsSpan()) < f.Threshold,
         ObjectFilter.HasColor f => LiveRead.Colors(obj).Contains(f.Color),
         ObjectFilter.WithKeyword f => obj is Permanent permanent && permanent.HasEffectiveKeyword(f.Keyword),
         ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
@@ -160,11 +162,13 @@ internal static class LiveDefinition
         return count;
     }
 
-    private static int DevotionOf(Player? you, ImmutableArray<ManaColor> colors)
+    private static bool YouControl(ObjectFilter matching, in LiveScope scope)
     {
-        var devotion = 0;
-        foreach (var color in colors) devotion += Devotion.To(you, color);
-        return devotion;
+        if (scope.You is not { } you) return false;
+        var cards = you.Zones.Battlefield.CardsView;
+        for (var i = 0; i < cards.Count; i++)
+            if (cards[i] is Card card && Matches(matching, scope, card)) return true;
+        return false;
     }
 
     private static bool SharesCreatureType(Permanent? host, Card obj)

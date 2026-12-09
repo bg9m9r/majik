@@ -45,25 +45,10 @@ Goldvein Pick	effect:DefinedStaticEffect
 Golgari Grave-Troll	replacement:LambdaReplacement`1
 Grim Flayer	effect:DeliriumPumpEffect | handler:CardMovedEvent
 Hammer of Nazahn	effect:DefinedStaticEffect | effect:GrantAbilityEffect
-Harbinger of the Seas	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
-Heartfire Hero	handler:TurnStartedEvent
-Heliod, Sun-Crowned	effect:DefinedStaticEffect
-Hostile Investigator	handler:TurnStartedEvent
-Imperious Perfect	effect:DefinedStaticEffect
 Innkeeper's Talent	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
-Inventor's Apprentice	effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
 Joraga Treespeaker	effect:DefinedStaticEffect | effect:GrantAbilityEffect | effect:GrantAbilityToGroupStaticEffect
 Kaldra Compleat	effect:DefinedStaticEffect | effect:GrantAbilityEffectx5
-Kird Ape	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
-Klothys, God of Destiny	effect:DefinedStaticEffect
-Knight of the Reliquary	effect:LandsInGraveyardPumpEffect | handler:CardMovedEvent
-Kor Spiritdancer	effect:AuraCountPumpEffect
-Ledger Shredder	handler:TurnStartedEvent
 Leonin Arbiter	effect:LeoninArbiterSearchRestrictionEffect | handler:CardMovedEvent
-Leyline of Sanctity	handler:CardMovedEvent
-Leyline of the Guildpact	effect:DefinedStaticEffectx6 | handler:CardMovedEventx5
-Loam Lion	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
-Lunar Convocation	handler:LifeChangedEvent | handler:TurnStartedEvent
 Mabel, Heir to Cragflame	effect:DefinedStaticEffect
 Magmatic Channeler	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
 Magus of the Moon	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent

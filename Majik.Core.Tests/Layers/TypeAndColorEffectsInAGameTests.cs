@@ -57,9 +57,7 @@ public sealed class TypeAndColorEffectsInAGameTests : IDisposable
     {
         var arbor = (Permanent)_game.Place(_game.Alice, "Dryad Arbor");
 
-        // Refused in a deck until it is wired (#3654): built with the game's services here.
-        _game.Enter(_game.Alice, LeylineOfTheGuildpactFactory.Create(
-            _game.Alice, _game.Services.Effects, _game.Services.EventBus));
+        _game.Enter(_game.Alice, "Leyline of the Guildpact");
 
         arbor.GetEffectiveColors().Should().BeEquivalentTo([ManaColor.Green]);
     }

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Ledger Shredder	hash	acfaf3120d7c9540	
-Ledger Shredder	0	-	{1}{U} Creature — Bird Advisor 1/3
-Ledger Shredder	1	-	Flying
-Ledger Shredder	2	-	Whenever a player casts their second spell each turn, this creature connives.
+Ledger Shredder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Bird Advisor 1/3
+Ledger Shredder	1	UncalledOverloadCardsHToLInAGameTests.LedgerShredder_Flies, family:combat-keyword(flying)	Flying
+Ledger Shredder	2	UncalledOverloadCardsHToLInAGameTests.LedgerShredder_ConnivesOnAnyPlayersSecondSpell	Whenever a player casts their second spell each turn, this creature connives.

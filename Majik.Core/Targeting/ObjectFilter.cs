@@ -93,6 +93,15 @@ public abstract record ObjectFilter
     public static ObjectFilter YourDevotionBelow(int threshold, params ManaColor[] colors) =>
         new DevotionBelow(threshold, [.. colors]);
 
+    /// <summary>True while you control a permanent that matches
+    /// <paramref name="matching"/> ("as long as you control a Forest"), whatever
+    /// object is asked about: a condition on the effect's source.</summary>
+    public static ObjectFilter YouControlA(ObjectFilter matching) => new YouControlOne(matching);
+
+    /// <summary>The objects attached to the source ("for each Aura attached to
+    /// it", CR 303.4, 301.5).</summary>
+    public static ObjectFilter AttachedToSource { get; } = new IsAttachedToTheSource();
+
     public static ObjectFilter operator &(ObjectFilter a, ObjectFilter b) => new And(a, b);
 
     public static ObjectFilter operator |(ObjectFilter a, ObjectFilter b) => new Or(a, b);
@@ -248,6 +257,29 @@ public abstract record ObjectFilter
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
+    internal sealed record YouControlOne(ObjectFilter Matching) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
+        {
+            foreach (var index in scope.View.Board.IndexesIn(ZoneType.Battlefield))
+            {
+                var row = scope.View.Row(index);
+                if (row.Controller == scope.You && Matching.Matches(scope, scope.View.Board.Objects[index], row)) return true;
+            }
+            return false;
+        }
+
+        internal override CharacteristicSet Reads => Matching.Reads | CharacteristicSet.Controller;
+    }
+
+    internal sealed record IsAttachedToTheSource : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            obj.AttachedTo == scope.Source;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
     internal sealed record DevotionBelow(int Threshold, ImmutableArray<ManaColor> Colors) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
@@ -257,8 +289,7 @@ public abstract record ObjectFilter
             {
                 var row = scope.View.Row(index);
                 if (row.Controller != scope.You || string.IsNullOrEmpty(row.ManaCost)) continue;
-                var cost = ManaCost.Parse(row.ManaCost);
-                foreach (var color in Colors) devotion += Game.Devotion.Pips(cost, color);
+                devotion += Game.Devotion.Symbols(ManaCost.Parse(row.ManaCost), Colors.AsSpan());
             }
             return devotion < Threshold;
         }

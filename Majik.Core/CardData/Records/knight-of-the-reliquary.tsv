@@ -1,5 +1,5 @@
 card	line	proved by	text
 Knight of the Reliquary	hash	b0822e7a25d562a4	
-Knight of the Reliquary	0	-	{1}{G}{W} Creature — Human Knight 2/2
-Knight of the Reliquary	1	-	This creature gets +1/+1 for each land card in your graveyard.
-Knight of the Reliquary	2	-	{T}, Sacrifice a Forest or Plains: Search your library for a land card, put it onto the battlefield, then shuffle.
+Knight of the Reliquary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{W} Creature — Human Knight 2/2
+Knight of the Reliquary	1	UncalledOverloadCardsHToLInAGameTests.Knight_GetsOneForEachLandCardInYourGraveyard	This creature gets +1/+1 for each land card in your graveyard.
+Knight of the Reliquary	2	UncalledOverloadCardsHToLInAGameTests.Knight_SacrificesAForestOrPlains_ToPutALandOntoTheBattlefield	{T}, Sacrifice a Forest or Plains: Search your library for a land card, put it onto the battlefield, then shuffle.
