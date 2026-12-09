@@ -31,6 +31,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// read: these games attack and block with the card as it is.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CombatKeywordLinesInAGameTests
 {
     /// <summary>The keywords the family reads, as a citation names them.</summary>

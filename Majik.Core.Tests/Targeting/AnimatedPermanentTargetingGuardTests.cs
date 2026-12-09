@@ -34,6 +34,7 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// scan covers every custom target filter in Majik.Core: one that tests the
 /// class or the printed type is a site; the files that still have one are a shrink-only list (#4351).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper output)
 {
     // ── Behavioural guard over the shared mechanisms ────────────────────

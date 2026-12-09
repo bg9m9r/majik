@@ -261,7 +261,7 @@ public static class KroxaTitanFactory
             ctx,
             targets,
             (opponent, _) => EachPlayer.DiscardDecision(ctx, opponent),
-            opponentAgent is null ? null : _ => opponentAgent).ConfigureAwait(false);
+            opponentAgent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(opponentAgent)).ConfigureAwait(false);
 
         var discardedNonland = targets.ToDictionary(static o => o, static _ => false);
         foreach (var (opponent, pick) in chosen)

@@ -24,6 +24,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:enters-draw(1)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EntersDrawLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by

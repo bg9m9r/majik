@@ -57,8 +57,9 @@ public static class ExploreAction
     /// +1/+1 counter goes on this permanent).</param>
     /// <param name="controller">The exploring permanent's controller — whose
     /// library is revealed and who chooses keep-or-graveyard (CR 701.40b).</param>
-    /// <param name="agent">Agent consulted for the keep-or-graveyard choice;
-    /// falls back to the controller's seat then keep-on-top.</param>
+    /// <param name="decisions">How the controller is asked the keep-or-graveyard
+    /// choice; their game's channel when not given. With nobody to ask the card
+    /// stays on top.</param>
     /// <param name="game">Live game context passed to the agent prompt
     /// (nullable on the v1 sync-over-async closure path).</param>
     /// <param name="replacements">Replacement bus for the +1/+1 counter
@@ -71,7 +72,7 @@ public static class ExploreAction
     public static async ValueTask ExploreAsync(
         ICard creature,
         Player controller,
-        IPlayerAgent? agent,
+        IDecisions? decisions,
         Majik.Core.Game.GameContext? game,
         ReplacementBus? replacements,
         IEventBus? eventBus,
@@ -121,10 +122,10 @@ public static class ExploreAction
         // then keep on top OR put into graveyard (controller's choice).
         PlaceCounter(counterTarget, replacements, bus);
 
-        var decisions = PlayerDecisions.Of(controller, agent);
-        var keepOnTop = !decisions.IsSeated(controller)
+        var asked = decisions ?? PlayerDecisions.Of(controller);
+        var keepOnTop = !asked.IsSeated(controller)
             // Nobody to ask — keep on top (library-preserving default).
-            || await decisions.Ask(new YesNo(
+            || await asked.Ask(new YesNo(
                 controller,
                 new DecisionContext(DecisionReason.Explore, $"Keep {revealed.Name} on top of your library?")
                 {

@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.Zones;
 /// <para>"You own" is not read from one list either: take every player's
 /// battlefield and filter by <c>Owner</c>.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class ControlledBattlefieldGuardTests
 {
     private const string Read = @"\s*\??\.Zones\s*\??\.Battlefield\s*\??\.(?:GetCards|CardsView|ContainsCard|Count)\b";

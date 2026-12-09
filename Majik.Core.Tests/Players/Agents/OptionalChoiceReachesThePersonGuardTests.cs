@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.Players.Agents;
 /// bot code, outside the agents themselves (an agent may call its own
 /// answer). The list of allowed files is closed: there is no known list.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OptionalChoiceReachesThePersonGuardTests
 {
     private static readonly string[] ScannedProjects = ["Majik.Core", "Majik.Core.Api", "Majik.Server"];
@@ -144,8 +145,8 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
     /// taken as <c>ctx.Agent ?? AgentRegistry.Get(p)</c> is the resolving
     /// controller's agent whenever <c>ctx.Agent</c> is set, so another
     /// player's choice ("any opponent may", "its owner puts", a search by the
-    /// target's controller) went to the controller's seat. Engine code takes
-    /// the chooser's agent with <c>ResolutionContext.AgentFor(chooser)</c>, in
+    /// target's controller) went to the controller's seat. Engine code asks
+    /// the chooser with <c>ResolutionContext.DecisionsOf(chooser)</c>, in
     /// every file (#4195 widened the scan from the files that ask a "you may").
     /// </summary>
     internal static IEnumerable<Site> ScanResolvingAgentFallback(string source, string file)
@@ -173,7 +174,7 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
             .SelectMany(f => ScanResolvingAgentFallback(File.ReadAllText(f.Full), f.Relative))
             .ToList();
         sites.Should().BeEmpty(
-            "a \"you may\" is asked of the choosing player's seat: ResolutionContext.AgentFor(chooser), "
+            "a \"you may\" is asked of the choosing player's seat: ResolutionContext.DecisionsOf(chooser), "
             + "not the resolving controller's ctx.Agent (CR 101.4, 113.3). Found:\n"
             + string.Join("\n", sites.Select(s => $"{s.File}:{s.Line} {s.Call}")));
     }
@@ -182,7 +183,7 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
     [InlineData("var a = ctx.Agent ?? AgentRegistry.Get(opp);", 1)]
     [InlineData("var a = fxCtx.Agent\n ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);", 1)]
     [InlineData("var a = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);", 1)]
-    [InlineData("var a = ctx.AgentFor(opp);", 0)]
+    [InlineData("var a = ctx.DecisionsOf(opp);", 0)]
     [InlineData("var a = AgentRegistry.Get(opp);", 0)]
     public void TheSeatScan_FindsTheResolvingAgentFallback(string statement, int expected)
     {

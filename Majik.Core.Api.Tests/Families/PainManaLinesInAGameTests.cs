@@ -24,6 +24,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// is <c>family:tap-for-mana-and-damage(R or W;1)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PainManaLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

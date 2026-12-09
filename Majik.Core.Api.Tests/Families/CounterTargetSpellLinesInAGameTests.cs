@@ -22,6 +22,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:counter-target-spell(noncreature)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CounterTargetSpellLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

@@ -30,6 +30,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:target-creature-gets(+3/+3)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class TargetCreatureGetsLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by

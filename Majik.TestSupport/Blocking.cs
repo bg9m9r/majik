@@ -65,7 +65,8 @@ public static class BlockingCalls
     }
 
     public static ICard? Resolve(this WishTutorEffect wish, Player caster) =>
-        wish.ResolveAsync(caster, AgentRegistry.Get(caster), game: null).Sync();
+        wish.ResolveAsync(
+            caster, AgentRegistry.Get(caster) is { } agent ? Majik.Core.Decisions.AgentDecisions.Of(agent) : null, game: null).Sync();
 }
 
 /// <summary>

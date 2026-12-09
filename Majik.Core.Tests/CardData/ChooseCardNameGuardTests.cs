@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.CardData;
 /// as it resolves is listed with the real-game test that proves it. No card
 /// takes its name from a hook in the game build. <see cref="Known"/> only shrinks.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ChooseCardNameGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

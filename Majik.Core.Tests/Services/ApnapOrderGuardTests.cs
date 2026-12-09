@@ -36,6 +36,7 @@ namespace Majik.Core.Tests.Services;
 /// right: the turn passing to the next player and priority passing to the
 /// next player are the turn order itself, not an order of choices.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
 {
     /// <summary>One shape the scan found.</summary>
@@ -209,7 +210,7 @@ public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
     private static bool Waits(SyntaxNode body) =>
         body.DescendantNodesAndSelf(static n => n is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
             .Any(static n => n is AwaitExpressionSyntax
-                || n is MemberAccessExpressionSyntax { Name.Identifier.Text: "GetAwaiter" or "AgentFor" }
+                || n is MemberAccessExpressionSyntax { Name.Identifier.Text: "GetAwaiter" or "AgentFor" or "DecisionsOf" }
                 || n is MemberAccessExpressionSyntax
                 {
                     Expression: IdentifierNameSyntax { Identifier.Text: "AgentRegistry" },

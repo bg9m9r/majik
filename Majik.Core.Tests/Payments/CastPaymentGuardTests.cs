@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.Payments;
 /// cast). Every cast the engine, the API, the bot and the server make says how
 /// it is paid (CR 601.2f-h).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CastPaymentGuardTests
 {
     private static readonly string[] Projects = ["Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.Server"];

@@ -50,6 +50,7 @@ namespace Majik.Core.Api.Tests.Simulation;
 /// substrate must guarantee.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SandboxParityTests
 {
     private static readonly JsonSerializerOptions SerializeOpts = new()

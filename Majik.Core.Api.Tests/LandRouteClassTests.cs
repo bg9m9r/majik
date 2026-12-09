@@ -29,6 +29,7 @@ namespace Majik.Core.Api.Tests;
 /// Exceptions are listed with their reason and only shrink.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LandRouteClassTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

@@ -61,8 +61,8 @@ public sealed class ChooseNumberReplacement : IReplacementEffect<ZoneMoveIntent>
     {
         _choice.Clear();
         var chooser = intent.Controller ?? _card.Owner;
-        var agent = chooser is null ? null : ctx.AgentFor(chooser);
-        if (agent is null)
+        var decisions = chooser is null ? null : ctx.DecisionsOf(chooser);
+        if (decisions is null)
         {
             _zones?.ReportChoiceSkipped(_card, this);
             return intent;
@@ -73,7 +73,7 @@ public sealed class ChooseNumberReplacement : IReplacementEffect<ZoneMoveIntent>
             $"{_card.Name}: choose a number",
             Min: 1, Max: 1,
             Candidates: Enumerable.Range(0, Highest + 1).Cast<object>().ToList());
-        var picked = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+        var picked = await decisions.Ask(
             Majik.Core.Decisions.DeclarativeChoice.Of(chooser!, ctx.Game, req), ctx.Ct).ConfigureAwait(false);
         _choice.Choose((int)picked[0]);
         return intent;

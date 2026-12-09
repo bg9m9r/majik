@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.CardData;
 /// a keyword marker alone gives no bonus.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AttackTriggerGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

@@ -113,7 +113,7 @@ public static class ContextOpponents
     {
         ArgumentNullException.ThrowIfNull(ctx);
         return ChooseAsync(
-            ctx.Game?.AllPlayers, controller, ctx.AgentFor(controller), ctx.Game, label, intent, ctx.Ct);
+            ctx.Game?.AllPlayers, controller, ctx.Decisions, ctx.Game, label, intent, ctx.Ct);
     }
 
     /// <inheritdoc cref="ChooseAsync(ResolutionContext, Player, string, BotIntent)"/>
@@ -122,7 +122,7 @@ public static class ContextOpponents
     public static async Task<Player?> ChooseAsync(
         IReadOnlyList<Player>? players,
         Player controller,
-        IPlayerAgent? agent,
+        IDecisions? decisions,
         GameContext? game,
         string label,
         BotIntent intent = BotIntent.None,
@@ -137,15 +137,12 @@ public static class ContextOpponents
         if (opponents.Count == 1) return opponents[0];
         if (opponents.Count == 0) return null;
 
-        // More than one candidate: the decision is asked, and carries them. In
-        // a game it goes through the game's decisions channel, which finds who
-        // answers for the controller; an agent given for a choice made with no
-        // game is asked directly. Either way the answer is judged.
-        IDecisions? decisions = controller.Game?.Services.Decisions is { } channel && channel.IsSeated(controller)
-            ? channel
-            : agent is null ? null : AgentDecisions.Of(agent);
-        if (decisions is null) return null;
-        return await decisions
+        // More than one candidate: the decision is asked, and carries them. It
+        // goes to whoever the caller's channel has for the controller, else to
+        // the channel of the controller's game. Either way the answer is judged.
+        var asked = decisions ?? PlayerDecisions.Of(controller);
+        if (!asked.IsSeated(controller)) return null;
+        return await asked
             .ChooseOpponent(controller, opponents, label, game?.AsSeenBy(controller), intent, ct: ct)
             .ConfigureAwait(false);
     }

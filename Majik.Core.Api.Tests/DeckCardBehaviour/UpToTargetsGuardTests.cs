@@ -25,6 +25,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// inside an effect body are not on the built card and are not seen here.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

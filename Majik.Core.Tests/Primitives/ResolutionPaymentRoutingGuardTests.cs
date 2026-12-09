@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.Primitives;
 /// permanents or cards a non-mana part uses (the shared cost prompt), and
 /// applies the consequence when it is not paid.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ResolutionPaymentRoutingGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

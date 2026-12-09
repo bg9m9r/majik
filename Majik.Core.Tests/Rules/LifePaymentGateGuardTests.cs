@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.Rules;
 /// The guard fails when engine code compares a life total itself, unless the
 /// file is listed here as a comparison that is not a payment.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LifePaymentGateGuardTests
 {
     [Theory]

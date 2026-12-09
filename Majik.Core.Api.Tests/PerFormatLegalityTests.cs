@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests;
 /// otherwise) and a deck is checked against that format's legality. Malevolent
 /// Rumble is banned in Modern and legal in Legacy.
 /// </summary>
+[Trait("Category", "Guard")]
 public class PerFormatLegalityTests
 {
     private const string Rumble = "Malevolent Rumble";

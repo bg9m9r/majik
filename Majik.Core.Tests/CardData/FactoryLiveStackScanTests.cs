@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// factory that no longer has it (fixed: remove it from the list, so the list
 /// cannot go stale).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class FactoryLiveStackScanTests
 {
     private readonly TestGame _game = new();

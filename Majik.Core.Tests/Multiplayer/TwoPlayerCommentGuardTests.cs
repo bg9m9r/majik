@@ -10,6 +10,7 @@ namespace Majik.Core.Tests.Multiplayer;
 /// excuse a shortcut with "this is right with two players". A comment block that
 /// speaks of a two-player game names the open issue that tracks it.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class TwoPlayerCommentGuardTests
 {
     private static readonly Regex TwoPlayers = new(

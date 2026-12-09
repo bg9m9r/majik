@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.TargetingGuards;
 /// <c>Spell.IsLegalNewTarget</c> or <c>TargetEvaluator.Candidates</c>, #4601,
 /// which apply it).
 /// </summary>
+[Trait("Category", "Guard")]
 public class TargetPromptSitesGuardTests(ITestOutputHelper output)
 {
     private static readonly Regex Prompt = new(@"\.ChooseTargetsAsync\(\s*(ctx|rc\.Game|ctx\.Game|game|ctx2)\b|new [\w.]*ChooseTargets\((?!\))");

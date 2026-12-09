@@ -10,6 +10,7 @@ namespace Majik.Core.Api.Tests;
 /// (<c>Majik.Core.Analyzers/CountedBans.Diagnostics.txt</c>); these tests fail
 /// when the list stops covering the sinks the engine and the facade have.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class FaultSinkGuardTests
 {
     [Fact]

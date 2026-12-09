@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.CardData;
 /// guard: "If you do" is not a reflexive trigger (CR 608.2c), and no card
 /// whose only such wording is "if you do" may use the helper.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ReflexiveTriggerInventoryTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

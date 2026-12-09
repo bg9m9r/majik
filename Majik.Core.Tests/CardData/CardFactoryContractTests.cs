@@ -26,6 +26,7 @@ namespace Majik.Core.Tests.CardData;
 /// per-card factory tests, which verify against live Scryfall at authoring
 /// time.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class CardFactoryContractTests
 {
     public static IEnumerable<object[]> ImplementedCards()

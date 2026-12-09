@@ -26,6 +26,7 @@ namespace Majik.Core.Tests.Effects;
 /// (LiveTable) fails on either. Regenerate with
 /// <c>MAJIK_UPDATE_DAMAGE_FUNNEL_SITES=1</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DamageFunnelScanTests
 {
     private static readonly Regex Mark = new(@"\.(?:TakeDamage|MarkDamage)\(");

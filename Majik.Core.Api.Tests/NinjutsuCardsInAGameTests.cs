@@ -23,6 +23,7 @@ namespace Majik.Core.Api.Tests;
 /// offered. The pool decides the list: a card that prints ninjutsu and is in
 /// neither table fails <see cref="EveryCardThatPrintsNinjutsu_IsPlayedOrRefused"/>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class NinjutsuCardsInAGameTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

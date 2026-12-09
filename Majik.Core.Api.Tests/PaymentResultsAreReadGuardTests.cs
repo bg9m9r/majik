@@ -17,6 +17,7 @@ namespace Majik.Core.Api.Tests;
 /// <c>Pay</c>, ...) throws the answer away; nor does a caller of
 /// <see cref="Majik.Core.Payments.Payment"/> throw away its receipt (#4600).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PaymentResultsAreReadGuardTests(ITestOutputHelper output)
 {
     /// <summary>A method that pays: Pay, PayMana, TryPayLife, PayFromPool...

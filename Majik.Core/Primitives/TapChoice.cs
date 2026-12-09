@@ -24,14 +24,14 @@ public static class TapChoice
     public static async Task ChooseForCostAsync(
         ITapChoiceCost cost,
         Player actor,
-        IPlayerAgent agent,
+        IDecisions decisions,
         Majik.Core.Game.GameContext ctx,
         CancellationToken ct = default,
         IReadOnlySet<Majik.Core.Cards.ICard>? excluded = null)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(actor);
-        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(decisions);
         cost.ChooseTapped(null); // a choice from an earlier activation is not this one's
         var requirement = cost.Requirement;
         var eligible = cost.EligibleToTap(actor);
@@ -50,7 +50,7 @@ public static class TapChoice
 
         var count = Math.Max(requirement.TotalPower is null ? 1 : 0, fewest.Count);
         var max = requirement.TotalPower is null ? fewest.Count : eligible.Count;
-        var chosen = await AgentDecisions.Of(agent).Ask(DeclarativeChoice.Of(actor, ctx, new ChoiceRequest(
+        var chosen = await decisions.Ask(DeclarativeChoice.Of(actor, ctx, new ChoiceRequest(
             Kind: max == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
             Description: requirement.TotalPower is { } power
                 ? $"Choose creatures with total power {power} or more to tap"

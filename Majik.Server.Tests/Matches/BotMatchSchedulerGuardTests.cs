@@ -15,6 +15,7 @@ namespace Majik.Server.Tests.Matches;
 /// before the fire-and-forget callback is queued, so a second call for the
 /// same matchId must not resolve a second <see cref="MatchService"/> scope.
 /// </summary>
+[Trait("NotAGuard", "tests that the scheduler fires once")]
 public class BotMatchSchedulerGuardTests : IClassFixture<TestMongoFixture>
 {
     private readonly TestMongoFixture _fixture;

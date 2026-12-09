@@ -670,8 +670,8 @@ public static class TokenFactory
                 var peeked = Majik.Core.Keywords.ScryAction.Peek(you, 1);
                 if (!Majik.Core.Keywords.ScryAction.NothingToSee(you, 1, peeked))
                 {
-                    var decision = ctx.AgentFor(you) is { } agent
-                        ? await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false)
+                    var decision = ctx.DecisionsOf(you) is { } decisions
+                        ? await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false)
                         : new Majik.Core.Keywords.ScryAction.ScryDecision(Array.Empty<ICard>(), peeked.ToList());
                     Majik.Core.Keywords.ScryAction.Apply(you, 1, decision);
                 }
@@ -691,7 +691,7 @@ public static class TokenFactory
                 await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                     creature: target,
                     controller: explorerController,
-                    agent: ctx.AgentFor(explorerController),
+                    decisions: ctx.Decisions,
                     game: ctx.Game,
                     replacements: null,
                     eventBus: null,

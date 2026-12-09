@@ -13,6 +13,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// a card listed as not holding yet names its open item, and the class
 /// inventory is printed from the card data.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LineFamilyGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = EmbeddedCardRepository.Shared;

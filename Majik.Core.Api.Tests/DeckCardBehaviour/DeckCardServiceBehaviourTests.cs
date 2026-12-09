@@ -26,6 +26,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// again the day it is playable.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
 {
     /// <summary>Cards whose printed behaviour is missing in a real game.</summary>

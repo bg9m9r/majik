@@ -31,6 +31,7 @@ namespace Majik.Core.Tests.CardData;
 /// cost. The test asserts all three AND that the resolver actually yields a
 /// runnable definition for the built card's name.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class DeckCardBuilderParityTests
 {
     private readonly TestGame _game = new();

@@ -15,6 +15,7 @@ using Majik.Core.Random;
 using Majik.Core.Zones;
 
 using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests.DeckCoverage;
 
@@ -637,9 +638,9 @@ public static class RealGameProbe
 
         await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed));
         var game = f.FullGameTask!;
-        if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
+        if (await Task.WhenAny(game, Task.Delay(HangGuard.Bound)) != game)
         {
-            lock (o.Problems) o.Problems.Add("the game did not finish in 20 seconds");
+            lock (o.Problems) o.Problems.Add("the game did not finish: it hung");
             return;
         }
         try { await game; }

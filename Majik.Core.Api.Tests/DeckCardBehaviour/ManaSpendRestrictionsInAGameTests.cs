@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// cards, a scripted seat.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class ManaSpendRestrictionsInAGameTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

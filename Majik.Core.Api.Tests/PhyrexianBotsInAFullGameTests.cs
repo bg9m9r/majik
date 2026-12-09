@@ -7,6 +7,7 @@ using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -62,8 +63,7 @@ public sealed class PhyrexianBotsInAFullGameTests(ITestOutputHelper output)
             lock (gate) if (e.WasCost && e.Player.LifeTotal <= 0) lethal.Add($"paid {e.Amount} to {e.Player.LifeTotal}");
         });
         await f.StartFullGameAsync(firstPlayerSlot: seed % 2, maxTurns: 20, rng: new GameRandom(seed));
-        if (await Task.WhenAny(f.FullGameTask!, Task.Delay(TimeSpan.FromSeconds(60))) == f.FullGameTask)
-            await f.FullGameTask!;
+        await f.FullGameTask!.WaitAsync(HangGuard.Bound);
         output.WriteLine($"{deckA}-{deckB} seed {seed}: reversed [{string.Join("; ", reversed)}] lethal [{string.Join("; ", lethal)}]");
         return (reversed, lethal);
     }

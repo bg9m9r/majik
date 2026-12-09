@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.Costs;
 /// one card choice shared with discards) or is on the exact list below with
 /// its reason.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
 {
     private readonly TestGame _game = new();

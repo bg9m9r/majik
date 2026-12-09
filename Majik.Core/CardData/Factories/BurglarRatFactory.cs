@@ -121,7 +121,7 @@ public static class BurglarRatFactory
             ctx,
             ContextOpponents.Of(ctx, controller),
             (opponent, _) => EachPlayer.DiscardDecision(ctx, opponent),
-            opponentAgent is null ? null : _ => opponentAgent).ConfigureAwait(false);
+            opponentAgent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(opponentAgent)).ConfigureAwait(false);
 
         foreach (var (opponent, pick) in chosen)
         {

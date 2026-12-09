@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// Real games, deck-built cards, through the facade.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EntryCounterTriggersInAGameTests
 {
     private sealed record Put(Permanent Target, CounterType Type, int Amount, int OnItThen, ZoneType ZoneThen);

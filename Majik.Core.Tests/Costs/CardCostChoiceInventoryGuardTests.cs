@@ -27,6 +27,7 @@ namespace Majik.Core.Tests.Costs;
 /// "Discard this card" and "exile this card from your graveyard" use the card
 /// itself and are not part of the class.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CardCostChoiceInventoryGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

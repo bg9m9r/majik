@@ -35,6 +35,7 @@ namespace Majik.Bot.Tests.Decks;
 /// <see cref="KnownPartialImplementations"/>). The Stub + MissingTrigger lists
 /// are the backlog.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class PoolWideImplementationAuditTests
 {
     private readonly ITestOutputHelper _out;

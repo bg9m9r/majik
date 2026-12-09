@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.Costs;
 /// card that prints such a line to one of two lists: read (and so offered), or
 /// unread and refused (#4877).
 /// </summary>
+[Trait("Category", "Guard")]
 public class PrintedAlternativeCostTests
 {
     private const string Daze = "You may return an Island you control to its owner's hand rather than pay this spell's mana cost.\nCounter target spell unless its controller pays {1}.";

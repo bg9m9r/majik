@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Xunit;
 using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -25,8 +26,6 @@ namespace Majik.Core.Api.Tests;
 [Collection(FuzzCollection.Name)] // serial: shares the full-game driver model
 public sealed class GameFacadeConcedeTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-
     private static List<ICard> LandDeck(string name, int count = 20)
         => Enumerable.Range(0, count).Select(_ => (ICard)new Land(name)).ToList();
 
@@ -38,7 +37,7 @@ public sealed class GameFacadeConcedeTests
 
         public async Task<PromptDto> NextAsync(Func<PromptDto, bool> match)
         {
-            using var cts = new CancellationTokenSource(Timeout);
+            using var cts = new CancellationTokenSource(HangGuard.Bound);
             while (true)
             {
                 var prompt = await Prompts.Reader.ReadAsync(cts.Token);
@@ -72,7 +71,7 @@ public sealed class GameFacadeConcedeTests
     private static async Task<GameDriver.GameResult> AwaitGameAsync(GameFacade facade)
     {
         var game = facade.FullGameTask!;
-        (await Task.WhenAny(game, Task.Delay(Timeout))).Should().BeSameAs(game, "the game must end after a concede");
+        (await Task.WhenAny(game, Task.Delay(HangGuard.Bound))).Should().BeSameAs(game, "the game must end after a concede");
         game.Status.Should().Be(TaskStatus.RanToCompletion, "a concede ends the game; it never faults or cancels it");
         return await game;
     }
@@ -132,7 +131,7 @@ public sealed class GameFacadeConcedeTests
         var mulligan = await h.NextAsync(p => p.PlayerId == f.Alice.Id && p.ExpectedKinds.Contains(nameof(MulliganCommand)));
         var keep = f.SubmitAsync(new MulliganCommand(Keep: true) { PlayerId = mulligan.PlayerId });
 
-        (await Task.WhenAny(bot.Deciding, Task.Delay(Timeout))).Should().BeSameAs(bot.Deciding,
+        (await Task.WhenAny(bot.Deciding, Task.Delay(HangGuard.Bound))).Should().BeSameAs(bot.Deciding,
             "precondition: the bot is mid-decision");
 
         var concede = f.ConcedeAsync(f.Alice.Id);
@@ -140,7 +139,7 @@ public sealed class GameFacadeConcedeTests
         concede.IsCompleted.Should().BeFalse("the engine is still inside the bot's decision");
 
         bot.Release();
-        (await Task.WhenAny(concede, Task.Delay(Timeout))).Should().BeSameAs(concede);
+        (await Task.WhenAny(concede, Task.Delay(HangGuard.Bound))).Should().BeSameAs(concede);
         await concede;
         await keep;
 
@@ -175,7 +174,7 @@ public sealed class GameFacadeConcedeTests
         await f.SubmitAsync(new MulliganCommand(Keep: true) { PlayerId = mulligan.PlayerId });
         await h.NextAsync(p => p.PlayerId == f.Alice.Id && p.ExpectedKinds.Contains(nameof(ChoiceCommand)));
 
-        await f.ConcedeAsync(f.Alice.Id).WaitAsync(Timeout);
+        await f.ConcedeAsync(f.Alice.Id).WaitAsync(HangGuard.Bound);
 
         var result = await AwaitGameAsync(f);
         result.Winner.Should().BeSameAs(f.Bob);

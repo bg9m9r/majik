@@ -14,6 +14,7 @@ namespace Majik.Core.Api.Tests;
 /// three-seat proof (<see cref="ThreeSeatProofs"/>, CR 102.2, 800.4). A game
 /// of two seats does not ask.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ThreeSeatRefusalTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

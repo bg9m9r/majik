@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests;
 /// compute: it may pay nothing, ask nothing and change nothing (costs go in
 /// the ability's additional-cost payer).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DynamicManaPreviewClassTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

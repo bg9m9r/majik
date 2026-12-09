@@ -26,6 +26,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="NotThroughTheChoice"/> list with its item.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SacrificeChoiceEffectGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

@@ -32,6 +32,7 @@ namespace Majik.Core.Tests.CardData;
 /// a bus declares <c>Definition(SpellBindContext)</c>, the cast path's entry,
 /// so its rider is bound with the casting game's bus.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

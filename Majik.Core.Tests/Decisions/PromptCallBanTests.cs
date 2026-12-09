@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.Decisions;
 /// nothing and says nothing about it, so every prompt method of the interface
 /// must be listed under its own signature.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PromptCallBanTests
 {
     [Fact]

@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// (so the sacrificing player chooses among exactly that kind), or is listed
 /// below with its kind. Real games: Majik.Core.Api.Tests EdictInAGameTests.
 /// </summary>
+[Trait("Category", "Guard")]
 public class EdictClassTests(ITestOutputHelper output)
 {
     private static readonly Regex ClassWording = new(

@@ -11,6 +11,7 @@ using Majik.Core.Random;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -129,7 +130,7 @@ public partial class CastOptionsInAGameTests
         }
         await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1));
         var game = f.FullGameTask!;
-        var finished = await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30))) == game;
+        var finished = await Task.WhenAny(game, Task.Delay(HangGuard.Bound)) == game;
         problems.Should().BeEmpty("the script answers every prompt and every answer is accepted");
         finished.Should().BeTrue("the game reaches its turn limit");
         await game;

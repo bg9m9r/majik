@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// Warleader; Tasigur, the Golden Fang) whose lines no family proves: each
 /// printed line is played in a real game here.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CommanderDeckCardsInAGameTests
 {
     private static readonly string[] Lands = ["Wastes", "Wastes", "Wastes"];

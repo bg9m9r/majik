@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.StackObjects;
 /// <see cref="HeldTarget"/> / <see cref="ObjectRef"/> or listed with the reason
 /// it names no object that can become another.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class StackObjectsHoldNoBareObjectGuardTests
 {
     /// <summary>Fields that can carry an object and are not a target store.

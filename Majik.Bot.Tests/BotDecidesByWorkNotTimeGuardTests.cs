@@ -13,6 +13,7 @@ namespace Majik.Bot.Tests;
 /// fails here. The frozen baseline bots under
 /// Frozen/ are kept as they were and are not seat bots.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class BotDecidesByWorkNotTimeGuardTests
 {
     private static readonly string[] ClockReads =

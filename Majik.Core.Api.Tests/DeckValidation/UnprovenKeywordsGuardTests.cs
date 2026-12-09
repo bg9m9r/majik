@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// cards (<see cref="GameBuilder"/>, which also records the printed
 /// flashback, suspend and spectacle costs).
 /// </summary>
+[Trait("Category", "Guard")]
 public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

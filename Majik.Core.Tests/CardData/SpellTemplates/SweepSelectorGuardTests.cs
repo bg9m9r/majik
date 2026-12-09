@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// sacrifice, and walks over every player that predate the selector. The
 /// list is shrink-only.
 /// </summary>
+[Trait("Category", "Guard")]
 public class SweepSelectorGuardTests
 {
     private static readonly Regex OnePlayersBattlefield = new(

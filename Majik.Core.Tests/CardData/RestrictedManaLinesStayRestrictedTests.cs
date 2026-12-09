@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.CardData;
 /// from its full text has no more unrestricted mana abilities than the card
 /// bound from its text with the restricted lines removed.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class RestrictedManaLinesStayRestrictedTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

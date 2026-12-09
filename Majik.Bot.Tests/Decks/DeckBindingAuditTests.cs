@@ -20,6 +20,7 @@ namespace Majik.Bot.Tests.Decks;
 /// runs against the bundled embedded seed and so always executes — no
 /// filesystem skip path needed.
 /// </summary>
+[Trait("Category", "Guard")]
 public class DeckBindingAuditTests
 {
     private readonly ITestOutputHelper _out;

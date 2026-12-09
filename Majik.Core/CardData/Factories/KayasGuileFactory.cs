@@ -245,7 +245,7 @@ public static class KayasGuileFactory
                 SacrificeChoice.IsCreature,
                 "Choose a creature to sacrifice",
                 eventBusInPlay,
-                agent is null ? null : _ => agent).ConfigureAwait(false);
+                agent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agent)).ConfigureAwait(false);
         });
 
     /// <summary>

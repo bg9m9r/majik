@@ -51,14 +51,14 @@ public static class LibrarySearch
         ArgumentNullException.ThrowIfNull(candidates);
 
         ICard? pick;
-        var agent = ctx.AgentFor(searcher);
-        if (agent != null)
+        var decisions = ctx.DecisionsOf(searcher);
+        if (decisions != null)
         {
             // Prompt the agent even when candidates is empty — remote-agent
             // UIs render the full library with all cards muted and a single
             // Acknowledge button so the player SEES the failed search.
             // CR 701.18a — declining (returning null) is always legal.
-            pick = await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(agent, searcher, ctx.Game, candidates, kindLabel, ctx.Ct)
+            pick = await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(decisions, searcher, ctx.Game, candidates, kindLabel, ctx.Ct)
                 .ConfigureAwait(false);
         }
         else

@@ -159,7 +159,7 @@ public static class CabalTherapistFactory
                 // CR 603.3a (#4225): "you" is the ability's controller.
                 var controller = ctx.You(card);
                 if (SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature).Count == 0) return;
-                if ((ctx.AgentFor(controller)) is null) return; // no decision-maker: "you may" declines.
+                if (ctx.DecisionsOf(controller) is null) return; // no decision-maker: "you may" declines.
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: true,
                     question: "Sacrifice a creature? When you do, name a nonland card; target player reveals their hand and discards all cards with that name (Cabal Therapist)",

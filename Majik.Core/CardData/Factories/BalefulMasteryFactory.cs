@@ -145,7 +145,7 @@ public static class BalefulMasteryFactory
                             // "An opponent": the caster chooses which (CR 102.3).
                             var opponent = alternativeCostPaid
                                 ? await ContextOpponents.ChooseAsync(
-                                    ctx.Game?.AllPlayers ?? p.AllPlayers, caster, ctx.AgentFor(caster), ctx.Game,
+                                    ctx.Game?.AllPlayers ?? p.AllPlayers, caster, ctx.Decisions, ctx.Game,
                                     $"{CardName}: choose an opponent to draw a card",
                                     BotIntent.None, ctx.Ct).ConfigureAwait(false)
                                 : null;

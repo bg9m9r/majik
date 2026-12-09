@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.Effects;
 /// shape (<see cref="CounterAmountReplacement{TIntent}"/>), and the affected
 /// player orders them (CR 616.1).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CounterAmountReplacementClassTests
 {
     private readonly TestGame _game = new();

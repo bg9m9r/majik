@@ -12,6 +12,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// (<see cref="CharacteristicsInAGameTests.NotYet"/>) are a list of
 /// one entry per card, sorted, each with its item.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LineZeroIsClaimedOnlyByTheCharacteristicsProof
 {
     [Fact]

@@ -10,6 +10,7 @@ namespace Majik.Core.Api.Tests;
 /// <c>OfferDryRun</c>. A rule judged here as well would be a second answer that
 /// can differ from the one the action gets. Add the rule to its stage instead.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OfferJudgesNothingGuardTests
 {
     private static readonly string[] OfferCode =

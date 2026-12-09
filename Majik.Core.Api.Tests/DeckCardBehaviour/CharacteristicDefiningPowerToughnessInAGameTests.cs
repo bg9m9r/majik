@@ -13,6 +13,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// deck path built. The class is every implemented card whose printed power or
 /// toughness has a star; a new one fails here until it is given a row.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CharacteristicDefiningPowerToughnessInAGameTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

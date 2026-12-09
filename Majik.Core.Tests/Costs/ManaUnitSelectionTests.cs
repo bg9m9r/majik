@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.Costs;
 /// #4455 — the class: every way of paying from the pool spends the same units
 /// (CR 106.4, 106.6, 601.2h).
 /// </summary>
+[Trait("Category", "Guard")]
 public class ManaUnitSelectionTests
 {
     private readonly TestGame _game = new();

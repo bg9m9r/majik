@@ -17,6 +17,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// (CR 704.5f).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class NegativePowerToughnessInAGameTests
 {
     /// <summary>Char-Rumbler (-1/3, double strike) attacks. At -1 power it

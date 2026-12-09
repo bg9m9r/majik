@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.Combat;
 /// own damage assignment) is deleted and does not come back: a test passed
 /// against it proved nothing about a game.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LegacyCombatGuardTests
 {
     private static readonly string[] DeletedTypes =

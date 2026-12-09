@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -54,7 +55,7 @@ public class LegalActionsTargetFeasibilityFacadeTests
         });
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         legal.Should().NotBeNull();
         legal!.CastableCardIds.Should().Contain(think.InstanceId, "the mana is there and it needs no target");

@@ -11,6 +11,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// shrink-only list of cards that do not yet, each with its issue.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CantBePreventedInventoryTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

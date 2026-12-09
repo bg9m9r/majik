@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.Simulation;
 ///   SHARED-IMMUT  – definition data; shared by reference (never mutated after ctor)
 ///   SKIPPED-DEFER – reference-bearing / complex; consciously deferred (see note)
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class MutableFieldTripwireTests
 {
     // -----------------------------------------------------------------------

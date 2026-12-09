@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Majik.Server.Tests.Matches;
 
+[Trait("NotAGuard", "reflects only to read one error")]
 public class MatchServiceEngineErrorTests : IClassFixture<TestMongoFixture>
 {
     private readonly TestMongoFixture _fixture;

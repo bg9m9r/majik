@@ -11,6 +11,7 @@ using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -99,7 +100,7 @@ public sealed class ShockLandLivePlayTests
             if (yesNoSeen.Task.IsCompleted && playedTomb) break;
 
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            var winner = await Task.WhenAny(read, game).WaitAsync(TimeSpan.FromSeconds(10));
+            var winner = await Task.WhenAny(read, game).WaitAsync(HangGuard.Bound);
             if (winner == game) break;
             if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;
@@ -177,7 +178,7 @@ public sealed class ShockLandLivePlayTests
         {
             if (game.IsCompleted) break;
             var read = channel.Reader.WaitToReadAsync().AsTask();
-            var winner = await Task.WhenAny(read, game).WaitAsync(TimeSpan.FromSeconds(10));
+            var winner = await Task.WhenAny(read, game).WaitAsync(HangGuard.Bound);
             if (winner == game) break;
             if (!await read) break;
             if (!channel.Reader.TryRead(out var prompt)) continue;

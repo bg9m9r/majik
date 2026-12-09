@@ -26,6 +26,7 @@ namespace Majik.Core.Tests.Effects;
 /// <c>.Controller</c> or <c>.Owner</c> outside any lambda, or such a read in an
 /// argument.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper output)
 {
     /// <summary>Helpers in other files that take the player only as the one the

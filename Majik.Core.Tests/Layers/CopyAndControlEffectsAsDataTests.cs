@@ -20,6 +20,7 @@ namespace Majik.Core.Tests.Layers;
 /// reads, so the two are held to each other here until the switch (6.10, #4592).
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class CopyAndControlEffectsAsDataTests : IDisposable
 {
     private readonly TestGame _game = new();

@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// or it is not castable. The list is shrink-only: its counts only go down,
 /// and a listed spell that is now bound fully must leave it.
 /// </summary>
+[Trait("Category", "Guard")]
 public class PartialTemplateBindsTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

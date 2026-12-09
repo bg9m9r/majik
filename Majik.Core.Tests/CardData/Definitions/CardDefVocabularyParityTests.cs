@@ -29,6 +29,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// concrete type flips the digest and fails the test.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class CardDefVocabularyParityTests
 {
     private static readonly Player Alice = new("Alice", 20);

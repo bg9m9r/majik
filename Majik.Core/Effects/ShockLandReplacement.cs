@@ -110,8 +110,8 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
             return intent with { EntersTapped = true };
         }
 
-        var agent = ctx.AgentFor(controller);
-        if (agent is null)
+        var decisions = ctx.DecisionsOf(controller);
+        if (decisions is null)
         {
             // No agent to prompt — decline the optional payment so the land
             // enters tapped (CR 614.1c "if you don't [pay], it enters tapped").
@@ -126,7 +126,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
         try
         {
             wantsToPay = await Majik.Core.Decisions.EffectQuestions.AsEntersAsync(
-                agent, controller, ctx.Game, PromptText, _land.Name, ctx.Ct).ConfigureAwait(false);
+                decisions, controller, ctx.Game, PromptText, _land.Name, ctx.Ct).ConfigureAwait(false);
         }
         catch
         {

@@ -198,7 +198,7 @@ public static class MishrasResearchDeskFactory
         Artifact card, Player owner, IEventBus? eventBus, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        agent = ctx.AgentFor(controller) ?? agent;
+        var decisions = ctx.DecisionsOf(controller, agent);
 
         // CR 701.20 / CR 121.2 — exile the top two cards (or whatever's there
         // if the library is shorter). Snapshot the exiled cards in reveal
@@ -223,9 +223,9 @@ public static class MishrasResearchDeskFactory
         // first-card fallback when no agent is registered (same posture as the
         // reveal-and-choose family). Both exiled cards are eligible.
         Card chosen = exiled[0];
-        if (agent != null && exiled.Count > 1)
+        if (decisions != null && exiled.Count > 1)
         {
-            var pick = await AgentDecisions.Of(agent)
+            var pick = await decisions
                 .FromRevealedAsync(
                     controller,
                     ctx.Game,
