@@ -206,7 +206,7 @@ public static class SpellTemplateCoverage
             try
             {
                 if (rulesOut?.CannotGive(candidate, full) == true) return false;
-                p = SpellTemplateBindHelper.CountedRead(template, candidate);
+                p = SpellTemplateRegistry.CountedRead(template, candidate);
             }
             catch (Exception) { return false; }
             finally { _probe = outer; }

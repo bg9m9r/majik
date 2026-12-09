@@ -24,7 +24,7 @@ public class SpellBindTimeTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    /// <summary>The most template reads (<see cref="SpellTemplateBindHelper.Reads"/>)
+    /// <summary>The most template reads (<see cref="SpellTemplateRegistry.ReadCount"/>)
     /// one first bind of the spells below may take. A count, not a time, so the
     /// machine's load has no say in it (#5203).</summary>
     private const long FirstBindReadLimit = 60_000;
@@ -51,9 +51,9 @@ public class SpellBindTimeTests(ITestOutputHelper output)
         {
             var card = factory.Create(name, game.Alice);
             SpellTemplateCoverage.ForgetForTests();
-            var before = SpellTemplateBindHelper.Reads;
+            using var count = new SpellTemplateRegistry.ReadCount();
             factory.LookupSpellDefinitionWithSource(name, game.Alice, o => o, services.Stack, card);
-            reads[name] = SpellTemplateBindHelper.Reads - before;
+            reads[name] = count.Reads;
         }
 
         foreach (var (name, count) in reads.OrderByDescending(r => r.Value))
