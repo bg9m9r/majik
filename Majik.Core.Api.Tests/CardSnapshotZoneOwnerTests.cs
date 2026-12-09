@@ -197,7 +197,7 @@ public class CardSnapshotZoneOwnerTests
         facade.PopulateSideboard(facade.Alice, wishes);
 
         var agent = new RemoteAgent(facade.Alice);
-        _ = agent.ChooseFromPileAsync(facade.Alice, facade.Alice.Zones.Sideboard.GetCards().ToList(), "choose a card from outside the game", BotIntent.None);
+        _ = agent.ChooseFromPileAsync(facade.Alice, facade.Alice.Zones.Sideboard.GetCards().ToList(), "choose a card from outside the game", optional: false, BotIntent.None);
 
         var p = agent.PendingPayload!;
         p.Candidates.Should().HaveCount(2);

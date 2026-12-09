@@ -80,7 +80,7 @@ public class ChooseAsyncShimTests
         var agent = new RecordingChooseAgent { NextResult = new object[] { c0 } };
         var player = _game.Alice;
 
-        var picked = await ((IPlayerAgent)agent).ChooseFromHandAsync(player, new[] { c0 }, BotIntent.Discard);
+        var picked = await ((IPlayerAgent)agent).ChooseFromHandAsync(player, new[] { c0 }, optional: false, BotIntent.Discard);
 
         agent.LastRequest!.Kind.Should().Be(ChoiceKind.PickOne);
         agent.LastRequest.Intent.Should().Be(BotIntent.Discard);

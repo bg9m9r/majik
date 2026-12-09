@@ -591,10 +591,13 @@ public interface IPlayerAgent
     /// discard). The agent picks zero or one.
     /// </para>
     /// </summary>
+    /// <param name="optional">Whether "none" is a legal answer, from the decision
+    /// record (CR 608.2d). A seat shown to a person offers taking nothing only
+    /// where it is true (#5199).</param>
     Task<ICard?> ChooseFromHandAsync(
         Player chooser,
         IReadOnlyList<ICard> candidates,
-        BotIntent intent,
+        bool optional, BotIntent intent,
         CancellationToken ct = default);
 
     /// <summary>
@@ -640,10 +643,13 @@ public interface IPlayerAgent
     /// no-op" — the candidate list is empty in that case anyway.
     /// </para>
     /// </summary>
+    /// <param name="optional">Whether "none" is a legal answer, from the decision
+    /// record (CR 608.2d). A seat shown to a person offers taking nothing only
+    /// where it is true (#5199).</param>
     Task<ICard?> ChooseFromBattlefieldAsync(
         Player chooser,
         IReadOnlyList<ICard> candidates,
-        BotIntent intent,
+        bool optional, BotIntent intent,
         CancellationToken ct = default);
 
     /// <summary>
@@ -749,24 +755,14 @@ public interface IPlayerAgent
     /// prompt UIs.
     /// </para>
     /// </summary>
+    /// <param name="optional">Whether "none" is a legal answer, from the decision
+    /// record (CR 608.2d). A seat shown to a person offers taking nothing only
+    /// where it is true (#5199).</param>
     Task<ICard?> ChooseFromPileAsync(
         Player chooser,
         IReadOnlyList<ICard> candidates,
         string pileLabel,
-        BotIntent intent,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// <see cref="ChooseFromPileAsync"/> for a pick the text lets the player skip ("You may reveal an
-    /// artifact card you own from outside the game...", CR 608.2d): returning null is a choice, not a
-    /// failure to find. A seat that renders the prompt for a person must say that taking nothing is
-    /// allowed.
-    /// </summary>
-    Task<ICard?> ChooseOptionalFromPileAsync(
-        Player chooser,
-        IReadOnlyList<ICard> candidates,
-        string pileLabel,
-        BotIntent intent,
+        bool optional, BotIntent intent,
         CancellationToken ct = default);
 
     /// <summary>

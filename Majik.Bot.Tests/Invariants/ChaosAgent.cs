@@ -253,6 +253,9 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default) =>
         Task.FromResult(candidates.Count > 0 && _rng.Next(8) != 0 ? One(candidates) : null);
 
-    public Task<ICard?> ChooseOptionalFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
-        Task.FromResult(candidates.Count > 0 && _rng.Next(4) != 0 ? One(candidates) : null);
+    /// <summary>CR 608.2d: a "you may" pick is sometimes declined.</summary>
+    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        optional
+            ? Task.FromResult(candidates.Count > 0 && _rng.Next(4) != 0 ? One(candidates) : null)
+            : BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, optional, intent, ct);
 }

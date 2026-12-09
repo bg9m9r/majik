@@ -1655,7 +1655,7 @@ public class RemoteAgentTests
             _alice, cardLookup: id => id == a.InstanceId ? a : id == b.InstanceId ? b : null);
 
         var task = ((IPlayerAgent)agent).ChooseFromHandAsync(
-            _alice, new ICard[] { a, b }, BotIntent.None);
+            _alice, new ICard[] { a, b }, optional: false, BotIntent.None);
 
         task.IsCompleted.Should().BeFalse(
             "the human must be prompted — not auto-picked to candidates[0]");
@@ -1683,7 +1683,7 @@ public class RemoteAgentTests
             _alice, cardLookup: id => id == a.InstanceId ? a : id == b.InstanceId ? b : null);
 
         var task = ((IPlayerAgent)agent).ChooseFromBattlefieldAsync(
-            _alice, new ICard[] { a, b }, BotIntent.Removal);
+            _alice, new ICard[] { a, b }, optional: false, BotIntent.Removal);
 
         task.IsCompleted.Should().BeFalse("the human must be prompted to sacrifice");
         agent.ExpectedCommandKinds.Should().Contain(typeof(ChoiceCommand));
@@ -1751,7 +1751,7 @@ public class RemoteAgentTests
             _alice, cardLookup: id => id == a.InstanceId ? a : id == b.InstanceId ? b : null);
 
         var task = ((IPlayerAgent)agent).ChooseFromPileAsync(
-            _alice, new ICard[] { a, b }, "your sideboard", BotIntent.Tutor);
+            _alice, new ICard[] { a, b }, "your sideboard", optional: false, BotIntent.Tutor);
 
         task.IsCompleted.Should().BeFalse("the human must be prompted to wish");
         agent.ExpectedCommandKinds.Should().Contain(typeof(ChoiceCommand));
@@ -1803,7 +1803,7 @@ public class RemoteAgentTests
         var agent = new RemoteAgent(
             _alice, cardLookup: id => id == a.InstanceId ? a : null);
 
-        var task = ((IPlayerAgent)agent).ChooseFromHandAsync(_alice, new ICard[] { a }, BotIntent.None);
+        var task = ((IPlayerAgent)agent).ChooseFromHandAsync(_alice, new ICard[] { a }, optional: true, BotIntent.None);
 
         agent.Submit(new ChoiceCommand(
             ChoiceKind.PickOne.ToString(), System.Array.Empty<Guid>())

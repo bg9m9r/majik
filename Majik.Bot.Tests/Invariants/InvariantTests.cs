@@ -310,7 +310,7 @@ public class ChaosAgentTests
     {
         "ChooseAndOrderFromHandAsync", "ChooseCardNameAsync", "ChooseClashTopOrBottomAsync",
         "ChooseColorAsync", "ChooseExploreKeepOnTopAsync", "ChooseFromBattlefieldAsync",
-        "ChooseFromHandAsync", "ChooseFromPileAsync", "ChooseFromRevealedAsync", "ChooseOptionalAsync",
+        "ChooseFromHandAsync", "ChooseFromRevealedAsync", "ChooseOptionalAsync",
         "ChoosePileAsync", "ChoosePlayerAsync", "ChooseSubsetToSacrificeAsync", "ChooseToPayAsync",
         "ChooseYesNoAsync", "SplitIntoPilesAsync",
     };

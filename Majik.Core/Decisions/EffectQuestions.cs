@@ -225,16 +225,11 @@ internal static class EffectQuestions
         CancellationToken ct = default) =>
         (await decisions.Ask(PileCard(player, candidates, label, intent, optional: false), ct).ConfigureAwait(false))!;
 
-    /// <summary>A card of a pile, or none, put to the same prompt as a pick
-    /// that must be made. <c>IPlayerAgent</c> has a second prompt for "you may"
-    /// (<c>ChooseOptionalFromPileAsync</c>); the callers of this one never used
-    /// it. One of the two goes with <c>IPlayerAgent</c> (step 8.6).</summary>
+    /// <summary>"You may": a card of a pile, or none.</summary>
     public static Task<ICard?> MayFromPileAsync(
         this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent,
         CancellationToken ct = default) =>
-        decisions.Ask(
-            PileCard(player, candidates, label, intent, optional: true) with { Via = PromptMethod.ChooseFromPile },
-            ct);
+        decisions.Ask(PileCard(player, candidates, label, intent, optional: true), ct);
 
     /// <summary>One of <paramref name="eligible"/> among the cards revealed.</summary>
     public static Task<ICard?> FromRevealedAsync(
