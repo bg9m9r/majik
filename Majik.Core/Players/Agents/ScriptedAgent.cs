@@ -363,7 +363,7 @@ public sealed class ScriptedAgent : IPlayerAgent
     public void QueueLibraryPick(Func<IReadOnlyList<ICard>, ICard?> chooser) => _libraryPicks.Enqueue(chooser);
 
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
     {
         LibraryPicksSeen.Add((candidates.ToList(), kindLabel));
         if (_libraryPicks.Count == 0) return Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);

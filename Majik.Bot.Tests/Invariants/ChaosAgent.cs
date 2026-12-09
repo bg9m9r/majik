@@ -250,8 +250,8 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
         Task.FromResult(request.Suggested.Count > 0 ? One(request.Suggested) : "Lightning Bolt");
 
     /// <summary>CR 701.19b — a search may find nothing.</summary>
-    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default) =>
-        Task.FromResult(candidates.Count > 0 && _rng.Next(8) != 0 ? One(candidates) : null);
+    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default) =>
+        Task.FromResult(candidates.Count > 0 && (!optional || _rng.Next(8) != 0) ? One(candidates) : null);
 
     /// <summary>CR 608.2d: a "you may" pick is sometimes declined.</summary>
     public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default) =>

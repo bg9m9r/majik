@@ -1538,7 +1538,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             TopOrder: Array.Empty<ICard>()));
 
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
         => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
 
     /// <summary>

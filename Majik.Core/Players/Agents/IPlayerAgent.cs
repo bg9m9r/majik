@@ -500,10 +500,13 @@ public interface IPlayerAgent
     /// <paramref name="kindLabel"/> is human-readable ("creature",
     /// "instant or sorcery card", "basic land card") for prompt UIs.
     /// </summary>
+    /// <param name="optional">Whether "none" is a legal answer, from the decision
+    /// record (CR 608.2d, 701.23b; #5199).</param>
     Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx,
         IReadOnlyList<ICard> candidates,
         string kindLabel,
+        bool optional,
         CancellationToken ct = default);
 
     /// <summary>

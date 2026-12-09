@@ -266,7 +266,7 @@ public static class BaselineAnswers
     }
 
     public static async Task<ICard?> ChooseLibraryPickAsync(
-        IPlayerAgent agent, GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        IPlayerAgent agent, GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
     {
         // PLAN 01 (Slice C) shim — express as a declarative PickOne and route
         // through ChooseAsync. Default ChooseAsync returns the first candidate

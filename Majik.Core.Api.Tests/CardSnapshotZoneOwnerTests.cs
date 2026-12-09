@@ -165,7 +165,7 @@ public class CardSnapshotZoneOwnerTests
     {
         var lib = Library(_alice, 5);
         var agent = new RemoteAgent(_alice);
-        _ = agent.ChooseLibraryPickAsync(ctx: null, lib.Take(2).ToList<ICard>(), "land card");
+        _ = agent.ChooseLibraryPickAsync(ctx: null, lib.Take(2).ToList<ICard>(), "land card", optional: true);
 
         var p = agent.PendingPayload!;
         p.Candidates!.Concat(p.LibraryView!).Should().OnlyContain(c => c.Zone == "Library" && c.OwnerId == _alice.Id);

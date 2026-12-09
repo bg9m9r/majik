@@ -496,8 +496,12 @@ public sealed class BotPlayerAgent : IPlayerAgent
     public Task<Majik.Core.Keywords.SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickSurveil(ctx, _self, peeked), ct);
 
-    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickLibraryCard(ctx, _self, candidates, kindLabel), ct);
+    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
+        => WrapAsync(
+            // A strategy may find nothing only where that is allowed (CR 608.2d).
+            () => _strategy.PickLibraryCard(ctx, _self, candidates, kindLabel)
+                ?? (optional ? null : candidates.FirstOrDefault()),
+            ct);
 
     // #5179 — the three yes-or-no prompts and the declarative one below all
     // answer by YesNoPolicy, each with what its signature carries.

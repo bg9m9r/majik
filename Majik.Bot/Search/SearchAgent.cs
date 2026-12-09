@@ -894,8 +894,8 @@ public sealed class SearchAgent : IPlayerAgent
     public Task<bool> ChooseClashTopOrBottomAsync(GameContext? ctx, ICard revealedCard, CancellationToken ct = default) =>
         BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
 
-    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseLibraryPickAsync(this, ctx, candidates, kindLabel, ct);
+    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseLibraryPickAsync(this, ctx, candidates, kindLabel, optional, ct);
 
     // #5179 — a yes or no is answered as the seat's bot answers it, so the
     // search plays the game that will be played.

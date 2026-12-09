@@ -231,7 +231,8 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
 
             case PromptMethod.ChooseLibraryPick:
                 return As<TAnswer, ICard?>(
-                    Agent.ChooseLibraryPickAsync(view, ((ChooseOne<ICard>)d).Options, cx.Prompt, ct));
+                    Agent.ChooseLibraryPickAsync(
+                        view, ((ChooseOne<ICard>)d).Options, cx.Prompt, ((ChooseOne<ICard>)d).Optional, ct));
 
             case PromptMethod.ChooseYesNoNamed:
                 return As<TAnswer, bool>(Agent.ChooseYesNoAsync(view, cx.Prompt, cx.SourceName, ct));

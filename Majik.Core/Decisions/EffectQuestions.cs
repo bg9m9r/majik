@@ -148,9 +148,7 @@ internal static class EffectQuestions
     /// find nothing (CR 701.23b), as may a "you may" or an "up to".
     /// <paramref name="mayDecline"/> is false where a card must be taken: "put
     /// one of them into your hand" (CR 608.2d). The channel then refuses
-    /// "none". The prompt cannot say so to the seat yet (#5199), so most such
-    /// effects still ask with "none" allowed and take the first card
-    /// themselves. A search for just "a card" must find one too (CR 701.23d);
+    /// "none", and the seat's prompt offers none (#5199). A search for just "a card" must find one too (CR 701.23d);
     /// the searches do not all say so yet (#5132).
     /// </summary>
     public static Task<ICard?> LibraryPickAsync(

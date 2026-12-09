@@ -23,8 +23,10 @@ public partial class FactorySpellsInAGameTests
         t.Observe = p =>
         {
             if (p.ChoiceView is not { Kind: "PickOne" } view || p.Candidates is not { Count: > 0 }) return;
-            var refused = tryNone
-                && t.Facade.SubmitAsync(new ChoiceCommand(view.Kind, Array.Empty<Guid>()) { PlayerId = p.PlayerId }).IsFaulted;
+            GameCommand none = p.ExpectedKinds.Contains(nameof(ChooseLibraryPickCommand))
+                ? new ChooseLibraryPickCommand(null)
+                : new ChoiceCommand(view.Kind, Array.Empty<Guid>());
+            var refused = tryNone && t.Facade.SubmitAsync(none with { PlayerId = p.PlayerId }).IsFaulted;
             lock (seen) seen.Add((view.Min, view.Max, refused));
         };
         return seen;
@@ -97,5 +99,44 @@ public partial class FactorySpellsInAGameTests
 
         picks.Should().Equal((0, 1, false));
         t.Find(t.Alice, "Grizzly Bears", ZoneType.Graveyard).Should().NotBeNull("declined");
+    }
+
+    // "Look at the top two cards of your library. Put one of them into your
+    // hand and the other on the bottom of your library."
+    [Fact]
+    public async Task SeaGateOracle_ALibraryPickThatMustBeMade_OffersNoNone()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Sea Gate Oracle"], LibraryTop = ["Lightning Bolt"], Lands = Lands(CardSubtype.Island, 3),
+            Picks = ["Lightning Bolt"],
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var picks = CardPicks(t, tryNone: true);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Sea Gate Oracle", () => InMain(t)));
+
+        picks.Should().Equal((1, 1, true));
+        t.Find(t.Alice, "Lightning Bolt", ZoneType.Hand).Should().NotBeNull();
+    }
+
+    // CR 701.23b: a search for a card with a stated quality may find nothing.
+    [Fact]
+    public async Task SylvanScrying_AMayPickFromALibrarySearch_OffersNone()
+    {
+        var alice = new Seat
+        {
+            Hand = ["Sylvan Scrying"], Library = ["Mountain"], Lands = Lands(CardSubtype.Forest, 2),
+            DeclineSearch = true,
+        };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var picks = CardPicks(t);
+
+        await Play(t, alice, bob, 1, 0, new Step(true, "Sylvan Scrying", () => InMain(t)));
+
+        picks.Should().Equal((0, 1, false));
+        t.Find(t.Alice, "Mountain", ZoneType.Library).Should().NotBeNull("found nothing");
     }
 }

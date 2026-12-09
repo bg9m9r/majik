@@ -1968,12 +1968,13 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <see cref="ChooseLibraryPickCommand"/> back from the client. The
     /// command's <c>SelectedInstanceId</c> is resolved against the
     /// candidate set in <see cref="Resolve"/>; a <see langword="null"/>
-    /// id models the legal "find nothing" branch.
+    /// id models "find nothing", refused where
+    /// <paramref name="optional"/> is false.
     /// </summary>
     public Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx,
         IReadOnlyList<ICard> candidates,
-        string kindLabel,
+        string kindLabel, bool optional,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(candidates);
@@ -1999,18 +2000,24 @@ public sealed class RemoteAgent : IPlayerAgent
             .Select(StateSnapshotter.SnapshotCard)
             .ToList();
         _pendingLibraryCandidates = candidates;
+        var asked = new ChooseOne<ICard>(_player, Asks(DecisionReason.LibrarySearch), candidates, optional);
+        Judge<ICard?>(asked.Check);
         _pendingPayload = new PromptPayload(
             Candidates: snapshots,
             Label: kindLabel,
-            LibraryView: libraryView);
+            LibraryView: libraryView,
+            // The minimum says whether taking nothing is allowed (#5199).
+            ChoiceView: new ChoiceViewDto(ChoiceKind.PickOne.ToString(), optional ? 0 : 1, 1));
         try
         {
-            // A closed seat (CR 104.3a) finds nothing (CR 701.23b).
-            return Prompt<ICard?>(() => null, ct, typeof(ChooseLibraryPickCommand));
+            // A closed seat (CR 104.3a) finds nothing (CR 701.23b), or takes
+            // the record's fallback where a card must be taken.
+            return Prompt<ICard?>(() => asked.Fallback, ct, typeof(ChooseLibraryPickCommand));
         }
         catch
         {
             _pendingLibraryCandidates = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }

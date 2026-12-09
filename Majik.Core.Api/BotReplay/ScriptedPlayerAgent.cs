@@ -155,10 +155,10 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
             : _continuation!.ChooseSurveilDecisionAsync(ctx, peeked, ct);
 
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
         => Next(BotDecisionKind.LibraryPick) is { } p
             ? Task.FromResult(BotDecisionCodec.DecodeLibraryPick(p, candidates))
-            : _continuation!.ChooseLibraryPickAsync(ctx, candidates, kindLabel, ct);
+            : _continuation!.ChooseLibraryPickAsync(ctx, candidates, kindLabel, optional, ct);
 
     public Task<bool> ChooseYesNoAsync(
         GameContext? ctx, string question, string? sourceCardName, CancellationToken ct = default)

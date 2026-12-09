@@ -77,7 +77,7 @@ public sealed class DeterministicBotAgent : IPlayerAgent
     /// <c>SearchSpellFactory.SearchLibrarySpell</c>.
     /// </summary>
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
         => Task.FromResult<ICard?>(candidates.FirstOrDefault());
 
     // #4610: IPlayerAgent has no default implementations. DeterministicBotAgent answers these

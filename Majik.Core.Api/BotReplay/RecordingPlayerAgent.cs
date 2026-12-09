@@ -151,9 +151,9 @@ public sealed class RecordingPlayerAgent : IPlayerAgent
             BotDecisionKind.Surveil, BotDecisionCodec.EncodeSurveil).ConfigureAwait(false);
 
     public async Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
         => await RecordAsync(
-            await _inner.ChooseLibraryPickAsync(ctx, candidates, kindLabel, ct).ConfigureAwait(false),
+            await _inner.ChooseLibraryPickAsync(ctx, candidates, kindLabel, optional, ct).ConfigureAwait(false),
             BotDecisionKind.LibraryPick, BotDecisionCodec.EncodeLibraryPick).ConfigureAwait(false);
 
     public async Task<bool> ChooseYesNoAsync(

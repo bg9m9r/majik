@@ -323,10 +323,10 @@ internal sealed class ChannelAgent : IPlayerAgent
             : $"Keep the revealed card on top of your library?{suffix}";
 
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default) =>
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default) =>
         // A search may find nothing.
         Ask(new ChooseOne<ICard>(
-            Seat, Cx(DecisionReason.LibrarySearch, ctx, kindLabel, BotIntent.Tutor), candidates, Optional: true)
+            Seat, Cx(DecisionReason.LibrarySearch, ctx, kindLabel, BotIntent.Tutor), candidates, optional)
         {
             Via = PromptMethod.ChooseLibraryPick,
         }, ct);
