@@ -184,7 +184,7 @@ Which costs a cast may be announced with is judged at 601.2b by `Game/Casting/Ca
 
 ### The offer is the dry run of the stages (CR 117.1; #4604)
 
-Every cast and activation stage has a `DryRun`: whether the step has a legal answer now, asking nobody and leaving the game as it was. `OfferDryRun` runs them in order, and what it refuses is not offered (`PriorityLegalActions`, which a person's client and the bots both read). A rule that can refuse a live step goes in that stage and is asked by both, never in the offer code (`OfferJudgesNothingGuardTests`). A cast an effect offers while it resolves (cascade, suspend) asks `GameContext.WhyNotCastWithoutPayingManaCost` before asking the player. An offered action that is then refused is a bug (`OfferedIsExecutableInvariant`).
+Every cast and activation stage has a `DryRun`: whether the step has a legal answer now, asking nobody and leaving the game as it was. `OfferDryRun` runs them in order, and what it refuses is not offered (`PriorityLegalActions`, which a person's client and the bots both read). A rule that can refuse a live step goes in that stage and is asked by both, never in the offer code (`OfferJudgesNothingGuardTests`). A cast an effect offers while it resolves (cascade, suspend, a copy of a card) asks `GameContext.WhyNotCastWhileResolving` before asking the player. An offered action that is then refused is a bug (`OfferedIsExecutableInvariant`).
 
 ### Playing a land (CR 116.2a, 305; #4867)
 
