@@ -236,7 +236,7 @@ public static class GameBuilder
         var triggers = new TriggerManager(stack, bus);
         var zones = new ZoneService(bus, replacements);
         stack.ZoneService = zones;
-        var sba = new StateBasedActions(bus, zones, triggers, replacements, effects: effects);
+        var sba = new StateBasedActions(bus, zones, triggers, replacements);
         var resolver = new StackResolver(bus, zones, sba);
         // #3728 — one attack-restriction registry per game: the cards built for
         // it register their attack taxes on it, combat reads it, and the run

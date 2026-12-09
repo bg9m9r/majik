@@ -24,7 +24,6 @@ public class StateBasedActions
     private readonly ZoneService? _zoneService;
     private readonly TriggerManager? _triggerManager;
     private readonly ReplacementBus? _replacements;
-    private readonly ContinuousEffectsService? _effects;
     private readonly IReadOnlyList<IStateBasedActionCheck> _checks;
 
     /// <summary>The check list active for this coordinator (read-only).</summary>
@@ -35,10 +34,8 @@ public class StateBasedActions
         ZoneService? zoneService = null,
         TriggerManager? triggerManager = null,
         ReplacementBus? replacements = null,
-        IEnumerable<IStateBasedActionCheck>? checks = null,
-        ContinuousEffectsService? effects = null)
+        IEnumerable<IStateBasedActionCheck>? checks = null)
     {
-        _effects = effects;
         _eventBus = eventBus;
         _zoneService = zoneService;
         _triggerManager = triggerManager;
@@ -119,15 +116,9 @@ public class StateBasedActions
         do
         {
             anyExecuted = false;
-            // CR 704.3 — one pass is one simultaneous event: control that lasts
-            // while a permanent stays does not end before what leaves with it
-            // has been looked back at (CR 603.10a).
-            using (_effects?.HoldExpiry())
+            foreach (var check in _checks)
             {
-                foreach (var check in _checks)
-                {
-                    if (await check.ExecuteAsync(ctx).ConfigureAwait(false)) anyExecuted = true;
-                }
+                if (await check.ExecuteAsync(ctx).ConfigureAwait(false)) anyExecuted = true;
             }
             performed |= anyExecuted;
             // Only re-materialize the world (and invalidate the shared
