@@ -382,50 +382,40 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
     }
 
     /// <summary>#5248 — every firing of a stolen Blood Artist that dies with the
-    /// creatures it sees die is the thief's. Sower dies in the same sweep, and
-    /// the deaths are still moved one at a time, so Sower's control can end
-    /// before Blood Artist dies: #5293 (one batched move for simultaneous
-    /// events, CR 704.3, 603.10a).</summary>
+    /// creatures it sees die is the thief's. Sower dies in the same sweep: the
+    /// deaths are one batched move, so Sower's control ends only after Blood
+    /// Artist has died with it (#5293; CR 704.3, 603.10a).</summary>
     [Fact]
     public async Task ADiesTrigger_OfAStolenCreatureThatDiesWithOthers_IsTheThiefsForEveryDeath()
     {
         var firings = await StolenThenSweptAsync("Blood Artist");
 
-        Majik.TestSupport.ExpectedFailure.Because(5293, () =>
-        {
-            firings.Select(f => f.Dying).Should().BeEquivalentTo("Blood Artist", "Sower of Temptation", "Ornithopter");
-            firings.Should().OnlyContain(f => f.Controller == "Bob");
-        });
+        firings.Select(f => f.Dying).Should().BeEquivalentTo("Blood Artist", "Sower of Temptation", "Ornithopter");
+        firings.Should().OnlyContain(f => f.Controller == "Bob");
     }
 
     /// <summary>#5248 — the creature a stolen Blood Artist sees die may die after
     /// it: Alice's own Ornithopter dies in the same sweep, and the trigger for it
-    /// is still the thief's. Sower dies in it too: #5293.</summary>
+    /// is still the thief's. Sower dies in it too (#5293).</summary>
     [Fact]
     public async Task ADiesTrigger_OfAStolenCreature_IsTheThiefsForAnOwnersCreatureThatDiesWithIt()
     {
         var firings = await StolenThenSweptAsync("Blood Artist", "Ornithopter");
 
-        Majik.TestSupport.ExpectedFailure.Because(5293, () =>
-        {
-            firings.Select(f => f.Dying).Should().Contain("Ornithopter").And.HaveCount(4);
-            firings.Should().OnlyContain(f => f.Controller == "Bob");
-        });
+        firings.Select(f => f.Dying).Should().Contain("Ornithopter").And.HaveCount(4);
+        firings.Should().OnlyContain(f => f.Controller == "Bob");
     }
 
     /// <summary>#5248 (#5288) — the condition of a stolen Zulaport Cutthroat that
     /// dies with Bob's other creatures judges "you control" by the thief too: all
     /// three die under Bob's control, so all three trigger it, as Bob's. Sower
-    /// dies in the same sweep: #5293.</summary>
+    /// dies in the same sweep (#5293).</summary>
     [Fact]
     public async Task ADiesCondition_OfAStolenCreatureThatDiesWithOthers_JudgesByTheThief()
     {
         var firings = await StolenThenSweptAsync("Zulaport Cutthroat");
 
-        Majik.TestSupport.ExpectedFailure.Because(5293, () =>
-        {
-            firings.Select(f => f.Dying).Should().BeEquivalentTo("Zulaport Cutthroat", "Sower of Temptation", "Ornithopter");
-            firings.Should().OnlyContain(f => f.Controller == "Bob");
-        });
+        firings.Select(f => f.Dying).Should().BeEquivalentTo("Zulaport Cutthroat", "Sower of Temptation", "Ornithopter");
+        firings.Should().OnlyContain(f => f.Controller == "Bob");
     }
 }
