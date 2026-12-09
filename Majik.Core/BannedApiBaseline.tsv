@@ -184,7 +184,6 @@ Card.HasType(CardType)	CardData/Factories/BalefulMasteryFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BalefulMasteryFactory.cs	2
 non-static card lambda	CardData/Factories/BalefulMasteryFactory.cs	2
 non-static card lambda	CardData/Factories/BallLightningFactory.cs	2
-ICard.HasType(CardType)	CardData/Factories/BanditsTalentFactory.cs	1
 non-static card lambda	CardData/Factories/BanditsTalentFactory.cs	6
 non-static card lambda	CardData/Factories/BaneOfBalaGedFactory.cs	1
 class test: Enchantment	CardData/Factories/BanishingLightFactory.cs	1
