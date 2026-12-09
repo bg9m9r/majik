@@ -27,10 +27,15 @@ internal static class YesNoPolicy
         && !DeclinesEmptyCascade(self, view, question, sourceName)
         && BaselineAnswers.YesByIntent(intent);
 
-    /// <summary>The same answer to a yes or no asked as a <see cref="ChoiceRequest"/>.</summary>
+    /// <summary>The same answer to a yes or no asked as a <see cref="ChoiceRequest"/>.
+    /// A reflexive trade is weighed by <see cref="SacrificeTradePolicy"/>, which
+    /// reads what is given up and what the trigger could target.</summary>
     public static IReadOnlyList<object> Answer(Player self, GameContext? view, ChoiceRequest request)
     {
-        if (!Accepts(self, view, request.Description, request.Intent, sourceName: null)) return Array.Empty<object>();
+        var yes = request.Trade is { } trade
+            ? SacrificeTradePolicy.AcceptsTrade(view, trade)
+            : Accepts(self, view, request.Description, request.Intent, sourceName: null);
+        if (!yes) return Array.Empty<object>();
         return request.Candidates is { Count: > 0 } candidates ? new[] { candidates[0] } : new object[] { true };
     }
 

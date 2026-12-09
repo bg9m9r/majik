@@ -18,7 +18,7 @@ public sealed class PromptMethodOverrideGuardTests
     public void OnlyTheChannelAgent_NamesThePromptMethodOfADecision()
     {
         var root = RepoRoot();
-        var setters = new[] { "Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.Server" }
+        var setters = new[] { "Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.Console", "Majik.Server" }
             .SelectMany(project => Directory.GetFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             .Select(file => (File: file, Path: Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, '/')))
             .Where(f => !f.Path.Contains("/obj/") && !f.Path.Contains("/bin/"))

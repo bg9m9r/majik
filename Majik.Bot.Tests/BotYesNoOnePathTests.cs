@@ -86,6 +86,25 @@ public sealed class BotYesNoOnePathTests
     }
 
     [Fact]
+    public async Task EveryBot_DeclinesAReflexiveTradeThatBuysNothing()
+    {
+        var s = new BotTestScenario();
+        // "You may sacrifice a creature. When you do, deal damage to target
+        // creature": the only creature to hit is the bot's own.
+        var mine = s.AddCreatureToBattlefield(s.Self, "Mine", 2, 2);
+        var trade = new ReflexiveTrade(s.Self, [mine],
+            [new TargetRequest("target creature", 1, 1, new object[] { mine }, Intent: BotIntent.Removal)]);
+        var offer = new ChoiceRequest(
+            ChoiceKind.YesNo, "Sacrifice a creature?", Min: 0, Max: 1, Candidates: Array.Empty<object>(),
+            Intent: BotIntent.Removal, Optional: true, Trade: trade);
+
+        foreach (var bot in Bots(s))
+        {
+            (await bot.ChooseAsync(s.Context, offer)).Should().BeEmpty(bot.GetType().Name);
+        }
+    }
+
+    [Fact]
     public async Task EveryBot_DeclinesACascadeIntoASpellThatDoesNothing()
     {
         var s = new BotTestScenario();
