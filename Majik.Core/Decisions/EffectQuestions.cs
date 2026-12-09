@@ -38,24 +38,6 @@ internal static class EffectQuestions
             }),
             ct);
 
-    /// <summary>A yes or no a seat answers from the game it is shown, with no
-    /// intent for a bot: not the same prompt as <c>MayAsync</c>, and a bot
-    /// answers the two differently. One of the two goes with
-    /// <c>IPlayerAgent</c> (step 8.6).</summary>
-    public static Task<bool> YesNoAsync(
-        this IDecisions decisions, Player player, GameContext? view, string question, string? sourceName,
-        CancellationToken ct = default) =>
-        decisions.Ask(
-            new YesNo(player, new DecisionContext(DecisionReason.May, question)
-            {
-                View = view,
-                SourceName = sourceName,
-            })
-            {
-                Via = PromptMethod.ChooseYesNoNamed,
-            },
-            ct);
-
     /// <summary>CR 700.2 — one mode of <paramref name="modes"/>, by index.</summary>
     public static async Task<int> ModeAsync(
         this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<string> modes,
