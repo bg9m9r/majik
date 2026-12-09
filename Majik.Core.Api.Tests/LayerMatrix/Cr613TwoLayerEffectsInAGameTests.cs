@@ -189,7 +189,6 @@ public sealed class Cr613TwoLayerEffectsInAGameTests
         t.Problems.Should().BeEmpty();
         harbinger.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Harbinger");
         before!.Subtypes.Should().BeEquivalentTo(["Island"]);
-        ExpectedFailure.Because(LayerIssues.TypeEffectDroppedWithAbilities, () =>
-            after!.Subtypes.Should().BeEquivalentTo(["Island"], "layer 4 applied before layer 6 removed the ability (CR 613.6)"));
+        after!.Subtypes.Should().BeEquivalentTo(["Island"], "layer 4 applied before layer 6 removed the ability (CR 613.6)");
     }
 }
