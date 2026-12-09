@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <see cref="ZoneService"/> when supplied so <see cref="CardMovedEvent"/>
 ///     fires.</item>
 ///     <item>Each Shard the activating player controls "becomes a copy of it
-///     until the next end step" — a <see cref="CopyCharacteristicsEffect"/>
+///     until the next end step" — a <see cref="CopyEffects"/>
 ///     registered with <c>expiresAtEndOfTurn: true</c> (CR 707.2 / 613.2
 ///     Layer 1; dropped at the cleanup step CR 514.2 by
 ///     <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>). The copy source
@@ -78,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Lossy copy snapshot</b>: the Shards' copy of the exiled creature
 ///   inherits the same v1 lossiness documented on
-///   <see cref="CopyCharacteristicsEffect"/> (name / mana cost / supertypes /
+///   <see cref="CopyEffects"/> (name / mana cost / supertypes /
 ///   colour / non-keyword abilities recorded; type line + subtypes + keyword
 ///   markers + P/T surface through <see cref="ContinuousEffectsService.Compute"/>).
 ///   The Shard is an Enchantment runtime instance, so a P/T row is not seeded
@@ -114,7 +114,7 @@ public static class NikoLightOfHopeFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the
     /// "Shards become copies until the next end step"
-    /// <see cref="CopyCharacteristicsEffect"/> is registered on. May be null —
+    /// <see cref="CopyEffects"/> is registered on. May be null —
     /// the ability still exiles + returns, but no copy effect is recorded.</param>
     /// <param name="triggers">Manager that registers the ETB trigger + the
     /// delayed end-step return (CR 603.7). May be null — shape-only posture; the
@@ -257,11 +257,11 @@ public static class NikoLightOfHopeFactory
         {
             foreach (var shard in shards)
             {
-                CopyCharacteristicsEffect.RegisterCopy(
+                CopyEffects.RegisterCopy(
                     effects,
                     shard,
                     target,
-                    abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
+                    abilityRebind: CopyEffects.DefaultAbilityRebind,
                     expiresAtEndOfTurn: true);
             }
         }

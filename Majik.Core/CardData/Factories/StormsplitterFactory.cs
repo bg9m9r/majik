@@ -79,7 +79,7 @@ namespace Majik.Core.CardData.Factories;
 ///   cast" trigger on subsequent spells unless the copy's own
 ///   <see cref="TriggeredAbility"/> were registered (the snapshot copies the
 ///   keyword markers, not the bespoke C#-layered cast trigger). Aligns with the
-///   v1 <see cref="CopyEffect"/> lossiness documented on Kiki-Jiki / Splinter
+///   v1 <see cref="CopyEffects"/> lossiness documented on Kiki-Jiki / Splinter
 ///   Twin.
 /// </summary>
 [CardName("Stormsplitter")]

@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   This is the canonical <b>"for as long as &lt;condition&gt;" (CR 611.2b)</b>
 ///   control-change card. Unlike the Threaten / Eldrazi Obligator until-end-of-turn
 ///   family, the steal does NOT revert at the cleanup step: at resolution the
-///   verb registers a <see cref="TemporaryControlChangeEffect"/> carrying an
+///   verb registers a <see cref="ControlEffects"/> carrying an
 ///   <c>until</c> predicate keyed on Sower's own zone
 ///   (<c>() =&gt; sower.Zone == ZoneType.Battlefield</c>). The effect therefore
 ///   reports <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> = <c>false</c> and
@@ -80,7 +80,7 @@ public static class SowerOfTemptationFactory
     /// Construct a fully-wired Sower of Temptation. When
     /// <paramref name="continuousEffects"/> is supplied, the ETB-trigger
     /// <c>gain_control</c> effect registers its CR 611.2b
-    /// <see cref="TemporaryControlChangeEffect"/> (with the "for as long as this
+    /// <see cref="ControlEffects"/> (with the "for as long as this
     /// remains on the battlefield" <c>until</c> predicate) against that service
     /// at resolution. This is the overload the SourceGen-emitted effects-aware
     /// dispatcher routes to in production (GameFacade's instance-swap rebuild —

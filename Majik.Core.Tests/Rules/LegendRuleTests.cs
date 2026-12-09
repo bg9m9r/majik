@@ -84,7 +84,7 @@ public class LegendRuleTests
         _game.Enter(player, printedLegend);
         _game.Enter(player, copier);
 
-        svc.Register(new CopyCharacteristicsEffect(copier, legendarySource));
+        CopyEffects.RegisterCopy(svc, copier, legendarySource);
         copier.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue(
             "the copy effect confers the source's Legendary supertype");
 

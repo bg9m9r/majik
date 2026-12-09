@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   values (CR 706.2 — name, base P/T, card types, subtypes, keyword names,
 ///   colours). Lossy v1 snapshot, mirroring
 ///   <see cref="EsikasChariotFactory"/>'s token-copy posture and
-///   <see cref="Majik.Core.Effects.CopyEffect"/>. The copy is itself an
+///   <see cref="Majik.Core.Effects.CopyEffects"/>. The copy is itself an
 ///   Artifact Creature — Assembly-Worker, so casting further historic spells
 ///   while it's on the battlefield triggers IT too (the printed self-replicating
 ///   feedback loop — each copy carries the same trigger).

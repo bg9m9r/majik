@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EmrakulThePromisedEndFactory"/>'s cast trigger). A 1..1
 ///   "target player" request gathers every player live; on resolution every
 ///   creature the chosen player controls gets a Layer-2
-///   <see cref="ControlChangeEffect"/> registered against the live
+///   <see cref="ControlEffects"/> registered against the live
 ///   <see cref="ContinuousEffectsService"/> (resolved through
 ///   <see cref="ContinuousEffectsServiceProvider"/>, the same indirection
 ///   <see cref="EmrakulThePromisedEndFactory"/> uses for
@@ -138,7 +138,7 @@ public static class EmrakulTheWorldAnewFactory
     /// creatures target player controls." Fires on Emrakul's own
     /// <see cref="SpellCastEvent"/> while it is on the stack. On resolution
     /// every creature the chosen target player controls gets a Layer-2
-    /// <see cref="ControlChangeEffect"/> registered against the live
+    /// <see cref="ControlEffects"/> registered against the live
     /// <see cref="ContinuousEffectsService"/>.
     /// </summary>
     private static TriggeredAbility BuildCastTrigger(
@@ -176,8 +176,8 @@ public static class EmrakulTheWorldAnewFactory
                     // CR 613.2 — gain control: register a control-changing
                     // effect granting Emrakul's controller control. No
                     // duration clause → persists while the creature is on the
-                    // battlefield (ControlChangeEffect.IsActive).
-                    effects.Register(new ControlChangeEffect(creature, owner));
+                    // battlefield (ControlEffects).
+                    effects.Register(ControlEffects.Gain(creature, owner));
                 }
             });
 

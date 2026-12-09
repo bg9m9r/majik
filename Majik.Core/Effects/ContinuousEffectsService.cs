@@ -210,7 +210,7 @@ public sealed class ContinuousEffectsService
         // long as this remains on the battlefield" — Sower of Temptation). That
         // departure rides a CardMovedEvent off the battlefield; pruning here
         // drops any now-inactive effect and fires its OnExpired teardown (e.g. a
-        // TemporaryControlChangeEffect restoring the prior controller) as soon as
+        // ControlEffects restoring the prior controller) as soon as
         // the game next processes events — the SBA-style condition check the
         // persistent-steal duration needs, without a separate sweep boundary.
         if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } && !_pruning)
@@ -333,8 +333,8 @@ public sealed class ContinuousEffectsService
     internal void EndControlGivenTo(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        var theirs = _effects.OfType<ControlEffect>()
-            .Where(e => ReferenceEquals(e.NewController, player))
+        var theirs = _effects.OfType<DefinedEffect>()
+            .Where(e => e.Control is not null && ReferenceEquals(e.NamedPlayer, player))
             .ToList();
         foreach (var effect in theirs) Unregister(effect);
     }
@@ -706,7 +706,7 @@ public sealed class ContinuousEffectsService
         }
 
         // CR 707.2 / 613.2 (Layer 1) — seed the printed name + mana cost;
-        // CopyCharacteristicsEffect (Layer 1) overwrites them when this
+        // CopyEffects (Layer 1) overwrites them when this
         // permanent is a copy. Read back via GetEffectiveName / GetEffectiveManaCost.
         chars.Name = permanent.Name;
         chars.ManaCost = permanent.ManaCost;
@@ -1338,7 +1338,7 @@ public sealed class ContinuousEffectsService
     /// <summary>
     /// CR 707.2 / CR 613.2 (Layer 1) — current (effective) NAME of a permanent
     /// after the copy-effect pass, including any active
-    /// <see cref="CopyCharacteristicsEffect"/> (so a clone of a permanent named
+    /// <see cref="CopyEffects"/> (so a clone of a permanent named
     /// X reports "X"). Mirrors <see cref="EffectiveSupertypes"/> and the
     /// <c>Compute(perm).Colors</c> read behind
     /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
@@ -1599,7 +1599,7 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// CR 613.1b — the controller of a permanent. A control-changing effect
-    /// (<see cref="ControlEffect"/>) sets <see cref="Permanent.Controller"/>
+    /// (<see cref="ControlEffects"/>) sets <see cref="Permanent.Controller"/>
     /// itself, so there is no second answer to compute here.
     /// </summary>
     public Player EffectiveController(Permanent perm)

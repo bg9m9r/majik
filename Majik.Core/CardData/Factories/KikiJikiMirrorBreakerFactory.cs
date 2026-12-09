@@ -78,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 ///   snapshotted at the moment the ability resolves; if the original's
 ///   characteristics change later (counters, +1/+1 boost, lord
 ///   anthems), the token does NOT track them. Aligns with the v1
-///   <see cref="CopyEffect"/> lossiness documented on
+///   <see cref="CopyEffects"/> lossiness documented on
 ///   <see cref="SplinterTwinFactory"/>.
 /// - <b>Layer 6 ability copy fidelity</b>: the spawned token does
 ///   inherit any abilities that were granted to the original at the

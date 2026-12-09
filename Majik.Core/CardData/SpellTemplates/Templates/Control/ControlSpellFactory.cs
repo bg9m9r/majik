@@ -71,7 +71,7 @@ internal static class ControlSpellFactory
             return new IEffect[] { new Effect("gain control", () =>
             {
                 if (target is Permanent perm)
-                    effects.Register(new ControlChangeEffect(perm, caster));
+                    effects.Register(ControlEffects.Gain(perm, caster));
             }) };
         });
 

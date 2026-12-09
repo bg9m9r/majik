@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <item><b>{2}{G}{G}: becomes a copy of target permanent card in your
 ///   graveyard until end of turn</b> — an <see cref="ActivatedAbility"/>
 ///   (CR 602, uses the stack) whose resolution registers a
-///   <see cref="CopyCharacteristicsEffect"/> with
+///   <see cref="CopyEffects"/> with
 ///   <c>expiresAtEndOfTurn: true</c> (the generalized full-copiable-
 ///   characteristics copy infra; CR 707.2 / 613.2 Layer 1, dropped at the
 ///   cleanup step CR 514.2 by
@@ -78,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## v1 posture (inherited from the copy infra)
 /// The copied characteristics surface through
 /// <see cref="ContinuousEffectsService.Compute(Permanent)"/> with the same
-/// known gaps documented on <see cref="CopyCharacteristicsEffect"/> — name /
+/// known gaps documented on <see cref="CopyEffects"/> — name /
 /// mana cost / supertypes / colour and non-keyword abilities are recorded but
 /// not fully surfaced; a Land row carries no P/T fields (the copied P/T is
 /// recorded on the effect for inspection). Type line, subtypes, and keyword
@@ -119,7 +119,7 @@ public static class ShiftingWoodlandFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the
-    /// "becomes a copy until end of turn" <see cref="CopyCharacteristicsEffect"/>
+    /// "becomes a copy until end of turn" <see cref="CopyEffects"/>
     /// is registered on. May be null — the ability still resolves but no
     /// copy effect is recorded.</param>
     /// <param name="replacements">Replacement bus for the
@@ -163,7 +163,7 @@ public static class ShiftingWoodlandFactory
         //
         // CR 602 — ordinary activated ability (uses the stack). The chosen
         // permanent card in the controller's graveyard is copied in place
-        // for the rest of the turn via CopyCharacteristicsEffect
+        // for the rest of the turn via CopyEffects
         // (expiresAtEndOfTurn: true, CR 707.2 / 514.2).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
@@ -207,11 +207,11 @@ public static class ShiftingWoodlandFactory
                 // in the graveyard grants its abilities until end of turn, not
                 // just its keyword markers (CR 707.2). The grants share the
                 // until-EOT lifetime and drop at the cleanup step.
-                CopyCharacteristicsEffect.RegisterCopy(
+                CopyEffects.RegisterCopy(
                     effectsInPlay,
                     land,
                     source,
-                    abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
+                    abilityRebind: CopyEffects.DefaultAbilityRebind,
                     expiresAtEndOfTurn: true);
             });
 

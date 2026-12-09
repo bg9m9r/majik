@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EntersAsCopyReplacement.SourceFilter.Land"/> and pool
 ///   <see cref="EntersAsCopyReplacement.CopyPool.AnyBattlefield"/>. This is the
 ///   first ETB-copy wired to a LAND source — the generalized path registers a
-///   <see cref="CopyCharacteristicsEffect"/> (CR 707.2) that rewrites Vesuva's
+///   <see cref="CopyEffects"/> (CR 707.2) that rewrites Vesuva's
 ///   subtypes to the copied land's. CR 305.6 then synthesizes the copied
 ///   basic-land mana abilities (e.g. copying a Forest produces {G}) via
 ///   <see cref="EffectiveManaAbilities"/>.

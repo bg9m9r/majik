@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   - Effect: spawn a creature token under the aura controller's
 ///     control. The token is a copy of the bearer (name + P/T + subtypes
 ///     + keyword names snapshotted at activation time, mirroring v1
-///     <see cref="CopyEffect"/> semantics — printed P/T + keywords + a
+///     <see cref="CopyEffects"/> semantics — printed P/T + keywords + a
 ///     freshly-added Haste keyword). Haste is added to the keyword list
 ///     even if absent on the bearer (CR 702.10 / "except it has haste").
 ///   - Delayed trigger (CR 603.7): exile the spawned token at the
@@ -73,8 +73,8 @@ namespace Majik.Core.CardData.Factories;
 ///   snapshotted at the moment the ability resolves; if the bearer's
 ///   characteristics change later (counters, +1/+1 boost, lord
 ///   anthems), the token does NOT track them. Aligns with the existing
-///   <see cref="CopyEffect"/> v1 lossiness; a future revision can
-///   register a live <see cref="CopyEffect"/> via the
+///   <see cref="CopyEffects"/> v1 lossiness; a future revision can
+///   register a live <see cref="CopyEffects"/> via the
 ///   <see cref="ContinuousEffectsService"/> overload.
 /// - <b>Cast-time targeting + auto-attach</b>: covered by
 ///   <see cref="AuraSpellDefinitionBuilder.ForAuraFromOracle"/> on the

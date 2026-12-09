@@ -341,9 +341,9 @@ public sealed class UncrewedVehicleInAGameTests
         await t.RunAsync(Look.InMain(t,
             () =>
             {
-                CopyCharacteristicsEffect.RegisterCopy(
+                CopyEffects.RegisterCopy(
                     skiff.ActiveEffects!, stone, skiff,
-                    abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind, expiresAtEndOfTurn: false);
+                    abilityRebind: CopyEffects.DefaultAbilityRebind, expiresAtEndOfTurn: false);
                 stone.ActiveEffects = skiff.ActiveEffects;
                 return null; // the copied abilities attach at the next priority
             },

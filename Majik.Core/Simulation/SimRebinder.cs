@@ -153,6 +153,9 @@ internal sealed class SimRebinder
             var def = t.GetGenericTypeDefinition();
             if (def == typeof(Dictionary<,>) || def == typeof(HashSet<>)) return Kind.Hashed;
             if (def == typeof(EqualityComparer<>) || def == typeof(Comparer<>)) return Kind.Leaf;
+            // An immutable set of values (a definition's colours or types) holds nothing of a game.
+            if (def == typeof(System.Collections.Immutable.ImmutableHashSet<>)
+                && !MayHoldReference(t.GetGenericArguments()[0])) return Kind.Leaf;
         }
         // A struct with no field that can hold a reference needs no work; a
         // class with no instance field at all (a stateless strategy, the

@@ -147,8 +147,8 @@ public class LogicalClockDeterminismTests
             // latest timestamp wins. Construction order decides; with the
             // logical clock that's reproducible. Compare by NAME (player Id is
             // the deferred-nondeterministic Guid we deliberately ignore).
-            svc.Register(new ControlChangeEffect(bear, bob));
-            svc.Register(new ControlChangeEffect(bear, carol));
+            svc.Register(ControlEffects.Gain(bear, bob));
+            svc.Register(ControlEffects.Gain(bear, carol));
             return svc.EffectiveController(bear).Name;
         }
 
