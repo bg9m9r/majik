@@ -177,8 +177,8 @@ public static class TurntimberSymbiosisFactory
     /// <param name="zoneService">Optional zone service for routing the
     /// Library → Battlefield move so ETB triggers fire.</param>
     /// <param name="agent">Optional explicit agent that owns the "you may
-    /// put a creature card" decision. When null, falls back to
-    /// <see cref="AgentRegistry.Get"/>; when no agent is registered either,
+    /// put a creature card" decision. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody answers either,
     /// picks the first eligible creature (deterministic pre-agent posture,
     /// matching <see cref="CollectedCompanyFactory"/>).</param>
     public static async ValueTask ResolveAsync(

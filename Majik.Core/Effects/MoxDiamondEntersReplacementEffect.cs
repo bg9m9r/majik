@@ -56,9 +56,9 @@ namespace Majik.Core.Effects;
 ///
 /// ## Agent selector
 /// The lifecycle takes a <see cref="Func{Player, IPlayerAgent}"/> so the
-/// caller can override the registered <see cref="AgentRegistry"/> lookup
-/// (tests pass a scripted agent directly). Falls back to
-/// <see cref="AgentRegistry.Get(Player)"/> when the selector is null
+/// caller can override who is asked
+/// (tests pass a scripted agent directly). Asks through the
+/// resolution's decisions (<c>ResolutionContext.DecisionsOf</c>) when the selector is null
 /// (production wiring path — same posture as
 /// <see cref="Majik.Core.CardData.Factories.AnnihilatorFactory"/>).
 ///

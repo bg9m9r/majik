@@ -132,9 +132,9 @@ public static class CollectedCompanyFactory
     /// <param name="zoneService">Optional zone service for routing the
     /// Library → Battlefield move so ETB triggers fire.</param>
     /// <param name="agent">Optional explicit agent that owns the
-    /// "up to two" pick decisions. When null, falls back to
-    /// <see cref="AgentRegistry.Get"/>; when no agent is registered
-    /// either, picks the first eligible candidate each slot
+    /// "up to two" pick decisions. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody
+    /// answers either, picks the first eligible candidate each slot
     /// (deterministic pre-agent posture).</param>
     public static async ValueTask ResolveAsync(
         Player caster,

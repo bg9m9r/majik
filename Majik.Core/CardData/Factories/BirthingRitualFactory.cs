@@ -185,9 +185,9 @@ public static class BirthingRitualFactory
     /// <param name="zoneService">Optional zone service for routing the
     /// Library → Battlefield move so ETB triggers fire.</param>
     /// <param name="agent">Optional explicit agent that owns the
-    /// "may sacrifice" + "may put" decisions. When null, falls back to
-    /// <see cref="AgentRegistry.Get"/>; when no agent is registered
-    /// either, declines both decisions (deterministic conservative
+    /// "may sacrifice" + "may put" decisions. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody
+    /// answers either, declines both decisions (deterministic conservative
     /// fallback — same posture as <see cref="CollectedCompanyFactory"/>
     /// for the agentless test path).</param>
     public static async ValueTask ResolveAsync(
