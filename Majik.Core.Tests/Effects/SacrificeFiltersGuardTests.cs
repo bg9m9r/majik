@@ -61,7 +61,7 @@ public sealed class SacrificeFiltersGuardTests
                     if (card is Creature self) { }
                 }
                 void Pick() {
-                    var chosen = agent.ChooseFromBattlefieldAsync(p, list, BotIntent.Sacrifice);
+                    var chosen = agent.ChooseFromBattlefieldAsync(p, list, optional: false, BotIntent.Sacrifice);
                     if (chosen == null || !chosen.HasType(CardType.Creature)) return;
                     var libraryCard = peeked.Where(c => c.HasType(CardType.Creature));
                 }

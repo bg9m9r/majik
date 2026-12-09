@@ -27,4 +27,7 @@ public enum Layer
     PT_Modify = 73,
     /// <summary>7d — P/T switching.</summary>
     PT_Switch = 74,
+    /// <summary>No layer: an effect on the rules of the game, which applies
+    /// after every layer and changes no characteristic (CR 613.11).</summary>
+    Rules = 80,
 }

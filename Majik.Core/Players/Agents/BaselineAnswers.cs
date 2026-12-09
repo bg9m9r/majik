@@ -266,7 +266,7 @@ public static class BaselineAnswers
     }
 
     public static async Task<ICard?> ChooseLibraryPickAsync(
-        IPlayerAgent agent, GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        IPlayerAgent agent, GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
     {
         // PLAN 01 (Slice C) shim — express as a declarative PickOne and route
         // through ChooseAsync. Default ChooseAsync returns the first candidate
@@ -346,7 +346,7 @@ public static class BaselineAnswers
     }
 
     public static async Task<ICard?> ChooseFromHandAsync(
-        IPlayerAgent agent, Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+        IPlayerAgent agent, Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
     {
         // PLAN 01 (Slice C) shim — declarative PickOne. Default ChooseAsync
         // returns the first candidate (legacy pre-agent behaviour). No
@@ -399,7 +399,7 @@ public static class BaselineAnswers
     }
 
     public static async Task<ICard?> ChooseFromBattlefieldAsync(
-        IPlayerAgent agent, Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+        IPlayerAgent agent, Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
     {
         // PLAN 01 (Slice C) shim — declarative PickOne, first-candidate default.
         var req = new ChoiceRequest(
@@ -528,7 +528,7 @@ public static class BaselineAnswers
     }
 
     public static async Task<ICard?> ChooseFromPileAsync(
-        IPlayerAgent agent, Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
+        IPlayerAgent agent, Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default)
     {
         // PLAN 01 (Slice C) shim — declarative PickOne, first-candidate default.
         var req = new ChoiceRequest(
@@ -537,10 +537,6 @@ public static class BaselineAnswers
         var chosen = await agent.ChooseAsync(null!, req, ct).ConfigureAwait(false);
         return chosen.Count > 0 ? (ICard)chosen[0] : null;
     }
-
-    public static Task<ICard?> ChooseOptionalFromPileAsync(
-        IPlayerAgent agent, Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
-        => agent.ChooseFromPileAsync(chooser, candidates, pileLabel, intent, ct);
 
     public static async Task<ICard?> ChooseFromRevealedAsync(
         IPlayerAgent agent, GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default)

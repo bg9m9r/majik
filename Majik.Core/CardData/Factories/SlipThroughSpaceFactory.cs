@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   discoverability. Same posture as <see cref="KozileksReturnFactory"/>.
 /// - <b>"Target creature can't be blocked this turn" (CR 509.1c)</b> — a
 ///   single 1..1 <see cref="TargetRequest"/> resolving into a single-target
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/>, EOT-scoped
 ///   (CR 514.2). Same restriction the {4},{T} ability of
 ///   <see cref="RoguesPassageFactory"/> installs (Demonic Dread installs the
@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   resolve-time <see cref="SpellDefinition"/> with one 1..1 "target
 ///   creature" <see cref="TargetRequest"/>. On resolution the chosen creature
 ///   is validated as still on the battlefield (CR 608.2b illegal-target
-///   check), then a single-target <see cref="CombatRestrictionEffect"/>
+///   check), then a single-target <c>RuleEffects.Cant</c>
 ///   (<see cref="CombatRestriction.CannotBeBlocked"/>,
 ///   <c>expiresAtEndOfTurn: true</c>) is registered on the target creature's
 ///   <see cref="Permanent.ActiveEffects"/>. Independently — the draw is not
@@ -171,6 +171,6 @@ public static class SlipThroughSpaceFactory
 
         // expiresAtEndOfTurn defaults to true → "this turn" (CR 514.2).
         target.ActiveEffects.Register(
-            new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, target));
+            RuleEffects.Cant(CombatRestriction.CannotBeBlocked, target));
     }
 }

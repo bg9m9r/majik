@@ -302,7 +302,7 @@ public sealed class RemovedPermanentSearchTests
         }
 
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
         {
             Offered.Add(candidates.Select(c => c.Name).ToArray());
             return Task.FromResult(FindsNothing || candidates.Count == 0 ? null : candidates[0]);

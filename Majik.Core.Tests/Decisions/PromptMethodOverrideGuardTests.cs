@@ -9,8 +9,6 @@ namespace Majik.Core.Tests.Decisions;
 /// (<c>AgentDecider.RouteOf</c>). Only <c>ChannelAgent</c> names one
 /// (<c>Decision.Via</c>), to hand a prompt method's call back to that method.
 /// Code that asks a question says what it is with a reason and an intent.
-/// One site is allowed by name until #5213: the optional pile pick of
-/// <c>EffectQuestions.MayFromPileAsync</c>, which is not a yes or no.
 /// </summary>
 [Trait("Category", "Guard")]
 public sealed class PromptMethodOverrideGuardTests
@@ -29,7 +27,7 @@ public sealed class PromptMethodOverrideGuardTests
             .Where(f => f.Count > 0 && f.Path != "Majik.Core/Decisions/ChannelAgent.cs")
             .ToList();
 
-        setters.Should().Equal([("Majik.Core/Decisions/EffectQuestions.cs", 1)],
+        setters.Should().BeEmpty(
             "ask with a DecisionReason and a BotIntent, and let RouteOf find the method");
     }
 

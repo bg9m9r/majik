@@ -253,7 +253,7 @@ public static class HopeOfGhirapurFactory
 
                 CastingRestrictions.AddNoncreatureSpellRestriction(chosen);
                 // CR 611.2b — until its controller's next turn begins.
-                ResolvingGame.Effects(rc, effects)?.Register(new UntilNextTurnTeardownEffect(
+                ResolvingGame.Effects(rc, effects)?.Register(RuleEffects.WhenItEnds(
                     () => CastingRestrictions.RemoveNoncreatureSpellRestriction(chosen)).UntilNextTurnOf(card.Controller ?? owner));
             });
 

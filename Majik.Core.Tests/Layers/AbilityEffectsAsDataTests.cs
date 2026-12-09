@@ -115,10 +115,11 @@ public sealed class AbilityEffectsAsDataTests : IDisposable
         copiedDrake.ActiveEffects!.EffectiveKeywords(copiedDrake).Should().BeEmpty();
     }
 
-    /// <summary>The engine's keyword effects are definitions. What is left in layer 6 as a class
-    /// is listed with the item that ports it; a card factory's own classes are step 6.9 (#4591).</summary>
+    /// <summary>The engine's keyword effects are definitions, and an effect on the rules is in no
+    /// layer (CR 613.11, <see cref="RuleEffects"/>): no engine class is a layer 6 effect. A card
+    /// factory's own classes are step 6.9 (#4591).</summary>
     [Fact]
-    public void NoEngineClass_IsALayer6Effect_BeyondTheListed()
+    public void NoEngineClass_IsALayer6Effect()
     {
         var declares = new Regex(@"override\s+Layer\s+Layer\b[^;{]*(=>|\{)[^;]*Layer\.Abilities");
         var offenders = Ratchet.Working.Files("Majik.Core")
@@ -126,18 +127,8 @@ public sealed class AbilityEffectsAsDataTests : IDisposable
             .Where(f => declares.IsMatch(Ratchet.Working.Read(f) ?? string.Empty))
             .Select(f => Path.GetFileNameWithoutExtension(f));
 
-        offenders.Should().BeEquivalentTo(
-            [
-                // They change no characteristic (CR 613.11), #5160.
-                "ActivationRestrictionEffect",
-                "CantBeBlockedExceptByEffect",
-                "CombatRestrictionEffect",
-                "LeoninArbiterSearchRestrictionEffect",
-                "PlayerHexproofUntilEndOfTurnEffect",
-                "SaddledEffect",
-                "UntilNextTurnTeardownEffect",
-            ],
-            "write a keyword effect with AbilityEffects, which makes data the layer engine reads");
+        offenders.Should().BeEmpty(
+            "write a keyword effect with AbilityEffects and an effect on the rules with RuleEffects, which make data");
         declares.IsMatch("public override Layer Layer => Layer.Abilities;").Should().BeTrue("the scan finds one");
     }
 

@@ -183,7 +183,7 @@ public class BoggartHarbingerTests
         agent.Setup(a => a.ChooseLibraryPickAsync(
                 It.IsAny<GameContext?>(),
                 It.IsAny<IReadOnlyList<ICard>>(),
-                It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((ICard?)null);
 
@@ -204,7 +204,7 @@ public class BoggartHarbingerTests
             agent.Verify(a => a.ChooseLibraryPickAsync(
                 It.IsAny<GameContext?>(),
                 It.Is<IReadOnlyList<ICard>>(list => list.Count == 1 && list[0] == goblinGuide),
-                It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()), Times.Once);
         }
         finally

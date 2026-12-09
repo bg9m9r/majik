@@ -99,10 +99,10 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
     public void CombatRestrictions_ApplyToTheAnimatedLand(string source)
     {
         var w = Build(source);
-        w.Svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, w.Animated));
+        w.Svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, w.Animated));
         w.Svc.HasRestriction(w.Animated, CombatRestriction.CannotBlock).Should().BeTrue();
         // The predicate form (Ensnaring Bridge): power read through the layers.
-        w.Svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotAttack, p => p.GetEffectivePower() >= 1));
+        w.Svc.Register(RuleEffects.Cant(CombatRestriction.CannotAttack, p => p.GetEffectivePower() >= 1));
         w.Svc.HasRestriction(w.Animated, CombatRestriction.CannotAttack).Should().BeTrue("the predicate restricts any creature, an animated land too");
     }
 
