@@ -776,8 +776,8 @@ public static class LandActivatedAbilityBinder
                     // The question therefore allows no decline.
                     var decisions = ctx.DecisionsOf(ctrl);
                     var pick = decisions != null
-                        ? (await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
-                            decisions, ctrl, ctx.Game, eligible, "creature or planeswalker card", ctx.Ct,
+                        ? (await Majik.Core.Decisions.EffectQuestions.FromLookedAtAsync(
+                            decisions, ctrl, ctx.Game, eligible, eligible, "creature or planeswalker card", ctx.Ct,
                             mayDecline: false).ConfigureAwait(false))!
                         : eligible[0];
 

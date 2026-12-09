@@ -207,8 +207,8 @@ public static class TurntimberSymbiosisFactory
         {
             var decisions = agent is null || ctx.Decisions.IsSeated(caster) ? ctx.Decisions : AgentDecisions.Of(agent);
             pick = decisions.IsSeated(caster)
-                ? await decisions.LibraryPickAsync(
-                    caster, ctx.Game, candidates,
+                ? await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, peeked, candidates,
                     "creature card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];

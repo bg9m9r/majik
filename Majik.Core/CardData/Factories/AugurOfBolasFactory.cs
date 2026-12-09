@@ -213,8 +213,8 @@ public static class AugurOfBolasFactory
             {
                 if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await ctx.Decisions.LibraryPickAsync(
-                        controller, ctx.Game, eligible,
+                    pick = await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, peeked, eligible,
                         "instant or sorcery card", ctx.Ct)
                         .ConfigureAwait(false);
 

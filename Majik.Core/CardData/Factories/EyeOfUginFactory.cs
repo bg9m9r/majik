@@ -120,7 +120,7 @@ public static class EyeOfUginFactory
                 // the prompt string surfaced to the agent so policies
                 // can score / filter by oracle wording.
                 ICard? pick = ctx.Decisions.IsSeated(owner)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         owner, ctx.Game, candidates,
                         "colorless creature card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

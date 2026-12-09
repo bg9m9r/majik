@@ -341,7 +341,6 @@ GibberingDescentFactory
 GildedGooseFactory
 GlaringFleshrakerFactory
 GlassCasketFactory
-GlasspoolMimicFactory
 GlasspoolShoreFactory
 GlenElendraArchmageFactory
 GlimmerlightFactory
@@ -686,11 +685,9 @@ PeltCollectorFactory
 PentadPrismFactory
 PerniciousDeedFactory
 PhantasmalBearFactory
-PhantasmalImageFactory
 PheliaExuberantShepherdFactory
 PhoenixChickFactory
 PhyrexianArenaFactory
-PhyrexianMetamorphFactory
 PhyrexianObliteratorFactory
 PilgrimsEyeFactory
 PinnacleEmissaryFactory
@@ -879,7 +876,6 @@ SoulsAttendantFactory
 SouredSpringsFactory
 SowingMycospawnFactory
 SparasHeadquartersFactory
-SparkDoubleFactory
 SparkElementalFactory
 SpawningPoolFactory
 SpellQuellerFactory
@@ -1067,7 +1063,6 @@ VengefulTrackerFactory
 VengevineFactory
 VenserShaperSavantFactory
 VesperlarkFactory
-VesuvaFactory
 VeteranExplorerFactory
 VexingBaubleFactory
 VexingDevilFactory

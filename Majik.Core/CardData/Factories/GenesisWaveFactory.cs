@@ -206,8 +206,8 @@ public static class GenesisWaveFactory
             ICard? pick;
             if (decisions.IsSeated(caster))
             {
-                pick = await decisions.LibraryPickAsync(
-                    caster, ctx.Game, candidates,
+                pick = await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, revealed, candidates,
                     $"permanent card with mana value {x} or less", ctx.Ct)
                     .ConfigureAwait(false);
 

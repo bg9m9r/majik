@@ -94,7 +94,6 @@ public class BoundLandProdPathTests
     [Theory]
     [InlineData("Urborg, Tomb of Yawgmoth")]  // additive-static (CES)
     [InlineData("Yavimaya, Cradle of Growth")] // additive-static (CES)
-    [InlineData("Vesuva")]                      // enters-as-copy replacement
     public void OffCardEffectLand_BuildsWithNoCardAbilities_BehaviourLivesOffCard(string name)
     {
         var card = BuildThroughProd(name)[name];

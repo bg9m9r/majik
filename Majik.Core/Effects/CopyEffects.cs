@@ -18,12 +18,14 @@ namespace Majik.Core.Effects;
 /// <param name="AddTypes">"It's a [type] in addition to its other types".</param>
 /// <param name="AddSubtypes">The same for subtypes.</param>
 /// <param name="RemoveSupertypes">"It isn't legendary".</param>
+/// <param name="AddKeywords">"It has [keyword]" (CR 707.9a).</param>
 public sealed record CopyExceptions(
     string? Name = null,
     (int Power, int Toughness)? PowerToughness = null,
     CardType[]? AddTypes = null,
     CardSubtype[]? AddSubtypes = null,
-    CardSupertype[]? RemoveSupertypes = null)
+    CardSupertype[]? RemoveSupertypes = null,
+    string[]? AddKeywords = null)
 {
     internal CopySpec ApplyTo(CopySpec copied)
     {
@@ -38,6 +40,9 @@ public sealed record CopyExceptions(
                 Types = values.Types.Union(AddTypes ?? []),
                 Subtypes = values.Subtypes.Union(AddSubtypes ?? []),
                 Supertypes = values.Supertypes.Except(RemoveSupertypes ?? []),
+                Abilities = values.Abilities.AddRange((AddKeywords ?? [])
+                    .Where(k => !values.Abilities.Any(a => a.Def is AbilityDef.Keyword has && has.Name == k))
+                    .Select(k => AbilityInstance.Printed(new AbilityDef.Keyword(k)))),
             },
             DefinedPowerToughness = PowerToughness is null ? copied.DefinedPowerToughness : null,
         };

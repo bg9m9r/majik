@@ -260,7 +260,7 @@ public static class TypedCyclingFactory
 
         var decisions = ctx.DecisionsOf(owner);
         ICard? pick = decisions != null
-            ? await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(decisions, owner, ctx.Game, candidates, kindLabel, ctx.Ct)
+            ? await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(decisions, owner, ctx.Game, candidates, kindLabel, ctx.Ct)
                 .ConfigureAwait(false)
             : candidates[0];
 

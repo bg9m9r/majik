@@ -94,7 +94,7 @@ public static class VampiricTutorFactory
                         // surfaced to the agent so policies can score /
                         // filter on oracle wording.
                         ICard? pick = ctx.Decisions.IsSeated(caster)
-                            ? (await ctx.Decisions.LibraryPickAsync(
+                            ? (await ctx.Decisions.SearchLibraryAsync(
                                 caster, ctx.Game, candidates,
                                 "any card", ctx.Ct).ConfigureAwait(false))
                             : candidates[0];

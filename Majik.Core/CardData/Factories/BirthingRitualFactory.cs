@@ -256,8 +256,8 @@ public static class BirthingRitualFactory
             var libraryCandidates = peeked.Where(IsEligible).ToList();
             if (libraryCandidates.Count > 0 && decisions != null)
             {
-                putPick = await decisions.LibraryPickAsync(
-                    controller, ctx.Game, libraryCandidates,
+                putPick = await decisions.FromLookedAtAsync(
+                    controller, ctx.Game, peeked, libraryCandidates,
                     $"creature card with mana value {xCap} or less", ctx.Ct)
                     .ConfigureAwait(false);
             }

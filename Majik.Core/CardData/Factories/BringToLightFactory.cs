@@ -173,7 +173,7 @@ public static class BringToLightFactory
                         if (candidates.Count == 0) return; // no legal pick — CR 701.19a shuffle still runs
 
                         pick = ctx.Decisions.IsSeated(caster)
-                            ? (await ctx.Decisions.LibraryPickAsync(
+                            ? (await ctx.Decisions.SearchLibraryAsync(
                                 caster, ctx.Game, candidates,
                                 "creature, instant, or sorcery card with mv ≤ colors spent", ctx.Ct).ConfigureAwait(false))
                             : candidates[0];

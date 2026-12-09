@@ -268,7 +268,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
         if (candidates.Count > 0)
         {
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, candidates,
                     $"{TutorTargetName} to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)

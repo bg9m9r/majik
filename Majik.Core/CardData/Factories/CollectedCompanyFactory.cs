@@ -169,8 +169,8 @@ public static class CollectedCompanyFactory
             if (candidates.Count == 0) break;
 
             ICard? pick = decisions.IsSeated(caster)
-                ? await decisions.LibraryPickAsync(
-                    caster, ctx.Game, candidates,
+                ? await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, peeked, candidates,
                     $"creature card with mana value {MaxManaValue} or less", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
