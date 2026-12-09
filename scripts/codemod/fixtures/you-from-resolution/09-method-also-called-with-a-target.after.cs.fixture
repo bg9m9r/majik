@@ -1,0 +1,22 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    // Resolve is also called with a target, whose controller is "its controller": left alone.
+    public static TriggeredAbility Build(Creature card, Creature target, Player owner) =>
+        new TriggeredAbility(source: card, controller: owner, effects: new IEffect[]
+        {
+            new Effect("mine", ctx => Resolve(card, owner, ctx)),
+            new Effect("theirs", ctx => Resolve(target, owner, ctx)),
+        });
+
+    private static ValueTask Resolve(Creature subject, Player owner, ResolutionContext ctx)
+    {
+        (subject.Controller ?? owner).LoseLife(1);
+        return ValueTask.CompletedTask;
+    }
+}

@@ -1,0 +1,20 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    public static TriggeredAbility Build(Creature card, Player owner, List<Player> others) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            Effect.WithContext("two reads, one lambda", rc =>
+            {
+                var first = rc.You(card);
+                // A nested lambda reads it too: it takes the same context.
+                if (others.Any(p => ReferenceEquals(p, rc.You(card)))) first.LoseLife(2);
+            }),
+            Effect.WithContext("and another", rc => (rc.You(card)).LoseLife(1)),
+        });
+}

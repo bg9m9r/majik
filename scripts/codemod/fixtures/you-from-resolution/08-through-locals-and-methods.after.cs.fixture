@@ -1,0 +1,38 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    // The usual shape: the effect is a local the ability names, and a private method takes the card.
+    public static TriggeredAbility Build(Creature card, Player owner)
+    {
+        var effect = Effect.WithContext("loot", rc => (rc.You(card)).LoseLife(1));
+        var viaMethod = new Effect("via method", ctx => Resolve(card, owner, ctx));
+        return new TriggeredAbility(source: card, controller: owner, effects: new IEffect[] { effect, viaMethod });
+    }
+
+    private static ValueTask Resolve(Creature card, Player owner, ResolutionContext ctx)
+    {
+        var controller = ctx.You(card);
+        controller.LoseLife(1);
+        return ValueTask.CompletedTask;
+    }
+
+    // Two abilities of one card share a local effect: its read is rewritten once.
+    public static void Two(Creature card, Player owner, List<TriggeredAbility> into)
+    {
+        var shared = Effect.WithContext("shared", rc => (rc.You(card)).LoseLife(1));
+        into.Add(new TriggeredAbility(source: card, controller: owner, effects: new IEffect[] { shared }));
+        into.Add(new TriggeredAbility(source: card, controller: owner, effects: new IEffect[] { shared }));
+    }
+
+    // A local computed when the ability is built is read at build time: not an effect body.
+    public static TriggeredAbility Early(Creature card, Player owner)
+    {
+        var who = card.Controller ?? owner;
+        return new TriggeredAbility(source: card, controller: owner, effects: new IEffect[] { new Effect("early", () => who.LoseLife(1)) });
+    }
+}
