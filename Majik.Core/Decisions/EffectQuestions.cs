@@ -121,7 +121,8 @@ internal static class EffectQuestions
     /// Top): <paramref name="chooser"/> orders the cards, first on top, and
     /// every one goes back on top. It is not a scry (CR 701.22): no card goes
     /// to the bottom and the game is told of no scry. A chooser with no seat
-    /// leaves the order as it is. Returns the cards looked at, in the order
+    /// leaves the order as it is; with one card or no seat no question is
+    /// asked, and the look is published to the chooser through <c>LookAt</c>. Returns the cards looked at, in the order
     /// they were put back.
     /// </summary>
     public static async Task<IReadOnlyList<ICard>> ReorderTopAsync(
@@ -134,7 +135,15 @@ internal static class EffectQuestions
         var peeked = ScryAction.Peek(libraryOwner, n);
         if (peeked.Count == 0) return peeked;
         IReadOnlyList<ICard> order = peeked;
-        if (peeked.Count > 1 && decisions.IsSeated(chooser))
+        if (peeked.Count < 2 || !decisions.IsSeated(chooser))
+        {
+            // No order to choose, so no question shows the cards: the look is
+            // still told to the chooser alone (CR 401.7, #4391).
+            Majik.Core.Events.LookAt.Publish(
+                Majik.Core.Events.EventBusRegistry.Get(chooser) ?? Majik.Core.Events.EventBusRegistry.Get(libraryOwner),
+                chooser, libraryOwner, Majik.Core.Zones.ZoneType.Library, peeked, label);
+        }
+        else
         {
             order = await decisions.Ask(
                 new ChooseOrder<ICard>(

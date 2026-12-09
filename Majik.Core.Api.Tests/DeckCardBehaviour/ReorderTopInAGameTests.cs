@@ -3,6 +3,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Events;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -84,5 +85,36 @@ public sealed class ReorderTopInAGameTests
         Offered(asked[0]).Should().Equal(before.Take(3), "the top three are offered, as they lie");
         Library(t).Should().Equal(before.Take(3).Reverse().Concat(before.Skip(3)),
             "all three go back on top in the order given and nothing goes to the bottom");
+    }
+    // With one card there is no order to choose, so no question shows it; the
+    // look is still told to the looker alone (CR 401.7, #4391).
+    [Fact]
+    public async Task HalimarDepths_WithOneCard_AsksNothing_AndShowsTheLookToItsControllerOnly()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Halimar Depths"], Library: ["Opt", "Island"], Wastes: 0),
+            new Seat());
+        var land = t.In(t.Alice, ZoneType.Hand, "Halimar Depths");
+        var before = new List<string>();
+        var asked = Reverse(t, before);
+        var seen = new List<CardRevealedEvent>();
+        t.Facade.EventBus.Subscribe<CardRevealedEvent>(e => { lock (seen) seen.Add(e); });
+        ICard? only = null;
+
+        await t.RunAsync(t.InMain(() =>
+        {
+            var library = t.Alice.Zones.Library.GetCards().ToList();
+            foreach (var c in library.Skip(1)) t.Alice.Zones.Library.RemoveCard(c);
+            only = library[0];
+            return new PlayLandCommand(land.InstanceId);
+        }));
+
+        t.Problems.Should().BeEmpty();
+        NoScryWasAsked(t);
+        asked.Should().BeEmpty("one card has no order to choose");
+        var looks = seen.Where(e => e.From == ZoneType.Library && ReferenceEquals(e.Card, only)).ToList();
+        looks.Should().ContainSingle("the controller is told the card they looked at");
+        looks[0].Viewers.Should().NotBeNull().And.ContainSingle().Which.Should().BeSameAs(t.Alice);
+        Library(t).Should().Equal(only!.Name);
     }
 }
