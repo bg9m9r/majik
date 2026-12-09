@@ -1149,6 +1149,10 @@ public class MatchFacadeBridgeTests
         bridge.Detach(matchId);
         await Task.WhenAll(clock.Runs).WaitAsync(HangGuard.Bound);
         errors.Should().BeEmpty();
+        // The inert facade reports no wedge even when the watchdog fires (it
+        // only arms itself again), so errors alone cannot show it never fired:
+        // a fire would leave a timer beyond the Attach's and the five bumps'.
+        clock.Runs.Should().HaveCount(6, "Attach armed one timer and each bump replaced it; none fired and re-armed");
     }
 
     [Fact]
