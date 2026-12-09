@@ -13,9 +13,9 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 
 /// <summary>
 /// #5166 — "loses all abilities" (Merfolk Trickster) leaves alone every effect
-/// that is not a static ability of the creature (CR 611.2). Its static ability
-/// that applied before layer 6 (CR 613.6) has no creature a real game builds
-/// yet (#3654); LostAbilitiesGuardTests asks that of every layer. #5193 — a face-down permanent starts the layers as the
+/// that is not a static ability of the creature (CR 611.2). What its own static
+/// ability does before layer 6 (CR 613.6) is asked of every layer by
+/// LostAbilitiesGuardTests. #5193 — a face-down permanent starts the layers as the
 /// 2/2 of CR 708.2a, whatever card is under it (CR 613.2b), and that is what a
 /// copy of it takes (CR 707.2).
 /// </summary>
