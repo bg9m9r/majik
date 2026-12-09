@@ -190,7 +190,7 @@ public static class SpringbloomDruidFactory
         if (firstCandidates.Count > 0)
         {
             ICard? first = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, firstCandidates,
                     "basic land card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
@@ -205,7 +205,7 @@ public static class SpringbloomDruidFactory
         if (secondCandidates.Count > 0)
         {
             ICard? second = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, secondCandidates,
                     "basic land card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)

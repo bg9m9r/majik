@@ -121,7 +121,7 @@ public static class GoblinMatronFactory
                 if (candidates.Count == 0) return;
 
                 ICard? pick = ctx.Decisions.IsSeated(owner)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         owner, ctx.Game, candidates,
                         "Goblin card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

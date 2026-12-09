@@ -699,7 +699,7 @@ public static class OracleTriggeredAbilityBinder
                     if (candidates.Count > 0)
                     {
                         ICard? pick = agent != null
-                            ? (await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
+                            ? (await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(
                                 agent, controller, fxCtx.Game, candidates, "colorless creature card", fxCtx.Ct)
                                 .ConfigureAwait(false))
                             : candidates[0];

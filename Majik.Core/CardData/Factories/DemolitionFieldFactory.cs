@@ -173,7 +173,7 @@ public static class DemolitionFieldFactory
         if (candidates.Count > 0)
         {
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, null, candidates,
                     "basic land card", ctx.Ct)
                     .ConfigureAwait(false)
