@@ -119,10 +119,10 @@ public static class ExpressiveIterationFactory
         if (decisions.IsSeated(caster) && peeked.Count > 0)
         {
             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-            pickForHand = (await decisions.LibraryPickAsync(
+            pickForHand = await decisions.LibraryPickAsync(
                 caster, ctx.Game, peeked,
-                "card to put into your hand", ctx.Ct, mayDecline: false)
-                .ConfigureAwait(false))!;
+                "card to put into your hand", ctx.Ct)
+                .ConfigureAwait(false) ?? peeked[0];
         }
         else
         {
@@ -141,10 +141,10 @@ public static class ExpressiveIterationFactory
         if (decisions.IsSeated(caster) && remaining.Count > 0)
         {
             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-            pickForBottom = (await decisions.LibraryPickAsync(
+            pickForBottom = await decisions.LibraryPickAsync(
                 caster, ctx.Game, remaining,
-                "card to put on the bottom of your library", ctx.Ct, mayDecline: false)
-                .ConfigureAwait(false))!;
+                "card to put on the bottom of your library", ctx.Ct)
+                .ConfigureAwait(false) ?? remaining[0];
         }
         else
         {

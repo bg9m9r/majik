@@ -32,9 +32,13 @@ public sealed class LibraryPickDecisionTests
             Task.FromResult(++Asked == 1 ? null : candidates[^1]);
     }
 
-    /// <summary>Sea Gate Oracle: "put one of them into your hand".</summary>
+    /// <summary>
+    /// Sea Gate Oracle: "put one of them into your hand" (CR 608.2d). The
+    /// prompt cannot say a card must be taken (#5199), so "none" is not
+    /// refused: the card takes the first.
+    /// </summary>
     [Fact]
-    public async Task ACardThatMustBeTaken_IsAskedForAgain_AfterNone()
+    public async Task ACardThatMustBeTaken_IsTaken_WhenTheSeatAnswersNone()
     {
         using var game = new TestGame();
         var library = new[] { "Forest", "Island", "Mountain" }
@@ -47,8 +51,8 @@ public sealed class LibraryPickDecisionTests
 
         await game.ResolveAsync();
 
-        seat.Asked.Should().Be(2);
-        library[1].Zone.Should().Be(ZoneType.Hand, "the second answer is the one taken");
+        seat.Asked.Should().Be(1, "an answer the prompt allows is not refused");
+        library[0].Zone.Should().Be(ZoneType.Hand);
     }
 
     /// <summary>A search for a card with a stated quality may find nothing.</summary>

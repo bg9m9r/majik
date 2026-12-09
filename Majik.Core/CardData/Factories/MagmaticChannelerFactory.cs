@@ -196,9 +196,9 @@ public static class MagmaticChannelerFactory
                 ICard chosen = exiled[0];
                 if (ctx.Decisions.IsSeated(controller))
                 {
-                    chosen = (await ctx.Decisions.LibraryPickAsync(
+                    chosen = await ctx.Decisions.LibraryPickAsync(
                         controller, ctx.Game, exiled.Cast<ICard>().ToList(),
-                        "card to play this turn", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
+                        "card to play this turn", ctx.Ct).ConfigureAwait(false) ?? exiled[0];
                 }
 
                 // CR 118.9 — "You may play that card this turn": stamp a

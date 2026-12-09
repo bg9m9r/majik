@@ -183,9 +183,9 @@ public static class MemoryDelugeFactory
                         {
                             // TODO: drop sync-over-async once IEffect.Execute
                             // becomes async.
-                            pick = (await ctx.Decisions.LibraryPickAsync(
+                            pick = await ctx.Decisions.LibraryPickAsync(
                                 caster, ctx.Game, peeked,
-                                "card to put into your hand", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
+                                "card to put into your hand", ctx.Ct).ConfigureAwait(false) ?? peeked[0];
                         }
                         else
                         {

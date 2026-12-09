@@ -163,8 +163,8 @@ public static class WakerOfWavesFactory
         ICard? pick = ctx.Decisions.IsSeated(controller)
             ? await ctx.Decisions.LibraryPickAsync(
                 controller, ctx.Game, top2,
-                "any card", ctx.Ct, mayDecline: false)
-                .ConfigureAwait(false)
+                "any card", ctx.Ct)
+                .ConfigureAwait(false) ?? top2[0]
             : top2[0];
 
         foreach (var c in top2)
