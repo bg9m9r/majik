@@ -71,13 +71,19 @@ public static class PlayPermissions
 
     /// <summary>CR 601.3 — each way a permission lets <paramref name="player"/>
     /// cast a card outside their hand, on this turn.</summary>
+    /// <param name="asCast">CR 601.3e — false (the offer): a card is listed when
+    /// any face it could be cast as meets a permission's filter
+    /// (<see cref="CastFaces.AnyFaceMeets"/>). True (the judge, <c>CastFrom</c>
+    /// and <c>CastCosts</c>): the card is already read as the face proposed, and
+    /// only that face is judged, so one permission's filter never lends its
+    /// price to a face only another permission covers.</param>
     public static IEnumerable<PermittedCast> Casts(
-        Player player, IReadOnlyList<Player> players, Player activePlayer, int turnNumber)
+        Player player, IReadOnlyList<Player> players, Player activePlayer, int turnNumber, bool asCast = false)
     {
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(players);
         var onTheirTurn = ReferenceEquals(player, activePlayer);
-        return FromLibraryTop(player, onTheirTurn)
+        return FromLibraryTop(player, onTheirTurn, asCast)
             .Concat(FromOwnGraveyard(player, onTheirTurn, turnNumber))
             .Concat(FromAnyGraveyard(player, players))
             .Concat(FromAnyExile(player, players))
@@ -104,11 +110,13 @@ public static class PlayPermissions
         }
     }
 
-    private static IEnumerable<PermittedCast> FromLibraryTop(Player player, bool onTheirTurn)
+    private static IEnumerable<PermittedCast> FromLibraryTop(Player player, bool onTheirTurn, bool asCast)
     {
         if (TopOfLibrary(player) is not { } top || IsLand(top)) yield break;
         var covering = Holding(player, ZoneType.Library, onTheirTurn)
-            .Where(g => CastFaces.AnyFaceMeets(top, player, face => g.Permission.Spells?.Invoke(face) == true))
+            .Where(g => asCast
+                ? g.Permission.Spells?.Invoke(top) == true
+                : CastFaces.AnyFaceMeets(top, player, face => g.Permission.Spells?.Invoke(face) == true))
             .ToList();
         // The player chooses which permission to cast under (CR 601.2b).
         if (covering.Any(g => g.Permission.InsteadOfManaCost is null))

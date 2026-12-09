@@ -56,7 +56,7 @@ internal static class CastFrom
         // caster's own is the whole permission.
         if (Holds(caster.Zones.Hand.GetCards(), card)) return null;
 
-        var permitted = PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber)
+        var permitted = PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber, asCast: true)
             .Where(p => ReferenceEquals(p.Card, card));
         foreach (var way in permitted)
         {

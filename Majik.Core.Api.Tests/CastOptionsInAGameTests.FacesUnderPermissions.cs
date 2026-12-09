@@ -57,6 +57,28 @@ public partial class CastOptionsInAGameTests
         bob.LifeTotal.Should().Be(20);
     }
 
+    // CR 601.3e / 118.9 — with Augur of Autumn (creatures, for their mana cost)
+    // and Bolas's Citadel (any spell, for life), Stomp is covered only by the
+    // Citadel: it may not borrow Augur's price because the card's other face is
+    // a creature. The judge reads the face proposed, not any face.
+    [Fact]
+    public async Task UnderAugurAndCitadel_TheAdventureIsNotCastForItsManaCost()
+    {
+        var t = Build([.. CovenCreatures, ("Bolas's Citadel", ZoneType.Battlefield), ("Bonecrusher Giant", ZoneType.Exile)],
+            [CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain], Nothing, NoLands);
+        var giant = t.Find(t.Alice, "Bonecrusher Giant");
+        var bob = t.Bob;
+
+        var (refusal, prompt) = await SubmitOnce(t,
+            () => new CastSpellCommand(giant.InstanceId, [bob.Id], null, null, CastOptionId: "adventure"),
+            MainPhase, onRefused: null, decide: Decide(OnTop(t, giant)));
+
+        refusal.Should().NotBeNull("only the Citadel covers Stomp, and it casts for life, not mana (CR 118.9)");
+        prompt.LegalActions!.CastOptions.Should().NotContain(o => o.CardInstanceId == giant.InstanceId && o.Id == "adventure");
+        giant.Zone.Should().Be(ZoneType.Library);
+        bob.LifeTotal.Should().Be(20);
+    }
+
     [Fact]
     public async Task UnderAPermissionForAnyCard_TheAdventureIsOffered_AsWellAsTheCreature()
     {

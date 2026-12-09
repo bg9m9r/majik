@@ -147,7 +147,7 @@ internal static class CastCosts
     {
         var (card, caster) = (proposal.Card, proposal.Caster);
         if (!proposal.WhileResolving
-            && PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber)
+            && PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber, asCast: true)
             .Any(way => ReferenceEquals(way.Card, card) && way.Cost is { } price && SamePrice(price, proposed)))
         {
             return true;
