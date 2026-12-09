@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -119,17 +120,11 @@ public static class TormentingVoiceFactory
                 var hand = caster.Zones.Hand.GetCards().ToList();
                 if (hand.Count > 0)
                 {
-                    ICard? pick;
-                    if (agent != null)
-                    {
-                        pick = (await agent.ChooseFromHandAsync(caster, hand, BotIntent.Discard).ConfigureAwait(false));
-                        if (pick == null || pick.Zone != ZoneType.Hand)
-                            pick = hand[^1];
-                    }
-                    else
-                    {
-                        pick = hand[^1];
-                    }
+                    var pick = agent != null
+                        ? await AgentDecisions.Of(agent)
+                            .FromHandAsync(caster, hand, BotIntent.Discard, otherwise: hand[^1])
+                            .ConfigureAwait(false)
+                        : hand[^1];
                     caster.Zones.Hand.RemoveCard(pick);
                     caster.Zones.Graveyard.AddCard(pick);
                     pick.SetZone(ZoneType.Graveyard);

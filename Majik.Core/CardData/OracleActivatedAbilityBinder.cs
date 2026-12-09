@@ -50,7 +50,12 @@ namespace Majik.Core.CardData;
 ///     expiry) — the all-positive form is exactly the primitive Fiery Hellhound
 ///     uses; a signed delta (a negative power/toughness leg, as on Aetherling /
 ///     Canyon Crab / Darklit Gargoyle / the Flowstone cycle) is equally sound to
-///     re-home because the effect adds the raw signed ints to the bearer.</item>
+///     re-home because the effect adds the raw signed ints to the bearer.
+///     Also read (#5154): "… and gains &lt;keyword&gt;", "+X/+X …, where X is …"
+///     (its power or toughness, your life total, cards in your hand, creature
+///     cards in your graveyard, permanents you control of a noun, the sacrificed
+///     creature's power; read as the ability resolves, CR 608.2h) and
+///     "Activate only as a sorcery".</item>
 ///   <item><b>Mass-pump-other (anthem-grant)</b> —
 ///     <c>"{cost}: Other creatures you control get ±X/±Y until end of turn."</c>
 ///     The controller-scoped, board-wide sibling of the targeted pump-other
@@ -159,7 +164,7 @@ namespace Majik.Core.CardData;
 ///     Layer 6; CR 514.2 expiry). ONLY the closed set of simple,
 ///     parameter-free combat/evasion keywords is reconstructed (flying, first
 ///     strike, double strike, deathtouch, trample, lifelink, vigilance, haste,
-///     reach, menace, indestructible, hexproof) — a parameterised or unknown
+///     reach, menace, indestructible, hexproof, fear, swampwalk) — a parameterised or unknown
 ///     keyword is skipped as unsound. Sound to re-home: the effect targets the
 ///     bearer, never the exiled card.</item>
 ///   <item><b>Targeted keyword grant</b> —
@@ -431,13 +436,14 @@ public static class OracleActivatedAbilityBinder
         @"Remove (?:a|one|two|three|four|five|\d+) \+1/\+1 counters? from this creature";
 
     // A sacrifice cost token (CR 701.21) — "Sacrifice a/an/another <noun>
-    // [or <noun>]", the noun a card type or subtype (PermanentNoun reads it).
+    // [or <noun>]", the noun a card type or subtype, or a subtype and
+    // "creature" ("an Atog creature"; PermanentNoun reads it).
     // Re-source-safe: it sacrifices ONE matching permanent the BEARER's
     // CONTROLLER controls (SacrificeFilteredCost, #2831), and "another" excludes
     // the bearer. An unrecognised noun makes the token unsound and the clause is
     // skipped. The token contains no comma, so the ", " cost-list split is safe.
     private const string SacrificeTypedToken =
-        @"Sacrifice (?:an?|another) [A-Za-z]+(?: or [A-Za-z]+)?";
+        @"Sacrifice (?:an?|another) [A-Za-z]+(?: creature)?(?: or [A-Za-z]+)?";
 
     private const string ManaRunToken = @"(?:\{(?:\d+|[WUBRGC]|[WUBRG2]/[WUBRG])\})+";
 
@@ -453,7 +459,7 @@ public static class OracleActivatedAbilityBinder
 
     // Matches a single sacrifice cost token: the article and the noun.
     private static readonly Regex SacrificeTypedTokenRegex = new(
-        @"^Sacrifice (?<article>an?|another) (?<noun>[A-Za-z]+(?: or [A-Za-z]+)?)$",
+        @"^Sacrifice (?<article>an?|another) (?<noun>[A-Za-z]+(?: creature)?(?: or [A-Za-z]+)?)$",
         RegexOptions.IgnoreCase);
 
     // Spelled-out small counts that appear on real "Remove N +1/+1 counters"
@@ -470,21 +476,31 @@ public static class OracleActivatedAbilityBinder
             ["five"] = 5,
         };
 
-    // "{cost}: This creature gets ±X/±Y until end of turn.[ Activate only once
-    // each turn.| Activate no more than twice each turn.]" — the one reading of
+    // "{cost}: This creature gets ±N/±N[ and gains <keyword>] until end of
+    // turn[, where X is …].[ Activate only once each turn.| Activate no more
+    // than twice each turn.][ Activate only as a sorcery.]" — the one reading of
     // the self-pump line, for a card's own printed ability (BindPrinted) and for
     // a granted one (RebuildActivatedAbilities). Each delta carries its own sign
-    // (Aetherling's +1/-1, CR 613.4c). The subject is "this creature" or the
-    // card's own name (CR 201.5), checked in TryBuildSelfPump. Any other rider
-    // ("and gains …", "for each …", "where X is …") is not this shape.
+    // (Aetherling's +1/-1, CR 613.4c) and may be X. The subject is "this
+    // creature" or the card's own name (CR 201.5), checked in TryBuildSelfPump.
+    // The keyword is one of GrantableKeywords and X one of ReadSelfPumpX's
+    // phrases. Any other rider ("for each …", a second sentence) is not this
+    // shape.
     private const string SelfPumpCostToken =
         @"(?:" + CostToken + @"|Discard a card|Pay \d+ life)";
 
     private static readonly Regex SelfPumpRegex = new(
         @"^(?<cost>" + SelfPumpCostToken + @"(?:\s*,\s*" + SelfPumpCostToken + @")*)\s*:\s*"
-        + @"(?<subject>[^.:""]+?) gets (?<p>[+-]\d+)/(?<t>[+-]\d+) until end of turn\."
-        + @"(?<limit> Activate only once each turn\.| Activate no more than twice each turn\.)?$",
+        + @"(?<subject>[^.:""]+?) gets (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X))"
+        + @"(?: and gains (?<keyword>[a-z]+(?: [a-z]+)?))? until end of turn"
+        + @"(?:, where X is (?<x>[^.]+))?\."
+        + @"(?<limit> Activate only once each turn\.| Activate no more than twice each turn\.)?"
+        + @"(?<sorcery> Activate only as a sorcery\.)?$",
         RegexOptions.IgnoreCase);
+
+    // "the number of artifacts you control" — the noun is PermanentNoun's.
+    private static readonly Regex ControlledCountRegex = new(
+        @"^the number of (?<noun>.+) you control$", RegexOptions.IgnoreCase);
 
     // "{cost}: Target creature gets ±X/±Y until end of turn."
     // A TARGETED pump (pump-OTHER) — the activated sibling of firebreathing where
@@ -679,7 +695,7 @@ public static class OracleActivatedAbilityBinder
     // A self-source on-demand protection grant is a classic activated payoff on
     // real creature cards. Sound to re-home: the BEARER is ONLY the source /
     // cost-payer (its own {T} cost taps it); the ProtectionAbility lands on the
-    // CHOSEN target creature via a self-sourced GrantAbilityEffect against the
+    // CHOSEN target creature via a self-sourced layer 6 grant against the
     // target's OWN ActiveEffects (CR 613.1f Layer 6) — never the exiled imprinted
     // card and never the bearer itself. The "you control" candidate filter scopes
     // to the bearer's controller-side creatures (a RESTRICTED filter, but a sound
@@ -821,6 +837,8 @@ public static class OracleActivatedAbilityBinder
             ["menace"] = "Menace",
             ["indestructible"] = "Indestructible",
             ["hexproof"] = "Hexproof",
+            ["fear"] = "Fear",
+            ["swampwalk"] = "Swampwalk",
         };
 
     // "{cost}: Put a/N +1/+1 counter(s) on this creature."
@@ -1517,27 +1535,79 @@ public static class OracleActivatedAbilityBinder
         var costs = TryBuildCostList(pump.Groups["cost"].Value, bearer, controller);
         if (costs == null) return null; // unsound cost token — skip
 
-        var effect = Definitions.CardDefRuntime.BuildPumpSelfEffect(
-            new Definitions.PumpSelfEffectDef
-            {
-                Power = int.Parse(pump.Groups["p"].Value, System.Globalization.CultureInfo.InvariantCulture),
-                Toughness = int.Parse(pump.Groups["t"].Value, System.Globalization.CultureInfo.InvariantCulture),
-            },
-            bearer);
+        string? keyword = null;
+        if (pump.Groups["keyword"].Success
+            && !GrantableKeywords.TryGetValue(pump.Groups["keyword"].Value, out keyword))
+        {
+            return null; // a keyword this binder does not grant
+        }
 
-        // CR 602.5b — "Activate only once each turn" and "no more than twice".
+        var (power, powerPerX) = ReadPumpLeg(pump.Groups["p"].Value);
+        var (toughness, toughnessPerX) = ReadPumpLeg(pump.Groups["t"].Value);
+        var hasX = powerPerX != 0 || toughnessPerX != 0;
+        var where = pump.Groups["x"];
+        if (hasX != where.Success) return null;
+        var rider = new Definitions.PumpSelfRider
+        {
+            Keyword = keyword,
+            PowerPerX = powerPerX,
+            ToughnessPerX = toughnessPerX,
+        };
+        if (hasX)
+        {
+            if (ReadSelfPumpX(where.Value, costs) is not { } x) return null;
+            rider = rider with { X = x.Kind, Counted = x.Counted };
+        }
+
+        var effect = Definitions.CardDefRuntime.BuildPumpSelfEffect(
+            new Definitions.PumpSelfEffectDef { Power = power, Toughness = toughness },
+            bearer,
+            rider);
+
+        // CR 602.5b — "Activate only once each turn" and "no more than twice";
+        // CR 602.5d — "Activate only as a sorcery".
         var limit = pump.Groups["limit"];
         return new ActivatedAbility(
             source: bearer,
             controller: controller,
             costs: costs,
-            effects: new[] { effect })
+            effects: new[] { effect },
+            sorcerySpeed: pump.Groups["sorcery"].Success)
         {
             OnceEachTurn = limit.Success,
             TimesEachTurn = limit.Value.Contains("twice", StringComparison.OrdinalIgnoreCase)
                 ? static _ => 2
                 : null,
         };
+    }
+
+    // "+2" is the number 2; "-X" is no number and one negative X.
+    private static (int Number, int PerX) ReadPumpLeg(string leg) =>
+        leg.EndsWith("X", StringComparison.OrdinalIgnoreCase)
+            ? (0, leg[0] == '-' ? -1 : 1)
+            : (int.Parse(leg, System.Globalization.CultureInfo.InvariantCulture), 0);
+
+    // The phrases of "where X is …", or null for one not read here.
+    private static (Definitions.PumpSelfX Kind, PermanentNoun? Counted)? ReadSelfPumpX(
+        string phrase, List<ICost> costs)
+    {
+        Definitions.PumpSelfX? kind = phrase.ToLowerInvariant() switch
+        {
+            "its power" => Definitions.PumpSelfX.ItsPower,
+            "its toughness" => Definitions.PumpSelfX.ItsToughness,
+            "your life total" => Definitions.PumpSelfX.YourLife,
+            "the number of cards in your hand" => Definitions.PumpSelfX.CardsInYourHand,
+            "the number of creature cards in your graveyard" => Definitions.PumpSelfX.CreatureCardsInYourGraveyard,
+            "the sacrificed creature's power" when costs.OfType<IRecordsSacrifice>().Any() =>
+                Definitions.PumpSelfX.SacrificedCreaturesPower,
+            _ => null,
+        };
+        if (kind is { } known) return (known, null);
+
+        var controlled = ControlledCountRegex.Match(phrase);
+        return controlled.Success && PermanentNoun.Parse(controlled.Groups["noun"].Value) is { } noun
+            ? (Definitions.PumpSelfX.PermanentsYouControl, noun)
+            : null;
     }
 
     // CR 201.5 / 201.5c — "this creature", the card's name, or the part before
@@ -3397,7 +3467,7 @@ public static class OracleActivatedAbilityBinder
     /// (Mother of Runes / Giver of Runes shape, CR 702.16 / 601.2c.) Re-homed so
     /// the BEARER is ONLY the source / cost-payer; the
     /// <see cref="ProtectionAbility"/> lands on the CHOSEN target creature via a
-    /// self-sourced <see cref="GrantAbilityEffect"/> (CR 613.1f Layer 6, EOT
+    /// self-sourced <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f Layer 6, EOT
     /// expiry per CR 514.2) registered against the TARGET's own
     /// <see cref="Creature.ActiveEffects"/> — never the exiled imprinted card and
     /// never the bearer. The bearer need NOT be a creature (a non-creature bearer
@@ -3436,11 +3506,8 @@ public static class OracleActivatedAbilityBinder
                     // through the continuous-effects layer. Source = the target
                     // itself (the grant lives while the target is on the
                     // battlefield), never the exiled imprinted card.
-                    var grant = new GrantAbilityEffect(
-                        source: chosen,
-                        target: chosen,
-                        ability: protection,
-                        expiresAtEndOfTurn: true);
+                    var grant = AbilityEffects.Gains(
+                        chosen, GrantedAbility.Of(protection, "protection from the chosen color"));
                     chosen.ActiveEffects.Register(grant);
                     // Sync immediately so target legality reads the grant on the
                     // same priority window (CR 117.5 / CR 700.2a).

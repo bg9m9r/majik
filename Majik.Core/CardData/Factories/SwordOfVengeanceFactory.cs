@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SwordOfFireAndIceFactory"/>.
 /// - <b>"has first strike, vigilance, trample, and haste"</b>
 ///   (CR 702.7 / 702.20 / 702.19 / 702.10) — four Layer-6
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f) each
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f) each
 ///   re-projecting a fresh <see cref="KeywordAbility"/> onto the live
 ///   equipped creature. Each selector reads
 ///   <see cref="Permanent.AttachedTo"/> at sync time, so re-equipping
@@ -116,7 +116,7 @@ public static class SwordOfVengeanceFactory
         //  trample, and haste."
         // The boost + all four grants gate on the source being on the
         // battlefield AND attached (effect IsActive checks /
-        // GrantAbilityEffect selector reads card.AttachedTo at sync time).
+        // layer 6 grant selector reads card.AttachedTo at sync time).
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
@@ -132,11 +132,7 @@ public static class SwordOfVengeanceFactory
             foreach (var keyword in GrantedKeywords)
             {
                 var kw = keyword; // capture per-iteration
-                continuousEffects.Register(new GrantAbilityEffect(
-                    source: card,
-                    targetSelector: () => card.AttachedTo,
-                    abilityFactory: bearer =>
-                        new KeywordAbility(kw, bearer, bearer.Controller ?? owner)));
+                continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword(kw)));
             }
         }
 

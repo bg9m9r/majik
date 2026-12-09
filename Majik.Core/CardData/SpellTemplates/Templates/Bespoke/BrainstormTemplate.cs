@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates;
@@ -75,12 +76,11 @@ public sealed class BrainstormTemplate : ISpellTemplate
             var returnCount = Math.Min(2, hand.Count);
             if (returnCount == 0) return;
 
-            IReadOnlyList<ICard> ordered = rc.AgentFor(caster) is { } agent
-                ? await agent.ChooseAndOrderFromHandAsync(caster, hand, returnCount, BotIntent.LibraryReorder)
-                    .ConfigureAwait(false)
-                : Array.Empty<ICard>();
             // With no agent to ask: the two newest cards, the newest on top.
-            if (ordered.Count < returnCount) ordered = hand.Skip(hand.Count - returnCount).Reverse().ToList();
+            IReadOnlyList<ICard> ordered = rc.Decisions.IsSeated(caster)
+                ? await rc.Decisions.OrderFromHandAsync(caster, hand, returnCount, BotIntent.LibraryReorder)
+                    .ConfigureAwait(false)
+                : hand.Skip(hand.Count - returnCount).Reverse().ToList();
 
             // Library top is index 0 (see LibrarySpellFactory.DrawCards_).
             for (var i = ordered.Count - 1; i >= 0; i--)

@@ -23,9 +23,9 @@ namespace Majik.Core.CardData.Factories;
 ///   shared generalized <see cref="EntersAsCopyReplacement"/> with
 ///   <see cref="EntersAsCopyReplacement.SourceFilter.ArtifactOrCreature"/> and
 ///   pool <see cref="EntersAsCopyReplacement.CopyPool.AnyBattlefield"/>. The
-///   generalized path registers a <see cref="CopyCharacteristicsEffect"/>
+///   generalized path registers a <see cref="CopyEffects"/>
 ///   (CR 707.2) so a NONCREATURE artifact is a legal copy source — closing the
-///   gap that the legacy creature-only <see cref="CopyEffect"/> path left open.
+///   gap that the legacy creature-only <see cref="CopyEffects"/> path left open.
 /// - <b>"it's an artifact in addition to its other types" (CR 706.9c /
 ///   613.1d)</b> via <see cref="EntersAsCopyReplacement.Options.AddTypeOnCopy"/>
 ///   = <see cref="CardType.Artifact"/> — a Layer-4 <see cref="TypeEffects.AddType"/>

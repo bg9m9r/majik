@@ -1,0 +1,4 @@
+card	line	proved by	text
+Seething Pathblazer	hash	e1a66d4bdf2c392a	
+Seething Pathblazer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Elemental Warrior 2/2
+Seething Pathblazer	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	Sacrifice an Elemental: This creature gets +2/+0 and gains first strike until end of turn.

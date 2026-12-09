@@ -1,0 +1,4 @@
+card	line	proved by	text
+Flame-Chain Mauler	hash	8cf0f720f9bdb075	
+Flame-Chain Mauler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Elemental Warrior 2/2
+Flame-Chain Mauler	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{1}{R}: This creature gets +1/+0 and gains menace until end of turn.

@@ -24,7 +24,7 @@ public class LayerSystemExtensionsTests
             subtypes: new[] { CardSubtype.Beast }));
         var clone = _game.Place(_alice, new Creature("Clone", "3U", 0, 0));
 
-        svc.Register(new CopyEffect(clone, hillGiant));
+        CopyEffects.RegisterCopy(svc, clone, hillGiant);
 
         clone.Power.Should().Be(3);
         clone.Toughness.Should().Be(3);
@@ -36,7 +36,7 @@ public class LayerSystemExtensionsTests
         var svc = _game.Services.Effects;
         var hillGiant = _game.Place(_alice, new Creature("Hill Giant", "3R", 3, 3));
         var clone = _game.Place(_alice, new Creature("Clone", "3U", 0, 0));
-        svc.Register(new CopyEffect(clone, hillGiant));
+        CopyEffects.RegisterCopy(svc, clone, hillGiant);
         // +1/+1 counter — applied last at 7c.
         clone.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne);
 
@@ -52,7 +52,7 @@ public class LayerSystemExtensionsTests
         var svc = _game.Services.Effects;
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        svc.Register(new ControlChangeEffect(bear, _bob));
+        svc.Register(ControlEffects.Gain(bear, _bob));
 
         svc.EffectiveController(bear).Should().BeSameAs(_bob);
     }
@@ -63,7 +63,7 @@ public class LayerSystemExtensionsTests
         var svc = _game.Services.Effects;
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var swap = new ControlChangeEffect(bear, _bob);
+        var swap = ControlEffects.Gain(bear, _bob);
         svc.Register(swap);
         svc.EffectiveController(bear).Should().BeSameAs(_bob);
 

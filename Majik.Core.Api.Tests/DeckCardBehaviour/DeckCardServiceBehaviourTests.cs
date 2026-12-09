@@ -32,7 +32,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
     private static readonly IReadOnlyDictionary<string, string> Broken = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Cori-Steel Cutter"] = "the second spell of the turn made no Monk token (flurry)",
-        ["Kataki, War's Wage"] = "Bob kept Mishra's Bauble through his upkeep without paying {1}",
         ["Magus of the Moon"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Island, taps for {U} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",

@@ -13,34 +13,18 @@ namespace Majik.Core.Effects;
 /// and, on apply, installs a copy of the chosen source onto the entering
 /// permanent.
 ///
-/// ## Two copy machineries
+/// ## Riders (CR 707.9)
 /// <list type="bullet">
-///   <item><b>Creature-only legacy path</b> (the original 3-arg constructor):
-///   registers a <see cref="CopyEffect"/> (mirrors printed P/T + keywords).
-///   Used by Clone / Phantasmal Image / Glasspool Mimic — kept byte-for-byte
-///   so those tests stay green.</item>
-///   <item><b>Generalized characteristics path</b> (the options constructor):
-///   registers a <see cref="CopyCharacteristicsEffect"/> (CR 707.2 — full
-///   copiable type line / subtypes / supertypes / colour / P/T), so the copy
-///   source may be a NON-creature artifact, a land, or a planeswalker. This is
-///   the path Phyrexian Metamorph / Vesuva / Spark Double use.</item>
-/// </list>
-///
-/// ## Riders (generalized path, CR 706.2 / 706.9b / 613.1d)
-/// <list type="bullet">
-///   <item><b>Extra type-add</b> (<see cref="Options.AddTypeOnCopy"/>) —
-///   Layer-4 <see cref="TypeEffects.AddType"/> "it's an Artifact in addition"
-///   (Phyrexian Metamorph, CR 706.9c).</item>
-///   <item><b>Strip legendary</b> (<see cref="Options.StripLegendary"/>) —
-///   Layer-4 <see cref="TypeEffects.RemoveSupertype"/> "it's not legendary if that
-///   permanent is legendary" (Vesuva / Spark Double, CR 706.2).</item>
+///   <item><b>Exceptions</b> (<see cref="Options.AddTypeOnCopy"/>,
+///   <see cref="Options.StripLegendary"/>)
+///   — part of the copy effect (<see cref="CopyExceptions"/>, CR 707.9b).</item>
 ///   <item><b>Conditional entry counter</b>
 ///   (<see cref="Options.PlusOneCounterIfCopiedCreature"/> /
-///   <see cref="Options.LoyaltyCounterIfCopiedPlaneswalker"/>) — CR 706.9b:
-///   "enters with an additional +1/+1 counter if it's a creature / loyalty
-///   counter if it's a planeswalker" (Spark Double). The +1/+1 counter rides
-///   through <see cref="ZoneMoveIntent.PlusOneCountersOnEnter"/> so it lands
-///   after the permanent is placed.</item>
+///   <see cref="Options.LoyaltyCounterIfCopiedPlaneswalker"/>) — "enters with an
+///   additional +1/+1 counter if it's a creature / loyalty counter if it's a
+///   planeswalker" (Spark Double). The +1/+1 counter rides through
+///   <see cref="ZoneMoveIntent.PlusOneCountersOnEnter"/> so it lands after the
+///   permanent is placed.</item>
 ///   <item><b>Enters tapped</b> (<see cref="Options.EntersTapped"/>) — Vesuva
 ///   "enter tapped as a copy" rides through
 ///   <see cref="ZoneMoveIntent.EntersTapped"/>.</item>
@@ -84,34 +68,30 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
         bool StripLegendary = false,
         bool PlusOneCounterIfCopiedCreature = false,
         bool LoyaltyCounterIfCopiedPlaneswalker = false,
-        bool EntersTapped = false);
+        bool EntersTapped = false,
+        CopyExceptions? Except = null);
 
     private readonly ICard _card;
     private readonly CopyPool _pool;
     private readonly ContinuousEffectsService _effects;
-    private readonly Options? _options;
+    private readonly Options _options;
+    private readonly bool _creatureCopierOnly;
 
-    /// <summary>
-    /// Legacy creature-only constructor — registers a <see cref="CopyEffect"/>
-    /// against the entering creature. Preserved for Clone / Phantasmal Image /
-    /// Glasspool Mimic.
-    /// </summary>
+    /// <summary>A creature that enters as a copy of a creature (Clone); a card
+    /// that is no creature is not replaced by this form.</summary>
     public EntersAsCopyReplacement(
         ICard card,
         CopyPool pool,
-        ContinuousEffectsService effects)
+        ContinuousEffectsService effects,
+        CopyExceptions? except = null)
+        : this(card, pool, effects, new Options(SourceFilter.Creature, Except: except))
     {
-        _card = card ?? throw new ArgumentNullException(nameof(card));
-        _pool = pool;
-        _effects = effects ?? throw new ArgumentNullException(nameof(effects));
-        _options = null;
+        _creatureCopierOnly = true;
     }
 
     /// <summary>
-    /// Generalized constructor — registers a
-    /// <see cref="CopyCharacteristicsEffect"/> against the entering permanent
-    /// and applies the riders in <paramref name="options"/>. Supports
-    /// non-creature copy sources (artifact, land, planeswalker).
+    /// "Enter as a copy of" a permanent <paramref name="options"/> allows, with
+    /// its riders.
     /// </summary>
     public EntersAsCopyReplacement(
         ICard card,
@@ -140,58 +120,26 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
     {
         var controller = intent.Controller ?? _card.Owner;
 
-        // ---- Legacy creature-only path (CopyEffect) -----------------------
-        if (_options == null)
-        {
-            if (_card is not Creature copier) return intent;
-            var creatureSource = PickCreatureSource(controller);
-            if (creatureSource != null)
-            {
-                // CR 707.9 / 400.7 — the copy applies to the permanent the card
-                // becomes as it enters (the card is entering now).
-                _effects.Register(new CopyEffect(copier, creatureSource, ObjectTracking.NextBattlefieldObject));
-            }
-            return intent;
-        }
-
-        // ---- Generalized characteristics path -----------------------------
         if (_card is not Permanent target) return intent;
+        if (_creatureCopierOnly && !CurrentTypes.HasType(target, CardType.Creature)) return intent;
         // CR 400.7 — a loyalty body from an earlier copy is not this object's.
         if (target.MdfcState is null) target.SetTransientLoyalty(null);
 
         var source = PickPermanentSource(controller);
         if (source == null) return intent;  // no candidate → enters as printed.
 
-        // CR 707.2 — full copiable characteristics copy (lasts while on the
-        // battlefield, Clone-style). Source may be an artifact / land /
-        // planeswalker, not just a creature. RegisterCopy ALSO mirrors the
-        // source's printed non-keyword activated / triggered abilities onto the
-        // entering permanent (re-instantiated bound to it via the default
-        // rebind), so a clone of an ability permanent (Phyrexian Metamorph /
-        // Spark Double / Vesuva onto an ability source) gets the source's
-        // abilities, not just its keyword markers. Granted triggered abilities
-        // auto-bind to the TriggerManager when they land on the copy's
-        // Abilities list; the grant revokes when the copy leaves play (CR 613.6e).
-        CopyCharacteristicsEffect.RegisterCopy(
+        // CR 707.2 — the copy lasts while the permanent stays on the
+        // battlefield, with the source's activated and triggered abilities
+        // bound to it. The "except" riders are part of the copy effect, so a
+        // copy of this permanent has them too (CR 707.9b).
+        CopyEffects.RegisterCopy(
             _effects,
             target,
             source,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
-            expiresAtEndOfTurn: false,
+            abilityRebind: CopyEffects.DefaultAbilityRebind,
             // The entering permanent (CR 707.9, 400.7).
-            tracking: ObjectTracking.NextBattlefieldObject);
-
-        // CR 706.9c / 613.1d — "it's an [type] in addition to its other types".
-        if (_options.AddTypeOnCopy is { } addType)
-        {
-            _effects.Register(TypeEffects.AddType(target, addType, tracking: ObjectTracking.NextBattlefieldObject));
-        }
-
-        // CR 706.2 — "it's not legendary if that permanent is legendary".
-        if (_options.StripLegendary)
-        {
-            _effects.Register(TypeEffects.RemoveSupertype(target, CardSupertype.Legendary, ObjectTracking.NextBattlefieldObject));
-        }
+            tracking: ObjectTracking.NextBattlefieldObject,
+            except: Exceptions());
 
         // Plumb the layer service into the card so P/T / type / subtype reads
         // consult the copied characteristics (CR 613).
@@ -224,21 +172,18 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
         };
     }
 
-    private Creature? PickCreatureSource(Player? controller)
+    private CopyExceptions Exceptions()
     {
-        if (controller == null) return null;
-
-        IEnumerable<Creature> candidates = _pool switch
-        {
-            CopyPool.GraveyardAny => controller.Zones.Graveyard.GetCards().OfType<Creature>(),
-            _ => controller.Zones.Battlefield.GetCards().OfType<Creature>(),
-        };
-        return candidates.FirstOrDefault(c => !ReferenceEquals(c, _card));
+        var except = _options.Except ?? new CopyExceptions();
+        if (_options.AddTypeOnCopy is { } type) except = except with { AddTypes = [.. except.AddTypes ?? [], type] };
+        if (_options.StripLegendary)
+            except = except with { RemoveSupertypes = [.. except.RemoveSupertypes ?? [], CardSupertype.Legendary] };
+        return except;
     }
 
     private Permanent? PickPermanentSource(Player? controller)
     {
-        if (controller == null || _options == null) return null;
+        if (controller == null) return null;
 
         IEnumerable<Permanent> zone = _pool switch
         {

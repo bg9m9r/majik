@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dreadwing	hash	ac1b0b8c55193724	
+Dreadwing	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Zombie 1/1
+Dreadwing	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{1}{U}{R}: This creature gets +3/+0 and gains flying until end of turn.

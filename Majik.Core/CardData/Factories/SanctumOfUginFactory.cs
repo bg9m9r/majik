@@ -159,12 +159,10 @@ public static class SanctumOfUginFactory
             async ctx =>
             {
                 var controller = land.Controller ?? owner;
-                var agent = ctx.AgentFor(controller);
-
                 // "You may sacrifice this land. If you do, ..."
                 // Default: YES — tutoring is strictly card-advantageous
                 // (same auto-accept posture as MentorOfTheMeek).
-                bool sacrifice = agent == null
+                bool sacrifice = !ctx.Decisions.IsSeated(controller)
                     ? true
                     : (await ctx.Decisions.MayAsync(
                         controller, ctx.Game,
@@ -194,10 +192,10 @@ public static class SanctumOfUginFactory
                     return;
                 }
 
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                            candidates: candidates,
-                            kindLabel: "colorless creature card").ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(controller)
+                    ? (await ctx.Decisions.LibraryPickAsync(
+                        controller, ctx.Game, candidates,
+                        "colorless creature card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];
 
                 if (pick != null)

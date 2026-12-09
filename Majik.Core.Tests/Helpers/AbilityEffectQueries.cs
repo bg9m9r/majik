@@ -15,5 +15,10 @@ internal static class AbilityEffectQueries
     public static IEnumerable<DefinedEffect> KeywordGrantsUntilEndOfTurn(this IEnumerable<ContinuousEffect> effects) =>
         effects.OfType<DefinedEffect>().Where(e =>
             e.Anchor is not null && e.ExpiresAtEndOfTurn
-            && e.Def.Parts.Any(p => p is LayerPart.Abilities { Change: AbilityChange.AddAbilities }));
+            && e.Def.Parts.Any(p => p is LayerPart.Abilities { Change: AbilityChange.AddAbilities added }
+                && added.Added.All(a => a is AbilityDef.Keyword)));
+
+    /// <summary>Grants whose ability objects are on a bearer, made for one object (CR 613.1f).</summary>
+    public static IEnumerable<DefinedEffect> AbilityGrants(this IEnumerable<ContinuousEffect> effects) =>
+        effects.OfType<DefinedEffect>().Where(e => e.Grant is not null);
 }

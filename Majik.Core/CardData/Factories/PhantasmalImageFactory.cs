@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - 0/0 Illusion creature with mana cost {1}{U} (printed 0/0 per CR
-///   706.10 — Phantasmal Image's printed P/T is overwritten by CopyEffect
+///   706.10 — Phantasmal Image's printed P/T is overwritten by CopyEffects
 ///   when it enters as a copy; if it doesn't copy, the 0/0 dies to SBA
 ///   per CR 704.5f).
 /// - Enters-as-copy replacement (CR 706.10) via the shared
@@ -34,11 +34,8 @@ namespace Majik.Core.CardData.Factories;
 /// - "Illusion in addition to its other types" (CR 613.1d Layer 4 type-
 ///   adding rider) via <see cref="TypeEffects.AddSubtype"/>(Illusion). Wired
 ///   on the supplied <see cref="ContinuousEffectsService"/> so the
-///   subtype shows up in the layer-computed characteristics even after a
-///   future <see cref="CopyEffect"/> grows to copy subtypes too — at
-///   v1, CopyEffect mirrors P/T + keywords only, so the printed Illusion
-///   subtype already sticks; TypeEffects.AddSubtype keeps the rider correct
-///   under the future subtype-copy expansion.
+///   subtype stays over the copied type line, which the copy replaces
+///   (CR 707.2).
 /// - Targeted-by-spell-or-ability sacrifice trigger (CR 603.6c, 115.6).
 ///   Fires on <see cref="TargetsChosenEvent"/> when any chosen target
 ///   references this Phantasmal Image — both spells AND
@@ -77,7 +74,7 @@ public static class PhantasmalImageFactory
     /// <list type="bullet">
     ///   <item>The enters-as-copy replacement (CR 706.10) is registered on
     ///         <paramref name="replacements"/> so a ZoneService move onto
-    ///         the battlefield triggers <see cref="CopyEffect"/> via the
+    ///         the battlefield triggers <see cref="CopyEffects"/> via the
     ///         shared <see cref="EntersAsCopyReplacement"/>.</item>
     ///   <item>The "Illusion in addition" rider is registered on
     ///         <paramref name="effects"/> as an <see cref="TypeEffects.AddSubtype"/>.</item>
@@ -110,7 +107,7 @@ public static class PhantasmalImageFactory
         // Enters-as-copy replacement (CR 706.10). Reuses the shared
         // EntersAsCopyReplacement with pool AnyBattlefield. When the
         // continuous-effects service is supplied, the replacement also
-        // registers a CopyEffect against the entering Phantasmal Image
+        // registers a CopyEffects against the entering Phantasmal Image
         // (using the v1 deterministic first-candidate pick).
         // ----------------------------------------------------------------
         if (replacements != null && effects != null)
@@ -121,14 +118,11 @@ public static class PhantasmalImageFactory
                 effects));
 
             // CR 613.1d Layer 4 — "except it's an Illusion in addition to
-            // its other types". The printed Illusion subtype is already
-            // on the card, but registering an TypeEffects.AddSubtype here keeps
-            // the rider correct under a future CopyEffect that mirrors
-            // subtypes (today CopyEffect handles P/T + keywords only).
+            // its other types", over the copied type line (CR 707.2).
             effects.Register(TypeEffects.AddSubtype(card, CardSubtype.Illusion, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
             // Plumb ContinuousEffects into the card so P/T lookups consult
-            // the layer system (CR 613). The CopyEffect registered by the
+            // the layer system (CR 613). The CopyEffects registered by the
             // replacement's Replace() callback writes the source's P/T,
             // which is read back via Creature.GetPower/GetToughness.
             card.ActiveEffects = effects;
@@ -175,8 +169,8 @@ public static class PhantasmalImageFactory
                 // Drop the TypeEffects.AddSubtype once the card has left the
                 // battlefield — the Illusion subtype rider only applies
                 // while Phantasmal Image is on the battlefield, and
-                // pruning keeps the effects list clean. The CopyEffect
-                // also expires naturally (CopyEffect's AppliesTo gates
+                // pruning keeps the effects list clean. The CopyEffects
+                // also expires naturally (CopyEffects's AppliesTo gates
                 // on reference equality, but the effect would otherwise
                 // linger in the registry without a battlefield gate).
                 effects?.Prune();

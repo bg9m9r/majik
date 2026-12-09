@@ -268,7 +268,7 @@ public sealed class OwnPowerToughnessLayersInAGameTests
             () =>
             {
                 construct = Token(t, "Construct")!;
-                return Register(t, new TemporaryControlChangeEffect(construct, t.Bob));
+                return Register(t, ControlEffects.GainUntilEndOfTurn(construct, t.Bob));
             },
             () => { stolen = Live(t, construct); return null; }));
 

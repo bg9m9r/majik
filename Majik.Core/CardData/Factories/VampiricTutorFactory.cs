@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -92,11 +93,10 @@ public static class VampiricTutorFactory
                         // kindLabel ("any card") is the prompt string
                         // surfaced to the agent so policies can score /
                         // filter on oracle wording.
-                        var agent = ctx.AgentFor(caster);
-                        ICard? pick = agent != null
-                            ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                                candidates,
-                                "any card").ConfigureAwait(false))
+                        ICard? pick = ctx.Decisions.IsSeated(caster)
+                            ? (await ctx.Decisions.LibraryPickAsync(
+                                caster, ctx.Game, candidates,
+                                "any card", ctx.Ct).ConfigureAwait(false))
                             : candidates[0];
 
                         if (pick != null)

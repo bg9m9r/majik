@@ -3,6 +3,7 @@ using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -235,23 +236,11 @@ public static class CollectiveBrutalityFactory
             if (eligible.Count == 0) return; // lands/creatures only → no discard
 
             ICard? pick = null;
-            if (agent != null)
-            {
-                pick = await agent
-                    .ChooseFromHandAsync(victim, eligible, BotIntent.HandHate)
-                    .ConfigureAwait(false);
-                if (pick == null
-                    || pick.Zone != ZoneType.Hand
-                    || !(pick.HasType(CardType.Instant) || pick.HasType(CardType.Sorcery))
-                    || !ReferenceEquals(pick.Owner, victim))
-                {
-                    pick = eligible[0];
-                }
-            }
-            else
-            {
-                pick = eligible[0];
-            }
+            pick = agent != null
+                ? await AgentDecisions.Of(agent)
+                    .FromHandAsync(caster, eligible, BotIntent.HandHate, handOf: victim)
+                    .ConfigureAwait(false)
+                : eligible[0];
 
             // CR 701.16 — "That player discards that card."
             victim.Zones.Hand.RemoveCard(pick);

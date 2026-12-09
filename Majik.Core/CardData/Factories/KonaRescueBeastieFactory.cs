@@ -163,13 +163,12 @@ public static class KonaRescueBeastieFactory
             .ToList();
         if (candidates.Count == 0) return; // No permanent card → "may" no-op.
 
-        var agent = ctx.AgentFor(controller);
 
         // "You may" — CR 117.1a optional gesture. Smart agent path via
         // ChooseYesNoAsync(BotIntent.CheatIntoPlay); no-agent fallback auto-accepts
         // (matches the v1 posture every "may" put-from-hand factory uses —
         // Sakura-Tribe Scout / Cultivator Colossus / Stoneforge Mystic).
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
             var optIn = await ctx.Decisions.MayAsync(
                     controller, ctx.Game,
@@ -182,12 +181,12 @@ public static class KonaRescueBeastieFactory
         // candidates pre-filtered to permanent cards; no-agent fallback takes the
         // first deterministically (mirrors Sakura-Tribe Scout).
         ICard? pick;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            pick = await agent.ChooseFromHandAsync(controller, candidates, BotIntent.CheatIntoPlay)
+            pick = await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.CheatIntoPlay)
                 .ConfigureAwait(false);
             // CR 608.2b — re-validate the agent's pick at resolution.
-            if (pick == null || !candidates.Contains(pick)) return;
+            if (pick == null) return;
         }
         else
         {

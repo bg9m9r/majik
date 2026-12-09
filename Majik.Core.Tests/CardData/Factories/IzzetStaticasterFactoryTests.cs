@@ -12,7 +12,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// CR 707.2 / 109.2 — Izzet Staticaster's "{T}: deal 1 damage to target
 /// creature and each other creature with the same name as that creature"
 /// reads the EFFECTIVE name, so a clone of the target (a permanent that became
-/// a copy via <see cref="CopyCharacteristicsEffect"/>) is counted even though
+/// a copy via <c>CopyEffects</c>) is counted even though
 /// its immutable printed <see cref="Card.Name"/> differs. This exercises the
 /// copy-immutable-name-mana-cost-on-instance pay-down: the same-name sweep now
 /// consults <see cref="Permanent.GetEffectiveName"/>.
@@ -41,7 +41,7 @@ public class IzzetStaticasterFactoryTests
         // Grizzly Bears (CR 707.2) — its effective name is "Grizzly Bears".
         var clone = OnBattlefield(new Creature("Clone", "{3}{U}", 0, 0), _alice);
         clone.ActiveEffects = svc;
-        svc.Register(new CopyCharacteristicsEffect(clone, bear));
+        CopyEffects.RegisterCopy(svc, clone, bear);
 
         // A printed-name twin that should also be hit.
         var bear2 = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _alice);

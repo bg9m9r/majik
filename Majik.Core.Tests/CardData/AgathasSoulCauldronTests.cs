@@ -1115,7 +1115,7 @@ public class AgathasSoulCauldronTests
         // your choice until end of turn." Re-homing is sound: the SOURCE /
         // cost-payer is the BEARER (its own {T} cost taps it), and the
         // ProtectionAbility lands on the CHOSEN target creature via a self-sourced
-        // GrantAbilityEffect against the target's own ActiveEffects, never the
+        // AbilityEffects against the target's own ActiveEffects, never the
         // exiled imprinted card (CR 613.1f Layer 6; CR 702.16). The chosen colour
         // defaults to white (first WUBRG) on the deterministic binder path — same
         // posture as MotherOfRunesFactory's WhitePicker default (the agent colour
@@ -2726,7 +2726,7 @@ public class AgathasSoulCauldronTests
             OracleStub(("Bespoke Stub",
                 "{2}, {T}: Search your library for a Goblin card, put it onto "
                 + "the battlefield, then shuffle.\n"
-                + "{G}: This creature gets +2/+2 until end of turn. Activate only as a sorcery.\n"
+                + "{G}: This creature gets +2/+2 until end of turn. Activate only during your turn.\n"
                 + "{E}{E}: This creature deals 2 damage to any target.")));
         _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);

@@ -134,11 +134,10 @@ public static class ArborealGrazerFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.AgentFor(player);
 
         // "You may" — CR 117.1a optional gesture. Agent path via
         // ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback auto-accepts.
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
             var optIn = await ctx.Decisions.MayAsync(
                     player, ctx.Game,
@@ -150,11 +149,11 @@ public static class ArborealGrazerFactory
         // Which land. Agent-driven via ChooseFromHandAsync with candidates
         // pre-filtered to lands; no-agent fallback takes the first.
         ICard? land;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
-            land = await agent.ChooseFromHandAsync(player, candidates, BotIntent.Ramp).ConfigureAwait(false);
+            land = await ctx.Decisions.MayFromHandAsync(player, candidates, BotIntent.Ramp).ConfigureAwait(false);
             // Re-validate at resolution (CR 608.2b).
-            if (land == null || !candidates.Contains(land)) return;
+            if (land == null) return;
         }
         else
         {

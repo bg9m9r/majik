@@ -243,7 +243,7 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
         // CR 707.2 — a copy of a permanent; CR 613 — a lord, a pump this turn.
         var lord = (Creature)game.Place(bob, "Lord of Atlantis");
         var image = (Creature)game.Place(bob, "Phantasmal Image");
-        game.Services.Effects.Register(new CopyEffect(image, lord));
+        CopyEffects.RegisterCopy(game.Services.Effects, image, lord);
         game.Services.Effects.Register(PtEffects.PumpUntilEndOfTurn(bear, 2, 2));
         // CR 614 — a life-gain replacement the copy carries over.
         game.Place(bob, "Rampaging Ferocidon");

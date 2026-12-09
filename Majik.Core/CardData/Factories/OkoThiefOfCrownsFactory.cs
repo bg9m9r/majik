@@ -183,8 +183,8 @@ public static class OkoThiefOfCrownsFactory
                     var effectsInPlay = ResolvingGame.Effects(rc, effects);
                     if (effectsInPlay == null) return ValueTask.CompletedTask; // shape-only path
 
-                    effectsInPlay.Register(new ControlChangeEffect(mine, theirController));
-                    effectsInPlay.Register(new ControlChangeEffect(theirs, myController));
+                    effectsInPlay.Register(ControlEffects.Gain(mine, theirController));
+                    effectsInPlay.Register(ControlEffects.Gain(theirs, myController));
                     return ValueTask.CompletedTask;
                 }),
         },

@@ -324,7 +324,8 @@ public static class TokenFactory
         }
         if (role == PredefinedToken.YoungHeroRole)
         {
-            yield return () => Grants(aura, YoungHeroGrowth);
+            yield return () => AbilityEffects.AttachedHas(aura, GrantedAbility.Triggered(
+                "Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it.", YoungHeroGrowth));
             yield break;
         }
         if (role == PredefinedToken.VirtuousRole)
@@ -335,19 +336,16 @@ public static class TokenFactory
 
         yield return () => PtEffects.AttachedBoost(aura, power: 1, toughness: 1);
         if (role == PredefinedToken.MonsterRole)
-            yield return () => Grants(aura, static bearer => new KeywordAbility("Trample", bearer, bearer.Controller ?? bearer.Owner!));
+            yield return () => AbilityEffects.AttachedHas(aura, GrantedAbility.Keyword("Trample"));
         else if (role == PredefinedToken.RoyalRole)
         {
             // CR 702.21a — ward is the keyword and the triggered ability it stands for.
-            yield return () => Grants(aura, static bearer => new KeywordAbility("Ward", bearer, bearer.Controller ?? bearer.Owner!, arg: 1));
-            yield return () => Grants(aura, RoyalWard);
+            yield return () => AbilityEffects.AttachedHas(aura, GrantedAbility.Keyword("Ward", 1));
+            yield return () => AbilityEffects.AttachedHas(aura, GrantedAbility.Triggered("ward {1}", RoyalWard));
         }
         else if (role == PredefinedToken.SorcererRole)
-            yield return () => Grants(aura, SorcererScry);
+            yield return () => AbilityEffects.AttachedHas(aura, GrantedAbility.Triggered("Whenever this creature attacks, scry 1.", SorcererScry));
     }
-
-    private static GrantAbilityEffect Grants(Permanent aura, Func<Permanent, IAbility> ability) =>
-        new(source: aura, targetSelector: () => aura.AttachedTo, abilityFactory: ability);
 
     /// <summary>"For each enchantment you control": the Role's controller's.</summary>
     private static Quantity EnchantmentsYouControl =>

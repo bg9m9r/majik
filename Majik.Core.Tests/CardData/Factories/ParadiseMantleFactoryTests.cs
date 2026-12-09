@@ -107,7 +107,7 @@ public class ParadiseMantleFactoryTests
         mantle.Zone = ZoneType.Battlefield;
 
         mantle.AttachTo(bear);
-        // GrantAbilityEffect materialises the granted abilities onto the
+        // AbilityEffects materialises the granted abilities onto the
         // bearer's Abilities list during Compute (same priming as Lavaspur).
         svc.Compute(bear);
 

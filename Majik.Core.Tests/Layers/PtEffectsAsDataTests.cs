@@ -42,6 +42,8 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.YouHaveCastNoSpellThisTurn,
         ObjectFilter.OwnedByYou,
         ObjectFilter.SourceHasCounters(CounterType.Charge, 2, 4),
+        ObjectFilter.HasCounters(),
+        ObjectFilter.HasCounters(CounterType.Charge),
         ObjectFilter.AttachedHost,
         ObjectFilter.SharesCreatureTypeWithAttachedHost,
         ObjectFilter.SourceAttached,

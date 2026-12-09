@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
@@ -16,7 +17,7 @@ namespace Majik.Core.Tests.Effects;
 /// card (creature, artifact, enchantment, land) onto a target permanent
 /// in place, with an "until end of turn" duration (CR 514.2).
 /// </summary>
-public class CopyCharacteristicsEffectTests
+public class CopyCharacteristicsTests
 {
     private readonly TestGame _game = new();
     private Player _alice => _game.Alice;
@@ -34,7 +35,7 @@ public class CopyCharacteristicsEffectTests
         var artifact = new Artifact("Bonesplitter", "{1}",
             subtypes: new[] { CardSubtype.Equipment });
 
-        svc.Register(new CopyCharacteristicsEffect(land, artifact));
+        CopyEffects.RegisterCopy(svc, land, artifact);
 
         var chars = svc.Compute(land);
         chars.Types.Should().Contain(CardType.Artifact);
@@ -52,16 +53,16 @@ public class CopyCharacteristicsEffectTests
 
         var goyf = new Creature("Hill Giant", "{3}{R}", 3, 3);
 
-        var effect = new CopyCharacteristicsEffect(land, goyf);
-        svc.Register(effect);
+        var effect = CopyEffects.RegisterCopy(svc, land, goyf);
 
         var chars = svc.Compute(land);
         chars.Types.Should().Contain(CardType.Creature);
         // P/T of the copy is exposed for inspection (the manland-on-a-Land
         // Compute gap means a Land row carries no P/T fields, same as
         // CreepingTarPit). The effect records the copied P/T.
-        effect.CopiedPower.Should().Be(3);
-        effect.CopiedToughness.Should().Be(3);
+        var copied = ((LayerPart.Copy)effect.Def.Parts[0]).Spec.Values;
+        copied.Power.Should().Be(3);
+        copied.Toughness.Should().Be(3);
     }
 
     [Fact]
@@ -72,7 +73,7 @@ public class CopyCharacteristicsEffectTests
         var copier = _game.Place(_game.Alice, new Creature("Clone", "{3}{U}", 0, 0));
         var original = new Creature("Bear", "{1}{G}", 2, 2);
 
-        svc.Register(new CopyCharacteristicsEffect(copier, original));
+        CopyEffects.RegisterCopy(svc, copier, original);
 
         copier.Power.Should().Be(2);
         copier.Toughness.Should().Be(2);
@@ -87,7 +88,7 @@ public class CopyCharacteristicsEffectTests
         var flyer = new Creature("Air Elemental", "{3}{U}{U}", 4, 4) { Owner = _alice };
         flyer.AddAbility(new KeywordAbility("Flying", flyer, _alice));
 
-        svc.Register(new CopyCharacteristicsEffect(land, flyer));
+        CopyEffects.RegisterCopy(svc, land, flyer);
 
         var chars = svc.Compute(land);
         chars.Keywords.Should().Contain("Flying");
@@ -100,13 +101,14 @@ public class CopyCharacteristicsEffectTests
         var land = BattlefieldLand(_alice);
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
-        var effect = new CopyCharacteristicsEffect(land, bear);
+        var effect = CopyEffects.RegisterCopy(svc, land, bear);
+        var copied = ((LayerPart.Copy)effect.Def.Parts[0]).Spec.Values;
 
         // CR 707.2 — name + mana cost are copiable values. Exposed for
         // inspection (Card.Name is immutable in v1; the effect records the
         // copied identity).
-        effect.CopiedName.Should().Be("Grizzly Bears");
-        effect.CopiedManaCost.Should().Be("{1}{G}");
+        copied.Name.Should().Be("Grizzly Bears");
+        copied.ManaCost.Should().Be("{1}{G}");
     }
 
     [Fact]
@@ -119,7 +121,7 @@ public class CopyCharacteristicsEffectTests
         var legend = new Creature("Kytheon", "{W}", 2, 1,
             supertypes: new[] { CardSupertype.Legendary });
 
-        svc.Register(new CopyCharacteristicsEffect(land, legend));
+        CopyEffects.RegisterCopy(svc, land, legend);
 
         // #1715 slot — copied Legendary surfaces through Compute, so the
         // legend-rule SBA (reads HasEffectiveSupertype) now counts it.
@@ -136,7 +138,7 @@ public class CopyCharacteristicsEffectTests
         var original = new Creature("Legendary Bear", "{1}{G}", 2, 2,
             supertypes: new[] { CardSupertype.Legendary });
 
-        svc.Register(new CopyCharacteristicsEffect(copier, original));
+        CopyEffects.RegisterCopy(svc, copier, original);
 
         // #1681 Layer-5 colour slot — the copy now copies the source's colour.
         copier.GetEffectiveColors().Should().BeEquivalentTo(new[] { ManaColor.Green });
@@ -155,7 +157,7 @@ public class CopyCharacteristicsEffectTests
         // colourless (the printed blue is overwritten, not unioned).
         var golem = new Creature("Colorless Golem", "{4}", 3, 3);
 
-        svc.Register(new CopyCharacteristicsEffect(copier, golem));
+        CopyEffects.RegisterCopy(svc, copier, golem);
 
         copier.GetEffectiveColors().Should().BeEmpty(
             "a copy of a colourless source is colourless");
@@ -183,11 +185,11 @@ public class CopyCharacteristicsEffectTests
             effects: System.Array.Empty<IEffect>());
         source.AddAbility(printed);
 
-        CopyCharacteristicsEffect.RegisterCopy(
+        CopyEffects.RegisterCopy(
             svc, land, source,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
+            abilityRebind: CopyEffects.DefaultAbilityRebind);
 
-        svc.Compute(land); // drives the GrantAbilityEffect sync
+        svc.Compute(land); // drives the ability grant sync
 
         var granted = land.Abilities.OfType<ActivatedAbility>().Single();
         granted.Source.Should().BeSameAs(land,
@@ -210,9 +212,9 @@ public class CopyCharacteristicsEffectTests
             source: source, controller: _alice,
             condition: Triggers.OnEnterBattlefieldSelf(source)));
 
-        CopyCharacteristicsEffect.RegisterCopy(
+        CopyEffects.RegisterCopy(
             svc, land, source,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
+            abilityRebind: CopyEffects.DefaultAbilityRebind);
 
         svc.Compute(land);
 
@@ -235,9 +237,9 @@ public class CopyCharacteristicsEffectTests
         source.AddAbility(new ActivatedAbility(
             source: source, controller: _alice, effects: System.Array.Empty<IEffect>()));
 
-        CopyCharacteristicsEffect.RegisterCopy(
+        CopyEffects.RegisterCopy(
             svc, land, source,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
+            abilityRebind: CopyEffects.DefaultAbilityRebind);
 
         svc.Compute(land);
 
@@ -261,9 +263,9 @@ public class CopyCharacteristicsEffectTests
             source: source, controller: _alice,
             effects: System.Array.Empty<IEffect>()));
 
-        CopyCharacteristicsEffect.RegisterCopy(
+        CopyEffects.RegisterCopy(
             svc, land, source, expiresAtEndOfTurn: true,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
+            abilityRebind: CopyEffects.DefaultAbilityRebind);
 
         svc.Compute(land);
         land.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -283,7 +285,7 @@ public class CopyCharacteristicsEffectTests
         var copier = _game.Place(_alice, new Creature("Clone", "{3}{U}", 0, 0));
         var original = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
-        svc.Register(new CopyCharacteristicsEffect(copier, original));
+        CopyEffects.RegisterCopy(svc, copier, original);
 
         // CR 707.2 — name is a copiable value. The printed Card.Name stays
         // immutable ("Clone"), but the EFFECTIVE name surfaces the copy so
@@ -299,7 +301,7 @@ public class CopyCharacteristicsEffectTests
         var copier = _game.Place(_alice, new Creature("Clone", "{3}{U}", 0, 0));
         var original = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
-        svc.Register(new CopyCharacteristicsEffect(copier, original));
+        CopyEffects.RegisterCopy(svc, copier, original);
 
         // CR 707.2 — mana cost is copiable; the EFFECTIVE mana cost surfaces
         // the source's "{1}{G}" (mana value 2) for X-cost / mana-value reads.
@@ -316,7 +318,7 @@ public class CopyCharacteristicsEffectTests
         // mana cost, so the EFFECTIVE mana value must report the source's 6.
         var bigCreature = new Creature("Serra Angel", "{4}{W}{W}", 4, 4);
 
-        svc.Register(new CopyCharacteristicsEffect(copier, bigCreature));
+        CopyEffects.RegisterCopy(svc, copier, bigCreature);
 
         copier.ManaCostValue.TotalValue.Should().Be(4,
             "the printed mana value is immutable (CR 707.2 records the copy in the layer system)");
@@ -354,7 +356,7 @@ public class CopyCharacteristicsEffectTests
 
         // CR 707.2 — becomes a copy of a mana value 6 creature ({4}{W}{W}).
         var bigCreature = new Creature("Serra Angel", "{4}{W}{W}", 4, 4);
-        svc.Register(new CopyCharacteristicsEffect(clone, bigCreature));
+        CopyEffects.RegisterCopy(svc, clone, bigCreature);
 
         // Now the effective mana value is 6, so the filter matches — the call
         // site reads the EFFECTIVE (copied) mana value, not the printed {1}{G}.
@@ -389,7 +391,7 @@ public class CopyCharacteristicsEffectTests
         var land = BattlefieldLand(_alice);
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
 
-        svc.Register(new CopyCharacteristicsEffect(land, bear, expiresAtEndOfTurn: true));
+        CopyEffects.RegisterCopy(svc, land, bear, expiresAtEndOfTurn: true);
         svc.Compute(land).Types.Should().Contain(CardType.Creature);
 
         // CR 514.2 — cleanup step lifts the "until end of turn" copy.
@@ -451,9 +453,9 @@ public class CopyCharacteristicsEffectTests
         // Copier (a Spark-Double-style 0/0 Illusion) is itself a Creature.
         var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
-        CopyCharacteristicsEffect.RegisterCopy(
+        CopyEffects.RegisterCopy(
             svc, copier, source,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
+            abilityRebind: CopyEffects.DefaultAbilityRebind);
 
         // CR 712.4 / 707.2 — copiable values come from the back (up) face: the
         // copy takes the Planeswalker type, the Ral subtype, and the colour.
@@ -479,11 +481,11 @@ public class CopyCharacteristicsEffectTests
 
         var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
-        CopyCharacteristicsEffect.RegisterCopy(
+        CopyEffects.RegisterCopy(
             svc, copier, source,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
+            abilityRebind: CopyEffects.DefaultAbilityRebind);
 
-        svc.Compute((Permanent)copier); // drives the GrantAbilityEffect sync
+        svc.Compute((Permanent)copier); // drives the ability grant sync
 
         // CR 707.2 / 606 — the copy gets the back face's loyalty abilities,
         // bound to the copy's own Permanent-typed loyalty surface (4A) so
@@ -506,9 +508,9 @@ public class CopyCharacteristicsEffectTests
         var pw = _game.Place(_alice, new Planeswalker("Jace", "{2}{U}{U}", 5));
         var copier = _game.Place(_alice, new Creature("Spark Double", "{3}{U}", 0, 0));
 
-        CopyCharacteristicsEffect.RegisterCopy(
+        CopyEffects.RegisterCopy(
             svc, copier, pw,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind);
+            abilityRebind: CopyEffects.DefaultAbilityRebind);
 
         copier.GetEffectiveLoyalty().Should().BeNull(
             "a real-PW source has no transient back-face body to stamp; the " +

@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///         registered on the target creature's
 ///         <see cref="Creature.ActiveEffects"/>.</item>
 ///       <item><b>Grant the dies-trigger until end of turn</b> (CR 514.2 /
-///         CR 613.1f) — a self-sourced <see cref="GrantAbilityEffect"/> that
+///         CR 613.1f) — a self-sourced <see cref="Majik.Core.Effects.AbilityEffects"/> grant that
 ///         adds a <see cref="TriggeredAbility"/> over
 ///         <see cref="Triggers.OnDies"/> (Battlefield → Graveyard self
 ///         condition + <c>activeZones = {Battlefield, Graveyard}</c> so the
@@ -74,7 +74,7 @@ namespace Majik.Core.CardData.Factories;
 /// counter under the controller's control. Fake Your Own Death grants a
 /// one-shot, until-end-of-turn "when this dies, return it tapped under its
 /// owner's control and you create a Treasure" trigger with no counter — so the
-/// grant uses <see cref="GrantAbilityEffect"/> (<c>expiresAtEndOfTurn</c>)
+/// grant uses <see cref="Majik.Core.Effects.AbilityEffects"/> grant (<c>expiresAtEndOfTurn</c>)
 /// rather than a keyword factory, but reuses the validated death-trigger
 /// wiring (OnDies + {Battlefield, Graveyard} active zones).
 ///
@@ -85,7 +85,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2-life cost).
 /// - <see cref="TreasureVaultFactory"/> — <see cref="TokenFactory.CreateTreasure"/>
 ///   minting a CR 111.10 Treasure.
-/// - <see cref="ApostlesBlessingFactory"/> — EOT <see cref="GrantAbilityEffect"/>
+/// - <see cref="ApostlesBlessingFactory"/> — EOT <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   registered on a target creature's <see cref="Creature.ActiveEffects"/>.
 /// </summary>
 [CardName("Fake Your Own Death")]
@@ -200,11 +200,9 @@ public static class FakeYourOwnDeathFactory
         // CR 514.2 / CR 613.1f — grant the dies-trigger until end of turn. The
         // granted ability's "you" (the Treasure recipient) and its controller
         // are the CASTER (CR 603.3d), not the creature's owner.
-        var grant = new GrantAbilityEffect(
-            source: creature,
-            target: creature,
-            ability: BuildReturnTappedTreasureDeathTrigger(creature, caster, zoneService),
-            expiresAtEndOfTurn: true);
+        var grant = AbilityEffects.Gains(
+            creature, GrantedAbility.Of(BuildReturnTappedTreasureDeathTrigger(creature, caster, zoneService),
+                "When this creature dies, return it to the battlefield tapped under its owner's control and you create a Treasure token."));
         creature.ActiveEffects.Register(grant);
         // Sync immediately so the trigger is on the creature's Abilities list
         // (and thus observable by the TriggerManager) on the same priority

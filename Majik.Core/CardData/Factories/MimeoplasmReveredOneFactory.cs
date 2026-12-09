@@ -70,16 +70,12 @@ namespace Majik.Core.CardData.Factories;
 ///   this permanent". The candidate pool is gathered live via
 ///   target filter: the creature cards in
 ///   <see cref="Permanent.CardsExiledWithThis"/>. Resolution
-///   registers a permanent <see cref="CopyCharacteristicsEffect"/>
-///   (<c>expiresAtEndOfTurn: false</c> — the copy lasts while Mimeoplasm stays
-///   on the battlefield) seeding the full copiable characteristics (name,
-///   types, subtypes, supertypes, colour, P/T, keyword markers) of the chosen
-///   exiled creature card, then layers a <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>(0, 0)
-///   (Layer 7b set-base, CR 613.7b) so the copy is 0/0 regardless of the copied
-///   creature's printed P/T. The +1/+1 counters already on Mimeoplasm then add
-///   on top at Layer 7d (CR 613.7d), giving the correct final P/T
+///   registers a copy of the chosen exiled creature card
+///   (<see cref="CopyEffects.RegisterCopy"/>, lasting while Mimeoplasm stays on
+///   the battlefield) with "it's 0/0" as part of the copy effect (CR 707.9b).
+///   The +1/+1 counters on Mimeoplasm apply on top (layer 7c), giving
 ///   (0/0 + 3·count counters). "Has this ability" needs no special handling —
-///   <see cref="CopyCharacteristicsEffect"/> rewrites only the characteristics
+///   <see cref="CopyEffects"/> rewrites only the characteristics
 ///   row, never <see cref="Card.Abilities"/>, so the runtime copy-ability
 ///   instance survives the copy and Mimeoplasm can copy again.</item>
 /// </list>
@@ -125,7 +121,7 @@ public static class MimeoplasmReveredOneFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the copy ability's
-    /// <see cref="CopyCharacteristicsEffect"/> + <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>
+    /// <see cref="CopyEffects"/> + <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>
     /// register on. May be null — the copy ability still resolves but records
     /// no effect.</param>
     /// <param name="triggers">When supplied, the ETB trigger registers so
@@ -205,14 +201,10 @@ public static class MimeoplasmReveredOneFactory
                 // (expiresAtEndOfTurn: false). "Has this ability" falls out for
                 // free: the copy effect rewrites only the characteristics row,
                 // never card.Abilities, so the copy ability instance survives.
-                effectsInPlay.Register(new CopyCharacteristicsEffect(
-                    card, source, expiresAtEndOfTurn: false));
-
-                // "except it's 0/0" — CR 613.7b Layer-7b set-base wipes the
-                // copied P/T to 0/0. The +1/+1 counters already on Mimeoplasm
-                // then add on top at Layer 7d, so the final P/T is
-                // 0/0 + 3·count counters.
-                effectsInPlay.Register(PtEffects.BecomesPt(card, 0, 0));
+                // "except it's 0/0" is part of the copy effect (CR 707.9b, 707.9d);
+                // the +1/+1 counters apply on top in layer 7c.
+                CopyEffects.RegisterCopy(effectsInPlay, card, source,
+                    except: new CopyExceptions(PowerToughness: (0, 0)));
             });
 
         copyAbility = new ActivatedAbility(

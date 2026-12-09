@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Layers;
@@ -95,6 +96,56 @@ public static class AbilityEffects
     /// <summary>"This has [keyword] as long as you haven't cast a spell this turn".</summary>
     public static DefinedStaticEffect HasWhileYouHaveCastNoSpell(Permanent source, string keyword) =>
         Static(source, Selector.SourceMatching(ObjectFilter.YouHaveCastNoSpellThisTurn), Add(keyword));
+
+    // ---- grants of any ability (CR 613.1f): keywords, and activated, triggered
+    //      and other abilities, whose objects are on the bearer until step 9.1 ----
+
+    /// <summary>"[target] gains [ability]", until end of turn or with no duration. It
+    /// ends for the object when that leaves its zone (CR 400.7).</summary>
+    public static DefinedEffect Gains(Permanent target, GrantedAbility ability, bool untilEndOfTurn = true) =>
+        Gains(target, new AbilityGrant(ability), untilEndOfTurn);
+
+    /// <summary>An ability a copy effect gives the permanent that is the copy
+    /// (CR 707.2): "loses all abilities" removes it whenever that began.</summary>
+    public static DefinedEffect Copied(
+        Permanent target, GrantedAbility ability, bool untilEndOfTurn, ObjectTracking tracking) =>
+        Gains(target, new AbilityGrant(ability) { IsCopiedValue = true }, untilEndOfTurn, tracking);
+
+    /// <summary>"Equipped/enchanted permanent has [ability]".</summary>
+    public static DefinedStaticEffect AttachedHas(Permanent source, GrantedAbility ability) =>
+        Granting(source, Selector.AttachedTo, new AbilityGrant(ability));
+
+    /// <summary>"As long as [condition], this has [ability]".</summary>
+    public static DefinedStaticEffect HasWhile(Permanent source, ObjectFilter condition, GrantedAbility ability) =>
+        Granting(source, Selector.SourceMatching(condition), new AbilityGrant(ability));
+
+    /// <summary>"[Permanents] have [ability]" (CR 611.3a: the set is not locked).</summary>
+    public static DefinedStaticEffect PermanentsHave(
+        Permanent source,
+        ObjectFilter affected,
+        GrantedAbility ability,
+        Func<IEnumerable<Permanent>>? candidates = null,
+        TriggerManager? triggers = null,
+        Func<IReadOnlyList<object>>? builtFrom = null,
+        Func<bool>? onlyWhile = null) =>
+        Granting(source, Selector.Permanents(affected), new AbilityGrant(ability)
+        {
+            Candidates = candidates,
+            Triggers = triggers,
+            BuiltFrom = builtFrom,
+            While = onlyWhile,
+        });
+
+    private static DefinedEffect Gains(
+        Permanent target, AbilityGrant grant, bool untilEndOfTurn, ObjectTracking tracking = ObjectTracking.ThisObject) =>
+        new(OnOne(Added(grant), untilEndOfTurn ? DurationDef.UntilEndOfTurn : DurationDef.Indefinite),
+            Layer.Abilities, Required(target), tracking: tracking, grant: grant);
+
+    private static DefinedStaticEffect Granting(Permanent source, Selector affects, AbilityGrant grant) =>
+        new(ContinuousEffectDef.Of(affects, Added(grant)), Layer.Abilities, Required(source), grant: grant);
+
+    private static LayerPart Added(AbilityGrant grant) =>
+        new LayerPart.Abilities(AbilityChange.Add(grant.Ability.Def));
 
     // ---- the parts ----
 

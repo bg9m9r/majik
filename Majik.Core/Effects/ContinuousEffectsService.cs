@@ -164,7 +164,7 @@ public sealed class ContinuousEffectsService
     /// routed through the effects-aware overload (<c>Create(Player,
     /// ContinuousEffectsService)</c>) can build a WHOLE-BATTLEFIELD candidate
     /// gatherer for a controller-scoped group ability-grant
-    /// (<see cref="GrantAbilityToGroupStaticEffect"/>) WITHOUT a separately
+    /// (<see cref="AbilityEffects.PermanentsHave"/>) WITHOUT a separately
     /// threaded players parameter the source-generated dispatch doesn't supply.
     ///
     /// <para>This is what makes the controlled-but-not-owned cross-battlefield
@@ -210,7 +210,7 @@ public sealed class ContinuousEffectsService
         // long as this remains on the battlefield" — Sower of Temptation). That
         // departure rides a CardMovedEvent off the battlefield; pruning here
         // drops any now-inactive effect and fires its OnExpired teardown (e.g. a
-        // TemporaryControlChangeEffect restoring the prior controller) as soon as
+        // ControlEffects restoring the prior controller) as soon as
         // the game next processes events — the SBA-style condition check the
         // persistent-steal duration needs, without a separate sweep boundary.
         if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } && !_pruning)
@@ -333,18 +333,14 @@ public sealed class ContinuousEffectsService
     internal void EndControlGivenTo(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        var theirs = _effects.OfType<ControlEffect>()
-            .Where(e => ReferenceEquals(e.NewController, player))
+        var theirs = _effects.OfType<DefinedEffect>()
+            .Where(e => e.Control is not null && ReferenceEquals(e.NamedPlayer, player))
             .ToList();
         foreach (var effect in theirs) Unregister(effect);
     }
 
     public void Unregister(ContinuousEffect effect)
     {
-        if (effect is GrantAbilityEffect grant) grant.Revoke();
-        // CR 613.6e — a group ability-grant must release every bearer when
-        // its source leaves / the effect is torn down.
-        if (effect is GrantAbilityToGroupStaticEffect groupGrant) groupGrant.RevokeAll();
         // CR 613 — fire the teardown hook (e.g. restore a temporarily swapped
         // controller) only if the effect was actually registered here.
         if (_effects.Remove(effect))
@@ -366,18 +362,6 @@ public sealed class ContinuousEffectsService
     /// </summary>
     public void Prune()
     {
-        // CR 613.6e — when a Layer-6 ability-grant ends, the granted ability
-        // is removed from the bearer. Revoke before drop so the bearer's
-        // Abilities list stays consistent.
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
-        {
-            if (!grant.IsLive()) grant.Revoke();
-        }
-        // CR 613.6e — same for group ability-grants going inactive.
-        foreach (var groupGrant in _effects.OfType<GrantAbilityToGroupStaticEffect>())
-        {
-            if (!groupGrant.IsLive()) groupGrant.RevokeAll();
-        }
         // CR 613 — an effect that mutated real game state on registration must
         // restore it when it is dropped for going inactive (e.g. a temporary
         // control swap whose target left the battlefield).
@@ -676,7 +660,10 @@ public sealed class ContinuousEffectsService
     /// and the printed/static colour set. SHARED by both the zero-effect fast
     /// path and the full layer pipeline so the two can never diverge.
     /// </summary>
-    internal static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
+    /// <param name="granted">Ability objects to leave out: the ones grants put on the
+    /// permanent, for a reader that applies the grants itself (the layer engine's capture).</param>
+    internal static PermanentCharacteristics SeedPrintedCharacteristics(
+        Permanent permanent, HashSet<IAbility>? granted = null)
     {
         // CR 712.8e — a transforming permanent with its back face up has the
         // back face's characteristics: every read below goes through
@@ -706,7 +693,7 @@ public sealed class ContinuousEffectsService
         }
 
         // CR 707.2 / 613.2 (Layer 1) — seed the printed name + mana cost;
-        // CopyCharacteristicsEffect (Layer 1) overwrites them when this
+        // CopyEffects (Layer 1) overwrites them when this
         // permanent is a copy. Read back via GetEffectiveName / GetEffectiveManaCost.
         chars.Name = permanent.Name;
         chars.ManaCost = permanent.ManaCost;
@@ -721,6 +708,7 @@ public sealed class ContinuousEffectsService
         // (printed evergreens like Flying on Air Elemental).
         foreach (var kw in permanent.Abilities.OfType<KeywordAbility>())
         {
+            if (granted?.Contains(kw) == true) continue;
             chars.Keywords.Add(kw.Keyword);
             if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
         }
@@ -1066,12 +1054,6 @@ public sealed class ContinuousEffectsService
     /// <summary>Expire and drop all effects whose duration is "until end of turn".</summary>
     public void ExpireEndOfTurn()
     {
-        // CR 613.6e — revoke grant lifecycles before drop so the bearer's
-        // Abilities list reflects the cleanup-step end of the grant.
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
-        {
-            if (grant.ExpiresAtEndOfTurn && !grant.ExpiresAtControllersNextTurn) grant.Revoke();
-        }
         // CR 514.2 — "until end of turn" effects end in the cleanup step, which
         // undoes e.g. a temporary control swap (Threaten / Act of Treason). A
         // duration of "until <player>'s next turn" replaces it (CR 611.2b).
@@ -1108,18 +1090,6 @@ public sealed class ContinuousEffectsService
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
 
-        // CR 613.6e — revoke grant lifecycles before drop (mirror of the
-        // end-of-turn sweep) so a Layer-6 ability grant releases its bearer.
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
-        {
-            if (grant.ExpiresAtControllersNextTurn
-                && ReferenceEquals(grant.ExpiryController, controller)
-                && grant.CreatedOnTurn != turnNumber)
-            {
-                grant.Revoke();
-            }
-        }
-
         // An effect made on this turn stays: its controller's untap had already
         // passed, so it lasts until the next one.
         var dropped = Drop(e => e.ExpiresAtControllersNextTurn
@@ -1136,52 +1106,100 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// CR 613.1f — reconcile every active <see cref="GrantAbilityEffect"/>
-    /// against the current battlefield state. A grant is revoked when its
-    /// source has been Humility-stripped (source is in
-    /// <paramref name="strippedCreatures"/>) or when its current target is
-    /// stripped; otherwise <see cref="GrantAbilityEffect.Sync"/> ensures the
-    /// granted ability sits on the live bearer.
+    /// CR 613.1f, 611.3a — puts the ability objects of every grant on the
+    /// permanents that have the ability now, and takes them off the others.
+    /// The layer passes call it; a caller that changed an attachment and reads
+    /// a permanent's ability list with no pass between may too.
     /// </summary>
+    public void SyncAbilityGrants() => SyncAbilityGrants(ComputeStrippedSet());
+
     private void SyncAbilityGrants(HashSet<Creature> strippedCreatures)
     {
         if (_observing) return; // it changes the bearers: not from a watcher
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
+        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals = null;
+        var removalsRead = false;
+        foreach (var effect in _effects)
         {
-            // Source stripped → grant suppressed (CR 613.8 dependency).
-            if (grant.Source is Creature srcCreature && strippedCreatures.Contains(srcCreature))
-            {
-                grant.Revoke();
-                continue;
-            }
+            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
+            if (!removalsRead) (removals, removalsRead) = (AbilityRemovals(), true);
+            Sync(effect, grant, strippedCreatures, removals);
+        }
+    }
 
-            // Target stripped → granted ability is removed from the
-            // characteristic ability set (CR 613.6 — strip applies after the
-            // grant within Layer 6; the strip wins).
-            if (grant.GrantedTo is Creature bearerCreature && strippedCreatures.Contains(bearerCreature))
-            {
-                grant.Revoke();
-                continue;
-            }
+    internal void SyncAbilityGrant(ContinuousEffect effect)
+    {
+        if (_observing || DefinedEffects.GrantOf(effect) is not { } grant || !_effects.Contains(effect)) return;
+        Sync(effect, grant, ComputeStrippedSet(), AbilityRemovals());
+    }
 
-            grant.Sync();
-
-            // Re-check target-stripping in case Sync attached to a freshly
-            // resolved bearer that's also under a strip.
-            if (grant.GrantedTo is Creature freshBearer && strippedCreatures.Contains(freshBearer))
-            {
-                grant.Revoke();
-            }
+    private void Sync(
+        ContinuousEffect effect,
+        AbilityGrant grant,
+        HashSet<Creature> strippedCreatures,
+        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals)
+    {
+        // CR 613.8 — the effect of a static ability its permanent has lost does not exist.
+        if (!effect.IsLive() || (effect.Source is Creature source && strippedCreatures.Contains(source)))
+        {
+            grant.RevokeAll();
+            return;
         }
 
-        // CR 613.1f / 611.2c — reconcile every group ability-grant against the
-        // live membership set (Chromatic Lantern: "lands you control have
-        // …"). Members entering / leaving the battlefield are picked up here on
-        // each Compute pass.
-        foreach (var groupGrant in _effects.OfType<GrantAbilityToGroupStaticEffect>())
+        var desired = new List<Permanent>();
+        var data = (IDefinedEffect)effect;
+        switch (data.Def.Affects)
         {
-            groupGrant.Sync();
+            case Majik.Core.Targeting.SourceSelector:
+                Consider(data.Anchor);
+                break;
+            case Majik.Core.Targeting.AttachedToSelector:
+                Consider(data.Anchor?.AttachedTo);
+                break;
+            default:
+                var candidates = grant.Candidates?.Invoke()
+                    ?? new LiveScope(data.Anchor, data.You, this).Players
+                        .SelectMany(p => p.Zones.Battlefield.CardsView.OfType<Permanent>());
+                foreach (var candidate in candidates) Consider(candidate);
+                break;
         }
+        grant.Reconcile(desired);
+
+        void Consider(Permanent? permanent)
+        {
+            if (permanent is not { Zone: Majik.Core.Zones.ZoneType.Battlefield } || !effect.AppliesTo(permanent)) return;
+            // CR 613.7 — "loses all abilities" takes what is earlier; a later grant stays.
+            if (removals is not null && removals.TryGetValue(permanent, out var removed)
+                && (grant.IsCopiedValue || removed.CompareTo(effect.Timestamp) > 0)) return;
+            desired.Add(permanent);
+        }
+    }
+
+    /// <summary>For each permanent that has lost all abilities, when the latest such effect began.</summary>
+    private Dictionary<Permanent, Majik.Core.Layers.Timestamp>? AbilityRemovals()
+    {
+        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals = null;
+        foreach (var e in _effects)
+        {
+            if (e is not DefinedEffect { Anchor: { Zone: Majik.Core.Zones.ZoneType.Battlefield } permanent }
+                || !DefinedEffects.RemovesAllAbilities(e)
+                || !e.IsLive()) continue;
+            removals ??= new(ReferenceEqualityComparer.Instance);
+            if (!removals.TryGetValue(permanent, out var seen) || e.Timestamp.CompareTo(seen) > 0)
+                removals[permanent] = e.Timestamp;
+        }
+        return removals;
+    }
+
+    /// <summary>The ability objects on <paramref name="permanent"/> that grants put there.</summary>
+    internal HashSet<IAbility>? GrantedAbilityObjects(Permanent permanent)
+    {
+        HashSet<IAbility>? granted = null;
+        foreach (var effect in _effects)
+        {
+            if (DefinedEffects.GrantOf(effect)?.On(permanent) is not { Count: > 0 } abilities) continue;
+            (granted ??= new(ReferenceEqualityComparer.Instance)).UnionWith(abilities);
+        }
+        return granted;
     }
 
     /// <summary>
@@ -1338,7 +1356,7 @@ public sealed class ContinuousEffectsService
     /// <summary>
     /// CR 707.2 / CR 613.2 (Layer 1) — current (effective) NAME of a permanent
     /// after the copy-effect pass, including any active
-    /// <see cref="CopyCharacteristicsEffect"/> (so a clone of a permanent named
+    /// <see cref="CopyEffects"/> (so a clone of a permanent named
     /// X reports "X"). Mirrors <see cref="EffectiveSupertypes"/> and the
     /// <c>Compute(perm).Colors</c> read behind
     /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
@@ -1599,7 +1617,7 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// CR 613.1b — the controller of a permanent. A control-changing effect
-    /// (<see cref="ControlEffect"/>) sets <see cref="Permanent.Controller"/>
+    /// (<see cref="ControlEffects"/>) sets <see cref="Permanent.Controller"/>
     /// itself, so there is no second answer to compute here.
     /// </summary>
     public Player EffectiveController(Permanent perm)

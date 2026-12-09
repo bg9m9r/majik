@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 ///    artifact unless you pay {1}.'"
 ///
 /// Exercises the TRIGGERED variant of the CR 613.1f Layer-6 group
-/// ability-grant: <see cref="GrantAbilityToGroupStaticEffect"/> /
+/// ability-grant: <c>AbilityEffects</c> /
 /// <see cref="GrantAbilityToGroupLifecycle"/> now register a granted
 /// <see cref="ITriggeredAbility"/> with a live <see cref="TriggerManager"/>
 /// (and unregister it when membership / source changes), so the granted

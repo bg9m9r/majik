@@ -153,11 +153,8 @@ public class SwordOfFeastAndFamineTests
         sword.Zone = ZoneType.Battlefield;
         sword.AttachTo(bear);
 
-        // Without a bus, manually re-sync the grant lifecycles (the
-        // AttachTo() above is a direct call — not a CardMovedEvent — so
-        // the lifecycle handler is never fired; same workaround that the
-        // SplinterTwin test path uses for its non-bus harness).
-        SwordOfFeastAndFamineFactory.ProtectionGrants.Sync(sword);
+        // AttachTo() above is a direct call: no layer pass has run since.
+        svc.SyncAbilityGrants();
 
         // CR 702.16 surfaces via Rules.Protection.HasProtectionFromColor
         // by scanning the bearer's Abilities for ProtectionAbility(quality).
@@ -190,12 +187,12 @@ public class SwordOfFeastAndFamineTests
             _alice, svc, eventBus: null, triggers: null);
         sword.Zone = ZoneType.Battlefield;
         sword.AttachTo(bear);
-        SwordOfFeastAndFamineFactory.ProtectionGrants.Sync(sword);
+        svc.SyncAbilityGrants();
 
         Protection.HasProtectionFromColor(bear, ManaColor.Black).Should().BeTrue();
 
         sword.Unattach();
-        SwordOfFeastAndFamineFactory.ProtectionGrants.Sync(sword);
+        svc.SyncAbilityGrants();
 
         Protection.HasProtectionFromColor(bear, ManaColor.Black).Should().BeFalse(
             "protection grant is revoked on detach (CR 702.16 — ability granted by the equipment lapses)");

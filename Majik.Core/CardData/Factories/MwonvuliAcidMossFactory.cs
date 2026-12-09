@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -119,12 +120,12 @@ public static class MwonvuliAcidMossFactory
                 {
                     Fx.Inline(
                         $"{CardName}: destroy target land + search Forest -> battlefield tapped",
-                        _ => ResolveAsync(caster, resolved)),
+                        ctx => ResolveAsync(ctx, caster, resolved)),
                 };
             });
     }
 
-    private static async ValueTask ResolveAsync(Player caster, object resolved)
+    private static async ValueTask ResolveAsync(ResolutionContext ctx, Player caster, object resolved)
     {
         // Step 1: Destroy target land (CR 701.7b / CR 608.2b). An illegal
         // target (non-land / off-battlefield) is a no-op for this clause.
@@ -138,7 +139,7 @@ public static class MwonvuliAcidMossFactory
         // Step 2: Mandatory Forest tutor onto the battlefield tapped
         // (CR 701.19a / CR 701.20a). Resolves regardless of the destroy
         // clause's legality (CR 608.2e — independent left-to-right clauses).
-        await SearchForestToBattlefieldTappedAsync(caster).ConfigureAwait(false);
+        await SearchForestToBattlefieldTappedAsync(ctx, caster).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -150,7 +151,7 @@ public static class MwonvuliAcidMossFactory
     /// dispatcher-test path). The library is shuffled even when no Forest is
     /// found (the search still happened).
     /// </summary>
-    private static async ValueTask SearchForestToBattlefieldTappedAsync(Player caster)
+    private static async ValueTask SearchForestToBattlefieldTappedAsync(ResolutionContext ctx, Player caster)
     {
         var candidates = caster.Zones.Library.GetCards()
             .Where(c => c.HasSubtype(CardSubtype.Forest))
@@ -159,15 +160,13 @@ public static class MwonvuliAcidMossFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            var agent = AgentRegistry.Get(caster);
-            if (agent != null)
+                        if (ctx.Decisions.IsSeated(caster))
             {
                 try
                 {
-                    pick = await agent.ChooseLibraryPickAsync(
-                        ctx: null,
-                        candidates: candidates,
-                        kindLabel: "Forest card")
+                    pick = await ctx.Decisions.LibraryPickAsync(
+                        caster, null, candidates,
+                        "Forest card", ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 catch

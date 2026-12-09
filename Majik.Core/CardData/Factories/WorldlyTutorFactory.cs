@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -87,11 +88,11 @@ public static class WorldlyTutorFactory
                     // deterministic first-match fallback. The kindLabel is
                     // the prompt string surfaced to the agent so
                     // LibraryPickPolicy can score by oracle wording.
-                    var agent = candidates.Count > 0 ? ctx.AgentFor(caster) : null;
-                    ICard? pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                            candidates,
-                            "creature card").ConfigureAwait(false))
+                    var asks = candidates.Count > 0 && ctx.Decisions.IsSeated(caster);
+                    ICard? pick = asks
+                        ? (await ctx.Decisions.LibraryPickAsync(
+                            caster, ctx.Game, candidates,
+                            "creature card", ctx.Ct).ConfigureAwait(false))
                         : candidates.FirstOrDefault();
                     if (pick == null)
                     {

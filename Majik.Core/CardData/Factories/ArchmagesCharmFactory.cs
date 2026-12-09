@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// does nothing) since the engine has no agent-side filter for "mv ≤ 1
 /// nonland permanent" yet.
 ///
-/// Mode 2 wires <see cref="ControlChangeEffect"/> (CR 613.2) on the
+/// Mode 2 wires <see cref="ControlEffects"/> (CR 613.2) on the
 /// supplied <see cref="ContinuousEffectsService"/>; the single-arg
 /// <see cref="BuildDefinition(Player, Func{object, object}, Majik.Core.Stack.Stack)"/>
 /// path leaves <c>effects</c> null so the control swap is a no-op while
@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Pattern mirrors <see cref="CrypticCommandFactory"/> for the modal
 /// shape and <see cref="WishclawTalismanFactory"/> for the
-/// ControlChangeEffect registration.
+/// ControlEffects registration.
 /// </summary>
 [CardName("Archmage's Charm")]
 public static class ArchmagesCharmFactory
@@ -92,7 +92,7 @@ public static class ArchmagesCharmFactory
 
     /// <summary>
     /// Build the SpellDefinition for Archmage's Charm. Mode 2's
-    /// <see cref="ControlChangeEffect"/> is registered against
+    /// <see cref="ControlEffects"/> is registered against
     /// <paramref name="effects"/> when supplied; pass <c>null</c> for
     /// shape / counter / draw tests where Layer 2 isn't needed.
     /// </summary>
@@ -222,6 +222,6 @@ public static class ArchmagesCharmFactory
             // single-arg dispatcher behaviour.
             if (effectsInPlay == null) return;
             if (ReferenceEquals(perm.Controller, caster)) return;
-            effectsInPlay.Register(new ControlChangeEffect(perm, caster));
+            effectsInPlay.Register(ControlEffects.Gain(perm, caster));
         });
 }

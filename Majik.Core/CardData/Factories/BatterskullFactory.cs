@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
 ///   transfers the +4/+4 without re-registration.
 /// - <b>Vigilance + lifelink grants (CR 702.20 / 702.15, CR 613.1f)</b>: two
-///   <see cref="GrantAbilityEffect"/> instances re-project
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances re-project
 ///   <see cref="KeywordAbility"/>("Vigilance") /
 ///   <see cref="KeywordAbility"/>("Lifelink") onto the live equipped creature
 ///   each layer pass. The boost and both grants are made as Batterskull enters
@@ -95,10 +95,7 @@ public static class BatterskullFactory
         ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.AttachedBoost(card, power: 4, toughness: 4));
         foreach (var keyword in new[] { "Vigilance", "Lifelink" })
         {
-            ctx.ContinuousEffectWhileOnBattlefield(card, () => new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer => new KeywordAbility(keyword, bearer, bearer.Controller ?? owner)));
+            ctx.ContinuousEffectWhileOnBattlefield(card, () => AbilityEffects.AttachedHas(card, GrantedAbility.Keyword(keyword)));
         }
         return card;
     }

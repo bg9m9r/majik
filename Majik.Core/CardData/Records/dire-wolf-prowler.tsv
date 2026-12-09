@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dire Wolf Prowler	hash	27c46b90ac043ea0	
+Dire Wolf Prowler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Wolf 2/2
+Dire Wolf Prowler	1	PrintedSelfPumpRiderInAGameTests.AOnceEachTurnAbility_IsRefusedTheSecondTime, PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{1}{G}: This creature gets +2/+2 and gains haste until end of turn. Activate only once each turn.

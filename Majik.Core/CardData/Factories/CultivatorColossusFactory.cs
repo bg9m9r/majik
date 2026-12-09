@@ -172,7 +172,6 @@ public static class CultivatorColossusFactory
     /// </summary>
     private static async ValueTask PutLandLoopAsync(Player controller, ZoneService? zoneService, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
 
         // CR 720 / 718 — guard against an unbounded loop from a faulty zone
         // service. Each successful iteration nets at most one extra card into
@@ -189,7 +188,7 @@ public static class CultivatorColossusFactory
             if (candidates.Count == 0) return; // No land in hand → stop.
 
             ICard? land;
-            if (agent != null)
+            if (ctx.Decisions.IsSeated(controller))
             {
                 // CR 117.1a — optional "you may", resolved by the agent.
                 var optIn = await ctx.Decisions.MayAsync(
@@ -199,10 +198,10 @@ public static class CultivatorColossusFactory
                     .ConfigureAwait(false);
                 if (!optIn) return; // Declining stops the loop (CR 603.1).
 
-                land = await agent.ChooseFromHandAsync(controller, candidates, BotIntent.Ramp)
+                land = await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.Ramp)
                     .ConfigureAwait(false);
                 // CR 608.2b — re-validate the agent's pick at resolution.
-                if (land == null || !candidates.Contains(land)) return;
+                if (land == null) return;
             }
             else
             {

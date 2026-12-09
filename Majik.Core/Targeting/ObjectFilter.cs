@@ -78,6 +78,11 @@ public abstract record ObjectFilter
     public static ObjectFilter SourceHasCounters(CounterType kind, int min, int max = int.MaxValue) =>
         new SourceCounters(kind, min, max);
 
+    /// <summary>The object has a counter of <paramref name="kind"/> on it, or any
+    /// counter when no kind is given ("creatures you control with +1/+1 counters
+    /// on them").</summary>
+    public static ObjectFilter HasCounters(CounterType? kind = null) => new WithCounters(kind);
+
     /// <summary>The object the source is attached to ("equipped creature").</summary>
     public static ObjectFilter AttachedHost { get; } = new IsTheAttachedHost();
 
@@ -223,6 +228,14 @@ public abstract record ObjectFilter
             var count = scope.View.Board.Find(scope.Source)?.CountOf(Kind) ?? 0;
             return count >= Min && count <= Max;
         }
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record WithCounters(CounterType? Kind) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            Kind is { } kind ? obj.CountOf(kind) > 0 : !obj.Counters.IsDefaultOrEmpty;
 
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }

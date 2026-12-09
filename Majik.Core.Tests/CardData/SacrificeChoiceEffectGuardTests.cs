@@ -34,16 +34,16 @@ public sealed class SacrificeChoiceEffectGuardTests
     /// shared choice, with the item that converts them. Shrink-only.</summary>
     private static readonly Dictionary<string, string> NotThroughTheChoice = new(StringComparer.Ordinal)
     {
-        ["Archon of Cruelty"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
+        ["Archon of Cruelty"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
         ["Bristlebud Farmer"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
-        ["Diabolic Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
+        ["Diabolic Edict"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
         ["Disturbing Mirth"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
         ["Phyrexian Obliterator"] = "#4063: sacrifices N permanents; the shared choice picks one",
-        ["Pick Your Poison"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Plaguecrafter"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Priest of Forgotten Gods"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Sheoldred's Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Sudden Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
+        ["Pick Your Poison"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Plaguecrafter"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Priest of Forgotten Gods"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Sheoldred's Edict"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Sudden Edict"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
         ["The Huntsman's Redemption"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
         // Highway Robbery, Kaya's Guile and Liliana's Triumph left with #4156:
         // bound in part (PartialTemplateBinds), they are not playable, so not

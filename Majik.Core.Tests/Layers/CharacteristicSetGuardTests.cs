@@ -197,6 +197,7 @@ public sealed class CharacteristicSetGuardTests
         { "colour", ObjectFilter.Is(ManaColor.Red), (int)(CharacteristicSet.Colors) },
         { "keyword", ObjectFilter.HasKeyword("Flying"), (int)(CharacteristicSet.Abilities) },
         { "you control", ObjectFilter.YouControl, (int)(CharacteristicSet.Controller) },
+        { "with counters", ObjectFilter.HasCounters(), (int)(CharacteristicSet.None) },
         { "an opponent controls", ObjectFilter.OpponentControls, (int)(CharacteristicSet.Controller) },
         { "other", ObjectFilter.Other, (int)(CharacteristicSet.None) },
         { "and", Creatures & ObjectFilter.YouControl, (int)(CharacteristicSet.Types | CharacteristicSet.Controller) },

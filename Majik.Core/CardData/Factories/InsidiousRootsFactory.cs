@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -35,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"Creature tokens you control have '{T}: Add one mana of any color.'"
 ///   (CR 613.1f)</b>: a Layer-6 group ability-grant via
-///   <see cref="GrantAbilityToGroupStaticEffect"/>, wired by
+///   <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>, wired by
 ///   <see cref="GrantAbilityToGroupLifecycle"/> — the SAME machinery Chromatic
 ///   Lantern / Enduring Vitality use, differing only in the scope predicate
 ///   (every Creature that is a token AND that this card's controller controls,
@@ -185,11 +186,9 @@ public static class InsidiousRootsFactory
                 card,
                 effects,
                 effects.EventBus,
-                scope: p => p is Creature
-                            && p.IsToken
-                            && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: member => BuildAnyColorMana(member, card),
-                membershipProvider: membership);
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl & ObjectFilter.Token,
+                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, card)),
+                membership);
             lifecycle.Attach();
         }
 

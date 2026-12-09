@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -61,7 +62,7 @@ public static class CoercionFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Coercion: reveal → caster picks any card → discard", async _ =>
+                    new Effect("Coercion: reveal → caster picks any card → discard", async rc =>
                     {
                         if (raw is not Player victim) return;
 
@@ -75,24 +76,14 @@ public static class CoercionFactory
                         ICard? pick = null;
                         if (candidates.Count > 0)
                         {
-                            if (agent != null)
-                            {
-                                pick = await agent
-                                    .ChooseFromHandAsync(victim, candidates, BotIntent.HandHate)
-                                    .ConfigureAwait(false);
-                                // Validate the agent's pick: must be in hand,
-                                // owned by victim; fall back to first if invalid.
-                                if (pick == null
-                                    || pick.Zone != ZoneType.Hand
-                                    || !ReferenceEquals(pick.Owner, victim))
-                                {
-                                    pick = candidates[0];
-                                }
-                            }
-                            else
-                            {
-                                pick = candidates[0];
-                            }
+                            // "You choose": the resolution's controller. An effect run by
+                            // hand has none, and the handed agent answers either way.
+                            var chooser = rc.Controller ?? victim;
+                            pick = agent != null
+                                ? await AgentDecisions.Of(agent)
+                                    .FromHandAsync(chooser, candidates, BotIntent.HandHate, handOf: victim)
+                                    .ConfigureAwait(false)
+                                : candidates[0];
                         }
 
                         // CR 701.16 — "That player discards that card."

@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - <b>"has shroud"</b> (CR 702.18) — a Layer-6 <see cref="GrantAbilityEffect"/>
+/// - <b>"has shroud"</b> (CR 702.18) — a Layer-6 <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   (CR 613.1f) projecting a <see cref="KeywordAbility"/>("Shroud") onto the
 ///   live equipped creature. The selector reads
 ///   <see cref="Permanent.AttachedTo"/> at sync time, so re-equipping transfers
@@ -114,11 +114,7 @@ public static class WhispersilkCloakFactory
             // re-projected onto the live equipped creature; TargetLegality reads
             // "Shroud" off the bearer's computed keyword set and rejects it as a
             // target for any spell or ability, including the controller's own.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Shroud", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Shroud")));
 
             // CR 509.1c — "can't be blocked." Predicate-mode restriction gating
             // on "is the currently equipped creature" so it tracks

@@ -59,6 +59,8 @@ internal static class LiveDefinition
         ObjectFilter.NoSpellCastByYouThisTurn => scope.You is { SpellsCastThisTurn: 0 },
         ObjectFilter.OwnedByTheController => ReferenceEquals(obj.Owner, scope.You),
         ObjectFilter.SourceCounters f => Within(scope.Source?.Counters.Count(f.Kind) ?? 0, f.Min, f.Max),
+        ObjectFilter.WithCounters f => obj is Permanent counted
+            && (f.Kind is { } kind ? counted.Counters.Count(kind) > 0 : counted.Counters.HasAny),
         ObjectFilter.IsTheAttachedHost => ReferenceEquals(scope.Source?.AttachedTo, obj),
         ObjectFilter.SharesTypeWithHost => SharesCreatureType(scope.Source?.AttachedTo, obj),
         _ => throw Refused(filter),
@@ -90,7 +92,15 @@ internal static class LiveDefinition
         {
             case AbilityChange.AddAbilities add:
                 foreach (var added in add.Added)
-                    if (added is AbilityDef.Keyword keyword) chars.Keywords.Add(keyword.Name);
+                {
+                    // The view's other kinds have no place in the working set:
+                    // their ability objects are on the permanent (step 9.1).
+                    if (added is not AbilityDef.Keyword keyword) continue;
+                    chars.Keywords.Add(keyword.Name);
+                    // The seed has the number already while the granted object is on the permanent.
+                    if (keyword.Value is { } value && !chars.KeywordValues.Contains((keyword.Name, value)))
+                        chars.KeywordValues.Add((keyword.Name, value));
+                }
                 break;
             case AbilityChange.RemoveKeywordAbility remove:
                 chars.Keywords.Remove(remove.Keyword);
@@ -104,6 +114,33 @@ internal static class LiveDefinition
             default:
                 throw Refused(change);
         }
+    }
+
+    /// <summary>CR 613.2a, 707.2 — the copiable values replace the object's own,
+    /// on the legacy working set.</summary>
+    public static void Apply(CopySpec copy, PermanentCharacteristics chars)
+    {
+        var values = copy.Values;
+        chars.Name = values.Name;
+        chars.ManaCost = values.ManaCost;
+        Replace(chars.Types, values.Types);
+        Replace(chars.Subtypes, values.Subtypes);
+        Replace(chars.Supertypes, values.Supertypes);
+        Replace(chars.Colors, values.Colors);
+        chars.ClearKeywords();
+        chars.Keywords.UnionWith(values.Keywords);
+        chars.KeywordValues.AddRange(copy.KeywordValues);
+        if (chars is not CreatureCharacteristics creature) return;
+        creature.Power = values.Power ?? 0;
+        creature.Toughness = values.Toughness ?? 0;
+        creature.CharacteristicPowerToughness = copy.DefinedPowerToughness;
+        creature.PowerToughnessModifier = copy.PowerToughnessModifier;
+    }
+
+    private static void Replace<T>(ISet<T> set, IEnumerable<T> values)
+    {
+        set.Clear();
+        set.UnionWith(values);
     }
 
     /// <summary>A change to the type line (CR 613.1d), on the legacy working set.
