@@ -43,9 +43,10 @@ public sealed class ObjectSnapshot : IObjectView
     private readonly CastStamps _cast;
     private readonly ChoiceSlots _choices;
 
-    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
+    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Players.Player? controller = null)
     {
         Ref = reference;
+        Controller = controller;
         _card = card;
         Zone = zone;
         MovedTo = to;
@@ -63,6 +64,10 @@ public sealed class ObjectSnapshot : IObjectView
     internal ZoneType MovedTo { get; }
 
     public PermanentState Status { get; }
+
+    /// <summary>CR 603.10a — who controlled it as it left the battlefield
+    /// (or the stack), before the move gave it back to its owner.</summary>
+    internal Players.Player? Controller { get; }
 
     public int Power => Status.Power ?? CurrentObjectView.PowerOf(_card);
 
@@ -84,7 +89,8 @@ public sealed class ObjectSnapshot : IObjectView
         status.RelinkFrom(Status, copyOf);
         var choices = _choices.Copy();
         if (choices.Player is { } chosen && players.TryGetValue(chosen, out var cloned)) choices.Player = cloned;
-        return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy(), choices);
+        return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy(), choices,
+            Controller is { } was && players.TryGetValue(was, out var copied) ? copied : null);
     }
 }
 

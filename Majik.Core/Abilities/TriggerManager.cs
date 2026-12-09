@@ -235,7 +235,7 @@ public class TriggerManager
     {
         if (ability is TriggeredAbility stamped)
         {
-            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce, triggeredBy);
+            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce);
             if (stamped.ResolvesAtOnce)
             {
                 if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);

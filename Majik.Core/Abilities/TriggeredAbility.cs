@@ -83,6 +83,18 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     public Player? SourceController() =>
         this is not DelayedTriggeredAbility
         && Source is Permanent { Zone: ZoneType.Battlefield, Controller: { } c } ? c : null;
+    /// <summary>The one answer to "who is 'you' for this ability": its source
+    /// permanent's controller while it is on the battlefield, else (an ability
+    /// that looks back, CR 603.10a) the player who controlled the source as it
+    /// last left the battlefield, whichever move it was in (#5248). Null for a
+    /// delayed trigger and for a source that was never a permanent.</summary>
+    internal Player? ControllerNow() => SourceController() ?? ControllerAsItLeft();
+
+    private Player? ControllerAsItLeft() =>
+        this is not DelayedTriggeredAbility
+        && Source is Card { Zone: not ZoneType.Battlefield } card && ActiveZones.Contains(ZoneType.Battlefield)
+            ? card.Memory?.LatestPermanent(card.Ref.CardId)?.Controller : null;
+
     public DateTime Timestamp { get; }
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
@@ -401,18 +413,11 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <see cref="NameSourceObject"/>) and controller for its stack entry;
     /// <paramref name="waitsForTheStack"/> when this firing is queued to be put
     /// on the stack.</summary>
-    internal void NoteSourceWhenTriggered(bool waitsForTheStack, GameEvent? e = null)
+    internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
-        ControllerWhenTriggered = SourceController() ?? ControllerAsItLeft(e);
+        ControllerWhenTriggered = ControllerNow();
         if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered));
     }
-
-    // CR 603.3a, 603.10a — the source is gone, so it is read off the move: not
-    // whoever the ability was built or granted for (#5204).
-    private Player? ControllerAsItLeft(GameEvent? e) =>
-        this is not DelayedTriggeredAbility && e is CardMovedEvent moved
-        && Source is ICard card && LooksBackAtItsOwnLeave(moved, card)
-            ? moved.LkiController : null;
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
     internal void ForgetQueuedFirings()
