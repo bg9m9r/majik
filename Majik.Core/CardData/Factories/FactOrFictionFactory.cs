@@ -182,7 +182,8 @@ public static class FactOrFictionFactory
         Player opponent,
         List<ICard> revealed)
     {
-        var opponentAgent = AgentRegistry.Get(opponent);
+        var decisions = PlayerDecisions.Of(opponent);
+        var seated = decisions.IsSeated(opponent);
         var pileA = new List<ICard>();
         var remaining = new List<ICard>(revealed);
 
@@ -193,8 +194,8 @@ public static class FactOrFictionFactory
         // count, so it always terminates.
         while (remaining.Count > 0)
         {
-            ICard? pick = opponentAgent is null ? null : await opponentAgent
-                .ChooseFromPileAsync(
+            ICard? pick = !seated ? null : await decisions
+                .MayFromPileAsync(
                     opponent,
                     remaining,
                     $"card to place in pile A (of {revealed.Count} revealed); decline to stop",
@@ -202,11 +203,11 @@ public static class FactOrFictionFactory
                 .ConfigureAwait(false);
 
             // No agent → deterministic default: put the first card in pile A
-            // then stop (a simple, legal 1/{n-1} split). Decline / out-of-list
+            // then stop (a simple, legal 1/{n-1} split). Decline
             // → stop assigning to pile A.
-            if (pick == null || !remaining.Contains(pick))
+            if (pick == null)
             {
-                if (opponentAgent == null && pileA.Count == 0 && remaining.Count > 0)
+                if (!seated && pileA.Count == 0 && remaining.Count > 0)
                 {
                     pileA.Add(remaining[0]);
                     remaining.RemoveAt(0);

@@ -148,11 +148,83 @@ internal static class EffectQuestions
                 mayDecline),
             ct);
 
+    // A card picked from a hand, the battlefield, a pile or revealed cards
+    // (#5172). Each says whether none may be taken. Where one must be (CR
+    // 609.3), the channel refuses "none" and a card that was not offered, and
+    // takes the asking code's own pick; the caller offers at least one.
+
+    /// <summary>A card of a hand that must be chosen.</summary>
+    /// <param name="handOf">Whose hand, where it is not the asked player's own
+    /// ("you choose a card from it").</param>
+    /// <param name="otherwise">The pick where the seat gives none; the first
+    /// candidate when not given.</param>
+    public static async Task<ICard> FromHandAsync(
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, BotIntent intent,
+        Player? handOf = null, ICard? otherwise = null, CancellationToken ct = default) =>
+        (await decisions.Ask(HandCard(player, handOf, candidates, intent, optional: false, otherwise), ct)
+            .ConfigureAwait(false))!;
+
+    /// <summary>"You may": a card of the player's hand, or none.</summary>
+    public static Task<ICard?> MayFromHandAsync(
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, BotIntent intent,
+        CancellationToken ct = default) =>
+        decisions.Ask(HandCard(player, null, candidates, intent, optional: true, otherwise: null), ct);
+
+    /// <summary>CR 401.4 — <paramref name="count"/> cards of the player's hand,
+    /// in the order chosen.</summary>
+    public static Task<IReadOnlyList<ICard>> OrderFromHandAsync(
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> hand, int count, BotIntent intent,
+        CancellationToken ct = default) =>
+        decisions.Ask(
+            new ChooseOrder<ICard>(
+                player,
+                new DecisionContext(DecisionReason.OrderFromHand) { Intent = intent, Chooser = player },
+                hand,
+                count),
+            ct);
+
+    /// <summary>A permanent that must be chosen.</summary>
+    public static async Task<ICard> FromBattlefieldAsync(
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, BotIntent intent,
+        CancellationToken ct = default) =>
+        (await decisions.Ask(PermanentCard(player, candidates, intent, optional: false), ct).ConfigureAwait(false))!;
+
+    /// <summary>Any number from <paramref name="min"/> to <paramref name="max"/>
+    /// of the permanents, to sacrifice (CR 701.21a).</summary>
+    public static Task<IReadOnlyList<ICard>> SacrificeSomeAsync(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> candidates, int min,
+        int max, BotIntent intent, CancellationToken ct = default) =>
+        decisions.Ask(
+            new ChooseSome<ICard>(
+                player,
+                new DecisionContext(DecisionReason.Sacrifice) { View = view, Intent = intent },
+                candidates,
+                min,
+                max),
+            ct);
+
+    /// <summary>A card of a pile that must be chosen.</summary>
+    public static async Task<ICard> FromPileAsync(
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent,
+        CancellationToken ct = default) =>
+        (await decisions.Ask(PileCard(player, candidates, label, intent, optional: false), ct).ConfigureAwait(false))!;
+
+    /// <summary>A card of a pile, or none, put to the same prompt as a pick
+    /// that must be made. <c>IPlayerAgent</c> has a second prompt for "you may"
+    /// (<c>ChooseOptionalFromPileAsync</c>); the callers of this one never used
+    /// it. One of the two goes with <c>IPlayerAgent</c> (step 8.6).</summary>
+    public static Task<ICard?> MayFromPileAsync(
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent,
+        CancellationToken ct = default) =>
+        decisions.Ask(
+            PileCard(player, candidates, label, intent, optional: true) with { Via = PromptMethod.ChooseFromPile },
+            ct);
+
     /// <summary>One of <paramref name="eligible"/> among the cards revealed.</summary>
     public static Task<ICard?> FromRevealedAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> revealed,
-        IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct) =>
-        AgentDecisions.Of(agent).Ask(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> revealed,
+        IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) =>
+        decisions.Ask(
             new ChooseOne<ICard>(
                 player, new DecisionContext(DecisionReason.FromRevealed, label) { View = view }, eligible, optional)
             {
@@ -160,28 +232,50 @@ internal static class EffectQuestions
             },
             ct);
 
+    /// <summary>One of <paramref name="eligible"/> among the cards revealed.</summary>
+    public static Task<ICard?> FromRevealedAsync(
+        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> revealed,
+        IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct) =>
+        AgentDecisions.Of(agent).FromRevealedAsync(player, view, revealed, eligible, optional, label, ct);
+
     /// <summary>A card of a pile (a graveyard, the cards outside the game).</summary>
     public static Task<ICard?> FromPileAsync(
         IPlayerAgent agent, Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent,
         bool optional, CancellationToken ct) =>
-        AgentDecisions.Of(agent).Ask(
-            new ChooseOne<ICard>(
-                player,
-                new DecisionContext(DecisionReason.FromPile, label) { Intent = intent, Chooser = player },
-                candidates,
-                optional),
-            ct);
+        AgentDecisions.Of(agent).Ask(PileCard(player, candidates, label, intent, optional), ct);
 
     /// <summary>A permanent; <paramref name="optional"/> only for a "you may".
     /// Otherwise one must be chosen and the answer is never null.</summary>
     public static Task<ICard?> FromBattlefieldAsync(
         IPlayerAgent agent, Player player, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct,
         bool optional = false) =>
-        AgentDecisions.Of(agent).Ask(
-            new ChooseOne<ICard>(
-                player,
-                new DecisionContext(DecisionReason.FromBattlefield) { Intent = intent, Chooser = player },
-                candidates,
-                optional),
-            ct);
+        AgentDecisions.Of(agent).Ask(PermanentCard(player, candidates, intent, optional), ct);
+
+    private static ChooseOne<ICard> HandCard(
+        Player player, Player? handOf, IReadOnlyList<ICard> candidates, BotIntent intent, bool optional,
+        ICard? otherwise) =>
+        new(
+            player,
+            new DecisionContext(DecisionReason.FromHand) { Intent = intent, Chooser = handOf ?? player },
+            candidates,
+            optional)
+        {
+            Suggested = otherwise,
+        };
+
+    private static ChooseOne<ICard> PermanentCard(
+        Player player, IReadOnlyList<ICard> candidates, BotIntent intent, bool optional) =>
+        new(
+            player,
+            new DecisionContext(DecisionReason.FromBattlefield) { Intent = intent, Chooser = player },
+            candidates,
+            optional);
+
+    private static ChooseOne<ICard> PileCard(
+        Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent, bool optional) =>
+        new(
+            player,
+            new DecisionContext(DecisionReason.FromPile, label) { Intent = intent, Chooser = player },
+            candidates,
+            optional);
 }

@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -205,26 +206,12 @@ public static class BounceLandCycleFactory
                     .ToList();
                 if (candidates.Count == 0) return; // CR 608.2b — no legal pick.
 
-                ICard? pick;
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
-                {
-                    pick = (await agent.ChooseFromBattlefieldAsync(
-                            controller,
-                            candidates,
-                            BotIntent.Bounce).ConfigureAwait(false));
-                    // Re-validate the agent's pick at resolution (CR 608.2b).
-                    if (pick == null
-                        || !candidates.Contains(pick))
-                    {
-                        pick = candidates[0];
-                    }
-                }
-                else
-                {
-                    // Deterministic v1 fallback — first land.
-                    pick = candidates[0];
-                }
+                // With no seat to ask: the first land.
+                var pick = ctx.Decisions.IsSeated(controller)
+                    ? await ctx.Decisions
+                        .FromBattlefieldAsync(controller, candidates, BotIntent.Bounce)
+                        .ConfigureAwait(false)
+                    : candidates[0];
 
                 Fx.BounceToHand(pick, ResolvingGame.Zones(ctx, zoneService));
             });

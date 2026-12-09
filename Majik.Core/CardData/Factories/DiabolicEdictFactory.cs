@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -138,27 +139,11 @@ public static class DiabolicEdictFactory
                         // its least-valuable creature). Deterministic fallback = first
                         // creature in battlefield order.
                         ICard? pick = null;
-                        if (agent != null)
-                        {
-                            pick = await agent
-                                .ChooseFromBattlefieldAsync(victim, creatures, BotIntent.Sacrifice)
-                                .ConfigureAwait(false);
-
-                            // Validate the agent pick: must be a creature
-                            // still on the battlefield and controlled by
-                            // the victim. Invalid → deterministic fallback.
-                            if (pick == null
-                                || pick.Zone != ZoneType.Battlefield
-                                || !CurrentTypes.IsCreature(pick)
-                                || !ReferenceEquals(pick.Controller, victim))
-                            {
-                                pick = creatures[0];
-                            }
-                        }
-                        else
-                        {
-                            pick = creatures[0];
-                        }
+                        pick = agent != null
+                            ? await AgentDecisions.Of(agent)
+                                .FromBattlefieldAsync(victim, creatures, BotIntent.Sacrifice)
+                                .ConfigureAwait(false)
+                            : creatures[0];
 
                         // CR 701.16 — sacrifice: move permanent from
                         // battlefield to its owner's graveyard. Bypasses

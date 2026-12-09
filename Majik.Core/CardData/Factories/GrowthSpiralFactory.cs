@@ -131,10 +131,9 @@ public static class GrowthSpiralFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.AgentFor(controller);
 
         ICard? land;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
             // CR 117.1a — optional "you may" gesture, resolved by the agent.
             var optIn = await ctx.Decisions.MayAsync(
@@ -144,10 +143,10 @@ public static class GrowthSpiralFactory
                 .ConfigureAwait(false);
             if (!optIn) return;
 
-            land = await agent.ChooseFromHandAsync(controller, candidates, BotIntent.Ramp)
+            land = await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.Ramp)
                 .ConfigureAwait(false);
             // CR 608.2b — re-validate the agent's pick at resolution.
-            if (land == null || !candidates.Contains(land)) return;
+            if (land == null) return;
         }
         else
         {

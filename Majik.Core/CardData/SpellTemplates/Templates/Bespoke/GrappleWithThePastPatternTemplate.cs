@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates;
@@ -107,13 +108,13 @@ public sealed class GrappleWithThePastPatternTemplate : ISpellTemplate
         }
         else
         {
-            var agent = ctx.AgentFor(controller);
-            pick = agent != null
-                ? await agent.ChooseFromPileAsync(
-                    chooser: controller,
-                    candidates: candidates,
-                    pileLabel: "a creature or land card in your graveyard",
-                    intent: BotIntent.Reanimate)
+            pick = ctx.Decisions.IsSeated(controller)
+                ? await ctx.Decisions
+                    .MayFromPileAsync(
+                        controller,
+                        candidates,
+                        "a creature or land card in your graveyard",
+                        BotIntent.Reanimate)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

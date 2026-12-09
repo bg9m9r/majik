@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -248,19 +249,11 @@ public static class EsperCharmFactory
                 var hand = victim.Zones.Hand.GetCards().ToList();
                 if (hand.Count == 0) break;
 
-                ICard? pick;
-                if (discardAgent != null)
-                {
-                    pick = await discardAgent
-                        .ChooseFromHandAsync(victim, hand, BotIntent.Discard)
-                        .ConfigureAwait(false);
-                    if (pick == null || pick.Zone != ZoneType.Hand)
-                        pick = hand[0];
-                }
-                else
-                {
-                    pick = hand[0];
-                }
+                var pick = discardAgent != null
+                    ? await AgentDecisions.Of(discardAgent)
+                        .FromHandAsync(victim, hand, BotIntent.Discard)
+                        .ConfigureAwait(false)
+                    : hand[0];
 
                 victim.Zones.Hand.RemoveCard(pick);
                 victim.Zones.Graveyard.AddCard(pick);

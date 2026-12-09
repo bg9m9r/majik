@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -149,23 +150,13 @@ public static class FearOfIsolationFactory
                     // (documented deviation).
                     if (candidates.Count == 0) return;
 
-                    ICard? pick;
-                    if (agent != null)
-                    {
-                        pick = await agent
-                            .ChooseFromBattlefieldAsync(caster, candidates, BotIntent.Bounce)
-                            .ConfigureAwait(false);
-                        // The return is mandatory (not "may") once the spell is
-                        // being cast — fall back to a deterministic pick so the
-                        // cost is always paid. Same posture as Kor Skyfisher /
-                        // Thrill of Possibility's fallback.
-                        if (pick is not Permanent || !candidates.Contains(pick))
-                            pick = candidates[0];
-                    }
-                    else
-                    {
-                        pick = candidates[0];
-                    }
+                    // The return is mandatory (not "may"). A refused answer, or no
+                    // agent to ask: the first candidate.
+                    var pick = agent != null
+                        ? await AgentDecisions.Of(agent)
+                            .FromBattlefieldAsync(caster, candidates, BotIntent.Bounce)
+                            .ConfigureAwait(false)
+                        : candidates[0];
 
                     if (pick is not Permanent target) return;
 

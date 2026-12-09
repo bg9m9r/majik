@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -139,18 +140,11 @@ public static class TaintedIndulgenceFactory
                     var hand = caster.Zones.Hand.GetCards().ToList();
                     if (hand.Count == 0) return;
 
-                    ICard pick;
-                    if (agent != null)
-                    {
-                        var chosen = (await agent.ChooseFromHandAsync(caster, hand, BotIntent.Discard).ConfigureAwait(false));
-                        pick = (chosen != null && chosen.Zone == ZoneType.Hand)
-                            ? chosen
-                            : hand[^1];
-                    }
-                    else
-                    {
-                        pick = hand[^1];
-                    }
+                    var pick = agent != null
+                        ? await AgentDecisions.Of(agent)
+                            .FromHandAsync(caster, hand, BotIntent.Discard, otherwise: hand[^1])
+                            .ConfigureAwait(false)
+                        : hand[^1];
 
                     caster.Zones.Hand.RemoveCard(pick);
                     caster.Zones.Graveyard.AddCard(pick);

@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -186,27 +187,19 @@ public static class DemilichFactory
                 // available (Intent: GraveyardManagement); first-N
                 // fallback otherwise. Mirrors Ledger Shredder's
                 // agent-or-default surveil-decision posture.
-                var agent = ctx.AgentFor(controller);
                 var picks = new List<ICard>(OnCastExileCount);
                 var remaining = candidates.ToList();
                 for (var i = 0; i < OnCastExileCount && remaining.Count > 0; i++)
                 {
-                    ICard? choice;
-                    if (agent != null)
-                    {
-                        // TODO: drop sync-over-async once IEffect.Execute
-                        // becomes async (same pattern as ConsiderFactory).
-                        choice = (await agent.ChooseFromPileAsync(
-                            controller,
-                            remaining,
-                            $"{CardName}: choose an instant or sorcery to exile from your graveyard",
-                            BotIntent.None).ConfigureAwait(false));
-                    }
-                    else
-                    {
-                        choice = remaining[0];
-                    }
-                    if (choice == null) break;
+                    var choice = ctx.Decisions.IsSeated(controller)
+                        ? await ctx.Decisions
+                            .FromPileAsync(
+                                controller,
+                                remaining,
+                                $"{CardName}: choose an instant or sorcery to exile from your graveyard",
+                                BotIntent.None)
+                            .ConfigureAwait(false)
+                        : remaining[0];
                     picks.Add(choice);
                     remaining.Remove(choice);
                 }
