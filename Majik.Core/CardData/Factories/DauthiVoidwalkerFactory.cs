@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -127,16 +128,16 @@ public static class DauthiVoidwalkerFactory
         if (candidates.Count == 0) return;
 
         var chosen = candidates[0];
-        if (candidates.Count > 1 && rc.AgentFor(you) is { } agent && rc.Game is { } game)
+        if (candidates.Count > 1 && rc.Game is { } game && rc.Decisions.IsSeated(you))
         {
-            var picked = await agent.ChooseAsync(game.AsSeenBy(you), new ChoiceRequest(
+            var picked = await rc.Decisions.Ask(DeclarativeChoice.Of(you, game.AsSeenBy(you), new ChoiceRequest(
                 ChoiceKind.PickN,
                 "Dauthi Voidwalker: choose an exiled card with a void counter to play this turn for free",
                 Min: 1,
                 Max: 1,
                 Candidates: candidates.Cast<object>().ToList(),
-                Intent: BotIntent.CardAdvantage), rc.Ct).ConfigureAwait(false);
-            if (picked.OfType<Card>().FirstOrDefault(candidates.Contains) is { } named) chosen = named;
+                Intent: BotIntent.CardAdvantage)), rc.Ct).ConfigureAwait(false);
+            chosen = (Card)picked[0];
         }
 
         // CR 118.9 / 514.2 — free, this turn, for the ability's controller.

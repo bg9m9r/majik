@@ -133,20 +133,32 @@ internal static class EffectQuestions
             ct);
 
     /// <summary>CR 701.22 — scry.</summary>
+    public static Task<ScryAction.ScryDecision> ScryAsync(
+        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct) =>
+        AgentDecisions.Of(agent).ScryAsync(player, view, peeked, ct);
+
+    /// <summary>CR 701.22 — scry.</summary>
     public static async Task<ScryAction.ScryDecision> ScryAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct)
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,
+        CancellationToken ct = default)
     {
-        var separated = await AgentDecisions.Of(agent).Ask(
+        var separated = await decisions.Ask(
             new Separate(player, new DecisionContext(DecisionReason.Scry) { View = view }, peeked),
             ct).ConfigureAwait(false);
         return new ScryAction.ScryDecision(ToBottom: separated.Rest, TopOrder: separated.Kept);
     }
 
     /// <summary>CR 701.25 — surveil.</summary>
+    public static Task<SurveilAction.SurveilDecision> SurveilAsync(
+        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct) =>
+        AgentDecisions.Of(agent).SurveilAsync(player, view, peeked, ct);
+
+    /// <summary>CR 701.25 — surveil.</summary>
     public static async Task<SurveilAction.SurveilDecision> SurveilAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct)
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,
+        CancellationToken ct = default)
     {
-        var separated = await AgentDecisions.Of(agent).Ask(
+        var separated = await decisions.Ask(
             new Separate(player, new DecisionContext(DecisionReason.Surveil) { View = view }, peeked),
             ct).ConfigureAwait(false);
         return new SurveilAction.SurveilDecision(ToGraveyard: separated.Rest, TopOrder: separated.Kept);

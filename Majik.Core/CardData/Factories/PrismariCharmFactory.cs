@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
@@ -192,12 +193,11 @@ public static class PrismariCharmFactory
             if (!SurveilAction.NothingToSee(caster, SurveilCount, peeked))
             {
                 SurveilAction.SurveilDecision decision;
-                var agent = ctx.AgentFor(caster);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(caster))
                 {
                     // TODO: remove sync-over-async once IEffect.Execute becomes
                     // async (same posture as LibrarySpellFactory.SurveilSelfSpell).
-                    decision = (await agent.ChooseSurveilDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.SurveilAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {
