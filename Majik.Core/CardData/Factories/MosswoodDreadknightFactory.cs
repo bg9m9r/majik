@@ -172,23 +172,7 @@ public static class MosswoodDreadknightFactory
                 // CR 400.7 — "it" is the card that went to the graveyard, no later object.
                 if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
 
-                var dest = card.Owner!;
-
-                if (capturedZones != null)
-                {
-                    capturedZones.MoveCard(
-                        card,
-                        ZoneType.Graveyard,
-                        ZoneType.Hand,
-                        controller: null);
-                }
-                else
-                {
-                    // Raw zone manipulation — shape-only path.
-                    dest.Zones.Graveyard.RemoveCard(card);
-                    dest.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
-                }
+                PutIntoHand(card.Owner!, card, ZoneType.Graveyard, capturedZones);
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -217,12 +201,11 @@ public static class MosswoodDreadknightFactory
     }
 
     /// <summary>
-    /// Build the standalone Dread Whispers <see cref="Game.SpellDefinition"/>
-    /// — no target requests; on resolve the caster's top library card is
-    /// moved to hand and the second is moved to graveyard. v1
-    /// deterministic policy (top → hand, second → graveyard); the
-    /// printed text grants the caster a "pick one of two" choice that
-    /// will gate on a Brainstorm-shape agent prompt when wired.
+    /// Build the standalone Dread Whispers <see cref="Game.SpellDefinition"/>:
+    /// "You draw a card and you lose 1 life." No targets. The draw goes through
+    /// the draw primitive (CR 121.1, 614.1a: dredge is asked off the resolution
+    /// context; an empty library flags the loss, CR 704.5b); the life loss
+    /// happens whether or not a card was drawn (CR 119.3, 608.2c).
     /// </summary>
     /// <param name="caster">The controller of Dread Whispers.</param>
     /// <param name="targetResolver">Unused (no targets), kept for API
@@ -240,30 +223,28 @@ public static class MosswoodDreadknightFactory
             EffectFactory: _ => new IEffect[]
             {
                 new Effect(
-                    "Dread Whispers: top of library → hand; second → graveyard",
-                    () =>
+                    "Dread Whispers: you draw a card and you lose 1 life",
+                    async ctx =>
                     {
-                        var libCards = caster.Zones.Library.GetCards().ToList();
-                        // CR 701.16 — "look at" is private; we don't emit
-                        // a public reveal. The deterministic v1 policy
-                        // routes top → hand, second → graveyard.
-                        if (libCards.Count >= 1)
-                        {
-                            var top = libCards[0];
-                            Fx.CompleteDraw(caster, top);
-                        }
-                        if (libCards.Count >= 2)
-                        {
-                            var second = libCards[1];
-                            caster.Zones.Library.RemoveCard(second);
-                            caster.Zones.Graveyard.AddCard(second);
-                            second.SetZone(ZoneType.Graveyard);
-                        }
-                        // Library < 2 cards: do as much as possible
-                        // (CR 608.2b). Empty library does NOT stamp the
-                        // loss flag — Dread Whispers "looks", it does
-                        // not draw (CR 121.1 applies only to draws).
+                        var you = ctx.YouOf(caster);
+                        await Fx.DrawCardsAsync(you, 1, ctx).ConfigureAwait(false);
+                        Fx.LoseLife(you, 1);
                     }),
             });
+    }
+
+    /// <summary>Move <paramref name="card"/> from <paramref name="from"/> to its
+    /// owner's hand: through the zone service when there is one, else the raw
+    /// zone move of a shape-only test.</summary>
+    private static void PutIntoHand(Player owner, ICard card, ZoneType from, ZoneService? zones)
+    {
+        if (zones != null)
+        {
+            zones.MoveCard(card, from, ZoneType.Hand, controller: null);
+            return;
+        }
+        owner.Zones.GetZone(from).RemoveCard(card);
+        owner.Zones.Hand.AddCard(card);
+        card.SetZone(ZoneType.Hand);
     }
 }

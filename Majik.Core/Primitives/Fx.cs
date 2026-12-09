@@ -268,16 +268,17 @@ public static class Fx
     /// card of <paramref name="player"/>'s library) moves to their hand, and
     /// a <see cref="CardDrawnEvent"/> is published for it, so "whenever a
     /// player draws a card" triggers, miracle (CR 702.94) and the per-turn
-    /// draw tally see it. Every draw goes through here: the draw step,
-    /// <see cref="DrawCards(Player,int)"/>, <see cref="DrawCardsAsync"/>
-    /// and the cards that move the top card themselves
-    /// (<c>CardDrawScanTests</c> fails on one that does not). A replaced
-    /// draw (Dredge) never reaches it, so it publishes nothing.
+    /// draw tally see it. Private (#5298): the one draw primitive,
+    /// <see cref="DrawCards(Player,int)"/> or <see cref="DrawCardsAsync"/>, is
+    /// the only caller, after the draw replacements (CR 614.1a, 702.52a) and
+    /// the empty-library flag (CR 704.5b); <c>CardDrawScanTests</c> fails on
+    /// any other call. A replaced draw (Dredge) never reaches it, so it
+    /// publishes nothing.
     /// </summary>
     /// <param name="eventBus">Optional explicit bus; otherwise the player's
     /// registered bus (<see cref="EventBusRegistry.Get(Player?)"/>), and no
     /// publish when none is registered.</param>
-    public static void CompleteDraw(Player player, ICard card, IEventBus? eventBus = null)
+    private static void CompleteDraw(Player player, ICard card, IEventBus? eventBus = null)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (card is null) throw new ArgumentNullException(nameof(card));
@@ -288,6 +289,26 @@ public static class Fx
         // instead was not put into a hand: no card was drawn.
         if (card.Zone != ZoneType.Hand) return;
         (eventBus ?? EventBusRegistry.Get(player))?.Publish(new CardDrawnEvent(card, player));
+    }
+
+    /// <summary>
+    /// CR 121.1, 704.5b — the last step of one draw, after the replacement
+    /// effects have had their say (<see cref="DrawCards(Player,int)"/> and
+    /// <see cref="DrawCardsAsync"/> are the only callers): the top card of the
+    /// library is drawn, or, with no card to draw, the player is flagged for
+    /// the state-based loss. This is the one place that sets the flag. Returns
+    /// the card drawn, or null for an empty library.
+    /// </summary>
+    private static ICard? DrawTopCard(Player player)
+    {
+        var top = player.Zones.Library.GetCards().FirstOrDefault();
+        if (top is null)
+        {
+            player.MarkTriedToDrawFromEmptyLibrary();
+            return null;
+        }
+        CompleteDraw(player, top);
+        return top;
     }
 
     /// <summary>
@@ -348,13 +369,8 @@ public static class Fx
                 }
             }
 
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top is null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            CompleteDraw(player, top);
+            var top = DrawTopCard(player);
+            if (top is null) break;
             drawn.Add(top);
         }
         return drawn;
@@ -399,13 +415,8 @@ public static class Fx
                 }
             }
 
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top is null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            CompleteDraw(player, top);
+            var top = DrawTopCard(player);
+            if (top is null) break;
             drawn.Add(top);
         }
         return drawn;

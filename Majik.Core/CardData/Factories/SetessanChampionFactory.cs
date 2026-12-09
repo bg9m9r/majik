@@ -118,9 +118,7 @@ public static class SetessanChampionFactory
                 // "and draw a card." Unconditional (the current printing has
                 // no "you may pay 1 life" clause). Draw the top of the
                 // controller's library — the inline DrawOne pattern.
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var constellationTrigger = new TriggeredAbility(

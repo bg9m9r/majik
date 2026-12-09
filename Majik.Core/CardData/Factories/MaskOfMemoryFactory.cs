@@ -177,27 +177,12 @@ public static class MaskOfMemoryFactory
 
     /// <summary>
     /// Draw up to <paramref name="count"/> cards for <paramref name="player"/>
-    /// via raw library → hand zone moves, returning the number actually drawn.
-    /// An empty library mid-draw stamps
-    /// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/> (CR 704.5b / 120.3)
-    /// and short-circuits the remaining draws. Mirrors
-    /// <see cref="CatharticReunionFactory"/>'s draw shape.
+    /// through <see cref="Fx.DrawCards(Player,int)"/> (CR 121.1, 614.1a, 704.5b),
+    /// returning the number actually drawn.
     /// </summary>
     private static int DrawCards(Player player, int count)
     {
-        var drawn = 0;
-        for (var i = 0; i < count; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            Fx.CompleteDraw(player, top);
-            drawn++;
-        }
-        return drawn;
+        return Fx.DrawCards(player, count).Count;
     }
 
     /// <summary>

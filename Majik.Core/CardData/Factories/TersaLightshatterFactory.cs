@@ -188,16 +188,7 @@ public static class TersaLightshatterFactory
     {
         // CR 121.1. Empty library: stamp the SBA loss flag (CR 704.5b) and
         // short-circuit remaining draws (same posture as Seasoned Pyromancer).
-        for (var i = 0; i < count; i++)
-        {
-            var top = controller.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                controller.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            Fx.CompleteDraw(controller, top);
-        }
+        Fx.DrawCards(controller, count);
     }
 
     // -----------------------------------------------------------------------

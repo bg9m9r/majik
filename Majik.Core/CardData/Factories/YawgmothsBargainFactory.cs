@@ -148,17 +148,7 @@ public static class YawgmothsBargainFactory
                     {
                         // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                        var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            // Empty library — SBA loss (CR 704.5b) fires
-                            // on the next SBA check. The activation has
-                            // no draw to perform; the life cost still
-                            // happened in the cost phase.
-                            return;
-                        }
-
-                        Fx.CompleteDraw(owner, top);
+                        Fx.DrawCards(owner, 1);
                     }),
             });
 

@@ -846,18 +846,11 @@ public static class CardDefRuntime
                     rc => Fx.Mill(rc.YouOf(controller), step.IntArg));
 
             case ResolveEffectKind.DrawCards:
-                return Effect.WithContext(
+                // CR 121.1, 614.1a, 704.5b — one draw primitive: replacements
+                // apply and an empty library flags the loss.
+                return new Effect(
                     $"{def.Name}: draw {step.IntArg} card(s)",
-                    rc =>
-                    {
-                        var you = rc.YouOf(controller);
-                        for (var i = 0; i < step.IntArg; i++)
-                        {
-                            var top = you.Zones.Library.GetCards().FirstOrDefault();
-                            if (top == null) return;
-                            Fx.CompleteDraw(you, top);
-                        }
-                    });
+                    async rc => await Fx.DrawCardsAsync(rc.YouOf(controller), step.IntArg, rc).ConfigureAwait(false));
 
             case ResolveEffectKind.GainLife:
                 return Effect.WithContext(

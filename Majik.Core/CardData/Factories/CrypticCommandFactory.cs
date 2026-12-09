@@ -225,12 +225,8 @@ public static class CrypticCommandFactory
         });
 
     private static IEffect BuildDrawEffect(Player caster) =>
-        new Effect("Cryptic Command — draw a card", () =>
-        {
-            var top = caster.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null) return;
-            Fx.CompleteDraw(caster, top);
-        });
+        new Effect("Cryptic Command — draw a card", async ctx =>
+            await Fx.DrawCardsAsync(caster, 1, ctx).ConfigureAwait(false));
 
     private static void ReturnToOwnersHand(ICard card)
     {

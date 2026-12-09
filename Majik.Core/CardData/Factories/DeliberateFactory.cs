@@ -83,13 +83,7 @@ public static class DeliberateFactory
                 // "Then draw a card." Simple top-of-library draw; empty
                 // library flags the player for the SBA-driven loss
                 // (CR 704.5b) via MarkTriedToDrawFromEmptyLibrary.
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    caster.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(caster, top);
+                Fx.DrawCards(caster, 1);
             }),
         };
     }

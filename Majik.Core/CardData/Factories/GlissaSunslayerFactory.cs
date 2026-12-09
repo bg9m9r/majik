@@ -248,15 +248,7 @@ public static class GlissaSunslayerFactory
     /// </summary>
     private static void ExecuteDrawLose(Player controller)
     {
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top != null)
-        {
-            Fx.CompleteDraw(controller, top);
-        }
-        else
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-        }
+        Fx.DrawCards(controller, 1);
 
         Fx.LoseLife(controller, LifeLoss);
     }

@@ -131,16 +131,7 @@ public static class PearlOfWisdomFactory
                 // CR 121.1 — two simple top-of-library draws. Empty library
                 // mid-draw flags the SBA loss (CR 704.5b) and short-circuits the
                 // remaining draws.
-                for (var i = 0; i < 2; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, 2);
             }),
         };
     }

@@ -159,9 +159,7 @@ public static class MishrasBaubleFactory
                     "Mishra's Bauble: draw a card (delayed upkeep)",
                     () =>
                     {
-                        var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return; // SBAs handle empty-library loss elsewhere
-                        Fx.CompleteDraw(owner, top);
+                        Fx.DrawCards(owner, 1);
                     });
 
                 delayed = new DelayedTriggeredAbility(

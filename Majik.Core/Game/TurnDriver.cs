@@ -936,25 +936,11 @@ public sealed class TurnDriver
     {
         if (player.Replacements is null || !_agents.TryGetValue(player, out var agent))
         {
-            DrawCard(player);
+            Fx.DrawCards(player, 1);
             return;
         }
         var ctx = new GameContext(player, _players, player, _currentTurnNumber, _currentPhase, _stack);
         await Fx.DrawCardsAsync(player, 1, ResolutionContext.For(player, agent, ctx, chosenTargets: null, ct));
-    }
-
-    private void DrawCard(Player player)
-    {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            // CR 704.5b — draw from empty library flags the player for
-            // state-based loss. Without this flag, the game can stall
-            // forever (no win condition fires).
-            player.TriedToDrawFromEmptyLibrary = true;
-            return;
-        }
-        Fx.CompleteDraw(player, top);
     }
 
     /// <summary>

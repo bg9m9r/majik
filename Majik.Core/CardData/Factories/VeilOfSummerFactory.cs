@@ -129,13 +129,6 @@ public static class VeilOfSummerFactory
 
     private static void DrawOne(Player p)
     {
-        var top = p.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            // CR 704.5b — drawing from an empty library flags for SBA loss.
-            p.TriedToDrawFromEmptyLibrary = true;
-            return;
-        }
-        Fx.CompleteDraw(p, top);
+        Fx.DrawCards(p, 1);
     }
 }

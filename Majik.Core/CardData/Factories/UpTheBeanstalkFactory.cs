@@ -87,9 +87,7 @@ public static class UpTheBeanstalkFactory
         // ----------------------------------------------------------------
         void DrawOne()
         {
-            var top = owner.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null) return;
-            Fx.CompleteDraw(owner, top);
+            Fx.DrawCards(owner, 1);
         }
 
         // Trigger 1: "When Up the Beanstalk enters, draw a card." (CR 603.6a)

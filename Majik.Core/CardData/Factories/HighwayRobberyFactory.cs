@@ -181,16 +181,7 @@ public static class HighwayRobberyFactory
                 // ----------------------------------------------------------
                 if (!paid) return;
 
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, DrawCount);
             }),
         };
     }

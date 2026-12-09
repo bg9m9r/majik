@@ -972,7 +972,8 @@ public static class OracleTriggeredAbilityBinder
         if (m.Success)
         {
             var n = WordToInt(m.Groups["n"].Value);
-            yield return Effect.WithContext($"draw {n}", rc => DrawN(rc.YouOf(controller), n));
+            yield return new Effect($"draw {n}", async rc =>
+                await Fx.DrawCardsAsync(rc.YouOf(controller), n, rc).ConfigureAwait(false));
         }
 
         m = CreateTreasure.Match(effectText);
@@ -1670,20 +1671,6 @@ public static class OracleTriggeredAbilityBinder
 
         return (Permanent?)await Majik.Core.Decisions.EffectQuestions.FromBattlefieldAsync(
             decisions, controller, candidates.Cast<ICard>().ToList(), intent, ctx.Ct).ConfigureAwait(false);
-    }
-
-    private static void DrawN(Player player, int n)
-    {
-        for (var i = 0; i < n; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                player.TriedToDrawFromEmptyLibrary = true;
-                return;
-            }
-            Fx.CompleteDraw(player, top);
-        }
     }
 
 }

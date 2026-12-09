@@ -213,16 +213,7 @@ public static class CollectiveDefianceFactory
 
             // CR 121 — "then draws that many cards." Each top-of-library draw;
             // an empty library mid-draw flags the SBA loss (CR 704.5b).
-            for (var i = 0; i < count; i++)
-            {
-                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    target.MarkTriedToDrawFromEmptyLibrary();
-                    break;
-                }
-                Fx.CompleteDraw(target, top);
-            }
+            Fx.DrawCards(target, count);
         });
 
     // -----------------------------------------------------------------------

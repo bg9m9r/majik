@@ -213,16 +213,7 @@ public static class EsperCharmFactory
             // CR 121.1 — "Draw two cards." Two simple top-of-library draws.
             // Empty library mid-draw flags the player for the loss SBA
             // (CR 704.5c) — same draw body as IzzetCharmFactory's loot mode.
-            for (var i = 0; i < 2; i++)
-            {
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    caster.MarkTriedToDrawFromEmptyLibrary();
-                    break;
-                }
-                Fx.CompleteDraw(caster, top);
-            }
+            Fx.DrawCards(caster, 2);
         });
 
     private static IEffect BuildTargetDiscardEffect(

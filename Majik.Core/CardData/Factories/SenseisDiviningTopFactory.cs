@@ -108,9 +108,9 @@ public static class SenseisDiviningTopFactory
         // {1}, {T}: Draw a card, then put Sensei's Divining Top on top of
         // its owner's library. (CR 602.1.)
         // ----------------------------------------------------------------
-        var drawReturnEffect = Effect.WithContext(
+        var drawReturnEffect = new Effect(
             "Sensei's Divining Top: draw 1, then return to top of owner's library",
-            ctx => DrawThenReturnToTop(ctx, top, owner));
+            ctx => DrawThenReturnToTopAsync(ctx, top, owner));
 
         var drawReturnAbility = new ActivatedAbility(
             source: top,
@@ -147,18 +147,10 @@ public static class SenseisDiviningTopFactory
     /// library flags the draw-from-empty SBA (CR 704.5b) via
     /// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/>.
     /// </summary>
-    private static void DrawThenReturnToTop(ResolutionContext ctx, Artifact top, Player controller)
+    private static async ValueTask DrawThenReturnToTopAsync(ResolutionContext ctx, Artifact top, Player controller)
     {
         // ----- Draw a card -----
-        var drawn = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (drawn == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-        }
-        else
-        {
-            Fx.CompleteDraw(controller, drawn);
-        }
+        await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
 
         // ----- Then put Top on top of its owner's library -----
         var owner = top.Owner;

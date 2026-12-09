@@ -134,13 +134,7 @@ public static class OmenOfTheSeaFactory
 
                 // "Then draw a card." Top-of-library draw; an empty library
                 // flags the SBA-driven loss (CR 104.3c / CR 704.5b).
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(owner, top);
+                await Fx.DrawCardsAsync(owner, 1, ctx).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
