@@ -41,6 +41,8 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk
 pwsh -NoProfile -File tools/test-slot.tests.ps1
 ```
 
+A wrapped run ends everything it started, and stops when the shell that called it exits (#5244). For a long run use your tool's background mode, which keeps that shell waiting; never detach the wrapper with `&`, `nohup` or `Start-Process`.
+
 ## Merging: `main` has a merge queue
 
 The repository is `Majik-Gaming/majik` (moved from the `bg9m9r` user account on 2026-12-07, organization renamed from `Majik-Gaming-LLC` the same day; old URLs redirect). `main` has a merge queue (ruleset `main merge queue`, id 28968594: squash, `ALLGREEN` grouping, at most 5 entries built and merged together, 30-minute check timeout). The queue builds each pull request merged with everything ahead of it and runs the required checks (`build-test`, `dco`) on that result before it lands, so two pull requests that are green alone can no longer break `main` together (`Majik-Gaming/majik#4834`).
