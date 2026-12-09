@@ -898,7 +898,7 @@ public static class CardDefRuntime
             case ResolveEffectKind.AddMana:
                 return Effect.WithContext(
                     $"{def.Name}: add {step.StringArg} to mana pool",
-                    rc => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
+                    rc => YouOf(rc, controller).AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
 
             case ResolveEffectKind.CreateToken:
                 return Effect.WithContext(
@@ -919,7 +919,8 @@ public static class CardDefRuntime
                             blueprint.Subtypes,
                             blueprint.Keywords,
                             blueprint.Colors);
-                        TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(resolving, zones));
+                        // CR 109.5, 111.2 — the token is created under "you": the resolving controller.
+                        TokenFactory.CreateOnBattlefield(spec, YouOf(resolving, controller), ResolvingGame.Zones(resolving, zones));
                     });
 
             default:
@@ -2284,7 +2285,12 @@ public static class CardDefRuntime
             async ctx =>
             {
                 var explorer = (ctx.Source as ICard) ?? card;
-                var explorerController = YouOf(ctx, explorer, controller);
+                // CR 701.44a — the exploring permanent's controller explores: its
+                // live controller while it is on the battlefield (a steal in
+                // response carries), else the resolving ability's (#5238).
+                var explorerController = explorer is Permanent { Zone: ZoneType.Battlefield, Controller: { } live }
+                    ? live
+                    : YouOf(ctx, explorer, controller);
                 for (var i = 0; i < count; i++)
                 {
                     await Majik.Core.Keywords.ExploreAction.ExploreAsync(

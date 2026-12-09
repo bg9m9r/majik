@@ -183,7 +183,21 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
             }
             static IEffect Build(Player who) => Effect.WithContext("x", rc => { who.LoseLife(1); }); }
             """;
-        AbilitySitesIn("sample.cs", code).Count(s => s.Why is not null).Should().Be(captures ? 1 : 0);
+        AbilitySitesIn("CardData/Factories/sample.cs", code).Count(s => s.Why is not null).Should().Be(captures ? 1 : 0);
+    }
+
+    [Theory]
+    // A shared builder's effect, in either form, outside the card factories.
+    [InlineData("Binders/B.cs", "Effect.WithContext(\"x\", rc => Fx.Mill(controller, 1))", 1)]
+    [InlineData("Binders/B.cs", "new Effect(\"x\", () => Fx.Mill(controller, 1))", 1)]
+    [InlineData("Binders/B.cs", "Effect.WithContext(\"x\", rc => Fx.Mill(rc.You(card), 1))", 0)]
+    [InlineData("CardData/Factories/F.cs", "Effect.WithContext(\"x\", rc => Fx.Mill(controller, 1))", 0)]
+    public void TheAbilityReader_FindsASharedEffectTakenAtTheBuild(string file, string effect, int sites)
+    {
+        var code = $$"""
+            class B { static IEffect Build(Card card, Player controller) => {{effect}}; }
+            """;
+        AbilitySitesIn(file, code).Count(s => s.Why is not null).Should().Be(sites);
     }
 
     [Fact]
@@ -195,7 +209,7 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
                 effects: new IEffect[] { Effect.WithContext("x", rc => { owner.LoseLife(1); }) });
             } }
             """;
-        AbilitySitesIn("sample.cs", code).Should().BeEmpty();
+        AbilitySitesIn("CardData/Factories/sample.cs", code).Should().BeEmpty();
     }
 
     private static Dictionary<(string Kind, string File), int> AbilityRows(string? table) =>
@@ -213,7 +227,8 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
             var rel = Path.GetRelativePath(core, f).Replace('\\', '/');
             if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
             var text = File.ReadAllText(f);
-            if (!text.Contains("Ability(", StringComparison.Ordinal)) continue;
+            if (!text.Contains("Ability(", StringComparison.Ordinal) && !text.Contains("Effect(", StringComparison.Ordinal)
+                && !text.Contains("WithContext(", StringComparison.Ordinal)) continue;
             foreach (var site in AbilitySitesIn(rel, text).Where(s => s.Why is not null))
             {
                 var key = (site.Kind, rel);
@@ -229,6 +244,18 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
     private static IEnumerable<AbilitySite> AbilitySitesIn(string file, string text)
     {
         var root = CSharpSyntaxTree.ParseText(text).GetRoot();
+        if (!file.StartsWith("CardData/Factories/", StringComparison.Ordinal))
+        {
+            // Effect.WithContext(…) is the context-reading form of new Effect(…):
+            // the shared builders are held to the same rule whichever they use.
+            foreach (var call in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            {
+                if (call.Expression is not MemberAccessExpressionSyntax { Name.Identifier.Text: "WithContext" } m
+                    || !m.Expression.ToString().EndsWith("Effect", StringComparison.Ordinal)) continue;
+                var at = call.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+                yield return new AbilitySite("effect", at, TakenAtTheBuild(call, call.ArgumentList, null, trigger: false));
+            }
+        }
         foreach (var creation in root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
         {
             var type = creation.Type.ToString();
