@@ -117,8 +117,11 @@ public class SpectacleAlternativeCostTests
     }
 
     [Fact]
-    public void CanCastFor_CardNotInHand_False()
+    public void CanCastFor_CardNotInHand_LeavesTheZoneToCastFrom()
     {
+        // #5246: spectacle no longer judges the zone; CastFrom does (CR 601.3), and any
+        // zone the player may cast from allows the alternative cost (CR 118.9a, 601.2b).
+        // A graveyard cast with no permission is refused in CastOptionsInAGameTests.
         var alice = _game.Alice;
         var bob = _game.Bob;
         bob.LoseLife(2);
@@ -129,7 +132,7 @@ public class SpectacleAlternativeCostTests
         var cost = new SpectacleAlternativeCost(
             ManaCost.Parse("R"), new[] { bob });
 
-        cost.CanCastFor(skewer, alice).Should().BeFalse();
+        cost.CanCastFor(skewer, alice).Should().BeTrue();
     }
 
     [Fact]
