@@ -7,7 +7,8 @@
 # path     the file, as a glob from the repository root
 # key      how many leading columns name a row (0: the whole line), for the row merge; "-" no rows
 # judge    what a regeneration may not do: "count" no count above the merge's; "total" a count
-#          table whose own generator refuses a rise; "N=a,b" column N may not turn into a or b;
+#          table whose own generator refuses a rise, and where the sum for a first column may not
+#          end above both sides'; "N=a,b" column N may not turn into a or b;
 #          "N!a,b" column N may not turn into anything but a or b; "manual" never run by
 #          pr-refresh; "-" the check tests judge it; "files" a folder with one file for each record
 #          (#4898); "old" a file no longer there, which an older branch still changes. The last two
