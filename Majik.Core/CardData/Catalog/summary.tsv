@@ -1,0 +1,13 @@
+metric	done	total
+rows	609	33447
+rows on 2 or more cards	292	3628
+rows: activated	125	6389
+rows: keyword	87	713
+rows: mana	97	620
+rows: replacement	30	1451
+rows: spell	102	5696
+rows: static	66	5423
+rows: triggered	102	13155
+families	56	57
+lines	14711	61723
+cards	824	32743

@@ -1,0 +1,43 @@
+# #5343 — one line a day of the ability catalog's figures, appended on the `metrics` data branch
+# (not `main`: no merge queue entry, no pull request; the ruleset's only rule is the merge queue
+# on the default branch). Nothing is appended per merge: that would conflict with every queued PR.
+name: catalog-history
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  append:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Fetch the history branch
+        run: |
+          if git ls-remote --exit-code --heads origin metrics >/dev/null; then
+            git fetch --depth=1 origin metrics
+            git worktree add ../metrics FETCH_HEAD
+          else
+            git worktree add --detach ../metrics
+            git -C ../metrics checkout --orphan metrics
+            git -C ../metrics rm -rf . >/dev/null
+          fi
+      - name: Run the catalog and append the line
+        run: tools/catalog.sh --history "$GITHUB_WORKSPACE/../metrics/catalog-history.tsv"
+      - name: Push the history
+        run: |
+          cd ../metrics
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog-history.tsv
+          git commit -m "metrics: catalog $(date -u +%F)" -s
+          git push origin HEAD:metrics

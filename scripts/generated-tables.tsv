@@ -49,3 +49,7 @@ notcastable	Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt	0	-	-
 growth	Majik.TestSupport/ratchet-growth.tsv	2	-	-	-	-	-	-	2
 layershadow	Majik.TestSupport/layer-shadow-differences.tsv	2	-	-	Majik.Core.Api.Tests	-	LayerShadowTests	-	2
 nochange	Majik.Bot.Tests/FullGameGate/NoChangeAllowList.cs	0	manual	MAJIK_UPDATE_NOCHANGE_ALLOWLIST	Majik.Bot.Tests	-	-	-	2
+catalog	Majik.Core/CardData/Catalog/rows.tsv	1	-	MAJIK_UPDATE_CATALOG	Majik.Core.Api.Tests	AbilityCatalogGuardTests.TheCatalog_IsCurrent	AbilityCatalogGuardTests	-	2
+catalog	Majik.Core/CardData/Catalog/families.tsv	1	-	MAJIK_UPDATE_CATALOG	Majik.Core.Api.Tests	AbilityCatalogGuardTests.TheCatalog_IsCurrent	AbilityCatalogGuardTests	-	2
+catalog	Majik.Core/CardData/Catalog/summary.tsv	1	-	MAJIK_UPDATE_CATALOG	Majik.Core.Api.Tests	AbilityCatalogGuardTests.TheCatalog_IsCurrent	AbilityCatalogGuardTests	-	2
+catalog-owners	Majik.Core/CardData/Catalog/catalog-owners.tsv	1	-	-	Majik.Core.Api.Tests	-	AbilityCatalogGuardTests	-	2
