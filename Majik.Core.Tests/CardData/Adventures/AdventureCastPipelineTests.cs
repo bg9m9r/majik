@@ -310,7 +310,7 @@ public class AdventureCastPipelineTests
     }
 
     [Fact]
-    public void AdventureAlternativeCost_CannotCastFor_CardOutsideHand()
+    public void AdventureAlternativeCost_AsksNothingOfTheZone()
     {
         var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
         _game.Place(_alice, bcg, ZoneType.Graveyard);
@@ -318,8 +318,9 @@ public class AdventureCastPipelineTests
         var advSpec = bcg.AdventureSpec!;
         var alt = new AdventureAlternativeCost(advSpec.ManaCost, advSpec.IsSorcery);
 
-        alt.CanCastFor(bcg, _alice).Should().BeFalse(
-            because: "CR 715.3 — Adventure is cast from hand (this MVP surface; other zones via specific effects later)");
+        // CR 715.3 / 601.3 — where the card may be cast from is CastFrom's question
+        // (#5284): a graveyard card is refused there unless a permission covers it.
+        alt.CanCastFor(bcg, _alice).Should().BeTrue();
     }
 
     [Fact]

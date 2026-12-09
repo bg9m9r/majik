@@ -333,6 +333,40 @@ public class CommanderCastFromCommandZoneTests
         CountIs(t, birgi, 1);
     }
 
+    // CR 903.8 / 715.3 / 118.9a: an adventurer commander's adventure is cast from
+    // the command zone too, and counts as a cast of that commander (#5284).
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task TheAdventureOfACommander_IsCastFromTheCommandZone_AndCountsForTheTax(int seats)
+    {
+        using var t = Table(seats,
+            new WireSeat("Bonecrusher Giant", Battlefield: [.. Enumerable.Repeat("Mountain", 5)]),
+            new WireSeat(KariZev));
+        var giant = CommanderOf(t, Owner);
+        t.PreferTargets.Add(t.Ids[Opponent]);
+        t.YesNo = (_, _) => false; // the Giant stays on its adventure in exile (CR 903.9a is the owner's choice)
+        var offered = new List<(string Zone, string Kind, string Cost)>();
+        var cast = false;
+        t.Act = (seat, prompt) =>
+        {
+            if (seat != Owner || cast || t.State(seat).Stack.Count > 0) return null;
+            var options = prompt.LegalActions!.CastOptions!.Where(o => o.CardInstanceId == giant).ToList();
+            if (options.FirstOrDefault(o => o.Kind == "Adventure") is not { } adventure) return null;
+            offered.AddRange(options.Select(o => (o.Zone, o.Kind, o.ManaCost)));
+            cast = true;
+            return Cast(giant, adventure.Id);
+        };
+
+        await t.RunAsync(maxTurns: 1);
+
+        NoProblems(t);
+        // Stomp is an instant, so it is the first thing the player can cast.
+        offered.Should().Contain(("Command", "Adventure", "{1}{R}"));
+        OnBattlefield(t, Owner, giant).Should().BeFalse("only Stomp was cast");
+        CountIs(t, giant, 1);
+    }
+
     // CR 601.3: Drannith Magistrate: "Your opponents can't cast spells from
     // anywhere other than their hands."
     [Theory]

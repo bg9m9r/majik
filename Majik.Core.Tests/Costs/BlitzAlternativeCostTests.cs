@@ -49,6 +49,24 @@ public class BlitzAlternativeCostTests
     }
 
     [Fact]
+    public void CanCastFor_HandBlitz_AsksNothingOfTheZone()
+    {
+        // #5284 — a blitz from the hand is a price like any other: CastFrom says
+        // where the card may be cast from (CR 601.3, 118.9a), so a permission
+        // that names no price lets it be paid from the library top or the
+        // command zone too. The graveyard blitz stays tied to its zone.
+        var creature = MakeCreatureInGraveyard(_alice, "Blitzer", "{2}{B}", 3, 2);
+        var cost = BlitzAlternativeCost.FromHand(ManaCost.Parse("1BB"));
+
+        foreach (var zone in new[] { ZoneType.Hand, ZoneType.Library, ZoneType.Graveyard })
+        {
+            if (creature.Zone != zone) _game.Services.Zones.MoveCard(creature, creature.Zone, zone);
+            cost.CanCastFor(creature, _alice).Should().BeTrue($"the card is in the {zone}");
+        }
+        cost.CanCastFor(creature, _bob).Should().BeFalse("only the card's owner blitzes it (CR 702.152a)");
+    }
+
+    [Fact]
     public void CanCastFor_CardOwnedByOpponent_False()
     {
         var underdog = MakeCreatureInGraveyard(_bob, "Tenacious Underdog", "{1}{B}", 3, 2);
