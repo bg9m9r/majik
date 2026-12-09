@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ContinuousEffectsService"/> when provided.
 /// - Static "can't block" while on the battlefield and attached, via a
 ///   <see cref="CripplingBlightLifecycle"/> that registers one
-///   <see cref="CombatRestrictionEffect"/> (CannotBlock) on the bearer's
+///   <c>RuleEffects.Cant</c> (CannotBlock) on the bearer's
 ///   <see cref="ContinuousEffectsService"/>:
 ///     * CR 509.1c — creature can't be declared as a blocker.
 ///   The restriction uses <c>expiresAtEndOfTurn: false</c> — it persists
@@ -125,7 +125,7 @@ public static class CripplingBlightFactory
 /// "Enchanted creature can't block" static effect.
 ///
 /// While the aura is on the battlefield AND attached to a creature, one
-/// <see cref="CombatRestrictionEffect"/> is registered against the
+/// <c>RuleEffects.Cant</c> is registered against the
 /// bearer's <see cref="ContinuousEffectsService"/>:
 ///   * <see cref="CombatRestriction.CannotBlock"/> — CR 509.1c.
 ///
@@ -145,7 +145,7 @@ public sealed class CripplingBlightLifecycle
     private readonly Action<CardMovedEvent> _handler;
 
     private Creature? _registeredOn;
-    private CombatRestrictionEffect? _cantBlock;
+    private DefinedEffect? _cantBlock;
     private bool _attached;
 
     public CripplingBlightLifecycle(Permanent auraSource, IEventBus eventBus)
@@ -220,10 +220,10 @@ public sealed class CripplingBlightLifecycle
             // creatureBearer/ActiveEffects checked non-null above.
             var effects = creatureBearer!.ActiveEffects!;
 
-            _cantBlock = new CombatRestrictionEffect(
+            _cantBlock = RuleEffects.Cant(
                 CombatRestriction.CannotBlock,
                 target: creatureBearer,
-                expiresAtEndOfTurn: false);
+                untilEndOfTurn: false);
 
             effects.Register(_cantBlock);
             _registeredOn = creatureBearer;

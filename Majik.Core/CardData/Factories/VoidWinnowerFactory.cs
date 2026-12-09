@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardMovedEvent"/> on the supplied bus.
 /// - <b>"Your opponents can't block with creatures with even mana values."
 ///   (CR 509.1c / 202.3)</b>: a predicate-mode
-///   <see cref="CombatRestrictionEffect"/> (<see cref="CombatRestriction.CannotBlock"/>)
+///   <c>RuleEffects.Cant</c> (<see cref="CombatRestriction.CannotBlock"/>)
 ///   on the supplied <see cref="ContinuousEffectsService"/>, mirroring
 ///   <see cref="EnsnaringBridgeFactory"/>. The predicate matches any creature
 ///   that is (a) controlled by a player OTHER than Void Winnower's controller
@@ -134,7 +134,7 @@ public static class VoidWinnowerFactory
 
         // --------------------------------------------------------------------
         // "Your opponents can't block with creatures with even mana values."
-        // (CR 509.1c / 202.3.) Predicate-mode CombatRestrictionEffect: matches
+        // (CR 509.1c / 202.3.) Predicate-mode RuleEffects.Cant: matches
         // any creature controlled by a player other than Void Winnower's
         // controller whose mana value is even. Recomputed every block-
         // validation pass; gated on Void Winnower staying on the battlefield.
@@ -144,9 +144,10 @@ public static class VoidWinnowerFactory
         return card;
     }
 
-    private static CombatRestrictionEffect CannotBlock(Creature card) => new(
-        restriction: CombatRestriction.CannotBlock,
-        predicate: c =>
+    private static DefinedStaticEffect CannotBlock(Creature card) => RuleEffects.StaticCant(
+        card,
+        CombatRestriction.CannotBlock,
+        c =>
         {
             var winnowerController = card.Controller;
             if (winnowerController == null) return false;
@@ -160,8 +161,5 @@ public static class VoidWinnowerFactory
             // CR 202.3 — zero is even. Mana value of a permanent on the
             // battlefield is its printed mana value (no X on the stack).
             return c.ManaCostValue.TotalValue % 2 == 0;
-        },
-        isActiveGate: () => card.Zone == ZoneType.Battlefield,
-        expiresAtEndOfTurn: false,
-        staticSource: card);
+        });
 }

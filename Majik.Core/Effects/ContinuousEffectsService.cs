@@ -1204,7 +1204,7 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// CR 509.1b — return true iff every active
-    /// <see cref="CantBeBlockedExceptByEffect"/> whose source is
+    /// <see cref="RuleEffects.BlockableOnlyBy"/> effect of
     /// <paramref name="attacker"/> accepts <paramref name="blocker"/>.
     /// Multiple such effects intersect (any single rejecting effect forbids
     /// the block). Returns true when no restriction is registered.
@@ -1215,17 +1215,17 @@ public sealed class ContinuousEffectsService
         if (blocker == null) throw new ArgumentNullException(nameof(blocker));
         foreach (var e in _effects)
         {
-            if (e is not CantBeBlockedExceptByEffect r) continue;
+            if (e is not DefinedEffect { Rule.Blockers: { } allowed } r) continue;
             if (!r.IsLive()) continue;
-            if (!ReferenceEquals(r.SourceCard, attacker)) continue;
-            if (!r.AllowedBlockerPredicate(blocker)) return false;
+            if (!ReferenceEquals(r.Anchor, attacker)) continue;
+            if (!allowed(blocker)) return false;
         }
         return true;
     }
 
     /// <summary>
-    /// True iff any registered <see cref="CombatRestrictionEffect"/> matches
-    /// <paramref name="restriction"/> and either targets
+    /// True iff any registered <see cref="RuleEffects.Cant(CombatRestriction, Permanent?, bool)"/>
+    /// effect matches <paramref name="restriction"/> and either targets
     /// <paramref name="creature"/> directly or has no target (a mass effect
     /// applying to every creature). Consulted by the combat validator
     /// before accepting an attack / block declaration.
@@ -1257,25 +1257,18 @@ public sealed class ContinuousEffectsService
         return false;
     }
 
-    /// <summary>True iff <paramref name="effect"/> is an active
-    /// <see cref="CombatRestrictionEffect"/> of the queried
-    /// <paramref name="restriction"/> kind that applies to
+    /// <summary>True iff <paramref name="effect"/> is an active effect of the
+    /// queried <paramref name="restriction"/> that reaches
     /// <paramref name="creature"/> — either via its dynamic predicate
     /// (Ensnaring Bridge), a direct target match, or a mass effect
     /// (no target). #4352 — any permanent: a land animated into a creature
     /// is restricted like any other creature (CR 508.1c, 509.1b).</summary>
     private static bool MatchesCombatRestriction(
-        ContinuousEffect effect, Permanent creature, CombatRestriction restriction)
-    {
-        if (effect is not CombatRestrictionEffect r) return false;
-        if (!r.IsLive()) return false;
-        if (r.Restriction != restriction) return false;
-        if (r.Predicate != null)
-        {
-            return r.Predicate(creature);
-        }
-        return r.Target == null || ReferenceEquals(r.Target, creature);
-    }
+        ContinuousEffect effect, Permanent creature, CombatRestriction restriction) =>
+        DefinedEffects.RuleOf(effect) is { } rule
+        && rule == RuleEffects.ChangeFor(restriction)
+        && effect.IsLive()
+        && effect.AppliesTo(creature);
 
     /// <summary>
     /// CR 305.7 — true while an effect sets <paramref name="permanent"/>'s land
@@ -1315,12 +1308,12 @@ public sealed class ContinuousEffectsService
     internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) => card.Subtypes.Contains(subtype);
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
-    /// <see cref="ActivationRestrictionEffect"/> matches
+    /// <see cref="RuleEffects.CantActivate"/> effect reaches
     /// <paramref name="permanent"/>. Consulted by the activation path
     /// before pushing an ability to the stack.
     ///
     /// When <paramref name="isManaAbility"/> is true, restrictions whose
-    /// <see cref="ActivationRestrictionEffect.ExcludesManaAbilities"/> is
+    /// <c>ExcludesManaAbilities</c> is
     /// true do not match — mana abilities (CR 605) bypass the "can't
     /// activate non-mana abilities" lockout.
     /// </summary>
@@ -1329,10 +1322,10 @@ public sealed class ContinuousEffectsService
         if (permanent == null) throw new ArgumentNullException(nameof(permanent));
         foreach (var e in _effects)
         {
-            if (e is not ActivationRestrictionEffect r) continue;
-            if (!r.IsLive()) continue;
-            if (isManaAbility && r.ExcludesManaAbilities) continue;
-            if (r.Target == null || ReferenceEquals(r.Target, permanent)) return true;
+            if (DefinedEffects.RuleOf(e) is not Majik.Core.Layers.RuleChange.CantActivate rule) continue;
+            if (!e.IsLive()) continue;
+            if (isManaAbility && rule.ExcludesManaAbilities) continue;
+            if (e.AppliesTo(permanent)) return true;
         }
         return false;
     }

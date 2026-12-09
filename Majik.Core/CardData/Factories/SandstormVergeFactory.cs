@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   resolution the effect reads the chosen target out of
 ///   <see cref="ActivatedAbility.ChosenTargets"/>, rechecks the target is a
 ///   Creature still on the battlefield (CR 608.2b illegal-target check), and
-///   registers an EOT-scoped <see cref="CombatRestrictionEffect"/> with
+///   registers an EOT-scoped <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> against the target's
 ///   <see cref="Creature.ActiveEffects"/> — the exact CannotBlock posture
 ///   used by <see cref="EarthshakerKhenraFactory"/>. The "this turn" rider
@@ -109,7 +109,7 @@ public static class SandstormVergeFactory
                 // Khenra posture.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         cantBlockAbility = new ActivatedAbility(

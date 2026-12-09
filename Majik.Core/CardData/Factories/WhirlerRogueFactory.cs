@@ -63,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   118.12 — printed-word tap-as-cost, not a {T} symbol). On resolution the
 ///   factory reads <see cref="ActivatedAbility.ChosenTargets"/> and, when the
 ///   choice is a battlefield <see cref="Creature"/>, registers a single-target
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> (CR 509.1c) against the
 ///   supplied <see cref="ContinuousEffectsService"/>. The restriction carries
 ///   the default <c>expiresAtEndOfTurn = true</c> — "this turn" (CR 514.2
@@ -196,7 +196,7 @@ public static class WhirlerRogueFactory
                     return; // target left the battlefield in response
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effectsInPlay.Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(RuleEffects.Cant(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });

@@ -68,16 +68,16 @@ public class CantBeBlockedExceptByEffectTests
     [Fact]
     public void TwoRestrictions_Stack_BothMustAllow()
     {
-        // Attacker has two CantBeBlockedExceptByEffect restrictions:
+        // Attacker has two "can't be blocked except by" restrictions:
         //   - blockers must have Flying
         //   - blockers must have Trample
         // Predicates intersect — only a Flying+Trample blocker can block.
         var effects = _game.Services.Effects;
         var attacker = MakeWithEffects("Hybrid Attacker", null, _alice, effects);
 
-        effects.Register(new CantBeBlockedExceptByEffect(
+        effects.Register(RuleEffects.BlockableOnlyBy(
             attacker, b => b is Creature c && CombatAbilities.HasFlying(c)));
-        effects.Register(new CantBeBlockedExceptByEffect(
+        effects.Register(RuleEffects.BlockableOnlyBy(
             attacker, b => b is Creature c && CombatAbilities.HasTrample(c)));
 
         var flyerOnly = Make("Drake", "Flying", _bob);

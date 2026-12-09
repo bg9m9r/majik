@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   ability — including the controller's own. Identical shape to
 ///   <see cref="LightningGreavesFactory"/>'s shroud grant.
 /// - <b>"can't be blocked"</b> (CR 509.1c) — a predicate-mode
-///   <see cref="CombatRestrictionEffect"/> registered with
+///   <c>RuleEffects.Cant</c> registered with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/>. The predicate gates on
 ///   "is the currently equipped creature" so the restriction tracks
 ///   re-attachment; <c>IsActiveGate</c> ties it to the Cloak being on the
@@ -120,14 +120,10 @@ public static class WhispersilkCloakFactory
             // on "is the currently equipped creature" so it tracks
             // re-attachment. IsActiveGate ties the restriction to the Cloak being
             // on the battlefield AND attached to a battlefield permanent.
-            continuousEffects.Register(new CombatRestrictionEffect(
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
                 CombatRestriction.CannotBeBlocked,
-                predicate: c => ReferenceEquals(card.AttachedTo, c),
-                isActiveGate: () =>
-                    card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                    && card.AttachedTo is { Zone: Majik.Core.Zones.ZoneType.Battlefield },
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+                c => ReferenceEquals(card.AttachedTo, c)));
         }
 
         // --------------------------------------------------------------
