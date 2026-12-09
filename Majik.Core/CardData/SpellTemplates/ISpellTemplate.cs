@@ -253,6 +253,21 @@ public static class SpellTemplateBindHelper
 
     internal static void ForgetForTests() => ExtractCache.Clear();
 
+    [ThreadStatic] private static long _reads;
+
+    /// <summary>How many times this thread has run a template's pattern over a
+    /// text, for the cache or the whole-text check: the work of a bind, which
+    /// the machine's load does not change (#5203).</summary>
+    internal static long Reads => _reads;
+
+    /// <summary><see cref="ISpellTemplate.TryExtractParams(string)"/>, counted
+    /// in <see cref="Reads"/>.</summary>
+    internal static IReadOnlyDictionary<string, string>? CountedRead(ISpellTemplate template, string text)
+    {
+        _reads++;
+        return template.TryExtractParams(text);
+    }
+
     /// <summary>
     /// Memoized <see cref="ISpellTemplate.TryExtractParams(string)"/> — same
     /// contract, same result, computed once per (template, text) pair. Used
@@ -273,11 +288,11 @@ public static class SpellTemplateBindHelper
         if (SpellTemplateCoverage.Probing is { } probe)
         {
             if (!probe.Extracted.TryGetValue((template, text), out var tried))
-                probe.Extracted[(template, text)] = tried = template.TryExtractParams(text);
+                probe.Extracted[(template, text)] = tried = CountedRead(template, text);
             return tried;
         }
 
-        var @params = template.TryExtractParams(text);
+        var @params = CountedRead(template, text);
         if (ExtractCache.Count < ExtractCacheCapacity)
         {
             ExtractCache.TryAdd(key, @params);
