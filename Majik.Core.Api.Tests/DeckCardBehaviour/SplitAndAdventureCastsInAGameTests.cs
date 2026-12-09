@@ -207,4 +207,43 @@ public sealed class SplitAndAdventureCastsInAGameTests
         knight.Zone.Should().Be(ZoneType.Battlefield, "the knight is cast from exile after its adventure (CR 715.3d)");
         t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(l => l.IsTapped).Should().Be(4, "{1}{B} and then {1}{G} were paid");
     }
+    /// <summary>Dread Whispers: "You draw a card and you lose 1 life." A draw
+    /// (CR 121.1), so it goes through the draw primitive; the only draw of the
+    /// starting player's first turn (CR 103.8a).</summary>
+    [Fact]
+    public async Task DreadWhispers_DrawsACard_AndYouLoseOneLife()
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Mosswood Dreadknight" },
+            Battlefield: new[] { "Swamp", "Wastes" }, Library: new[] { "Grizzly Bears", "Craw Wurm" }), new Seat());
+        var knight = t.In(t.Alice, ZoneType.Hand, "Mosswood Dreadknight");
+        var library = t.Alice.Zones.Library.Count;
+        var life = t.Alice.LifeTotal;
+
+        await Run(t, (knight, "Cast Dread Whispers (adventure)"));
+
+        knight.Zone.Should().Be(ZoneType.Exile, "an adventure resolves into exile (CR 715.4)");
+        t.Alice.Zones.Hand.Count.Should().Be(1, "one card drawn");
+        t.Alice.Zones.Library.Count.Should().Be(library - 1);
+        t.Alice.LifeTotal.Should().Be(life - 1, "you lose 1 life");
+    }
+
+    /// <summary>The draw is replaceable (CR 614.1a): with Stinkweed Imp in the
+    /// graveyard, Alice is asked to dredge it (CR 702.52a).</summary>
+    [Fact]
+    public async Task DreadWhispers_TheDraw_CanBeDredged()
+    {
+        var t = LiveTable.Create(new Seat(Hand: new[] { "Mosswood Dreadknight" },
+            Battlefield: new[] { "Swamp", "Wastes" }, Graveyard: new[] { "Stinkweed Imp" }, Wastes: 6), new Seat());
+        var knight = t.In(t.Alice, ZoneType.Hand, "Mosswood Dreadknight");
+        var imp = t.In(t.Alice, ZoneType.Graveyard, "Stinkweed Imp");
+        var life = t.Alice.LifeTotal;
+
+        await Run(t, (knight, "Cast Dread Whispers (adventure)"));
+
+        t.Prompts.Should().Contain(p => p.YesNoView != null && p.YesNoView.Question.StartsWith("Dredge", StringComparison.Ordinal),
+            "Dread Whispers' draw is offered to dredge");
+        imp.Zone.Should().Be(ZoneType.Hand, "dredged instead of drawing");
+        t.Alice.LifeTotal.Should().Be(life - 1, "the life loss does not depend on the draw");
+    }
 }
+

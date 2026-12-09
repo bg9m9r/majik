@@ -219,13 +219,12 @@ public static class PriestOfForgottenGodsFactory
                 // resolution as the mana add.
                 new Effect(
                     $"{CardName}: you draw a card",
-                    ctx =>
+                    async ctx =>
                     {
                         var controller =
                             ctx.Controller ?? ctx.Source?.Controller ?? owner;
 
-                        Fx.DrawCards(controller, 1);
-                        return ValueTask.CompletedTask;
+                        await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
                     }),
             },
             targetRequests: new[]

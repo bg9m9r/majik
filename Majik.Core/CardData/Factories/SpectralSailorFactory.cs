@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// One-mana flash flying with a built-in late-game card-draw mana sink is a
 /// long-running blue Spirits / Pirates utility creature. The shape is
 /// trivial — two keyword markers + one mana-cost activated ability that
-/// dispatches <see cref="DrawCardSelf"/> — but it doesn't fit any of the
+/// dispatches <see cref="DrawCardSelfAsync"/> — but it doesn't fit any of the
 /// existing spell-template binders (templates cover instants / sorceries,
 /// not stapled activated abilities), so a named factory is the cleanest
 /// landing spot. Mirrors <see cref="AvenMindcensorFactory"/> for the
@@ -124,8 +124,7 @@ public static class SpectralSailorFactory
                 // an Agatha re-home draws for the BEARER's controller (CR 707.2).
                 var controller = (ctx.Source as Permanent)?.Controller
                     ?? card.Controller ?? owner;
-                DrawCardSelf(controller);
-                return ValueTask.CompletedTask;
+                return DrawCardSelfAsync(controller, ctx);
             });
 
         var drawAbility = new ActivatedAbility(
@@ -143,14 +142,12 @@ public static class SpectralSailorFactory
     }
 
     /// <summary>
-    /// Direct Library → Hand zone-move used by the {3}{U} activated ability.
-    /// No-op on empty library. Mirrors the inline draw helper in
-    /// <see cref="AetherSpellbombFactory"/>'s sac-and-draw effect; will be
-    /// replaced with a shared DrawCardService call when that primitive
-    /// lands (see class xmldoc deferred section).
+    /// The {3}{U} activated ability's "draw a card": the draw primitive
+    /// (CR 121.1, 614.1a; dredge is asked off the resolution context; an
+    /// empty library flags the loss, CR 704.5b).
     /// </summary>
-    private static void DrawCardSelf(Player controller)
+    private static async ValueTask DrawCardSelfAsync(Player controller, ResolutionContext ctx)
     {
-        Fx.DrawCards(controller, 1);
+        await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
     }
 }

@@ -204,11 +204,10 @@ public static class YawgmothFactory
         // where Controller is null).
         var drawEffect = new Effect(
             $"{CardName}: you draw a card",
-            ctx =>
+            async ctx =>
             {
                 var drawer = ctx.Controller ?? owner;
-                Fx.DrawCards(drawer, 1);
-                return ValueTask.CompletedTask;
+                await Fx.DrawCardsAsync(drawer, 1, ctx).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(

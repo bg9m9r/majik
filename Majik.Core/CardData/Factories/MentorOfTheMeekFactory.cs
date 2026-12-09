@@ -153,7 +153,7 @@ public static class MentorOfTheMeekFactory
                 // CR 121.1 — draw a card. Top of library → hand; empty
                 // library flags SBA loss (CR 704.5b / CR 120.3). Same
                 // posture as Faithless Looting / Cling to Dust.
-                Fx.DrawCards(triggerController, 1);
+                await Fx.DrawCardsAsync(triggerController, 1, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

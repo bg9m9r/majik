@@ -96,7 +96,7 @@ public static class ThirstForDiscoveryFactory
                 // flags the player for the SBA loss (CR 704.5b) and
                 // short-circuits the remaining draws.
                 // ----------------------------------------------------------
-                Fx.DrawCards(caster, DrawCount);
+                await Fx.DrawCardsAsync(caster, DrawCount, ctx).ConfigureAwait(false);
 
                 // ----------------------------------------------------------
                 // CR 701.16 + the printed "unless" rider — "discard two

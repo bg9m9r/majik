@@ -167,22 +167,20 @@ public static class PreacherOfTheSchismFactory
     {
         var drawAndLose = new Effect(
             $"{CardName}: draw a card and lose 1 life if you have the most life",
-            ctx =>
+            async ctx =>
             {
                 var controller = card.Controller ?? owner;
 
                 // CR 508.1f wording — "while you have the most life or are tied
                 // for most life" — checked against the live snapshot.
-                if (!HasMostLife(controller, ctx)) return default;
+                if (!HasMostLife(controller, ctx)) return;
 
                 // CR 120.2 — draw one card (library-top move). Empty library
                 // flags the draw-from-empty SBA (CR 704.5b).
-                Fx.DrawCards(controller, 1);
+                await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
 
                 // CR 119.3 — you lose 1 life (independent from the draw).
                 Fx.LoseLife(controller, 1);
-
-                return default;
             });
 
         var trigger = new TriggeredAbility(

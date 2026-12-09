@@ -196,16 +196,16 @@ public static class TheOneRingFactory
         //   - 2nd tap: 1 → 2 burdens, draw 2
         //   - 3rd tap: 2 → 3 burdens, draw 3 …
         // ----------------------------------------------------------------
-        var tapEffect = Effect.WithContext(
+        var tapEffect = new Effect(
             "The One Ring: add a burden counter, draw N",
-            rc =>
+            async rc =>
             {
                 // None goes on a Ring that has left (CR 400.7).
                 if (!rc.SourceHasLeft(ring)) CountersService.Add(ring, CounterType.Burden);
 
                 var controller = ring.Controller ?? owner;
                 var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
-                Fx.DrawCards(controller, burdens);
+                await Fx.DrawCardsAsync(controller, burdens, rc).ConfigureAwait(false);
             });
 
         var tapAbility = new ActivatedAbility(

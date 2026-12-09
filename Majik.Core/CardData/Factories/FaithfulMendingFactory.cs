@@ -117,7 +117,7 @@ public static class FaithfulMendingFactory
                 // halves resolve as a single instruction sequence — we
                 // never partial-out the discard if the draw underflowed.
                 // ----------------------------------------------------------
-                Fx.DrawCards(caster, 2);
+                await Fx.DrawCardsAsync(caster, 2, ctx).ConfigureAwait(false);
 
                 // ----------------------------------------------------------
                 // CR 701.16 — "Discard two cards." Agent path: consult

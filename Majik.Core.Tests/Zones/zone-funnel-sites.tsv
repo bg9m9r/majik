@@ -343,7 +343,6 @@ set-after-add	CardData/Factories/MindslaverFactory.cs	1
 set-after-add	CardData/Factories/MishrasBaubleFactory.cs	1
 set-after-add	CardData/Factories/MishrasResearchDeskFactory.cs	1
 set-after-add	CardData/Factories/MizzixsMasteryFactory.cs	1
-set-after-add	CardData/Factories/MosswoodDreadknightFactory.cs	1
 set-after-add	CardData/Factories/MurktideRegentFactory.cs	1
 set-after-add	CardData/Factories/MuxusGoblinGrandeeFactory.cs	1
 set-after-add	CardData/Factories/MwonvuliAcidMossFactory.cs	1
