@@ -212,7 +212,7 @@ public static class SterlingGroveFactory
         }
 
         ICard? pick = ctx.Decisions.IsSeated(player)
-            ? await ctx.Decisions.LibraryPickAsync(
+            ? await ctx.Decisions.SearchLibraryAsync(
                 player, ctx.Game, candidates,
                 "enchantment card", ctx.Ct)
                 .ConfigureAwait(false)

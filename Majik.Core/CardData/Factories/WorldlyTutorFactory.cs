@@ -90,7 +90,7 @@ public static class WorldlyTutorFactory
                     // LibraryPickPolicy can score by oracle wording.
                     var asks = candidates.Count > 0 && ctx.Decisions.IsSeated(caster);
                     ICard? pick = asks
-                        ? (await ctx.Decisions.LibraryPickAsync(
+                        ? (await ctx.Decisions.SearchLibraryAsync(
                             caster, ctx.Game, candidates,
                             "creature card", ctx.Ct).ConfigureAwait(false))
                         : candidates.FirstOrDefault();

@@ -220,7 +220,7 @@ internal static class SearchSpellFactory
             if (firstCandidates.Count > 0)
             {
                 ICard? first = ctx.Decisions.IsSeated(caster)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         caster, pickCtx, firstCandidates,
                         "basic land card to put onto the battlefield tapped", ctx.Ct).ConfigureAwait(false))
                     : firstCandidates[0];
@@ -234,7 +234,7 @@ internal static class SearchSpellFactory
             if (secondCandidates.Count > 0)
             {
                 ICard? second = ctx.Decisions.IsSeated(caster)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         caster, pickCtx, secondCandidates,
                         "basic land card to put into your hand", ctx.Ct).ConfigureAwait(false))
                     : secondCandidates[0];
