@@ -532,6 +532,8 @@ public sealed class SearchAgent : IPlayerAgent
         var candidates = req.Candidates ?? Array.Empty<object>();
         if (Heuristic.MdfcFacePolicy.TryPick(ctx, _seat, candidates, out var face))
             return Task.FromResult<IReadOnlyList<object>>(new object[] { face });
+        if (req.Kind == ChoiceKind.YesNo)
+            return Task.FromResult(Heuristic.YesNoPolicy.Answer(_seat, ctx, req));
         return _fallback.ChooseAsync(ctx, req, ct);
     }
 
@@ -543,7 +545,7 @@ public sealed class SearchAgent : IPlayerAgent
         => _fallback.ChooseMulliganAsync(ctx, hand, mulligansTaken, ct);
 
     public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
-        => _fallback.ChooseToPayAsync(ctx, offer, ct);
+        => Task.FromResult(PaymentOfferPolicy.ShouldPay(offer));
 
     public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(
         GameContext ctx, IReadOnlyList<ICard> hand, int countToBottom,
@@ -895,14 +897,16 @@ public sealed class SearchAgent : IPlayerAgent
     public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default) =>
         BaselineAnswers.ChooseLibraryPickAsync(this, ctx, candidates, kindLabel, ct);
 
+    // #5179 — a yes or no is answered as the seat's bot answers it, so the
+    // search plays the game that will be played.
     public Task<bool> ChooseYesNoAsync(GameContext? ctx, string question, string? sourceCardName, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseYesNoAsync(this, ctx, question, sourceCardName, ct);
+        Task.FromResult(Heuristic.YesNoPolicy.Accepts(_seat, ctx, question, BotIntent.None, sourceCardName));
 
     public Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseYesNoAsync(this, question, intent, ct);
+        Task.FromResult(Heuristic.YesNoPolicy.Accepts(_seat, view: null, question, intent, sourceName: null));
 
     public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseOptionalAsync(this, question, intent, sourceCardName, ct);
+        Task.FromResult(Heuristic.YesNoPolicy.Accepts(_seat, view: null, question, intent, sourceCardName));
 
     public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
         BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, intent, ct);
