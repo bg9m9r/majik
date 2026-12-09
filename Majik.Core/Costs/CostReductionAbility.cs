@@ -76,6 +76,11 @@ public class CostReductionAbility : IAbility
     /// targets, so its total is priced per target.</summary>
     public bool ReadsTargets { get; init; }
 
+    /// <summary>CR 118.7 — the colour of mana the amount takes off ("costs {U}
+    /// less for each ..."), or null for generic mana. What the cost does not
+    /// require of that colour comes off its generic part (CR 118.7b-c).</summary>
+    public ManaColor? Color { get; init; }
+
     public CostReductionAbility(int perInstance, Func<ICard, bool> predicate, string description)
     {
         if (perInstance <= 0) throw new ArgumentOutOfRangeException(nameof(perInstance));
@@ -530,6 +535,12 @@ public static class CostReduction
         // CR 601.2f — a reduction paid for with an additional cost (a March's
         // exiled cards) joins the other reductions.
         var totalReduction = Math.Max(0, paidReduction);
+        Dictionary<ManaColor, int>? coloured = null;
+        void Reduce(ManaColor? color, int amount)
+        {
+            if (color is not { } of) totalReduction += amount;
+            else (coloured ??= [])[of] = coloured.GetValueOrDefault(of) + amount;
+        }
         if (reducers.Count > 0)
         {
             var battlefield = caster.Zones.Battlefield.GetCards().ToList();
@@ -545,7 +556,7 @@ public static class CostReduction
                     // caster-only roster and Opponents is empty (the reducer
                     // sees no opponent board, contributes per its own logic).
                     reducerContext ??= new ReducerContext(caster, allPlayers);
-                    totalReduction += Math.Max(0, r.ContextReducer(reducerContext.Value));
+                    Reduce(r.Color, Math.Max(0, r.ContextReducer(reducerContext.Value)));
                     continue;
                 }
 
@@ -556,7 +567,7 @@ public static class CostReduction
                     // Domain is computed against the caster's battlefield
                     // and may dwarf the printed generic; floor-at-zero is
                     // enforced below.
-                    totalReduction += Math.Max(0, r.TotalReducer(caster));
+                    Reduce(r.Color, Math.Max(0, r.TotalReducer(caster)));
                     continue;
                 }
 
@@ -565,7 +576,7 @@ public static class CostReduction
                 // battlefield); excluding by InstanceId is defensive.
                 var count = battlefield.Count(c =>
                     c.InstanceId != card.InstanceId && r.Predicate(c));
-                totalReduction += count * r.PerInstance;
+                Reduce(r.Color, count * r.PerInstance);
             }
         }
 
@@ -609,8 +620,23 @@ public static class CostReduction
             }
         }
 
+        // CR 118.7b-c — coloured reductions take their colour's symbols; the
+        // rest of each joins the generic reduction.
+        int Take(ManaColor color, int required)
+        {
+            var amount = coloured?.GetValueOrDefault(color) ?? 0;
+            totalReduction += Math.Max(0, amount - required);
+            return Math.Max(0, required - amount);
+        }
+        var white = Take(ManaColor.White, cost.White);
+        var blue = Take(ManaColor.Blue, cost.Blue);
+        var black = Take(ManaColor.Black, cost.Black);
+        var redLeft = Take(ManaColor.Red, cost.Red);
+        var green = Take(ManaColor.Green, cost.Green);
+
         var newGeneric = Math.Max(0, cost.Generic + totalIncrease - totalReduction);
         var result = cost.WithGeneric(newGeneric);
+        if (coloured != null) result = result.WithPlainPips(result.Generic, white, blue, black, redLeft, green);
 
         // CR 601.2f — a minimum (Trinisphere) applies to the total last, after
         // every increase and reduction. Once X is chosen it has been folded in

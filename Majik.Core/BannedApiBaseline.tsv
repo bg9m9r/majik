@@ -748,11 +748,6 @@ non-static card lambda	CardData/Factories/DeliberateFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DelverOfSecretsFactory.cs	2
 non-static card lambda	CardData/Factories/DelverOfSecretsFactory.cs	1
 non-static card lambda	CardData/Factories/DemandAnswersFactory.cs	2
-Card.HasType(CardType)	CardData/Factories/DemilichFactory.cs	2
-ICard.HasType(CardType)	CardData/Factories/DemilichFactory.cs	4
-IPlayerAgent.ChooseFromPileAsync(Player, IReadOnlyList<ICard>, string, BotIntent, CancellationToken)	CardData/Factories/DemilichFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/DemilichFactory.cs	1
-non-static card lambda	CardData/Factories/DemilichFactory.cs	3
 AgentRegistry.Get(Player)	CardData/Factories/DemolitionFieldFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DemolitionFieldFactory.cs	1
 IPlayerAgent.ChooseLibraryPickAsync(GameContext?, IReadOnlyList<ICard>, string, CancellationToken)	CardData/Factories/DemolitionFieldFactory.cs	1

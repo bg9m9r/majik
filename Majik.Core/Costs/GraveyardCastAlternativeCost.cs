@@ -40,6 +40,11 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
     /// </summary>
     public int LifeCost { get; }
 
+    /// <summary>CR 118.8 — the way of casting is the card's own "by … in
+    /// addition to paying its other costs": the cast-costs judge adds that
+    /// cost, read from the card (<see cref="Card.PrintedGraveyardCastCost"/>).</summary>
+    public bool PaysPrintedCost { get; init; }
+
     public GraveyardCastAlternativeCost(
         string description,
         ManaCost cost,
@@ -57,7 +62,8 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
     /// beyond the mana: the life, and a limited permission to use up
     /// (CR 601.3).</summary>
     internal bool SameRidersAs(GraveyardCastAlternativeCost other) =>
-        LifeCost == other.LifeCost && (_gate is null || other._gate is not null);
+        LifeCost == other.LifeCost && PaysPrintedCost == other.PaysPrintedCost
+        && (_gate is null || other._gate is not null);
 
     public bool CanCastFor(ICard card, Player caster)
     {

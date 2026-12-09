@@ -841,6 +841,19 @@ public partial class Card : ICard
     /// </summary>
     public Majik.Core.CardData.FlashbackDescriptor? PrintedFlashback { get; private set; }
 
+    /// <summary>
+    /// CR 601.3, 118.8 — the cost of the printed "You may cast this card from
+    /// your graveyard by … in addition to paying its other costs", worded as an
+    /// additional cost; null for a card without the line. Read by
+    /// <see cref="Majik.Core.Rules.PlayPermissions"/> and the cast-costs judge.
+    /// </summary>
+    public string? PrintedGraveyardCastCost { get; internal set; }
+
+    /// <summary>CR 707.12 — this object is a copy of a card, made to be cast:
+    /// it ceases to exist anywhere but the stack and the battlefield
+    /// (CR 704.5e).</summary>
+    public bool IsCardCopy { get; internal set; }
+
     /// <summary>Record the card's printed flashback cost (deck build time).</summary>
     public void SetPrintedFlashback(Majik.Core.CardData.FlashbackDescriptor? flashback)
     {
@@ -2665,6 +2678,8 @@ public partial class Card : ICard
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
         PrintedEscape = src.PrintedEscape;              // printed escape (CR 702.138a)
+        PrintedGraveyardCastCost = src.PrintedGraveyardCastCost; // printed graveyard cast (CR 601.3)
+        IsCardCopy = src.IsCardCopy;                    // a cast copy of a card (CR 707.12)
         PrintedDiscardedThisTurnCost = src.PrintedDiscardedThisTurnCost; // printed discard-gated cost (CR 118.9)
         PrintedSplice = src.PrintedSplice;              // printed splice onto Arcane (CR 702.47a)
         PrintedAlternativeCost = src.PrintedAlternativeCost; // printed "rather than pay this spell's mana cost" (CR 118.9)
