@@ -6,6 +6,9 @@ target-pool-sites	custom	174	219	#4602: the last candidate gatherers the phrase 
 layer-shadow	DefinedStaticEffect(AddTypes)|subtypes	0	1	#4589: the AddSubtypeToPermanentsEffect row under the name of the data effect that replaces the class
 layer-shadow	DefinedStaticEffect(SetLandSubtypes)|subtypes	0	1	#4589: the SetSubtypesEffect row under the name of the data effect that replaces the class
 layer-shadow	DefinedStaticEffect(SetLandSubtypes)|keywords	0	1	#4589: the SetSubtypesEffect row under the name of the data effect that replaces the class
+wall-clock-test-sites	deadline	0	10	#5141: loops that compare the clock are counted for the first time
+wall-clock-test-sites	delay	46	49	#5141: a Task.Delay of a named length under a minute is counted
+wall-clock-test-sites	wait	0	30	#5141: waits with a timeout under a minute are counted for the first time
 banned-api	production: AgentRegistry.Get(Player)	0	11	#4613: newly banned; the counts fall as the call sites move to the decisions channel
 banned-api	production: IPlayerAgent.ChooseAndOrderFromHandAsync(Player, IReadOnlyList<ICard>, int, BotIntent, CancellationToken)	0	2	#4613: newly banned; the counts fall as the call sites move to the decisions channel
 banned-api	production: IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	0	31	#4613: newly banned; the counts fall as the call sites move to the decisions channel
