@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
@@ -122,11 +123,12 @@ public static class ThundertrapTrainerFactory
                 // seat. No seat to ask (a shape-only build): the first.
                 var eligible = peeked.Where(c => !c.HasType(CardType.Creature) && !c.HasType(CardType.Land)).ToList();
                 ICard? toHand = eligible.FirstOrDefault();
-                if (eligible.Count > 0 && ctx.AgentFor(controller) is { } agent)
+                if (eligible.Count > 0 && ctx.Decisions.IsSeated(controller))
                 {
-                    toHand = await agent.ChooseLibraryPickAsync(ctx.Game, candidates: eligible, kindLabel: "noncreature, nonland card")
+                    toHand = await ctx.Decisions.LibraryPickAsync(
+                        controller, ctx.Game, eligible,
+                        "noncreature, nonland card", ctx.Ct)
                         .ConfigureAwait(false);
-                    if (toHand != null && !eligible.Contains(toHand)) toHand = null;
                 }
 
                 if (toHand != null)

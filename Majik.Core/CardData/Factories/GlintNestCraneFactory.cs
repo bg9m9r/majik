@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -219,13 +220,11 @@ public static class GlintNestCraneFactory
             }
             else
             {
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates: eligible,
-                        kindLabel: "artifact card")
+                    pick = await ctx.Decisions.LibraryPickAsync(
+                        controller, ctx.Game, eligible,
+                        "artifact card", ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else

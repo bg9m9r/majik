@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -190,15 +191,15 @@ public static class VibranceFactory
     {
         bool IsLand(ICard c) => c.HasType(CardType.Land);
 
-        var agent = ctx.AgentFor(player);
         var candidates = player.Zones.Library.GetCards().Where(IsLand).ToList();
 
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "land card to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, candidates,
+                    "land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

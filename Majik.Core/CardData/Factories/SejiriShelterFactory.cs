@@ -60,7 +60,7 @@ namespace Majik.Core.CardData.Factories;
 ///         white (an arbitrary but legal WUBRG colour). Same posture as
 ///         <see cref="ApostlesBlessingFactory"/>'s quality picker.</item>
 ///       <item><b>Grant</b> — register a self-sourced
-///         <see cref="GrantAbilityEffect"/> on the target creature's
+///         <see cref="Majik.Core.Effects.AbilityEffects"/> grant on the target creature's
 ///         <see cref="Creature.ActiveEffects"/> that adds a
 ///         <see cref="ProtectionAbility"/> with the chosen colour until end
 ///         of turn (CR 514.2 / CR 613.1f). Mirrors
@@ -83,7 +83,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## References
 ///
 /// - <see cref="ApostlesBlessingFactory"/> — the protection-grant body this
-///   factory mirrors (EOT <see cref="GrantAbilityEffect"/> +
+///   factory mirrors (EOT <see cref="Majik.Core.Effects.AbilityEffects"/> grant +
 ///   <see cref="ProtectionAbility"/> registered on a target creature's
 ///   <see cref="Creature.ActiveEffects"/>).
 /// - <see cref="MalakirRebirthFactory"/> — companion ZNR MDFC instant // land
@@ -231,14 +231,10 @@ public static class SejiriShelterFactory
         if (string.IsNullOrWhiteSpace(color)) color = QualityWhite;
 
         // CR 514.2 / CR 613.1f — grant protection from the chosen colour until
-        // end of turn. Self-sourced GrantAbilityEffect on the target's
+        // end of turn. Self-sourced layer 6 grant on the target's
         // ActiveEffects so EOT cleanup runs through the continuous-effects
         // layer. Mirrors ApostlesBlessingFactory's creature grant path.
-        var grant = new GrantAbilityEffect(
-            source: creature,
-            target: creature,
-            ability: new ProtectionAbility(color),
-            expiresAtEndOfTurn: true);
+        var grant = AbilityEffects.Gains(creature, GrantedAbility.Protection(color));
         creature.ActiveEffects.Register(grant);
         // Sync immediately so the protection reads on the same priority window
         // (CR 117.5 / CR 700.2a) — the service computes lazily otherwise.

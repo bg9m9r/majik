@@ -1235,11 +1235,7 @@ public static class OracleTriggeredAbilityBinder
                     if (creature.ActiveEffects == null) return;
                     // CR 700.2a — "of your choice"; no agent colour surface yet,
                     // default white (an arbitrary but legal WUBRG colour).
-                    var grant = new Majik.Core.Effects.GrantAbilityEffect(
-                        source: creature,
-                        target: creature,
-                        ability: new Majik.Core.Abilities.ProtectionAbility("white"),
-                        expiresAtEndOfTurn: true);
+                    var grant = Majik.Core.Effects.AbilityEffects.Gains(creature, Majik.Core.Effects.GrantedAbility.Protection("white"));
                     creature.ActiveEffects.Register(grant);
                     grant.Sync();
                 });
@@ -1465,10 +1461,7 @@ public static class OracleTriggeredAbilityBinder
                 if (creature.ActiveEffects == null) return ValueTask.CompletedTask;
                 // CR 700.2a — "of your choice"; no agent colour surface yet,
                 // default white (an arbitrary but legal WUBRG colour).
-                var grant = new Majik.Core.Effects.GrantAbilityEffect(
-                    source: creature, target: creature,
-                    ability: new Majik.Core.Abilities.ProtectionAbility("white"),
-                    expiresAtEndOfTurn: true);
+                var grant = Majik.Core.Effects.AbilityEffects.Gains(creature, Majik.Core.Effects.GrantedAbility.Protection("white"));
                 creature.ActiveEffects.Register(grant);
                 grant.Sync();
                 return ValueTask.CompletedTask;

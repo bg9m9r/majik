@@ -56,10 +56,11 @@ public class SplinterTwinTokenChainTests
         Creature bearer,
         TriggerManager? triggers = null)
     {
-        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers);
+        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers, _game.Services.Effects);
         _game.Place(_alice, st, ZoneType.Library);
         st.AttachTo(bearer);
         _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _game.Services.Effects.SyncAbilityGrants();
         return st;
     }
 
@@ -205,6 +206,7 @@ public class SplinterTwinTokenChainTests
         // Aura leaves the battlefield — bearer's grant is revoked by the
         // lifecycle binder.
         _zones.MoveCard(aura, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Services.Effects.SyncAbilityGrants();
 
         bearer.Abilities.OfType<ActivatedAbility>().Should().BeEmpty(
             "bearer's grant is revoked when the aura LTBs (existing behaviour)");

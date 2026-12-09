@@ -1,3 +1,5 @@
+using Majik.Core.Targeting;
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -33,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   triggered ability, built by the same shared
 ///   <see cref="BuildExaltedTrigger"/> helper used for the granted copies.
 /// - <b>"Other creatures you control have exalted."</b> (CR 613.1f Layer 6
-///   ability-adding static) — a <see cref="GrantAbilityToGroupStaticEffect"/>
+///   ability-adding static) — a <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>
 ///   whose scope is the controller's OTHER creatures (the Archangel itself
 ///   excluded — "Other"). Each granted member receives its own exalted
 ///   triggered ability (built per-bearer so the closure binds the live
@@ -151,16 +153,12 @@ public static class SublimeArchangelFactory
         // — "each triggers separately"). includeSelf semantics: the scope
         // predicate excludes the Archangel itself ("Other"). Membership is
         // recomputed live as creatures enter / leave (CR 611.2c).
-        continuousEffects.Register(new GrantAbilityToGroupStaticEffect(
-            source: card,
-            scope: p => !ReferenceEquals(p, card)
-                && p is Creature
-                && ReferenceEquals(p.Controller, card.Controller),
-            abilityFactory: member => new IAbility[]
-            {
-                BuildExaltedTrigger((Creature)member, card.Controller!, attackingCreaturesSource),
-            },
-            membershipProvider: () => ControllerCreatures(card),
+        continuousEffects.Register(AbilityEffects.PermanentsHave(
+            card,
+            ObjectFilter.Other & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+            GrantedAbility.Triggered("Exalted", member =>
+                BuildExaltedTrigger((Creature)member, card.Controller!, attackingCreaturesSource)),
+            candidates: () => ControllerCreatures(card),
             triggers: triggers));
 
         return card;

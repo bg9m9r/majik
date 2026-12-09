@@ -297,6 +297,10 @@ public static class BaselineAnswers
 
     public static Task<bool> ChooseYesNoAsync(
         IPlayerAgent agent, string question, BotIntent intent, CancellationToken ct = default)
+        => Task.FromResult(YesByIntent(intent));
+
+    /// <summary>What <paramref name="intent"/> alone says to a yes or no.</summary>
+    public static bool YesByIntent(BotIntent intent)
     {
         // Upside intents — always yes.
         if (intent.HasAny(BotIntent.CardAdvantage
@@ -309,20 +313,20 @@ public static class BaselineAnswers
                           | BotIntent.Token
                           | BotIntent.OpeningHandLeyline))
         {
-            return Task.FromResult(true);
+            return true;
         }
         // Downside intents — always no.
         if (intent.HasAny(BotIntent.LoseLife
                           | BotIntent.DiscardCost
                           | BotIntent.CostToDecline))
         {
-            return Task.FromResult(false);
+            return false;
         }
         // Neutral / unclassified — match the legacy "auto-accept may"
         // posture used by every factory written before this prompt shipped
         // (Sneak Attack / Through the Breach / Arclight Phoenix / Aether
         // Vial / Bloodghast etc.).
-        return Task.FromResult(true);
+        return true;
     }
 
     public static Task<bool> ChooseOptionalAsync(

@@ -127,9 +127,6 @@ public sealed class AbilityEffectsAsDataTests : IDisposable
 
         offenders.Should().BeEquivalentTo(
             [
-                // Abilities that are not keywords, #5159.
-                "GrantAbilityEffect",
-                "GrantAbilityToGroupStaticEffect",
                 // They change no characteristic (CR 613.11), #5160.
                 "ActivationRestrictionEffect",
                 "CantBeBlockedExceptByEffect",

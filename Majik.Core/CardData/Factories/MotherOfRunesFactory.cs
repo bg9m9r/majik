@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Resolution</b> mirrors <see cref="GiverOfRunesFactory.Resolve"/>:
 ///   CR 608.2b re-validates the target (still a battlefield Creature you
 ///   control), then registers a self-sourced
-///   <see cref="GrantAbilityEffect"/> on the target's
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant on the target's
 ///   <see cref="Creature.ActiveEffects"/> that adds a
 ///   <see cref="ProtectionAbility"/> with the chosen colour quality until
 ///   end of turn (CR 514.2 / CR 613.1f). The quality is one of "white" /
@@ -125,7 +125,7 @@ public static class MotherOfRunesFactory
         // The {T} cost re-homes onto the new source via
         // AdditionalCost.RebindSource (Stage 1), and the protection grant is
         // self-sourced on the chosen TARGET (Resolve registers a
-        // GrantAbilityEffect with source: target), so re-homing does not
+        // layer 6 grant with source: target), so re-homing does not
         // re-read Mother of Runes. Marked RebindSafe below so Agatha's Soul
         // Cauldron re-homes the REAL ability onto a counter-bearing bearer via
         // ActivatedAbility.RebindTo (CR 707.2 / 613.1f) — the {T} taps the
@@ -208,16 +208,12 @@ public static class MotherOfRunesFactory
         var quality = qualityPicker(controller, target);
         if (string.IsNullOrWhiteSpace(quality)) quality = QualityWhite;
 
-        // Register a self-sourced GrantAbilityEffect on the target's
+        // Register a self-sourced layer 6 grant on the target's
         // ActiveEffects so EOT cleanup runs through the continuous-effects
         // layer (CR 514.2 / CR 613.1f). Mirrors GiverOfRunesFactory.
         if (target.ActiveEffects is not null)
         {
-            var grant = new GrantAbilityEffect(
-                source: target,
-                target: target,
-                ability: new ProtectionAbility(quality),
-                expiresAtEndOfTurn: true);
+            var grant = AbilityEffects.Gains(target, GrantedAbility.Protection(quality));
             target.ActiveEffects.Register(grant);
             // Sync immediately so target legality reads the grant on the
             // same priority window (CR 117.5 / CR 700.2a).

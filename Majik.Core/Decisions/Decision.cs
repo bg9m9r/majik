@@ -177,7 +177,7 @@ public enum DecisionReason
     /// <summary>Clash: leave the revealed card on top, or put it on the bottom.</summary>
     Clash,
 
-    /// <summary>A card found by searching a library.</summary>
+    /// <summary>A card taken from a library: found by a search, or one of the cards looked at there.</summary>
     LibrarySearch,
 
     /// <summary>A card from a hand (to discard, to put onto the battlefield).</summary>

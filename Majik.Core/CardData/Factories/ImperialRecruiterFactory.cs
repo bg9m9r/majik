@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -104,11 +105,10 @@ public static class ImperialRecruiterFactory
                     .ToList();
                 if (candidates.Count == 0) return; // CR 701.19a — failure to find = no-op.
 
-                var agent = ctx.AgentFor(controller);
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                        candidates,
-                        "creature card with power 2 or less").ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(controller)
+                    ? (await ctx.Decisions.LibraryPickAsync(
+                        controller, ctx.Game, candidates,
+                        "creature card with power 2 or less", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];
                 if (pick == null) return; // CR 701.19a — failure to find.
 

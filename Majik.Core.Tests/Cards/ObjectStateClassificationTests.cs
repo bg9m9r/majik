@@ -80,8 +80,6 @@ public class ObjectStateClassificationTests
         "ManaAbilityCosts.Declarations",
         // wiring: which services a prowess ability is already subscribed to
         "ProwessFactory.BoundServices",
-        // wiring: the lifecycle that grants the enchanted creature its ability
-        "SplinterTwinLifecycleAccessor._lifecycles",
         // cache: the two halves built for a split card (printed data)
         "SplitCards.Halves",
         // cache: from a half back to the split card it was built from

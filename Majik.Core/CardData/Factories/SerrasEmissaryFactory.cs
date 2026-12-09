@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -40,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   on the Emissary's zone / current controller.
 /// - <b>Creatures half — "...and creatures you control have protection from
 ///   the chosen card type"</b> — a Layer-6
-///   <see cref="GrantAbilityToGroupStaticEffect"/> granting a
+///   <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/> granting a
 ///   <see cref="ProtectionAbility"/> (the chosen type's plural quality) to
 ///   every creature the controller controls, with live membership; the
 ///   existing creature-side protection seams
@@ -188,9 +189,9 @@ public static class SerrasEmissaryFactory
                 card,
                 continuousEffects,
                 eventBus,
-                scope: p => p is Creature && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: _ => new IAbility[] { new ProtectionAbility(quality) },
-                membershipProvider: () => ControllerBattlefieldCreatures(card));
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+                GrantedAbility.Protection(quality),
+                () => ControllerBattlefieldCreatures(card));
             lifecycle.Attach();
         }
     }

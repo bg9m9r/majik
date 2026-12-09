@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -139,7 +140,7 @@ public static class GiftsUngivenFactory
                 {
                     new Effect(
                         $"{CardName} — search up to {MaxTutorPicks} distinct-name cards; target opponent splits {OpponentGraveyardPicks}→graveyard, rest→hand",
-                        _ => ResolveAsync(controller, resolved as Player)),
+                        ctx => ResolveAsync(ctx, controller, resolved as Player)),
                 };
             });
     }
@@ -148,7 +149,7 @@ public static class GiftsUngivenFactory
     /// Drive the four-step Gifts Ungiven resolution against live agents.
     /// CR 608.2b — illegal target at resolution: whole effect no-ops.
     /// </summary>
-    internal static async ValueTask ResolveAsync(Player controller, Player? targetOpponent)
+    internal static async ValueTask ResolveAsync(ResolutionContext ctx, Player controller, Player? targetOpponent)
     {
         if (targetOpponent == null)
         {
@@ -158,7 +159,7 @@ public static class GiftsUngivenFactory
             return;
         }
 
-        var revealed = await TutorDistinctNameCardsAsync(controller).ConfigureAwait(false);
+        var revealed = await TutorDistinctNameCardsAsync(ctx, controller).ConfigureAwait(false);
 
         // No legal picks → still shuffle (CR 701.20a, "search happened").
         if (revealed.Count == 0)
@@ -175,9 +176,8 @@ public static class GiftsUngivenFactory
     }
 
     // --- Tutor: caster picks up to 4 distinct-name cards (CR 701.19a) ----
-    private static async ValueTask<List<ICard>> TutorDistinctNameCardsAsync(Player controller)
+    private static async ValueTask<List<ICard>> TutorDistinctNameCardsAsync(ResolutionContext ctx, Player controller)
     {
-        var casterAgent = AgentRegistry.Get(controller);
         var revealed = new List<ICard>(MaxTutorPicks);
         var revealedNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -188,12 +188,8 @@ public static class GiftsUngivenFactory
                 .ToList();
             if (libSnapshot.Count == 0) break;
 
-            var pick = await PickOneFromLibraryAsync(casterAgent, libSnapshot, i).ConfigureAwait(false);
+            var pick = await PickOneFromLibraryAsync(ctx, controller, libSnapshot, i).ConfigureAwait(false);
             if (pick == null) break; // CR 701.19a — caster may decline.
-
-            // Defensive: skip dupes / not-in-library agent returns.
-            if (revealedNames.Contains(pick.Name)) continue;
-            if (!controller.Zones.Library.GetCards().Contains(pick)) continue;
 
             revealed.Add(pick);
             revealedNames.Add(pick.Name);
@@ -202,15 +198,15 @@ public static class GiftsUngivenFactory
     }
 
     private static async ValueTask<ICard?> PickOneFromLibraryAsync(
-        IPlayerAgent? casterAgent,
+        ResolutionContext ctx,
+        Player controller,
         List<ICard> libSnapshot,
         int slotIndex)
     {
-        if (casterAgent == null) return libSnapshot[0];
-        return await casterAgent.ChooseLibraryPickAsync(
-            ctx: null,
-            libSnapshot,
-            $"card #{slotIndex + 1} of up to {MaxTutorPicks} with a different name")
+        if (!ctx.Decisions.IsSeated(controller)) return libSnapshot[0];
+        return await ctx.Decisions.LibraryPickAsync(
+            controller, null, libSnapshot,
+            $"card #{slotIndex + 1} of up to {MaxTutorPicks} with a different name", ctx.Ct)
             .ConfigureAwait(false);
     }
 

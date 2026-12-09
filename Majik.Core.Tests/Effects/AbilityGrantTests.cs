@@ -18,7 +18,7 @@ namespace Majik.Core.Tests.Effects;
 /// <summary>
 /// CR 613.1f — Layer 6 ability-grant subsystem coverage.
 ///
-/// <see cref="GrantAbilityEffect"/> projects a full <see cref="IAbility"/>
+/// <c>AbilityEffects</c> projects a full <see cref="IAbility"/>
 /// onto a target permanent's <see cref="Card.Abilities"/> list while the
 /// grant's source is on the battlefield. Tests cover:
 ///
@@ -50,7 +50,8 @@ public class AbilityGrantTests
         var source = _game.Place(_alice, new Enchantment("Source", "1W"));
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var grant = new GrantAbilityEffect(source, bear, new ProtectionAbility("red"));
+        source.AttachTo(bear);
+        var grant = AbilityEffects.AttachedHas(source, GrantedAbility.Protection("red"));
         svc.Register(grant);
 
         // Drive the compute pass so the grant lifecycle reconciles.
@@ -76,15 +77,14 @@ public class AbilityGrantTests
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         bool fired = false;
-        var grant = new GrantAbilityEffect(
-            source,
-            targetSelector: () => bear,
-            abilityFactory: bearer => new TriggeredAbility(
+        source.AttachTo(bear);
+        var grant = AbilityEffects.AttachedHas(source, GrantedAbility.Triggered("test trigger",
+            bearer => new TriggeredAbility(
                 source: bearer,
                 controller: _alice,
                 condition: new EventTriggerCondition<CombatDamageDealtEvent>(
                     (e, _) => { fired = true; return ReferenceEquals(e.Source, bearer); }),
-                effects: Array.Empty<IEffect>()));
+                effects: Array.Empty<IEffect>())));
 
         svc.Register(grant);
         svc.Compute(bear);
@@ -104,7 +104,8 @@ public class AbilityGrantTests
         var source = _game.Place(_alice, new Enchantment("Source", "1W"));
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var grant = new GrantAbilityEffect(source, bear, new ProtectionAbility("red"));
+        source.AttachTo(bear);
+        var grant = AbilityEffects.AttachedHas(source, GrantedAbility.Protection("red"));
         svc.Register(grant);
         svc.Compute(bear);
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeTrue();
@@ -131,7 +132,8 @@ public class AbilityGrantTests
         var sourceLord = _game.Place(_alice, new Creature("Mythic Granter", "2W", 2, 2));
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        svc.Register(new GrantAbilityEffect(sourceLord, bear, new ProtectionAbility("red")));
+        sourceLord.AttachTo(bear);
+        svc.Register(AbilityEffects.AttachedHas(sourceLord, GrantedAbility.Protection("red")));
         svc.Compute(bear);
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeTrue();
 
@@ -181,12 +183,10 @@ public class AbilityGrantTests
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bear.AddAbility(new KeywordAbility("Flying", bear, _alice));
 
-        // Granted Flying via Layer-6 GrantAbilityEffect (carries a
+        // Granted Flying via Layer-6 grant (carries a
         // KeywordAbility marker so it shows up on Abilities + Keywords).
-        svc.Register(new GrantAbilityEffect(
-            source,
-            targetSelector: () => bear,
-            abilityFactory: bearer => new KeywordAbility("Flying", bearer, _alice)));
+        source.AttachTo(bear);
+        svc.Register(AbilityEffects.AttachedHas(source, GrantedAbility.Keyword("Flying")));
 
         svc.Compute(bear);
         bear.Abilities.OfType<KeywordAbility>().Should().HaveCount(2,

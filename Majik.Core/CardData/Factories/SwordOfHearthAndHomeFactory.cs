@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Same shape as <see cref="SwordOfFireAndIceFactory"/> /
 /// <see cref="SwordOfFeastAndFamineFactory"/>: AttachedBoostEffect at
-/// Layer 7c for +2/+2, GrantAbilityEffect re-projecting
+/// Layer 7c for +2/+2, layer 6 grant re-projecting
 /// <see cref="ProtectionAbility"/>("green") /
 /// ProtectionAbility("white") onto the equipped creature at Layer 6,
 /// and a <see cref="CombatDamageDealtEvent"/>-keyed
@@ -132,14 +132,8 @@ public static class SwordOfHearthAndHomeFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("green")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("white")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("green")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("white")));
         }
         else
         {

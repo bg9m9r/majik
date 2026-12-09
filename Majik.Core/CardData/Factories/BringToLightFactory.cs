@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -171,10 +172,10 @@ public static class BringToLightFactory
                         var candidates = LegalCandidates(caster, cap);
                         if (candidates.Count == 0) return; // no legal pick — CR 701.19a shuffle still runs
 
-                        var agent = ctx.AgentFor(caster);
-                        pick = agent != null
-                            ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, candidates,
-                                    "creature, instant, or sorcery card with mv ≤ colors spent").ConfigureAwait(false))
+                        pick = ctx.Decisions.IsSeated(caster)
+                            ? (await ctx.Decisions.LibraryPickAsync(
+                                caster, ctx.Game, candidates,
+                                "creature, instant, or sorcery card with mv ≤ colors spent", ctx.Ct).ConfigureAwait(false))
                             : candidates[0];
                     }
 

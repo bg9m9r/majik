@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -31,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Prowess on Bria itself</b> (CR 702.108) — a
 ///   <see cref="ProwessFactory.Build"/> trigger on the card.
 /// - <b>"Other creatures you control have prowess."</b> (CR 613.1f Layer 6
-///   ability-adding static) — a <see cref="GrantAbilityToGroupStaticEffect"/>
+///   ability-adding static) — a <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>
 ///   whose scope is the controller's OTHER creatures (Bria herself excluded —
 ///   "Other"). Each granted member receives its OWN prowess triggered ability
 ///   built per-bearer via <see cref="ProwessFactory.Build"/> (so the closure
@@ -100,20 +101,16 @@ public static class BriaRiptideRogueFactory
         // its own (CR 702.108b). Membership recomputes live as creatures enter,
         // leave or change controller (CR 611.3a). Same primitive as Sublime
         // Archangel's "other creatures you control have exalted".
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new GrantAbilityToGroupStaticEffect(
-            source: card,
-            scope: p => !ReferenceEquals(p, card)
-                && p is Creature
-                && ReferenceEquals(p.Controller, card.Controller),
-            abilityFactory: member =>
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => AbilityEffects.PermanentsHave(
+            card,
+            ObjectFilter.Other & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+            GrantedAbility.Triggered("Prowess", member =>
             {
-                // The granted pump registers against the BEARER's ActiveEffects
-                // so its +1/+1 flows through that creature's layers.
                 var bearer = (Creature)member;
                 bearer.ActiveEffects ??= effects;
-                return new IAbility[] { ProwessFactory.Build(bearer, effects) };
-            },
-            membershipProvider: () => ControllerCreatures(card),
+                return ProwessFactory.Build(bearer, effects);
+            }),
+            candidates: () => ControllerCreatures(card),
             triggers: triggers));
         return card;
     }

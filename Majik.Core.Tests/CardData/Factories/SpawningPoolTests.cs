@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>); like
 /// <see cref="WanderingFumaroleTests"/> the animated body also gains a
 /// granted activated ability — here "{B}: Regenerate this creature"
-/// (CR 701.18) via <see cref="GrantAbilityEffect"/>.
+/// (CR 701.18) via <c>AbilityEffects</c>.
 /// </summary>
 [Trait("Color", "C")]
 public class SpawningPoolTests
@@ -94,8 +94,8 @@ public class SpawningPoolTests
         // Granted "{B}: Regenerate this creature" — CR 613.1f Layer 6
         // ability grant, EOT-expiring (CR 514.2).
         var grant = GetRegisteredEffects(effects)
-            .OfType<GrantAbilityEffect>()
-            .SingleOrDefault(e => ReferenceEquals(e.Source, land));
+            .AbilityGrants()
+            .SingleOrDefault(e => ReferenceEquals(e.Anchor, land));
         grant.Should().NotBeNull("the animated body gains \"{B}: Regenerate this creature\"");
         grant!.Layer.Should().Be(Layer.Abilities);
         grant.ExpiresAtEndOfTurn.Should().BeTrue();
@@ -159,7 +159,7 @@ public class SpawningPoolTests
         effects.Compute(land); // sync the grant onto the bearer
 
         GetRegisteredEffects(effects).Animations().Should().NotBeEmpty();
-        GetRegisteredEffects(effects).OfType<GrantAbilityEffect>().Should().NotBeEmpty();
+        GetRegisteredEffects(effects).AbilityGrants().Should().NotBeEmpty();
 
         // CR 514.2 — "until end of turn" effects end during cleanup.
         effects.ExpireEndOfTurn();
@@ -169,8 +169,8 @@ public class SpawningPoolTests
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
         GetRegisteredEffects(effects)
-            .OfType<GrantAbilityEffect>()
-            .Where(e => ReferenceEquals(e.Source, land))
+            .AbilityGrants()
+            .Where(e => ReferenceEquals(e.Anchor, land))
             .Should().BeEmpty();
 
         var chars = effects.Compute(land);

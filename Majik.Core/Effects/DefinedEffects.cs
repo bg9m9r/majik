@@ -72,6 +72,14 @@ internal static class DefinedEffects
             new LiveScope(effect.Anchor, effect.You, effects, ((ContinuousEffect)effect).Layer <= Layer.Type),
             permanent);
 
+    /// <summary>The ability objects of the effect's grant, if it grants any.</summary>
+    public static AbilityGrant? GrantOf(ContinuousEffect effect) => effect switch
+    {
+        DefinedEffect created => created.Grant,
+        DefinedStaticEffect worn => worn.Grant,
+        _ => null,
+    };
+
     /// <summary>CR 613.1f — whether the effect is a "loses all abilities".</summary>
     public static bool RemovesAllAbilities(ContinuousEffect effect)
     {
@@ -164,8 +172,10 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         Player? you = null,
         bool fromItself = false,
         bool whileOnBattlefield = false,
-        ObjectTracking tracking = ObjectTracking.ThisObject)
+        ObjectTracking tracking = ObjectTracking.ThisObject,
+        AbilityGrant? grant = null)
     {
+        Grant = grant;
         _def = def;
         _layer = layer;
         _anchor = anchor;
@@ -184,6 +194,18 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
 
     /// <summary>The object it applies to; null for an effect with a set of its own.</summary>
     public Permanent? Anchor => _anchor;
+
+    /// <summary>The ability objects of a grant (CR 613.1f), until step 9.1.</summary>
+    internal AbilityGrant? Grant { get; }
+
+    /// <summary>The permanents that have the ability objects of this grant now.</summary>
+    public IReadOnlyCollection<Permanent> Bearers => Grant?.Bearers ?? [];
+
+    /// <summary>The ability objects this grant has on <paramref name="bearer"/>.</summary>
+    public IReadOnlyList<Majik.Core.Abilities.IAbility> GrantedTo(Permanent bearer) => Grant?.On(bearer) ?? [];
+
+    /// <summary>Puts the grant's ability objects on the permanents that have the ability now.</summary>
+    public void Sync() => _service?.SyncAbilityGrant(this);
 
     Player? IDefinedEffect.You => _you ?? _anchor?.Controller ?? _anchor?.Owner;
 
@@ -235,12 +257,16 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         Control?.Begin(this, service);
     }
 
-    public override void OnExpired() => Control?.End(this);
+    public override void OnExpired()
+    {
+        Control?.End(this);
+        Grant?.RevokeAll();
+    }
 
     /// <summary>The same effect in a simulated copy of the game: the definition
     /// is data and shared; the objects it is bound to are the copy's.</summary>
     internal DefinedEffect ForCopy(Permanent? anchor, Player? you) =>
-        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking) { Control = Control?.ForCopy() };
+        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking, Grant) { Control = Control?.ForCopy() };
 
     /// <summary>A player named by the effect itself (an emblem's "you").</summary>
     internal Player? NamedPlayer => _you;
@@ -258,8 +284,10 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     private readonly bool _namesSource;
     private ContinuousEffectsService? _service;
 
-    internal DefinedStaticEffect(ContinuousEffectDef def, Layer layer, Permanent bearer, bool namesSource = true)
+    internal DefinedStaticEffect(
+        ContinuousEffectDef def, Layer layer, Permanent bearer, bool namesSource = true, AbilityGrant? grant = null)
     {
+        Grant = grant;
         _def = def;
         _layer = layer;
         _bearer = bearer ?? throw new ArgumentNullException(nameof(bearer));
@@ -273,6 +301,27 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     public Permanent Anchor => _bearer;
 
     Permanent? IDefinedEffect.Anchor => _bearer;
+
+    /// <summary>The ability objects of a grant (CR 613.1f), until step 9.1.</summary>
+    internal AbilityGrant? Grant { get; }
+
+    /// <summary>The permanents that have the ability objects of this grant now.</summary>
+    public IReadOnlyCollection<Permanent> Bearers => Grant?.Bearers ?? [];
+
+    /// <summary>The ability objects this grant has on <paramref name="permanent"/>.</summary>
+    public IReadOnlyList<Majik.Core.Abilities.IAbility> GrantedTo(Permanent permanent) => Grant?.On(permanent) ?? [];
+
+    /// <summary>Puts the grant's ability objects on the permanents that have the ability now.</summary>
+    public void Sync() => _service?.SyncAbilityGrant(this);
+
+    /// <summary>Makes every ability object again, for a grant whose abilities changed.</summary>
+    public void Refresh()
+    {
+        Grant?.RevokeAll();
+        Sync();
+    }
+
+    public override void OnExpired() => Grant?.RevokeAll();
     Player? IDefinedEffect.You => _bearer.Controller ?? _bearer.Owner;
 
     public override Layer Layer => _layer;
@@ -287,7 +336,8 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
 
     public override bool IsActive() =>
         _bearer.Zone == ZoneType.Battlefield
-        && (_def.Affects is not AttachedToSelector || _bearer.AttachedTo is { Zone: ZoneType.Battlefield });
+        && (_def.Affects is not AttachedToSelector || _bearer.AttachedTo is { Zone: ZoneType.Battlefield })
+        && Grant?.While?.Invoke() is not false;
 
     public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
 
@@ -307,5 +357,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
 
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
-        new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource);
+        // The cloner rebinds the grant with the effect, so the copy's grant
+        // holds the copy's bearers and the ability objects on them.
+        new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant);
 }

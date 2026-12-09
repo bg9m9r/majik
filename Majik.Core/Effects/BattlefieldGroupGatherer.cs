@@ -6,7 +6,7 @@ namespace Majik.Core.Effects;
 
 /// <summary>
 /// CR 611.2c / 109.5 — reusable candidate gatherer for a Layer-6 group
-/// ability-grant (<see cref="GrantAbilityToGroupStaticEffect"/> /
+/// ability-grant (<see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/> /
 /// <see cref="GrantAbilityToGroupLifecycle"/>). Enumerates EVERY permanent on
 /// the battlefield across ALL players' battlefield zones, so the group static's
 /// <c>scope</c> filter can select members by their EFFECTIVE controller
@@ -34,7 +34,7 @@ namespace Majik.Core.Effects;
 /// scope over the same whole-board set.</para>
 ///
 /// <para>Membership is recomputed live on every reconcile (the providers
-/// returned here are re-evaluated each <see cref="GrantAbilityToGroupStaticEffect.Sync"/>),
+/// returned here are re-evaluated each <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>),
 /// so permanents entering / leaving / changing control are picked up
 /// (CR 611.2c). Only permanents currently in the Battlefield
 /// <see cref="ZoneType"/> are returned; a permanent that has left play but

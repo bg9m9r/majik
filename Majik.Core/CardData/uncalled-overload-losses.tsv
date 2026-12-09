@@ -44,16 +44,16 @@ Goblin Tomb Raider	effect:ArtifactHasteStaticEffect | effect:ArtifactSelfPumpSta
 Goldvein Pick	effect:DefinedStaticEffect
 Golgari Grave-Troll	replacement:LambdaReplacement`1
 Grim Flayer	effect:DeliriumPumpEffect | handler:CardMovedEvent
-Hammer of Nazahn	effect:DefinedStaticEffect | effect:GrantAbilityEffect
+Hammer of Nazahn	effect:DefinedStaticEffectx2
 Harbinger of the Seas	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
 Heartfire Hero	handler:TurnStartedEvent
 Heliod, Sun-Crowned	effect:DefinedStaticEffect
 Hostile Investigator	handler:TurnStartedEvent
 Imperious Perfect	effect:DefinedStaticEffect
-Innkeeper's Talent	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
+Innkeeper's Talent	effect:DefinedStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
 Inventor's Apprentice	effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
-Joraga Treespeaker	effect:DefinedStaticEffect | effect:GrantAbilityEffect | effect:GrantAbilityToGroupStaticEffect
-Kaldra Compleat	effect:DefinedStaticEffect | effect:GrantAbilityEffectx5
+Joraga Treespeaker	effect:DefinedStaticEffectx3
+Kaldra Compleat	effect:DefinedStaticEffectx6
 Kird Ape	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
 Klothys, God of Destiny	effect:DefinedStaticEffect
 Knight of the Reliquary	effect:LandsInGraveyardPumpEffect | handler:CardMovedEvent
@@ -71,7 +71,7 @@ Maha, Its Feathers Night	effect:DefinedStaticEffect
 Mana Vault	handler:CardMovedEvent
 Marauding Mako	handler:CardMovedEvent
 Master of Waves	effect:DefinedStaticEffect
-Maul of the Skyclaves	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Maul of the Skyclaves	effect:DefinedStaticEffectx3
 Mind Drill Assailant	effect:ThresholdPumpEffect | handler:CardMovedEvent
 Mischievous Mystic	handler:TurnStartedEvent
 Mox Diamond	replacement:LambdaReplacement`1
@@ -97,9 +97,9 @@ Ruination Guide	effect:ColorlessCreatureAnthemEffect
 Sea's Claim	effect:DefinedStaticEffect | handler:CardMovedEvent
 Sengir Vampire	handler:CardMovedEvent | handler:CombatDamageDealtEvent | handler:DamageDealtEvent | handler:TurnStartedEvent
 Serra Ascendant	effect:LifeThresholdFlyingStaticEffect | effect:LifeThresholdPumpStaticEffect | handler:CardMovedEvent
-Sheltered by Ghosts	effect:DefinedStaticEffect | effect:GrantAbilityEffect
+Sheltered by Ghosts	effect:DefinedStaticEffectx2
 Sigarda's Aid	handler:CardMovedEvent
-Skateboard	effect:DefinedStaticEffect | effect:GrantAbilityEffect
+Skateboard	effect:DefinedStaticEffectx2
 Skullclamp	effect:DefinedStaticEffect
 Sliver Legion	effect:SliverLegionAnthemEffect
 Smoke	handler:CardMovedEvent
@@ -108,25 +108,25 @@ Spineseeker Centipede	effect:DeliriumPumpEffectx2 | handler:CardMovedEvent
 Spirit Mantle	ability:ProtectionAbility
 Spirit of the Labyrinth	handler:CardMovedEvent | handler:TurnStartedEvent | replacement:SpiritDrawRestrictionReplacementx2
 Spiteful Prankster	effect:ConditionalFirstStrikeStaticEffect | handler:CardMovedEvent
-Splinter Twin	handler:CardMovedEvent
+Splinter Twin	effect:DefinedStaticEffect
 Spreading Seas	effect:DefinedStaticEffect | handler:CardMovedEvent
 Stasis	handler:CardMovedEvent
 Static Orb	handler:CardMovedEvent
 Sticky Fingers	effect:DefinedStaticEffect
 Stormwing Entity	handler:SpellCastEvent | handler:TurnStartedEvent
-Sublime Archangel	effect:GrantAbilityToGroupStaticEffect
+Sublime Archangel	effect:DefinedStaticEffect
 Sulfuric Vortex	replacement:CantGainLife
 Superior Spider-Man	replacement:MindSwapReplacement
-Svyelun of Sea and Sky	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEventx2
-Sword of Body and Mind	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
-Sword of Feast and Famine	effect:DefinedStaticEffect | handler:CardMovedEventx2
-Sword of Fire and Ice	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
-Sword of Forge and Frontier	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
-Sword of Hearth and Home	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
-Sword of Light and Shadow	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
-Sword of Sinew and Steel	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
-Sword of Truth and Justice	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
-Sword of War and Peace	effect:DefinedStaticEffect | effect:GrantAbilityEffectx2
+Svyelun of Sea and Sky	effect:DefinedStaticEffect | handler:CardMovedEventx2
+Sword of Body and Mind	effect:DefinedStaticEffectx3
+Sword of Feast and Famine	effect:DefinedStaticEffectx3
+Sword of Fire and Ice	effect:DefinedStaticEffectx3
+Sword of Forge and Frontier	effect:DefinedStaticEffectx3
+Sword of Hearth and Home	effect:DefinedStaticEffectx3
+Sword of Light and Shadow	effect:DefinedStaticEffectx3
+Sword of Sinew and Steel	effect:DefinedStaticEffectx3
+Sword of Truth and Justice	effect:DefinedStaticEffectx3
+Sword of War and Peace	effect:DefinedStaticEffectx3
 Sword of the Meek	effect:DefinedStaticEffect
 Tameshi, Reality Architect	handler:TurnStartedEvent
 Tarrian's Soulcleaver	effect:DefinedStaticEffect

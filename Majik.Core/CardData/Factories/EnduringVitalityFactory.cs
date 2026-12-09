@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -40,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"Creatures you control have '{T}: Add one mana of any color.'"
 ///   (CR 613.1f)</b>: a Layer-6 group ability-grant via
-///   <see cref="GrantAbilityToGroupStaticEffect"/>, wired by
+///   <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>, wired by
 ///   <see cref="GrantAbilityToGroupLifecycle"/> — the SAME machinery Chromatic
 ///   Lantern uses for "Lands you control have …", differing only in the scope
 ///   predicate (every Creature this card's controller controls, INCLUDING
@@ -174,9 +175,9 @@ public static class EnduringVitalityFactory
                 card,
                 effects,
                 eventBus,
-                scope: p => p is Creature && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: member => BuildAnyColorMana(member, card),
-                membershipProvider: membership);
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, card)),
+                membership);
             lifecycle.Attach();
         }
 

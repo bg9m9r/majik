@@ -74,7 +74,7 @@ public static class OracleLoyaltyAbilityBinder
     /// parsed from <paramref name="oracleText"/>, each bound to
     /// <paramref name="permanent"/>'s Permanent-typed loyalty surface (4A). The
     /// caller is responsible for granting them (e.g. through
-    /// <see cref="Majik.Core.Effects.GrantAbilityEffect"/> so the grant carries a
+    /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant so the grant carries a
     /// continuous-effect lifetime). This is the copy-of-effective-planeswalker
     /// entry point (Spark Double / Phyrexian Metamorph copying a creature-front
     /// DFC flipped to its planeswalker back): the copy gets the back face's
