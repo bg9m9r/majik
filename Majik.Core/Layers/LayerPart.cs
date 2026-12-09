@@ -33,6 +33,9 @@ internal enum Sublayer
     PtModify,
     /// <summary>613.4d (layer 7d).</summary>
     PtSwitch,
+    /// <summary>Not a layer: an effect on the rules (CR 613.11), which the
+    /// engine never applies to an object's characteristics.</summary>
+    Rules,
 }
 
 /// <summary>What a part is applied with.</summary>
@@ -214,6 +217,20 @@ public abstract record LayerPart
 
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             row with { Power = row.Toughness ?? 0, Toughness = row.Power ?? 0 };
+    }
+
+    /// <summary>CR 613.11 — an effect on the rules of the game, not on an
+    /// object's characteristics: no layer applies it, and the code that asks the
+    /// rules question reads it.</summary>
+    public sealed record Rule(RuleChange Change) : LayerPart
+    {
+        internal override Sublayer Sublayer => Sublayer.Rules;
+
+        internal override CharacteristicSet Changes => CharacteristicSet.None;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
+        internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) => row;
     }
 
     /// <summary>
@@ -492,6 +509,39 @@ public abstract record AbilityChange
             return kept.Length == row.Abilities.Length ? row : row with { Abilities = kept };
         }
     }
+}
+
+/// <summary>What an effect of CR 613.11 changes about the rules. Which objects it
+/// reaches, and the functions it asks, are the live effect's
+/// (<see cref="LayerPart.Rule"/>).</summary>
+public abstract record RuleChange
+{
+    private protected RuleChange() { }
+
+    /// <summary>CR 508.1c.</summary>
+    internal sealed record CantAttack : RuleChange;
+
+    /// <summary>CR 509.1b.</summary>
+    internal sealed record CantBlock : RuleChange;
+
+    /// <summary>CR 509.1b.</summary>
+    internal sealed record CantBeBlocked : RuleChange;
+
+    /// <summary>CR 509.1b — "can't be blocked except by ...".</summary>
+    internal sealed record BlockableOnlyBy : RuleChange;
+
+    /// <summary>CR 602.5, 605.1a — activated abilities can't be activated.</summary>
+    internal sealed record CantActivate(bool ExcludesManaAbilities) : RuleChange;
+
+    /// <summary>CR 702.171b — the permanent is saddled.</summary>
+    internal sealed record Saddled : RuleChange;
+
+    /// <summary>CR 701.19 — a player pays to search a library.</summary>
+    internal sealed record SearchNeedsPayment : RuleChange;
+
+    /// <summary>The duration of something another registry holds (a player's
+    /// hexproof, a casting restriction), which is removed as it ends.</summary>
+    internal sealed record Lasting : RuleChange;
 }
 
 /// <summary>

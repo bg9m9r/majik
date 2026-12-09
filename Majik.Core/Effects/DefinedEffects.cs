@@ -72,6 +72,11 @@ internal static class DefinedEffects
             new LiveScope(effect.Anchor, effect.You, effects, ((ContinuousEffect)effect).Layer <= Layer.Type),
             permanent);
 
+    /// <summary>CR 613.11 — what the effect changes about the rules; null for
+    /// an effect on characteristics.</summary>
+    public static RuleChange? RuleOf(ContinuousEffect effect) =>
+        effect is IDefinedEffect { Def.Parts: [LayerPart.Rule rule, ..] } ? rule.Change : null;
+
     /// <summary>The ability objects of the effect's grant, if it grants any.</summary>
     public static AbilityGrant? GrantOf(ContinuousEffect effect) => effect switch
     {
@@ -189,6 +194,12 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     /// <summary>What a control effect does to the game's real state; null for any other.</summary>
     internal ControlGrant? Control { get; init; }
 
+    /// <summary>What an effect on the rules (CR 613.11) asks of the live game;
+    /// null for any other.</summary>
+    internal RuleBinding? Rule { get; init; }
+
+    public override bool ChangesCharacteristics => Rule is null;
+
     /// <summary>What the effect does.</summary>
     public ContinuousEffectDef Def => _def;
 
@@ -237,9 +248,9 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
 
     public override bool AppliesTo(Permanent permanent) =>
-        _anchor is not null
-            ? ReferenceEquals(permanent, _anchor)
-            : DefinedEffects.Picks(this, _service!, permanent);
+        Rule is not null ? Rule.Which?.Invoke(permanent) ?? (_anchor is null || ReferenceEquals(permanent, _anchor))
+        : _anchor is not null ? ReferenceEquals(permanent, _anchor)
+        : DefinedEffects.Picks(this, _service!, permanent);
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
@@ -261,18 +272,26 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     {
         Control?.End(this);
         Grant?.RevokeAll();
+        Rule?.OnEnd?.Invoke();
     }
 
     /// <summary>The same effect in a simulated copy of the game: the definition
     /// is data and shared; the objects it is bound to are the copy's.</summary>
     internal DefinedEffect ForCopy(Permanent? anchor, Player? you) =>
-        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking, Grant) { Control = Control?.ForCopy() };
+        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking, Grant)
+        {
+            Control = Control?.ForCopy(),
+            Rule = Rule,
+        };
 
     /// <summary>A player named by the effect itself (an emblem's "you").</summary>
     internal Player? NamedPlayer => _you;
 
     internal override ContinuousEffect? CloneForSim(
-        Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) => ForCopy(clonedSource, _you);
+        Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
+        // Of the effects on the rules a copy has only "saddled": the others ask
+        // functions bound to the live game's objects.
+        DefinedEffects.RuleOf(this) is null or RuleChange.Saddled ? ForCopy(clonedSource, _you) : null;
 }
 
 /// <summary>CR 611.3 — the effect of a static ability of a permanent, as data.</summary>
@@ -301,6 +320,12 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     public Permanent Anchor => _bearer;
 
     Permanent? IDefinedEffect.Anchor => _bearer;
+
+    /// <summary>What an effect on the rules (CR 613.11) asks of the live game;
+    /// null for any other.</summary>
+    internal RuleBinding? Rule { get; init; }
+
+    public override bool ChangesCharacteristics => Rule is null;
 
     /// <summary>The ability objects of a grant (CR 613.1f), until step 9.1.</summary>
     internal AbilityGrant? Grant { get; }
@@ -341,7 +366,9 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
 
     public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
 
-    public override bool AppliesTo(Permanent permanent) => DefinedEffects.Picks(this, _service!, permanent);
+    public override bool AppliesTo(Permanent permanent) =>
+        Rule is not null ? Rule.Which?.Invoke(permanent) ?? ReferenceEquals(permanent, _bearer)
+        : DefinedEffects.Picks(this, _service!, permanent);
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
@@ -358,6 +385,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
         // The cloner rebinds the grant with the effect, so the copy's grant
-        // holds the copy's bearers and the ability objects on them.
-        new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant);
+        // holds the copy's bearers and the ability objects on them. An effect on
+        // the rules asks functions bound to the live game and is not copied.
+        Rule is null ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) : null;
 }

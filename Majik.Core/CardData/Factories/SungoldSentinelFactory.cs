@@ -52,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   spells/abilities while letting other colours — and the controller —
 ///   target.
 /// - <b>Can't-be-blocked-by-colour grant (CR 509.1b)</b> — on the same
-///   resolution, registers a <see cref="CantBeBlockedExceptByEffect"/>
+///   resolution, registers a <c>RuleEffects.BlockableOnlyBy</c>
 ///   (expiring at end of turn) whose allowed-blocker predicate is "blocker's
 ///   effective colours do NOT contain the chosen colour".
 ///   <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/> consults it.
@@ -236,10 +236,10 @@ public static class SungoldSentinelFactory
         // Allowed-blocker predicate: blocker is legal iff its effective colour
         // set does NOT contain the chosen colour.
         activeEffects.Register(
-            new CantBeBlockedExceptByEffect(
+            RuleEffects.BlockableOnlyBy(
                 source: self,
-                predicate: blocker => !BlockerIsColor(blocker, color),
-                expiresAtEndOfTurn: true));
+                blocker => !BlockerIsColor(blocker, color),
+                untilEndOfTurn: true));
     }
 
     /// <summary>The five colours offered by "Choose a color" (CR 105.1 — only

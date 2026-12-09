@@ -154,7 +154,7 @@ public static class TeferiTimeRavelerFactory
             var me = teferi.Controller ?? owner;
             var token = new object();
             Majik.Core.Rules.FlashGrantRegistry.AddGrant(token, c => ReferenceEquals(c.Owner, me) && c.HasType(CardType.Sorcery));
-            game.Register(new UntilNextTurnTeardownEffect(() => Majik.Core.Rules.FlashGrantRegistry.RemoveGrant(token)).UntilNextTurnOf(me));
+            game.Register(RuleEffects.WhenItEnds(() => Majik.Core.Rules.FlashGrantRegistry.RemoveGrant(token)).UntilNextTurnOf(me));
         }));
 
         // -- -3: Return target artifact/creature/enchantment to its
