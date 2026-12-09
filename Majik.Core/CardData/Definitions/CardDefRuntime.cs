@@ -743,18 +743,13 @@ public static class CardDefRuntime
             .ToList();
 
     /// <summary>
-    /// CR 109.5, 603.3a — "you" is the controller of the spell or ability as it
-    /// resolves, not the player the effect was built for (#5238): a permanent
-    /// that changed hands, or whose trigger fires as it leaves, acts for the
-    /// player who controls the ability. <paramref name="builtFor"/> answers only
-    /// a context that carries no controller (an effect run by hand).
+    /// CR 109.5, 603.3a — "you" for an ability of <paramref name="card"/>:
+    /// <see cref="ResolutionContext.YouOf(Player)"/>, with the card's own
+    /// controller, then owner, before <paramref name="builtFor"/> for a context
+    /// that carries no controller (an effect run by hand).
     /// </summary>
-    private static Player YouOf(ResolutionContext rc, Player builtFor) =>
-        (Player?)rc.Controller ?? builtFor;
-
-    /// <inheritdoc cref="YouOf(ResolutionContext, Player)"/>
     private static Player YouOf(ResolutionContext rc, ICard card, Player builtFor) =>
-        (Player?)rc.Controller ?? card.Controller ?? card.Owner ?? builtFor;
+        rc.YouOf(card.Controller ?? card.Owner ?? builtFor);
 
     private static IEffect MaterializeStep(
         CardDef def,
@@ -848,14 +843,14 @@ public static class CardDefRuntime
             case ResolveEffectKind.Mill:
                 return Effect.WithContext(
                     $"{def.Name}: mill {step.IntArg}",
-                    rc => Fx.Mill(YouOf(rc, controller), step.IntArg));
+                    rc => Fx.Mill(rc.YouOf(controller), step.IntArg));
 
             case ResolveEffectKind.DrawCards:
                 return Effect.WithContext(
                     $"{def.Name}: draw {step.IntArg} card(s)",
                     rc =>
                     {
-                        var you = YouOf(rc, controller);
+                        var you = rc.YouOf(controller);
                         for (var i = 0; i < step.IntArg; i++)
                         {
                             var top = you.Zones.Library.GetCards().FirstOrDefault();
@@ -867,12 +862,12 @@ public static class CardDefRuntime
             case ResolveEffectKind.GainLife:
                 return Effect.WithContext(
                     $"{def.Name}: gain {step.IntArg} life",
-                    rc => Fx.GainLife(YouOf(rc, controller), step.IntArg));
+                    rc => Fx.GainLife(rc.YouOf(controller), step.IntArg));
 
             case ResolveEffectKind.LoseLife:
                 return Effect.WithContext(
                     $"{def.Name}: lose {step.IntArg} life",
-                    rc => Fx.LoseLife(YouOf(rc, controller), step.IntArg));
+                    rc => Fx.LoseLife(rc.YouOf(controller), step.IntArg));
 
             case ResolveEffectKind.Counter:
                 return Effect.WithContext(
@@ -898,7 +893,7 @@ public static class CardDefRuntime
             case ResolveEffectKind.AddMana:
                 return Effect.WithContext(
                     $"{def.Name}: add {step.StringArg} to mana pool",
-                    rc => YouOf(rc, controller).AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
+                    rc => rc.YouOf(controller).AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
 
             case ResolveEffectKind.CreateToken:
                 return Effect.WithContext(
@@ -920,7 +915,7 @@ public static class CardDefRuntime
                             blueprint.Keywords,
                             blueprint.Colors);
                         // CR 109.5, 111.2 — the token is created under "you": the resolving controller.
-                        TokenFactory.CreateOnBattlefield(spec, YouOf(resolving, controller), ResolvingGame.Zones(resolving, zones));
+                        TokenFactory.CreateOnBattlefield(spec, resolving.YouOf(controller), ResolvingGame.Zones(resolving, zones));
                     });
 
             default:

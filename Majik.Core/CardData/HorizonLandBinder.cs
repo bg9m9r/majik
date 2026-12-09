@@ -85,13 +85,14 @@ public static class HorizonLandBinder
             AdditionalCost.Sacrifice(land),
         };
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: draw a card",
-            () =>
+            rc =>
             {
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
+                var you = rc.YouOf(controller);
+                var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — SBAs handle loss
-                Fx.CompleteDraw(controller, top);
+                Fx.CompleteDraw(you, top);
             });
 
         land.AddAbility(new ActivatedAbility(

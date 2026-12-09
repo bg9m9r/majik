@@ -207,7 +207,7 @@ public static class OracleLandActivatedAbilityBinder
             {
                 new Effect(
                     $"search library for {subtypeNameA} or {subtypeNameB} and put onto battlefield",
-                    ctx => FetchEffectAsync(ctrl, subtypeA, subtypeB, ctx)),
+                    ctx => FetchEffectAsync(ctx.YouOf(controller), subtypeA, subtypeB, ctx)),
             });
 
         fetchLand.AddAbility(ability);
@@ -237,7 +237,7 @@ public static class OracleLandActivatedAbilityBinder
             {
                 new Effect(
                     "search library for a basic land and put onto battlefield",
-                    ctx => BasicLandFetchEffectAsync(ctrl, ctx)),
+                    ctx => BasicLandFetchEffectAsync(ctx.YouOf(controller), ctx)),
             });
 
         fetchLand.AddAbility(ability);
@@ -320,7 +320,7 @@ public static class OracleLandActivatedAbilityBinder
                 // for the bus-less shape path where no service mutated zones.
                 SacrificeToOwnersGraveyard(fetchLand);
 
-                await BasicLandFetchTappedEffectAsync(ctrl, untapsWhenFourLands, ctx)
+                await BasicLandFetchTappedEffectAsync(ctx.YouOf(controller), untapsWhenFourLands, ctx)
                     .ConfigureAwait(false);
             });
 

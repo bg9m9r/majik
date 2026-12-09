@@ -1679,13 +1679,15 @@ public static class LandActivatedAbilityBinder
             {
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (triggersInPlay == null) return;
-                var ctrl = land.Controller ?? controller;
+                // CR 603.7d — the trigger is made for the player who controls the
+                // ability that makes it.
+                var ctrl = rc.You(land);
 
                 var tokenEffect = new Effect(
                     $"{land.Name}: create {count} {power}/{toughness} {color} {subtype} tokens (attack trigger)",
                     async ctx =>
                     {
-                        var c = land.Controller ?? controller;
+                        var c = ctx.You(land); // CR 109.5, 603.3a
                         var minted = attacking
                             ? await Majik.Core.Combat.EntersAttacking
                                 .CreateTokensAsync(ctx, c, spec, count)
@@ -1706,7 +1708,7 @@ public static class LandActivatedAbilityBinder
                     source: land,
                     controller: ctrl,
                     condition: new EventTriggerCondition<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(
-                        (e, _) => ReferenceEquals(e.Attacker.Controller, land.Controller ?? controller)),
+                        (e, _) => ReferenceEquals(e.Attacker.Controller, land.Controller ?? ctrl)),
                     effects: new IEffect[] { tokenEffect },
                     activeZones: new[] { ZoneType.Battlefield });
 
