@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -63,7 +64,7 @@ public static class DistressFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Distress: reveal → caster picks nonland → discard", async _ =>
+                    new Effect("Distress: reveal → caster picks nonland → discard", async rc =>
                     {
                         if (raw is not Player victim) return;
 
@@ -82,23 +83,14 @@ public static class DistressFactory
                         ICard? pick = null;
                         if (legal.Count > 0)
                         {
-                            if (agent != null)
-                            {
-                                pick = await agent
-                                    .ChooseFromHandAsync(victim, legal, BotIntent.HandHate)
-                                    .ConfigureAwait(false);
-                                if (pick == null
-                                    || pick.Zone != ZoneType.Hand
-                                    || pick.HasType(CardType.Land)
-                                    || !ReferenceEquals(pick.Owner, victim))
-                                {
-                                    pick = legal[0];
-                                }
-                            }
-                            else
-                            {
-                                pick = legal[0];
-                            }
+                            // "You choose": the resolution's controller. An effect run by
+                            // hand has none, and the handed agent answers either way.
+                            var chooser = rc.Controller ?? victim;
+                            pick = agent != null
+                                ? await AgentDecisions.Of(agent)
+                                    .FromHandAsync(chooser, legal, BotIntent.HandHate, handOf: victim)
+                                    .ConfigureAwait(false)
+                                : legal[0];
                         }
 
                         // CR 701.16 — "That player discards that card."

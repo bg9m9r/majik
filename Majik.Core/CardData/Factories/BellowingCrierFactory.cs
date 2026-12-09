@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.CardData.Definitions;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -127,20 +128,13 @@ public static class BellowingCrierFactory
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return;
 
-        ICard? pick;
-        if (agent != null)
-        {
-            pick = await agent.ChooseFromHandAsync(controller, hand, BotIntent.Discard)
-                .ConfigureAwait(false);
-            if (pick == null || pick.Zone != ZoneType.Hand)
-                pick = hand[^1];
-        }
-        else
-        {
-            // Pre-agent default: deterministic last-card-in-hand pick (same
-            // posture as Scrapwork Mutt / Faithless Looting).
-            pick = hand[^1];
-        }
+        // Pre-agent default: deterministic last-card-in-hand pick (same
+        // posture as Scrapwork Mutt / Faithless Looting).
+        var pick = agent != null
+            ? await AgentDecisions.Of(agent)
+                .FromHandAsync(controller, hand, BotIntent.Discard, otherwise: hand[^1])
+                .ConfigureAwait(false)
+            : hand[^1];
 
         // Funnel through the central discard chokepoint so DiscardedEvent
         // fires (madness / discard-matters triggers observe it).

@@ -1,8 +1,11 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
+using Majik.Core.Cards;
 using Majik.Core.Game;
+using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -57,6 +60,47 @@ public sealed class ControlledPlayerChoicesTests
         paid.Should().BeTrue();
         controller.Asked.Should().Be(1);
         controlled.Asked.Should().Be(0);
+    }
+
+    /// <summary>A card's own pick: Mistbreath Elder used to look up the
+    /// controlled player's agent itself (#5172).</summary>
+    [Fact]
+    public async Task WhichCreatureAControlledPlayerReturns_IsChosenByTheController()
+    {
+        using var game = new TestGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        game.Place(bob, "Mistbreath Elder");
+        var bears = game.Place(bob, "Grizzly Bears");
+        var elves = game.Place(bob, "Llanowar Elves");
+        var controller = new Returning(elves);
+        var controlled = new Returning(bears);
+        game.SetAgent(alice, controller);
+        game.SetAgent(bob, controlled);
+        game.Services.ControlPlayers.GrantControl(alice, bob);
+        game.Services.ControlPlayers.ConsumeControlFor(bob, out _).Should().BeTrue();
+        game.SetTurn(bob, StepStateType.Upkeep);
+
+        await game.BeginStepAsync(StepStateType.Upkeep);
+        await game.ResolveAsync();
+
+        elves.Zone.Should().Be(ZoneType.Hand, "Alice chooses what Bob returns");
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+        controlled.Asked.Should().Be(0);
+    }
+
+    private sealed class Returning(ICard pick) : StubAgent, IPlayerAgent
+    {
+        public int Asked { get; private set; }
+
+        public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default) =>
+            Task.FromResult(PriorityAction.Pass);
+
+        public Task<ICard?> ChooseFromBattlefieldAsync(
+            Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+        {
+            Asked++;
+            return Task.FromResult<ICard?>(pick);
+        }
     }
 
     private sealed class Paying : StubAgent, IPlayerAgent

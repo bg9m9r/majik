@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -243,18 +244,9 @@ public static class ArchonOfCrueltyFactory
     {
         if (targetAgent == null) return sacCandidates[0];
 
-        var pick = await targetAgent
-            .ChooseFromBattlefieldAsync(opponent, sacCandidates, BotIntent.Sacrifice)
+        return await AgentDecisions.Of(targetAgent)
+            .FromBattlefieldAsync(opponent, sacCandidates, BotIntent.Sacrifice)
             .ConfigureAwait(false);
-
-        if (pick == null
-            || pick.Zone != ZoneType.Battlefield
-            || !(CurrentTypes.IsCreature(pick) || CurrentTypes.IsPlaneswalkerOnBattlefield(pick))
-            || !ReferenceEquals(pick.Controller, opponent))
-        {
-            return sacCandidates[0];
-        }
-        return pick;
     }
 
     private static async ValueTask OpponentDiscardsAsync(Player opponent, IPlayerAgent? targetAgent)
@@ -263,18 +255,11 @@ public static class ArchonOfCrueltyFactory
         var hand = opponent.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return;
 
-        ICard discardPick;
-        if (targetAgent != null)
-        {
-            var pick = await targetAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .ConfigureAwait(false);
-            discardPick = (pick != null && pick.Zone == ZoneType.Hand) ? pick : hand[0];
-        }
-        else
-        {
-            discardPick = hand[0];
-        }
+        var discardPick = targetAgent != null
+            ? await AgentDecisions.Of(targetAgent)
+                .FromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
+                .ConfigureAwait(false)
+            : hand[0];
 
         opponent.Zones.Hand.RemoveCard(discardPick);
         opponent.Zones.Graveyard.AddCard(discardPick);

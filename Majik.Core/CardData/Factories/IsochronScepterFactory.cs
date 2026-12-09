@@ -148,7 +148,6 @@ public static class IsochronScepterFactory
             async ctx =>
             {
                 var controller = scepter.Controller ?? owner;
-                var agent = ctx.AgentFor(controller);
 
                 // Eligible: instant cards (CR 205.2a) with mana value ≤ 2
                 // (CR 202.3 — printed-cost total value).
@@ -161,7 +160,7 @@ public static class IsochronScepterFactory
 
                 // "You may" — CR 117.x. Default YES when agent-less
                 // (imprinting an instant is the card's whole purpose).
-                bool wantsToExile = agent == null
+                bool wantsToExile = !ctx.Decisions.IsSeated(controller)
                     ? true
                     : (await ctx.Decisions.MayAsync(
                         controller, ctx.Game,
@@ -170,9 +169,8 @@ public static class IsochronScepterFactory
 
                 if (!wantsToExile) return;
 
-                ICard? pick = agent != null
-                    ? (await agent.ChooseFromHandAsync(
-                            controller, candidates, BotIntent.CheatIntoPlay).ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(controller)
+                    ? (await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.CheatIntoPlay).ConfigureAwait(false))
                     : candidates[0];
 
                 if (pick == null) return;

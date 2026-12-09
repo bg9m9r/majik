@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -224,8 +225,10 @@ public static class MishrasResearchDeskFactory
         Card chosen = exiled[0];
         if (agent != null && exiled.Count > 1)
         {
-            var pick = await agent.ChooseFromRevealedAsync(
-                    ctx: ctx.Game,
+            var pick = await AgentDecisions.Of(agent)
+                .FromRevealedAsync(
+                    controller,
+                    ctx.Game,
                     revealed: exiled,
                     eligible: exiled,
                     optional: false,
@@ -233,7 +236,7 @@ public static class MishrasResearchDeskFactory
                     ct: ctx.Ct)
                 .ConfigureAwait(false);
 
-            if (pick is Card pc && exiled.Contains(pc)) chosen = pc;
+            if (pick is Card pc) chosen = pc;
         }
 
         // CR 118.9 — "you may play that card" with no alternate-cost rider:

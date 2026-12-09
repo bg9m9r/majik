@@ -126,8 +126,8 @@ public static class ShowAndTellFactory
                     pl, null, "Put a permanent card from your hand onto the battlefield?",
                     BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
                 if (!yes) return null;
-                var chosen = await agent.ChooseFromHandAsync(
-                    pl, cands.Cast<ICard>().ToList(), BotIntent.CheatIntoPlay)
+                var chosen = await AgentDecisions.Of(agent)
+                    .MayFromHandAsync(pl, cands.Cast<ICard>().ToList(), BotIntent.CheatIntoPlay)
                     .ConfigureAwait(false);
                 return chosen as Permanent;
             };
