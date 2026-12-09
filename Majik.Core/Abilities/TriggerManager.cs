@@ -355,10 +355,16 @@ public class TriggerManager
         // marks the snapshot dirty for the next event but does not affect this
         // iteration (matches the old `_abilities.ToList()` per-call copy).
         var snapshot = AbilitiesSnapshot();
-        if (gameEvent is CardMovedEvent { FromZone: ZoneType.Battlefield } left && left.ToZone != ZoneType.Battlefield)
+        var theMove = gameEvent switch
+        {
+            CardMovedEvent moved => moved,
+            PermanentSacrificedEvent sacrifice => sacrifice.Move,
+            _ => null,
+        };
+        if (theMove is { FromZone: ZoneType.Battlefield } left && left.ToZone != ZoneType.Battlefield)
             snapshot = WithLookBack(snapshot, left);
-        if (batch is not null && gameEvent is CardMovedEvent ofTheBatch)
-            snapshot = batch.Seeing(snapshot, ofTheBatch);
+        if (batch is not null && theMove is not null)
+            snapshot = batch.Seeing(snapshot, theMove, gameEvent is PermanentSacrificedEvent);
         var anotherTriggering = gameEvent as TriggeredAbilityTriggeredEvent;
         if (anotherTriggering is not null && ++_triggeringDepth > MaxTriggeringDepth)
         {
@@ -893,6 +899,14 @@ public class TriggerManager
             return;
         }
 
+        // #5344 — a sacrifice is announced inside the event of its move, after
+        // each move of it: still before the abilities of what left are dropped.
+        if (e is PermanentSacrificedEvent { Simultaneous: { } sacrificedTogether })
+        {
+            EvaluateTriggers(e, OpenBatch(sacrificedTogether));
+            return;
+        }
+
         if (e is CardMovedEvent moved)
         {
             // Auto-bind any card with triggered abilities the first time we
@@ -984,24 +998,31 @@ public class TriggerManager
         public List<(ICard Card, ITriggeredAbility Ability)> Leaving { get; } = new();
 
         /// <summary>
-        /// CR 603.10a — a leaves-the-battlefield move is judged against the game
-        /// as it was immediately before the event: an ability of a card of the
-        /// event triggers when the card was then in one of the ability's zones
-        /// (a creature dying with it looks back; one entering with it was not
-        /// there). Any other move is judged after the event (CR 603.6a): when
-        /// the card is now in one of them (creatures entering together see each
-        /// other; one that left sees none of them).
+        /// CR 603.10a — a permanent leaving the battlefield, and a sacrifice, are
+        /// judged against the game as it was immediately before the event: an
+        /// ability of a card of the event triggers when the card was then in one
+        /// of the ability's zones (a creature dying with it looks back; one
+        /// entering with it was not there). The other moves that look back in time
+        /// (<see cref="CardMovedEvent.LooksBack"/>: a card leaving a graveyard, a
+        /// visible object put into a hand or a library) are judged by the zone it
+        /// was in before the event as well as the zone it is in after it: the
+        /// card leaving a graveyard for the battlefield still triggers its own
+        /// enters-the-battlefield ability. Any other move is judged after the event
+        /// (CR 603.6a): when the card is now in one of them (creatures entering
+        /// together see each other; one that left sees none of them).
         /// </summary>
-        public ITriggeredAbility[] Seeing(ITriggeredAbility[] registered, CardMovedEvent e)
+        public ITriggeredAbility[] Seeing(ITriggeredAbility[] registered, CardMovedEvent move, bool sacrifice)
         {
-            var lookBack = e.FromZone == ZoneType.Battlefield && e.ToZone != ZoneType.Battlefield;
+            var lookBack = sacrifice || (move.FromZone == ZoneType.Battlefield && move.ToZone != ZoneType.Battlefield);
+            var alsoBefore = !lookBack && move.LooksBack;
             List<ITriggeredAbility>? kept = null;
             for (var i = 0; i < registered.Length; i++)
             {
                 var ability = registered[i];
                 var sees = ability is DelayedTriggeredAbility
                     || ability.Source is not ICard source || !From.TryGetValue(source, out var from)
-                    || ability.ActiveZones.Contains(lookBack ? from : source.Zone);
+                    || ability.ActiveZones.Contains(lookBack ? from : source.Zone)
+                    || (alsoBefore && ability.ActiveZones.Contains(from));
                 if (sees)
                 {
                     kept?.Add(ability);

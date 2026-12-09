@@ -394,8 +394,13 @@ public static class OracleSpellBinder
     /// <see cref="Majik.Core.Rules.Sba.Checks.CreatureDeathCheck"/>), and
     /// other graveyard-bound moves all bypass indestructible /
     /// regeneration per CR 702.12b.
+    ///
+    /// <para>Returns whether the move went through the game's zone service, which
+    /// announces it, and with <see cref="ZoneMoveReason.Sacrifice"/> its
+    /// sacrifice (<see cref="Majik.Core.Events.PermanentSacrificedEvent"/>, #5315):
+    /// false for a raw move outside a game, which announces nothing.</para>
     /// </summary>
-    internal static void MoveToGraveyard(ICard card, ZoneMoveReason reason)
+    internal static bool MoveToGraveyard(ICard card, ZoneMoveReason reason)
     {
         ArgumentNullException.ThrowIfNull(card);
 
@@ -406,7 +411,7 @@ public static class OracleSpellBinder
             // CR 702.12b — indestructible permanents can't be destroyed.
             // Applies even to "can't be regenerated" wording — the
             // no-regen rider only suppresses CR 701.15, not indestructible.
-            if (HasIndestructible(permanent)) return;
+            if (HasIndestructible(permanent)) return false;
 
             // CR 701.15c — consume one regeneration shield (tap + clear
             // damage) in place of the destroy. Skipped when the destroy
@@ -415,7 +420,7 @@ public static class OracleSpellBinder
             if (reason == ZoneMoveReason.Destroy
                 && permanent.ConsumeRegenerationShield())
             {
-                return;
+                return false;
             }
         }
 
@@ -428,8 +433,10 @@ public static class OracleSpellBinder
         if (card.Zone == ZoneType.Battlefield
             && Majik.Core.Services.ZoneServiceRegistry.Get(owner) is { } zones)
         {
-            zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
-            return;
+            // CR 701.21a — a sacrifice announces itself with its move (#5315).
+            if (reason == ZoneMoveReason.Sacrifice) zones.Sacrifice(card);
+            else zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+            return true;
         }
 
         if (owner != null)
@@ -441,6 +448,7 @@ public static class OracleSpellBinder
             owner.Zones.Graveyard.AddCard(card);
         }
         card.SetZone(ZoneType.Graveyard);
+        return false;
     }
 
     private static bool HasIndestructible(Permanent permanent)

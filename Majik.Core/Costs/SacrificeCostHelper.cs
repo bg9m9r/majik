@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Costs;
@@ -58,6 +59,15 @@ internal static class SacrificeCostHelper
         // CR 400.3 / 701.21a — the card goes to its OWNER's graveyard, from
         // the battlefield, whoever owns it.
         var owner = permanent.Owner ?? payer;
+
+        // In a game the zone service makes the move and announces the sacrifice
+        // with it (#5315), inside the event of what is sacrificed together (#5344).
+        if (ZoneServiceRegistry.Get(owner) is { } zones)
+        {
+            zones.Sacrifice(permanent);
+            return;
+        }
+
         payer.Zones.Battlefield.RemoveCard(permanent);
         owner.Zones.Graveyard.AddCard(permanent);
         permanent.SetZone(ZoneType.Graveyard);

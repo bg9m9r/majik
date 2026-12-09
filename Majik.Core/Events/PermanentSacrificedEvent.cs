@@ -7,10 +7,13 @@ namespace Majik.Core.Events;
 /// CR 701.16 — event fired the moment a permanent is <b>sacrificed</b>
 /// (an additional cost, a sacrifice effect, Annihilator, or an edict), i.e.
 /// when that permanent leaves the battlefield <em>as a sacrifice</em> for
-/// its owner's graveyard. Published by the bus-aware
-/// <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>
-/// overload AFTER the zone move completes (the card is already in the
-/// graveyard when subscribers observe the event), so a payoff that pulls
+/// its owner's graveyard. In a game the zone service announces it with the
+/// move, whoever made it (#5315): after the <see cref="CardMovedEvent"/>s of the
+/// event the sacrifice was part of and before it closes
+/// (<see cref="CardsMovedTogetherEvent"/>), so the abilities of the permanents
+/// that left, a Mayhem Devil sacrificed with the rest, look back at it (CR
+/// 603.10a, #5344). It is published AFTER the zone move completes (the card is
+/// already in the graveyard when subscribers observe the event), so a payoff that pulls
 /// the card back (It That Betrays — "put that card onto the battlefield
 /// under your control") reads it from the graveyard.
 ///
@@ -19,8 +22,7 @@ namespace Majik.Core.Events;
 /// [player/opponent] sacrifices a [permanent]" triggers subscribe to.
 /// Unlike a raw <see cref="CardMovedEvent"/> Battlefield → Graveyard
 /// condition — which can't distinguish a sacrifice from a destroy / SBA
-/// death and which <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>
-/// (the legacy overload) never even publishes — this event fires ONLY on a
+/// death — this event fires ONLY on a
 /// real sacrifice and carries enough context to filter correctly:
 /// <list type="bullet">
 ///   <item><see cref="SacrificingPlayer"/> — the player who sacrificed the
@@ -52,6 +54,14 @@ public class PermanentSacrificedEvent : GameEvent
     /// "nontoken permanent" clause (It That Betrays) skips the event when
     /// this is <see langword="true"/>.</summary>
     public bool WasToken { get; }
+
+    /// <summary>The move that was the sacrifice, which the zone service set when it
+    /// announced it (null for an event made by hand): where a sacrifice
+    /// trigger looks back at the game as it was before the move (CR 603.10a).</summary>
+    internal CardMovedEvent? Move { get; set; }
+
+    /// <summary>The event of simultaneous moves the sacrifice was part of (#5344).</summary>
+    internal SimultaneousMoves? Simultaneous => Move?.Simultaneous;
 
     public PermanentSacrificedEvent(ICard sacrificedCard, Player sacrificingPlayer, bool wasToken)
         : base()

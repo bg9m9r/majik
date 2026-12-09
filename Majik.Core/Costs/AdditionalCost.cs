@@ -316,17 +316,19 @@ public class AdditionalCost : ICost, IBusAwareCost
                     // live battlefield object.
                     var wasToken = sac.IsToken;
 
+                    // In a game the zone service makes the move and announces the
+                    // sacrifice with it (#5315), inside the event of what is
+                    // sacrificed together (#5344).
                     var zones = ZoneServiceRegistry.Get(holder);
                     if (zones != null)
                     {
-                        zones.MoveCard(sac, ZoneType.Battlefield, ZoneType.Graveyard, ownerOfSac);
+                        zones.Sacrifice(sac);
+                        break;
                     }
-                    else
-                    {
-                        holder.Zones.Battlefield.RemoveCard(sac);
-                        ownerOfSac.Zones.Graveyard.AddCard(sac);
-                        sac.SetZone(ZoneType.Graveyard);
-                    }
+
+                    holder.Zones.Battlefield.RemoveCard(sac);
+                    ownerOfSac.Zones.Graveyard.AddCard(sac);
+                    sac.SetZone(ZoneType.Graveyard);
 
                     // CR 701.16a — the cost-payer (the permanent's controller)
                     // is the sacrificing player. Publish AFTER the move so a

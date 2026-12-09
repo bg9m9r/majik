@@ -34,6 +34,10 @@ public sealed class LiveTable
     public GameFacade Facade { get; }
     public Player Alice => Facade.Alice;
     public Player Bob => Facade.Bob;
+
+    /// <summary>The third seat of a table made by <see cref="CreateThreeSeats"/>; she
+    /// passes at every priority prompt unless <c>bob</c> script answers for her.</summary>
+    public Player Carol => Facade.Seats[2];
     public List<PromptDto> Prompts { get; } = new();
     public List<string> Problems { get; } = new();
 
@@ -250,6 +254,29 @@ public sealed class LiveTable
         return t;
     }
 
+    /// <summary>A game of three seats (CR 800.1): Alice, Bob and Carol, placed as
+    /// <see cref="Create(Seat, Seat)"/> places two.</summary>
+    public static LiveTable CreateThreeSeats(Seat alice, Seat bob, Seat carol)
+    {
+        List<ICard> Deck(Seat s) =>
+            Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
+                .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
+                .ToList();
+        var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
+            [
+                new Majik.Core.Game.SeatSetup("Alice", Deck(alice)),
+                new Majik.Core.Game.SeatSetup("Bob", Deck(bob)),
+                new Majik.Core.Game.SeatSetup("Carol", Deck(carol)),
+            ],
+            Repo,
+            new Majik.Core.Game.GameOptions { Observers = LayerMatrix.LayerShadows.ForNewGame() }));
+        var t = new LiveTable(facade);
+        t.Place(facade.Seats[0], alice);
+        t.Place(facade.Seats[1], bob);
+        t.Place(facade.Seats[2], carol);
+        return t;
+    }
+
     /// <summary>
     /// A two-seat Commander game (CR 903): each seat's commander starts in its
     /// command zone, the rest as <see cref="Create(Seat, Seat)"/> places it.
@@ -386,7 +413,7 @@ public sealed class LiveTable
     private GameCommand? Answer(PromptDto p, Func<PromptDto, GameCommand?> alice, Func<PromptDto, GameCommand?>? bob)
     {
         var isAlice = p.PlayerId == Alice.Id;
-        var me = isAlice ? Alice : Bob;
+        var me = Facade.Seats.First(s => s.Id == p.PlayerId);
         var them = isAlice ? Bob : Alice;
         bool Expects(string kind) => p.ExpectedKinds.Contains(kind);
 
@@ -397,7 +424,7 @@ public sealed class LiveTable
         if (Expects(nameof(PassPriorityCommand)))
         {
             Tidy(me);
-            var scripted = (isAlice ? alice(p) : bob?.Invoke(p)) ?? new PassPriorityCommand();
+            var scripted = (isAlice ? alice(p) : p.PlayerId == Bob.Id ? bob?.Invoke(p) : null) ?? new PassPriorityCommand();
             // The X a test gave to Cast(..., x:) answers the cast's ChooseX prompt.
             if (scripted is CastSpellCommand cast) CastX = cast.XValue;
             return scripted;

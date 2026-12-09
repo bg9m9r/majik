@@ -654,7 +654,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return false;
         }
 
-        var looksBack = Source is ICard leaver && LooksBackAtItsOwnLeave(e, leaver);
+        var departure = Source is ICard leaver ? LookedBackAtDeparture(e, leaver) : null;
+        var looksBack = departure is not null;
         if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !looksBack)
         {
             return false;
@@ -664,8 +665,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // is false (e.g. a front-face trigger on a back-face-up transform DFC).
         // A leaves-the-battlefield ability looks back at the face that was up
         // as its source left (CR 603.10a).
-        if (looksBack && Source is Card left
-                ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this, LeftAs(e, left)))
+        if (looksBack && Source is Card left && departure!.FromZone == ZoneType.Battlefield
+                ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this, departure.LastKnown ?? left.Memory?.LatestPermanent(left.Ref.CardId)?.Status))
                 : !IsActiveFace())
         {
             return false;
@@ -682,34 +683,32 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         return true;
     }
 
-    // The source as it last existed, for an event about it leaving.
-    private static PermanentState? LeftAs(GameEvent e, Card source) =>
-        OwnLeave(e, source)?.LastKnown ?? source.Memory?.LatestPermanent(source.Ref.CardId)?.Status;
-
-    // The move by which the source left the battlefield, in this event: the
-    // event itself, or (#5293) a move of the same simultaneous event.
-    private static CardMovedEvent? OwnLeave(GameEvent e, ICard source) =>
-        e is not CardMovedEvent moved ? null
-        : ReferenceEquals(moved.Card, source) ? moved
-        : moved.Simultaneous?.LeaveOf(source);
-
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
 
     /// <summary>
-    /// CR 603.10a — a leaves-the-battlefield ability "looks back in time": it
-    /// triggers on its own source leaving the battlefield, though the source
-    /// is no longer there when the move is announced ("When this creature
-    /// leaves the battlefield", "When this creature dies"). #3929.
+    /// CR 603.10a — an ability that triggers on a move that looks back in time
+    /// (a permanent leaving the battlefield, a card leaving a graveyard, a
+    /// visible object put into a hand or a library, a sacrifice) is judged
+    /// against the game immediately before the move, of which the source was
+    /// part. Returns the move that took the source out of a zone this ability
+    /// is active in, when it is the event itself ("When this creature dies",
+    /// #3929) or one of the simultaneous event the event belongs to (#5293: a
+    /// Blood Artist dying in a sweeper sees every other creature dying in it;
+    /// #5344: a Mayhem Devil sacrificed with the rest sees each sacrifice); null
+    /// when the source did not move in it or the event does not look back.
     /// </summary>
-    /// <summary>CR 603.10a — a leaves-the-battlefield event judged against the
-    /// game immediately before it, of which the source was part: its own leave,
-    /// or (#5293) any move of the simultaneous event it left in (a Blood Artist
-    /// dying in a sweeper sees every other creature dying in it).</summary>
-    private bool LooksBackAtItsOwnLeave(GameEvent e, ICard card) =>
-        e is CardMovedEvent { FromZone: ZoneType.Battlefield } left
-        && left.ToZone != ZoneType.Battlefield
-        && ActiveZones.Contains(ZoneType.Battlefield)
-        && (ReferenceEquals(left.Card, card) || left.Simultaneous?.LeaveOf(card) is not null);
+    private CardMovedEvent? LookedBackAtDeparture(GameEvent e, ICard card)
+    {
+        var (move, batch) = e switch
+        {
+            CardMovedEvent { LooksBack: true } moved => (moved, moved.Simultaneous),
+            PermanentSacrificedEvent { Move: { } sacrifice } => (sacrifice, sacrifice.Simultaneous),
+            _ => (null, null),
+        };
+        if (move is null) return null;
+        var departure = ReferenceEquals(move.Card, card) ? move : batch?.DepartureOf(card);
+        return departure is not null && ActiveZones.Contains(departure.FromZone) ? departure : null;
+    }
 
     /// <summary>
     /// PLAN 01 — resolve the triggered ability's effects (CR 608) on the

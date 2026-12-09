@@ -167,6 +167,9 @@ public static class PlaguecrafterFactory
                 ?? EachPlayer.DiscardDecision(rc, player),
             agentOverride is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agentOverride)).ConfigureAwait(false);
 
+        // CR 101.4, 603.10a — they are sacrificed at the same time (#5344): the
+        // sacrifice triggers of what leaves see every one of them.
+        using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(rc.Controller);
         foreach (var (player, pick) in chosen)
         {
             if (pick is null) continue;

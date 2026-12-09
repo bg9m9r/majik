@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
@@ -118,6 +119,14 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
         // behaves correctly when the activating player has stolen the
         // permanent (its Controller is the caster, but Owner stays put).
         var owner = _self.Owner ?? player;
+
+        // In a game the zone service makes the move and announces the sacrifice
+        // with it (#5315), inside the event of what is sacrificed together (#5344).
+        if (ZoneServiceRegistry.Get(owner) is { } zones)
+        {
+            zones.Sacrifice(_self);
+            return;
+        }
 
         player.Zones.Battlefield.RemoveCard(_self);
         owner.Zones.Graveyard.AddCard(_self);

@@ -107,6 +107,16 @@ public class CardMovedEvent : GameEvent
     /// alone.</summary>
     public SimultaneousMoves? Simultaneous { get; internal set; }
 
+    /// <summary>CR 603.10a — the kinds of move whose abilities look back in
+    /// time: a permanent leaving the battlefield, a card leaving a graveyard, and
+    /// an object that all players can see being put into a hand or a library
+    /// (not one that was face down in exile).</summary>
+    internal bool LooksBack =>
+        FromZone == ZoneType.Battlefield ? ToZone != ZoneType.Battlefield
+        : FromZone == ZoneType.Graveyard ? ToZone != ZoneType.Graveyard
+        : ToZone is ZoneType.Hand or ZoneType.Library
+          && FromZone is ZoneType.Stack or ZoneType.Exile && !LeftFaceDownExile;
+
     public PermanentState? LastKnown =>
         Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status : null;
 

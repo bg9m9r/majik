@@ -13,21 +13,22 @@ public sealed class SimultaneousMoves
     /// <summary>Every move of the event, in the order they are announced.</summary>
     public IReadOnlyList<CardMovedEvent> Moves { get; }
 
-    private Dictionary<object, CardMovedEvent>? _leaves;
+    private Dictionary<object, CardMovedEvent>? _departures;
 
-    /// <summary>CR 603.10a — the move by which <paramref name="card"/> left the
-    /// battlefield in this event; null when it did not. A leaves-the-battlefield
-    /// ability of a card that left in it looks back at every move of it.</summary>
-    internal CardMovedEvent? LeaveOf(object card)
+    /// <summary>CR 603.10a — the move that took <paramref name="card"/> out of
+    /// the zone it was in before this event; null when it was not moved by it.
+    /// An ability of a card that moved in it, active in the zone it left, looks
+    /// back at every move of the event that looks back in time
+    /// (<see cref="CardMovedEvent.LooksBack"/>) and at every sacrifice of it.
+    /// This is the batch's one record of the game before the event (#5342).</summary>
+    internal CardMovedEvent? DepartureOf(object card)
     {
-        if (_leaves is null)
+        if (_departures is null)
         {
-            _leaves = new Dictionary<object, CardMovedEvent>(ReferenceEqualityComparer.Instance);
-            foreach (var move in Moves)
-                if (move.FromZone == Zones.ZoneType.Battlefield && move.ToZone != Zones.ZoneType.Battlefield)
-                    _leaves.TryAdd(move.Card, move);
+            _departures = new Dictionary<object, CardMovedEvent>(ReferenceEqualityComparer.Instance);
+            foreach (var move in Moves) _departures.TryAdd(move.Card, move);
         }
-        return _leaves.GetValueOrDefault(card);
+        return _departures.GetValueOrDefault(card);
     }
 }
 
