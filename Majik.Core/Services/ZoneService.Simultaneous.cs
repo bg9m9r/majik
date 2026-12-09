@@ -161,19 +161,6 @@ public partial class ZoneService
             FaceDownBeforeTheMove(card));
     }
 
-    private void Announce(Announcement announcement)
-    {
-        _eventBus?.Publish(announcement.Moved);
-        // CR 122.6 / 603.2 — the counters it entered with were put on it, so
-        // "counters are put on" abilities see them (#4429). After the move is
-        // announced: the permanent is on the battlefield and its own triggered
-        // abilities are bound (CR 603.6a).
-        foreach (var (type, amount) in announcement.EntryCounters)
-        {
-            _eventBus?.Publish(new CounterAddedEvent((Permanent)announcement.Moved.Card, type, amount));
-        }
-    }
-
     /// <summary>CR 603.6, 603.10a — announce moves made at the same time: each
     /// move, all marked as one event, then the batch itself. One move is
     /// announced as a move of its own.</summary>
@@ -236,8 +223,9 @@ public partial class ZoneService
                 foreach (var m in _moves)
                 {
                     // Moved meanwhile by something else (a replacement's own
-                    // move): this move cannot happen (CR 400.7).
-                    if (m.Card.Zone != m.From)
+                    // move), or gone with a player who left the game during
+                    // the event (CR 800.4a): this move cannot happen (CR 400.7).
+                    if (m.Card.Zone != m.From || m.Card is Card { HasLeftTheGame: true })
                     {
                         (m.Card as Permanent)?.ReleaseAsItLeaves();
                         continue;

@@ -855,6 +855,21 @@ public partial class ZoneService
         }, entryCounters);
     }
 
+    /// <summary>Announce one move (a batch of one, or one move of a
+    /// simultaneous one, <see cref="AnnounceTogether"/>).</summary>
+    private void Announce(Announcement announcement)
+    {
+        _eventBus?.Publish(announcement.Moved);
+        // CR 122.6 / 603.2 — the counters it entered with were put on it, so
+        // "counters are put on" abilities see them (#4429). After the move is
+        // announced: the permanent is on the battlefield and its own triggered
+        // abilities are bound (CR 603.6a).
+        foreach (var (type, amount) in announcement.EntryCounters)
+        {
+            _eventBus?.Publish(new CounterAddedEvent((Permanent)announcement.Moved.Card, type, amount));
+        }
+    }
+
     // CR 708.5 / 406.3 — a face-down object about to move, and who may look at
     // it: the players an exiling effect named, else its controller.
     private static FaceDownDeparture? FaceDownBeforeTheMove(ICard card)
