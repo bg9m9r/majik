@@ -206,7 +206,7 @@ public static class OldGrowthTrollFactory
                         Subtypes: new[] { CardSubtype.Troll, CardSubtype.Warrior },
                         Keywords: new[] { "Trample" },
                         Colors: new[] { ManaColor.Green }),
-                    controller,
+                    rc.You(host), // CR 109.5 — who activated it (#5204)
                     ResolvingGame.Zones(rc, zones),
                     entersTapped: true); // CR 110.5b
             });

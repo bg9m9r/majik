@@ -264,8 +264,7 @@ public sealed class Cr613TimestampInAGameTests
             () => { both = Look.At(t, vault); return null; }));
 
         t.Problems.Should().BeEmpty();
-        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
-            first!.Subtypes.Should().BeEquivalentTo(["Island"]));
+        first!.Subtypes.Should().BeEquivalentTo(["Island"]);
         both!.Subtypes.Should().BeEquivalentTo(["Mountain"], "Blood Moon entered later (CR 613.7d)");
     }
 
@@ -286,8 +285,7 @@ public sealed class Cr613TimestampInAGameTests
 
         t.Problems.Should().BeEmpty();
         first!.Subtypes.Should().BeEquivalentTo(["Mountain"]);
-        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
-            both!.Subtypes.Should().BeEquivalentTo(["Island"], "Harbinger entered later (CR 613.7d)"));
+        both!.Subtypes.Should().BeEquivalentTo(["Island"], "Harbinger entered later (CR 613.7d)");
     }
 
     /// <summary>Ephemerate returns Harbinger as a new object (CR 400.7), which is
@@ -313,8 +311,7 @@ public sealed class Cr613TimestampInAGameTests
         t.Problems.Should().BeEmpty();
         both!.Subtypes.Should().BeEquivalentTo(["Mountain"]);
         harbinger.Zone.Should().Be(ZoneType.Battlefield);
-        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
-            after!.Subtypes.Should().BeEquivalentTo(["Island"], "the returned Harbinger entered after Blood Moon (CR 613.7d)"));
+        after!.Subtypes.Should().BeEquivalentTo(["Island"], "the returned Harbinger entered after Blood Moon (CR 613.7d)");
     }
 
     private static LiveTable LandSetters(string[] hand) => LiveTable.Create(
@@ -439,8 +436,7 @@ public sealed class Cr613TimestampInAGameTests
         t.Problems.Should().BeEmpty();
         t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Dryad of the Ilysian Grove");
         t.Bob.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Harbinger of the Seas");
-        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
-            after!.Subtypes.Should().BeEquivalentTo(["Island"], "Bob's Harbinger has the later timestamp (CR 613.7m)"));
+        after!.Subtypes.Should().BeEquivalentTo(["Island"], "Bob's Harbinger has the later timestamp (CR 613.7m)");
     }
 
     /// <summary>The same on Bob's turn: Bob is the active player, so his Dryad is
@@ -470,8 +466,7 @@ public sealed class Cr613TimestampInAGameTests
         t.Problems.Should().BeEmpty();
         t.Alice.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Harbinger of the Seas");
         t.Bob.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Dryad of the Ilysian Grove");
-        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
-            after!.Subtypes.Should().BeEquivalentTo(["Island"], "Alice's Harbinger has the later timestamp (CR 613.7m)"));
+        after!.Subtypes.Should().BeEquivalentTo(["Island"], "Alice's Harbinger has the later timestamp (CR 613.7m)");
     }
 
     /// <summary>The stamps themselves, with creatures that work today. Living End puts

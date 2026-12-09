@@ -207,6 +207,8 @@ Dispatchers that collect targets must not swallow `CastCancelledException` as an
 
 `Majik.Core/Abilities/` — the four ability shapes (`ActivatedAbility`, `TriggeredAbility` + `TriggerManager`, `StaticAbility` + `StaticAbilityManager`, `ReplacementEffect` + `ReplacementEffectManager`) plus `ManaAbility`. Effects live under `Majik.Core/Effects/` (each `IEffect` is its own class; one-shot effects are also built inline via `Fx.Inline`). Costs (`Majik.Core/Costs/`), targeting (`Majik.Core/Targeting/`), spells (`Majik.Core/Spells/`) are separate subsystems composed by the cast and activation stages and by `ManaAbilityActivator` in `Majik.Core/Services/`.
 
+A granted ability's source is its bearer, and its "you" is read as it runs (`rc.Controller` / `rc.You(bearer)`, CR 109.5, 113.8, 603.3a), never a player taken at the grant: the bearer can change controller (#5204). `GrantedAbilityPlayerCaptureGuardTests` fails on a grant builder that uses one outside the ability's `controller:` argument.
+
 ### Cards + zones
 
 Card hierarchy: `Card` -> `Permanent` -> `Creature` / `Artifact` / `Enchantment` / `Land` / `Planeswalker`; plus `Instant` / `Sorcery`. Types under `Majik.Core/Cards/Types/`. Zones (`Majik.Core/Zones/`) are managed by `ZoneManager` + `ZoneService`; movement always goes through these, so every move is offered to the `ReplacementBus` (`Majik.Core/Effects/`) and announced once by a `CardMovedEvent` carrying last-known information (Rule 603.10). Characteristics come from the Rule 613 layers in `ContinuousEffectsService` (`ActiveEffects` on cards).

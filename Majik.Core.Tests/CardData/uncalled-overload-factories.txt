@@ -394,17 +394,14 @@ HammerOfNazahnFactory
 HandThatFeedsFactory
 HangarbackWalkerFactory
 HanweirGarrisonFactory
-HarbingerOfTheSeasFactory
 HauntedRidgeFactory
 HauntwoodsShriekerFactory
 HaywireMiteFactory
 HealerOfTheGladeFactory
 HeapedHarvestFactory
-HeartfireHeroFactory
 HedronArchiveFactory
 HedronCrabFactory
 HelgaSkittishSeerFactory
-HeliodSunCrownedFactory
 HeliodsPilgrimFactory
 HellriderFactory
 HellsparkElementalFactory
@@ -413,7 +410,6 @@ HeroOfBladeholdFactory
 HighlandForestFactory
 HighlandLakeFactory
 HighlandWealdFactory
-HiredClawFactory
 HissingQuagmireFactory
 HiveOfTheEyeTyrantFactory
 HivespineWolverineFactory
@@ -423,7 +419,6 @@ HonestRutsteinFactory
 HonoredCropCaptainFactory
 HorizonSpellbombFactory
 HorrorOfTheBrokenLandsFactory
-HostileInvestigatorFactory
 HowlingMineFactory
 HugsGrislyGuardianFactory
 HulkingRaptorFactory
@@ -438,7 +433,6 @@ IgneousPouncerFactory
 IgnobleHierarchFactory
 IllegitimateBusinessFactory
 ImperialRecruiterFactory
-ImperiousPerfectFactory
 ImplementOfCombustionFactory
 IndathaCrystalFactory
 IndathaTriomeFactory
@@ -452,7 +446,6 @@ InsomniaCrownCityFactory
 InspiringVantageFactory
 IntiSeneschalOfTheSunFactory
 InundatedArchiveFactory
-InventorsApprenticeFactory
 IridescentVinelasherFactory
 IrrigatedFarmlandFactory
 IsochronScepterFactory
@@ -479,7 +472,6 @@ KarnLegacyReforgedFactory
 KarnLiberatedFactory
 KarnScionOfUrzaFactory
 KatakiWarsWageFactory
-KavuPredatorFactory
 KazanduMammothFactory
 KazanduMammothKazanduValleyFactory
 KazanduRefugeFactory
@@ -494,18 +486,14 @@ KhalniGardenFactory
 KhalniTerritoryFactory
 KikiJikiMirrorBreakerFactory
 KilnFiendFactory
-KirdApeFactory
 KitesailFreebooterFactory
-KlothysGodOfDestinyFactory
 KnightOfAutumnFactory
 KnightOfTheEbonLegionFactory
-KnightOfTheReliquaryFactory
 KnightOfTheWhiteOrchidFactory
 KonaRescueBeastieFactory
 KorFirewalkerFactory
 KorOutfitterFactory
 KorSkyfisherFactory
-KorSpiritdancerFactory
 KothOfTheHammerFactory
 KozilekButcherOfTruthFactory
 KozilekTheGreatDistortionFactory
@@ -522,7 +510,6 @@ LairOfTheHydraFactory
 LanternOfInsightFactory
 LathlissDragonQueenFactory
 LavaclawReachesFactory
-LedgerShredderFactory
 LegionStrongholdFactory
 LegionWarbossFactory
 LembasFactory
@@ -532,8 +519,6 @@ LeylineBindingFactory
 LeylineOfCombustionFactory
 LeylineOfLightningFactory
 LeylineOfResonanceFactory
-LeylineOfSanctityFactory
-LeylineOfTheGuildpactFactory
 LifecreedDuoFactory
 LightningRiftFactory
 LightningSkelementalFactory
@@ -541,7 +526,6 @@ LilianaOfTheVeilFactory
 LilianaTheLastHopeFactory
 LlanowarLoamspeakerFactory
 LlanowarVisionaryFactory
-LoamLionFactory
 LongRoadHomeFactory
 LonisCryptozoologistFactory
 LoranOfTheThirdPathFactory
@@ -552,7 +536,6 @@ LotusCobraFactory
 LumberingFallsFactory
 LumberingWorldwagonFactory
 LumraBellowOfTheWoodsFactory
-LunarConvocationFactory
 LurkingRoperFactory
 MabelHeirToCragflameFactory
 MagebaneLizardFactory

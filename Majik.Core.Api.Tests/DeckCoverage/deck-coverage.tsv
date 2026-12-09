@@ -281,7 +281,7 @@ DomainZoo	main	Flooded Strand	2	works
 DomainZoo	main	Godless Shrine	1	works	
 DomainZoo	main	Indatha Triome	1	works	
 DomainZoo	main	Leyline Binding	4	cannot tell	line 2 Domain — This spell costs {1} less to cast for each basic...
-DomainZoo	main	Leyline of the Guildpact	4	cannot tell	line 1 If this card is in your opening hand, you may begin the g...; line 2 Each nonland permanent you control is all colors.; line 3 Lands you control are every basic land type in addition t...
+DomainZoo	main	Leyline of the Guildpact	4	works	
 DomainZoo	main	Lightning Bolt	4	works	
 DomainZoo	main	Lush Portico	1	works	
 DomainZoo	main	Marsh Flats	1	works	
@@ -661,7 +661,7 @@ SultaiMidrange	main	Endurance	3	works
 SultaiMidrange	main	Fblthp, the Lost	1	works	
 SultaiMidrange	main	Flare of Denial	4	works	
 SultaiMidrange	main	Force of Negation	2	works	
-SultaiMidrange	main	Harbinger of the Seas	2	cannot be cast	not playable: Harbinger of the Seas is not implemented in full: a game builds it without part of what its factory gives, a restriction it prints is not enforced, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4788).
+SultaiMidrange	main	Harbinger of the Seas	2	works	
 SultaiMidrange	main	Hedge Maze	2	works	
 SultaiMidrange	main	Ice-Fang Coatl	4	cannot tell	line 4 This creature has deathtouch as long as you control at le...
 SultaiMidrange	main	Misty Rainforest	4	works	

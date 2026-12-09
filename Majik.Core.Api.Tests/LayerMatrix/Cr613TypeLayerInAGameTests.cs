@@ -213,9 +213,7 @@ public sealed class Cr613TypeLayerInAGameTests
     /// The nearest implemented layer 4 pair is Leyline of the Guildpact ("lands you
     /// control are every basic land type in addition") with Blood Moon. Neither
     /// depends on the other (Leyline is not a land), so timestamp order decides
-    /// (CR 613.7): Blood Moon later overwrites the land types Leyline added. The
-    /// other order (Leyline later: every basic land type) waits on #3654, which
-    /// wires the deck-built Leyline at all.</summary>
+    /// (CR 613.7): Blood Moon later overwrites the land types Leyline added.</summary>
     // Refused while a game builds Leyline of the Guildpact with less than its factory gives (#4788, #4887); runs as written once it is built in full.
     [Fact]
     public Task Rule613_7_BloodMoonAfterLeyline_ANonbasicLandIsOnlyAMountain() =>
@@ -227,6 +225,7 @@ public sealed class Cr613TypeLayerInAGameTests
             new Seat(Hand: ["Leyline of the Guildpact", "Blood Moon"],
                 Battlefield: ["Mutavault", "Forest", "Forest", "Forest", "Forest", "Mountain", "Mountain", "Mountain", "Mountain"]),
             new Seat());
+        t.YesNoAnswer = false; // the Leyline is cast, not begun with (CR 103.6)
         var leyline = t.In(t.Alice, ZoneType.Hand, "Leyline of the Guildpact");
         var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
@@ -238,9 +237,7 @@ public sealed class Cr613TypeLayerInAGameTests
 
         t.Problems.Should().BeEmpty();
         underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "Blood Moon has the later timestamp (CR 613.7)");
-        // Today the deck-built Leyline wires no effect (#3654).
-        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
-            underLeyline!.Subtypes.Should().Contain(["Plains", "Island", "Swamp", "Mountain", "Forest"]));
+        underLeyline!.Subtypes.Should().Contain(["Plains", "Island", "Swamp", "Mountain", "Forest"]);
     }
 
     // ---- a permanent that is no creature has no creature types (CR 205.3d, 613.1d; #5164) ----
@@ -264,5 +261,29 @@ public sealed class Cr613TypeLayerInAGameTests
         tenacity.Zone.Should().Be(ZoneType.Battlefield, "it returned");
         after!.Types.Should().BeEquivalentTo(["Enchantment"]);
         after.Subtypes.Should().BeEmpty("only a creature has creature types (CR 205.3d)");
+    }
+
+    /// <summary>A God below its devotion is neither a creature nor a God; the
+    /// permanent that reaches the devotion makes it both (CR 700.5).</summary>
+    [Theory]
+    [InlineData("Heliod, Sun-Crowned", "Savannah Lions", 3, "Plains")]
+    [InlineData("Klothys, God of Destiny", "Burning-Tree Emissary", 2, "Mountain")]
+    public async Task Rule205_3d_AGodBelowItsDevotion_HasNeitherTheCreatureTypeNorGod(
+        string god, string symbols, int already, string land)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: [symbols], Battlefield: [god, land, land, .. Enumerable.Repeat(symbols, already)]),
+            new Seat());
+        var card = t.In(t.Alice, ZoneType.Battlefield, god);
+        CardSnapshotDto? below = null, reached = null;
+        await t.RunAsync(Look.InMain(t,
+            () => { below = Look.At(t, card); return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, symbols)); },
+            () => { reached = Look.At(t, card); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        below!.Types.Should().BeEquivalentTo(["Enchantment"]);
+        below.Subtypes.Should().BeEmpty("only a creature has creature types (CR 205.3d)");
+        reached!.Types.Should().BeEquivalentTo(["Enchantment", "Creature"]);
+        reached.Subtypes.Should().BeEquivalentTo(["God"]);
     }
 }

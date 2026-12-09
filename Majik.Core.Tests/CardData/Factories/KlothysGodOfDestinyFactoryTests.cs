@@ -78,65 +78,9 @@ public class KlothysGodOfDestinyFactoryTests
     // Devotion to red and green
     // -------------------------------------------------------------------------
 
-    [Fact]
-    public void Devotion_CountsRedAndGreenPips_OfControllersBattlefield()
-    {
-        var klothys = KlothysGodOfDestinyFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(klothys);
-        klothys.SetZone(ZoneType.Battlefield);
-
-        // Klothys itself: {1}{R}{G} = one {R} + one {G} = 2 devotion.
-        KlothysGodOfDestinyFactory.ComputeDevotionToRedAndGreen(_alice)
-            .Should().Be(2);
-
-        // Add a {R}{R}{G} permanent — three more pips.
-        var perm = new Creature("Rolling Spoil", "{R}{R}{G}", 3, 3);
-        perm.SetOwner(_alice);
-        perm.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
-
-        KlothysGodOfDestinyFactory.ComputeDevotionToRedAndGreen(_alice)
-            .Should().Be(5);
-    }
-
     // -------------------------------------------------------------------------
     // Devotion-gated "isn't a creature" Layer-4 type strip
     // -------------------------------------------------------------------------
-
-    [Fact]
-    public void DevotionLessThanSeven_KlothysIsNotACreature()
-    {
-        var effects = new ContinuousEffectsService();
-        var klothys = KlothysGodOfDestinyFactory.Create(_alice, triggers: null, effects: effects);
-        _alice.Zones.Battlefield.AddCard(klothys);
-        klothys.SetZone(ZoneType.Battlefield);
-
-        // Devotion = 2 (Klothys alone) < 7 — Creature stripped.
-        effects.Compute(klothys).Types.Should().NotContain(CardType.Creature);
-        effects.Compute(klothys).Types.Should().Contain(CardType.Enchantment);
-    }
-
-    [Fact]
-    public void DevotionSevenOrMore_KlothysIsACreature()
-    {
-        var effects = new ContinuousEffectsService();
-        var klothys = KlothysGodOfDestinyFactory.Create(_alice, triggers: null, effects: effects);
-        _alice.Zones.Battlefield.AddCard(klothys);
-        klothys.SetZone(ZoneType.Battlefield);
-
-        // Stack up red/green pips to hit devotion 7 (Klothys=2, need 5 more).
-        var sink = new Creature("Devotion Sink", "{R}{R}{R}{G}{G}", 1, 1);
-        sink.SetOwner(_alice);
-        sink.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(sink);
-        sink.SetZone(ZoneType.Battlefield);
-
-        KlothysGodOfDestinyFactory.ComputeDevotionToRedAndGreen(_alice)
-            .Should().Be(7);
-        effects.Compute(klothys).Types.Should().Contain(CardType.Creature,
-            "devotion 7 >= 7 — Klothys is a creature");
-    }
 
     // -------------------------------------------------------------------------
     // First-main-phase triggered ability

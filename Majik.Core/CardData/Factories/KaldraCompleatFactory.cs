@@ -129,9 +129,8 @@ public static class KaldraCompleatFactory
     /// Constructs Kaldra Compleat with optional runtime services. When
     /// <paramref name="continuousEffects"/> is supplied the +5/+5 boost
     /// (Layer 7c) and the first strike / trample / indestructible / haste grants
-    /// (Layer 6) are registered against it. When BOTH
-    /// <paramref name="continuousEffects"/> and <paramref name="triggers"/> are
-    /// supplied the granted combat-damage exile trigger is projected onto the
+    /// (Layer 6) are registered against it. When
+    /// <paramref name="continuousEffects"/> is supplied the granted combat-damage exile trigger is projected onto the
     /// equipped creature and registered for bus-driven firing. When
     /// <paramref name="zoneService"/> is supplied the spawned Germ token routes
     /// through the service so <see cref="CardMovedEvent"/> fires for downstream
@@ -205,11 +204,11 @@ public static class KaldraCompleatFactory
         // the damaged creature (CR 701.10). Same combat-trigger shape as
         // Stinkweed Imp, but exile (not destroy) and granted, not printed.
         // --------------------------------------------------------------
-        if (continuousEffects != null && triggers != null)
+        if (continuousEffects != null)
         {
             continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Triggered(
                 "Whenever this creature deals combat damage to a creature, exile that creature.",
-                bearer => BuildExileTrigger(card, bearer, owner, triggers))));
+                bearer => BuildExileTrigger(bearer, owner))));
         }
 
         // --------------------------------------------------------------
@@ -270,17 +269,16 @@ public static class KaldraCompleatFactory
     /// <summary>
     /// Builds the granted "Whenever this creature deals combat damage to a
     /// creature, exile that creature" trigger bound to <paramref name="bearer"/>
-    /// and registers it with <paramref name="triggers"/>. CR 603.1 / CR 510;
+    /// (CR 113.7: it is the creature's ability, so the creature's controller's;
+    /// the grant registers it). CR 603.1 / CR 510;
     /// the exile is CR 701.10. The captured-victim closure mirrors
     /// <see cref="StinkweedImpFactory"/>: the predicate stamps the damaged
     /// creature off <see cref="CombatDamageDealtEvent.Target"/>, the resolve
     /// body exiles it (with a CR 608.2b still-on-battlefield guard).
     /// </summary>
     private static TriggeredAbility BuildExileTrigger(
-        Permanent source,
         Permanent bearer,
-        Player owner,
-        TriggerManager triggers)
+        Player owner)
     {
         Creature? capturedVictim = null;
 
@@ -301,7 +299,7 @@ public static class KaldraCompleatFactory
             });
 
         var trigger = new TriggeredAbility(
-            source: source,
+            source: bearer,
             controller: bearer.Controller ?? owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
@@ -313,7 +311,6 @@ public static class KaldraCompleatFactory
             effects: new IEffect[] { exileEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        triggers.RegisterTriggeredAbility(trigger);
         return trigger;
     }
 }

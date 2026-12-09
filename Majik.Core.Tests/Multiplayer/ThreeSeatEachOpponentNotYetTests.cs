@@ -4,7 +4,6 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -30,25 +29,6 @@ public class ThreeSeatEachOpponentNotYetTests
     private void GiveLibrary(Player player, int cards)
     {
         for (var i = 0; i < cards; i++) _game.Place(player, "Island", ZoneType.Library);
-    }
-
-    // ── A deck builds Lunar Convocation without its count of life gained (#4788) ──
-
-    [Fact]
-    public async Task LunarConvocation_AtYourEndStep_IfYouGainedLife_EachOpponentLosesOne()
-    {
-        _game.Place(Alice, "Lunar Convocation");
-        _game.Enter(Alice, "Lone Missionary");
-        await _game.ResolveAsync();
-
-        await _game.BeginStepAsync(StepStateType.End);
-
-        Alice.LifeTotal.Should().Be(24);
-        ExpectedFailure.Because(4788, () =>
-        {
-            Bob.LifeTotal.Should().Be(19);
-            Carol.LifeTotal.Should().Be(19);
-        });
     }
 
     // ── Static abilities ────────────────────────────────────────────────

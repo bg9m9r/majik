@@ -193,7 +193,7 @@ Living End	2	each player	ThreeSeatEachPlayerTests.LivingEnd_EachPlayerSwapsTheir
 Lonis, Cryptozoologist	2	target opponent	-	{T}, Sacrifice X Clues: Target opponent reveals the top X cards of their library. You may put a nonland permanent card with mana value X or less from among them onto the battlefield under your control. That player puts the rest on the bottom of their library in a random order.
 Loran of the Third Path	3	target opponent	ThreeSeatTargetOpponentTests.Loran_YouAndTheTargetedOpponentEachDraw	{T}: You and target opponent each draw a card.
 Lord Skitter, Sewer King	1	an opponent	ThreeSeatAnOpponentControlsTests.LordSkitter_ExilesACardFromEitherOpponentsGraveyard	Whenever another Rat you control enters, exile up to one target card from an opponent's graveyard.
-Lunar Convocation	1	each opponent	-	At the beginning of your end step, if you gained life this turn, each opponent loses 1 life.
+Lunar Convocation	1	each opponent	ThreeSeatEachOpponentTests.LunarConvocation_AtYourEndStep_IfYouGainedLife_EachOpponentLosesOne	At the beginning of your end step, if you gained life this turn, each opponent loses 1 life.
 Magmakin Artillerist	1	each opponent	-	Whenever you discard one or more cards, this creature deals that much damage to each opponent.
 Magmakin Artillerist	3	each opponent	-	When you cycle this card, it deals 1 damage to each opponent.
 Magmatic Hellkite	2	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, destroy target nonbasic land an opponent controls. Its controller searches their library for a basic land card, puts it onto the battlefield tapped with a stun counter on it, then shuffles.

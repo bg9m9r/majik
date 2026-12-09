@@ -203,7 +203,10 @@ public static class SplinterTwinFactory
                     Keywords: keywords,
                     Colors: colours);
 
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
+                // CR 109.5 — "you" is who activated it: the enchanted
+                // creature may have changed controller (#5204).
+                var you = rc.You(bearer);
+                var token = TokenFactory.CreateOnBattlefield(spec, you, ResolvingGame.Zones(rc, zones));
 
                 // Haste applies — clear summoning sickness so the bot /
                 // tests observe the token as attack-ready immediately
@@ -225,7 +228,7 @@ public static class SplinterTwinFactory
                 var tokenAbility = BuildGrantedAbility(
                     aura,
                     token,
-                    controller,
+                    you,
                     ResolvingGame.Zones(rc, zones),
                     triggersInPlay,
                     eventBusInPlay);
@@ -241,25 +244,16 @@ public static class SplinterTwinFactory
                         $"{CardName}: exile token at next end step",
                         ctx =>
                         {
-                            var zonesInPlay = ResolvingGame.Zones(ctx, zones);
+                            // "Exile that token", whoever controls it now.
                             if (token.Zone != ZoneType.Battlefield) return;
-                            if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
-
-                            if (zonesInPlay != null)
-                            {
-                                zonesInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
-                            }
-                            else
-                            {
-                                controller.Zones.Battlefield.RemoveCard(token);
-                                controller.Zones.Exile.AddCard(token);
-                                token.SetZone(ZoneType.Exile);
-                            }
+                            // The zone service's move, from the list of the player who controls it.
+                            if (ResolvingGame.Zones(ctx, zones) is { } zonesInPlay) zonesInPlay.MoveCardTo(token, ZoneType.Exile);
+                            else Majik.Core.Primitives.Fx.MoveToExile(token);
                         });
 
                     var delayed = new DelayedTriggeredAbility(
                         source: aura,
-                        controller: controller,
+                        controller: you, // CR 603.7d
                         about: About.Objects(token),
                         condition: new EventTriggerCondition<StepStartedEvent>(
                             (e, _) => e.StepType == StepStateType.End

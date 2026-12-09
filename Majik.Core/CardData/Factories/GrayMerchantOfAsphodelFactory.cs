@@ -72,9 +72,6 @@ namespace Majik.Core.CardData.Factories;
 ///   effect prevented for a given opponent, because <see cref="Player.LoseLife"/>
 ///   returns no committed-loss amount. Same primitive-level posture as the rest
 ///   of the lose-life/gain-life drain family (Blood Artist / Dominator Drone).
-/// - <b>Hybrid / Phyrexian black pips</b>: devotion reads the pure-{B} pip
-///   field only (no hybrid / Phyrexian buckets yet) — the shared devotion gap
-///   documented on <see cref="NykthosShrineToNyxFactory.ComputeDevotionToColor"/>.
 /// </summary>
 [CardName("Gray Merchant of Asphodel")]
 public static class GrayMerchantOfAsphodelFactory
