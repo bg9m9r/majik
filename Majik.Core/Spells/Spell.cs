@@ -168,6 +168,9 @@ public class Spell : ISpell, IHoldsObjects
         ArgumentNullException.ThrowIfNull(newTarget);
         // Taken as the object it is now (CR 400.7).
         ChosenTargets[index] = newTarget;
+        // CR 115.7, 601.2c — the new target becomes a target of this spell
+        // (ward, "becomes the target of"; #5300).
+        Majik.Core.Stack.OntoTheStack.TargetsChanged(Controller?.Game?.Services.EventBus, this, [newTarget]);
     }
 
     /// <summary>

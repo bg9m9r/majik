@@ -569,7 +569,7 @@ public class TriggerManager
         {
             foreach (var ability in group.InTimestampOrder())
             {
-                _stack.Push(ability);
+                Majik.Core.Stack.OntoTheStack.Put(_stack, ability, _eventBus);
             }
         }
     }
@@ -617,8 +617,12 @@ public class TriggerManager
     /// (<see cref="ApnapOrdering.Triggers"/>). For triggers that declare
     /// <see cref="TriggeredAbility.TargetRequests"/>, the controller's agent is
     /// prompted for targets before the ability is pushed (Rule 603.3).
+    /// Returns whether any ability was waiting: putting them on the stack may
+    /// have made others trigger (their targets became targeted), so the caller
+    /// checks state-based actions and drains again until this is false
+    /// (CR 603.3b, 117.5, 704.3).
     /// </summary>
-    public async Task PutPendingTriggersOnStackAsync(
+    public async Task<bool> PutPendingTriggersOnStackAsync(
         Player activePlayer,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
         GameContext ctx,
@@ -629,7 +633,7 @@ public class TriggerManager
 
         if (_pending.Count == 0)
         {
-            return;
+            return false;
         }
 
         // CR 603.3b — each player in APNAP order, then the abilities that
@@ -800,9 +804,13 @@ public class TriggerManager
                     }
                 }
 
-                _stack.Push(ability);
+                // CR 603.3d, 601.2c — on the stack, and its targets become
+                // targeted now (ward, "becomes the target of"). What that
+                // triggers waits for the next pass (CR 603.3b, 117.5).
+                Majik.Core.Stack.OntoTheStack.Put(_stack, ability, _eventBus);
             }
         }
+        return true;
     }
 
     /// <summary>CR 603.3d — some required request has fewer legal candidates

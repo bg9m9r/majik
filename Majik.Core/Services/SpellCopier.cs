@@ -90,8 +90,9 @@ public static class SpellCopier
         var copy = BuildCopy(spell, copyController);
 
         // Push as a new, distinct stack object above the original (CR 706.10a).
-        // It is now the top of the stack and resolves first.
-        stack.Push(copy);
+        // It is now the top of the stack and resolves first; what it targets
+        // becomes the target of the copy (CR 707.10, 601.2c).
+        OntoTheStack.Put(stack, copy, EventsOf(copy));
     }
 
     /// <summary>
@@ -129,8 +130,13 @@ public static class SpellCopier
             await RetargetCopyAsync(copy, requests, decisions, game, ct).ConfigureAwait(false);
         }
 
-        stack.Push(copy);
+        // CR 707.10c — put on the stack with the targets decided for it, which
+        // become the copy's targets, kept or new (CR 601.2c).
+        OntoTheStack.Put(stack, copy, EventsOf(copy));
     }
+
+    // The bus of the game the copy is in (a simulated copy of the game has its own).
+    private static Majik.Core.Events.IEventBus? EventsOf(Spell copy) => copy.Controller?.Game?.Services.EventBus;
 
     /// <summary>
     /// Build the distinct copy spell (CR 706.10a). It shares the original's card
