@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:damage-to-any-target(3)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class DamageToAnyTargetLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

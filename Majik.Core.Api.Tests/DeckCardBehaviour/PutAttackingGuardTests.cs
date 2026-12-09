@@ -16,6 +16,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// (sneak) is refused (<see cref="UnimplementedCards.CastWayKeywords"/>, #4825).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PutAttackingGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

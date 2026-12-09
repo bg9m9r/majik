@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.Cards;
 /// - Player mutation flags (TriedToDrawFromEmptyLibrary, PoisonCounters,
 ///   Commander, HasLost) are surfaced through semantic methods.
 /// </summary>
+[Trait("Category", "Guard")]
 public class EncapsulationTests
 {
     private readonly TestGame _game = new();

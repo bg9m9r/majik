@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.Combat;
 /// refuses a proposal that skipped them, and nothing else puts a declared
 /// attacker or blocker into a combat.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DeclarationStagesGuardTests
 {
     [Fact]

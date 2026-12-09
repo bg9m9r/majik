@@ -19,6 +19,7 @@ namespace Majik.Core.Api.Tests;
 /// live game is listed in <see cref="Optional"/> with the reason.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class LiveCompositionTests
 {
     /// <summary>Type-name suffixes that mark an engine service.</summary>

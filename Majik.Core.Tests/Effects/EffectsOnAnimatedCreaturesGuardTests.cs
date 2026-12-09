@@ -34,6 +34,7 @@ namespace Majik.Core.Tests.Effects;
 /// that can only apply to the class. The files that still have one are a
 /// shrink-only list (Majik-Gaming-LLC/majik#4359).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper output)
 {
     private readonly TestGame _game = new();

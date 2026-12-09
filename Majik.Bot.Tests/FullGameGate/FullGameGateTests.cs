@@ -37,6 +37,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// </summary>
 [Trait("Category", "FullGameGate")]
 [Collection(HandlerHookCollection.Name)]
+[Trait("NotAGuard", "the bot-vs-bot gate plays whole games; CI has its own step for it")]
 public class FullGameGateTests
 {
     private const int MaxTurns = 30;

@@ -10,6 +10,7 @@ namespace Majik.Core.Api.Tests;
 /// card that prints a search may ask one. A card that looks at some cards (CR
 /// 701.20e) asks with <c>FromLookedAtAsync</c>, which shows only those.
 /// </summary>
+[Trait("Category", "Guard")]
 public class LibrarySearchIsPrintedGuardTests
 {
     private static readonly Regex Searches = new(@"\.SearchLibraryAsync\(|LibrarySearch\s*\.\s*PromptOnlyAsync\(");

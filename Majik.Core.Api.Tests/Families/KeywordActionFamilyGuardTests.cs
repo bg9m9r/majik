@@ -16,6 +16,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// as missing, and the reader takes only whole lines with numbers a proof
 /// covers. The class inventory is printed from the card data's keywords.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
 {
     /// <summary>A kind of proof that does not apply to a family, and why.</summary>

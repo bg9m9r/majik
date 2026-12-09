@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests;
 /// #4509 — a game owns the stores behind the static registries, and
 /// <see cref="Game.EnterScope"/> installs them.
 /// </summary>
+[Trait("Category", "Guard")]
 public class GameScopeTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

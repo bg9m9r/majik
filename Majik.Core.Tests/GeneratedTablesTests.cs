@@ -6,6 +6,7 @@ namespace Majik.Core.Tests;
 
 /// <summary>#5085 — what a guard of a generated table tells its reader, and the
 /// stale entries a regeneration takes out of a hand-kept listing.</summary>
+[Trait("Category", "Guard")]
 public class GeneratedTablesTests
 {
     [Fact]

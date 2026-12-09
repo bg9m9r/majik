@@ -30,6 +30,7 @@ namespace Majik.Core.Api.Tests;
 /// it to.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper output)
 {
     /// <summary>One ability of one card put in one zone, and when it was offered.</summary>

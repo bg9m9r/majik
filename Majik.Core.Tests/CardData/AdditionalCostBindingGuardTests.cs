@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.CardData;
 /// resolver <c>GameFacade</c> wires). The inventory is read from the card data:
 /// every implemented card with the sentence, instant, sorcery or permanent.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AdditionalCostBindingGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

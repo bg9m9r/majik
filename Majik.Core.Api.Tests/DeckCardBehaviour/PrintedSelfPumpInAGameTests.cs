@@ -19,6 +19,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// cleanup step, CR 514.2).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PrintedSelfPumpInAGameTests
 {
     [Fact]

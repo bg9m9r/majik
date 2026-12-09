@@ -20,6 +20,7 @@ namespace Majik.Core.Tests.CardData;
 /// carries the replacement when deck-built, registered only while it is on the
 /// battlefield.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GraveyardExileInventoryTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

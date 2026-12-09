@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// The citation is <c>family:pay-life-or-enters-tapped(2)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PayLifeOrEntersTappedLinesInAGameTests
 {
     public const string Line = "As this land enters, you may pay 2 life. If you don't, it enters tapped.";

@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.CardData;
 /// pool and for the cases the rule lists, and fails on a difference, so a seed
 /// error cannot pass unnoticed into the Commander deck check.
 /// </summary>
+[Trait("Category", "Guard")]
 public class ColorIdentityByRuleTests
 {
     private static readonly ICardRepository Cards = EmbeddedCardRepository.Shared;

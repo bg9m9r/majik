@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// <see cref="PartialTemplateBinds"/>: castable and listed until the owner
 /// decides whether such a spell is castable at all (#3538).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
 {
     private static readonly System.Text.RegularExpressions.Regex ClassWording = new(

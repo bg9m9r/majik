@@ -42,6 +42,7 @@ namespace Majik.Bot.Tests.Decks;
 /// ranked REPORT, never a gate. Instants/sorceries are excluded (their effects
 /// resolve at cast time, off the card).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class SemanticImplementationAuditTests
 {
     private readonly ITestOutputHelper _out;

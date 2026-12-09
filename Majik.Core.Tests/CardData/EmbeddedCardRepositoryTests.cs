@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.CardData;
 /// verify that the seed is well-formed and contains the canon names
 /// gameplay code reaches for.
 /// </summary>
+[Trait("Category", "Guard")]
 public class EmbeddedCardRepositoryTests
 {
     private static EmbeddedCardRepository SyntheticRepo()

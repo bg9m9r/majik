@@ -12,6 +12,7 @@ namespace Majik.Core.Api.Tests;
 /// makes a second rule that can disagree (before #3718 the pool ignored them
 /// and auto-pay refused them). Every other read is listed here with its reason.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OnePipRuleGuardTests
 {
     private static readonly Dictionary<string, (int Count, string Reason)> Allowed = new()

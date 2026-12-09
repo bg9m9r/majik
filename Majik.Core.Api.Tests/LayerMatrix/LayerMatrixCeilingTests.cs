@@ -10,6 +10,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// number of expected failures only falls.
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[Trait("Category", "Guard")]
 public sealed class LayerMatrixCeilingTests
 {
     private const string Folder = "Majik.Core.Api.Tests/LayerMatrix";

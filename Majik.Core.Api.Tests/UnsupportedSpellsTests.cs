@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests;
 /// nothing: it is listed in <see cref="UnsupportedSpells"/>, reported as not
 /// implemented, not offered as a cast, and a remote cast of it is rejected.
 /// </summary>
+[Trait("Category", "Guard")]
 public class UnsupportedSpellsTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

@@ -43,6 +43,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// built card and are not seen here.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class TargetTypesMatchPrintedTextGuardTests(ITestOutputHelper output)
 {
     /// <summary>"Card|description" of requirements that are offered something

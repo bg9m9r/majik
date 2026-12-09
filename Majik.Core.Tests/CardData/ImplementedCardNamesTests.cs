@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.CardData;
 /// truth (shared by the runtime <c>EmbeddedCardRepository</c> and the
 /// export CLI) for which printed names the engine actually implements.
 /// </summary>
+[Trait("Category", "Guard")]
 public class ImplementedCardNamesTests
 {
     [Fact]

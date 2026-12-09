@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// the battlefield it is only a planeswalker with loyalty 3.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class GristOffBattlefieldInAGameTests
 {
     private const string Grist = "Grist, the Hunger Tide";

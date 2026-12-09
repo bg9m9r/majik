@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.Multiplayer;
 /// when a proof names a line the table does not have, and when the unproved
 /// rows of a wording that keeps a list differ from <see cref="UnprovedThreeSeatLines"/>.
 /// </summary>
+[Trait("Category", "Guard")]
 public class ThreeSeatTableTests(ITestOutputHelper output)
 {
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// a second enters-tapped replacement, trigger, continuous effect or event
 /// handler on top of the factory's own fails here.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CardBuildContextGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// on casting: it reads the spell being cast (CR 601.3e, 709.3a, 715.3a).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class NamedSpellBlockInAGameTests
 {
     /// <summary>Alice casts <paramref name="hatePiece"/> from her hand (naming

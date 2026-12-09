@@ -22,6 +22,7 @@ namespace Majik.Core.Tests.Primitives;
 /// (<see cref="Proliferate"/>), the bots' choice (<see cref="ProliferatePolicy"/>)
 /// and the inventory of cards that print it.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ProliferateTests(ITestOutputHelper output)
 {
     private readonly TestGame _game = new();

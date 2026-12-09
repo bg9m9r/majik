@@ -11,6 +11,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// also takes its <c>DefinedPowerToughness</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CopyTokensKeepTheDefinitionGuardTests
 {
     private static readonly Regex CopiedPower = new(@"\bPower:\s*[^,\n]*\.BasePower\b", RegexOptions.Compiled);

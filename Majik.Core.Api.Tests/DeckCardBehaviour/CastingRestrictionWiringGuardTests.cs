@@ -23,6 +23,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// (<c>CardBuildContext.RestrictCastingWhileOnBattlefield</c>).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CastingRestrictionWiringGuardTests
 {
     /// <summary>The restriction is put on by a spell or ability as it

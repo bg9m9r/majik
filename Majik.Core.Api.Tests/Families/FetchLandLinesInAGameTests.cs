@@ -24,6 +24,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:fetch-land(Island or Swamp)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class FetchLandLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

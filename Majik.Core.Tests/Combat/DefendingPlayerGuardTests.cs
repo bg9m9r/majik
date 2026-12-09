@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.Combat;
 /// <c>TriggeredAbility.DefendingPlayer</c>; the engine asks
 /// <c>CombatState.DefendingPlayerOf(creature)</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DefendingPlayerGuardTests
 {
     private static readonly string[] EventMembers = ["DefendingPlayer", "DefendingPlayerOrPlaneswalker"];

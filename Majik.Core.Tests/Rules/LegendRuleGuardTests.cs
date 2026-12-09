@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.Rules;
 /// implemented card whose card data says "Legendary" builds legendary, and
 /// no state-based action check keeps a legend by itself.
 /// </summary>
+[Trait("Category", "Guard")]
 public class LegendRuleGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

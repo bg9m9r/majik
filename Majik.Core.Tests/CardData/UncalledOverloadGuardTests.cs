@@ -40,6 +40,7 @@ namespace Majik.Core.Tests.CardData;
 /// <c>MAJIK_UPDATE_UNCALLED_OVERLOADS=1</c>; the test then refuses to add
 /// lines.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class UncalledOverloadGuardTests
 {
     private const string UpdateVariable = "MAJIK_UPDATE_UNCALLED_OVERLOADS";

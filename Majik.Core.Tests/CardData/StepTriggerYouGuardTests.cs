@@ -34,6 +34,7 @@ namespace Majik.Core.Tests.CardData;
 /// outer effect awaiting an inner one (P2, the Echo shape) and
 /// <c>card.Owner!.LoseLife</c> (P3) are all seen.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class StepTriggerYouGuardTests(ITestOutputHelper output)
 {
     /// <summary>Files whose step trigger still uses the build-time player in

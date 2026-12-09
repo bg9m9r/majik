@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.Analyzers;
 /// tests fail when a baseline itself grows, when a ban stops naming a real member
 /// and when a guarded project stops being guarded.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class BannedApiBaselineTests
 {
     /// <summary>Every project with the guard, and the props file it imports.</summary>

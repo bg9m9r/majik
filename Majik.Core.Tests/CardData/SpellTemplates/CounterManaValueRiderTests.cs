@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// (CR 202.3, 601.2c). A counterspell's mana-value rider stays on its target
 /// request, so the candidate pool and the resolution recheck read it.
 /// </summary>
+[Trait("Category", "Guard")]
 public class CounterManaValueRiderTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

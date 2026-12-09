@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests;
 /// (<c>ManaAvailability.CanPayWithAnySource</c>, <c>CanProduce</c>,
 /// <c>TrySelectSourcesAllowing</c>).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ManaAffordabilityCallSiteGuardTests
 {
     private const string AutoPay = "auto-pay: choosing sources for an empty answer, or the prompt's AutoPayAvailable flag";

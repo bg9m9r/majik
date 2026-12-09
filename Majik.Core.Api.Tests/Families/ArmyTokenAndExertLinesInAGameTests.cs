@@ -36,6 +36,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class ArmyTokenAndExertLinesInAGameTests
 {
     private static readonly string[] Families = [F.Amass, F.Adapt, F.Populate, F.Exert];

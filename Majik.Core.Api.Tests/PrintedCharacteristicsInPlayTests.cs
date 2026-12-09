@@ -23,6 +23,7 @@ namespace Majik.Core.Api.Tests;
 /// occurs fails until its entry is removed.</para>
 /// </summary>
 [Trait("Category", "PrintedCharacteristics")]
+[Trait("Category", "Guard")]
 public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

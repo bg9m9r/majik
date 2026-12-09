@@ -29,6 +29,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// proves the wrapper deletion changed nothing about the produced card.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class FilelessJsonDispatchTests
 {
     /// <summary>

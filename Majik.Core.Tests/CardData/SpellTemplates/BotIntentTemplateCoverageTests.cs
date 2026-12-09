@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// <see cref="ISpellTemplate.Intent"/>. Allow-list is for composers /
 /// stubs with no single intrinsic intent.
 /// </summary>
+[Trait("Category", "Guard")]
 public class BotIntentTemplateCoverageTests
 {
     private static readonly HashSet<string> AllowedNone = new(StringComparer.Ordinal)

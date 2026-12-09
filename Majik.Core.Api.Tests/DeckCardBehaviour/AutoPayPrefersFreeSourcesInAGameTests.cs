@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// says so before anything is paid.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class AutoPayPrefersFreeSourcesInAGameTests(ITestOutputHelper output)
 {
     private static async Task<(LiveTable T, ICard Spell, IReadOnlyList<string>? Notice)> Cast(string spell, string[] lands,

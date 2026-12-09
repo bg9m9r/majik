@@ -29,6 +29,7 @@ namespace Majik.Core.Tests.Services;
 /// on #3593 (storm reads no turn state in a real game); the Reverberate cases
 /// are proved in <c>FactorySpellsInAGameTests.SpellCopies</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public class SpellCopyEffectsTests
 {
     private readonly TestGame _game = new();

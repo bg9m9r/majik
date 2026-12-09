@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// is hidden, and a look shows it to the looking player alone.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class LookThenNameInAGameTests
 {
     /// <summary>What happened, in order: a card looked at, or the name prompt.</summary>

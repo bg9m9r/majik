@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests;
 /// no player can use. These fail when the engine gains a way to permit a play
 /// from a zone and the offer does not read it.
 /// </summary>
+[Trait("Category", "Guard")]
 public class PlayPermissionsAreOfferedTests
 {
     /// <summary>One permission a card can be stamped with: where the card is,
