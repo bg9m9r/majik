@@ -127,12 +127,12 @@ public static class ScrapheapScroungerFactory
         // CR 602.2b / 113.6 — activated from the graveyard; both parts of the
         // cost are paid at activation (the player chooses the creature card).
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return this card from your graveyard to the battlefield",
-            () =>
+            ctx =>
             {
                 // CR 608.2b — Scrounger must still be in its owner's graveyard.
-                if (card.Zone != ZoneType.Graveyard || !owner.Zones.Graveyard.GetCards().Contains(card))
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard) || !owner.Zones.Graveyard.GetCards().Contains(card))
                 {
                     return;
                 }

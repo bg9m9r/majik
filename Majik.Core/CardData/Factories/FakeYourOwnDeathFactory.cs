@@ -239,7 +239,7 @@ public static class FakeYourOwnDeathFactory
             {
                 // CR 608.2 — creature must still be in the graveyard at
                 // resolution (a later effect could have moved it elsewhere).
-                if (creature.Zone == ZoneType.Graveyard)
+                if (rc.SourceIsStillThatCard(creature, ZoneType.Graveyard))
                 {
                     var cardOwner = creature.Owner;
                     if (cardOwner != null)

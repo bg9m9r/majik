@@ -161,13 +161,13 @@ public static class UnstoppableSlasherFactory
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName} — return to battlefield tapped with two stun counters",
-            () =>
+            ctx =>
             {
                 // Guard: creature must still be in the graveyard (a replacement
                 // effect could have moved it elsewhere).
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
 
                 var cardOwner = card.Owner;
                 if (cardOwner == null) return;

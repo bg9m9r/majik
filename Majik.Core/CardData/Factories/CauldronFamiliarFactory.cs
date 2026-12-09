@@ -172,7 +172,11 @@ public static class CauldronFamiliarFactory
         // ----------------------------------------------------------------
         var returnEffect = Effect.WithContext(
             $"{CardName}: return this card from your graveyard to the battlefield",
-            rc => ResolveGraveyardReturn(card, owner, ResolvingGame.Zones(rc, zoneService)));
+            rc =>
+            {
+                if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                    ResolveGraveyardReturn(card, owner, ResolvingGame.Zones(rc, zoneService));
+            });
 
         var returnAbility = new ActivatedAbility(
             source: card,

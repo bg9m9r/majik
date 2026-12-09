@@ -115,7 +115,7 @@ public static class BoggartHarbingerFactory
                 if (candidates.Count == 0) return;
 
                 ICard? pick = ctx.Decisions.IsSeated(controller)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         controller, ctx.Game, candidates,
                         "Goblin card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

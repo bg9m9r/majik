@@ -41,7 +41,7 @@ public sealed class ExileUntilSourceLeaves
     private readonly ICard _source;
     private readonly List<Held> _held = new();
 
-    private sealed record Held(ICard Card, Player Owner, ZoneType From, TrackedObject? Host);
+    private sealed record Held(ICard Card, Player Owner, ZoneType From, TrackedObject? Host, TrackedObject? Exiled);
 
     private ExileUntilSourceLeaves(ICard source) => _source = source;
 
@@ -121,7 +121,7 @@ public sealed class ExileUntilSourceLeaves
         // exiled with the source and nothing returns.
         if (card.Zone != ZoneType.Exile) return false;
 
-        _held.Add(new Held(card, owner, from, host));
+        _held.Add(new Held(card, owner, from, host, TrackedObject.Of(card)));
         return true;
     }
 
@@ -150,8 +150,9 @@ public sealed class ExileUntilSourceLeaves
     private static void Return(Held h)
     {
         var card = h.Card;
-        // CR 400.7 — a card that has left exile since is a new object.
-        if (card.Zone != ZoneType.Exile) return;
+        // CR 400.7 — a card that has left exile since is a new object, also
+        // when it is in exile again.
+        if (card.Zone != ZoneType.Exile || h.Exiled is { IsGone: true }) return;
         // CR 111.8 / 704.5d — a token that left the battlefield has ceased to exist.
         if (card is Permanent { IsToken: true }) return;
 

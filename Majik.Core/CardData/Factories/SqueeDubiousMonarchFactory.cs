@@ -210,7 +210,7 @@ public static class SqueeDubiousMonarchFactory
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Zone guard — only payable from graveyard.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (card.Owner == null) return;
                 if (!ReferenceEquals(card.Owner, owner)) return;
 

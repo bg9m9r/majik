@@ -149,7 +149,7 @@ public static class VengevineFactory
                 // CR 608.2b — re-check the zone at resolution. If Vengevine
                 // has already left the graveyard (replay, second copy in
                 // the graveyard, etc.), the effect no-ops.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves

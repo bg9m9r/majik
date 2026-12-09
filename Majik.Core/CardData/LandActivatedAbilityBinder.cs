@@ -776,8 +776,8 @@ public static class LandActivatedAbilityBinder
                     // The question therefore allows no decline.
                     var agent = ctx.AgentFor(ctrl);
                     var pick = agent != null
-                        ? (await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
-                            agent, ctrl, ctx.Game, eligible, "creature or planeswalker card", ctx.Ct,
+                        ? (await Majik.Core.Decisions.EffectQuestions.FromLookedAtAsync(
+                            Majik.Core.Decisions.AgentDecisions.Of(agent), ctrl, ctx.Game, eligible, eligible, "creature or planeswalker card", ctx.Ct,
                             mayDecline: false).ConfigureAwait(false))!
                         : eligible[0];
 
@@ -1450,12 +1450,12 @@ public static class LandActivatedAbilityBinder
         var costs = BuildCosts(land, cost, out _, eventBus);
 
         ActivatedAbility? ability = null;
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{land.Name}: return target artifact card from your graveyard to your hand",
-            () =>
+            ctx =>
             {
                 if (FirstChosen(ability) is not ICard card) return;
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!CurrentTypes.HasType(card, CardType.Artifact)) return;
                 Fx.ReturnFromGraveyardToHand(card, ZoneServiceRegistry.Get(land.Controller ?? controller));
             });

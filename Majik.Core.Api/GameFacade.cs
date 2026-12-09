@@ -1675,9 +1675,8 @@ public sealed partial class GameFacade : IDisposable
         previousSignal.TrySetResult(true);
     }
 
-    // Forward the agent's per-prompt payload (currently: library-search
-    // candidate list + label + full library view,
-    // see RemoteAgent.ChooseLibraryPickAsync) onto the wire PromptDto.
+    // Forward the agent's per-prompt payload (candidates, label, the cards a
+    // library pick shows, ...) onto the wire PromptDto.
     // The payload is the one RemoteAgent captured under its lock when it
     // raised the prompt (see OnPromptRaised), so it is populated for the
     // kinds that need it (null otherwise) even if an answer already arrived.
@@ -1720,7 +1719,8 @@ public sealed partial class GameFacade : IDisposable
             AttackerBlockRules: payload?.AttackerBlockRules,
             RequirementsToObey: payload?.RequirementsToObey,
             TargetsView: payload?.TargetsView,
-            CardNameView: payload?.CardNameView);
+            CardNameView: payload?.CardNameView,
+            SearchedLibraryOf: payload?.SearchedLibraryOf);
     }
 
     /// <summary>

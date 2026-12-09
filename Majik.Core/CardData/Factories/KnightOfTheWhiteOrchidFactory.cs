@@ -225,7 +225,7 @@ public static class KnightOfTheWhiteOrchidFactory
         if (candidates.Count > 0)
         {
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, candidates,
                     "Plains card to put onto the battlefield", ctx.Ct).ConfigureAwait(false)
                 : candidates[0];

@@ -148,7 +148,7 @@ public static class MastermindsAcquisitionFactory
             if (candidates.Count == 0) return;
 
             ICard? pick = ctx.Decisions.IsSeated(caster)
-                ? (await ctx.Decisions.LibraryPickAsync(
+                ? (await ctx.Decisions.SearchLibraryAsync(
                     caster, ctx.Game, candidates,
                     "card", ctx.Ct).ConfigureAwait(false))
                 : candidates[0];

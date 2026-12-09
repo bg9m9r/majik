@@ -58,6 +58,17 @@ internal enum PromptMethod
 }
 
 /// <summary>
+/// An agent that puts a library pick on a person's screen, so it needs the
+/// whole record: <see cref="IPlayerAgent.ChooseLibraryPickAsync"/> says what
+/// may be taken, not what the player looks at (<see cref="ChooseOne{T}.Shown"/>).
+/// Gone with <c>IPlayerAgent</c> (step 8.6).
+/// </summary>
+internal interface ILibraryPickScreen
+{
+    Task<ICard?> ShowLibraryPickAsync(Game.GameContext view, ChooseOne<ICard> pick, CancellationToken ct);
+}
+
+/// <summary>
 /// A decision that is also a <see cref="ChoiceRequest"/>: what lets any
 /// <see cref="IPlayerAgent"/> answer a choice of a kind it has no prompt
 /// method for, through the one declarative method it has
@@ -230,9 +241,12 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
                 return As<TAnswer, bool>(Agent.ChooseClashTopOrBottomAsync(view, ((YesNo)d).Card!, ct));
 
             case PromptMethod.ChooseLibraryPick:
-                return As<TAnswer, ICard?>(
-                    Agent.ChooseLibraryPickAsync(
-                        view, ((ChooseOne<ICard>)d).Options, cx.Prompt, ((ChooseOne<ICard>)d).Optional, ct));
+            {
+                var c = (ChooseOne<ICard>)d;
+                return As<TAnswer, ICard?>(Agent is ILibraryPickScreen screen
+                    ? screen.ShowLibraryPickAsync(view, c, ct)
+                    : Agent.ChooseLibraryPickAsync(view, c.Options, cx.Prompt, c.Optional, ct));
+            }
 
             case PromptMethod.ChooseYesNoNamed:
                 return As<TAnswer, bool>(Agent.ChooseYesNoAsync(view, cx.Prompt, cx.SourceName, ct));
@@ -330,7 +344,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
         },
         ChooseOne<ICard> one => one.Context.Reason switch
         {
-            DecisionReason.LibrarySearch => PromptMethod.ChooseLibraryPick,
+            DecisionReason.LibrarySearch or DecisionReason.LookedAt => PromptMethod.ChooseLibraryPick,
             DecisionReason.FromHand => PromptMethod.ChooseFromHand,
             DecisionReason.FromBattlefield => PromptMethod.ChooseFromBattlefield,
             DecisionReason.FromPile => PromptMethod.ChooseFromPile,

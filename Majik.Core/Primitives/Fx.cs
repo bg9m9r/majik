@@ -828,7 +828,22 @@ public static class Fx
     /// gates — sacrifice is not a "destroy" effect.
     /// </summary>
     public static void Sacrifice(ICard permanent)
-        => OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        // CR 701.21a — only a permanent is sacrificed: a card that has left the
+        // battlefield stays where it is.
+        if (permanent.Zone != ZoneType.Battlefield) return;
+        OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
+    }
+
+    /// <summary><see cref="SacrificeIfYouControl(ICard, Player, IEventBus?)"/>
+    /// for a resolving ability's "sacrifice it": nothing happens to a source
+    /// that has left the battlefield, also when it is back (CR 400.7).</summary>
+    public static bool SacrificeIfYouControl(ResolutionContext ctx, ICard permanent, Player you, IEventBus? eventBus)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.SourceIsStillThatPermanent(permanent) && SacrificeIfYouControl(permanent, you, eventBus);
+    }
 
     /// <summary>
     /// CR 701.16 — sacrifice <paramref name="permanent"/> AND publish a
@@ -878,6 +893,7 @@ public static class Fx
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));
         if (sacrificingPlayer is null) throw new ArgumentNullException(nameof(sacrificingPlayer));
         if (eventBus is null) throw new ArgumentNullException(nameof(eventBus));
+        if (permanent.Zone != ZoneType.Battlefield) return; // CR 701.21a
 
         // CR 111.7 — a token snapshotted before the move; once it reaches
         // the graveyard it ceases to exist as a state-based action, so the

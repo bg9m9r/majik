@@ -168,7 +168,7 @@ public static class SojournersCompanionFactory
                 }
 
                 ICard? pick = ctx.Decisions.IsSeated(owner)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         owner, ctx.Game, candidates,
                         "basic land card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

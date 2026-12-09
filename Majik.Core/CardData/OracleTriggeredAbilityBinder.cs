@@ -680,7 +680,7 @@ public static class OracleTriggeredAbilityBinder
                     if (!sacrifice) return;
 
                     // Sacrifice (CR 701.16) — only if still on the battlefield.
-                    if (self.Zone != ZoneType.Battlefield) return;
+                    if (!fxCtx.SourceIsStillThatPermanent(self)) return;
                     var ownerOfSelf = self.Owner;
                     if (ownerOfSelf == null) return;
                     var holder = self.Controller ?? ownerOfSelf;
@@ -699,7 +699,7 @@ public static class OracleTriggeredAbilityBinder
                     if (candidates.Count > 0)
                     {
                         ICard? pick = agent != null
-                            ? (await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
+                            ? (await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(
                                 agent, controller, fxCtx.Game, candidates, "colorless creature card", fxCtx.Ct)
                                 .ConfigureAwait(false))
                             : candidates[0];
@@ -765,13 +765,13 @@ public static class OracleTriggeredAbilityBinder
                 return true;
             }
 
-            var sacEffect = new Effect(
+            var sacEffect = Effect.WithContext(
                 "~: sacrifice if you control no artifacts at end step",
-                () =>
+                ctx =>
                 {
                     // CR 603.4 — re-check the intervening-if at resolution.
                     if (!ControllerHasNoArtifacts()) return;
-                    if (gvSelf.Zone != ZoneType.Battlefield) return;
+                    if (!ctx.SourceIsStillThatPermanent(gvSelf)) return;
                     var holder = gvSelf.Controller!;
                     var graveyardOwner = gvSelf.Owner!;
                     holder.Zones.Battlefield.RemoveCard(gvSelf);
@@ -1374,8 +1374,9 @@ public static class OracleTriggeredAbilityBinder
                 if (await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
                         Majik.Core.Players.Agents.PaymentOffer.SacrificeUnless(payer, cost, sacSelf), ctx)
                         .ConfigureAwait(false)) return; // paid — land stays
-                // Failed to pay → sacrifice the source land (CR 701.17).
-                if (sacSelf.Zone != ZoneType.Battlefield) return;
+                // Failed to pay → sacrifice the source land (CR 701.17), while it
+                // is still that permanent (CR 400.7).
+                if (!ctx.SourceIsStillThatPermanent(sacSelf)) return;
                 var owner = sacSelf.Owner;
                 if (owner == null) return;
                 var holder = sacSelf.Controller ?? owner;
