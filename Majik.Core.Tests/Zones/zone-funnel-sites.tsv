@@ -234,7 +234,6 @@ set-after-add	CardData/Factories/CreepingChillFactory.cs	1
 set-after-add	CardData/Factories/CynicalLonerFactory.cs	1
 set-after-add	CardData/Factories/DaiLiIndoctrinationFactory.cs	1
 set-after-add	CardData/Factories/DecreeOfPainFactory.cs	1
-set-after-add	CardData/Factories/DemilichFactory.cs	1
 set-after-add	CardData/Factories/DemolitionFieldFactory.cs	2
 set-after-add	CardData/Factories/DespiseFactory.cs	1
 set-after-add	CardData/Factories/DevourerOfDestinyFactory.cs	1
@@ -314,7 +313,6 @@ set-after-add	CardData/Factories/KalitasTraitorOfGhetFactory.cs	1
 set-after-add	CardData/Factories/KarnLiberatedFactory.cs	2
 set-after-add	CardData/Factories/KayasGuileFactory.cs	1
 set-after-add	CardData/Factories/KikiJikiMirrorBreakerFactory.cs	1
-set-after-add	CardData/Factories/KnightOfTheReliquaryFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheWhiteOrchidFactory.cs	1
 set-after-add	CardData/Factories/KolaghansCommandFactory.cs	1
 set-after-add	CardData/Factories/KonaRescueBeastieFactory.cs	1

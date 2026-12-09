@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// Leonin Arbiter covers:
 ///   - Identity (name, types, subtype, P/T, mana cost) + NamedCardFactory dispatch.
-///   - LeoninArbiterSearchRestrictionEffect registered when wired overload is used.
+///   - The search restriction is registered when the wired overload is used.
 /// </summary>
 public class SkyclaveApparitionTests
 {
@@ -332,8 +332,7 @@ public class SkyclaveApparitionTests
         // Create Arbiter with zone pre-set so Attach (called inside Create)
         // sees it on the battlefield and immediately registers the marker.
         // We construct directly to pre-set the zone, then call
-        // LeoninArbiterSearchRestrictionEffect.Attach manually — same code
-        // path LeoninArbiterFactory.Create uses internally.
+        // Register the restriction as LeoninArbiterFactory.Create does.
         var effects = new ContinuousEffectsService();
         var arbiter = new Creature(
             "Leonin Arbiter", "{1}{W}", 2, 2,
@@ -343,19 +342,15 @@ public class SkyclaveApparitionTests
         arbiter.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(arbiter);
 
-        var restriction = new LeoninArbiterSearchRestrictionEffect(
-            source: arbiter,
-            effects: effects);
-        restriction.Attach();
+        var restriction = RuleEffects.SearchNeedsPayment(arbiter);
+        effects.Register(restriction);
 
-        restriction.IsRestrictionActive.Should().BeTrue(
-            "Leonin Arbiter is on the battlefield — restriction should be active (CR 614)");
+        restriction.IsLive().Should().BeTrue(
+            "Leonin Arbiter is on the battlefield — restriction should be active (CR 611.3a)");
 
-        // The ContinuousEffectsService should hold the marker.
-        // A future enforcement hook queries:
-        //   effects.OfType<LeoninArbiterSearchRestrictionEffect>()
-        //          .Any(e => e.IsRestrictionActive)
-        restriction.Should().NotBeNull();
+        // A future enforcement hook queries the service for the rule.
+        effects.RegisteredEffects.Should().ContainSingle(e =>
+            DefinedEffects.RuleOf(e) is Majik.Core.Layers.RuleChange.SearchNeedsPayment);
     }
 
     [Fact]
@@ -363,7 +358,6 @@ public class SkyclaveApparitionTests
     {
         // Restriction activates on ETB, deactivates when Arbiter leaves.
         var effects = new ContinuousEffectsService();
-        var bus = new EventBus();
 
         var arbiter = new Creature(
             "Leonin Arbiter", "{1}{W}", 2, 2,
@@ -372,19 +366,15 @@ public class SkyclaveApparitionTests
         arbiter.SetController(_alice);
         arbiter.SetZone(ZoneType.Battlefield);
 
-        var restriction = new LeoninArbiterSearchRestrictionEffect(
-            source: arbiter,
-            effects: effects,
-            eventBus: bus);
-        restriction.Attach();
+        var restriction = RuleEffects.SearchNeedsPayment(arbiter);
+        effects.Register(restriction);
 
-        restriction.IsRestrictionActive.Should().BeTrue();
+        restriction.IsLive().Should().BeTrue();
 
         // Simulate Arbiter leaving the battlefield.
         arbiter.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(arbiter, ZoneType.Battlefield, ZoneType.Graveyard));
 
-        restriction.IsRestrictionActive.Should().BeFalse(
+        restriction.IsLive().Should().BeFalse(
             "Restriction should deactivate when Leonin Arbiter leaves the battlefield");
     }
 }

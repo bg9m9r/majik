@@ -36,7 +36,7 @@ public class PromptLibraryViewTests
         var candidates = library.Take(4).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card");
+        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card", optional: true);
 
         agent.PendingPayload.Should().NotBeNull();
         agent.PendingPayload!.LibraryView.Should().NotBeNull();
@@ -54,7 +54,7 @@ public class PromptLibraryViewTests
         var candidates = library.Skip(5).Take(3).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "creature card");
+        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "creature card", optional: true);
 
         var payload = agent.PendingPayload!;
         var libraryIds = payload.LibraryView!.Select(c => c.InstanceId).ToHashSet();
@@ -76,7 +76,7 @@ public class PromptLibraryViewTests
         var candidates = library.Take(2).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "land card");
+        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "land card", optional: true);
 
         var expectedOrder = _alice.Zones.Library.GetCards()
             .Select(c => c.InstanceId)
@@ -134,7 +134,7 @@ public class PromptLibraryViewTests
         var candidates = library.Take(2).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        var task = agent.ChooseLibraryPickAsync(ctx: null, candidates, "land card");
+        var task = agent.ChooseLibraryPickAsync(ctx: null, candidates, "land card", optional: true);
         agent.PendingPayload!.LibraryView.Should().NotBeNull("set before submit");
 
         agent.Submit(new ChooseLibraryPickCommand(candidates[0].InstanceId) { PlayerId = _alice.Id });
@@ -152,7 +152,7 @@ public class PromptLibraryViewTests
         // a zero-length deck.
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, Array.Empty<ICard>(), "any card");
+        _ = agent.ChooseLibraryPickAsync(ctx: null, Array.Empty<ICard>(), "any card", optional: true);
 
         agent.PendingPayload.Should().NotBeNull();
         agent.PendingPayload!.LibraryView.Should().NotBeNull();
@@ -188,7 +188,7 @@ public class PromptLibraryViewTests
         var aliceAgent = facade.AliceAgent();
 
         var candidates = library.Take(3).ToList<ICard>();
-        var task = aliceAgent.ChooseLibraryPickAsync(ctx: null, candidates, "land card");
+        var task = aliceAgent.ChooseLibraryPickAsync(ctx: null, candidates, "land card", optional: true);
 
         prompts.Should().ContainSingle("one library-search prompt fired");
         var dto = prompts[0];

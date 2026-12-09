@@ -49,7 +49,6 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         ["Sword of Hearth and Home"] = "Majik-Gaming-LLC/majik#4353",
         ["Thraben Charm"] = "Majik-Gaming-LLC/majik#4353",
         // Not chosen through a target requirement on the built card.
-        ["Demilich"] = "Majik-Gaming-LLC/majik#4353",
         ["Kraul Harpooner"] = "Majik-Gaming-LLC/majik#4353",
         ["Slogurk, the Overslime"] = "Majik-Gaming-LLC/majik#4353",
         ["Territorial Kavu"] = "Majik-Gaming-LLC/majik#4353",

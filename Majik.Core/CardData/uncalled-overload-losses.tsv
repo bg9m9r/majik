@@ -19,8 +19,8 @@ Cori-Steel Cutter	effect:DefinedStaticEffectx2 | handler:TurnStartedEvent
 Court Homunculus	effect:ConditionalSelfPumpStaticEffect | handler:CardMovedEvent
 Crippling Blight	effect:DefinedStaticEffect | handler:CardMovedEvent
 Cryptcaller Chariot	handler:CardMovedEvent
-Cryptic Coat	effect:CombatRestrictionEffect | effect:DefinedStaticEffect
-Cynical Loner	effect:CantBeBlockedExceptByEffect
+Cryptic Coat	effect:DefinedStaticEffectx2
+Cynical Loner	effect:DefinedEffect
 Darksteel Forge	handler:CardMovedEvent
 Diamond Pick-Axe	effect:DefinedStaticEffect
 Dryad of the Ilysian Grove	effect:DefinedStaticEffectx5 | handler:CardMovedEventx5
@@ -48,7 +48,7 @@ Hammer of Nazahn	effect:DefinedStaticEffectx2
 Innkeeper's Talent	effect:DefinedStaticEffect | handler:CardMovedEvent | replacement:ConditionalCounterAmountReplacement`1x2
 Joraga Treespeaker	effect:DefinedStaticEffectx3
 Kaldra Compleat	effect:DefinedStaticEffectx6
-Leonin Arbiter	effect:LeoninArbiterSearchRestrictionEffect | handler:CardMovedEvent
+Leonin Arbiter	effect:DefinedStaticEffect
 Mabel, Heir to Cragflame	effect:DefinedStaticEffect
 Magmatic Channeler	effect:GraveyardThresholdPumpEffect | handler:CardMovedEvent
 Magus of the Moon	activation-restriction | effect:DefinedStaticEffect | handler:CardMovedEvent
@@ -73,7 +73,7 @@ Pelt Collector	effect:PeltCollectorTrampleEffect
 Phantasmal Image	effect:DefinedEffect
 Pinnacle Monk	ability:TriggeredAbility
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
-Questing Beast	effect:CantBeBlockedExceptByEffect
+Questing Beast	effect:DefinedEffect
 Rancor	effect:DefinedStaticEffect
 Rattlechains	handler:CardMovedEvent
 Razzle-Dazzler	handler:TurnStartedEvent
@@ -117,7 +117,7 @@ Tameshi, Reality Architect	handler:TurnStartedEvent
 Tarrian's Soulcleaver	effect:DefinedStaticEffect
 Tezzeret's Touch	effect:AuraAnimateArtifactEffect | effect:DefinedStaticEffect
 Thing in the Ice // Awoken Horror	ability:TriggeredAbility | ability:keyword defender
-Topiary Stomper	effect:CombatRestrictionEffectx2
+Topiary Stomper	effect:DefinedStaticEffectx2
 Torpor Orb	handler:CardMovedEvent
 Underworld Breach	handler:CardMovedEventx2
 Valley Floodcaller	handler:CardMovedEvent

@@ -102,6 +102,17 @@ public sealed class GameContext
     /// asked for, when that is the question; null at every other time.</summary>
     public Majik.Core.Combat.BlockRequest? BlockDeclaration { get; private init; }
 
+    /// <summary>
+    /// As <see cref="CastWithoutPayingManaCost"/>, for an effect that lets a
+    /// player cast a card and pay for it ("you may cast the copy", CR 707.12):
+    /// the player is asked how the total is paid, and may back out.
+    /// </summary>
+    public Func<Player, Majik.Core.Cards.ICard, CancellationToken, Task<bool>>? CastPayingItsCosts { get; init; }
+
+    /// <summary>The dry run of <see cref="CastPayingItsCosts"/>, as
+    /// <see cref="WhyNotCastWithoutPayingManaCost"/> is of its cast.</summary>
+    public Func<Player, Majik.Core.Cards.ICard, string?>? WhyNotCastPayingItsCosts { get; init; }
+
     /// <summary>This view, asking for <paramref name="declaration"/>.</summary>
     public GameContext Declaring(Majik.Core.Combat.AttackRequest declaration) =>
         Copy(Self, CurrentPhase, declaration, null);
@@ -116,6 +127,8 @@ public sealed class GameContext
         {
             SpellDefinitions = SpellDefinitions,
             CastWithoutPayingManaCost = CastWithoutPayingManaCost,
+            CastPayingItsCosts = CastPayingItsCosts,
+            WhyNotCastPayingItsCosts = WhyNotCastPayingItsCosts,
             RefusesUnimplementedCards = RefusesUnimplementedCards,
             AttackDeclaration = attack,
             BlockDeclaration = block,

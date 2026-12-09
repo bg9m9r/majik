@@ -2,7 +2,7 @@
 # Regenerate with: python scripts/banned-api-baseline.py --update
 IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
 IPlayerAgent.ChooseCardsToBottomAsync(GameContext, IReadOnlyList<ICard>, int, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
-IPlayerAgent.ChooseLibraryPickAsync(GameContext?, IReadOnlyList<ICard>, string, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
+IPlayerAgent.ChooseLibraryPickAsync(GameContext?, IReadOnlyList<ICard>, string, bool, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
 IPlayerAgent.ChooseModeAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<BotIntent>?, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
 IPlayerAgent.ChooseMulliganAsync(GameContext, IReadOnlyList<ICard>, int, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
 IPlayerAgent.ChoosePaymentAsync(GameContext, PaymentRequest, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
@@ -18,7 +18,7 @@ IPlayerAgent.DeclareBlockersAsync(GameContext, IReadOnlyList<Permanent>, IReadOn
 IPlayerAgent.OrderTriggersAsync(GameContext, IReadOnlyList<ITriggeredAbility>, CancellationToken)	BotReplay/RecordingPlayerAgent.cs	1
 IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
 IPlayerAgent.ChooseCardsToBottomAsync(GameContext, IReadOnlyList<ICard>, int, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
-IPlayerAgent.ChooseLibraryPickAsync(GameContext?, IReadOnlyList<ICard>, string, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
+IPlayerAgent.ChooseLibraryPickAsync(GameContext?, IReadOnlyList<ICard>, string, bool, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
 IPlayerAgent.ChooseModeAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<BotIntent>?, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
 IPlayerAgent.ChooseMulliganAsync(GameContext, IReadOnlyList<ICard>, int, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
 IPlayerAgent.ChoosePaymentAsync(GameContext, PaymentRequest, CancellationToken)	BotReplay/ScriptedPlayerAgent.cs	1
@@ -37,7 +37,7 @@ ICard.HasType(CardType)	CastOptions.cs	1
 ICard.CardTypes	EventPayloadBuilder.cs	4
 ICard.HasType(CardType)	PriorityKinds.cs	3
 ICard.HasType(CardType)	PriorityLegalActions.cs	1
-IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	RemoteAgent.cs	2
+IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	RemoteAgent.cs	1
 IPlayerAgent.ChooseCardNameAsync(GameContext?, CardNameRequest, CancellationToken)	RemoteAgent.cs	1
 IPlayerAgent.ChooseModeAmongAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<string?>, IReadOnlyList<BotIntent>?, CancellationToken)	RemoteAgent.cs	2
 IPlayerAgent.ChooseModesAmongAsync(GameContext, IReadOnlyList<string>, int, int, IReadOnlyList<string?>, IReadOnlyList<BotIntent>?, CancellationToken)	RemoteAgent.cs	1

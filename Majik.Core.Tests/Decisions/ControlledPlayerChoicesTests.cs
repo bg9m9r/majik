@@ -161,7 +161,7 @@ public sealed class ControlledPlayerChoicesTests
             Task.FromResult(PriorityAction.Pass);
 
         public Task<ICard?> ChooseFromPileAsync(
-            Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent,
+            Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent,
             CancellationToken ct = default)
         {
             Asked++;
@@ -183,7 +183,7 @@ public sealed class ControlledPlayerChoicesTests
             Task.FromResult(PriorityAction.Pass);
 
         public Task<ICard?> ChooseFromBattlefieldAsync(
-            Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+            Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
         {
             Asked++;
             return Task.FromResult<ICard?>(pick);
