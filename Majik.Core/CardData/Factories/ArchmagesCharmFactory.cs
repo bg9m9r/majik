@@ -187,12 +187,7 @@ public static class ArchmagesCharmFactory
             if (slot.Count == 0) return;
             var resolved = resolver(slot[0]);
             if (resolved is not Player target) return;
-            for (int i = 0; i < 2; i++)
-            {
-                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(target, top);
-            }
+            Fx.DrawCards(target, 2);
         });
 
     private static IEffect BuildGainControlEffect(

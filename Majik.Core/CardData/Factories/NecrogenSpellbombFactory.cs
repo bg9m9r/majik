@@ -152,9 +152,7 @@ public static class NecrogenSpellbombFactory
             {
                 SacrificeSelf(spellbomb, owner);
 
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return; // empty-library loss handled by SBAs
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var drawAbility = new ActivatedAbility(

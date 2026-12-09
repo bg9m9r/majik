@@ -75,16 +75,7 @@ public static class NightsWhisperFactory
                 // CR 121.1 — draw two cards. Empty library mid-draw stamps
                 // the SBA loss flag (CR 704.5b) and short-circuits remaining
                 // draws — same pattern as TormentingVoiceFactory.
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, DrawCount);
 
                 // CR 119.3 — lose 2 life. Runs regardless of draw outcome;
                 // printed oracle does not gate life-loss on drawing.

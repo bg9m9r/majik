@@ -172,23 +172,7 @@ public static class MosswoodDreadknightFactory
                 // CR 400.7 — "it" is the card that went to the graveyard, no later object.
                 if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
 
-                var dest = card.Owner!;
-
-                if (capturedZones != null)
-                {
-                    capturedZones.MoveCard(
-                        card,
-                        ZoneType.Graveyard,
-                        ZoneType.Hand,
-                        controller: null);
-                }
-                else
-                {
-                    // Raw zone manipulation — shape-only path.
-                    dest.Zones.Graveyard.RemoveCard(card);
-                    dest.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
-                }
+                PutIntoHand(card.Owner!, card, ZoneType.Graveyard, capturedZones);
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -249,8 +233,10 @@ public static class MosswoodDreadknightFactory
                         // routes top → hand, second → graveyard.
                         if (libCards.Count >= 1)
                         {
+                            // Put into the hand, not drawn (CR 121.1): no draw
+                            // event, no replacement of a draw.
                             var top = libCards[0];
-                            Fx.CompleteDraw(caster, top);
+                            PutIntoHand(caster, top, ZoneType.Library, ZoneServiceRegistry.Get(caster));
                         }
                         if (libCards.Count >= 2)
                         {
@@ -265,5 +251,20 @@ public static class MosswoodDreadknightFactory
                         // not draw (CR 121.1 applies only to draws).
                     }),
             });
+    }
+
+    /// <summary>Move <paramref name="card"/> from <paramref name="from"/> to its
+    /// owner's hand: through the zone service when there is one, else the raw
+    /// zone move of a shape-only test.</summary>
+    private static void PutIntoHand(Player owner, ICard card, ZoneType from, ZoneService? zones)
+    {
+        if (zones != null)
+        {
+            zones.MoveCard(card, from, ZoneType.Hand, controller: null);
+            return;
+        }
+        owner.Zones.GetZone(from).RemoveCard(card);
+        owner.Zones.Hand.AddCard(card);
+        card.SetZone(ZoneType.Hand);
     }
 }

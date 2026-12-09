@@ -224,15 +224,7 @@ public static class PriestOfForgottenGodsFactory
                         var controller =
                             ctx.Controller ?? ctx.Source?.Controller ?? owner;
 
-                        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            // CR 120.3 — drawing from an empty library is noted;
-                            // the SBA handles loss at the next opportunity.
-                            controller.MarkTriedToDrawFromEmptyLibrary();
-                            return ValueTask.CompletedTask;
-                        }
-                        Fx.CompleteDraw(controller, top);
+                        Fx.DrawCards(controller, 1);
                         return ValueTask.CompletedTask;
                     }),
             },

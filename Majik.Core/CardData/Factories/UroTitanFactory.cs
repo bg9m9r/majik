@@ -217,15 +217,7 @@ public static class UroTitanFactory
 
         // CR 121.1 — "draw a card". Empty library is the CR 704.5b
         // pending-loss flag, not an exception.
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-        }
-        else
-        {
-            Fx.CompleteDraw(controller, top);
-        }
+        Fx.DrawCards(controller, 1);
 
         // CR 113.6c — "Then you may put a land card from your hand onto
         // the battlefield." v1 picks the first land in hand

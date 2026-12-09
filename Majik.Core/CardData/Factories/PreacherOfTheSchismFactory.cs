@@ -177,15 +177,7 @@ public static class PreacherOfTheSchismFactory
 
                 // CR 120.2 — draw one card (library-top move). Empty library
                 // flags the draw-from-empty SBA (CR 704.5b).
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                }
-                else
-                {
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, 1);
 
                 // CR 119.3 — you lose 1 life (independent from the draw).
                 Fx.LoseLife(controller, 1);

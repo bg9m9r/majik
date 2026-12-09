@@ -156,16 +156,7 @@ public static class KozilekButcherOfTruthFactory
                 // CR 120 — draw one card at a time. Empty-library halts the
                 // loop and stamps the CR 704.5b / 120.3 loss condition
                 // (mirrors Kozilek the Great Distortion's refill loop).
-                for (var i = 0; i < CastDrawCount; i++)
-                {
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, CastDrawCount);
             });
 
         var castTrigger = new TriggeredAbility(

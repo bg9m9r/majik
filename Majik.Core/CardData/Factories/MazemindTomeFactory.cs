@@ -127,13 +127,7 @@ public static class MazemindTomeFactory
                 CountersService.Add(tome, CounterType.Page, byEffect: false); // printed as a cost (CR 614.16)
 
                 var controller = rc.You(tome);
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                Fx.DrawCards(controller, 1);
             });
 
         var drawAbility = new ActivatedAbility(

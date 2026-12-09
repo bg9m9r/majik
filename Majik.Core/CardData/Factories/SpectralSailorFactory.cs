@@ -151,8 +151,6 @@ public static class SpectralSailorFactory
     /// </summary>
     private static void DrawCardSelf(Player controller)
     {
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null) return; // empty library — see class xmldoc.
-        Fx.CompleteDraw(controller, top);
+        Fx.DrawCards(controller, 1);
     }
 }

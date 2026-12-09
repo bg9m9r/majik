@@ -92,15 +92,7 @@ public static class PhyrexianArenaFactory
                 // Draw a card: Library → Hand (CR 120). Empty-library guard
                 // mirrors the canonical draw effect — the SBA loop notes the
                 // attempt and resolves the loss-on-empty-draw separately.
-                var top = you.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    you.MarkTriedToDrawFromEmptyLibrary();
-                }
-                else
-                {
-                    Fx.CompleteDraw(you, top, ResolvingGame.EventBus(rc, eventBus));
-                }
+                Fx.DrawCards(you, 1);
 
                 // "you lose 1 life" is its own clause (CR 120.3), independent
                 // of whether a card was actually drawn — flat 1, always.

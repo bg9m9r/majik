@@ -236,15 +236,7 @@ public static class WeddingAnnouncementFactory
                 {
                     // Draw a card (CR 120). Empty-library underflow flags the
                     // SBA-loss condition (CR 104.3c / 704.5c).
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                    }
-                    else
-                    {
-                        Fx.CompleteDraw(controller, top);
-                    }
+                    Fx.DrawCards(controller, 1);
                 }
                 else
                 {

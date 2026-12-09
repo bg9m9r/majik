@@ -207,15 +207,7 @@ public static class YawgmothFactory
             ctx =>
             {
                 var drawer = ctx.Controller ?? owner;
-                var top = drawer.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 120.3: drawing from an empty library is noted;
-                    // SBA will handle loss at next opportunity.
-                    drawer.MarkTriedToDrawFromEmptyLibrary();
-                    return ValueTask.CompletedTask;
-                }
-                Fx.CompleteDraw(drawer, top);
+                Fx.DrawCards(drawer, 1);
                 return ValueTask.CompletedTask;
             });
 

@@ -162,12 +162,6 @@ public static class FireProphecyFactory
         // "If you do, draw a card." A single top-of-library draw; an empty
         // library flags the player for SBA loss (CR 704.5b), mirroring
         // IzzetCharmFactory's loot draw.
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(controller, top);
+        Fx.DrawCards(controller, 1);
     }
 }

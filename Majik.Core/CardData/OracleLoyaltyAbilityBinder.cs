@@ -247,14 +247,6 @@ public static class OracleLoyaltyAbilityBinder
         return () => { };
     }
 
-    private static void DrawCards_(Player player, int n)
-    {
-        for (var i = 0; i < n; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null) return;
-            Fx.CompleteDraw(player, top);
-        }
-    }
+    private static void DrawCards_(Player player, int n) => Fx.DrawCards(player, n);
 
 }

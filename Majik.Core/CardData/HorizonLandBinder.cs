@@ -85,15 +85,11 @@ public static class HorizonLandBinder
             AdditionalCost.Sacrifice(land),
         };
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{land.Name}: draw a card",
-            rc =>
-            {
-                var you = rc.YouOf(controller);
-                var top = you.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return; // empty library — SBAs handle loss
-                Fx.CompleteDraw(you, top);
-            });
+            // CR 121.1, 614.1a — one draw through the draw primitive: replacements
+            // (dredge) apply and an empty library flags the loss (CR 704.5b).
+            async rc => await Fx.DrawCardsAsync(rc.YouOf(controller), 1, rc).ConfigureAwait(false));
 
         land.AddAbility(new ActivatedAbility(
             source: land,

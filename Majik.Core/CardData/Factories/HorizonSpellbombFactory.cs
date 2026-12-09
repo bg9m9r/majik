@@ -185,13 +185,7 @@ public static class HorizonSpellbombFactory
                         Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
-                var top = you.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    you.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(you, top);
+                Fx.DrawCards(you, 1);
             });
 
         var diesTrigger = new TriggeredAbility(

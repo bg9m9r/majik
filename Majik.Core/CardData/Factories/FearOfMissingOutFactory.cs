@@ -117,13 +117,7 @@ public static class FearOfMissingOutFactory
                 }
 
                 // CR 121.1 — "then draw a card" (unconditional).
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                Fx.DrawCards(controller, 1);
             });
 
         var etbTrigger = new TriggeredAbility(

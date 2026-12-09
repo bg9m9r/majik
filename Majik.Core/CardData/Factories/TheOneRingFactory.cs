@@ -205,16 +205,7 @@ public static class TheOneRingFactory
 
                 var controller = ring.Controller ?? owner;
                 var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
-                for (var i = 0; i < burdens; i++)
-                {
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                        continue;
-                    }
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, burdens);
             });
 
         var tapAbility = new ActivatedAbility(

@@ -156,16 +156,7 @@ public static class BigScoreFactory
                     // MarkTriedToDrawFromEmptyLibrary and short-circuits the
                     // remaining draws — Cathartic Reunion parity.
                     // ------------------------------------------------------
-                    for (var i = 0; i < DrawCount; i++)
-                    {
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                            break;
-                        }
-                        Fx.CompleteDraw(caster, top);
-                    }
+                    Fx.DrawCards(caster, DrawCount);
 
                     // ------------------------------------------------------
                     // CR 111.10 — "create two Treasure tokens." Each is a

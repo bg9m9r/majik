@@ -226,14 +226,6 @@ public static class HeritageReclamationFactory
             // the exile). Empty library flags the state-based draw-from-empty
             // loss (CR 704.5c / CR 120.3); same simplification as
             // TreasureCruiseFactory's draw loop.
-            var top = caster.Zones.Library.GetCards().FirstOrDefault();
-            if (top != null)
-            {
-                Fx.CompleteDraw(caster, top);
-            }
-            else
-            {
-                caster.MarkTriedToDrawFromEmptyLibrary();
-            }
+            Fx.DrawCards(caster, 1);
         });
 }

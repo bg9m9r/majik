@@ -137,13 +137,7 @@ public static class PsychicFrogFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                Fx.DrawCards(controller, 1);
             });
 
         var drawTrigger = new TriggeredAbility(

@@ -157,13 +157,7 @@ public static class ArtistsTalentFactory
                 pick.SetZone(ZoneType.Graveyard);
 
                 // CR 121.1 — "If you do, draw a card."
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                Fx.DrawCards(controller, 1);
             });
 
         var rummageTrigger = new TriggeredAbility(

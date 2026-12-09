@@ -85,16 +85,7 @@ public static class InspirationFactory
 
                         // CR 121.1 — two top-of-library draws.
                         // CR 704.5b — empty library mid-draw sets SBA flag.
-                        for (var i = 0; i < 2; i++)
-                        {
-                            var top = target.Zones.Library.GetCards().FirstOrDefault();
-                            if (top == null)
-                            {
-                                target.MarkTriedToDrawFromEmptyLibrary();
-                                break;
-                            }
-                            Fx.CompleteDraw(target, top);
-                        }
+                        Fx.DrawCards(target, 2);
                     }),
                 };
             });

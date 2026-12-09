@@ -156,13 +156,7 @@ public static class InsolentNeonateFactory
                 // library. Empty library flags the CR 704.5b SBA loss via
                 // MarkTriedToDrawFromEmptyLibrary (same handling as
                 // Faithless Looting / Faithless Salvaging / Psychic Frog).
-                var top = drawer.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    drawer.MarkTriedToDrawFromEmptyLibrary();
-                    return ValueTask.CompletedTask;
-                }
-                Fx.CompleteDraw(drawer, top);
+                Fx.DrawCards(drawer, 1);
                 return ValueTask.CompletedTask;
             });
 

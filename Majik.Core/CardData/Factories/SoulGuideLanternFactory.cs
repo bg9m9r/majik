@@ -243,8 +243,6 @@ public static class SoulGuideLanternFactory
     {
         // Empty library = silent no-op (SBAs handle the loss condition;
         // mirrors Pyrite Spellbomb's cantrip mode).
-        var top = owner.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null) return;
-        Fx.CompleteDraw(owner, top);
+        Fx.DrawCards(owner, 1);
     }
 }

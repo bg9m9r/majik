@@ -174,12 +174,6 @@ public static class RepealFactory
         // CR 121.1 — "Draw a card." Simple top-of-library draw for the caster;
         // an empty library flags the SBA-driven loss (CR 704.5b) via
         // MarkTriedToDrawFromEmptyLibrary (same posture as PeekFactory).
-        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            caster.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(caster, top);
+        Fx.DrawCards(caster, 1);
     }
 }

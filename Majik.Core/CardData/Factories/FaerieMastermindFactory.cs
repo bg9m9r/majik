@@ -223,8 +223,6 @@ public static class FaerieMastermindFactory
     /// </summary>
     private static void DrawCard(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null) return; // empty library — see class xmldoc.
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }

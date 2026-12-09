@@ -150,15 +150,7 @@ public static class SenseisDiviningTopFactory
     private static void DrawThenReturnToTop(ResolutionContext ctx, Artifact top, Player controller)
     {
         // ----- Draw a card -----
-        var drawn = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (drawn == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-        }
-        else
-        {
-            Fx.CompleteDraw(controller, drawn);
-        }
+        Fx.DrawCards(controller, 1);
 
         // ----- Then put Top on top of its owner's library -----
         var owner = top.Owner;

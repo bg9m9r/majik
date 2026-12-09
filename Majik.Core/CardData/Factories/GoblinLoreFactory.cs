@@ -104,16 +104,7 @@ public static class GoblinLoreFactory
                 // library mid-draw flags the SBA loss (CR 704.5b) and
                 // short-circuits — same handling as Cathartic Reunion.
                 // ----------------------------------------------------------
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, DrawCount);
 
                 // ----------------------------------------------------------
                 // CR 701.16e — "...discard three cards at random." The

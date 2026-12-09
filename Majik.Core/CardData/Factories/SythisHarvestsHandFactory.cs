@@ -115,9 +115,7 @@ public static class SythisHarvestsHandFactory
                 // Draw a card — top of controller's library → hand
                 // (CR 121). Mirrors UpTheBeanstalkFactory.DrawOne /
                 // PuresteelPaladinFactory's inline draw.
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var constellationTrigger = new TriggeredAbility(

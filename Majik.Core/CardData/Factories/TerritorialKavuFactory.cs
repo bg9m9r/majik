@@ -105,13 +105,7 @@ public static class TerritorialKavuFactory
 
                 // Draw one card. Empty library stamps loss condition
                 // (CR 704.5b / 120.3).
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var attackTrigger = new TriggeredAbility(

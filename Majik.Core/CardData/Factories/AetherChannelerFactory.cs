@@ -263,12 +263,6 @@ public static class AetherChannelerFactory
     /// </summary>
     private static void ExecuteDraw(Player controller)
     {
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(controller, top);
+        Fx.DrawCards(controller, 1);
     }
 }

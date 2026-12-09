@@ -34,6 +34,8 @@ public sealed class LiveTable
     public GameFacade Facade { get; }
     public Player Alice => Facade.Alice;
     public Player Bob => Facade.Bob;
+    /// <summary>The third seat of a three-seat table.</summary>
+    public Player Carol => Facade.Seats[2];
     public List<PromptDto> Prompts { get; } = new();
     public List<string> Problems { get; } = new();
 
@@ -234,19 +236,25 @@ public sealed class LiveTable
         }
     }
 
-    public static LiveTable Create(Seat alice, Seat bob)
+    public static LiveTable Create(Seat alice, Seat bob) => Create([alice, bob]);
+
+    /// <summary>#5298 — a three-seat game (Alice, Bob, Carol): the third seat is
+    /// answered like Bob (plain answers; <see cref="Carol"/> for its player).</summary>
+    public static LiveTable Create(Seat alice, Seat bob, Seat carol) => Create([alice, bob, carol]);
+
+    private static LiveTable Create(Seat[] seats)
     {
         List<ICard> Deck(Seat s) =>
             Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
                 .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
                 .ToList();
+        string[] names = ["Alice", "Bob", "Carol"];
         var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
-            [new Majik.Core.Game.SeatSetup("Alice", Deck(alice)), new Majik.Core.Game.SeatSetup("Bob", Deck(bob))],
+            seats.Select((s, i) => new Majik.Core.Game.SeatSetup(names[i], Deck(s))).ToList(),
             Repo,
             new Majik.Core.Game.GameOptions { Observers = LayerMatrix.LayerShadows.ForNewGame() }));
         var t = new LiveTable(facade);
-        t.Place(facade.Alice, alice);
-        t.Place(facade.Bob, bob);
+        for (var i = 0; i < seats.Length; i++) t.Place(facade.Seats[i], seats[i]);
         return t;
     }
 
@@ -386,7 +394,7 @@ public sealed class LiveTable
     private GameCommand? Answer(PromptDto p, Func<PromptDto, GameCommand?> alice, Func<PromptDto, GameCommand?>? bob)
     {
         var isAlice = p.PlayerId == Alice.Id;
-        var me = isAlice ? Alice : Bob;
+        var me = Facade.Seats.First(s => s.Id == p.PlayerId);
         var them = isAlice ? Bob : Alice;
         bool Expects(string kind) => p.ExpectedKinds.Contains(kind);
 
