@@ -180,8 +180,8 @@ public static class ArtistsTalentFactory
         // Level-up activated abilities — CR 716.4 (sequential), sorcery
         // speed (CR 716.3). Mirrors StormchasersTalentFactory.
         // ----------------------------------------------------------------
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 2));
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 3));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 2, CardName));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 3, CardName));
 
         // ----------------------------------------------------------------
         // Level 2 — "Noncreature spells you cast cost {1} less to cast."
@@ -226,27 +226,5 @@ public static class ArtistsTalentFactory
                 && AngrathsMaraudersFactory.SourceControlledBy(intent, card.Controller)
                 && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller),
             bonus: DamageBonus, source: card));
-    }
-
-    /// <summary>
-    /// Build the "Level up to <paramref name="targetLevel"/>" sorcery-speed
-    /// activated ability (CR 716.3 / 716.4). Mirrors
-    /// <see cref="StormchasersTalentFactory"/>.
-    /// </summary>
-    private static ActivatedAbility BuildLevelUpAbility(
-        Enchantment card, Player owner, ClassState classState, int targetLevel)
-    {
-        var cost = classState.CostFor(targetLevel);
-
-        var effect = new Effect(
-            $"{CardName}: level up to {targetLevel}",
-            () => classState.LevelUpTo(targetLevel));
-
-        return new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(cost) },
-            effects: new IEffect[] { effect },
-            sorcerySpeed: true);
     }
 }

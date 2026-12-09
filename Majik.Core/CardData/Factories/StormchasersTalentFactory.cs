@@ -196,8 +196,8 @@ public static class StormchasersTalentFactory
         // accidentally-resolved skip (e.g. Level-3 with CurrentLevel == 1)
         // no-ops without mutating state.
         // ----------------------------------------------------------------
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 2));
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 3));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 2, CardName));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 3, CardName));
 
         // ----------------------------------------------------------------
         // Level-2 cast trigger — "Whenever you cast a noncreature spell,
@@ -279,37 +279,6 @@ public static class StormchasersTalentFactory
         triggers?.RegisterTriggeredAbility(level3Trigger);
 
         return card;
-    }
-
-    /// <summary>
-    /// Build the "Level up to <paramref name="targetLevel"/>" activated
-    /// ability (CR 716.4). Cost is <see cref="ClassState.CostFor"/>. The
-    /// resolution body re-checks the sequential gate so an out-of-order
-    /// activation no-ops without mutating state.
-    /// </summary>
-    private static ActivatedAbility BuildLevelUpAbility(
-        Enchantment card, Player owner, ClassState classState, int targetLevel)
-    {
-        var cost = classState.CostFor(targetLevel);
-
-        var effect = new Effect(
-            $"{CardName}: level up to {targetLevel}",
-            () =>
-            {
-                // CR 716.4 — sequential gate. CanLevelUpTo enforces
-                // targetLevel == CurrentLevel + 1. If a player somehow
-                // resolved Level-3 from CurrentLevel == 1 (impossible via
-                // ActionValidator + cost flow today, but defensive), no-op
-                // here — never silently skip levels.
-                classState.LevelUpTo(targetLevel);
-            });
-
-        return new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(cost) },
-            effects: new IEffect[] { effect },
-            sorcerySpeed: true);
     }
 
     /// <summary>

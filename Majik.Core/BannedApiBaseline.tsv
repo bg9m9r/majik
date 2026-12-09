@@ -4,6 +4,7 @@ non-static card lambda	CardData/AffinityBinder.cs	10
 non-static card lambda	CardData/AuraEnchantClauseParser.cs	6
 non-static card lambda	CardData/AuraSpellDefinitionBuilder.cs	2
 non-static card lambda	CardData/CardBuildContext.cs	6
+non-static card lambda	CardData/Classes/ClassLevelUp.cs	1
 non-static card lambda	CardData/ConditionalEntersTappedBinder.cs	6
 non-static card lambda	CardData/DeckCardBuilder.cs	1
 new Player	CardData/Definitions/CardDefRuntime.cs	2
@@ -136,7 +137,7 @@ non-static card lambda	CardData/Factories/ArenaOfGloryFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/ArmillarySphereFactory.cs	1
 non-static card lambda	CardData/Factories/ArmillarySphereFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ArtistsTalentFactory.cs	1
-non-static card lambda	CardData/Factories/ArtistsTalentFactory.cs	6
+non-static card lambda	CardData/Factories/ArtistsTalentFactory.cs	5
 non-static card lambda	CardData/Factories/AshiokDreamRenderFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/AsmoranomardicadaistinaculdacarFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/AsmoranomardicadaistinaculdacarFactory.cs	1
@@ -184,7 +185,7 @@ ICard.HasType(CardType)	CardData/Factories/BalefulMasteryFactory.cs	2
 non-static card lambda	CardData/Factories/BalefulMasteryFactory.cs	2
 non-static card lambda	CardData/Factories/BallLightningFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BanditsTalentFactory.cs	1
-non-static card lambda	CardData/Factories/BanditsTalentFactory.cs	7
+non-static card lambda	CardData/Factories/BanditsTalentFactory.cs	6
 non-static card lambda	CardData/Factories/BaneOfBalaGedFactory.cs	1
 class test: Enchantment	CardData/Factories/BanishingLightFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/BannerOfKinshipFactory.cs	2
@@ -424,7 +425,7 @@ ICard.HasType(CardType)	CardData/Factories/CanopyVistaFactory.cs	1
 non-static card lambda	CardData/Factories/CanopyVistaFactory.cs	2
 non-static card lambda	CardData/Factories/CantripEffectComposer.cs	1
 non-static card lambda	CardData/Factories/CaptainsCallFactory.cs	1
-non-static card lambda	CardData/Factories/CaretakersTalentFactory.cs	7
+non-static card lambda	CardData/Factories/CaretakersTalentFactory.cs	6
 non-static card lambda	CardData/Factories/CarrionFeederFactory.cs	2
 non-static card lambda	CardData/Factories/CarrotCakeFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/CartoucheOfSolidarityFactory.cs	1
@@ -1407,7 +1408,7 @@ ICard.HasType(CardType)	CardData/Factories/IngotChewerFactory.cs	1
 non-static card lambda	CardData/Factories/IngotChewerFactory.cs	2
 non-static card lambda	CardData/Factories/InkmothNexusFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/InnkeepersTalentFactory.cs	1
-non-static card lambda	CardData/Factories/InnkeepersTalentFactory.cs	3
+non-static card lambda	CardData/Factories/InnkeepersTalentFactory.cs	1
 non-static card lambda	CardData/Factories/InnocuousRatFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/InquisitionOfKozilekFactory.cs	1
 non-static card lambda	CardData/Factories/InquisitionOfKozilekFactory.cs	2
@@ -2700,7 +2701,7 @@ ICard.HasType(CardType)	CardData/Factories/StormcarvedCoastFactory.cs	1
 non-static card lambda	CardData/Factories/StormcarvedCoastFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/StormcatchMentorFactory.cs	2
 non-static card lambda	CardData/Factories/StormcatchMentorFactory.cs	2
-non-static card lambda	CardData/Factories/StormchasersTalentFactory.cs	7
+non-static card lambda	CardData/Factories/StormchasersTalentFactory.cs	6
 non-static card lambda	CardData/Factories/StormscaleScionFactory.cs	2
 Card.Subtypes	CardData/Factories/StormsplitterFactory.cs	1
 Creature.BasePower	CardData/Factories/StormsplitterFactory.cs	1

@@ -142,8 +142,8 @@ public static class InnkeepersTalentFactory
             }));
 
         // CR 716.3, 716.4 — {G}: Level 2 and {3}{G}: Level 3.
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 2));
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 3));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 2, CardName, publishOnResolve: true));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 3, CardName, publishOnResolve: true));
 
         // Level 3 — "If you would put one or more counters on a permanent or
         // player, put twice that many of each of those kinds of counters on that
@@ -152,34 +152,6 @@ public static class InnkeepersTalentFactory
         replacements?.Register<PlayerCounterAddIntent>(new Doubler<PlayerCounterAddIntent>(card));
 
         return card;
-    }
-
-    /// <summary>
-    /// The "{cost}: Level N" ability (CR 716.3: only as a sorcery; CR 716.4: only
-    /// while the Class is level N-1). It publishes
-    /// <see cref="ClassLevelUpEvent"/> as it resolves, if the Class is still there.
-    /// </summary>
-    private static ActivatedAbility BuildLevelUpAbility(
-        Enchantment card, Player owner, ClassState classState, int targetLevel)
-    {
-        var effect = Effect.WithContext(
-            $"{CardName}: level up to {targetLevel}",
-            rc =>
-            {
-                if (rc.Source is not { } self || !rc.SourceIsStillThatPermanent(self)) return;
-                if (self.ClassState is not { } state) return;
-                var from = state.CurrentLevel;
-                if (!state.LevelUpTo(targetLevel)) return;
-                ResolvingGame.EventBus(rc, null)?.Publish(new ClassLevelUpEvent(self, rc.You(self), from, targetLevel));
-            });
-
-        return new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(classState.CostFor(targetLevel)) },
-            effects: new IEffect[] { effect },
-            sorcerySpeed: true,
-            canActivateCheck: () => classState.CanLevelUpTo(targetLevel));
     }
 
     /// <summary>
