@@ -280,6 +280,11 @@ public sealed record CopySpec(ObjectCharacteristics Values)
     internal ImmutableArray<(string Keyword, int Value)> KeywordValues { get; init; } =
         ImmutableArray<(string, int)>.Empty;
 
+    /// <summary>The keywords the copy effect's own exceptions add (CR 707.9a), which are in
+    /// <see cref="Values"/> too because the result is copiable in turn (CR 707.9b). The legacy
+    /// working set says they are added, not copied; a keyword the copied object has is not one.</summary>
+    internal ImmutableArray<string> ExceptionKeywords { get; init; } = ImmutableArray<string>.Empty;
+
     /// <summary>The copied characteristic-defining power and toughness ability as the legacy
     /// working set holds it; <see cref="Values"/> has it as a static ability.</summary>
     internal Cards.CharacteristicPowerToughness? DefinedPowerToughness { get; init; }
