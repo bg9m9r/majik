@@ -166,7 +166,7 @@ public sealed class ScryfallCardFactory
 
             // ETB-as-copy (CR 706.10) — Clone family. Requires the
             // continuous-effects service since the replacement registers a
-            // CopyEffect on resolve.
+            // CopyEffects on resolve.
             if (_effects != null)
             {
                 EntersAsCopyBinder.Bind(card, entity, _replacements, _effects);

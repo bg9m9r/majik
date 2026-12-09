@@ -41,7 +41,7 @@ public class IzzetStaticasterFactoryTests
         // Grizzly Bears (CR 707.2) — its effective name is "Grizzly Bears".
         var clone = OnBattlefield(new Creature("Clone", "{3}{U}", 0, 0), _alice);
         clone.ActiveEffects = svc;
-        svc.Register(new CopyCharacteristicsEffect(clone, bear));
+        CopyEffects.RegisterCopy(svc, clone, bear);
 
         // A printed-name twin that should also be hit.
         var bear2 = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _alice);
