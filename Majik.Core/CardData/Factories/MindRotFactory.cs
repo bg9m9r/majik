@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -112,19 +113,11 @@ public static class MindRotFactory
                             var hand = victim.Zones.Hand.GetCards().ToList();
                             if (hand.Count == 0) break; // CR 701.7c
 
-                            ICard? pick;
-                            if (targetAgent != null)
-                            {
-                                pick = await targetAgent
-                                    .ChooseFromHandAsync(victim, hand, BotIntent.Discard)
-                                    .ConfigureAwait(false);
-                                if (pick == null || pick.Zone != ZoneType.Hand)
-                                    pick = hand[0];
-                            }
-                            else
-                            {
-                                pick = hand[0];
-                            }
+                            var pick = targetAgent != null
+                                ? await AgentDecisions.Of(targetAgent)
+                                    .FromHandAsync(victim, hand, BotIntent.Discard)
+                                    .ConfigureAwait(false)
+                                : hand[0];
 
                             victim.Zones.Hand.RemoveCard(pick);
                             victim.Zones.Graveyard.AddCard(pick);

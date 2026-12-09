@@ -178,20 +178,13 @@ public static class ScrapworkMuttFactory
 
         if (!wantsToLoot) return;
 
-        // CR 701.16 — discard a card. Agent path: ChooseFromHandAsync with
-        // BotIntent.Discard; null / off-hand pick falls back to last card.
-        ICard? pick;
-        if (agent != null)
-        {
-            pick = await agent.ChooseFromHandAsync(controller, hand, BotIntent.Discard)
-                .ConfigureAwait(false);
-            if (pick == null || pick.Zone != ZoneType.Hand)
-                pick = hand[^1];
-        }
-        else
-        {
-            pick = hand[^1];
-        }
+        // CR 701.16 — discard a card. A refused answer, or no agent to ask:
+        // the last card.
+        var pick = agent != null
+            ? await AgentDecisions.Of(agent)
+                .FromHandAsync(controller, hand, BotIntent.Discard, otherwise: hand[^1])
+                .ConfigureAwait(false)
+            : hand[^1];
 
         controller.Zones.Hand.RemoveCard(pick);
         controller.Zones.Graveyard.AddCard(pick);

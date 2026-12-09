@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -167,7 +168,7 @@ public static class PhyrexianObliteratorFactory
     /// </summary>
     private static async ValueTask SacrificeAsync(Player chooser, int count, IEventBus? eventBus)
     {
-        var agent = AgentRegistry.Get(chooser);
+        var decisions = PlayerDecisions.Of(chooser);
 
         for (var i = 0; i < count; i++)
         {
@@ -179,7 +180,9 @@ public static class PhyrexianObliteratorFactory
                 .ToList();
             if (candidates.Count == 0) return; // CR 701.16e — nothing left.
 
-            var pick = await PickSacrificeAsync(chooser, candidates, agent).ConfigureAwait(false);
+            var pick = decisions.IsSeated(chooser)
+                ? await decisions.FromBattlefieldAsync(chooser, candidates, BotIntent.Sacrifice).ConfigureAwait(false)
+                : candidates[0];
             // CR 701.16a — the chooser (the permanent's controller) is the
             // sacrificing player. Publish a PermanentSacrificedEvent when a
             // bus is supplied so aristocrat payoffs (It That Betrays, Mayhem
@@ -194,24 +197,5 @@ public static class PhyrexianObliteratorFactory
                 Fx.Sacrifice(pick);
             }
         }
-    }
-
-    private static async ValueTask<ICard> PickSacrificeAsync(Player chooser, List<ICard> candidates, IPlayerAgent? agent)
-    {
-        if (agent is null) return candidates[0];
-
-        var pick = await agent
-            .ChooseFromBattlefieldAsync(chooser, candidates, BotIntent.Sacrifice)
-            .ConfigureAwait(false);
-
-        // Validate the agent's pick is a live permanent the chooser still
-        // controls on the battlefield; otherwise fall back deterministically.
-        if (pick is null
-            || pick.Zone != ZoneType.Battlefield
-            || !ReferenceEquals(pick.Controller, chooser))
-        {
-            return candidates[0];
-        }
-        return pick;
     }
 }
