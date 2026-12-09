@@ -182,7 +182,7 @@ public static class ConduitOfRuinFactory
                 if (candidates.Count == 0) return;
 
                 ICard? pick = ctx.Decisions.IsSeated(caster)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         caster, ctx.Game, candidates,
                         "colorless creature card with mana value 7 or greater", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

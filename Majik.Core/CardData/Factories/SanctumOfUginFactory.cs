@@ -193,7 +193,7 @@ public static class SanctumOfUginFactory
                 }
 
                 ICard? pick = ctx.Decisions.IsSeated(controller)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         controller, ctx.Game, candidates,
                         "colorless creature card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

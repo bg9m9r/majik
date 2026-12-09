@@ -205,8 +205,8 @@ public static class LootExuberantExplorerFactory
             var decisions = agent is null ? ctx.Decisions : AgentDecisions.Of(agent);
             if (decisions.IsSeated(caster))
             {
-                pick = await decisions.LibraryPickAsync(
-                    caster, ctx.Game, candidates,
+                pick = await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, peeked, candidates,
                     $"creature card with mana value {landCount} or less to put onto the battlefield", ctx.Ct)
                     .ConfigureAwait(false);
             }

@@ -431,13 +431,13 @@ public sealed record EventEnvelope(
 /// (opponents already know the searcher is thinking).
 /// </para>
 /// <para>
-/// <see cref="LibraryView"/> is the full snapshot of the searching player's
-/// library (top-to-bottom order) at the time the search prompt fires
-/// (CR 701.19a — while searching, a player may look at their own library).
-/// Non-null only on library-search prompts; null on every other prompt kind.
-/// <c>Candidates.Select(c =&gt; c.InstanceId)</c> is the engine-filtered
-/// eligible subset — the portal highlights those cards and mutes the rest
-/// so it renders like flipping through the deck.
+/// <see cref="LibraryView"/> is the cards the player looks at for a library
+/// pick, top to bottom: the library searched (CR 701.23a;
+/// <see cref="SearchedLibraryOf"/> says whose), or only the cards an effect
+/// shows them (CR 701.20e). Never more than that: a library is hidden (CR
+/// 401.2). Non-null only on library-pick prompts.
+/// <c>Candidates.Select(c =&gt; c.InstanceId)</c> is the subset that may be
+/// taken; the client mutes the rest.
 /// Serialized as <c>libraryView</c> (camelCase) on the wire via
 /// System.Text.Json default policy.
 /// </para>
@@ -734,7 +734,15 @@ public sealed record PromptDto(
     /// the player may name any card. Answered with <c>ChooseCardNameCommand</c>;
     /// <see cref="Majik.Core.Api.GameFacade.SearchCardNames"/> searches the names.
     /// </summary>
-    CardNameViewDto? CardNameView = null);
+    CardNameViewDto? CardNameView = null,
+    /// <summary>
+    /// Library-pick prompts only. Set when the pick is a search (CR 701.23a):
+    /// the player whose library <see cref="LibraryView"/> shows, which under
+    /// player control (CR 720.1) is not <see cref="PlayerId"/>. Null when the
+    /// player only looks at the cards in <see cref="LibraryView"/> (CR
+    /// 701.20e): a client must not word that as a search.
+    /// </summary>
+    Guid? SearchedLibraryOf = null);
 
 /// <summary>
 /// #3983 — body of <see cref="PromptDto.CardNameView"/>: a "choose a card name"

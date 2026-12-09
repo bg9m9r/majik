@@ -167,7 +167,7 @@ public static class FetchLandCycleFactory
         if (candidates.Count == 0) return;
 
         ICard? pick = ctx.Decisions.IsSeated(player)
-            ? await ctx.Decisions.LibraryPickAsync(
+            ? await ctx.Decisions.SearchLibraryAsync(
                 player, ctx.Game, candidates,
                 "land card", ctx.Ct)
                 .ConfigureAwait(false)
