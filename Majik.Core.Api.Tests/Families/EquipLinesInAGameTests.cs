@@ -192,7 +192,7 @@ public sealed class EquipLinesInAGameTests
         (await game.ActivateAsync(game.Alice, equip, first)).Should().BeTrue();
         // A continuous effect gives it to Bob while the ability waits.
         using (game.Game.EnterScope())
-            game.Services.Effects.Register(new TemporaryControlChangeEffect(first, game.Bob));
+            game.Services.Effects.Register(ControlEffects.GainUntilEndOfTurn(first, game.Bob));
 
         await game.ResolveAsync();
 

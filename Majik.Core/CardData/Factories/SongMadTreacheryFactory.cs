@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// (<see cref="GainControlEffectDef"/> with <c>Duration = "end_of_turn"</c>),
 /// composed through
 /// <see cref="CardDefRuntime.BuildSpellDefinitionFromEffects"/>. At resolution
-/// it registers a <see cref="TemporaryControlChangeEffect"/> on the live
+/// it registers a <see cref="ControlEffects"/> on the live
 /// <see cref="ContinuousEffectsService"/> (swapping the target's real
 /// controller so it can attack for its new controller), untaps it, and grants
 /// it haste until end of turn (CR 302.6). At the cleanup step (CR 514.2) the

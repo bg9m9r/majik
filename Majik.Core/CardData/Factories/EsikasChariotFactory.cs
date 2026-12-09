@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///    target token you control." Wired via <see cref="Triggers.OnAttackSelf"/>.
 ///   The copy snapshots the target token's copiable values (name, P/T,
 ///   subtypes, keyword names) into a fresh <see cref="TokenFactory.CreateOnBattlefield"/>
-///   token, mirroring the v1 lossy <see cref="Majik.Core.Effects.CopyEffect"/>
+///   token, mirroring the v1 lossy <see cref="Majik.Core.Effects.CopyEffects"/>
 ///   semantics already used by Splinter Twin. Targeting is selector-driven
 ///   (deterministic auto-pick on the single-arg dispatcher path; production
 ///   callers supply a <c>Func&lt;Player, Creature?&gt;</c> picker to scope
@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///   token's P/T + keywords are snapshotted at resolve time. If the
 ///   targeted token's characteristics change later (counters, lord
 ///   anthems), the copy does NOT track them — aligns with existing
-///   <see cref="Majik.Core.Effects.CopyEffect"/> v1 lossiness.
+///   <see cref="Majik.Core.Effects.CopyEffects"/> v1 lossiness.
 /// </summary>
 [CardName("Esika's Chariot")]
 public static class EsikasChariotFactory
@@ -242,7 +242,7 @@ public static class EsikasChariotFactory
     ///
     /// V1 copies are lossy snapshots (CR 706.2 copiable values approximated
     /// to name + base P/T + subtypes + keyword names), mirroring
-    /// <see cref="Majik.Core.Effects.CopyEffect"/>.
+    /// <see cref="Majik.Core.Effects.CopyEffects"/>.
     ///
     /// <para><c>internal</c> so other "copy of target token you control"
     /// factories reuse the identical mechanic verbatim — e.g.

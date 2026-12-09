@@ -46,7 +46,7 @@ public static class CardDefinitionFactory
     /// verb that registers a CR 613 continuous effect can reach it. The only
     /// such verb today is <c>gain_control</c> (the Threaten / Zealous Conscripts
     /// "gain control until end of turn" family): on an ETB / activated ability
-    /// it installs a <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/>
+    /// it installs a <see cref="Majik.Core.Effects.ControlEffects"/>
     /// + an until-EOT haste grant against this service. Mirrors the SPELL-path
     /// threading in <see cref="CardDefRuntime.BuildSpellDefinitionFromEffects"/>.
     /// When <paramref name="continuous"/> is null the produced card is identical

@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the gain-control toughness gate is the madness X
 ///   (<see cref="Card.MadnessCastX"/>); otherwise it is the printed 2. When the
 ///   chosen creature's toughness is within the gate, register a permanent
-///   <see cref="ControlChangeEffect"/> (Mind-Control-style, CR 613.2) on the
+///   <see cref="ControlEffects"/> (Mind-Control-style, CR 613.2) on the
 ///   live <see cref="ContinuousEffectsService"/> — the same primitive the
 ///   declarative <c>gain_control</c> verb's permanent path uses
 ///   (<c>ControlSpellFactory.GainControlSpell</c>). CR 608.2b — an illegal /
@@ -206,6 +206,6 @@ public static class WelcomeToTheFoldFactory
 
         // CR 613.2 — permanent (Mind-Control-style) control change. Same
         // primitive ControlSpellFactory.GainControlSpell installs.
-        effects.Register(new ControlChangeEffect(creature, caster));
+        effects.Register(ControlEffects.Gain(creature, caster));
     }
 }

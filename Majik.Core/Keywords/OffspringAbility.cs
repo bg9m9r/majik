@@ -37,7 +37,7 @@ namespace Majik.Core.Keywords;
 /// family uses (Cackling Counterpart etc.), with the P/T fields forced to 1.
 /// Like that family, only the source's printed keyword abilities are mirrored
 /// onto the token (not arbitrary triggered/activated abilities) — the v1 copy
-/// boundary shared with <see cref="Majik.Core.Effects.CopyEffect"/>.</para>
+/// boundary shared with <see cref="Majik.Core.Effects.CopyEffects"/>.</para>
 /// </summary>
 public static class OffspringAbility
 {

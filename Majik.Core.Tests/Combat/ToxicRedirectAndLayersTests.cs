@@ -154,7 +154,7 @@ public class ToxicRedirectAndLayersTests
         var attacker = On(game, game.Alice, copier);
         var original = On(game, game.Carol, copied);
         using (game.Game.EnterScope())
-            game.Services.Effects.Register(new CopyCharacteristicsEffect(attacker, original));
+            CopyEffects.RegisterCopy(game.Services.Effects, attacker, original);
 
         await AttackAsync(game, attacker, game.Bob);
 

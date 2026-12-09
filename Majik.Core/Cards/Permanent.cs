@@ -117,7 +117,7 @@ public class Permanent : Card
     /// after the copy-effect pass. When <see cref="ActiveEffects"/> is set this
     /// consults the layer system (so a clone of a permanent named X reports
     /// "X" via an active
-    /// <see cref="Majik.Core.Effects.CopyCharacteristicsEffect"/>); when null it
+    /// <see cref="Majik.Core.Effects.CopyEffects"/>); when null it
     /// falls back to the printed <see cref="Card.Name"/>. Same-name matching
     /// ("another permanent named X", Izzet Staticaster) reads through this so a
     /// clone counts. Mirrors <see cref="GetEffectiveColors"/> /
@@ -152,7 +152,7 @@ public class Permanent : Card
     /// <summary>
     /// CR 202.3b / 707.2 — this permanent's <em>effective</em> mana value,
     /// derived from the (possibly copied) <see cref="GetEffectiveManaCost"/>
-    /// string. When a <see cref="Majik.Core.Effects.CopyCharacteristicsEffect"/>
+    /// string. When a <see cref="Majik.Core.Effects.CopyEffects"/>
     /// is active the value reflects the copied source's mana cost (a clone of a
     /// 6-mana creature has mana value 6, not its printed cost); when no copy is
     /// active it equals the printed <see cref="Card.ManaCostValue"/> total.

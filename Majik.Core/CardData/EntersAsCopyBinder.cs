@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 
 namespace Majik.Core.CardData;
@@ -19,8 +20,9 @@ namespace Majik.Core.CardData;
 ///     Clever Impersonator, Altered Ego, Evil Twin, Quicksilver
 ///     Gargantuan, Gigantoplasm, etc).
 ///
-/// "Except …" riders are not parsed at v1; the copy mirrors printed
-/// characteristics only.
+/// Of the "except …" riders (CR 707.9), those that change a copied value are
+/// read: the name, "it's N/N", types "in addition to its other types" and "isn't
+/// legendary". Abilities and counters a card excepts are not read (#4483).
 /// </summary>
 public static class EntersAsCopyBinder
 {
@@ -75,8 +77,47 @@ public static class EntersAsCopyBinder
         if (!m.Success) return false;
 
         var pool = ClassifyPool(m.Groups["pool"].Value);
-        replacements.Register(new EntersAsCopyReplacement(card, pool, effects));
+        replacements.Register(new EntersAsCopyReplacement(card, pool, effects, ReadExceptions(text[m.Index..], card.Name)));
         return true;
+    }
+
+    private static readonly Regex AddedTypes = new(
+        @"\b(?:it's|he's|she's|is)\s+(?:an?\s+)?(?:\d+/\d+\s+)?(?<types>[A-Za-z ]+?)\s+in\s+addition\s+to\s+(?:its|his|her)\s+other\s+(?:creature\s+)?types",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex SetNumbers = new(
+        @"\b(?:it's|he's|she's)\s+(?:an?\s+)?(?<power>\d+)/(?<toughness>\d+)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static CopyExceptions? ReadExceptions(string text, string name)
+    {
+        var start = text.IndexOf("except", StringComparison.OrdinalIgnoreCase);
+        if (start < 0) return null;
+        // Up to the sentence's end, or the quoted ability it grants.
+        var clause = text[start..].Split('.', '"')[0];
+
+        List<CardType> types = [];
+        List<CardSubtype> subtypes = [];
+        if (AddedTypes.Match(clause) is { Success: true } added)
+        {
+            foreach (var word in added.Groups["types"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (Enum.TryParse<CardType>(word, ignoreCase: true, out var type)) types.Add(type);
+                else if (Enum.TryParse<CardSubtype>(word, ignoreCase: true, out var subtype)) subtypes.Add(subtype);
+            }
+        }
+
+        var numbers = SetNumbers.Match(clause);
+        return new CopyExceptions(
+            Name: clause.Contains($"name is {name}", StringComparison.OrdinalIgnoreCase) ? name : null,
+            PowerToughness: numbers.Success
+                ? (int.Parse(numbers.Groups["power"].Value), int.Parse(numbers.Groups["toughness"].Value))
+                : null,
+            AddTypes: [.. types],
+            AddSubtypes: [.. subtypes],
+            RemoveSupertypes: clause.Contains("isn't legendary", StringComparison.OrdinalIgnoreCase)
+                ? [CardSupertype.Legendary]
+                : null);
     }
 
     private static EntersAsCopyReplacement.CopyPool ClassifyPool(string poolPhrase)

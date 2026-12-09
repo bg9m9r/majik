@@ -349,7 +349,7 @@ public sealed class TriggeredAbilityDefinition : AbilityDefinition
         // The spec's Build closure threads the live continuous-effects service
         // to the effect at materialization time, so an ETB / triggered
         // gain_control (Zealous Conscripts) installs its CR 613
-        // TemporaryControlChangeEffect against the live service exactly as the
+        // ControlEffects against the live service exactly as the
         // spell path does. Non-control verbs ignore it (byte-identical result).
         var effectSpecs = Effects
             .Select(e => new CardDefEffectSpec(

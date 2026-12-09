@@ -245,7 +245,7 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// <para>Most effects are pure mutators of the computed working set and
     /// need no teardown (default: no-op). Effects that mutate <i>actual</i>
     /// game state on registration — e.g.
-    /// <see cref="TemporaryControlChangeEffect"/>, which swaps the target's
+    /// <see cref="ControlEffects"/>, which swaps the target's
     /// real <see cref="Permanent.Controller"/> — override this to restore that
     /// state when their duration ends. The service drops the effect from
     /// <c>_effects</c> in the same pass, so the hook fires at most once per
@@ -256,7 +256,7 @@ public abstract class ContinuousEffect : IHoldsObjects
 
     /// <summary>Fired by <see cref="ContinuousEffectsService.Register"/> once
     /// the effect is registered there: an effect that changes real game state
-    /// (<see cref="ControlEffect"/>) does it here.</summary>
+    /// (<see cref="ControlEffects"/>) does it here.</summary>
     internal virtual void OnRegistered(ContinuousEffectsService service) { }
 
     // ── CR 400.7 / 611.2c — the objects a created effect applies to ─────────
