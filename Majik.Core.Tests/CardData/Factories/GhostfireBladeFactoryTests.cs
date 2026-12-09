@@ -157,13 +157,8 @@ public class GhostfireBladeFactoryTests
         _alice.Zones.Battlefield.AddCard(blade);
 
         var equip = blade.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { golem } });
-
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
-
-        // Only {1} floating — proves the effective cost is {3} - {2} = {1}.
-        _alice.AddManaToPool(ManaCost.Parse("{1}"));
-        mana.CanPay(_alice).Should().BeTrue(
+        mana.CostTargeting(_alice, [[golem]]).ToBraceString().Should().Be("{1}",
             "colorless target reduces equip {3} by {2} to {1} (CR 118.5)");
     }
 
@@ -184,17 +179,9 @@ public class GhostfireBladeFactoryTests
         _alice.Zones.Battlefield.AddCard(blade);
 
         var equip = blade.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { bear } });
-
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
-
-        // {2} floating — short of the un-reduced {3}.
-        _alice.AddManaToPool(ManaCost.Parse("{2}"));
-        mana.CanPay(_alice).Should().BeFalse(
+        mana.CostTargeting(_alice, [[bear]]).ToBraceString().Should().Be("{3}",
             "a colored target gets no reduction; printed {3} applies");
-
-        _alice.AddManaToPool(ManaCost.Parse("{1}"));
-        mana.CanPay(_alice).Should().BeTrue("{3} pays the un-reduced cost");
     }
 
     [Fact]
@@ -209,10 +196,8 @@ public class GhostfireBladeFactoryTests
             Zone = ZoneType.Battlefield,
         };
         var blade = GhostfireBladeFactory.Create(_alice);
-        var equip = blade.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { golem } });
 
-        var effective = GhostfireBladeFactory.ColorlessReducedEquipCost(blade);
+        var effective = GhostfireBladeFactory.ColorlessReducedEquipCost(blade, golem);
         effective.Generic.Should().Be(1, "{3} - {2} = {1} for a colorless target");
     }
 }

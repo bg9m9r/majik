@@ -135,14 +135,9 @@ public class FerventChampionFactoryTests
         _alice.Zones.Battlefield.AddCard(hammer);
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { champ } });
-
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
-
-        _alice.AddManaToPool(ManaCost.Parse("{4}"));
-        mana.CanPay(_alice).Should().BeFalse("{4} < reduced {5}");
-        _alice.AddManaToPool(ManaCost.Parse("{1}"));
-        mana.CanPay(_alice).Should().BeTrue("Equip {8} reduced by {3} = {5}");
+        mana.CostTargeting(_alice, [[champ]]).ToBraceString().Should().Be("{5}",
+            "Equip {8} reduced by {3} = {5}");
     }
 
     [Fact]

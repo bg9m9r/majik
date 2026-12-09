@@ -285,15 +285,9 @@ public class EquipActivatedAbilityTests
         var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer"); // Equip {8}
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { champ } });
-
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
-
-        // {5} pays; {4} does not — proves printed {8} - {3} = {5}.
-        _alice.AddManaToPool(ManaCost.Parse("{4}"));
-        mana.CanPay(_alice).Should().BeFalse("{4} < reduced {5}");
-        _alice.AddManaToPool(ManaCost.Parse("{1}"));
-        mana.CanPay(_alice).Should().BeTrue("Equip {8} reduced by {3} = {5}");
+        mana.CostTargeting(_alice, [[champ]]).ToBraceString().Should().Be("{5}",
+            "Equip {8} reduced by {3} = {5}");
     }
 
     [Fact]
@@ -308,11 +302,8 @@ public class EquipActivatedAbilityTests
         var jitte = (Artifact)_game.Place(_alice, "Umezawa's Jitte"); // Equip {2}
 
         var equip = jitte.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { other } });
-
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
-        _alice.AddManaToPool(ManaCost.Parse("{1}"));
-        mana.CanPay(_alice).Should().BeFalse(
+        mana.CostTargeting(_alice, [[other]]).ToBraceString().Should().Be("{2}",
             "reducer keyed on champ; equipping a different creature pays the printed {2}");
     }
 
@@ -327,12 +318,8 @@ public class EquipActivatedAbilityTests
         var cori = (Artifact)_game.Place(_alice, "Cori-Steel Cutter");
 
         var equip = cori.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { champ } });
-
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
-        // Only {R} needed — the {1} generic was reduced away.
-        _alice.AddManaToPool(ManaCost.Parse("{R}"));
-        mana.CanPay(_alice).Should().BeTrue(
+        mana.CostTargeting(_alice, [[champ]]).ToBraceString().Should().Be("{R}",
             "Equip {1}{R} - {3} = {R}: generic floored to 0, coloured pip preserved");
     }
 

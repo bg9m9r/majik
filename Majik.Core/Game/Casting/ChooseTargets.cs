@@ -62,10 +62,11 @@ internal sealed class ChooseTargets : ICastStage
     private static Func<object, bool>? PayableTargets(CastProposal proposal, CastStageContext context)
     {
         if (!proposal.WithPriority || proposal.Card is not Card card
-            || !TargetPricedCost.Applies(card, proposal.Definition)) return null;
+            || !TargetPricedCost.Applies(card, proposal.Definition)
+            || proposal.Definition.TargetRequests[0].MaxTargets != 1) return null;
         var mana = new ManaAvailability(proposal.Payment!.Context);
         var spend = CastSpend.For(card, proposal.Caster, proposal.Alternative);
-        return target => TargetPricedCost.With(card, target, () => mana.CanPayWithAnySource(
+        return target => TargetPricedCost.With(card, [target], () => mana.CanPayWithAnySource(
             CostReduction.TotalCost(card, proposal.Caster, context.Game.AllPlayers, proposal.Alternative,
                 proposal.Additional, xValue: proposal.X),
             spend, card));

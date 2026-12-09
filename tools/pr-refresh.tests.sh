@@ -163,8 +163,23 @@ cp "$here/pr-refresh.sh" tools/
 # The real list may be empty: the copy under test gets a sample entry.
 sed -i '/^FLAKY_TESTS=($/a SampleTests.FailsNowAndThen' tools/pr-refresh.sh
 cp "$here/../scripts/merge-rows.py" "$here/../scripts/generated-tables.tsv" scripts/
-# The baseline script builds the solution: here it only says it was called.
-printf 'import os\nopen(os.path.join(os.environ["FAKE_GH"], "banned-calls"), "a").write("update\\n")\n' >scripts/banned-api-baseline.py
+# The baseline script builds the solution: here it says it was called, and when
+# $FAKE_GH/uses says what the build would report, the real one runs on that.
+cp "$here/../scripts/banned-api-baseline.py" scripts/banned_real.py
+cat >scripts/banned-api-baseline.py <<'EOF'
+import os, sys
+fake = os.environ["FAKE_GH"]
+open(os.path.join(fake, "banned-calls"), "a").write("update\n")
+uses = os.path.join(fake, "uses")
+if os.path.exists(uses):
+    sys.dont_write_bytecode = True
+    import banned_real as real
+    real.PROJECTS = ["Majik.Core"]
+    real.subprocess.run = lambda *a, **k: None
+    real.reported = lambda project: {(s, f): int(n) for s, f, n in real.rows(uses)}
+    real.update(False)
+EOF
+mkdir -p Majik.Core && : >Majik.Core/BannedApiFunnels.tsv
 mkdir -p Majik.Core.Tests/Zones Majik.Core.Tests/Multiplayer Majik.Core.Api.Tests/DeckCoverage
 printf '# kind\tfile\tcount\nadd\tA.cs\t2\nadd\tB.cs\t1\n' >Majik.Core.Tests/Zones/zone-funnel-sites.tsv
 printf 'deck\tlist\tcard\tcopies\tstatus\tdetail\nBurn\tmain\tBolt\t4\tworks\t\n' >Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv
@@ -614,6 +629,46 @@ check "main is never pushed to" line "SKIPPED main *"
 check "nor was it moved" test "$(tip main)" == "$main_before"
 check "no merge file is left" test -z "$(git status --porcelain)"
 check "no worktree, ref or temporary folder is left" no_leftovers
+
+# ---- a branch that adds a ban (#5184, as on #5175) --------------------------------
+
+BASELINE=Majik.Core/BannedApiBaseline.tsv
+# row <after file> <symbol> <file> <count>: a baseline row after S's row of that file
+row() { sed -i "/^S\t$1\t/a $2\t$3\t$4" $BASELINE; }
+# uses <symbol file count>...: what the build of the merged tree reports
+uses() { printf '%s\t%s\t%s\n' "$@" >"$FAKE_GH/uses"; }
+
+branch pr-ban 'row a.cs New a.cs 2; growth New'
+branch pr-ban-raised 'row a.cs New a.cs 2; growth New'
+branch pr-ban-twice 'row c.cs Twice c.cs 2'
+# main adds rows to the same table, beside the branch's, and lowers one.
+row a.cs S aa.cs 1; row a.cs Twice a.cs 1; low b.cs 3; growth m
+git commit -qam 'main adds rows' && git push -q origin main
+main_before=$(git rev-parse main)
+check "the baseline conflicts for a text merge" bash -c '! git merge-tree --write-tree main pr-ban'
+
+no_drift
+uses New a.cs 2  S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3
+run --branch pr-ban
+check "a branch that adds a ban is refreshed" line "REGENERATED pr-ban*"
+check "it holds main" merged pr-ban
+check "with the new ban's row and main's" test "$(file pr-ban $BASELINE | grep -v '^#')" == \
+    "$(printf '%s\t%s\t%s\n' New a.cs 2  S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3)"
+check "and both growth rows" test "$(file pr-ban Majik.TestSupport/ratchet-growth.tsv | grep -cE '^r.(New|m).')" == 2
+
+no_drift
+uses New a.cs 2  New aa.cs 1  S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3
+run --branch pr-ban-raised
+check "more uses of the new ban than the branch recorded need an agent" line "NEEDS-AGENT pr-ban-raised *baseline would grow*"
+check "the branch is untouched" untouched pr-ban-raised
+
+no_drift
+uses S a.cs 4  Twice a.cs 1  S aa.cs 1  S b.cs 3  S c.cs 3  Twice c.cs 2
+run --branch pr-ban-twice
+check "a total above both parents needs an agent" line "NEEDS-AGENT pr-ban-twice *regression*Twice 3*"
+check "the branch is untouched" untouched pr-ban-twice
+
+check "nothing of those is left either" no_leftovers
 
 if ((failures)); then
     echo "pr-refresh: $failures check(s) failed"
