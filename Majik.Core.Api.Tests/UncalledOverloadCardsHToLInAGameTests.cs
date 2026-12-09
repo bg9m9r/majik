@@ -52,6 +52,21 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
     private static ActivatedAbility Ability(Permanent permanent) =>
         permanent.Abilities.OfType<ActivatedAbility>().Single();
 
+    // ---------------------------------------------------------------- devotion (CR 700.5)
+
+    [Fact]
+    public async Task GrayMerchant_CountsHybridAndPhyrexianSymbols()
+    {
+        using var game = NewGame();
+        Put(game, game.Alice, "Murderous Redcap"); // {2}{B/R}{B/R}
+        Put(game, game.Alice, "Vault Skirge");     // {1}{B/P}
+
+        game.Enter(game.Alice, "Gray Merchant of Asphodel"); // {3}{B}{B}
+        await game.ResolveAsync();
+
+        game.Bob.LifeTotal.Should().Be(15, "two hybrid, one Phyrexian and its own two");
+    }
+
     // ---------------------------------------------------------------- Harbinger of the Seas
 
     [Fact]
@@ -499,13 +514,15 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
         using var game = NewGame();
         var permanent = Put(game, game.Alice, name);
         permanent.ChangeController(game.Bob);
+        await game.RunTurnAsync(game.Bob, turn: 2); // so it may be tapped (CR 302.6)
+        var hand = game.Bob.Zones.Hand.GetCards().Count();
         game.AddMana(game.Bob, mana);
         (await game.ActivateAsync(game.Bob, Ability(permanent))).Should().BeTrue();
         Die(game, permanent);
 
         await game.ResolveAsync();
 
-        (game.Bob.Zones.Hand.GetCards().Count() + Count(game.Bob, "Elf Warrior")).Should().Be(1);
+        (game.Bob.Zones.Hand.GetCards().Count() - hand + Count(game.Bob, "Elf Warrior")).Should().Be(1);
         (game.Alice.Zones.Hand.GetCards().Count() + Count(game.Alice, "Elf Warrior")).Should().Be(0);
     }
 
@@ -533,6 +550,7 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
         await Cast(game, game.Alice, "Giant Growth", "G", dancer);
         game.Alice.Zones.Hand.GetCards().Should().ContainSingle("not an Aura spell");
 
+        game.SetTurn(game.Bob, turn: 2);
         await Cast(game, game.Bob, "Ethereal Armor", "W", dancer);
         game.Alice.Zones.Hand.GetCards().Should().ContainSingle("the opponent cast it");
     }
@@ -653,6 +671,21 @@ public sealed class UncalledOverloadCardsHToLInAGameTests
     }
 
     // ---------------------------------------------------------------- Lunar Convocation
+
+    [Theory]
+    [InlineData("Wastes")]
+    [InlineData("Wooded Foothills")]
+    public async Task Guildpact_ALandPaysForASpellWithAnAbilityItsNewTypesGive(string name)
+    {
+        using var game = NewGame();
+        Put(game, game.Alice, "Leyline of the Guildpact");
+        var land = Put(game, game.Alice, name);
+        var elf = InHand(game, game.Alice, "Llanowar Elves");
+
+        (await game.CastAsync(game.Alice, elf)).Should().BeTrue("it taps for {G} as a Forest (CR 305.6)");
+
+        land.IsTapped.Should().BeTrue();
+    }
 
     [Fact]
     [Validates("Lunar Convocation", 1)]
