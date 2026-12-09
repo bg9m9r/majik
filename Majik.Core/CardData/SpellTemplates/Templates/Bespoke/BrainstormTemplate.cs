@@ -58,35 +58,36 @@ public sealed class BrainstormTemplate : ISpellTemplate
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect("Brainstorm", async rc =>
         {
+            var you = rc.YouOf(caster);
             // 1) Draw three cards.
             for (var i = 0; i < 3; i++)
             {
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
+                var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {
-                    caster.MarkTriedToDrawFromEmptyLibrary();
+                    you.MarkTriedToDrawFromEmptyLibrary();
                     break;
                 }
-                Fx.CompleteDraw(caster, top);
+                Fx.CompleteDraw(you, top);
             }
 
             // 2) The caster picks two cards from hand and their order, the
             //    first picked ending up on top.
-            var hand = caster.Zones.Hand.GetCards().ToList();
+            var hand = you.Zones.Hand.GetCards().ToList();
             var returnCount = Math.Min(2, hand.Count);
             if (returnCount == 0) return;
 
             // With no agent to ask: the two newest cards, the newest on top.
-            IReadOnlyList<ICard> ordered = rc.Decisions.IsSeated(caster)
-                ? await rc.Decisions.OrderFromHandAsync(caster, hand, returnCount, BotIntent.LibraryReorder)
+            IReadOnlyList<ICard> ordered = rc.Decisions.IsSeated(you)
+                ? await rc.Decisions.OrderFromHandAsync(you, hand, returnCount, BotIntent.LibraryReorder)
                     .ConfigureAwait(false)
                 : hand.Skip(hand.Count - returnCount).Reverse().ToList();
 
             // Library top is index 0 (see LibrarySpellFactory.DrawCards_).
             for (var i = ordered.Count - 1; i >= 0; i--)
             {
-                caster.Zones.Hand.RemoveCard(ordered[i]);
-                caster.Zones.Library.InsertCardAt(0, ordered[i]);
+                you.Zones.Hand.RemoveCard(ordered[i]);
+                you.Zones.Library.InsertCardAt(0, ordered[i]);
             }
         }) });
 }

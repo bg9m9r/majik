@@ -45,11 +45,12 @@ public sealed class RevealUntilArtifactToBattlefieldTemplate : ISpellTemplate
     private static SpellDefinition MadcapExperimentSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("Madcap Experiment", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext("Madcap Experiment", rc =>
         {
+            var you = rc.YouOf(caster);
             var revealed = new List<ICard>();
             ICard? artifact = null;
-            foreach (var card in caster.Zones.Library.GetCards().ToList())
+            foreach (var card in you.Zones.Library.GetCards().ToList())
             {
                 revealed.Add(card);
                 if (card.HasType(CardType.Artifact))
@@ -61,20 +62,20 @@ public sealed class RevealUntilArtifactToBattlefieldTemplate : ISpellTemplate
 
             foreach (var card in revealed)
             {
-                caster.Zones.Library.RemoveCard(card);
+                you.Zones.Library.RemoveCard(card);
                 if (ReferenceEquals(card, artifact))
                 {
-                    caster.Zones.Battlefield.AddCard(card);
+                    you.Zones.Battlefield.AddCard(card);
                     card.SetZone(ZoneType.Battlefield);
                 }
                 else
                 {
                     // Bottomed — append (lossy "random order" v1).
-                    caster.Zones.Library.AddCard(card);
+                    you.Zones.Library.AddCard(card);
                 }
             }
 
             // Damage to the caster equals the number of cards revealed.
-            if (revealed.Count > 0) Majik.Core.Primitives.Fx.DealDamage(caster, revealed.Count); // #3991: damage, from the spell
+            if (revealed.Count > 0) Majik.Core.Primitives.Fx.DealDamage(you, revealed.Count); // #3991: damage, from the spell
         }) });
 }

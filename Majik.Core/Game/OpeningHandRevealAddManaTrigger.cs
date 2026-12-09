@@ -159,12 +159,13 @@ public sealed class OpeningHandRevealAddManaTrigger
             $"{sourceCard.Name}: add {manaPayload} (opening-hand reveal rider, CR 103.6)",
             rc =>
             {
+                var you = rc.YouOf(revealer);
                 // CR 605.1a — mana abilities resolve; the controller
                 // receives the mana immediately. Parse once inside the
                 // closure rather than at schedule time so the cost object
                 // is never stale even if future code adjusts the mana
                 // payload (currently it's always a constant string).
-                revealer.AddManaToPool(ManaCost.Parse(manaPayload), rc.ManaSource(sourceCard as Card), Majik.Core.Mana.ManaDuration.Step);
+                you.AddManaToPool(ManaCost.Parse(manaPayload), rc.ManaSource(sourceCard as Card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         delayed = new DelayedTriggeredAbility(

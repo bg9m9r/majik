@@ -200,6 +200,34 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
         AbilitySitesIn(file, code).Count(s => s.Why is not null).Should().Be(sites);
     }
 
+    [Theory]
+    // #5274 — a spell template's bind context names the player it was bound
+    // for (ctx.Caster), read directly or through a local; a copy's or another
+    // caster's "you" is the resolving controller.
+    [InlineData("Effect.WithContext(\"x\", rc => Fx.Mill(ctx.Caster, 1))", 1)]
+    [InlineData("new Effect(\"x\", () => { var c = ctx.Caster; Fx.Mill(c, 1); })", 1)]
+    [InlineData("Effect.WithContext(\"x\", rc => Fx.Mill(target.Controller ?? ctx.Caster, 1))", 0)]
+    [InlineData("Effect.WithContext(\"x\", rc => Fx.Mill(rc.YouOf(ctx.Caster), 1))", 0)]
+    public void TheAbilityReader_FindsATemplatesBoundCaster(string effect, int sites)
+    {
+        var code = $$"""
+            class T { static IEffect Build(SpellBindContext ctx, Card target) => {{effect}}; }
+            """;
+        AbilitySitesIn("CardData/SpellTemplates/T.cs", code).Count(s => s.Why is not null).Should().Be(sites);
+    }
+
+    [Fact]
+    public void TheAbilityReader_FindsATemplatesBoundCasterLocal()
+    {
+        const string code = """
+            class T { static SpellDefinition Build(SpellBindContext ctx) {
+                var caster = ctx.Caster;
+                return new SpellDefinition(EffectFactory: _ => new IEffect[] { new Effect("x", () => Fx.Mill(caster, 1)) });
+            } }
+            """;
+        AbilitySitesIn("CardData/SpellTemplates/T.cs", code).Count(s => s.Why is not null).Should().Be(1);
+    }
+
     [Fact]
     public void TheAbilityReader_LeavesADelayedTriggerToItsMaker()
     {
@@ -306,6 +334,15 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
                         return Where(read);
                     continue;
                 }
+                // A spell template's bind context: its Caster is the player the
+                // template was bound for, not the spell's controller as it resolves.
+                if (decl is ParameterSyntax { Type: { } bindType } && bindType.ToString() == "SpellBindContext"
+                    && id.Parent is MemberAccessExpressionSyntax { Name.Identifier.Text: "Caster" } casterRead
+                    && casterRead.Expression == id && !effects.Span.Contains(decl.Span)
+                    && !FallbackOfALiveRead(id)
+                    && !(casterRead.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax helper }
+                        && Reviewed.Any(r => helper.Expression.ToString().EndsWith(r, StringComparison.Ordinal))))
+                    return Where(casterRead);
                 if (HeldByTheBuilder(decl, creation, effects))
                 {
                     if (!trigger && FallbackOfALiveRead(id)) continue;
@@ -340,7 +377,13 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
         && decl.Ancestors().FirstOrDefault(a => a is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or LambdaExpressionSyntax)
             is { } holder
         && creation.Ancestors().Contains(holder)
-        && IsEarlierPlayer(decl);
+        && (IsEarlierPlayer(decl) || IsBoundCaster(decl));
+
+    /// <summary>A local read from a spell template's <c>ctx.Caster</c>: the player
+    /// the template was bound for (#5274).</summary>
+    private static bool IsBoundCaster(SyntaxNode decl) =>
+        decl is VariableDeclaratorSyntax { Initializer.Value: MemberAccessExpressionSyntax { Name.Identifier.Text: "Caster" } read }
+        && read.Expression.ToString() == "ctx";
 
     /// <summary><c>x.Controller ?? player</c>: a live read, the player only its fallback.</summary>
     private static bool FallbackOfALiveRead(IdentifierNameSyntax id)

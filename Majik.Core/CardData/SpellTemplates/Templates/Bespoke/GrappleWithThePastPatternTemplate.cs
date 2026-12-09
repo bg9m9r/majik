@@ -62,7 +62,7 @@ public sealed class GrappleWithThePastPatternTemplate : ISpellTemplate
                 "or land card from your graveyard to your hand.",
                 // The registered agent drives the "you may" decision via
                 // ChooseFromPileAsync (no test selector at the live cast).
-                ctx => MillThenMayReturnAsync(caster, MillCount, returnSelector: null, ctx)),
+                ctx => MillThenMayReturnAsync(ctx.YouOf(caster), MillCount, returnSelector: null, ctx)),
         });
 
     /// <summary>Cards the pattern mills (its printed "mill three").</summary>

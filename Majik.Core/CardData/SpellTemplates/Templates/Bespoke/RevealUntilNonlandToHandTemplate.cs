@@ -41,10 +41,11 @@ public sealed class RevealUntilNonlandToHandTemplate : ISpellTemplate
     private static SpellDefinition TreasureHuntSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("Treasure Hunt", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext("Treasure Hunt", rc =>
         {
+            var you = rc.YouOf(caster);
             var revealed = new List<ICard>();
-            foreach (var card in caster.Zones.Library.GetCards().ToList())
+            foreach (var card in you.Zones.Library.GetCards().ToList())
             {
                 revealed.Add(card);
                 if (!card.HasType(CardType.Land)) break;
@@ -52,8 +53,8 @@ public sealed class RevealUntilNonlandToHandTemplate : ISpellTemplate
 
             foreach (var card in revealed)
             {
-                caster.Zones.Library.RemoveCard(card);
-                caster.Zones.Hand.AddCard(card);
+                you.Zones.Library.RemoveCard(card);
+                you.Zones.Hand.AddCard(card);
                 card.SetZone(ZoneType.Hand);
             }
         }) });

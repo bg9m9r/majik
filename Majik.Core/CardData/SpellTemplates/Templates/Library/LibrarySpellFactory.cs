@@ -50,22 +50,24 @@ internal static class LibrarySpellFactory
     internal static SpellDefinition MillSelfSpell(Player caster, int n) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"mill self {n}", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"mill self {n}", rc =>
         {
-            MillAction.Apply(caster, n);
+            var you = rc.YouOf(caster);
+            MillAction.Apply(you, n);
         }) });
 
     internal static SpellDefinition EachOpponentMillsSpell(Player caster, int n) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: p => new IEffect[] { new Effect($"each opponent mills {n}", () =>
+        EffectFactory: p => new IEffect[] { Effect.WithContext($"each opponent mills {n}", rc =>
         {
+            var you = rc.YouOf(caster);
             // Opponents are resolved via ChosenSpellParams.AllPlayers when
             // SpellCastFlow is updated to pass the full player list.
             // Until then, tests can supply players via the params.
             if (p.AllPlayers != null)
             {
-                foreach (var pl in p.AllPlayers.Where(pl => !ReferenceEquals(pl, caster)))
+                foreach (var pl in p.AllPlayers.Where(pl => !ReferenceEquals(pl, you)))
                     MillAction.Apply(pl, n);
             }
         }) });
@@ -89,16 +91,17 @@ internal static class LibrarySpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect($"surveil {n}", async ctx =>
         {
-            var peeked = SurveilAction.Peek(caster, n);
-            if (SurveilAction.NothingToSee(caster, n, peeked)) return;
+            var you = ctx.YouOf(caster);
+            var peeked = SurveilAction.Peek(you, n);
+            if (SurveilAction.NothingToSee(you, n, peeked)) return;
 
             // Consult the registered agent when available; fall back to the
             // pre-agent default (all-to-graveyard) when none is registered.
             // TODO: remove sync-over-async once IEffect.Execute becomes async.
             SurveilAction.SurveilDecision decision;
-            if (ctx.Decisions.IsSeated(caster))
+            if (ctx.Decisions.IsSeated(you))
             {
-                decision = await ctx.Decisions.SurveilAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
+                decision = await ctx.Decisions.SurveilAsync(you, ctx.Game, peeked).ConfigureAwait(false);
             }
             else
             {
@@ -106,7 +109,7 @@ internal static class LibrarySpellFactory
                     ToGraveyard: peeked.ToList(),
                     TopOrder: Array.Empty<ICard>());
             }
-            SurveilAction.Apply(caster, n, decision);
+            SurveilAction.Apply(you, n, decision);
         }) });
 
     internal static SpellDefinition ScryNSpell(Player caster, int n, int drawAfter) => new(
@@ -114,16 +117,17 @@ internal static class LibrarySpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect("scry+draw", async ctx =>
         {
-            var peeked = ScryAction.Peek(caster, n);
-            if (!ScryAction.NothingToSee(caster, n, peeked))
+            var you = ctx.YouOf(caster);
+            var peeked = ScryAction.Peek(you, n);
+            if (!ScryAction.NothingToSee(you, n, peeked))
             {
                 // Consult the registered agent when available; fall back to the
                 // pre-agent default (all-to-bottom) when none is registered.
                 // TODO: remove sync-over-async once IEffect.Execute becomes async.
                 ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(caster))
+                if (ctx.Decisions.IsSeated(you))
                 {
-                    decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
+                    decision = await ctx.Decisions.ScryAsync(you, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {
@@ -131,10 +135,10 @@ internal static class LibrarySpellFactory
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                ScryAction.Apply(caster, n, decision);
+                ScryAction.Apply(you, n, decision);
             }
 
-            if (drawAfter > 0) DrawCards_(caster, drawAfter);
+            if (drawAfter > 0) DrawCards_(you, drawAfter);
         }) });
 
     /// <summary>CR 115.1 — the printed target phrase ("target creature card
@@ -189,6 +193,7 @@ internal static class LibrarySpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect("reanimate to battlefield", async rc =>
             {
+                var youPlayer = rc.YouOf(caster);
                 if (target is not ICard card) return;
                 var owner = card.Owner;
                 if (owner == null) return;
@@ -202,7 +207,7 @@ internal static class LibrarySpellFactory
                 // card, or it enters tapped", CR 614.12 "as this enters,
                 // choose") is asked, and its enters abilities trigger (CR
                 // 603.6a).
-                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, caster, rc, zones)
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, youPlayer, rc, zones)
                     .ConfigureAwait(false);
             }) };
         });
@@ -215,6 +220,7 @@ internal static class LibrarySpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect($"return all {kindRaw} from gy", async rc =>
         {
+            var you = rc.YouOf(caster);
             // Lossy v1: every card in the caster's graveyard returns to the
             // caster's battlefield. Type/subtype/supertype filter from the
             // oracle text is ignored — the resolver does not enforce it and
@@ -228,12 +234,12 @@ internal static class LibrarySpellFactory
             // zone mutation (the fallback below) bypasses CardMovedEvent and
             // TriggerManager never observes the moves. Mirrors the single-
             // target ReanimateToBattlefieldSpell fix from PR #165.
-            var snapshot = caster.Zones.Graveyard.GetCards().ToList();
+            var snapshot = you.Zones.Graveyard.GetCards().ToList();
             foreach (var card in snapshot)
             {
                 // #4710 — the awaited move, so a choice made as each one
                 // enters (CR 614.1c, 614.12) is asked.
-                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, caster, rc, zones)
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, you, rc, zones)
                     .ConfigureAwait(false);
             }
         }) });
@@ -273,6 +279,7 @@ internal static class LibrarySpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect($"impulse {n} -> {restDestination}", async ctx =>
         {
+            var you = ctx.YouOf(caster);
             // Every revealed card is eligible at this template tier — the
             // calling template doesn't enforce a type / colour filter
             // (cards that need a filter use the named factory pattern
@@ -280,7 +287,7 @@ internal static class LibrarySpellFactory
             // from the entire reveal pile.
             await Majik.Core.Zones.RevealAndChoose.RevealTopAndChooseAsync(
                 ctx: ctx,
-                caster: caster,
+                caster: you,
                 count: n,
                 eligiblePredicate: _ => true,
                 optional: optional,
@@ -300,30 +307,31 @@ internal static class LibrarySpellFactory
         Player caster, int n, int k, ZoneType restDestination) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"impulse {k}/{n} -> {restDestination}", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"impulse {k}/{n} -> {restDestination}", rc =>
         {
-            var library = caster.Zones.Library.GetCards().Take(n).ToList();
+            var you = rc.YouOf(caster);
+            var library = you.Zones.Library.GetCards().Take(n).ToList();
             if (library.Count == 0) return;
             var kept = Math.Min(k, library.Count);
             for (var i = 0; i < kept; i++)
             {
                 var keep = library[i];
-                caster.Zones.Library.RemoveCard(keep);
-                caster.Zones.Hand.AddCard(keep);
+                you.Zones.Library.RemoveCard(keep);
+                you.Zones.Hand.AddCard(keep);
                 keep.SetZone(ZoneType.Hand);
             }
             for (var i = kept; i < library.Count; i++)
             {
                 var c = library[i];
-                caster.Zones.Library.RemoveCard(c);
+                you.Zones.Library.RemoveCard(c);
                 if (restDestination == ZoneType.Graveyard)
                 {
-                    caster.Zones.Graveyard.AddCard(c);
+                    you.Zones.Graveyard.AddCard(c);
                     c.SetZone(ZoneType.Graveyard);
                 }
                 else
                 {
-                    caster.Zones.Library.AddCard(c);
+                    you.Zones.Library.AddCard(c);
                 }
             }
         }) });

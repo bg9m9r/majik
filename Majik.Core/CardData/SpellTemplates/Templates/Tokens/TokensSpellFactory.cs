@@ -13,38 +13,42 @@ internal static class TokensSpellFactory
     internal static SpellDefinition CreateTreasureTokensSpell(Player caster, int count) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"create {count} Treasure", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"create {count} Treasure", rc =>
         {
+            var you = rc.YouOf(caster);
             for (var i = 0; i < count; i++)
-                TokenFactory.CreateTreasure(caster);
+                TokenFactory.CreateTreasure(you);
         }) });
 
     internal static SpellDefinition CreateFoodTokensSpell(Player caster, int count) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"create {count} Food", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"create {count} Food", rc =>
         {
+            var you = rc.YouOf(caster);
             for (var i = 0; i < count; i++)
-                TokenFactory.CreateFood(caster);
+                TokenFactory.CreateFood(you);
         }) });
 
     internal static SpellDefinition CreateClueTokensSpell(Player caster, int count) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"create {count} Clue", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"create {count} Clue", rc =>
         {
+            var you = rc.YouOf(caster);
             for (var i = 0; i < count; i++)
-                Majik.Core.Primitives.Fx.Investigate(caster);
+                Majik.Core.Primitives.Fx.Investigate(you);
         }) });
 
     // CR 701.30 — "To investigate" means to create a Clue token.
     internal static SpellDefinition InvestigateNTimesSpell(Player caster, int count) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"investigate {count}", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"investigate {count}", rc =>
         {
+            var you = rc.YouOf(caster);
             for (var i = 0; i < count; i++)
-                Majik.Core.Primitives.Fx.Investigate(caster);
+                Majik.Core.Primitives.Fx.Investigate(you);
         }) });
 
     internal static SpellDefinition CreateTokensSpell(
@@ -54,8 +58,9 @@ internal static class TokensSpellFactory
         Majik.Core.Cards.Types.CardType? extraType = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"create {count} {power}/{toughness}", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"create {count} {power}/{toughness}", rc =>
         {
+            var you = rc.YouOf(caster);
             // CR 111.4 — each word of the printed subtypes ("Human Monk").
             // The lookup is best-effort: an unrecognised word adds none.
             var subtypes = new List<Majik.Core.Cards.Types.CardSubtype>();
@@ -83,7 +88,7 @@ internal static class TokensSpellFactory
                 ExtraTypes: extraType is { } type ? [type] : null);
 
             for (var i = 0; i < count; i++)
-                TokenFactory.CreateOnBattlefield(spec, caster);
+                TokenFactory.CreateOnBattlefield(spec, you);
         }) });
 
     /// <summary>

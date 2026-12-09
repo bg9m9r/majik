@@ -79,7 +79,8 @@ public sealed class RevealNPutAnyNumberOntoBattlefieldTemplate : ISpellTemplate
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect("RevealNPutAnyNumberOntoBattlefield", async rc =>
         {
-            var revealed = caster.Zones.Library.GetCards().Take(n).ToList();
+            var youPlayer = rc.YouOf(caster);
+            var revealed = youPlayer.Zones.Library.GetCards().Take(n).ToList();
 
             foreach (var card in revealed)
             {
@@ -88,20 +89,20 @@ public sealed class RevealNPutAnyNumberOntoBattlefieldTemplate : ISpellTemplate
                     // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
                     // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
                     // enters, choose") is asked.
-                    await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, caster, rc).ConfigureAwait(false);
+                    await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, youPlayer, rc).ConfigureAwait(false);
                     continue;
                 }
 
-                caster.Zones.Library.RemoveCard(card);
+                youPlayer.Zones.Library.RemoveCard(card);
                 if (restToHand)
                 {
-                    caster.Zones.Hand.AddCard(card);
+                    youPlayer.Zones.Hand.AddCard(card);
                     card.SetZone(ZoneType.Hand);
                 }
                 else
                 {
                     // Bottomed — append in reveal order (lossy "random order" v1).
-                    caster.Zones.Library.AddCard(card);
+                    youPlayer.Zones.Library.AddCard(card);
                 }
             }
         }) });

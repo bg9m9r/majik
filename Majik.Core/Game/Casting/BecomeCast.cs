@@ -176,9 +176,9 @@ internal sealed class BecomeCast : ICastStage
         IReadOnlyList<IEffect> finalEffects = effects;
         if (alternativeCost != null)
         {
-            finalEffects = finalEffects.Append(new Effect(
+            finalEffects = finalEffects.Append(Effect.WithContext(
                 $"{alternativeCost.Description} cleanup",
-                () => alternativeCost.OnResolved(card, caster))).ToList();
+                rc => alternativeCost.OnResolved(card, rc.YouOf(caster)))).ToList();
         }
 
         // CR 702.27c — Buyback. If the optional buyback additional cost was
@@ -189,9 +189,9 @@ internal sealed class BecomeCast : ICastStage
         var buyback = mergedAdditional.OfType<BuybackAdditionalCost>().FirstOrDefault();
         if (buyback != null)
         {
-            finalEffects = finalEffects.Append(new Effect(
+            finalEffects = finalEffects.Append(Effect.WithContext(
                 "Buyback — return spell to hand on resolve (CR 702.27c)",
-                () => buyback.ReturnOnResolve(caster))).ToList();
+                rc => buyback.ReturnOnResolve(rc.YouOf(caster)))).ToList();
         }
 
         return finalEffects;

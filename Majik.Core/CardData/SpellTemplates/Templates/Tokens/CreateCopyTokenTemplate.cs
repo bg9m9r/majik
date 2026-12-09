@@ -57,7 +57,7 @@ public sealed class CreateCopyTokenTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect("create copy token", () =>
+                return new IEffect[] { Effect.WithContext("create copy token", rc =>
                 {
                     if (target is not Creature src) return;
                     var keywords = src.Abilities
@@ -80,7 +80,7 @@ public sealed class CreateCopyTokenTemplate : ISpellTemplate
                     // Spawn under the spell's caster, not the source's owner —
                     // CR 707.2: a copy token's controller is the controller
                     // of the effect creating it.
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones: null);
+                    TokenFactory.CreateOnBattlefield(spec, rc.YouOf(caster), zones: null);
                 }) };
             });
     }

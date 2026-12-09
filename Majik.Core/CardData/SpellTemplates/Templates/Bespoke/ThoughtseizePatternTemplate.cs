@@ -54,6 +54,7 @@ public sealed class ThoughtseizePatternTemplate : ISpellTemplate
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect("thoughtseize", async ctx =>
             {
+                var you = ctx.YouOf(caster);
                 if (target is not Player tp) return;
                 // CR 701.20 — "Target player reveals their hand": the whole
                 // hand is shown to every player while the spell resolves,
@@ -64,7 +65,7 @@ public sealed class ThoughtseizePatternTemplate : ISpellTemplate
                 var pick = await HandChoice.ChooseAsync(ctx, tp,
                     c => !c.HasType(Majik.Core.Cards.Types.CardType.Land)).ConfigureAwait(false);
                 if (pick != null) Majik.Core.Primitives.Fx.DiscardCard(tp, pick, wasCost: false, eventBus);
-                Fx.LoseLife(caster, lifeLoss);
+                Fx.LoseLife(you, lifeLoss);
             }) };
         });
 }

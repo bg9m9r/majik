@@ -42,9 +42,10 @@ internal static class CountersSpellFactory
     internal static SpellDefinition CreaturesGetPlusCounterSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("+1/+1 counter to each", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext("+1/+1 counter to each", rc =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
+            var you = rc.YouOf(caster);
+            foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
                 CountersService.Add(c, CounterType.PlusOnePlusOne, 1);
             }
@@ -113,7 +114,8 @@ internal static class CountersSpellFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: chosen => new IEffect[] { Effect.WithContext($"each {named.Text} {p:+#;-#;0}/{t:+#;-#;0} EOT", ctx =>
             {
-                foreach (var c in named.Select(caster, chosen, ctx.Game?.TurnState))
+                var you = ctx.YouOf(caster);
+                foreach (var c in named.Select(you, chosen, ctx.Game?.TurnState))
                 {
                     if (c.ActiveEffects != null)
                     {
@@ -132,9 +134,10 @@ internal static class CountersSpellFactory
         ContinuousEffectsService effects) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"creatures +{p}/+{t} EOT", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"creatures +{p}/+{t} EOT", rc =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
+            var you = rc.YouOf(caster);
+            foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
                 effects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
             }
@@ -145,9 +148,10 @@ internal static class CountersSpellFactory
         ContinuousEffectsService effects) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"creatures gain {keyword} EOT", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"creatures gain {keyword} EOT", rc =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
+            var you = rc.YouOf(caster);
+            foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
                 effects.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
             }

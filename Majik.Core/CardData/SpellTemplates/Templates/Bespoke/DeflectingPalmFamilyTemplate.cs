@@ -113,10 +113,11 @@ public sealed class DeflectingPalmFamilyTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("deflecting-palm-family", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("deflecting-palm-family", rc =>
             {
-                var onPrevent = BuildRider(riderKind, caster, (object?)ctx.Card ?? caster);
-                bus.Register(new PreventNextDamageFromChosenSourceShield(caster, onPrevent, ctx.Card));
+                var you = rc.YouOf(caster);
+                var onPrevent = BuildRider(riderKind, you, (object?)ctx.Card ?? you);
+                bus.Register(new PreventNextDamageFromChosenSourceShield(you, onPrevent, ctx.Card));
             }) });
     }
 

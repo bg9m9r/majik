@@ -69,7 +69,8 @@ public static class CascadeAction
             $"{cardName} — Cascade (CR 702.85)",
             async rc =>
             {
-                var result = await CascadeAsync(rc, controller, sourceManaValue, willCast)
+                var you = rc.YouOf(controller);
+                var result = await CascadeAsync(rc, you, sourceManaValue, willCast)
                     .ConfigureAwait(false);
                 onCascadeResolved?.Invoke(result);
             });

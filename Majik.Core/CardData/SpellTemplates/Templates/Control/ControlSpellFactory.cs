@@ -68,10 +68,11 @@ internal static class ControlSpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("gain control", () =>
+            return new IEffect[] { Effect.WithContext("gain control", rc =>
             {
+                var you = rc.YouOf(caster);
                 if (target is Permanent perm)
-                    effects.Register(ControlEffects.Gain(perm, caster));
+                    effects.Register(ControlEffects.Gain(perm, you));
             }) };
         });
 

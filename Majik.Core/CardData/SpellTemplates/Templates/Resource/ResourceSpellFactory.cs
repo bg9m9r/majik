@@ -13,7 +13,7 @@ internal static class ResourceSpellFactory
     internal static SpellDefinition DrawNSpell(int n, Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"draw {n}", () => DrawCards_(caster, n)) });
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"draw {n}", rc => DrawCards_(rc.YouOf(caster), n)) });
 
     internal static SpellDefinition DiscardNSpell(int n, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
@@ -42,12 +42,12 @@ internal static class ResourceSpellFactory
     internal static SpellDefinition YouGainLifeSpell(int n, Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"you gain {n}", () => Fx.GainLife(caster, n)) });
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"you gain {n}", rc => Fx.GainLife(rc.YouOf(caster), n)) });
 
     internal static SpellDefinition YouLoseLifeSpell(int n, Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"you lose {n}", () => Fx.LoseLife(caster, n)) });
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"you lose {n}", rc => Fx.LoseLife(rc.YouOf(caster), n)) });
 
     internal static SpellDefinition EachPlayerDrawsSpell(int n) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,

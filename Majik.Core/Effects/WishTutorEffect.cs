@@ -231,7 +231,8 @@ public sealed class WishTutorEffect
             $"wish-tutor: {PileLabel}",
             async ctx =>
             {
-                var decisions = ctx.DecisionsOf(caster);
-                await ResolveAsync(caster, decisions, ctx.Game, ctx.Ct).ConfigureAwait(false);
+                var you = ctx.YouOf(caster);
+                var decisions = ctx.DecisionsOf(you);
+                await ResolveAsync(you, decisions, ctx.Game, ctx.Ct).ConfigureAwait(false);
             });
 }
