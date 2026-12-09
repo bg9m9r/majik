@@ -74,14 +74,10 @@ public sealed class Cr707CopyInAGameTests
         t.Problems.Should().BeEmpty();
         zone.Should().NotBe(ZoneType.Library, "the read step ran");
         metamorph.Zone.Should().NotBe(ZoneType.Hand, "the Metamorph was cast");
-        // Today the Metamorph stays a 0/0 creature and dies.
-        ExpectedFailure.Because(LayerIssues.CopyExceptions, () =>
-        {
-            zone.Should().Be(ZoneType.Battlefield, "a copy of a land is not a 0/0 creature");
-            copy!.Name.Should().Be("Mutavault");
-            copy.Types.Should().BeEquivalentTo(["Artifact", "Land"]);
-            copy.Power.Should().BeNull();
-        });
+        zone.Should().Be(ZoneType.Battlefield, "a copy of a land is not a 0/0 creature");
+        copy!.Types.Should().BeEquivalentTo(["Artifact", "Land"]);
+        copy.Power.Should().BeNull();
+        ExpectedFailure.Because(LayerIssues.CopyNameAndTypes, () => copy.Name.Should().Be("Mutavault"));
     }
 
     /// <summary>Spark Double copying a legendary creature: "it isn't legendary" is part
