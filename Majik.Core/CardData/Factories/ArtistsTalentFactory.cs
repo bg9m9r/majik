@@ -140,11 +140,11 @@ public static class ArtistsTalentFactory
         // a card. If you do, draw a card." (CR 603.2 — active from level 1,
         // no level gate.)
         // ----------------------------------------------------------------
-        var rummageEffect = new Effect(
+        var rummageEffect = Effect.WithContext(
             $"{CardName}: Level 1 — you may discard a card; if you do, draw a card",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 701.16 — discard. v1 deterministic "may": always discard
                 // when the hand is non-empty (last in hand, matching Faithless

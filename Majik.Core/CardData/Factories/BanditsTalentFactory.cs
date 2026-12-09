@@ -143,7 +143,7 @@ public static class BanditsTalentFactory
             $"{CardName}: each opponent discards two cards unless they discard a nonland",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opponent in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 701.8 — each opponent makes the choice. v1: the
@@ -196,11 +196,11 @@ public static class BanditsTalentFactory
         // ----------------------------------------------------------------
         Player? upkeepOpponent = null;
 
-        var upkeepCondition = new EventTriggerCondition<StepStartedEvent>((e, _) =>
+        var upkeepCondition = new EventTriggerCondition<StepStartedEvent>((e, ability) =>
         {
             if (e.StepType != StepStateType.Upkeep) return false;
             // CR 102.1 — an opponent is any player other than the controller.
-            if (ReferenceEquals(e.Player, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(e.Player, Triggers.You(ability, owner))) return false;
             // CR 716.2 — the Level-2 ability is inactive below level 2.
             if (classState.CurrentLevel < 2) return false;
             upkeepOpponent = e.Player;

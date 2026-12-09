@@ -157,7 +157,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
             $"{CardName}: tutor {TutorTargetName} -> hand, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorCookbookToHandAsync(controller, ctx);
             });
 

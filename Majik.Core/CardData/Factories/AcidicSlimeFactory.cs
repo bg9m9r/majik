@@ -112,9 +112,9 @@ public static class AcidicSlimeFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact, enchantment, or land",
-            () => ResolveDestroy(card.Controller ?? owner, etb));
+            rc => ResolveDestroy(rc.You(card), etb));
 
         etb = new TriggeredAbility(
             source: card,

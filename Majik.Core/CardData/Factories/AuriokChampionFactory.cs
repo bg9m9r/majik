@@ -95,11 +95,11 @@ public static class AuriokChampionFactory
         // effects route the gain to the new controller. "may" auto-accepts
         // (see class doc). Active only on the battlefield.
         // ----------------------------------------------------------------
-        var lifegainEffect = new Effect(
+        var lifegainEffect = Effect.WithContext(
             $"{CardName}: controller gains {LifeGainAmount} life",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

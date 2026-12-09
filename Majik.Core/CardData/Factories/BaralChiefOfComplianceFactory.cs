@@ -99,15 +99,15 @@ public static class BaralChiefOfComplianceFactory
         // OracleSpellBinder.RemoveFromStack). The predicate gates on the
         // countering controller being THIS Baral's controller — "a spell or
         // ability YOU control". An opponent's counter does not fire it.
-        var lootCondition = new EventTriggerCondition<SpellCounteredEvent>((e, _) =>
+        var lootCondition = new EventTriggerCondition<SpellCounteredEvent>((e, ability) =>
             e.CounteringController is not null
-            && ReferenceEquals(e.CounteringController, card.Controller ?? owner));
+            && ReferenceEquals(e.CounteringController, Triggers.You(ability, owner)));
 
-        var lootEffect = new Effect(
+        var lootEffect = Effect.WithContext(
             $"{CardName}: may draw a card, then discard a card (you counter a spell)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // v1: "you may" auto-takes the loot — matches the looter
                 // family (Smuggler's Copter, Faithless Looting). "If you do"
                 // is honoured: discard only when a card was actually drawn

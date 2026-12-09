@@ -97,13 +97,11 @@ public static class BeastWhispererFactory
         // Creatures / Enchantment Creatures still carry the Creature type
         // so HasType(Creature) covers them.
         // ----------------------------------------------------------------
-        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
-            // CR 109.5 — controller match for the printed "you cast".
-            // Compare to the card's current controller at evaluation time
-            // (owner closure is a safe fallback — Beast Whisperer cannot
-            // change controller in any printed effect).
-            var liveController = card.Controller ?? owner;
+            // CR 109.5 — controller match for the printed "you cast":
+            // the controller of this ability now.
+            var liveController = Triggers.You(ability, owner);
             if (!ReferenceEquals(e.Spell.Controller, liveController))
             {
                 return false;
@@ -115,11 +113,11 @@ public static class BeastWhispererFactory
             return e.Spell.Card.HasType(CardType.Creature);
         });
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (whenever you cast a creature spell)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

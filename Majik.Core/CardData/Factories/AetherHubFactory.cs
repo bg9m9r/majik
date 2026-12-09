@@ -107,11 +107,11 @@ public static class AetherHubFactory
         // player-scoped resource the {E} pip pays out of) and also
         // stamp an Energy CounterType on the land for shape inspection.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Aether Hub: enters with an energy counter (player gains {E})",
-            () =>
+            rc =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = rc.You(land);
                 controller.GainEnergy(1);
                 CountersService.Add(land, CounterType.Energy);
             });

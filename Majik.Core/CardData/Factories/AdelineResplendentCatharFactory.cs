@@ -117,14 +117,14 @@ public static class AdelineResplendentCatharFactory
         Player owner,
         TriggerManager? triggers)
     {
-        var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
+        var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, ability) =>
             // "Whenever you attack" — only when Adeline's controller is the
             // attacking player (CR 508.1 / 109.5).
-            ReferenceEquals(e.Combat.AttackingPlayer, card.Controller ?? owner));
+            ReferenceEquals(e.Combat.AttackingPlayer, Triggers.You(ability, owner)));
 
         var effect = new Effect(
             $"{CardName}: on attack, create a 1/1 white Human token tapped & attacking for each opponent",
-            ctx => ResolveAttackTriggerAsync(card, owner, ctx));
+            ctx => ResolveAttackTriggerAsync(card, ctx));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -140,10 +140,9 @@ public static class AdelineResplendentCatharFactory
 
     private static async ValueTask ResolveAttackTriggerAsync(
         Creature card,
-        Player owner,
         ResolutionContext ctx)
     {
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
 
         // "For each opponent" — read from the LIVE resolution context
         // (ContextOpponents.Of filters to live non-controller players, CR

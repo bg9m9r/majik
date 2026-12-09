@@ -87,11 +87,11 @@ public static class BeastbondOutcasterFactory
         // or greater, draw a card." CR 603.6a (ETB) + CR 603.4 (intervening
         // if — re-checked on resolution).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: ETB — if you control a creature with power {PowerThreshold} or greater, draw a card",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 603.4 — intervening-if: only draw if the condition is
                 // still true on resolution. Effective power (CR 613 Layer 7)

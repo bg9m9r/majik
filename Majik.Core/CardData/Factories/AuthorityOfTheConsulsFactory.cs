@@ -150,12 +150,12 @@ public static class AuthorityOfTheConsulsFactory
             return !ReferenceEquals(enteringController, authorityController);
         });
 
-        var gainLifeEffect = new Effect(
+        var gainLifeEffect = Effect.WithContext(
             $"{CardName}: you gain {LifeGainAmount} life",
             // CR 119.3 — direct life gain routed through Player.GainLife so
             // lifegain observers (Ajani's Pridemate / Heliod) see it. Resolve
             // the controller live in case Authority changed hands.
-            () => Fx.GainLife(card.Controller ?? owner, LifeGainAmount));
+            rc => Fx.GainLife(rc.You(card), LifeGainAmount));
 
         var trigger = new TriggeredAbility(
             source: card,

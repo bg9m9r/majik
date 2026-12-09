@@ -99,7 +99,7 @@ public static class ArborealGrazerFactory
             $"{CardName}: put a land card from hand onto the battlefield tapped",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await PutLandFromHandTappedAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
