@@ -13,6 +13,7 @@ namespace Majik.Core.Api.Tests;
 /// hands over its best card) fails this test: through the decisions channel
 /// (#5172) or with an agent it fetched.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PickForAnotherPlayerGuardTests
 {
     /// <summary>The card-pick prompts.</summary>

@@ -11,6 +11,7 @@ namespace Majik.Bot.Tests.Decks;
 /// deliberately-wrong card and does NOT flag a correct one. This is the TDD
 /// proof that the pool-wide report would actually catch the Asmor-class bug.
 /// </summary>
+[Trait("Category", "Guard")]
 public class SemanticImplementationAuditUnitTests
 {
     private static CardEntity BearEntity() => new()

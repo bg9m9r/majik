@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// runs, the templates read the two riders, and every keyword-granting spell
 /// a template binds grants its keywords where targeting reads them.
 /// </summary>
+[Trait("Category", "Guard")]
 public class DroppedRunCoverageTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

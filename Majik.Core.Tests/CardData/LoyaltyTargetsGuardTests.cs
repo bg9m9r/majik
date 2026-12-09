@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// the card data: every implemented card with loyalty lines, each line mapped
 /// in order to the built card's loyalty abilities.
 /// </summary>
+[Trait("Category", "Guard")]
 public class LoyaltyTargetsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

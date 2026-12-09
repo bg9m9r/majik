@@ -20,10 +20,13 @@ Solution: `Majik.sln`. Top-level projects:
 
 ## Common commands
 
+**Run `tools/test-slot.sh --guards` before every push** (#5217). Filtered runs of the classes you touched miss the guard and inventory tests, which sit elsewhere and list every field, static, claimed line, banned API and card of a class. The command builds the solution, then runs every `[Trait("Category", "Guard")]` class of each test project in turn, each run in a test slot: about 6 minutes with free slots (`--no-build` after a build of your own). It does not replace the tests of your change, and CI stays the full-suite evidence. A new guard class carries the trait: `GuardTraitTests` in each test project fails on a class that is named like a guard, keeps an exception list, or reads a whole assembly, the repository, the card pool or a baseline without it (the rule is in `Majik.TestSupport/GuardClasses.cs`; `[Trait("NotAGuard", "why")]` for a class that is not one).
+
 Every local test run goes through `tools/test-slot.sh` (Git Bash) or `tools/test-slot.ps1` (PowerShell): at most 3 run at once on the machine by default (`MAJIK_TEST_SLOTS` overrides it), because parallel testhosts have exhausted its memory; the count was measured on 2026-12-07 after #4556. The wrapper waits for a free slot, so do not poll for `testhost` processes first. Waiting can outlast a foreground tool timeout; run long or queued runs in the background. A slot limits runs, not testhosts: `dotnet test` on the solution (also with no project named) starts one testhost per test project at once, so name the project, or add `-m:1`.
 
 ```bash
 dotnet build Majik.sln
+tools/test-slot.sh --guards                # every guard and inventory test; before every push
 tools/test-slot.sh -- dotnet test Majik.sln -m:1
 tools/test-slot.sh -- dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj
 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"

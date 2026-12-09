@@ -40,6 +40,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// this proof and not in <see cref="NotYet"/>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CharacteristicsInAGameTests
 {
     /// <summary>The name the validation tables show for this proof.</summary>

@@ -12,6 +12,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="CardSubtype"/> value is classified, and every "all creature
 /// types" consumer reads the shared set.
 /// </summary>
+[Trait("Category", "Guard")]
 public class CreatureTypeClassificationGuardTests
 {
     [Fact]

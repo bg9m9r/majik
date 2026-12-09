@@ -12,6 +12,7 @@ namespace Majik.Core.Tests.Decisions;
 /// One site is allowed by name until #5213: the optional pile pick of
 /// <c>EffectQuestions.MayFromPileAsync</c>, which is not a yes or no.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PromptMethodOverrideGuardTests
 {
     private static readonly Regex Override = new(@"\bVia\s*=(?![=>])", RegexOptions.CultureInvariant);

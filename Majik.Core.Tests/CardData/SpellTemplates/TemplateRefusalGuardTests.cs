@@ -20,6 +20,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// card that no longer binds partially; a row that goes is a card a
 /// template now reads in full, or one that binds partially again.
 /// </summary>
+[Trait("Category", "Guard")]
 public class TemplateRefusalGuardTests
 {
     [Fact]

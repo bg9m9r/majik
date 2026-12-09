@@ -36,6 +36,7 @@ namespace Majik.Core.Tests.CardData;
 /// can read the resolving game's service; the rest are a shrink-only list
 /// with reasons (#4165).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
 {
     private static readonly string[] ServiceTypes =

@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests;
 /// crew makes it an artifact creature with its printed power and toughness
 /// (CR 702.122a, 301.7a).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class EveryVehicleInThePoolTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

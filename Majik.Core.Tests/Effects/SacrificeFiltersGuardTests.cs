@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.Effects;
 /// Costs (<c>Sacrifice*.cs</c>), and a re-check of a sacrifice pick by the
 /// printed type. There is no allow-list: no site may test the class.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SacrificeFiltersGuardTests
 {
     internal sealed record Site(string File, int Line, string What);

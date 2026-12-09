@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.CardData;
 /// face's for a double-faced, modal or adventure card. A split card's cost off
 /// the stack is both halves' (CR 709.4b) and is checked against both.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

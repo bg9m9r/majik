@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.CardData;
 /// option is offered for the whole class, not per card. Fails when a card has
 /// a spectacle line the parser cannot read.
 /// </summary>
+[Trait("Category", "Guard")]
 public class SpectacleInventoryTests
 {
     [Fact]

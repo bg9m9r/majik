@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.CardData;
 /// is invisible to "choose a creature type" effects and to every subtype
 /// filter. When a new card pool adds a subtype, append it to the enum.
 /// </summary>
+[Trait("Category", "Guard")]
 public class PrintedSubtypesGuardTests
 {
     private static IEnumerable<string> TypeLines()

@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.Costs;
 /// or a spend restriction that allows only those), because that is how a payment
 /// knows whether to spend it or keep it (CR 106.6, 601.2h).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ManaEffectCardsGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

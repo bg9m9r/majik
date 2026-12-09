@@ -10,6 +10,7 @@ namespace Majik.Core.Tests.TargetingGuards;
 /// <c>ChooseTargets.Check</c> carries the whole legality, so the code that asks
 /// reads the answer and does not look at whether it is allowed.
 /// </summary>
+[Trait("Category", "Guard")]
 public class TargetAnswerGuardTests
 {
     private const string Judge = "Majik.Core/Decisions/TargetDecision.cs";

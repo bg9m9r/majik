@@ -31,6 +31,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// family's, and is proved by its own test.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class TapForManaLinesInAGameTests
 {
     /// <summary>The family's name in a done record's citation.</summary>

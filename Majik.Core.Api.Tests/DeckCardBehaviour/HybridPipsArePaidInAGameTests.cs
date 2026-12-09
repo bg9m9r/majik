@@ -16,6 +16,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// guard over every implemented card with a hybrid pip.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class HybridPipsArePaidInAGameTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

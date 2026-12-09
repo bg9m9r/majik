@@ -25,6 +25,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:pay-and-tap-for-mana(1;any color)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PaidManaLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

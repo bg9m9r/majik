@@ -9,6 +9,7 @@ namespace Majik.Core.Api.Tests;
 /// definition, however much of its text the binders happen to pick up.
 /// <see cref="UnimplementedCardsTests"/> proves the refusal in a real game.
 /// </summary>
+[Trait("Category", "Guard")]
 public class NewCardsAreNotPlayableTests
 {
     /// <summary>The sets released since the refresh of 2026-06-23.</summary>

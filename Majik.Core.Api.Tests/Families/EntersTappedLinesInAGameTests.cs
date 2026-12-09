@@ -27,6 +27,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// lands, …") is not this family's, and is proved by its own test.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EntersTappedLinesInAGameTests
 {
     /// <summary>The family's name in a done record's citation.</summary>

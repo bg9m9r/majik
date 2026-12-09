@@ -31,6 +31,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// time (#3595), and this family does not claim it does.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class FlashLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by

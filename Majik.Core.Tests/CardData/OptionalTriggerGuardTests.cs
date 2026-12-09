@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// or is in <see cref="Known"/> with its item. Known only shrinks.
 /// A "you may" outside a triggered ability is #4195's.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

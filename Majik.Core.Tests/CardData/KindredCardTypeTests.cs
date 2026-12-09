@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.CardData;
 /// #4410 — Kindred is a card type (CR 205.2a, 308). Every card whose printed
 /// type line has it carries it, and its subtypes are creature types.
 /// </summary>
+[Trait("Category", "Guard")]
 public class KindredCardTypeTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

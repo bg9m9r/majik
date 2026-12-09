@@ -10,6 +10,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// locally and in CI alike (#5060). Main pushes write every GONE entry for the
 /// rolling item.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GateAllowListPolicyTests
 {
     private static readonly Func<int, bool?> Open = _ => true;

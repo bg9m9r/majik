@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.CardData;
 /// statics (delirium, threshold, counters) stopped working for the rest of
 /// the game after the first creature died.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class BuildTimeStaticEffectsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

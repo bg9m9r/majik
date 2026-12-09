@@ -28,6 +28,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:sacrifice-for-a-basic-land(0;tapped)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class BasicLandSearchLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

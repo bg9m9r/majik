@@ -18,6 +18,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// fixed for its class and held here over the class's inventory, which is
 /// read from the card data and the source, not listed by hand.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LandLineMechanismGuardTests(ITestOutputHelper output)
 {
     // ── A bounce is the zone service's move ─────────────────────────────

@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.Abilities;
 /// <see cref="BatchedTriggerCondition"/>, so one event that moves several
 /// objects triggers it once, not once per object.
 /// </summary>
+[Trait("Category", "Guard")]
 public class OneOrMoreTriggerInventoryTests
 {
     /// <summary>The per-card "one or more" zone-change / discard triggers in the pool.</summary>

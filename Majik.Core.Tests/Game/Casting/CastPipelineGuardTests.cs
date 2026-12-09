@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.Game.Casting;
 /// paid in one of them, after the last that can ask or be cancelled (#4603,
 /// #4457).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CastPipelineGuardTests
 {
     [Fact]

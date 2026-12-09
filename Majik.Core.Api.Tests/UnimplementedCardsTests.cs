@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests;
 /// land play offer and a land play sent anyway; the snapshot tells a client
 /// why; deck validation reports it.
 /// </summary>
+[Trait("Category", "Guard")]
 public class UnimplementedCardsTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

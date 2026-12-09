@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.Primitives;
 /// own leaves-the-battlefield return. The two-ability form ("When this enters,
 /// exile … When this leaves, return …": Oblivion Ring) is not in the class.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ExileUntilSourceLeavesGuardTests
 {
     private readonly ITestOutputHelper _out;

@@ -24,6 +24,7 @@ namespace Majik.Core.Api.Tests.BotReplay;
 /// against a REBUILT facade (modelled here by <see cref="GameStateCloner"/>
 /// clones, which preserve InstanceIds), resolving back to equivalent objects.
 /// </summary>
+[Trait("NotAGuard", "reflects only over the values it round-trips")]
 public class BotDecisionCodecTests
 {
     // -------------------------------------------------------------------

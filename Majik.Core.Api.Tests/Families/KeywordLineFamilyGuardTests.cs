@@ -14,6 +14,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <see cref="LineFamilyGuardTests.EveryClaim_IsOfACardItsLineProofPlays"/>
 /// holds their claims to the cards their theories play.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class KeywordLineFamilyGuardTests(ITestOutputHelper output)
 {
     private static CardEntity Card(string name) =>

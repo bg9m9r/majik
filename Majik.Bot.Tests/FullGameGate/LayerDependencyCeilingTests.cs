@@ -28,6 +28,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// </summary>
 [Trait("Category", "FullGameGate")]
 [Collection(HandlerHookCollection.Name)]
+[Trait("Category", "Guard")]
 public sealed class LayerDependencyCeilingTests
 {
     /// <summary>The most pairs of parts one <c>Compute</c> may ask about on a gate board, and

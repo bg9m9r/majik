@@ -12,6 +12,7 @@ namespace Majik.Core.Tests.CardData;
 /// whose line is not read has no cast definition and stays refused. The
 /// wordings not read are listed, and the list only shrinks (#4895).
 /// </summary>
+[Trait("Category", "Guard")]
 public class AuraEnchantGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = EmbeddedCardRepository.Shared;

@@ -12,6 +12,7 @@ namespace Majik.Core.Tests.CardData;
 /// <c>LookAt</c>, which publishes a <c>CardRevealedEvent</c> whose viewers are
 /// the looking player alone.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LookAtGuardTests
 {
     /// <summary>A statement that reads a zone's cards and throws the result away

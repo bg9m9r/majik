@@ -25,6 +25,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:indestructible(this)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class IndestructibleLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by

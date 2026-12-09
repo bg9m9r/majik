@@ -28,6 +28,7 @@ namespace Majik.Core.Tests.CardData;
 /// list with its reason.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SacrificeChoiceCostGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

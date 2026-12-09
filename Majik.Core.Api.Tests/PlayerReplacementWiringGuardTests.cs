@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests;
 ///         list may only shrink.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PlayerReplacementWiringGuardTests
 {
     [Fact]

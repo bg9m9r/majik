@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.Layers;
 /// A new kind fails these tests until it has a case.
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class CharacteristicSetGuardTests
 {
     private static readonly CharacteristicSet[] Each = Enum.GetValues<CharacteristicSet>()

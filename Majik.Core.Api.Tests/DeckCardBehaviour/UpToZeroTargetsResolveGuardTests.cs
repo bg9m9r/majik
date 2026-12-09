@@ -40,6 +40,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// <see cref="ChangedByOtherText"/> with the printed words that make it.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

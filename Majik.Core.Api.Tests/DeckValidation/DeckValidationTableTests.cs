@@ -17,6 +17,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// <see cref="UnprovedLines"/>: every unproved line must be listed with its
 /// issue, and a listed line that is now proved must be removed.
 /// </summary>
+[Trait("Category", "Guard")]
 public class DeckValidationTableTests(ITestOutputHelper output)
 {
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

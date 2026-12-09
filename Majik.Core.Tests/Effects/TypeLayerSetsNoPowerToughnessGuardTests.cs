@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.Effects;
 /// every concrete <see cref="ContinuousEffect"/> in Majik.Core whose layer is
 /// <see cref="Layer.Type"/> for a write of power or toughness.
 /// </summary>
+[Trait("Category", "Guard")]
 public class TypeLayerSetsNoPowerToughnessGuardTests
 {
     private static readonly MethodInfo[] Setters =

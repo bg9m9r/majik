@@ -27,6 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///      effect sweeps every creature off every battlefield (CR 701.7).
 /// </summary>
 [Trait("Color", "W")]
+[Trait("Category", "Guard")]
 public class ReprintConsolidationTests
 {
     private readonly Player _alice = new("Alice", 20);

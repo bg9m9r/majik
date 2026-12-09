@@ -12,6 +12,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// claimed line has the family's citation in the card's done record. The
 /// class inventory is printed from the card data.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PermanentLineFamilyGuardTests(ITestOutputHelper output)
 {
     [Theory]

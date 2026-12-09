@@ -38,6 +38,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </list>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
 {
     /// <summary>Cards that print one of the keywords with a cost that is not

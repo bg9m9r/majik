@@ -10,6 +10,7 @@ namespace Majik.Core.Tests.CardData;
 /// its layer-computed ones (CR 205.1b, 613.1d), read through
 /// <c>CurrentTypes</c>. So every use stays under <c>Majik.Core/CardData</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class BuiltCardGuardTests
 {
     [Fact]

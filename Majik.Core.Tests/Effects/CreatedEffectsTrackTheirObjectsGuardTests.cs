@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.Effects;
 /// their source instead, CR 611.3; those with an "until end of turn" option
 /// track their object when created that way.)
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CreatedEffectsTrackTheirObjectsGuardTests
 {
     private static readonly Dictionary<string, string> TracksNothing = new()

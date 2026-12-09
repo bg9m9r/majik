@@ -30,6 +30,7 @@ namespace Majik.Core.Tests.TargetingGuards;
 /// A new site fails; a listed file whose count drops must lower its entry.
 /// Regenerate the list with <c>MAJIK_UPDATE_TARGET_POOL_SITES=1</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
 {
     private const string Table = "Majik.Core.Tests/Targeting/target-pool-sites.tsv";

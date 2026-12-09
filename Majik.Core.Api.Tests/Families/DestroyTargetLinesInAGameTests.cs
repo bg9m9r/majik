@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// citation is <c>family:destroy-target(artifact or enchantment)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class DestroyTargetLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

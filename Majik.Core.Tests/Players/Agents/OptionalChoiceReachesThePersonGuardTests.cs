@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.Players.Agents;
 /// bot code, outside the agents themselves (an agent may call its own
 /// answer). The list of allowed files is closed: there is no known list.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OptionalChoiceReachesThePersonGuardTests
 {
     private static readonly string[] ScannedProjects = ["Majik.Core", "Majik.Core.Api", "Majik.Server"];

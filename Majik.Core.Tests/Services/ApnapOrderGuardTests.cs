@@ -36,6 +36,7 @@ namespace Majik.Core.Tests.Services;
 /// right: the turn passing to the next player and priority passing to the
 /// next player are the turn order itself, not an order of choices.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ApnapOrderGuardTests(ITestOutputHelper output)
 {
     /// <summary>One shape the scan found.</summary>

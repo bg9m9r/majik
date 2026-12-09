@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.Abilities;
 /// text is read, not the factory's code. A card with no factory has no code to
 /// hand-roll a lock in; the line it does not build is its record's to prove.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OnceEachTurnLockGuardTests
 {
     private static readonly Regex Reminder = new(@"\s*\([^()]*\)", RegexOptions.CultureInvariant);

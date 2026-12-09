@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.CardData;
 /// cards complete, and each listed card must shuffle with the reason
 /// <see cref="LandSearchRider"/> gives, so a card with a search of its own fails.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class RemovedPermanentSearchTests
 {
     private const string Boseiju = "Boseiju, Who Endures";

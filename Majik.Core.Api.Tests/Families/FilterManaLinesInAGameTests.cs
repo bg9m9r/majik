@@ -24,6 +24,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// owner (#5026). The citation is <c>family:filter-mana(W/U)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class FilterManaLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

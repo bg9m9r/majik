@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.Decisions;
 /// <c>AgentRegistry</c>, for code run with no game, and the card factories
 /// until step 8.4 (#4613).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AgentRegistryReadGuardTests
 {
     private static readonly Regex Read = new(@"\bAgentRegistry\s*\.\s*(?:Get|Registered)\b", RegexOptions.CultureInvariant);

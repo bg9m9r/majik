@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.Costs;
 /// <see cref="PayXLifeAdditionalCost"/>, and pays X as mana only when its
 /// mana cost has {X}. Real games: Majik.Core.Api.Tests PayXLifeInAGameTests.
 /// </summary>
+[Trait("Category", "Guard")]
 public class PayXLifeAdditionalCostClassTests
 {
     private readonly TestGame _game = new();

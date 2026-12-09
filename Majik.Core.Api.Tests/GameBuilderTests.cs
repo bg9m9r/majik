@@ -18,6 +18,7 @@ namespace Majik.Core.Api.Tests;
 /// <see cref="GameBuilder"/>: <see cref="GameFacade"/> runs the game the
 /// builder makes and holds no service of its own.
 /// </summary>
+[Trait("Category", "Guard")]
 public class GameBuilderTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

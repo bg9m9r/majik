@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.Costs;
 /// "A or B" <see cref="OneOfAdditionalCost"/>) lets the player choose the
 /// option (<see cref="IChooseCostOption"/>); a chosen option is the one paid.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CostOptionChoiceGuardTests
 {
     private readonly TestGame _game = new();

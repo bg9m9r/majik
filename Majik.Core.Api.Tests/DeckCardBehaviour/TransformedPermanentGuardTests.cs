@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// (CR 712.8e).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class TransformedPermanentGuardTests
 {
     /// <summary>Kept on the back face ("Card|keyword or ability type"): the

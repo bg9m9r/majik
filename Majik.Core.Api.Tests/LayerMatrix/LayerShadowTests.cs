@@ -14,6 +14,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// only falls, and the game is the same with it as without.
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[Trait("Category", "Guard")]
 public sealed class LayerShadowTests
 {
     private static async Task<LiveTable> CastBears()

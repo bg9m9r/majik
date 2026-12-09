@@ -25,6 +25,7 @@ namespace Majik.Core.Api.Tests;
 /// test does nothing.
 /// </summary>
 [Trait("Category", "FactoryOverloadMeasure")]
+[Trait("NotAGuard", "a measurement, run by hand")]
 public sealed class FactoryOverloadMeasureTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

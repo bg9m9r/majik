@@ -21,6 +21,7 @@ namespace Majik.Bot.Tests;
 /// the bot names Cavern's {C} and Chromatic Star (which makes {G}) instead of
 /// answering auto-pay and having the cast reversed (CR 732.1).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class BotPaysUnderTheSpendContextTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
