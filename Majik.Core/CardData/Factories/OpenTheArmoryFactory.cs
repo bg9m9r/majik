@@ -185,7 +185,7 @@ public static class OpenTheArmoryFactory
             {
                 if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await ctx.Decisions.LibraryPickAsync(
+                    pick = await ctx.Decisions.SearchLibraryAsync(
                         controller, ctx.Game, eligible,
                         "Aura or Equipment card", ctx.Ct)
                         .ConfigureAwait(false);

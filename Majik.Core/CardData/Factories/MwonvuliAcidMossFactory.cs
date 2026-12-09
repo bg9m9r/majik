@@ -164,7 +164,7 @@ public static class MwonvuliAcidMossFactory
             {
                 try
                 {
-                    pick = await ctx.Decisions.LibraryPickAsync(
+                    pick = await ctx.Decisions.SearchLibraryAsync(
                         caster, null, candidates,
                         "Forest card", ctx.Ct)
                         .ConfigureAwait(false);

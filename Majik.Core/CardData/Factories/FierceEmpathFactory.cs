@@ -132,7 +132,7 @@ public static class FierceEmpathFactory
         if (candidates.Count > 0)
         {
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, candidates,
                     "creature card with mana value 6 or greater to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)

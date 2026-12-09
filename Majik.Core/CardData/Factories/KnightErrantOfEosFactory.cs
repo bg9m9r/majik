@@ -198,8 +198,8 @@ public static class KnightErrantOfEosFactory
             ICard? pick;
             if (ctx.Decisions.IsSeated(controller))
             {
-                pick = await ctx.Decisions.LibraryPickAsync(
-                    controller, ctx.Game, eligible,
+                pick = await ctx.Decisions.FromLookedAtAsync(
+                    controller, ctx.Game, peeked, eligible,
                     $"creature card with mana value {ManaValueCeiling} or less (pick {i + 1} of up to {MaxPicks})", ctx.Ct)
                     .ConfigureAwait(false);
             }

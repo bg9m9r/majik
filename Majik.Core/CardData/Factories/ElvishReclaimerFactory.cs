@@ -156,7 +156,7 @@ public static class ElvishReclaimerFactory
                 if (candidates.Count > 0)
                 {
                     ICard? pick = ctx.Decisions.IsSeated(controller)
-                        ? (await ctx.Decisions.LibraryPickAsync(
+                        ? (await ctx.Decisions.SearchLibraryAsync(
                             controller, ctx.Game, candidates,
                             "land card", ctx.Ct).ConfigureAwait(false))
                         : candidates[0];

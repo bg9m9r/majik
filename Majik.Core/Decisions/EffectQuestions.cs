@@ -134,35 +134,64 @@ internal static class EffectQuestions
         return new SurveilAction.SurveilDecision(ToGraveyard: separated.Rest, TopOrder: separated.Kept);
     }
 
-    /// <summary>A card found by a search. A search of a library may find
-    /// nothing (CR 701.23b); <paramref name="mayDecline"/> is false where a
-    /// card must be taken.</summary>
-    public static Task<ICard?> LibraryPickAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> candidates, string label,
+    // A card taken from a library. The record says what the asked player looks
+    // at (ChooseOne.Shown), and a person is shown that and nothing more: a
+    // library is hidden (CR 401.2) except to the player searching it or to the
+    // cards an effect has them look at. Asked under another player's control,
+    // the controller sees the same (CR 720.1).
+
+    /// <inheritdoc cref="SearchLibraryAsync(IDecisions, Player, GameContext?, IReadOnlyList{ICard}, string, CancellationToken, bool)"/>
+    public static Task<ICard?> SearchLibraryAsync(
+        IPlayerAgent agent, Player searcher, GameContext? view, IReadOnlyList<ICard> candidates, string label,
         CancellationToken ct, bool mayDecline = true) =>
-        AgentDecisions.Of(agent).LibraryPickAsync(player, view, candidates, label, ct, mayDecline);
+        AgentDecisions.Of(agent).SearchLibraryAsync(searcher, view, candidates, label, ct, mayDecline);
 
     /// <summary>
-    /// A card taken from a library: one a search finds, or one of the cards
-    /// an effect looks at there. A search for a card with a stated quality may
-    /// find nothing (CR 701.23b), as may a "you may" or an "up to".
-    /// <paramref name="mayDecline"/> is false where a card must be taken: "put
-    /// one of them into your hand" (CR 608.2d). The channel then refuses
-    /// "none". The prompt cannot say so to the seat yet (#5199), so most such
-    /// effects still ask with "none" allowed and take the first card
-    /// themselves. A search for just "a card" must find one too (CR 701.23d);
-    /// the searches do not all say so yet (#5132).
+    /// CR 701.23a — a card found by a search of <paramref name="searcher"/>'s
+    /// library: they look at all of it. A candidate from elsewhere ("your
+    /// library and/or graveyard") is shown with it. A search for a card with a
+    /// stated quality may find nothing (CR 701.23b), as may a "you may" or an
+    /// "up to". <paramref name="mayDecline"/> is false where a card must be
+    /// taken; the channel then refuses "none". A search for just "a card" must
+    /// find one (CR 701.23d); the searches do not all say so yet (#5132).
     /// </summary>
-    public static Task<ICard?> LibraryPickAsync(
-        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> candidates, string label,
-        CancellationToken ct = default, bool mayDecline = true) =>
+    public static Task<ICard?> SearchLibraryAsync(
+        this IDecisions decisions, Player searcher, GameContext? view, IReadOnlyList<ICard> candidates,
+        string label, CancellationToken ct = default, bool mayDecline = true)
+    {
+        var library = searcher.Zones.Library.GetCards().ToList();
+        library.AddRange(candidates.Except(library).ToList());
+        return decisions.Ask(
+            LibraryCard(DecisionReason.LibrarySearch, searcher, view, library, candidates, label, mayDecline), ct);
+    }
+
+    /// <summary>
+    /// CR 701.20e — one of <paramref name="candidates"/> among
+    /// <paramref name="lookedAt"/>, the cards an effect has the player look at
+    /// (the top few of a library, cards revealed, milled or exiled). Only
+    /// those are shown; this is not a search. <paramref name="mayDecline"/> is
+    /// false where a card must be taken: "put one of them into your hand" (CR
+    /// 608.2d). The prompt cannot say so to the seat yet (#5199), so most such
+    /// effects still ask with "none" allowed and take the first card
+    /// themselves.
+    /// </summary>
+    public static Task<ICard?> FromLookedAtAsync(
+        this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> lookedAt,
+        IReadOnlyList<ICard> candidates, string label, CancellationToken ct = default, bool mayDecline = true) =>
         decisions.Ask(
-            new ChooseOne<ICard>(
-                player,
-                new DecisionContext(DecisionReason.LibrarySearch, label) { View = view, Intent = BotIntent.Tutor },
-                candidates,
-                mayDecline),
-            ct);
+            LibraryCard(DecisionReason.LookedAt, player, view, [.. lookedAt], candidates, label, mayDecline), ct);
+
+    private static ChooseOne<ICard> LibraryCard(
+        DecisionReason reason, Player player, GameContext? view, IReadOnlyList<ICard> shown,
+        IReadOnlyList<ICard> candidates, string label, bool mayDecline) =>
+        new(
+            player,
+            new DecisionContext(reason, label) { View = view, Intent = BotIntent.Tutor },
+            candidates,
+            mayDecline)
+        {
+            Shown = shown,
+        };
 
     // A card picked from a hand, the battlefield, a pile or revealed cards
     // (#5172). Each says whether none may be taken. Where one must be (CR

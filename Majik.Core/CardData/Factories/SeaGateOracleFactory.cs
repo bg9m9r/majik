@@ -124,8 +124,8 @@ public static class SeaGateOracleFactory
                 if (ctx.Decisions.IsSeated(owner))
                 {
                     // TODO: remove sync-over-async once IEffect.Execute becomes async.
-                    chosen = await ctx.Decisions.LibraryPickAsync(
-                        owner, ctx.Game, library,
+                    chosen = await ctx.Decisions.FromLookedAtAsync(
+                        owner, ctx.Game, library, library,
                         "card", ctx.Ct).ConfigureAwait(false) ?? library[0];
                 }
                 else

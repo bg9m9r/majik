@@ -23,7 +23,7 @@ namespace Majik.Core.Api;
 /// or from the wrong player throws — the caller is expected to mirror the
 /// engine's current expectation.
 /// </summary>
-public sealed class RemoteAgent : IPlayerAgent
+public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen
 {
     private readonly Player _player;
     private readonly Func<Guid, ICard?>? _cardLookup;
@@ -1988,7 +1988,29 @@ public sealed class RemoteAgent : IPlayerAgent
         GameContext? ctx,
         IReadOnlyList<ICard> candidates,
         string kindLabel,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        // Asked with no word of what the player looks at: only what may be
+        // taken is shown (CR 401.2).
+        PromptLibraryPick(candidates, candidates, searchedLibraryOf: null, kindLabel, ct);
+
+    // The record of a library pick says what the player looks at: the library
+    // searched (CR 701.23a), which under player control (CR 720.1) is not this
+    // seat's own, or only the cards an effect shows them (CR 701.20e).
+    Task<ICard?> Majik.Core.Decisions.ILibraryPickScreen.ShowLibraryPickAsync(
+        GameContext view, Majik.Core.Decisions.ChooseOne<ICard> pick, CancellationToken ct) =>
+        PromptLibraryPick(
+            pick.Options,
+            pick.Shown ?? pick.Options,
+            pick.Context.Reason == Majik.Core.Decisions.DecisionReason.LibrarySearch ? pick.For.Id : null,
+            pick.Context.Prompt,
+            ct);
+
+    private Task<ICard?> PromptLibraryPick(
+        IReadOnlyList<ICard> candidates,
+        IReadOnlyList<ICard> shown,
+        Guid? searchedLibraryOf,
+        string kindLabel,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(candidates);
         // Stash candidates + payload BEFORE Prompt invokes PromptRequested
@@ -2003,20 +2025,12 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
         var snapshots = candidates.Select(StateSnapshotter.SnapshotCard).ToList();
-        // CR 701.19a — while a player is searching their library, that player
-        // may look at it. Snapshot the full library (top-to-bottom order) so
-        // the portal can render a deck-flip view with candidates highlighted
-        // and ineligible cards muted. The prompt is published only to the
-        // searching player (per-recipient SignalR routing), so the opponent
-        // never sees the library order.
-        var libraryView = _player.Zones.Library.GetCards()
-            .Select(StateSnapshotter.SnapshotCard)
-            .ToList();
         _pendingLibraryCandidates = candidates;
         _pendingPayload = new PromptPayload(
             Candidates: snapshots,
             Label: kindLabel,
-            LibraryView: libraryView);
+            LibraryView: shown.Select(StateSnapshotter.SnapshotCard).ToList(),
+            SearchedLibraryOf: searchedLibraryOf);
         try
         {
             // A closed seat (CR 104.3a) finds nothing (CR 701.23b).
@@ -2639,19 +2653,12 @@ public sealed record PromptPayload(
     IReadOnlyList<CardSnapshotDto>? Candidates = null,
     string? Label = null,
     /// <summary>
-    /// Full snapshot of the searching player's library (top-to-bottom order)
-    /// at the time the search prompt fires (CR 701.19a — while searching, a
-    /// player may look at their own library). Non-null only on library-search
-    /// prompts; null on every other prompt kind.
+    /// The cards the player looks at for a library pick, top to bottom (see
+    /// <see cref="PromptDto.LibraryView"/>). <c>Candidates</c> are those of
+    /// them that may be taken. Null on every other prompt kind.
     /// <para>
-    /// <c>Candidates.Select(c =&gt; c.InstanceId)</c> is the engine-filtered
-    /// eligible subset — the portal highlights those cards and mutes the rest
-    /// so it renders like flipping through the deck.
-    /// </para>
-    /// <para>
-    /// Privacy: the prompt envelope is published only to the searching player
-    /// (per-recipient SignalR routing). The full library order is never
-    /// broadcast to the opponent or spectators via this path.
+    /// Privacy: the prompt envelope goes only to the asked seat; it is never
+    /// broadcast to opponents or spectators.
     /// </para>
     /// </summary>
     IReadOnlyList<CardSnapshotDto>? LibraryView = null,
@@ -2785,4 +2792,6 @@ public sealed record PromptPayload(
     /// <summary>#4349, CR 115.1b / 601.2c — forwarded onto <see cref="PromptDto.TargetsView"/>.</summary>
     TargetsViewDto? TargetsView = null,
     /// <summary>#3983, CR 201.3 — forwarded onto <see cref="PromptDto.CardNameView"/>.</summary>
-    CardNameViewDto? CardNameView = null);
+    CardNameViewDto? CardNameView = null,
+    /// <summary>CR 701.23a — forwarded onto <see cref="PromptDto.SearchedLibraryOf"/>.</summary>
+    Guid? SearchedLibraryOf = null);

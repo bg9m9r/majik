@@ -177,8 +177,11 @@ public enum DecisionReason
     /// <summary>Clash: leave the revealed card on top, or put it on the bottom.</summary>
     Clash,
 
-    /// <summary>A card taken from a library: found by a search, or one of the cards looked at there.</summary>
+    /// <summary>CR 701.23a — a card found by a search of the asked player's library.</summary>
     LibrarySearch,
+
+    /// <summary>CR 701.20e — one of the cards an effect has the player look at.</summary>
+    LookedAt,
 
     /// <summary>A card from a hand (to discard, to put onto the battlefield).</summary>
     FromHand,

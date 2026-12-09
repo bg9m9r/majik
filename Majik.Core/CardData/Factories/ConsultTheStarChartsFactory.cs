@@ -185,8 +185,8 @@ public static class ConsultTheStarChartsFactory
             ICard pick;
             if (ctx.Decisions.IsSeated(caster))
             {
-                pick = await ctx.Decisions.LibraryPickAsync(
-                    caster, ctx.Game, remaining,
+                pick = await ctx.Decisions.FromLookedAtAsync(
+                    caster, ctx.Game, remaining, remaining,
                     "card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false) ?? remaining[0];
             }
