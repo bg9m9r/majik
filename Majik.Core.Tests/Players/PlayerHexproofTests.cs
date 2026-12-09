@@ -244,7 +244,7 @@ public class PlayerHexproofTests : IDisposable
 
     private Enchantment PlaceSanctity(Player controller)
     {
-        var sanctity = LeylineOfSanctityFactory.Create(controller, _bus);
+        var sanctity = (Enchantment)_game.Game.CreateCard(controller, "Leyline of Sanctity");
         _game.Place(controller, sanctity, ZoneType.Library);
         _zones.MoveCard(sanctity, ZoneType.Library, ZoneType.Battlefield);
         return sanctity;

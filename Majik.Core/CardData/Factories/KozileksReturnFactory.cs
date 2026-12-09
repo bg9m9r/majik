@@ -152,7 +152,8 @@ public static class KozileksReturnFactory
                 var players = ctx.Game?.AllPlayers ?? new[] { owner };
                 foreach (var ef in BuildGraveyardRecursionEffect(card, owner, players))
                 {
-                    await ef.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
+                    // The context says which object "this card" is (CR 400.7).
+                    await ef.ExecuteAsync(ctx).ConfigureAwait(false);
                 }
 
             });
@@ -229,7 +230,7 @@ public static class KozileksReturnFactory
                 {
                     // CR 608.2b — the card must still be in the graveyard for
                     // the optional exile to be possible.
-                    if (card.Zone != ZoneType.Graveyard) return;
+                    if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                     if (!controller.Zones.Graveyard.GetCards().Contains(card)) return;
 
                     // CR 117.x — "you may exile this card from your

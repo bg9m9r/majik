@@ -50,26 +50,7 @@ public static class KavuPredatorFactory
     public const int Power = 2;
     public const int Toughness = 2;
 
-    /// <summary>
-    /// Construct Kavu Predator with no live runtime services. The lifegain-punish
-    /// trigger is attached for shape inspection (not registered with a
-    /// <see cref="TriggerManager"/>). Suitable for shape / dispatcher tests.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, eventBus: null, triggers: null, replacements: null);
-
-    /// <summary>
-    /// Construct Kavu Predator. <paramref name="eventBus"/> is the bus the
-    /// counter placement is announced on outside a game. When
-    /// <paramref name="triggers"/> is supplied the trigger is registered for
-    /// bus-driven firing. When <paramref name="replacements"/> is supplied the
-    /// counter placement is routed so CR 614 replacements can rewrite the count.
-    /// </summary>
-    public static Creature Create(
-        Player owner,
-        IEventBus? eventBus,
-        TriggerManager? triggers,
-        ReplacementBus? replacements = null)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -104,7 +85,7 @@ public static class KavuPredatorFactory
             {
                 var amount = punishTrigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
-                CountersService.Add(card, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
+                CountersService.Add(card, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null));
             });
 
         punishTrigger = new TriggeredAbility(
@@ -115,21 +96,7 @@ public static class KavuPredatorFactory
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(punishTrigger);
-        triggers?.RegisterTriggeredAbility(punishTrigger);
 
         return card;
-    }
-
-    /// <summary>
-    /// Test hook — stamp the pending "that many" amount on
-    /// <paramref name="kavu"/> directly. Shape-only tests use this to assert the
-    /// counter body without a life change.
-    /// </summary>
-    public static void SetPendingGainAmount(Creature kavu, int amount)
-    {
-        ArgumentNullException.ThrowIfNull(kavu);
-        kavu.Abilities.OfType<TriggeredAbility>()
-            .Single(a => a.Condition.EventType == typeof(LifeChangedEvent))
-            .SetTriggeringAmount(amount);
     }
 }

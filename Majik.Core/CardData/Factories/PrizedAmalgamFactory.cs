@@ -164,7 +164,7 @@ public static class PrizedAmalgamFactory
                         // requirement — and short-circuits the duplicate-
                         // registration case where multiple ETB triggers
                         // queued multiple delayed triggers).
-                        if (card.Zone != ZoneType.Graveyard) return;
+                        if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                         if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
                         // "tapped": the status it enters with (CR 110.5b).

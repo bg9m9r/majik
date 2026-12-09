@@ -1,5 +1,5 @@
 card	line	proved by	text
 Heartfire Hero	hash	4fa4e6f0c6d18537	
-Heartfire Hero	0	-	{R} Creature — Mouse Soldier 1/1
-Heartfire Hero	1	-	Valiant — Whenever this creature becomes the target of a spell or ability you control for the first time each turn, put a +1/+1 counter on it.
-Heartfire Hero	2	-	When this creature dies, it deals damage equal to its power to each opponent.
+Heartfire Hero	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Mouse Soldier 1/1
+Heartfire Hero	1	UncalledOverloadCardsHToLInAGameTests.HeartfireHero_Valiant_TheFirstTimeEachTurn_AndOnlyYourOwn	Valiant — Whenever this creature becomes the target of a spell or ability you control for the first time each turn, put a +1/+1 counter on it.
+Heartfire Hero	2	UncalledOverloadCardsHToLInAGameTests.HeartfireHero_Dies_DealsItsPowerToEachOpponent	When this creature dies, it deals damage equal to its power to each opponent.

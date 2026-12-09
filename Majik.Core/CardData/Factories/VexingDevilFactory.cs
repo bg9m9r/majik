@@ -202,6 +202,9 @@ public static class VexingDevilFactory
                     // perm, player, bus) so a PermanentSacrificedEvent fires
                     // (CR 701.16a) crediting the controller as the sacrificing
                     // player.
+                    // CR 400.7 — a Devil that has left is not sacrificed, also if it is back.
+                    if (!ctx.SourceIsStillThatPermanent(card)) return;
+
                     if (eventBusInPlay != null)
                     {
                         Fx.Sacrifice(card, controller, eventBusInPlay);

@@ -267,7 +267,7 @@ public static class MalakirRebirthFactory
             {
                 // Guard: creature must still be in the graveyard at resolution
                 // (a later effect could have moved it elsewhere — CR 608.2).
-                if (creature.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(creature, ZoneType.Graveyard)) return;
 
                 var cardOwner = creature.Owner;
                 if (cardOwner == null) return;
