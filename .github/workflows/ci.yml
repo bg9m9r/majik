@@ -112,6 +112,12 @@ jobs:
         # it still knows every generated table and generator test.
         run: tools/pr-refresh.tests.sh
 
+      - name: Pull request shepherd script
+        if: matrix.shard == 'engine'
+        # #5369 — tools/pr-shepherd.sh against canned GraphQL answers, and that it
+        # still knows every job of this workflow.
+        run: tools/pr-shepherd.tests.sh
+
       - name: Test shard layout
         # #5261 — scripts/ci-shards.json against the test sources and this file.
         if: matrix.shard == 'engine'
