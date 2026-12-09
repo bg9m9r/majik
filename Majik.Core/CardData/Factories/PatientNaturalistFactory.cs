@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -149,27 +150,16 @@ public static class PatientNaturalistFactory
                 {
                     // Mandatory "Put … into your hand" — pick which land when
                     // more than one was milled (agentless → first land).
-                    var agent = ctx.AgentFor(controller);
-                    ICard land;
-                    if (agent != null && milledLands.Count > 1)
-                    {
-                        var picked = await agent.ChooseFromPileAsync(
-                            chooser: controller,
-                            candidates: milledLands,
-                            pileLabel: "Land card to put into your hand",
-                            intent: BotIntent.Ramp | BotIntent.CardAdvantage,
-                            ct: ctx.Ct).ConfigureAwait(false);
-                        // Mandatory clause: a null / out-of-set return falls back
-                        // to the first milled land (CR — the player must follow
-                        // a "Put" instruction when able).
-                        land = picked != null && milledLands.Contains(picked)
-                            ? picked
-                            : milledLands[0];
-                    }
-                    else
-                    {
-                        land = milledLands[0];
-                    }
+                    var land = milledLands.Count > 1 && ctx.Decisions.IsSeated(controller)
+                        ? await ctx.Decisions
+                            .FromPileAsync(
+                                controller,
+                                milledLands,
+                                "Land card to put into your hand",
+                                BotIntent.Ramp | BotIntent.CardAdvantage,
+                                ctx.Ct)
+                            .ConfigureAwait(false)
+                        : milledLands[0];
 
                     // Move the chosen land graveyard→hand through the registered
                     // ZoneService when available (so CardMovedEvent fires); fall

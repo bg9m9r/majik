@@ -184,7 +184,6 @@ public static class UginsLabyrinthFactory
             async ctx =>
             {
                 var controller = land.Controller ?? owner;
-                var agent = ctx.AgentFor(controller);
 
                 // Eligible: colorless (CR 105 — empty colour set) hand cards
                 // with mana value ≥ 7 (CR 202.3 — printed-cost total value).
@@ -197,7 +196,7 @@ public static class UginsLabyrinthFactory
 
                 // "You may" — CR 117.x. Default YES when agent-less (the
                 // mana upside is strictly beneficial).
-                bool wantsToExile = agent == null
+                bool wantsToExile = !ctx.Decisions.IsSeated(controller)
                     ? true
                     : (await ctx.Decisions.MayAsync(
                         controller, ctx.Game,
@@ -206,9 +205,8 @@ public static class UginsLabyrinthFactory
 
                 if (!wantsToExile) return;
 
-                ICard? pick = agent != null
-                    ? (await agent.ChooseFromHandAsync(
-                            controller, candidates, BotIntent.CheatIntoPlay).ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(controller)
+                    ? (await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.CheatIntoPlay).ConfigureAwait(false))
                     : candidates[0];
 
                 if (pick == null) return;

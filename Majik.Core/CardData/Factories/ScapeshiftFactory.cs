@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -228,22 +229,20 @@ public static class ScapeshiftFactory
         {
             new Effect($"{CardName}: agent sacrifices any number of lands, tutors that many.", async ctx =>
             {
-                var agent = ctx.AgentFor(caster);
-
                 // ---- 1. Sacrifice phase (CR 701.16 + CR 119.x) ------------
                 var candidates = caster.Zones.Battlefield.GetCards()
                     .Where(c => c.HasType(CardType.Land) && ReferenceEquals(c.Controller, caster))
                     .ToList();
 
                 IReadOnlyList<ICard> chosen = Array.Empty<ICard>();
-                if (agent != null && candidates.Count > 0)
+                if (ctx.Decisions.IsSeated(caster) && candidates.Count > 0)
                 {
                     // "Sacrifice any number of lands" — min 0 (CR 119.x lower
                     // bound), max all controlled lands. Ramp intent: feeding
                     // the land tutor is a mana-development gesture.
-                    chosen = await agent.ChooseSubsetToSacrificeAsync(
-                        ctx.Game, candidates, minCount: 0, maxCount: candidates.Count,
-                        intent: Majik.Core.Cards.BotIntent.Ramp, ct: ctx.Ct)
+                    chosen = await ctx.Decisions.SacrificeSomeAsync(
+                        caster, ctx.Game, candidates, min: 0, max: candidates.Count,
+                        Majik.Core.Cards.BotIntent.Ramp, ctx.Ct)
                         .ConfigureAwait(false);
                 }
 

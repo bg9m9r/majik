@@ -179,6 +179,24 @@ public class CombatDeclarationRulesPropertyTests
         return (attackers, bs);
     }
 
+    /// <summary>#3794 — the same board, and one where all 20 need two blockers:
+    /// the search for the maximum stays polynomial. Counted in work, not time:
+    /// a search of every subset of the attackers matches over a million sets.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(20)]
+    public void Blocks_TwentyLureAttackers_TheSearchStaysPolynomial(int menaceLures)
+    {
+        const int Lures = 20, Blockers = 20;
+        var (attackers, blockers) = ManyLures(Lures, menaceLures, Blockers);
+        var work = new CombatDeclarationRules.BlockSearchWork();
+
+        CombatDeclarationRules.CountedMaxBlockRequirements(attackers, blockers, work).Should().Be(Blockers);
+
+        work.Matchings.Should().BeInRange(1, Lures * Lures, "the sets of attackers tried grow with their square at most");
+        work.Steps.Should().BeInRange(1, Lures * Lures * Blockers * Blockers, "each matching is itself polynomial");
+    }
+
     /// <summary>#3727 — 20 Lure-style attackers against 20 blockers: every
     /// blocker must block. The maximum, the check and the repair together are
     /// polynomial (the subset search took over a minute); their time is held

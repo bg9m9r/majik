@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sokenzan Spellblade	hash	03c6ec921ab0db06	
+Sokenzan Spellblade	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Creature — Ogre Samurai Shaman 2/3
+Sokenzan Spellblade	1	-	Bushido 1
+Sokenzan Spellblade	2	PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{1}{R}: This creature gets +X/+0 until end of turn, where X is the number of cards in your hand.

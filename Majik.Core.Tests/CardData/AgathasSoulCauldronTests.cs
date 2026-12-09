@@ -2726,7 +2726,7 @@ public class AgathasSoulCauldronTests
             OracleStub(("Bespoke Stub",
                 "{2}, {T}: Search your library for a Goblin card, put it onto "
                 + "the battlefield, then shuffle.\n"
-                + "{G}: This creature gets +2/+2 until end of turn. Activate only as a sorcery.\n"
+                + "{G}: This creature gets +2/+2 until end of turn. Activate only during your turn.\n"
                 + "{E}{E}: This creature deals 2 damage to any target.")));
         _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);

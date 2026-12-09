@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -109,23 +110,18 @@ public static class RottingRegisaurFactory
         // factory was given is the owner's seat; a controller who is not the
         // owner (a stolen Regisaur) is asked through their own.
         var controller = rc.You(card);
-        var agent = ReferenceEquals(controller, card.Owner) ? ownerAgent ?? rc.AgentFor(controller) : rc.AgentFor(controller);
+        var decisions = ownerAgent is not null && ReferenceEquals(controller, card.Owner)
+            ? AgentDecisions.Of(ownerAgent)
+            : rc.Decisions;
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // empty hand → nothing to discard.
 
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = await agent
-                .ChooseFromHandAsync(controller, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .ConfigureAwait(false);
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
+        var pick = decisions.IsSeated(controller)
+            ? await decisions
+                .FromHandAsync(controller, hand.Cast<ICard>().ToList(), BotIntent.Discard)
+                .ConfigureAwait(false)
+            : hand[0];
 
         controller.Zones.Hand.RemoveCard(pick);
         controller.Zones.Graveyard.AddCard(pick);

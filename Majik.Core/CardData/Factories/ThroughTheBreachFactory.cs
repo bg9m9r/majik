@@ -193,8 +193,8 @@ public static class ThroughTheBreachFactory
                 caster, ctx.Game, "Put a creature card from your hand onto the battlefield?",
                 BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
-            var chosen = await agent.ChooseFromHandAsync(
-                caster, creatures, BotIntent.CheatIntoPlay)
+            var chosen = await AgentDecisions.Of(agent)
+                .MayFromHandAsync(caster, creatures, BotIntent.CheatIntoPlay)
                 .ConfigureAwait(false);
             if (chosen is not Creature c) return;
             if (c.Zone != ZoneType.Hand) return;
