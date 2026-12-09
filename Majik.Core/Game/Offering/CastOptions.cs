@@ -171,17 +171,18 @@ internal static class CastOptions
         var card = permitted.Card;
         if (permitted.Cost is not { } cost)
         {
-            // The card's own costs, as from the hand (CR 118.9a). Casting
-            // another face, and suspend (not a cast), stay with the hand; a
-            // commander's back spell face is cast from the command zone too
-            // (CR 903.8, 712.8a).
-            var command = permitted.Zone == ZoneType.Command;
-            var from = command ? "from the command zone" : "from the top of your library";
+            // The card's own costs, as from the hand (CR 118.9a), faces included:
+            // an adventure (CR 715.3), a split card's half (CR 709.3) and a
+            // modal double-faced card's back spell face (CR 712.8) are cast
+            // from any zone the card may be. Whether a permission's filter
+            // lets the spell be cast as that face is CastFrom's question
+            // (CR 601.3e), asked by the dry run. Suspend is not a cast, and
+            // fuse is the hand's alone (CR 702.102a).
+            var from = permitted.Zone == ZoneType.Command ? "from the command zone" : "from the top of your library";
             foreach (var option in FromHand(card, self, ctx))
             {
-                if (option.Kind is SuspendKind || option.Alternative is IFaceCastCost) continue;
-                if (option.Kind is BackFaceKind
-                    && (!command || card is Card { MdfcState.CastableBackFace.IsLand: true })) continue;
+                if (option.Kind is SuspendKind or FuseKind) continue;
+                if (option.Kind is BackFaceKind && card is Card { MdfcState.CastableBackFace.IsLand: true }) continue;
                 yield return option with { Zone = permitted.Zone, Label = $"{option.Label} {from}" };
             }
             yield break;

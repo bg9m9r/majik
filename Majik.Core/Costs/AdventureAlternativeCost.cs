@@ -21,11 +21,8 @@ namespace Majik.Core.Costs;
 /// Legality (see <see cref="CanCastFor"/>):
 ///   - card carries a non-null <see cref="Card.AdventureSpec"/>
 ///     (only adventurer cards expose this metadata),
-///   - card is in its owner's hand (CR 715.3 — "as a player plays an
-///     adventurer card, the player chooses whether they play the card
-///     normally or as an Adventure"; "plays" is restricted to the
-///     standard cast-from-hand zone unless another effect grants an
-///     alternative source),
+///   - nothing about the zone: the adventure is cast from wherever the card
+///     may be cast from (CR 715.3, 601.3), which <c>CastFrom</c> judges,
 ///   - caster is the card's owner (no opponent-cast permission here;
 ///     casts from opponent's library via Ragavan etc. take the printed
 ///     creature path through <see cref="ExileCastAlternativeCost"/>).
@@ -95,10 +92,9 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
             ? SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType)
             : null;
 
-    // CR 715.3 — cast from hand only via this surface, unless an effect casts
-    // the card from where it is (ConditionsHold).
-    public bool CanCastFor(ICard card, Player caster) =>
-        card?.Zone == ZoneType.Hand && ConditionsHold(card, caster);
+    // CR 715.3 — an adventure is cast from any zone its card may be cast from;
+    // which zone is CastFrom's question (CR 601.3), not the cost's.
+    public bool CanCastFor(ICard card, Player caster) => ConditionsHold(card, caster);
 
     public bool ConditionsHold(ICard card, Player caster)
     {

@@ -25,7 +25,8 @@ public partial class CastOptionsInAGameTests
     /// <paramref name="when"/>, submits <paramref name="command"/> and keeps
     /// what the facade said; then passes on the same prompt.</summary>
     private static async Task<(Exception? Refusal, PromptDto Prompt)> SubmitOnce(
-        Table t, Func<GameCommand> command, Func<PromptDto, bool>? when = null, Action? onRefused = null)
+        Table t, Func<GameCommand> command, Func<PromptDto, bool>? when = null, Action? onRefused = null,
+        Func<PromptDto, Player, GameCommand?>? decide = null)
     {
         Exception? refusal = null;
         PromptDto? seen = null;
@@ -39,7 +40,7 @@ public partial class CastOptionsInAGameTests
             if (sent.IsFaulted) refusal = sent.Exception!.InnerException;
             onRefused?.Invoke();
             return null;
-        });
+        }, decide);
         seen.Should().NotBeNull("the command was sent on a priority prompt");
         return (refusal, seen!);
     }

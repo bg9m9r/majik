@@ -108,7 +108,7 @@ public static class PlayPermissions
     {
         if (TopOfLibrary(player) is not { } top || IsLand(top)) yield break;
         var covering = Holding(player, ZoneType.Library, onTheirTurn)
-            .Where(g => g.Permission.Spells?.Invoke(top) == true)
+            .Where(g => CastFaces.AnyFaceMeets(top, player, face => g.Permission.Spells?.Invoke(face) == true))
             .ToList();
         // The player chooses which permission to cast under (CR 601.2b).
         if (covering.Any(g => g.Permission.InsteadOfManaCost is null))

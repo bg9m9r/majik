@@ -66,15 +66,16 @@ public sealed class CastPermissionGuardTests
     /// (CR 601.3). The costs that do read it (as <c>card.Zone</c> or as the
     /// hand holding the card) are pinned here, each because its rules text ties
     /// it to a zone (flashback, escape, madness, the exile and graveyard
-    /// permissions, miracle, fuse, suspend) or because no cast option offers it
-    /// outside the hand yet (#5282; adventure and split halves are not
-    /// zone-bound, CR 715.3 / 709.3, and wait on #5284). A cost added to this
-    /// list must be one of those; evoke, spectacle, pitch and a printed
-    /// alternative never are.</summary>
+    /// permissions, miracle, fuse, suspend, the graveyard blitz of Tenacious
+    /// Underdog) or because no cast option offers it outside the hand yet
+    /// (#5282). An adventure (CR 715.3), a split card's half (CR 709.3) and a
+    /// blitz cast from the hand are not zone-bound: each is cast from any zone
+    /// its card may be (#5284), and a fused cast is kept to the hand by
+    /// <c>CastFrom</c> (CR 702.102a). A cost added to this list must be one
+    /// of those; evoke, spectacle, pitch and a printed alternative never are.</summary>
     [Fact]
     public void AnAlternativeCost_AsksItsCastZone_OnlyWhereItsRulesTieItToOne() =>
         Uses(@"\bcard\??\.Zone\b|\.Hand\.(ContainsCard|GetCards\(\)\.Contains)\(card\)").Where(f => f.StartsWith("Majik.Core/Costs/")).Should().Equal(
-            "Majik.Core/Costs/AdventureAlternativeCost.cs",
             "Majik.Core/Costs/BlitzAlternativeCost.cs",
             "Majik.Core/Costs/CastFromExileAlternativeCost.cs",
             "Majik.Core/Costs/ConvokeAlternativeCost.cs",
@@ -90,7 +91,6 @@ public sealed class CastPermissionGuardTests
             "Majik.Core/Costs/MiracleAlternativeCost.cs",
             "Majik.Core/Costs/OverloadAlternativeCost.cs",
             "Majik.Core/Costs/PayManaIfThirteenCreaturesAlternativeCost.cs",
-            "Majik.Core/Costs/SplitCardCastCost.cs",
             "Majik.Core/Costs/SurgeAlternativeCost.cs",
             "Majik.Core/Costs/SuspendAlternativeCost.cs");
 
