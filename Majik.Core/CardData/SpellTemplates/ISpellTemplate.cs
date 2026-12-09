@@ -273,11 +273,11 @@ public static class SpellTemplateBindHelper
         if (SpellTemplateCoverage.Probing is { } probe)
         {
             if (!probe.Extracted.TryGetValue((template, text), out var tried))
-                probe.Extracted[(template, text)] = tried = template.TryExtractParams(text);
+                probe.Extracted[(template, text)] = tried = SpellTemplateRegistry.CountedRead(template, text);
             return tried;
         }
 
-        var @params = template.TryExtractParams(text);
+        var @params = SpellTemplateRegistry.CountedRead(template, text);
         if (ExtractCache.Count < ExtractCacheCapacity)
         {
             ExtractCache.TryAdd(key, @params);

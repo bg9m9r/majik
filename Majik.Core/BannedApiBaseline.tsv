@@ -12,7 +12,7 @@ non-static card lambda	CardData/DeckCardBuilder.cs	1
 PlayerDecisions.AgentOf(Player)	CardData/Definitions/CardDefRuntime.cs	1
 ResolutionContext.AgentFor(Player)	CardData/Definitions/CardDefRuntime.cs	6
 new Player	CardData/Definitions/CardDefRuntime.cs	2
-non-static card lambda	CardData/Definitions/CardDefRuntime.cs	76
+non-static card lambda	CardData/Definitions/CardDefRuntime.cs	75
 non-static card lambda	CardData/Definitions/CardDefinition.cs	3
 non-static card lambda	CardData/Definitions/CostDefinition.cs	1
 non-static card lambda	CardData/Definitions/EffectDefinition.cs	2
