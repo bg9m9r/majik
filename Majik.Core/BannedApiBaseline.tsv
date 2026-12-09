@@ -1,16 +1,11 @@
 # #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.
 # Regenerate with: python scripts/banned-api-baseline.py --update
-ResolutionContext.AgentFor(Player)	Abilities/ReflexiveTrigger.cs	2
 non-static card lambda	CardData/AffinityBinder.cs	10
 non-static card lambda	CardData/AuraEnchantClauseParser.cs	6
 non-static card lambda	CardData/AuraSpellDefinitionBuilder.cs	2
 non-static card lambda	CardData/CardBuildContext.cs	6
-ResolutionContext.AgentFor(Player)	CardData/CardNameChoice.cs	3
 non-static card lambda	CardData/ConditionalEntersTappedBinder.cs	6
-ResolutionContext.AgentFor(Player)	CardData/ContextOpponents.cs	1
 non-static card lambda	CardData/DeckCardBuilder.cs	1
-PlayerDecisions.AgentOf(Player)	CardData/Definitions/CardDefRuntime.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Definitions/CardDefRuntime.cs	6
 new Player	CardData/Definitions/CardDefRuntime.cs	2
 non-static card lambda	CardData/Definitions/CardDefRuntime.cs	75
 non-static card lambda	CardData/Definitions/CardDefinition.cs	3
@@ -80,7 +75,6 @@ non-static card lambda	CardData/Factories/AllIsDustFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/AllThatGlittersFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AllosaurusRiderFactory.cs	1
 non-static card lambda	CardData/Factories/AllosaurusRiderFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/AmaliaBenavidesAguirreFactory.cs	1
 non-static card lambda	CardData/Factories/AmaliaBenavidesAguirreFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AmpedRaptorFactory.cs	3
 non-static card lambda	CardData/Factories/AmpedRaptorFactory.cs	1
@@ -187,7 +181,6 @@ non-static card lambda	CardData/Factories/BakeIntoAPieFactory.cs	2
 non-static card lambda	CardData/Factories/BalaGedRecoveryFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/BalefulMasteryFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BalefulMasteryFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/BalefulMasteryFactory.cs	1
 non-static card lambda	CardData/Factories/BalefulMasteryFactory.cs	2
 non-static card lambda	CardData/Factories/BallLightningFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BanditsTalentFactory.cs	1
@@ -225,7 +218,6 @@ class test: Creature	CardData/Factories/BefoulFactory.cs	1
 class test: Land	CardData/Factories/BefoulFactory.cs	2
 non-static card lambda	CardData/Factories/BefoulFactory.cs	2
 non-static card lambda	CardData/Factories/BeholdTheMultiverseFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/BellowingCrierFactory.cs	1
 non-static card lambda	CardData/Factories/BellowingCrierFactory.cs	1
 non-static card lambda	CardData/Factories/BendersWaterskinFactory.cs	2
 non-static card lambda	CardData/Factories/BerserkFactory.cs	5
@@ -237,7 +229,6 @@ non-static card lambda	CardData/Factories/BigScoreFactory.cs	1
 non-static card lambda	CardData/Factories/BileBlightFactory.cs	2
 non-static card lambda	CardData/Factories/BirgiGodOfStorytellingFactory.cs	7
 ICard.HasType(CardType)	CardData/Factories/BirthingRitualFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/BirthingRitualFactory.cs	1
 non-static card lambda	CardData/Factories/BirthingRitualFactory.cs	2
 non-static card lambda	CardData/Factories/BitingRainFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/BitterTriumphFactory.cs	2
@@ -410,7 +401,6 @@ non-static card lambda	CardData/Factories/CabalRitualFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/CabalStrongholdFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/CabalStrongholdFactory.cs	1
 non-static card lambda	CardData/Factories/CabalStrongholdFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/CabalTherapistFactory.cs	1
 non-static card lambda	CardData/Factories/CabalTherapistFactory.cs	5
 non-static card lambda	CardData/Factories/CabalTherapyFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/CabarettiCourtyardFactory.cs	1
@@ -902,7 +892,6 @@ non-static card lambda	CardData/Factories/ExpeditionMapFactory.cs	1
 class test: Creature	CardData/Factories/ExperimentOneFactory.cs	1
 non-static card lambda	CardData/Factories/ExperimentOneFactory.cs	3
 non-static card lambda	CardData/Factories/ExperimentalSynthesizerFactory.cs	4
-ResolutionContext.AgentFor(Player)	CardData/Factories/ExploreEtb.cs	1
 non-static card lambda	CardData/Factories/ExploreEtb.cs	1
 non-static card lambda	CardData/Factories/ExploreFactory.cs	1
 non-static card lambda	CardData/Factories/ExpressiveIterationFactory.cs	1
@@ -1135,9 +1124,7 @@ non-static card lambda	CardData/Factories/GhituEncampmentFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/GhituLavarunnerFactory.cs	2
 class test: Creature	CardData/Factories/GhituLavarunnerFactory.cs	1
 non-static card lambda	CardData/Factories/GhituLavarunnerFactory.cs	1
-AgentRegistry.Get(Player)	CardData/Factories/GhostQuarterFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/GhostQuarterFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/GhostQuarterFactory.cs	1
 non-static card lambda	CardData/Factories/GhostQuarterFactory.cs	1
 non-static card lambda	CardData/Factories/GhostlyFlickerFactory.cs	2
 non-static card lambda	CardData/Factories/GiantGrowthFactory.cs	2
@@ -1493,7 +1480,6 @@ non-static card lambda	CardData/Factories/KarnLegacyReforgedFactory.cs	3
 non-static card lambda	CardData/Factories/KarnLiberatedFactory.cs	5
 non-static card lambda	CardData/Factories/KarnScionOfUrzaFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/KarnTheGreatCreatorFactory.cs	4
-ResolutionContext.AgentFor(Player)	CardData/Factories/KarnTheGreatCreatorFactory.cs	1
 non-static card lambda	CardData/Factories/KarnTheGreatCreatorFactory.cs	5
 non-static card lambda	CardData/Factories/KarnsBastionFactory.cs	1
 non-static card lambda	CardData/Factories/KatakiWarsWageFactory.cs	3
@@ -1819,7 +1805,6 @@ Card.Subtypes	CardData/Factories/MishrasFactoryFactory.cs	1
 non-static card lambda	CardData/Factories/MishrasFactoryFactory.cs	2
 Card.Subtypes	CardData/Factories/MishrasFoundryFactory.cs	1
 non-static card lambda	CardData/Factories/MishrasFoundryFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/MishrasResearchDeskFactory.cs	1
 non-static card lambda	CardData/Factories/MishrasResearchDeskFactory.cs	2
 Card.CardTypes	CardData/Factories/MishrasSelfReplicatorFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/MishrasSelfReplicatorFactory.cs	1
@@ -1996,7 +1981,6 @@ non-static card lambda	CardData/Factories/OpenFireFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/OpenTheArmoryFactory.cs	2
 non-static card lambda	CardData/Factories/OpenTheArmoryFactory.cs	1
 non-static card lambda	CardData/Factories/OracleOfMulDayaFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/OrcishBowmastersFactory.cs	1
 non-static card lambda	CardData/Factories/OrcishBowmastersFactory.cs	5
 Card.HasType(CardType)	CardData/Factories/OriginOfMetalbendingFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/OriginOfMetalbendingFactory.cs	3
@@ -2391,7 +2375,6 @@ non-static card lambda	CardData/Factories/ScorchingShotFactory.cs	2
 non-static card lambda	CardData/Factories/ScourgeOfTheSkyclavesFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/ScrapheapScroungerFactory.cs	1
 non-static card lambda	CardData/Factories/ScrapheapScroungerFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/ScrapworkMuttFactory.cs	1
 non-static card lambda	CardData/Factories/ScrapworkMuttFactory.cs	1
 class test: Creature	CardData/Factories/ScreamingNemesisFactory.cs	1
 non-static card lambda	CardData/Factories/ScreamingNemesisFactory.cs	2
@@ -2572,7 +2555,6 @@ non-static card lambda	CardData/Factories/SnapbackFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/SnapcasterMageFactory.cs	2
 non-static card lambda	CardData/Factories/SnapcasterMageFactory.cs	3
 non-static card lambda	CardData/Factories/SnappingGnarlidFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SneakAttackFactory.cs	1
 class test: Creature	CardData/Factories/SneakAttackFactory.cs	2
 non-static card lambda	CardData/Factories/SneakAttackFactory.cs	3
 non-static card lambda	CardData/Factories/SnuffOutFactory.cs	2
@@ -2669,7 +2651,6 @@ non-static card lambda	CardData/Factories/SplitskinDollFactory.cs	1
 non-static card lambda	CardData/Factories/SpreadingSeasFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/SpringbloomDruidFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SpringbloomDruidFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SpringbloomDruidFactory.cs	2
 non-static card lambda	CardData/Factories/SpringbloomDruidFactory.cs	1
 non-static card lambda	CardData/Factories/SpringleafDrumFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SpriteDragonFactory.cs	1
@@ -2707,11 +2688,9 @@ Card.HasType(CardType)	CardData/Factories/SteelOverseerFactory.cs	1
 class test: Creature	CardData/Factories/SteelOverseerFactory.cs	1
 non-static card lambda	CardData/Factories/SteelOverseerFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/SteelshaperApprenticeFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SteelshaperApprenticeFactory.cs	1
 class test: Creature	CardData/Factories/SteelshaperApprenticeFactory.cs	1
 non-static card lambda	CardData/Factories/SteelshaperApprenticeFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/SteelshapersGiftFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/SteelshapersGiftFactory.cs	1
 non-static card lambda	CardData/Factories/SteelshapersGiftFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/StensiaMasqueradeFactory.cs	1
 class test: Creature	CardData/Factories/StensiaMasqueradeFactory.cs	1
@@ -2767,7 +2746,6 @@ ICard.HasType(CardType)	CardData/Factories/StubbornDenialFactory.cs	1
 class test: Creature	CardData/Factories/StubbornDenialFactory.cs	1
 non-static card lambda	CardData/Factories/StubbornDenialFactory.cs	2
 non-static card lambda	CardData/Factories/SublimeArchangelFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/SubterraneanSchoonerFactory.cs	1
 class test: Creature	CardData/Factories/SubterraneanSchoonerFactory.cs	1
 non-static card lambda	CardData/Factories/SubterraneanSchoonerFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SubtletyFactory.cs	2
@@ -2864,7 +2842,6 @@ class test: Artifact	CardData/Factories/TarriansSoulcleaverFactory.cs	1
 class test: Creature	CardData/Factories/TarriansSoulcleaverFactory.cs	1
 non-static card lambda	CardData/Factories/TarriansSoulcleaverFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/TasigurTheGoldenFangFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/TasigurTheGoldenFangFactory.cs	1
 non-static card lambda	CardData/Factories/TasigurTheGoldenFangFactory.cs	1
 non-static card lambda	CardData/Factories/TatyovaBenthicDruidFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/TaureanMaulerFactory.cs	1
@@ -2917,7 +2894,6 @@ ICard.HasType(CardType)	CardData/Factories/ThaliaLieutenantFactory.cs	1
 non-static card lambda	CardData/Factories/ThaliaLieutenantFactory.cs	3
 non-static card lambda	CardData/Factories/ThaliasLancersFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/TheGooseMotherFactory.cs	2
-ResolutionContext.AgentFor(Player)	CardData/Factories/TheGooseMotherFactory.cs	1
 non-static card lambda	CardData/Factories/TheGooseMotherFactory.cs	2
 non-static card lambda	CardData/Factories/TheMeathookMassacreFactory.cs	5
 Card.HasType(CardType)	CardData/Factories/TheMycosynthGardensFactory.cs	1
@@ -2952,7 +2928,6 @@ non-static card lambda	CardData/Factories/ThornOfAmethystFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ThornspireVergeFactory.cs	2
 non-static card lambda	CardData/Factories/ThornspireVergeFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ThoughtKnotSeerFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/ThoughtKnotSeerFactory.cs	1
 non-static card lambda	CardData/Factories/ThoughtKnotSeerFactory.cs	4
 non-static card lambda	CardData/Factories/ThoughtScourFactory.cs	2
 non-static card lambda	CardData/Factories/ThoughtcastFactory.cs	1
@@ -2967,7 +2942,6 @@ Card.HasType(CardType)	CardData/Factories/ThreeTreeCityFactory.cs	1
 non-static card lambda	CardData/Factories/ThreeTreeCityFactory.cs	6
 Card.HasSubtype(CardSubtype)	CardData/Factories/ThreeTreeMascotFactory.cs	1
 non-static card lambda	CardData/Factories/ThrillOfPossibilityFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/ThroughTheBreachFactory.cs	1
 class test: Creature	CardData/Factories/ThroughTheBreachFactory.cs	2
 non-static card lambda	CardData/Factories/ThroughTheBreachFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/ThundertrapTrainerFactory.cs	2
@@ -3204,7 +3178,6 @@ non-static card lambda	CardData/Factories/WarrenWarleaderFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/WastelandFactory.cs	1
 non-static card lambda	CardData/Factories/WastelandFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/WaterloggedTeachingsFactory.cs	1
-ResolutionContext.AgentFor(Player)	CardData/Factories/WaterloggedTeachingsFactory.cs	1
 non-static card lambda	CardData/Factories/WaterloggedTeachingsFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/WayfarersBaubleFactory.cs	1
 non-static card lambda	CardData/Factories/WayfarersBaubleFactory.cs	1
@@ -3327,18 +3300,14 @@ non-static card lambda	CardData/Factories/ZulaportCutthroatFactory.cs	2
 ConditionalWeakTable keyed by a card	CardData/GraveyardExileBinder.cs	1
 non-static card lambda	CardData/GraveyardExileBinder.cs	2
 non-static card lambda	CardData/HorizonLandBinder.cs	2
-ResolutionContext.AgentFor(Player)	CardData/LandActivatedAbilityBinder.cs	3
 non-static card lambda	CardData/LandActivatedAbilityBinder.cs	30
 non-static card lambda	CardData/MDFCs/MdfcState.cs	2
-ResolutionContext.AgentFor(Player)	CardData/ManlandBinder.cs	1
 non-static card lambda	CardData/ManlandBinder.cs	25
 non-static card lambda	CardData/NamedSpellDefinitions.cs	1
-ResolutionContext.AgentFor(Player)	CardData/OracleActivatedAbilityBinder.cs	3
 non-static card lambda	CardData/OracleActivatedAbilityBinder.cs	56
 non-static card lambda	CardData/OracleLandActivatedAbilityBinder.cs	3
 non-static card lambda	CardData/OracleLoyaltyAbilityBinder.cs	8
 non-static card lambda	CardData/OracleManaBinder.cs	17
-ResolutionContext.AgentFor(Player)	CardData/OracleTriggeredAbilityBinder.cs	7
 non-static card lambda	CardData/OracleTriggeredAbilityBinder.cs	44
 non-static card lambda	CardData/Parsing/KeywordRegistry.cs	114
 non-static card lambda	CardData/SagaBinder.cs	8
@@ -3449,7 +3418,6 @@ non-static card lambda	CardData/SpellTemplates/Templates/Misc/StubBindTemplates.
 non-static card lambda	CardData/SpellTemplates/Templates/Resource/ResourceSpellFactory.cs	14
 ICard.HasSubtype(CardSubtype)	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	10
-ResolutionContext.AgentFor(Player)	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	3
 new Stack	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	8
 Card.PrintedSubtypes	CardData/SpellTemplates/Templates/Tokens/CreateCopyTokenTemplate.cs	1
@@ -3467,29 +3435,12 @@ non-static card lambda	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyT
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/TokensSpellFactory.cs	10
 non-static card lambda	CardData/SubtypeEntersTappedBinder.cs	2
 ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1
-ResolutionContext.AgentFor(Player)	Combat/EntersAttacking.cs	1
-ResolutionContext.AgentFor(Player)	Effects/CasterDiscardsEffect.cs	1
-ResolutionContext.AgentFor(Player)	Effects/ChooseColorReplacement.cs	1
-ResolutionContext.AgentFor(Player)	Effects/ChooseCreatureTypeReplacement.cs	1
-ResolutionContext.AgentFor(Player)	Effects/ChooseNumberReplacement.cs	1
 ConditionalWeakTable keyed by a card	Effects/ContinuousEffectsService.cs	1
-ResolutionContext.AgentFor(Player)	Effects/MoxDiamondEntersReplacementEffect.cs	1
-ResolutionContext.AgentFor(Player)	Effects/PayLifeOrEntersTappedReplacement.cs	1
-ResolutionContext.AgentFor(Player)	Effects/ReplacementBus.cs	1
-ResolutionContext.AgentFor(Player)	Effects/RevealCardFromHandReplacement.cs	1
-ResolutionContext.AgentFor(Player)	Effects/ShockLandReplacement.cs	1
-ResolutionContext.AgentFor(Player)	Effects/WishTutorEffect.cs	1
 new Stack	Game/GameDriver.cs	1
-PlayerDecisions.AgentOf(Player)	Game/PriorityLoop.cs	1
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1
 GetAwaiter().GetResult()	Game/TurnDriver.cs	1
 new EventBus	Game/TurnDriver.cs	2
-ResolutionContext.AgentFor(Player)	Keywords/ClashAction.cs	1
-ResolutionContext.AgentFor(Player)	Keywords/DredgeFactory.cs	1
-ResolutionContext.AgentFor(Player)	Keywords/ExertLinkedEffects.cs	1
-ResolutionContext.AgentFor(Player)	Keywords/KeywordActionEffects.cs	2
-ResolutionContext.AgentFor(Player)	Keywords/TypedCyclingFactory.cs	1
 IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	Players/Agents/BaselineAnswers.cs	18
 IPlayerAgent.ChooseCardNameAsync(GameContext?, IReadOnlyList<string>, string, string, CancellationToken)	Players/Agents/BaselineAnswers.cs	1
 IPlayerAgent.ChooseFromPileAsync(Player, IReadOnlyList<ICard>, string, BotIntent, CancellationToken)	Players/Agents/BaselineAnswers.cs	1
@@ -3502,10 +3453,4 @@ IPlayerAgent.ChooseModesAsync(GameContext, IReadOnlyList<string>, int, int, IRea
 IPlayerAgent.ChooseYesNoAsync(string, BotIntent, CancellationToken)	Players/Agents/HeuristicBotAgent.cs	1
 IPlayerAgent.ChooseTargetsAsync(GameContext, TargetRequest, CancellationToken)	Players/Agents/PlayerAgentTargetingExtensions.cs	2
 new ContinuousEffectsService	Players/RingState.cs	2
-PlayerDecisions.AgentOf(Player)	Primitives/ResolutionPayment.cs	1
 AmbientRegistryStore<TStore>.Fallback	Rules/CastingRestrictions.cs	1
-ResolutionContext.AgentFor(Player)	Services/SpellCopier.cs	1
-ResolutionContext.AgentFor(Player)	Tokens/TokenFactory.cs	2
-ResolutionContext.AgentFor(Player)	Zones/LandSearchRider.cs	1
-ResolutionContext.AgentFor(Player)	Zones/LibrarySearch.cs	1
-ResolutionContext.AgentFor(Player)	Zones/RevealAndChoose.cs	2

@@ -140,7 +140,7 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
         {
             var source = sources.SingleOrDefault(s => s.Contains($"[CardName(\"{name}\")]", StringComparison.Ordinal));
             source.Should().NotBeNull($"{name} has a factory");
-            source!.Should().MatchRegex(@"(ctx|rc|context)\.(Agent|Decisions)\b|AgentFor\(",
+            source!.Should().MatchRegex(@"(ctx|rc|context)\.(Agent|Decisions)\b|DecisionsOf\(|AgentFor\(",
                 $"{name} asks through the resolving context, not a captured agent");
         }
     }
