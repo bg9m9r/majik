@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -145,11 +146,10 @@ public static class HalimarDepthsFactory
         var peeked = ScryAction.Peek(controller, 3);
         if (peeked.Count == 0) return;
 
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            var agentDecision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            var agentDecision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                 .ConfigureAwait(false);
             if (agentDecision.ToBottom.Count > 0)
             {
