@@ -204,6 +204,36 @@ public sealed record ResolutionContext(
         source.ForgetExiledBy(source.ExilingObject(SourceObject), exiled);
 
     /// <summary>
+    /// CR 400.7, 608.2b — "this card" / "it" as a move out of a zone that is
+    /// not the battlefield finds it: <paramref name="source"/> is in
+    /// <paramref name="zone"/> and is still the card this ability means there.
+    /// Ask it before moving the source from a graveyard, exile, a hand or a
+    /// library: a card that has left is a new object, and the move does nothing.
+    /// <para>The card an ability means is its <see cref="SourceObject"/>, or,
+    /// for an ability that triggered on that object leaving (a "dies" or "put
+    /// into a graveyard from the battlefield" ability) or whose cost moved it,
+    /// the object it became then (CR 400.7e, 400.7j). With no object named (an
+    /// effect run outside any stack object) only the zone is asked.</para>
+    /// <para>For the battlefield, <see cref="SourceIsStillThatPermanent"/>.</para>
+    /// </summary>
+    public bool SourceIsStillThatCard(ICard source, ZoneType zone) => IsStillThatCard(source, SourceObject, zone);
+
+    /// <summary><see cref="SourceIsStillThatCard"/> for "that card": the object
+    /// the trigger event named (<see cref="TriggeringObject"/>).</summary>
+    public bool TriggeringCardIsStillThatCard(ICard card, ZoneType zone) =>
+        IsStillThatCard(card, TriggeringObject?.Object, zone);
+
+    // A card changes zone with every new object, so the object named and the one
+    // it became are the only two that can be meant, and the zone tells which.
+    private static bool IsStillThatCard(ICard card, ObjectRef? named, ZoneType zone)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (card.Zone != zone) return false;
+        if (named is not { } meant || card is not Card current || meant.CardId != current.Ref.CardId) return true;
+        return current.Ref.Incarnation - meant.Incarnation is 0 or 1;
+    }
+
+    /// <summary>
     /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
     /// permanent the resolving ability is about (<see cref="SourceObject"/>:
     /// the object that triggered, or whose ability was activated): on the

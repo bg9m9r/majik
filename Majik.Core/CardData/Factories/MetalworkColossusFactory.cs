@@ -144,7 +144,7 @@ public static class MetalworkColossusFactory
                 // CR 608.2 — the ability does nothing if its source has left
                 // the graveyard by resolution (no first-class graveyard-zone
                 // activation gate yet; mirrors Slogurk / Samwise posture).
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 Fx.ReturnFromGraveyardToHand(card, ResolvingGame.Zones(rc, zoneService));
             });
 

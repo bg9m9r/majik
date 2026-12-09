@@ -164,7 +164,11 @@ public static class HellsparkElementalFactory
         // ----------------------------------------------------------------
         var sacEffect = Effect.WithContext(
             $"{CardName}: at the beginning of the end step, sacrifice this creature",
-            rc => SacrificeSelf(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus)));
+            rc =>
+            {
+                if (rc.SourceIsStillThatPermanent(card))
+                    SacrificeSelf(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus));
+            });
 
         var sacTrigger = new TriggeredAbility(
             source: card,

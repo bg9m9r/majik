@@ -142,7 +142,7 @@ public static class SparkElementalFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // Only sacrifice while still on the battlefield (it may have
                 // already left — e.g. died in combat earlier the same turn).
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!rc.SourceIsStillThatPermanent(card)) return;
 
                 // CR 701.16 — sacrifice (battlefield → graveyard, Sacrifice
                 // reason so Indestructible / regeneration gates don't apply).

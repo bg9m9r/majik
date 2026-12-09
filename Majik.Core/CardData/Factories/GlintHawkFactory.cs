@@ -178,7 +178,7 @@ public static class GlintHawkFactory
                 // No artifact returned → CR 701.16: sacrifice Glint Hawk.
                 // Sacrifice bypasses Indestructible (CR 702.12b) / regeneration
                 // (CR 701.15c). Only sacrifice if it's still on the battlefield.
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!rc.SourceIsStillThatPermanent(card)) return;
 
                 if (eventBusInPlay != null)
                 {

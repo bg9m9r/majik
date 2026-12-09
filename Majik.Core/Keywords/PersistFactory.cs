@@ -79,11 +79,11 @@ public static class PersistFactory
         // 2. Death trigger (CR 702.79). Mirrors UndyingFactory with the
         //    counter polarity flipped (+1/+1 → -1/-1).
         // ----------------------------------------------------------------
-        var effect = new Effect("Persist — return to battlefield with -1/-1 counter", () =>
+        var effect = Effect.WithContext("Persist — return to battlefield with -1/-1 counter", ctx =>
         {
             // Guard: creature must still be in graveyard (replacement
             // effects could have moved it elsewhere — unusual but legal).
-            if (source.Zone != ZoneType.Graveyard) return;
+            if (!ctx.SourceIsStillThatCard(source, ZoneType.Graveyard)) return;
 
             var cardOwner = source.Owner;
             if (cardOwner == null) return;

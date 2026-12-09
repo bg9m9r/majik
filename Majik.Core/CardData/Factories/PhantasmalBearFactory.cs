@@ -113,15 +113,15 @@ public static class PhantasmalBearFactory
                 && ReferenceEquals(concrete.TargetObject, card));
         });
 
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice it",
-            () =>
+            ctx =>
             {
                 // CR 603.7c — if Phantasmal Bear has already left the
                 // battlefield (another trigger this turn already
                 // sacrificed it, removal moved it, etc.) the sacrifice
                 // is a no-op.
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!ctx.SourceIsStillThatPermanent(card)) return;
 
                 // CR 701.16 — sacrifice bypasses Indestructible
                 // (CR 702.12b) / regeneration (CR 701.15c). Pass the

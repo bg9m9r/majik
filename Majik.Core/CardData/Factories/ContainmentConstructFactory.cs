@@ -151,7 +151,7 @@ public static class ContainmentConstructFactory
         // ----------------------------------------------------------------
         ICard? capturedDiscard = null;
 
-        var discardCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var discardCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -165,6 +165,7 @@ public static class ContainmentConstructFactory
                 return false;
 
             capturedDiscard = e.ArrivedCard;
+            if (e.ArrivedCard is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -172,7 +173,10 @@ public static class ContainmentConstructFactory
             $"{CardName}: may exile discarded card + grant may-play-this-turn",
             async ctx =>
             {
-                var discarded = capturedDiscard;
+                // CR 400.7 — "that card" is the card as it was discarded.
+                var discarded = ctx.TriggeringObject is { Card: var named }
+                    ? ctx.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard) ? named : null
+                    : capturedDiscard;
                 capturedDiscard = null;
                 await ResolveDiscardTriggerAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
             });

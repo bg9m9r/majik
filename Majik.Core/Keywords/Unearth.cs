@@ -71,7 +71,7 @@ public static class Unearth
         if (ctx.Source is not { } card || ctx.Controller is not { } controller) return;
         // CR 400.7 — only the object whose ability was activated, still in
         // the graveyard.
-        if (ctx.SourceHasLeft(card) || card.Zone != ZoneType.Graveyard) return;
+        if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
         var zones = ResolvingGame.Zones(ctx, ZoneServiceRegistry.Get(controller));
         if (zones is null) return;
 
