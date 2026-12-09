@@ -156,23 +156,14 @@ public sealed class OpeningHandRevealLook4Trigger
                 var peeked = revealer.Zones.Library.GetCards().Take(LookAtCount).ToList();
                 if (peeked.Count == 0) return;
 
-                // CR 701.19a-style "you may" — controller agent picks one
-                // to keep on top, or null = exile all four. ChooseLibraryPickAsync
-                // is the canonical "pick zero-or-one from a candidate set
-                // and can decline" surface (mirrors Path to Exile's tutor
-                // rider). Use the revealer's registered agent.
+                // "You may": one of the looked-at cards stays on top, or none
+                // and all four are exiled. Asked of the revealer's agent, and
+                // shown only those cards.
                 var pickAgent = _agents.TryGetValue(revealer, out var a) ? a : null;
                 ICard? keep = pickAgent != null
-                    ? await Majik.Core.Decisions.AgentDecisions.Of(pickAgent).Ask(new Majik.Core.Decisions.ChooseOne<ICard>(
-                        revealer,
-                        new Majik.Core.Decisions.DecisionContext(
-                            Majik.Core.Decisions.DecisionReason.LibrarySearch, "card to keep on top of your library")
-                        {
-                            View = ctx.Game,
-                            Intent = BotIntent.Tutor,
-                        },
-                        peeked,
-                        Optional: true), ctx.Ct).ConfigureAwait(false)
+                    ? await Majik.Core.Decisions.EffectQuestions.FromLookedAtAsync(
+                        Majik.Core.Decisions.AgentDecisions.Of(pickAgent), revealer, ctx.Game, peeked, peeked,
+                        "card to keep on top of your library", ctx.Ct).ConfigureAwait(false)
                     : null;
 
                 // Remove all peeked cards from the library first.

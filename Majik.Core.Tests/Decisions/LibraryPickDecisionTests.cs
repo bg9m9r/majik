@@ -28,17 +28,16 @@ public sealed class LibraryPickDecisionTests
             Task.FromResult(PriorityAction.Pass);
 
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default) =>
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default) =>
             Task.FromResult(++Asked == 1 ? null : candidates[^1]);
     }
 
     /// <summary>
-    /// Sea Gate Oracle: "put one of them into your hand" (CR 608.2d). The
-    /// prompt cannot say a card must be taken (#5199), so "none" is not
-    /// refused: the card takes the first.
+    /// Sea Gate Oracle: "put one of them into your hand" (CR 608.2d). "None"
+    /// is refused (#5199) and the seat is asked again.
     /// </summary>
     [Fact]
-    public async Task ACardThatMustBeTaken_IsTaken_WhenTheSeatAnswersNone()
+    public async Task ACardThatMustBeTaken_IsAskedAgain_WhenTheSeatAnswersNone()
     {
         using var game = new TestGame();
         var library = new[] { "Forest", "Island", "Mountain" }
@@ -51,8 +50,39 @@ public sealed class LibraryPickDecisionTests
 
         await game.ResolveAsync();
 
-        seat.Asked.Should().Be(1, "an answer the prompt allows is not refused");
-        library[0].Zone.Should().Be(ZoneType.Hand);
+        seat.Asked.Should().Be(2, "none is refused");
+        library[1].Zone.Should().Be(ZoneType.Hand, "the second answer is taken");
+    }
+
+    /// <summary>"Your library and/or graveyard": the record shows the library
+    /// searched and the candidate that is not in it.</summary>
+    [Fact]
+    public async Task ASearchThatAlsoOffersAGraveyardCard_ShowsItWithTheLibrary()
+    {
+        using var game = new TestGame();
+        var library = game.Place(game.Alice, "Forest", ZoneType.Library);
+        var buried = game.Place(game.Alice, "Island", ZoneType.Graveyard);
+        var seat = new Records();
+
+        await seat.SearchLibraryAsync(game.Alice, null, [buried], "card");
+
+        var asked = seat.Asked.Should().BeOfType<ChooseOne<ICard>>().Subject;
+        asked.Context.Reason.Should().Be(DecisionReason.LibrarySearch);
+        asked.Shown.Should().Equal(library, buried);
+        asked.Options.Should().Equal(buried);
+    }
+
+    private sealed class Records : IDecisions
+    {
+        public Decision? Asked { get; private set; }
+
+        public Task<TAnswer> Ask<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
+        {
+            Asked = decision;
+            return Task.FromResult(decision.Fallback);
+        }
+
+        public bool IsSeated(Majik.Core.Players.Player player) => true;
     }
 
     /// <summary>A search for a card with a stated quality may find nothing.</summary>

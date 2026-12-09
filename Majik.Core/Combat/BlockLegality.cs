@@ -124,7 +124,7 @@ public static class BlockLegality
 
         // CR 509.1b — any "can't be blocked except by …" restriction on the
         // attacker must be satisfied. Restrictions intersect: a would-be
-        // blocker must satisfy EVERY active CantBeBlockedExceptByEffect
+        // blocker must satisfy EVERY active RuleEffects.BlockableOnlyBy
         // attached to this attacker. The effect is queried via the
         // attacker's ActiveEffects service (CR 613); attackers without an
         // attached service simply have no such restrictions.
@@ -221,7 +221,7 @@ public static class BlockLegality
 
     /// <summary>
     /// CR 509.1b — walks the attacker's <see cref="Creature.ActiveEffects"/>
-    /// for every active <see cref="CantBeBlockedExceptByEffect"/> and returns
+    /// for every active <c>RuleEffects.BlockableOnlyBy</c> and returns
     /// true iff EVERY predicate accepts <paramref name="blocker"/>. Multiple
     /// restrictions intersect — any single one rejecting the blocker forbids
     /// the block.

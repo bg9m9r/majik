@@ -155,10 +155,10 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
             : _continuation!.ChooseSurveilDecisionAsync(ctx, peeked, ct);
 
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
         => Next(BotDecisionKind.LibraryPick) is { } p
             ? Task.FromResult(BotDecisionCodec.DecodeLibraryPick(p, candidates))
-            : _continuation!.ChooseLibraryPickAsync(ctx, candidates, kindLabel, ct);
+            : _continuation!.ChooseLibraryPickAsync(ctx, candidates, kindLabel, optional, ct);
 
     public Task<bool> ChooseYesNoAsync(
         GameContext? ctx, string question, string? sourceCardName, CancellationToken ct = default)
@@ -228,14 +228,14 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
     public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
         BaselineAnswers.ChooseOptionalAsync(this, question, intent, sourceCardName, ct);
 
-    public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, intent, ct);
+    public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, optional, intent, ct);
 
     public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
         BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
 
-    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, intent, ct);
+    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, optional, intent, ct);
 
     public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
         BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
@@ -246,11 +246,8 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
     public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
         BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
 
-    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, intent, ct);
-
-    public Task<ICard?> ChooseOptionalFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default) =>
-        BaselineAnswers.ChooseOptionalFromPileAsync(this, chooser, candidates, pileLabel, intent, ct);
+    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, optional, intent, ct);
 
     public Task<ICard?> ChooseFromRevealedAsync(GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) =>
         BaselineAnswers.ChooseFromRevealedAsync(this, ctx, revealed, eligible, optional, label, ct);

@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   restrictions or the Adventure half, so those are layered on here).
 /// - <b>"This creature can't attack unless you control a 1/1 creature"
 ///   (CR 508.1c)</b>: a self-scoped predicate-mode
-///   <see cref="CombatRestrictionEffect"/>
+///   <c>RuleEffects.Cant</c>
 ///   (<see cref="CombatRestriction.CannotAttack"/>). The predicate matches
 ///   only when the queried creature IS Lovestruck Beast and trips while the
 ///   controller does NOT control any 1/1 creature ("can't attack unless you
@@ -144,7 +144,7 @@ public static class LovestruckBeastFactory
         // "This creature can't attack unless you control a 1/1 creature."
         // CR 508.1c.
         //
-        // Predicate-mode CombatRestrictionEffect, self-scoped: the predicate
+        // Predicate-mode RuleEffects.Cant, self-scoped: the predicate
         // matches only when the queried creature IS Lovestruck Beast, and
         // trips (imposes CannotAttack) while the controller controls NO 1/1
         // creature ("can't attack unless you control a 1/1" == "restricted
@@ -165,14 +165,10 @@ public static class LovestruckBeastFactory
                 return !ControlsAOneOne(ctrl);
             }
 
-            bool OnBattlefield() => card.Zone == ZoneType.Battlefield;
-
-            continuousEffects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotAttack,
-                predicate: CannotAttackNow,
-                isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
+                CombatRestriction.CannotAttack,
+                CannotAttackNow));
         }
 
         // ----------------------------------------------------------------

@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   at Layer 7c, reading <see cref="Permanent.AttachedTo"/> dynamically
 ///   (re-equipping transfers the boost). Same as <see cref="LavaspurBootsFactory"/>.
 /// - <b>Static "equipped creature can't be blocked"</b> (CR 509.1b) — a
-///   predicate-mode <see cref="CombatRestrictionEffect"/>
+///   predicate-mode <c>RuleEffects.Cant</c>
 ///   (<see cref="CombatRestriction.CannotBeBlocked"/>) whose predicate matches
 ///   the live <see cref="Permanent.AttachedTo"/> creature and whose active
 ///   gate keeps it live only while the Coat is on the battlefield AND
@@ -131,13 +131,10 @@ public static class CrypticCoatFactory
             // CR 509.1b — "can't be blocked". Predicate-mode restriction
             // matching the live equipped creature; gated on the Coat being
             // on the battlefield AND attached. Persistent (not "this turn").
-            continuousEffects.Register(new CombatRestrictionEffect(
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
                 CombatRestriction.CannotBeBlocked,
-                predicate: c => ReferenceEquals(card.AttachedTo, c),
-                isActiveGate: () =>
-                    card.Zone == ZoneType.Battlefield && card.AttachedTo != null,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+                c => ReferenceEquals(card.AttachedTo, c)));
         }
 
         // --------------------------------------------------------------

@@ -23,7 +23,7 @@ namespace Majik.Core.Api;
 /// or from the wrong player throws — the caller is expected to mirror the
 /// engine's current expectation.
 /// </summary>
-public sealed class RemoteAgent : IPlayerAgent
+public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen
 {
     private readonly Player _player;
     private readonly Func<Guid, ICard?>? _cardLookup;
@@ -1153,42 +1153,28 @@ public sealed class RemoteAgent : IPlayerAgent
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
         => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null, cancellable: req?.Cancellable == true);
 
-    // The interface's "pick zero or one card" shims (ChooseFromHand /
-    // ChooseFromBattlefield / ChooseFromPile) document null as a decline the
-    // calling effect handles, but declare Min 1. Now that ChoiceCommand counts
-    // are enforced, the human seat states that contract explicitly (Optional)
-    // so an empty selection stays a legal decline. Same prompt and payload as
-    // the baseline answers; bots keep their own implementations.
+    // A card of a hand, of the battlefield or of a pile. The prompt says
+    // whether none may be taken, as the decision record does (#5199): a client
+    // reads a minimum of 0 to offer taking nothing. The prompt and payload are
+    // otherwise those of the baseline answers; bots keep their own.
     public Task<ICard?> ChooseFromHandAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync("choose from hand", candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync("choose from hand", candidates, optional, intent, ct);
 
     public Task<ICard?> ChooseFromBattlefieldAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync("choose from battlefield", candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync("choose from battlefield", candidates, optional, intent, ct);
 
     public Task<ICard?> ChooseFromPileAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync(pileLabel, candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync(pileLabel, candidates, optional, intent, ct);
 
-    // "You may": the same prompt, but the ChoiceView says the minimum is 0, which is what a client
-    // reads to offer taking nothing.
-    public async Task<ICard?> ChooseOptionalFromPileAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
+    private async Task<ICard?> PickCardAsync(
+        string description, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct)
     {
         var req = new ChoiceRequest(
-            ChoiceKind.PickOne, pileLabel, Min: 0, Max: 1,
-            Candidates: candidates, Intent: intent, Optional: true);
-        var chosen = await ChooseAsync(null!, req, ct).ConfigureAwait(false);
-        return chosen.Count > 0 ? (ICard)chosen[0] : null;
-    }
-
-    private async Task<ICard?> PickOneOrNoneAsync(
-        string description, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct)
-    {
-        var req = new ChoiceRequest(
-            ChoiceKind.PickOne, description, Min: 1, Max: 1,
-            Candidates: candidates, Intent: intent, Optional: true);
+            ChoiceKind.PickOne, description, Min: optional ? 0 : 1, Max: 1,
+            Candidates: candidates, Intent: intent, Optional: optional);
         var chosen = await ChooseAsync(null!, req, ct).ConfigureAwait(false);
         return chosen.Count > 0 ? (ICard)chosen[0] : null;
     }
@@ -1982,14 +1968,40 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <see cref="ChooseLibraryPickCommand"/> back from the client. The
     /// command's <c>SelectedInstanceId</c> is resolved against the
     /// candidate set in <see cref="Resolve"/>; a <see langword="null"/>
-    /// id models the legal "find nothing" branch.
+    /// id models "find nothing", refused where
+    /// <paramref name="optional"/> is false.
     /// </summary>
     public Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx,
         IReadOnlyList<ICard> candidates,
+        string kindLabel, bool optional,
+        CancellationToken ct = default) =>
+        // Asked with no word of what the player looks at: only what may be
+        // taken is shown (CR 401.2).
+        PromptLibraryPick(
+            new ChooseOne<ICard>(_player, Asks(DecisionReason.LibrarySearch), candidates, optional),
+            candidates, searchedLibraryOf: null, kindLabel, ct);
+
+    // The record of a library pick says what the player looks at: the library
+    // searched (CR 701.23a), which under player control (CR 720.1) is not this
+    // seat's own, or only the cards an effect shows them (CR 701.20e).
+    Task<ICard?> Majik.Core.Decisions.ILibraryPickScreen.ShowLibraryPickAsync(
+        GameContext view, ChooseOne<ICard> pick, CancellationToken ct) =>
+        PromptLibraryPick(
+            pick,
+            pick.Shown ?? pick.Options,
+            pick.Context.Reason == DecisionReason.LibrarySearch ? pick.For.Id : null,
+            pick.Context.Prompt,
+            ct);
+
+    private Task<ICard?> PromptLibraryPick(
+        ChooseOne<ICard> asked,
+        IReadOnlyList<ICard> shown,
+        Guid? searchedLibraryOf,
         string kindLabel,
-        CancellationToken ct = default)
+        CancellationToken ct)
     {
+        var candidates = asked.Options;
         ArgumentNullException.ThrowIfNull(candidates);
         // Stash candidates + payload BEFORE Prompt invokes PromptRequested
         // observers — GameFacade.BuildPrompt reads PendingPayload
@@ -2003,28 +2015,25 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
         var snapshots = candidates.Select(StateSnapshotter.SnapshotCard).ToList();
-        // CR 701.19a — while a player is searching their library, that player
-        // may look at it. Snapshot the full library (top-to-bottom order) so
-        // the portal can render a deck-flip view with candidates highlighted
-        // and ineligible cards muted. The prompt is published only to the
-        // searching player (per-recipient SignalR routing), so the opponent
-        // never sees the library order.
-        var libraryView = _player.Zones.Library.GetCards()
-            .Select(StateSnapshotter.SnapshotCard)
-            .ToList();
         _pendingLibraryCandidates = candidates;
+        Judge<ICard?>(asked.Check);
         _pendingPayload = new PromptPayload(
             Candidates: snapshots,
             Label: kindLabel,
-            LibraryView: libraryView);
+            LibraryView: shown.Select(StateSnapshotter.SnapshotCard).ToList(),
+            SearchedLibraryOf: searchedLibraryOf,
+            // The minimum says whether taking nothing is allowed (#5199).
+            ChoiceView: new ChoiceViewDto(ChoiceKind.PickOne.ToString(), asked.Optional ? 0 : 1, 1));
         try
         {
-            // A closed seat (CR 104.3a) finds nothing (CR 701.23b).
-            return Prompt<ICard?>(() => null, ct, typeof(ChooseLibraryPickCommand));
+            // A closed seat (CR 104.3a) finds nothing (CR 701.23b), or takes
+            // the record's fallback where a card must be taken.
+            return Prompt<ICard?>(() => asked.Fallback, ct, typeof(ChooseLibraryPickCommand));
         }
         catch
         {
             _pendingLibraryCandidates = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -2639,19 +2648,12 @@ public sealed record PromptPayload(
     IReadOnlyList<CardSnapshotDto>? Candidates = null,
     string? Label = null,
     /// <summary>
-    /// Full snapshot of the searching player's library (top-to-bottom order)
-    /// at the time the search prompt fires (CR 701.19a — while searching, a
-    /// player may look at their own library). Non-null only on library-search
-    /// prompts; null on every other prompt kind.
+    /// The cards the player looks at for a library pick, top to bottom (see
+    /// <see cref="PromptDto.LibraryView"/>). <c>Candidates</c> are those of
+    /// them that may be taken. Null on every other prompt kind.
     /// <para>
-    /// <c>Candidates.Select(c =&gt; c.InstanceId)</c> is the engine-filtered
-    /// eligible subset — the portal highlights those cards and mutes the rest
-    /// so it renders like flipping through the deck.
-    /// </para>
-    /// <para>
-    /// Privacy: the prompt envelope is published only to the searching player
-    /// (per-recipient SignalR routing). The full library order is never
-    /// broadcast to the opponent or spectators via this path.
+    /// Privacy: the prompt envelope goes only to the asked seat; it is never
+    /// broadcast to opponents or spectators.
     /// </para>
     /// </summary>
     IReadOnlyList<CardSnapshotDto>? LibraryView = null,
@@ -2785,4 +2787,6 @@ public sealed record PromptPayload(
     /// <summary>#4349, CR 115.1b / 601.2c — forwarded onto <see cref="PromptDto.TargetsView"/>.</summary>
     TargetsViewDto? TargetsView = null,
     /// <summary>#3983, CR 201.3 — forwarded onto <see cref="PromptDto.CardNameView"/>.</summary>
-    CardNameViewDto? CardNameView = null);
+    CardNameViewDto? CardNameView = null,
+    /// <summary>CR 701.23a — forwarded onto <see cref="PromptDto.SearchedLibraryOf"/>.</summary>
+    Guid? SearchedLibraryOf = null);

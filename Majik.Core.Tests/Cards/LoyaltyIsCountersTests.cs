@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Tests.Helpers;
 using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
@@ -96,7 +97,7 @@ public class LoyaltyIsCountersTests
         _game.Place(_alice, ral);
         ral.MdfcState!.Transform();
         if (doubled) WithDoublingSeason();
-        var copy = SparkDoubleFactory.Create(_alice, replacements: _bus, effects: _effects);
+        var copy = SparkDoubleFactory.Create(_alice).Bound(_bus, _effects);
         _game.Place(_alice, copy, ZoneType.Hand);
 
         _zones.MoveCard(copy, ZoneType.Hand, ZoneType.Battlefield, _alice);
@@ -111,7 +112,7 @@ public class LoyaltyIsCountersTests
     {
         Walker(ZoneType.Battlefield);
         if (doubled) WithDoublingSeason();
-        var copy = SparkDoubleFactory.Create(_alice, replacements: _bus, effects: _effects);
+        var copy = SparkDoubleFactory.Create(_alice).Bound(_bus, _effects);
         _game.Place(_alice, copy, ZoneType.Hand);
 
         _zones.MoveCard(copy, ZoneType.Hand, ZoneType.Battlefield, _alice);

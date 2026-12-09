@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Bloodbraid Marauder composes three analogue shapes already in the engine:
 /// - <b>"This creature can't block." (CR 509.1c)</b> — same non-expiring
-///   <see cref="CombatRestrictionEffect"/> rider as
+///   <c>RuleEffects.Cant</c> rider as
 ///   <see cref="GravecrawlerFactory"/> / Bloodghast.
 /// - <b>Delirium-gated Cascade (CR 702.85 + CR 702.105)</b> — the cascade
 ///   <see cref="SpellCastEvent"/> trigger + <see cref="CascadeAction.Cascade"/>
@@ -141,10 +141,10 @@ public static class BloodbraidMarauderFactory
         // CombatValidator rejects block declarations naming it. Skipped on
         // the shape-only path (no effects service), mirroring Gravecrawler.
         // ----------------------------------------------------------------
-        effects?.Register(new CombatRestrictionEffect(
+        effects?.Register(RuleEffects.Cant(
             CombatRestriction.CannotBlock,
             target: card,
-            expiresAtEndOfTurn: false));
+            untilEndOfTurn: false));
 
         // ----------------------------------------------------------------
         // Delirium — "This spell has cascade as long as there are four or

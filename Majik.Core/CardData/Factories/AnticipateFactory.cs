@@ -93,9 +93,9 @@ public static class AnticipateFactory
                 if (ctx.Decisions.IsSeated(caster))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    pickForHand = await ctx.Decisions.LibraryPickAsync(
-                        caster, ctx.Game, peeked,
-                        "card to put into your hand", ctx.Ct).ConfigureAwait(false) ?? peeked[0];
+                    pickForHand = (await ctx.Decisions.FromLookedAtAsync(
+                        caster, ctx.Game, peeked, peeked,
+                        "card to put into your hand", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
                 }
                 else
                 {

@@ -106,7 +106,7 @@ public static class ImperialRecruiterFactory
                 if (candidates.Count == 0) return; // CR 701.19a — failure to find = no-op.
 
                 ICard? pick = ctx.Decisions.IsSeated(controller)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         controller, ctx.Game, candidates,
                         "creature card with power 2 or less", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

@@ -62,7 +62,7 @@ public static class CrewAndSaddle
         {
             if (SourceStillOnTheBattlefield(ctx) is { } source
                 && ResolvingGame.Effects(ctx, source.ActiveEffects) is { } effects)
-                effects.Register(new SaddledEffect(source));
+                effects.Register(RuleEffects.Saddle(source));
             return ValueTask.CompletedTask;
         });
         return new ActivatedAbility(
@@ -76,8 +76,9 @@ public static class CrewAndSaddle
 
     /// <summary>CR 702.171b — whether <paramref name="permanent"/> is saddled.</summary>
     public static bool IsSaddled(Permanent permanent) =>
-        permanent?.ActiveEffects?.RegisteredEffects.OfType<SaddledEffect>()
-            .Any(e => ReferenceEquals(e.Source, permanent) && e.IsLive()) == true;
+        permanent?.ActiveEffects?.RegisteredEffects.Any(e =>
+            DefinedEffects.RuleOf(e) is Majik.Core.Layers.RuleChange.Saddled
+            && ReferenceEquals(e.Source, permanent) && e.IsLive()) == true;
 
     // Its crew ability is already on the stack: a second one adds nothing.
     private static bool IsWaiting(GameContext game, Permanent p) =>

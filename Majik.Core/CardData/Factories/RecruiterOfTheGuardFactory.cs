@@ -107,7 +107,7 @@ public static class RecruiterOfTheGuardFactory
                 if (candidates.Count == 0) return; // CR 701.19a — empty = no-op.
 
                 ICard? pick = ctx.Decisions.IsSeated(controller)
-                    ? (await ctx.Decisions.LibraryPickAsync(
+                    ? (await ctx.Decisions.SearchLibraryAsync(
                         controller, ctx.Game, candidates,
                         "creature card with toughness 2 or less", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];

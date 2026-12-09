@@ -182,10 +182,10 @@ public class FaunaShamanFactoryTests
         agent.Setup(a => a.ChooseLibraryPickAsync(
                 It.IsAny<Majik.Core.Game.GameContext?>(),
                 It.IsAny<IReadOnlyList<ICard>>(),
-                It.IsAny<string>(),
+                It.IsAny<string>(), It.IsAny<bool>(),
                 It.IsAny<System.Threading.CancellationToken>()))
-            .Returns<Majik.Core.Game.GameContext?, IReadOnlyList<ICard>, string, System.Threading.CancellationToken>(
-                (_, cands, _, _) => System.Threading.Tasks.Task.FromResult<ICard?>(cands[1]));
+            .Returns<Majik.Core.Game.GameContext?, IReadOnlyList<ICard>, string, bool, System.Threading.CancellationToken>(
+                (_, cands, _, _, _) => System.Threading.Tasks.Task.FromResult<ICard?>(cands[1]));
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
         var rc = ResolutionContext.For(_alice, agent.Object, game: null, chosenTargets: null);
@@ -201,7 +201,7 @@ public class FaunaShamanFactoryTests
         agent.Verify(a => a.ChooseLibraryPickAsync(
             It.IsAny<Majik.Core.Game.GameContext?>(),
             It.IsAny<IReadOnlyList<ICard>>(),
-            It.IsAny<string>(),
+            It.IsAny<string>(), It.IsAny<bool>(),
             It.IsAny<System.Threading.CancellationToken>()), Times.Once);
     }
 

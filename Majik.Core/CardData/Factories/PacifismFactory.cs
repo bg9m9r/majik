@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Static "enchanted creature can't attack or block" while Pacifism
 ///   is on the battlefield and attached, via a
 ///   <see cref="PacifismLifecycle"/> that registers two
-///   <see cref="CombatRestrictionEffect"/>s (CannotAttack + CannotBlock)
+///   <c>RuleEffects.Cant</c>s (CannotAttack + CannotBlock)
 ///   on the bearer's <see cref="ContinuousEffectsService"/>:
 ///     * CR 508.1c — creature can't be declared as an attacker.
 ///     * CR 509.1c — creature can't be declared as a blocker.
@@ -105,7 +105,7 @@ public static class PacifismFactory
 /// "Enchanted creature can't attack or block" static effect.
 ///
 /// While the aura is on the battlefield AND attached to a creature, two
-/// <see cref="CombatRestrictionEffect"/>s are registered against the
+/// <c>RuleEffects.Cant</c>s are registered against the
 /// bearer's <see cref="ContinuousEffectsService"/>:
 ///   * <see cref="CombatRestriction.CannotAttack"/> — CR 508.1c.
 ///   * <see cref="CombatRestriction.CannotBlock"/> — CR 509.1c.
@@ -126,8 +126,8 @@ public sealed class PacifismLifecycle
     private readonly Action<CardMovedEvent> _handler;
 
     private Creature? _registeredOn;
-    private CombatRestrictionEffect? _cantAttack;
-    private CombatRestrictionEffect? _cantBlock;
+    private DefinedEffect? _cantAttack;
+    private DefinedEffect? _cantBlock;
     private bool _attached;
 
     public PacifismLifecycle(Permanent auraSource, IEventBus eventBus)
@@ -202,14 +202,14 @@ public sealed class PacifismLifecycle
             // creatureBearer/ActiveEffects checked non-null above.
             var effects = creatureBearer!.ActiveEffects!;
 
-            _cantAttack = new CombatRestrictionEffect(
+            _cantAttack = RuleEffects.Cant(
                 CombatRestriction.CannotAttack,
                 target: creatureBearer,
-                expiresAtEndOfTurn: false);
-            _cantBlock = new CombatRestrictionEffect(
+                untilEndOfTurn: false);
+            _cantBlock = RuleEffects.Cant(
                 CombatRestriction.CannotBlock,
                 target: creatureBearer,
-                expiresAtEndOfTurn: false);
+                untilEndOfTurn: false);
 
             effects.Register(_cantAttack);
             effects.Register(_cantBlock);

@@ -128,7 +128,7 @@ public static class RuneScarredDemonFactory
         if (candidates.Count > 0)
         {
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, candidates,
                     "a card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)

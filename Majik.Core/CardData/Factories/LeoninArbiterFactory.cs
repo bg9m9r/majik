@@ -14,12 +14,11 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - 2/2 Cat Cleric at {1}{W} with correct identity / owner / controller.
-/// - <b>Printed static (structural shape, CR 614)</b>: a
-///   <see cref="LeoninArbiterSearchRestrictionEffect"/> marker is registered
-///   on the supplied <see cref="ContinuousEffectsService"/> while Leonin
-///   Arbiter is on the battlefield. The marker is detectable via
-///   <c>effects.OfType&lt;LeoninArbiterSearchRestrictionEffect&gt;</c> for
-///   future enforcement code.
+/// - <b>Printed static (structural shape)</b>: the overload given a
+///   <see cref="ContinuousEffectsService"/> registers
+///   <see cref="RuleEffects.SearchNeedsPayment"/>, which applies while Leonin
+///   Arbiter is on the battlefield. No game calls that overload and nothing asks
+///   the effect, so the card is refused (<c>uncalled-overload-losses.tsv</c>).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Search enforcement</b>: the engine has no unified "search library"
@@ -27,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 ///   individually with no shared interception point. When a
 ///   SearchLibraryService or similar is introduced, it should query the
 ///   <see cref="ContinuousEffectsService"/> for active
-///   <see cref="LeoninArbiterSearchRestrictionEffect"/> instances and
+///   <see cref="RuleEffects.SearchNeedsPayment"/> effects and
 ///   require each searching player to pay {2} per such instance before
 ///   allowing the search to proceed (CR 701.19 / CR 118.7 — optional
 ///   additional cost).
@@ -51,13 +50,12 @@ public static class LeoninArbiterFactory
     /// Construct Leonin Arbiter with optional runtime services.
     /// </summary>
     /// <param name="owner">Card owner / controller.</param>
-    /// <param name="continuousEffectsService">When supplied, a
-    /// <see cref="LeoninArbiterSearchRestrictionEffect"/> marker is attached
-    /// and registered on this service so enforcement code can detect the
-    /// restriction. When null, the marker is not wired (shape-only path).</param>
-    /// <param name="eventBus">Event bus used by the restriction lifecycle
-    /// to track zone changes. May be null — the restriction will be synced
-    /// once at Attach time but won't react to subsequent zone moves.</param>
+    /// <param name="continuousEffectsService">When supplied, the search
+    /// restriction is registered on this service. When null, it is not
+    /// (shape-only path).</param>
+    /// <param name="eventBus">Not used. It keeps this the overload no game
+    /// calls, so the card stays refused: without it the source generator would
+    /// dispatch the two-parameter shape.</param>
     public static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffectsService,
@@ -75,17 +73,9 @@ public static class LeoninArbiterFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (continuousEffectsService != null)
-        {
-            // v1: structural marker — registers on battlefield entry,
-            // unregisters on exit. Actual search enforcement is deferred
-            // pending a unified library-search hook (see class xmldoc).
-            var restriction = new LeoninArbiterSearchRestrictionEffect(
-                source: card,
-                effects: continuousEffectsService,
-                eventBus: eventBus);
-            restriction.Attach();
-        }
+        // v1: nothing asks the restriction yet; enforcement is deferred pending a
+        // unified library-search hook (see class xmldoc).
+        continuousEffectsService?.Register(RuleEffects.SearchNeedsPayment(card));
 
         return card;
     }

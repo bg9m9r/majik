@@ -258,10 +258,12 @@ public static class ToothAndNailFactory
         if (candidates.Count == 0) return null;
 
         if (!ctx.Decisions.IsSeated(caster)) return candidates[0];
-        return await ctx.Decisions.LibraryPickAsync(
-            caster, ctx.Game, candidates,
-            kindLabel, ctx.Ct)
-            .ConfigureAwait(false);
+        // The search finds in the library; the second mode picks from the hand.
+        return zone.Type == ZoneType.Hand
+            ? await ctx.Decisions.MayFromHandAsync(caster, candidates, BotIntent.CheatIntoPlay, ctx.Ct)
+                .ConfigureAwait(false)
+            : await ctx.Decisions.SearchLibraryAsync(caster, ctx.Game, candidates, kindLabel, ctx.Ct)
+                .ConfigureAwait(false);
     }
 
     private static void PutCreaturesOntoBattlefield(List<ICard> picks, Player caster)
