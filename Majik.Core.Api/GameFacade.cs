@@ -154,6 +154,9 @@ public sealed partial class GameFacade : IDisposable
     /// run's end. Non-null means the game has started (the start guards read it for the same
     /// reason).</summary>
     private TaskCompletionSource? _runEnded;
+    /// <summary>True when the started run is a full game. Set with <see cref="_runEnded"/>, before the
+    /// engine runs (#5271), so a concession made inside the start call knows the kind of run.</summary>
+    private bool _runIsFullGame;
     private Task<GameDriver.GameResult>? _fullGameTask;
     private readonly List<Action<EventDto>> _subscribers = new();
     private readonly List<Action<EventEnvelope>> _envelopeSubscribers = new();
@@ -609,7 +612,7 @@ public sealed partial class GameFacade : IDisposable
         // PromptRequested → PulsePromptSignal completes the captured TCS.
         var settled = _nextPromptSignal.Task;
         // Single-round path (test-only — production drives StartFullGameAsync).
-        _loopTask = StartRun(() => RunSingleRoundAsync(ct));
+        _loopTask = StartRun(fullGame: false, () => RunSingleRoundAsync(ct));
         await WaitForPromptOrLoopAsync(settled, _loopTask, ct).ConfigureAwait(false);
     }
 
@@ -743,7 +746,7 @@ public sealed partial class GameFacade : IDisposable
         // (index 0) instead of re-rolling at random; the random flip is only
         // a fallback for callers (bot-vs-bot sims) that don't specify a
         // starting player.
-        _fullGameTask = StartRun(() =>
+        _fullGameTask = StartRun(fullGame: true, () =>
             RunDriverAsync(driver.RunGameAsync(maxTurns, startingPlayerIndex: 0, ct: ct), orderedPlayers[0]));
         return WaitForPromptOrLoopAsync(settled, _fullGameTask, ct);
     }
@@ -902,7 +905,7 @@ public sealed partial class GameFacade : IDisposable
         {
             var gameOver = _concedingPlayer != null
                 || _gameResultFixed
-                || (_fullGameTask?.IsCompleted ?? false)
+                || (_runIsFullGame && _runEnded!.Task.IsCompleted)
                 || Seats.Count(p => !p.HasLost) <= 1;
             if (gameOver || player.HasLost)
             {
@@ -929,7 +932,10 @@ public sealed partial class GameFacade : IDisposable
             }
         }
 
-        var run = (Task?)_fullGameTask ?? _loopTask;
+        // The run-completion field, not _loopTask / _fullGameTask: those are assigned only when the
+        // start call returns, so a concession an observer makes inside it would see no run (#5271).
+        var run = _runEnded?.Task;
+        var fullGame = _runIsFullGame;
         if (left != null)
         {
             if (run != null && !run.IsCompleted)
@@ -941,9 +947,9 @@ public sealed partial class GameFacade : IDisposable
                 // No flow is running the game (not started, between rounds), or
                 // it stopped first: a full game settles it as it stops
                 // (RunDriverAsync); otherwise it is taken up here.
-                if (_fullGameTask is { } full && ReferenceEquals(run, full))
+                if (fullGame && run != null)
                 {
-                    try { await full.ConfigureAwait(false); }
+                    try { await run.ConfigureAwait(false); }
                     catch { /* the run's own fault, reported by FullGameTask */ }
                 }
                 if (!left.IsCompleted)
@@ -972,7 +978,7 @@ public sealed partial class GameFacade : IDisposable
                 }
             }
         }
-        if (player != null && _fullGameTask == null)
+        if (player != null && !fullGame)
         {
             // No driver to publish from (not started / single-round loop).
             PublishConcessionLoss();
@@ -1547,9 +1553,10 @@ public sealed partial class GameFacade : IDisposable
     /// assigning <see cref="_runEnded"/> first so every facade call an observer makes inside the
     /// start call (submit, start/replace guards) already sees that a run exists and when it ends
     /// (#5266). The completion mirrors the run's outcome (fault, cancellation, success).</summary>
-    private TTask StartRun<TTask>(Func<TTask> start) where TTask : Task
+    private TTask StartRun<TTask>(bool fullGame, Func<TTask> start) where TTask : Task
     {
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _runIsFullGame = fullGame;
         _runEnded = ended;
         var run = StartOnEngineFlow(start);
         run.ContinueWith(
