@@ -118,7 +118,7 @@ public static class ArchitectOfRestorationFactory
             $"{CardName}: create a 1/1 colorless Spirit token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 TokenFactory.CreateOnBattlefield(
                     new TokenFactory.TokenSpec(
                         Name: "Spirit",

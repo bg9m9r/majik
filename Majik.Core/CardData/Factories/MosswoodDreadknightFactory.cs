@@ -172,7 +172,7 @@ public static class MosswoodDreadknightFactory
                 // CR 400.7 — "it" is the card that went to the graveyard, no later object.
                 if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
 
-                var dest = card.Owner ?? owner;
+                var dest = card.Owner!;
 
                 if (capturedZones != null)
                 {

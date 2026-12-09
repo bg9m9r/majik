@@ -183,7 +183,7 @@ public static class BaskingBroodscaleFactory
                 // battlefield for this trigger (it's not a leaves-the-
                 // battlefield trigger), but the token is created under the
                 // controller's control regardless.
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // "You may create …" (CR 117.5) — consult the controller's
                 // agent. v1 falls back to "auto-create" (yes) when no agent

@@ -30,4 +30,37 @@ public static class CastFaces
     public static SpellFace? BackFace(ICard card, Player caster) =>
         card is Card { MdfcState.CastableBackFace: { } back } ? back.SpellFace(caster) : null;
 
+    /// <summary>
+    /// CR 601.3e — whether <paramref name="card"/> may be cast as at least one
+    /// of the spells it can be: its printed self, an adventurer's adventure
+    /// (CR 715.3), either half of a split card (CR 709.3) or a modal
+    /// double-faced card's back spell face (CR 712.8). A permission's own
+    /// filter ("creature spells", "artifact spells") is judged against the
+    /// spell as it will be cast, so each face is read as it would be cast
+    /// while <paramref name="meets"/> is asked.
+    /// </summary>
+    public static bool AnyFaceMeets(ICard card, Player caster, Func<ICard, bool> meets)
+    {
+        if (card is not Card concrete) return meets(card);
+        var split = SplitCards.For(card);
+        // A split card is never cast as its printed self: its halves are the spells.
+        if (split is null && Judged(concrete, null, meets)) return true;
+        if (concrete.AdventureSpec is { } adventure
+            && Judged(concrete, SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType), meets))
+        {
+            return true;
+        }
+        if (split is not null && (Judged(concrete, split.Left.Face, meets) || Judged(concrete, split.Right.Face, meets)))
+        {
+            return true;
+        }
+        return concrete.MdfcState is { CanCastEitherFace: true, CastableBackFace: { IsLand: false } back }
+            && Judged(concrete, back.SpellFace(caster), meets);
+    }
+
+    private static bool Judged(Card card, SpellFace? face, Func<ICard, bool> meets)
+    {
+        using var asCast = card.ReadAsFace(face);
+        return meets(card);
+    }
 }

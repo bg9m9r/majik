@@ -40,6 +40,7 @@ public sealed class GrantedAbilityPlayerCaptureGuardTests(ITestOutputHelper outp
         "Triggers.OnStepBegin",                // the source's controller (StepTriggerYouGuardTests)
         "ExileUntilSourceLeaves.For",          // the return trigger's built-for controller; stamped per firing
         "YouOf",
+        "CascadeAction.BuildTriggerEffect",    // reads rc.YouOf(controller) (#5277)
         "GrantedActivatedAbilities.For",       // a "you control" grant: it is made again on a change
         "ArgumentNullException.ThrowIfNull",
     ];

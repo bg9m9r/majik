@@ -109,9 +109,9 @@ public static class MistbindCliqueFactory
         TriggeredAbility? etb = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Mistbind Clique — tap all lands target player controls (CR 701.20)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -134,7 +134,7 @@ public static class MistbindCliqueFactory
                     .ToList();
                 foreach (var land in lands)
                 {
-                    Majik.Core.Primitives.Fx.Tap(land, card.Controller ?? owner);
+                    Majik.Core.Primitives.Fx.Tap(land, rc.You(card));
                 }
             });
 

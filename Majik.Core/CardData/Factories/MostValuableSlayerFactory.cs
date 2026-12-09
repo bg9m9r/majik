@@ -151,7 +151,7 @@ public static class MostValuableSlayerFactory
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveAttackTrigger(attackTrigger, combat, card, owner, ResolvingGame.Effects(rc, continuousEffects), attackTargetResolver);
+                ResolveAttackTrigger(attackTrigger, combat, card, rc.You(card), ResolvingGame.Effects(rc, continuousEffects), attackTargetResolver);
             });
 
         attackTrigger = new TriggeredAbility(
@@ -177,13 +177,12 @@ public static class MostValuableSlayerFactory
         TriggeredAbility? attackTrigger,
         Majik.Core.Combat.CombatState? combat,
         Creature card,
-        Player owner,
+        Player controller,
         ContinuousEffectsService? effects,
         Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver)
     {
         if (effects == null) return; // shape-only path — nothing to register.
         if (combat == null) return;
-        var controller = card.Controller ?? owner;
 
         var target = ResolveTarget(attackTrigger, combat, controller, attackTargetResolver);
         if (target == null) return;

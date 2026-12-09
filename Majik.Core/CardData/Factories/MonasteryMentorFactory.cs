@@ -133,15 +133,15 @@ public static class MonasteryMentorFactory
         // is not a Creature. The two triggers are independent — both fire
         // on the same event, each resolves separately per CR 603.3b.
         // ----------------------------------------------------------------
-        var tokenCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            ReferenceEquals(e.Spell.Controller, owner)
+        var tokenCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
+            ReferenceEquals(e.Spell.Controller, Triggers.You(ability, owner))
             && !e.Spell.Card.HasType(CardType.Creature));
 
         var tokenEffect = Effect.WithContext(
             $"{CardName}: create 1/1 Monk token (whenever you cast a noncreature spell)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateMonkToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

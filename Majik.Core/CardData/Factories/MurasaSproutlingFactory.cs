@@ -141,7 +141,7 @@ public static class MurasaSproutlingFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: if kicked, return target card with a kicker ability from your graveyard to your hand",
-            rc => ResolveReturnKickerCard(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveReturnKickerCard(card, rc.You(card), etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,
@@ -186,17 +186,13 @@ public static class MurasaSproutlingFactory
     /// </summary>
     private static void ResolveReturnKickerCard(
         Creature sproutling,
-        Player owner,
+        Player controller,
         TriggeredAbility? etb,
         ZoneService? zoneService)
     {
         // CR 603.4 / 702.33b — intervening-if "if it was kicked", sampled at
         // resolution. Not kicked → the trigger does nothing.
         if (!ObjectViews.Of(sproutling, etb?.SourceObject).Cast.WasKicked) return;
-
-        // CR 110.2 — "your graveyard" is the controller's graveyard.
-        var controller = sproutling.Controller ?? owner;
-
         ICard? picked = null;
 
         // 1) Honour the agent-set target if present (production path).

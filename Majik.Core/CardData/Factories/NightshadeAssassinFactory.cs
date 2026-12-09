@@ -127,7 +127,7 @@ public static class NightshadeAssassinFactory
 
         var etbEffect = new Effect(
             $"{CardName}: you may reveal X black cards; target creature gets -X/-X until EOT",
-            async rc => await ResolveEtbAsync(rc, owner, etb, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false));
+            async rc => await ResolveEtbAsync(rc, card, etb, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,
@@ -172,9 +172,9 @@ public static class NightshadeAssassinFactory
     /// (CR 611 / CR 514.2).
     /// </summary>
     private static async ValueTask ResolveEtbAsync(
-        ResolutionContext rc, Player owner, TriggeredAbility? etb, IEventBus? eventBus)
+        ResolutionContext rc, Creature card, TriggeredAbility? etb, IEventBus? eventBus)
     {
-        var controller = (rc.Source as Permanent)?.Controller ?? rc.Controller ?? owner;
+        var controller = rc.You(card);
 
         // The pool of black cards currently in the controller's hand (CR 105.2c —
         // "black" is the card's color; CardColors.GetColors honours color

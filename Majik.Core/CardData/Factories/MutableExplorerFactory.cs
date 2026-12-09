@@ -156,7 +156,7 @@ public static class MutableExplorerFactory
             $"{CardName}: create a tapped Mutavault token (when this creature enters)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 MutavaultFactory.CreateAsToken(
                     controller: controller,
                     effects: ResolvingGame.Effects(rc, effects),

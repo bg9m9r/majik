@@ -157,11 +157,11 @@ public static class MaulOfTheSkyclavesFactory
             return ReferenceEquals(e.Card, card);
         });
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: this Equipment entered — attach to target creature you control",
-            () =>
+            rc =>
             {
-                var ctrl = card.Controller ?? owner;
+                var ctrl = rc.You(card);
 
                 // Honour any agent-supplied target; else deterministic
                 // first-creature pick (same posture as the rest of the

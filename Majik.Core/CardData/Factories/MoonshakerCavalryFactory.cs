@@ -106,9 +106,9 @@ public static class MoonshakerCavalryFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: creatures you control gain flying and get +X/+X until end of turn (X = creatures you control)",
-            () => ApplyFlyingAndPump(card.Controller ?? owner));
+            rc => ApplyFlyingAndPump(rc.You(card)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

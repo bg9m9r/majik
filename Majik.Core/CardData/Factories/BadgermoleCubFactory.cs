@@ -91,9 +91,9 @@ public static class BadgermoleCubFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Badgermole Cub — earthbend 1 (animate target land you control)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -110,7 +110,7 @@ public static class BadgermoleCubFactory
                 // controls on the battlefield at resolution.
                 if (land.Zone != ZoneType.Battlefield) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // Earthbend 1 (CR 701.59). The live CES drives the animate
                 // continuous effect; EarthbendAction falls back to the land's
@@ -155,10 +155,10 @@ public static class BadgermoleCubFactory
         var bonusGreen = ManaCost.Parse("G");
         Player? pendingController = null;
 
-        var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
+        var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, ability) =>
         {
             // "you tap" — the activator must be the cub's current controller.
-            var you = card.Controller ?? owner;
+            var you = Triggers.You(ability, owner);
             if (!ReferenceEquals(e.Player, you)) return false;
             // "a creature for mana" — the tapped source must be a creature.
             // Use IsEffectivelyCreature() rather than `is Creature` so that

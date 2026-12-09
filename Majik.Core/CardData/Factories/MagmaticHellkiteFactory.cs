@@ -136,7 +136,7 @@ public static class MagmaticHellkiteFactory
                 if (!target.HasType(CardType.Land)) return;
                 if (target.HasSupertype(CardSupertype.Basic)) return;
                 if (target.Controller == null) return;
-                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
+                if (ReferenceEquals(target.Controller, ctx.You(card))) return;
 
                 // CR 701.8 — destroy it. "Its controller searches their library
                 // for a basic land card, puts it onto the battlefield tapped

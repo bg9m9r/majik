@@ -43,13 +43,20 @@ internal static class CastFrom
             return $"Cannot cast {card.Name}: no effect lets you cast it from the top of your library (CR 601.3e).";
         }
 
+        // CR 702.102a — fuse: only a split card cast from the hand may be cast
+        // as both halves.
+        if (alternative is SplitCardCastCost { Fused: true } && !Holds(caster.Zones.Hand.GetCards(), card))
+        {
+            return $"Cannot cast {card.Name} fused: both halves are cast only from your hand (CR 702.102a).";
+        }
+
         if (!proposal.WithPriority) return null;
 
         // CR 400.3 — the cards in a hand are their owner's: being in the
         // caster's own is the whole permission.
         if (Holds(caster.Zones.Hand.GetCards(), card)) return null;
 
-        var permitted = PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber)
+        var permitted = PlayPermissions.Casts(caster, game.AllPlayers, game.ActivePlayer, game.TurnNumber, asCast: true)
             .Where(p => ReferenceEquals(p.Card, card));
         foreach (var way in permitted)
         {

@@ -154,9 +154,9 @@ public static class MishrasSelfReplicatorFactory
         // Same SpellCastEvent predicate shape as Sai, Master Thopterist's
         // artifact-cast trigger, widened "artifact" → "historic".
         // ----------------------------------------------------------------
-        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
-            var liveController = card.Controller ?? owner;
+            var liveController = Triggers.You(ability, owner);
             if (!ReferenceEquals(e.Spell.Controller, liveController))
             {
                 return false;
@@ -171,7 +171,7 @@ public static class MishrasSelfReplicatorFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // "You may pay {1}" — consult the controller's agent.
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek

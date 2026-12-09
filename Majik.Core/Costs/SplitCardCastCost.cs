@@ -41,11 +41,10 @@ public sealed class SplitCardCastCost : IFaceCastCost
     // fused cast is a sorcery-speed cast when either half is a sorcery.
     public bool IsSorcerySpeed => Spec.Right.IsSorcery || (Fused && Spec.Left.IsSorcery);
 
-    // CR 702.102a — fuse: only from the hand. A right half is cast from the
-    // hand here (other zones' permissions use their own costs), or from where
-    // an effect that casts it found it (ConditionsHold).
-    public bool CanCastFor(ICard card, Player caster) =>
-        card?.Zone == ZoneType.Hand && ConditionsHold(card, caster);
+    // CR 709.3 — a half is cast from any zone its card may be cast from; which
+    // zone is CastFrom's question (CR 601.3), which also keeps a fused cast
+    // (CR 702.102a) to the hand.
+    public bool CanCastFor(ICard card, Player caster) => ConditionsHold(card, caster);
 
     public bool ConditionsHold(ICard card, Player caster) =>
         card is not null && caster is not null

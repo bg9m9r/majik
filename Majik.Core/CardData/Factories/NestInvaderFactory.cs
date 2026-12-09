@@ -120,7 +120,7 @@ public static class NestInvaderFactory
                 // CR 111.10 — 0/1 colourless Eldrazi Spawn with its
                 // "Sacrifice this creature: Add {C}." (sacrifice-cost) mana
                 // ability. Created under the controller's control.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
             });
 

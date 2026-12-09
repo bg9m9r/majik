@@ -178,7 +178,7 @@ public static class MuxusGoblinGrandeeFactory
         var etbEffect = Effect.WithContext(
             $"{CardName}: reveal top {EtbRevealCount}, Goblin creatures → battlefield, " +
             "rest → bottom of library in random order",
-            rc => ResolveEtb(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus)));
+            rc => ResolveEtb(rc.You(card), ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

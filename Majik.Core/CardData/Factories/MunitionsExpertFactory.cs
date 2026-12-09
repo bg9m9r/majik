@@ -108,9 +108,9 @@ public static class MunitionsExpertFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: deal X damage to target creature or planeswalker (X = Goblins you control)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -123,7 +123,7 @@ public static class MunitionsExpertFactory
                 // CR 608.2 — X read at resolution. Includes Munitions
                 // Expert itself ("Goblins you control" — no "other"
                 // qualifier).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 int x = controller.Zones.Battlefield.GetCards()
                     .Count(c => c.HasSubtype(CardSubtype.Goblin));
 

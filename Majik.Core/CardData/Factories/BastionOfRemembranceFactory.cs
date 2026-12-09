@@ -119,7 +119,7 @@ public static class BastionOfRemembranceFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Human Soldier creature token",
-            rc => CreateHumanSoldierToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateHumanSoldierToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

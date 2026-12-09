@@ -115,7 +115,7 @@ public static class AftermathAnalystFactory
             $"{CardName} ETB: mill {MillCount}",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 Fx.Mill(controller, MillCount);
                 return ValueTask.CompletedTask;
             });

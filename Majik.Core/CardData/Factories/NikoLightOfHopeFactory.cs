@@ -145,7 +145,7 @@ public static class NikoLightOfHopeFactory
             $"{CardName}: create two Shard tokens",
             rc =>
             {
-                var controller = niko.Controller ?? owner;
+                var controller = rc.You(niko);
                 TokenFactory.CreatePredefined(PredefinedToken.Shard, controller, 2, ResolvingGame.Zones(rc, zones));
             });
 
@@ -173,7 +173,7 @@ public static class NikoLightOfHopeFactory
             {
                 if (exileAbility == null) return;
 
-                var controller = niko.Controller ?? owner;
+                var controller = ctx.You(niko);
 
                 // CR 608.2b — read the chosen target; do nothing if it's gone /
                 // illegal. Must still be a nonlegendary creature the controller

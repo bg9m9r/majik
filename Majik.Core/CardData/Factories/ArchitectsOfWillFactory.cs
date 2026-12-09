@@ -138,7 +138,7 @@ public static class ArchitectsOfWillFactory
                     return;
                 }
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 // CR 401.4 — the controller puts the target player's top cards
                 // back in any order; not a scry (CR 701.22).
                 await ctx.Decisions.ReorderTopAsync(
