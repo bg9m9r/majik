@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -18,7 +19,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// 707.2) closing Phyrexian Metamorph, Vesuva, and Spark Double.
 ///
 /// The shared <see cref="EntersAsCopyReplacement"/> generalized path registers
-/// a <see cref="CopyCharacteristicsEffect"/> (so the copy source may be a
+/// a copy effect (so the copy source may be a
 /// non-creature artifact, a land, or a planeswalker) plus optional riders:
 /// "is an Artifact in addition" (Layer 4), "not legendary" (CR 706.2 strip),
 /// and a conditional entry counter (CR 706.9b).
@@ -87,7 +88,7 @@ public class EntersAsCopyGeneralizedTests
         // controller's view).
         var golem = AddArtifactToBattlefield(_alice, "Ornithopter");
 
-        var mm = PhyrexianMetamorphFactory.Create(_alice, replacements: bus, effects: effects);
+        var mm = PhyrexianMetamorphFactory.Create(_alice).Bound(bus, effects);
         mm.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mm);
 
@@ -116,7 +117,7 @@ public class EntersAsCopyGeneralizedTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var mm = PhyrexianMetamorphFactory.Create(_alice, replacements: bus, effects: effects);
+        var mm = PhyrexianMetamorphFactory.Create(_alice).Bound(bus, effects);
         mm.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mm);
 
@@ -137,7 +138,7 @@ public class EntersAsCopyGeneralizedTests
         var bus = new ReplacementBus();
         var effects = new ContinuousEffectsService();
 
-        var mm = PhyrexianMetamorphFactory.Create(_alice, replacements: bus, effects: effects);
+        var mm = PhyrexianMetamorphFactory.Create(_alice).Bound(bus, effects);
         mm.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mm);
 
@@ -150,7 +151,7 @@ public class EntersAsCopyGeneralizedTests
     }
 
     // -----------------------------------------------------------------------
-    // Vesuva — copy any LAND, enter tapped, not legendary.
+    // Vesuva — copy any LAND, enter tapped.
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -181,7 +182,7 @@ public class EntersAsCopyGeneralizedTests
         var dual = AddLandToBattlefield(_alice, "Volcanic Island",
             new[] { CardSubtype.Island, CardSubtype.Mountain });
 
-        var vesuva = VesuvaFactory.Create(_alice, replacements: bus, effects: effects);
+        var vesuva = VesuvaFactory.Create(_alice).Bound(bus, effects);
         vesuva.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(vesuva);
 
@@ -208,7 +209,7 @@ public class EntersAsCopyGeneralizedTests
 
         AddLandToBattlefield(_alice, "Forest", new[] { CardSubtype.Forest });
 
-        var vesuva = VesuvaFactory.Create(_alice, replacements: bus, effects: effects);
+        var vesuva = VesuvaFactory.Create(_alice).Bound(bus, effects);
         vesuva.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(vesuva);
 
@@ -219,7 +220,7 @@ public class EntersAsCopyGeneralizedTests
     }
 
     [Fact]
-    public void Vesuva_CopyOfLegendaryLand_IsNotLegendary()
+    public void Vesuva_CopyOfLegendaryLand_IsLegendary()
     {
         var bus = new ReplacementBus();
         var effects = new ContinuousEffectsService();
@@ -232,16 +233,15 @@ public class EntersAsCopyGeneralizedTests
         _alice.Zones.Battlefield.AddCard(legendary);
         legendary.SetZone(ZoneType.Battlefield);
 
-        var vesuva = VesuvaFactory.Create(_alice, replacements: bus, effects: effects);
+        var vesuva = VesuvaFactory.Create(_alice).Bound(bus, effects);
         vesuva.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(vesuva);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
         zones.MoveCard(vesuva, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
-        // CR 706.2 — "it's not legendary if that land is legendary".
-        vesuva.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeFalse(
-            "CR 706.2 strips Legendary from the copy");
+        // CR 707.2 — supertypes are copiable, and Vesuva makes no exception.
+        vesuva.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue();
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class EntersAsCopyGeneralizedTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var vesuva = VesuvaFactory.Create(_alice, replacements: bus, effects: effects);
+        var vesuva = VesuvaFactory.Create(_alice).Bound(bus, effects);
         vesuva.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(vesuva);
 
@@ -307,7 +307,7 @@ public class EntersAsCopyGeneralizedTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var sd = SparkDoubleFactory.Create(_alice, replacements: bus, effects: effects);
+        var sd = SparkDoubleFactory.Create(_alice).Bound(bus, effects);
         sd.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(sd);
 
@@ -335,7 +335,7 @@ public class EntersAsCopyGeneralizedTests
         _alice.Zones.Battlefield.AddCard(legend);
         legend.SetZone(ZoneType.Battlefield);
 
-        var sd = SparkDoubleFactory.Create(_alice, replacements: bus, effects: effects);
+        var sd = SparkDoubleFactory.Create(_alice).Bound(bus, effects);
         sd.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(sd);
 
@@ -359,7 +359,7 @@ public class EntersAsCopyGeneralizedTests
         _bob.Zones.Battlefield.AddCard(enemyBear);
         enemyBear.SetZone(ZoneType.Battlefield);
 
-        var sd = SparkDoubleFactory.Create(_alice, replacements: bus, effects: effects);
+        var sd = SparkDoubleFactory.Create(_alice).Bound(bus, effects);
         sd.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(sd);
 
@@ -397,7 +397,7 @@ public class EntersAsCopyGeneralizedTests
         _alice.Zones.Battlefield.AddCard(sorcerer);
         sorcerer.SetZone(ZoneType.Battlefield);
 
-        var sd = SparkDoubleFactory.Create(_alice, replacements: bus, effects: effects);
+        var sd = SparkDoubleFactory.Create(_alice).Bound(bus, effects);
         sd.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(sd);
 
@@ -442,7 +442,7 @@ public class EntersAsCopyGeneralizedTests
         ral.MdfcState!.Transform();
         ral.IsEffectivePlaneswalker().Should().BeTrue("Ral is flipped to its PW back");
 
-        var sd = SparkDoubleFactory.Create(_alice, replacements: bus, effects: effects);
+        var sd = SparkDoubleFactory.Create(_alice).Bound(bus, effects);
         sd.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(sd);
 
