@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
@@ -201,16 +202,13 @@ public static class LootExuberantExplorerFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            agent ??= ctx.AgentFor(caster);
-            if (agent != null)
+            var decisions = agent is null ? ctx.Decisions : AgentDecisions.Of(agent);
+            if (decisions.IsSeated(caster))
             {
-                pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates,
-                        $"creature card with mana value {landCount} or less to put onto the battlefield")
+                pick = await decisions.LibraryPickAsync(
+                    caster, ctx.Game, candidates,
+                    $"creature card with mana value {landCount} or less to put onto the battlefield", ctx.Ct)
                     .ConfigureAwait(false);
-                // Defensive: agent must pick from the offered candidates.
-                if (pick != null && !candidates.Contains(pick)) pick = null;
             }
             else
             {

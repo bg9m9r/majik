@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -213,7 +214,6 @@ public static class YavimayaElderFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.AgentFor(player);
         var picks = new List<ICard>(capacity: 2);
 
         // First pick.
@@ -221,9 +221,10 @@ public static class YavimayaElderFactory
             .Where(IsBasicLand).ToList();
         if (firstCandidates.Count > 0)
         {
-            ICard? first = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, firstCandidates,
-                        "basic land card to put into your hand")
+            ICard? first = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, firstCandidates,
+                    "basic land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : firstCandidates[0];
             if (first != null) picks.Add(first);
@@ -235,9 +236,10 @@ public static class YavimayaElderFactory
             .ToList();
         if (secondCandidates.Count > 0)
         {
-            ICard? second = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, secondCandidates,
-                        "basic land card to put into your hand")
+            ICard? second = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, secondCandidates,
+                    "basic land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : secondCandidates[0];
             if (second != null) picks.Add(second);

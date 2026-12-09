@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Targeting;
@@ -283,9 +284,10 @@ public static class ChannelLandCycleFactory
                 ICard? pick = null;
                 if (eligible.Count > 0)
                 {
-                    var agent = ctx.AgentFor(controller);
-                    pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, eligible, "creature or planeswalker card").ConfigureAwait(false))
+                    pick = ctx.Decisions.IsSeated(controller)
+                        ? (await ctx.Decisions.LibraryPickAsync(
+                            controller, ctx.Game, eligible,
+                            "creature or planeswalker card", ctx.Ct).ConfigureAwait(false))
                         : eligible[0];
                 }
 

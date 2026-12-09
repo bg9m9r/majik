@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.CardData.SpellTemplates.Templates.Search;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -85,11 +86,11 @@ public static class MysticalTutorFactory
                     // deterministic first-match fallback. The kindLabel is
                     // the prompt string surfaced to the agent so policies
                     // can score / filter by oracle wording.
-                    var agent = candidates.Count > 0 ? ctx.AgentFor(caster) : null;
-                    ICard? pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                            candidates,
-                            "instant or sorcery card").ConfigureAwait(false))
+                    var asks = candidates.Count > 0 && ctx.Decisions.IsSeated(caster);
+                    ICard? pick = asks
+                        ? (await ctx.Decisions.LibraryPickAsync(
+                            caster, ctx.Game, candidates,
+                            "instant or sorcery card", ctx.Ct).ConfigureAwait(false))
                         : candidates.FirstOrDefault();
                     if (pick == null)
                     {

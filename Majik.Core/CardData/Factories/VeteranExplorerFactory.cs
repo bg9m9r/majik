@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -129,7 +130,7 @@ public static class VeteranExplorerFactory
                 // (shape-test path).
                 foreach (var player in EachPlayer.Of(ctx, new[] { owner }))
                 {
-                    await TutorUpToTwoBasicsToBattlefieldAsync(player).ConfigureAwait(false);
+                    await TutorUpToTwoBasicsToBattlefieldAsync(ctx, player).ConfigureAwait(false);
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "veteran-explorer");
                 }
 
@@ -159,9 +160,8 @@ public static class VeteranExplorerFactory
     /// is taken twice — mirrors
     /// <see cref="AssassinsTrophyFactory.TutorBasicLandUntapped"/>.
     /// </summary>
-    private static async ValueTask TutorUpToTwoBasicsToBattlefieldAsync(Player player)
+    private static async ValueTask TutorUpToTwoBasicsToBattlefieldAsync(ResolutionContext ctx, Player player)
     {
-        var agent = AgentRegistry.Get(player);
         for (var i = 0; i < MaxLandsPerPlayer; i++)
         {
             var candidates = player.Zones.Library.GetCards()
@@ -169,8 +169,10 @@ public static class VeteranExplorerFactory
                 .ToList();
             if (candidates.Count == 0) break;
 
-            ICard? pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
+            ICard? pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, null, candidates,
+                    "basic land card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
             // CR 701.19a — agent declining (null) is a legal "may" no-op;

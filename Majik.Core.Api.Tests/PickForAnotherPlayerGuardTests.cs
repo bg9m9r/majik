@@ -23,6 +23,11 @@ public sealed class PickForAnotherPlayerGuardTests
     /// <summary>An agent fetched and asked for a pick in one expression.</summary>
     private static readonly Regex InlineFetchAndPick = new(@"AgentRegistry\.Get\((\w+)\)\s*[?!]?\s*\.\s*(?:" + PickPrompt + ")");
 
+    /// <summary>A pick asked as a decision (#4613): the first argument is who
+    /// is asked, or the second where the agent is passed in the first.</summary>
+    private static readonly Regex NativePick = new(
+        @"(?<!EffectQuestions)\.\s*LibraryPickAsync\(\s*(\w+)\s*,|EffectQuestions\s*\.\s*LibraryPickAsync\(\s*\w+\s*,\s*(\w+)\s*,");
+
     /// <summary>Names that hold the acting player: the controller, caster or
     /// owner asking its own seat.</summary>
     private static readonly Regex ActingPlayer = new(
@@ -60,6 +65,9 @@ public sealed class PickForAnotherPlayerGuardTests
     [InlineData("var agent = AgentRegistry.Get(opponent);\nvar pick = await agent.ChooseFromRevealedAsync(ctx, all, eligible, false, label);")]
     [InlineData("var a = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(targetOpponent);\nvar c = a?.ChooseFromPileAsync(targetOpponent, cards, label, BotIntent.Removal);")]
     [InlineData("var c = await AgentRegistry.Get(opp)!.ChooseLibraryPickAsync(null, cards, label);")]
+    [InlineData("var c = await ctx.Decisions.LibraryPickAsync(opponent, ctx.Game, cards, label, ctx.Ct);")]
+    [InlineData("var c = await PlayerDecisions.Of(opp).LibraryPickAsync(\n    opp, null, cards, label);")]
+    [InlineData("var c = await EffectQuestions.LibraryPickAsync(agent, targetOpponent, ctx.Game, cards, label, ctx.Ct);")]
     public void TheCheck_CatchesAPickAskedOfAnotherSeat(string code) =>
         Offends(code).Should().BeTrue();
 
@@ -68,8 +76,20 @@ public sealed class PickForAnotherPlayerGuardTests
         Offends("var agent = AgentRegistry.Get(controller);\nvar pick = await agent.ChooseFromPileAsync(controller, cards, label, intent);")
             .Should().BeFalse();
 
+    [Theory]
+    [InlineData("var c = await ctx.Decisions.LibraryPickAsync(controller, ctx.Game, cards, label, ctx.Ct);")]
+    [InlineData("var c = await EffectQuestions.LibraryPickAsync(agent, searcher, ctx.Game, cards, label, ctx.Ct);")]
+    public void TheCheck_AllowsAPlayersOwnDecision(string code) =>
+        Offends(code).Should().BeFalse();
+
     private static bool Offends(string code)
     {
+        foreach (Match m in NativePick.Matches(code))
+        {
+            var who = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+            // A declaration of the question itself names a type, not a player.
+            if (who is not "this" and not "IPlayerAgent" && !ActingPlayer.IsMatch(who)) return true;
+        }
         foreach (Match m in InlineFetchAndPick.Matches(code))
             if (!ActingPlayer.IsMatch(m.Groups[1].Value)) return true;
         foreach (Match m in AgentFetch.Matches(code))

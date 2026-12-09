@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
@@ -255,19 +256,10 @@ public static class BirthingRitualFactory
             var libraryCandidates = peeked.Where(IsEligible).ToList();
             if (libraryCandidates.Count > 0 && agent != null)
             {
-                var pick = await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: libraryCandidates,
-                    kindLabel: $"creature card with mana value {xCap} or less")
+                putPick = await AgentDecisions.Of(agent).LibraryPickAsync(
+                    controller, ctx.Game, libraryCandidates,
+                    $"creature card with mana value {xCap} or less", ctx.Ct)
                     .ConfigureAwait(false);
-
-                // CR 117 — "may" allows null. Defensive: the pick must be
-                // in the eligibility-filtered set so an over-cost choice
-                // is rejected silently (matches CollectedCompanyFactory).
-                if (pick != null && libraryCandidates.Contains(pick))
-                {
-                    putPick = pick;
-                }
             }
         }
 
