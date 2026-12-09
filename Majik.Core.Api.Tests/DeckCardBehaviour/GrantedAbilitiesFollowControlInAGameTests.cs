@@ -98,4 +98,42 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
         traveler.Zone.Should().Be(ZoneType.Graveyard);
         dies.Should().Equal("Bob");
     }
+
+    /// <summary>#5238 — the printed dies trigger of a stolen creature is the
+    /// thief's, and so is what it makes: "you" is the controller of the ability
+    /// as it resolves (CR 109.5, 603.3a), not the player the card was built for
+    /// (its owner) and not the owner the card goes back to in the graveyard
+    /// (CR 400.3). Bob takes Alice's Doomed Traveler with Sower of Temptation
+    /// and Alice bolts it: the Spirit token is Bob's.</summary>
+    [Fact]
+    public async Task ADiesTriggersToken_OfAStolenCreature_IsTheThiefs()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Doomed Traveler", "Mountain"]),
+            new Seat(Hand: ["Sower of Temptation"], Battlefield: FourIslands));
+        var traveler = t.In(t.Alice, ZoneType.Battlefield, "Doomed Traveler");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var sower = t.In(t.Bob, ZoneType.Hand, "Sower of Temptation");
+        bool cast = false, bolted = false;
+        GameCommand? Bob(PromptDto p)
+        {
+            if (cast || t.AliceTurn || !t.IsMain || t.StackCount > 0 || !HasPriority(p)) return null;
+            cast = true;
+            t.PreferTargets.Add(traveler.InstanceId);
+            return LiveTable.Cast(sower);
+        }
+        GameCommand? Alice(PromptDto p)
+        {
+            if (bolted || t.StackCount > 0 || !HasPriority(p) || !ReferenceEquals(traveler.Controller, t.Bob)) return null;
+            bolted = true;
+            return LiveTable.Cast(bolt);
+        }
+
+        await t.RunAsync(Alice, Bob, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        traveler.Zone.Should().Be(ZoneType.Graveyard);
+        t.Bob.Zones.Battlefield.GetCards().Where(c => c.Name == "Spirit").Should().ContainSingle("the thief's trigger makes the thief's token");
+        t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Spirit").Should().BeEmpty();
+    }
 }
