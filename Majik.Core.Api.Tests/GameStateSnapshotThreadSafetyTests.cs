@@ -132,7 +132,7 @@ public sealed class GameStateSnapshotThreadSafetyTests
         {
             await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 12, rng: new GameRandom(seed),
                 logicalClock: new LogicalClock());
-            result = await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(60));
+            result = await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
         }
         catch (Exception ex)
         {
