@@ -183,21 +183,23 @@ public static class NihilSpellbombFactory
             "Nihil Spellbomb: may pay {B} to draw a card",
             async ctx =>
             {
+                // CR 109.5, 603.3a, 603.10a — "you" is the controller of the ability as it resolves.
+                var you = ctx.You(spellbomb);
                 // "You may pay {B}. If you do, draw a card."
                 // v1 auto-accepts when the pool has the mana.
                 var cost = ManaCost.Parse("{B}");
                 // "You may pay": through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(owner, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
+                var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
+                    you.MarkTriedToDrawFromEmptyLibrary();
                     return;
                 }
-                Fx.CompleteDraw(owner, top);
+                Fx.CompleteDraw(you, top);
             });
 
         var diesTrigger = new TriggeredAbility(

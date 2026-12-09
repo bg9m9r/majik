@@ -136,7 +136,8 @@ public static class YavimayaElderFactory
             $"{CardName} dies: search up to two basic lands -> hand, then shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = ctx.You(card);
                 await TutorUpToTwoBasicsToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 

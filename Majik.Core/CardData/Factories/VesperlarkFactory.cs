@@ -158,7 +158,8 @@ public static class VesperlarkFactory
 
         var ltbEffect = Effect.WithContext(
             $"{CardName}: return target creature card with power 1 or less from your graveyard to the battlefield",
-            rc => ResolveReanimate(card, owner, ltb, ResolvingGame.Zones(rc, zones)));
+            // CR 109.5, 603.3a, 603.10a — "your graveyard": the controller the card had as it left.
+            rc => ResolveReanimate(card, rc.You(card), ltb, ResolvingGame.Zones(rc, zones)));
 
         ltb = new TriggeredAbility(
             source: card,
@@ -208,13 +209,12 @@ public static class VesperlarkFactory
     /// </summary>
     private static void ResolveReanimate(
         Creature vesperlark,
-        Player owner,
+        Player controller,
         TriggeredAbility? ltb,
         ZoneService? zones)
     {
-        // CR 110.2 — "your graveyard" is the controller's graveyard. Snapshot
-        // the controller as of the event (control-change edge cases).
-        var controller = vesperlark.Controller ?? owner;
+        // CR 110.2 — "your graveyard" is the controller's graveyard: the
+        // caller passes the resolving ability's controller (CR 603.10a).
 
         Creature? pick = null;
 

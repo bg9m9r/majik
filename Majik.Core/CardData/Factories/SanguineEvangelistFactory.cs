@@ -189,7 +189,8 @@ public static class SanguineEvangelistFactory
             $"{CardName} ({when}): create 1/1 black Bat token with flying",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — "you" is the controller of the ability as it resolves.
+                var controller = rc.You(card);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Bat",
                     Power: TokenPower,

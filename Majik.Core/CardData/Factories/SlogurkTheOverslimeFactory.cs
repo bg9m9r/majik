@@ -144,10 +144,11 @@ public static class SlogurkTheOverslimeFactory
         var counterTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: new EventTriggerCondition<CardMovedEvent>((e, ability) =>
                 e.ToZone == ZoneType.Graveyard
                 && e.ArrivedCard.HasType(CardType.Land)
-                && ReferenceEquals(e.ArrivedCard.Owner, owner)),
+                // "your graveyard" is Slogurk's controller's now (CR 109.5), not its owner's.
+                && ReferenceEquals(e.ArrivedCard.Owner, Triggers.You(ability, owner))),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -225,7 +226,8 @@ public static class SlogurkTheOverslimeFactory
             $"{CardName}: LTB — return up to three lands from graveyard to hand",
             rc =>
             {
-                var lands = owner.Zones.Graveyard.GetCards()
+                // CR 109.5, 603.3a, 603.10a — "your graveyard": the controller the card had as it left.
+                var lands = rc.You(card).Zones.Graveyard.GetCards()
                     .Where(c => c.HasType(CardType.Land))
                     .Take(LtbMaxLands)
                     .ToList();

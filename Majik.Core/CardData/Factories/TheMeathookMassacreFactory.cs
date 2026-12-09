@@ -174,19 +174,21 @@ public static class TheMeathookMassacreFactory
         // (e.LkiController) captured at the instant of death, not the
         // post-reset live card.
         // ----------------------------------------------------------------
-        var oppDiesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var oppDiesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
             // instant of death (e.LkiController), NOT the post-reset live card.
-            return !ReferenceEquals(e.LkiController, owner);
+            // "you" is the Massacre's controller now (CR 109.5), not its owner.
+            if (ReferenceEquals(e.DepartedCard, card)) return false;
+            return !ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
-        var oppDiesEffect = new Effect(
+        var oppDiesEffect = Effect.WithContext(
             "The Meathook Massacre — controller gains 1 life",
-            () => Fx.GainLife(owner, 1));
+            rc => Fx.GainLife(rc.You(card), 1));
 
         var oppDiesTrigger = new TriggeredAbility(
             source: card,
@@ -209,14 +211,17 @@ public static class TheMeathookMassacreFactory
         // pattern). A defensive ReferenceEquals filter skips the
         // controller if the resolver returns the full Game.Players list.
         // ----------------------------------------------------------------
-        var ownDiesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var ownDiesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
             // instant of death (e.LkiController), NOT the post-reset live card.
-            return ReferenceEquals(e.LkiController, owner);
+            // "you control": the Massacre's controller now (CR 109.5), not its owner.
+            // The Massacre itself, dying, was controlled by whoever controlled it.
+            if (ReferenceEquals(e.DepartedCard, card)) return true;
+            return ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
         var ownDiesEffect = new Effect(
@@ -227,7 +232,7 @@ public static class TheMeathookMassacreFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, 1);

@@ -104,11 +104,12 @@ public static class StitchersSupplierFactory
         // resolution time so a control-change between trigger placement
         // and resolution mills the *current* controller (CR 608.2 —
         // resolve under current game state).
-        IEffect BuildMillEffect(string label) => new Effect(
+        IEffect BuildMillEffect(string label) => Effect.WithContext(
             label,
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller of the ability as it resolves.
+                var controller = rc.You(card);
                 MillAction.Apply(controller, MillCount);
             });
 

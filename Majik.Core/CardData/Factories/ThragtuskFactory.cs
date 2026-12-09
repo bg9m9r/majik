@@ -142,7 +142,8 @@ public static class ThragtuskFactory
             $"{CardName} — create a 3/3 green Beast creature token (CR 111.4)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it left.
+                var controller = rc.You(card);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Beast",
                     Power: TokenPower,

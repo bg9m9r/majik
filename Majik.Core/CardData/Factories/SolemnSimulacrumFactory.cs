@@ -100,7 +100,7 @@ public static class SolemnSimulacrumFactory
             $"{CardName}: search a basic land -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -122,11 +122,12 @@ public static class SolemnSimulacrumFactory
         // before publishing the CardMovedEvent (mirrors Aven Fisher /
         // Stitcher's Supplier). "You may" auto-accepts in v1.
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: draw a card (you may — v1 auto-accepts)",
-            () =>
+            ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = ctx.You(card);
                 Fx.DrawCards(controller, 1); // CR 121.1
             });
 
