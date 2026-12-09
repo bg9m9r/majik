@@ -59,16 +59,17 @@ public sealed class ExpressiveIterationTemplate : ISpellTemplate
     private static SpellDefinition BuildSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("Expressive Iteration", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext("Expressive Iteration", rc =>
         {
+            var you = rc.YouOf(caster);
             // Peek the top three. Library may have fewer.
-            var top3 = caster.Zones.Library.GetCards().Take(3).ToList();
+            var top3 = you.Zones.Library.GetCards().Take(3).ToList();
             if (top3.Count == 0) return;
 
             // 1) First card → hand.
             var toHand = top3[0];
-            caster.Zones.Library.RemoveCard(toHand);
-            caster.Zones.Hand.AddCard(toHand);
+            you.Zones.Library.RemoveCard(toHand);
+            you.Zones.Hand.AddCard(toHand);
             toHand.SetZone(ZoneType.Hand);
 
             if (top3.Count < 2) return;
@@ -78,8 +79,8 @@ public sealed class ExpressiveIterationTemplate : ISpellTemplate
             //    of the underlying list, which is the bottom for this
             //    engine. Matches LookAtTopPutOneInHand's "bottom" path.
             var toBottom = top3[1];
-            caster.Zones.Library.RemoveCard(toBottom);
-            caster.Zones.Library.AddCard(toBottom);
+            you.Zones.Library.RemoveCard(toBottom);
+            you.Zones.Library.AddCard(toBottom);
 
             if (top3.Count < 3) return;
 
@@ -87,8 +88,8 @@ public sealed class ExpressiveIterationTemplate : ISpellTemplate
             //    "You may play the exiled card this turn" rider is deferred
             //    (see xmldoc) — exile is final for v1.
             var toExile = top3[2];
-            caster.Zones.Library.RemoveCard(toExile);
-            caster.Zones.Exile.AddCard(toExile);
+            you.Zones.Library.RemoveCard(toExile);
+            you.Zones.Exile.AddCard(toExile);
             toExile.SetZone(ZoneType.Exile);
         }) });
 }

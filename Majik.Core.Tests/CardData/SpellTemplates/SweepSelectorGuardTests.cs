@@ -30,7 +30,7 @@ public class SweepSelectorGuardTests
         ["Templates/Misc/EdictTemplates.cs: var max = controller.Zones.Battlefield.GetCards().OfType<Permanent>()"] = "\"with the greatest mana value among … that player controls\" (Soul Shatter, #4064)",
         ["Templates/Bespoke/DazzlingDenialTemplate.cs: foreach (var permanent in caster.Zones.Battlefield.GetCards())"] = "if you control a Bird",
         ["Templates/Bespoke/LoreCounterOnSagaTemplate.cs: static view => view.Viewer.Zones.Battlefield.GetCards()"] = "target Saga you control",
-        ["Templates/Counters/CountersSpellFactory.cs: foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())"] = "each creature you control (three helpers)",
+        ["Templates/Counters/CountersSpellFactory.cs: foreach (var c in you.Zones.Battlefield.GetCards().Creatures())"] = "each creature you control (three helpers)",
         ["Templates/Counters/VarPumpPerCreatureTemplate.cs: var n = caster.Zones.Battlefield.GetCards().Creatures().Count();"] = "+1/+1 for each creature you control",
         ["Templates/Misc/StubBindTemplates.cs: foreach (var p in caster.Zones.Battlefield.GetCards().Creatures())"] = "untap all creatures you control",
         ["Templates/Misc/StubBindTemplates.cs: foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())"] = "a +1/+1 counter on each creature you control",

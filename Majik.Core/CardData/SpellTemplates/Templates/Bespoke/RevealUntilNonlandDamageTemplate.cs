@@ -54,14 +54,15 @@ public sealed class RevealUntilNonlandDamageTemplate : ISpellTemplate
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("Calibrated Blast", () =>
+            return new IEffect[] { Effect.WithContext("Calibrated Blast", rc =>
             {
+                var you = rc.YouOf(caster);
                 // Walk the library top-down, collecting cards until the first
                 // nonland is hit. The nonland card is included in the revealed
                 // list and is the damage-source for the trigger.
                 var revealed = new List<ICard>();
                 ICard? trigger = null;
-                foreach (var card in caster.Zones.Library.GetCards().ToList())
+                foreach (var card in you.Zones.Library.GetCards().ToList())
                 {
                     revealed.Add(card);
                     if (!card.HasType(CardType.Land))
@@ -75,8 +76,8 @@ public sealed class RevealUntilNonlandDamageTemplate : ISpellTemplate
                 // (append in reveal order — "random order" is lossy v1).
                 foreach (var card in revealed)
                 {
-                    caster.Zones.Library.RemoveCard(card);
-                    caster.Zones.Library.AddCard(card);
+                    you.Zones.Library.RemoveCard(card);
+                    you.Zones.Library.AddCard(card);
                 }
 
                 if (trigger == null) return;

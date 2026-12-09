@@ -121,8 +121,6 @@ public static class EarthbendAction
         // effect self-prunes when the land leaves the battlefield), with no
         // standing return trigger. Modelled as a DelayedTriggeredAbility so
         // the TriggerManager auto-unregisters it after it fires.
-        var owner = land.Owner ?? controller;
-
         // CR 603.7c / 400.7 — "it" is the land as the object it is now: the same
         // card back on the battlefield and leaving again is another land.
         var earthbent = About.Watching(land);
@@ -138,13 +136,16 @@ public static class EarthbendAction
             // CR 400.7e — "return it": the card it became as it died or was exiled.
             if (!ctx.SourceIsStillThatCard(land, ZoneType.Graveyard) && !ctx.SourceIsStillThatCard(land, ZoneType.Exile)) return;
 
-            // CR 110.5b — it returns tapped.
-            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
+            // CR 110.5b — it returns tapped, under its owner's control (CR 110.2, 400.3);
+            // the card has no owner only in a harness, where "you" stands in.
+            var returnTo = land.Owner ?? ctx.YouOf(controller);
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, returnTo, Majik.Core.Services.ZoneServiceRegistry.Get(returnTo));
         });
 
         returnTrigger = new DelayedTriggeredAbility(
             land,
-            owner,
+            // CR 603.7d — its controller is the player the earthbend resolved for.
+            controller,
             about: earthbent,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 earthbent.IsAbout(e)

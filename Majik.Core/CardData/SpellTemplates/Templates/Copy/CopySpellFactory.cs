@@ -49,6 +49,7 @@ internal static class CopySpellFactory
                 {
                     new Effect("copy target instant or sorcery spell (CR 707.10)", async rc =>
                     {
+                        var you = rc.YouOf(caster);
                         // Stack required to push the copy; shape-only / pre-bind
                         // contexts pass null → no-op.
                         if (stack == null) return;
@@ -67,7 +68,7 @@ internal static class CopySpellFactory
                         // the live agent + game; a shape-only resolve (no agent /
                         // game) falls back to verbatim target reuse.
                         await SpellCopier.PushCopyAsync(
-                            rc, stack, spell, copyController: caster)
+                            rc, stack, spell, copyController: you)
                             .ConfigureAwait(false);
                     }),
                 };

@@ -153,28 +153,29 @@ public sealed class OpeningHandRevealLook4Trigger
             $"{sourceCard.Name}: look at top {LookAtCount}, may keep 1 on top, exile the rest",
             async ctx =>
             {
-                var peeked = revealer.Zones.Library.GetCards().Take(LookAtCount).ToList();
+                var you = ctx.YouOf(revealer);
+                var peeked = you.Zones.Library.GetCards().Take(LookAtCount).ToList();
                 if (peeked.Count == 0) return;
 
                 // "You may": one of the looked-at cards stays on top, or none
                 // and all four are exiled. Asked of the revealer's agent, and
                 // shown only those cards.
-                var pickAgent = _agents.TryGetValue(revealer, out var a) ? a : null;
+                var pickAgent = _agents.TryGetValue(you, out var a) ? a : null;
                 ICard? keep = pickAgent != null
                     ? await Majik.Core.Decisions.EffectQuestions.FromLookedAtAsync(
-                        Majik.Core.Decisions.AgentDecisions.Of(pickAgent), revealer, ctx.Game, peeked, peeked,
+                        Majik.Core.Decisions.AgentDecisions.Of(pickAgent), you, ctx.Game, peeked, peeked,
                         "card to keep on top of your library", ctx.Ct).ConfigureAwait(false)
                     : null;
 
                 // Remove all peeked cards from the library first.
-                foreach (var c in peeked) revealer.Zones.Library.RemoveCard(c);
+                foreach (var c in peeked) you.Zones.Library.RemoveCard(c);
 
                 // Exile every peeked card that wasn't picked to keep on
                 // top. CR 701.21 — exile is a zone change (Library → Exile).
                 foreach (var c in peeked)
                 {
                     if (ReferenceEquals(c, keep)) continue;
-                    revealer.Zones.Exile.AddCard(c);
+                    you.Zones.Exile.AddCard(c);
                     c.SetZone(ZoneType.Exile);
                 }
 
@@ -182,7 +183,7 @@ public sealed class OpeningHandRevealLook4Trigger
                 // ScryAction convention used throughout the engine).
                 if (keep != null)
                 {
-                    revealer.Zones.Library.InsertCardAt(0, keep);
+                    you.Zones.Library.InsertCardAt(0, keep);
                 }
             });
 

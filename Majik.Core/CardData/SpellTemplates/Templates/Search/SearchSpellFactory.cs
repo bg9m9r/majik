@@ -29,6 +29,7 @@ internal static class SearchSpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: p => new IEffect[] { new Effect($"tutor {kindRaw}", async ctx =>
         {
+            var you = ctx.YouOf(caster);
             // CR 701.19a — searches consult the agent. The kind predicate
             // pre-filters the candidate list; the agent picks zero or one.
             // Returning null = decline to find (legal under 701.19a).
@@ -46,7 +47,7 @@ internal static class SearchSpellFactory
                 "" or "card" => true,
                 _ => false,
             };
-            var candidates = caster.Zones.Library.GetCards().Where(Pred).ToList();
+            var candidates = you.Zones.Library.GetCards().Where(Pred).ToList();
 
             // CR 701.19a — LibrarySearch.PromptOnly always prompts the
             // agent (so a human searcher sees the full library with no
@@ -55,23 +56,23 @@ internal static class SearchSpellFactory
             // that surprised the user on a Green Sun's Zenith into a deck
             // with zero green creatures is exactly what this helper is
             // designed to prevent).
-            var pickCtx = BuildPickContext(caster, p);
+            var pickCtx = BuildPickContext(you, p);
             var pick = await LibrarySearch.PromptOnlyAsync(
-                ctx.AsYou(caster) with { Game = ctx.Game ?? pickCtx },
-                caster, candidates,
+                ctx.AsYou(you) with { Game = ctx.Game ?? pickCtx },
+                you, candidates,
                 string.IsNullOrEmpty(kindRaw) ? "card" : kindRaw + " card",
                 revealReason)
                 .ConfigureAwait(false);
             if (pick != null)
             {
-                await PutIntoHandAsync(pick, caster, ctx).ConfigureAwait(false);
+                await PutIntoHandAsync(pick, you, ctx).ConfigureAwait(false);
             }
             // CR 701.20a — "If a player searches a library, that library
             // is shuffled afterward." LibraryShuffle pulls the active
             // GameRandom from GameRandomRegistry (deterministic when
             // tests seed it) and publishes a LibraryShuffledEvent.
             // Shuffles whether or not a card was actually found.
-            LibraryShuffle.ShuffleLibrary(caster, $"search/{kindRaw}");
+            LibraryShuffle.ShuffleLibrary(you, $"search/{kindRaw}");
         }) });
 
     /// <summary>
@@ -112,6 +113,7 @@ internal static class SearchSpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: p => new IEffect[] { new Effect($"tutor land -> battlefield{(tapped ? " tapped" : "")}", async ctx =>
         {
+            var you = ctx.YouOf(caster);
             bool MatchesFarseekType(ICard c) =>
                 Array.Exists(FarseekLandTypes, c.HasSubtype);
 
@@ -131,15 +133,15 @@ internal static class SearchSpellFactory
                 return true;
             }
 
-            var candidates = caster.Zones.Library.GetCards().Where(Pred).ToList();
+            var candidates = you.Zones.Library.GetCards().Where(Pred).ToList();
 
             // CR 701.19a — prompt agent even on zero candidates so the
             // human searcher sees the failed search rather than a silent
             // no-op (see LibrarySearch xmldoc).
-            var pickCtx = BuildPickContext(caster, p);
+            var pickCtx = BuildPickContext(you, p);
             var pick = await LibrarySearch.PromptOnlyAsync(
-                ctx.AsYou(caster) with { Game = ctx.Game ?? pickCtx },
-                caster, candidates,
+                ctx.AsYou(you) with { Game = ctx.Game ?? pickCtx },
+                you, candidates,
                 isFarseekKind
                     ? "Plains, Island, Swamp, or Mountain card"
                     : kindRaw.Contains("basic", StringComparison.OrdinalIgnoreCase)
@@ -152,7 +154,7 @@ internal static class SearchSpellFactory
                 // enters-tapped replacements fire on the tutored land. The
                 // registry lookup falls back to raw mutation when no live
                 // service is wired (shape / dispatcher-test path).
-                var zones = ZoneServiceRegistry.Get(caster);
+                var zones = ZoneServiceRegistry.Get(you);
                 if (zones != null)
                 {
                     // CR 614 — async move so a prompting ETB replacement on the
@@ -160,17 +162,17 @@ internal static class SearchSpellFactory
                     // fetch untapped) awaits the caster's agent off the
                     // ResolutionContext instead of auto-deciding on the sync path.
                     await zones.MoveCardAsync(
-                        pick, ZoneType.Library, ZoneType.Battlefield, ctx, caster, entersTapped: tapped)
+                        pick, ZoneType.Library, ZoneType.Battlefield, ctx, you, entersTapped: tapped)
                         .ConfigureAwait(false);
                 }
                 else
                 {
-                    Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, caster, zones: null, tapped);
+                    Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, you, zones: null, tapped);
                 }
             }
             // CR 701.20a — shuffle after a search effect (see SearchLibrarySpell).
             // Shuffles whether or not a card was actually found.
-            LibraryShuffle.ShuffleLibrary(caster, $"search-land/{kindRaw}");
+            LibraryShuffle.ShuffleLibrary(you, $"search-land/{kindRaw}");
         }) });
 
     /// <summary>
@@ -206,32 +208,33 @@ internal static class SearchSpellFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: p => new IEffect[] { new Effect($"{effectLabel}: up to two basics -> battlefield-tapped + hand", async ctx =>
         {
+            var you = ctx.YouOf(caster);
             bool IsBasicLand(ICard c) => Majik.Core.Cards.BasicLand.Is(c);
 
-            var pickCtx = BuildPickContext(caster, p);
+            var pickCtx = BuildPickContext(you, p);
             var picks = new List<ICard>(capacity: 2);
 
             // First pick — destined for the battlefield (tapped).
-            var firstCandidates = caster.Zones.Library.GetCards().Where(IsBasicLand).ToList();
+            var firstCandidates = you.Zones.Library.GetCards().Where(IsBasicLand).ToList();
             if (firstCandidates.Count > 0)
             {
-                ICard? first = ctx.Decisions.IsSeated(caster)
+                ICard? first = ctx.Decisions.IsSeated(you)
                     ? (await ctx.Decisions.SearchLibraryAsync(
-                        caster, pickCtx, firstCandidates,
+                        you, pickCtx, firstCandidates,
                         "basic land card to put onto the battlefield tapped", ctx.Ct).ConfigureAwait(false))
                     : firstCandidates[0];
                 if (first != null) picks.Add(first);
             }
 
             // Second pick — destined for hand. Agent may decline ("up to two").
-            var secondCandidates = caster.Zones.Library.GetCards()
+            var secondCandidates = you.Zones.Library.GetCards()
                 .Where(c => IsBasicLand(c) && !ReferenceEquals(c, picks.Count > 0 ? picks[0] : null))
                 .ToList();
             if (secondCandidates.Count > 0)
             {
-                ICard? second = ctx.Decisions.IsSeated(caster)
+                ICard? second = ctx.Decisions.IsSeated(you)
                     ? (await ctx.Decisions.SearchLibraryAsync(
-                        caster, pickCtx, secondCandidates,
+                        you, pickCtx, secondCandidates,
                         "basic land card to put into your hand", ctx.Ct).ConfigureAwait(false))
                     : secondCandidates[0];
                 if (second != null) picks.Add(second);
@@ -242,22 +245,22 @@ internal static class SearchSpellFactory
             // made it goes to the battlefield tapped — see class docs.
             // "reveal those cards" (CR 701.20a): every card found, while it
             // is still in the library, the one for the hand too.
-            foreach (var found in picks) LibrarySearch.PublishRevealIfRequested(caster, found, effectLabel);
+            foreach (var found in picks) LibrarySearch.PublishRevealIfRequested(you, found, effectLabel);
 
             if (picks.Count >= 1)
             {
                 var bfPick = picks[0];
-                var zones = ZoneServiceRegistry.Get(caster);
-                ZoneService.PutOntoBattlefieldTapped(bfPick, caster, zones);
+                var zones = ZoneServiceRegistry.Get(you);
+                ZoneService.PutOntoBattlefieldTapped(bfPick, you, zones);
             }
             if (picks.Count >= 2)
             {
-                await PutIntoHandAsync(picks[1], caster, ctx).ConfigureAwait(false);
+                await PutIntoHandAsync(picks[1], you, ctx).ConfigureAwait(false);
             }
 
             // CR 701.20a — shuffle once after the search effect, even
             // when zero cards were found (the search still happened).
-            LibraryShuffle.ShuffleLibrary(caster, $"search-two-basics/{effectLabel}");
+            LibraryShuffle.ShuffleLibrary(you, $"search-two-basics/{effectLabel}");
         }) });
 
     /// <summary>
@@ -292,7 +295,8 @@ internal static class SearchSpellFactory
             };
             return new IEffect[] { new Effect($"GSZ x={x}", async ctx =>
             {
-                var candidates = caster.Zones.Library.GetCards()
+                var you = ctx.YouOf(caster);
+                var candidates = you.Zones.Library.GetCards()
                     .Where(c =>
                         c.HasType(CardType.Creature) &&
                         CardColors.GetColors(c).Contains(targetColor) &&
@@ -303,34 +307,34 @@ internal static class SearchSpellFactory
                 // LibrarySearch xmldoc). This is the exact path that
                 // silently no-op'd when a user cast GSZ into a deck with
                 // no green creatures matching the chosen X.
-                var pickCtx = BuildPickContext(caster, p);
+                var pickCtx = BuildPickContext(you, p);
                 var pick = await LibrarySearch.PromptOnlyAsync(
-                    ctx.AsYou(caster) with { Game = ctx.Game ?? pickCtx },
-                    caster, candidates,
+                    ctx.AsYou(you) with { Game = ctx.Game ?? pickCtx },
+                    you, candidates,
                     $"{colorRaw} creature card with mana value {x} or less")
                     .ConfigureAwait(false);
                 if (pick != null)
                 {
                     // CR 603.6a — route through ZoneService so ETB triggers
                     // on the tutored creature fire.
-                    var zones = ZoneServiceRegistry.Get(caster);
+                    var zones = ZoneServiceRegistry.Get(you);
                     if (zones != null)
                     {
                         // #4710 — the awaited move, so a choice made as it
                         // enters is asked.
-                        await zones.MoveCardAsync(pick, ZoneType.Library, ZoneType.Battlefield, ctx, caster)
+                        await zones.MoveCardAsync(pick, ZoneType.Library, ZoneType.Battlefield, ctx, you)
                             .ConfigureAwait(false);
                     }
                     else
                     {
-                        caster.Zones.Library.RemoveCard(pick);
-                        caster.Zones.Battlefield.AddCard(pick);
+                        you.Zones.Library.RemoveCard(pick);
+                        you.Zones.Battlefield.AddCard(pick);
                         pick.SetZone(ZoneType.Battlefield);
                     }
                 }
                 // CR 701.20a — shuffle after a search effect, regardless
                 // of whether a card was found.
-                LibraryShuffle.ShuffleLibrary(caster, "green-suns-zenith");
+                LibraryShuffle.ShuffleLibrary(you, "green-suns-zenith");
 
                 // "Shuffle this card into its owner's library" (CR 608.2n):
                 // the spell leaves the stack for its owner's library, shuffled.
