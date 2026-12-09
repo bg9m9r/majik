@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.Cards;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Services;
 using Majik.Core.Zones;
@@ -65,6 +66,28 @@ public sealed class ZoneServiceSimultaneousTests
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
         moved.Should().ContainSingle().Which.Simultaneous.Should().BeNull("one move is a batch of one");
+    }
+
+    /// <summary>CR 400.7, 704.3 — a card already moving in the event is not
+    /// offered to the replacement effects again: a replacement with a side
+    /// effect (a token, a prompt) applies once.</summary>
+    [Fact]
+    public void ACardMovedTwiceInOneEvent_IsOfferedToTheReplacementsOnce()
+    {
+        var bear = Bears(1)[0];
+        var applied = 0;
+        _game.Services.Replacements.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
+            (i, _) => ReferenceEquals(i.Card, bear) && i.FromZone == ZoneType.Battlefield,
+            (i, _) => { applied++; return i; }));
+
+        using (_game.Services.Zones.Simultaneously())
+        {
+            _game.Services.Zones.MoveCardTo(bear, ZoneType.Graveyard);
+            _game.Services.Zones.MoveCardTo(bear, ZoneType.Graveyard);
+        }
+
+        bear.Zone.Should().Be(ZoneType.Graveyard);
+        applied.Should().Be(1, "the second move of a card already moving is not made, so nothing replaces it");
     }
 
     [Fact]

@@ -149,6 +149,15 @@ public partial class ZoneService
         else after();
     }
 
+    /// <summary>
+    /// CR 400.7, 704.3 — <paramref name="card"/> is already moving in the open
+    /// simultaneous move: a second move of it (a creature that is both a
+    /// legend-rule loser and destroyed) is not made, and its replacements are
+    /// not offered again, so a replacement with a side effect ("exile it
+    /// instead and create a token") or a choice is applied once.
+    /// </summary>
+    private bool AlreadyMovingTogether(ICard card) => _simultaneous?.Holds(card) == true;
+
     /// <summary>CR 603.10a — read before any part of the move.</summary>
     private static MoveLki CaptureLki(ICard card, ZoneType fromZone)
     {
@@ -185,23 +194,23 @@ public partial class ZoneService
     private sealed class SimultaneousScope(ZoneService zones) : IDisposable
     {
         private readonly List<PendingMove> _moves = new();
+        private readonly HashSet<ICard> _moving = new(ReferenceEqualityComparer.Instance);
         private List<Action>? _after;
         private bool _closed;
 
         public void Add(PendingMove move)
         {
-            foreach (var waiting in _moves)
-            {
-                // The first move of a card stands (CR 704.3: a creature that is
-                // both a legend-rule loser and destroyed goes once).
-                if (ReferenceEquals(waiting.Card, move.Card)) return;
-            }
+            // The first move of a card stands (CR 704.3: a creature that is
+            // both a legend-rule loser and destroyed goes once).
+            if (!_moving.Add(move.Card)) return;
             // CR 603.10a — its body and granted triggers as it leaves, before
             // anything of this event has moved (a lord dying with it).
             if (move.From == ZoneType.Battlefield && move.Intent.ToZone != ZoneType.Battlefield)
                 (move.Card as Permanent)?.HoldAsItLeaves();
             _moves.Add(move);
         }
+
+        public bool Holds(ICard card) => _moving.Contains(card);
 
         public void After(Action after) => (_after ??= new()).Add(after);
 

@@ -60,6 +60,7 @@ public partial class ZoneService
     public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false)
     {
         card = Revealed(card);
+        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
@@ -98,6 +99,7 @@ public partial class ZoneService
     {
         ArgumentNullException.ThrowIfNull(mayLook);
         card = Revealed(card);
+        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, ZoneType.Exile, controller)) return; // CR 800.4d
         var intent = BuildIntent(card, fromZone, ZoneType.Exile, controller);
@@ -125,6 +127,7 @@ public partial class ZoneService
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
+        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
