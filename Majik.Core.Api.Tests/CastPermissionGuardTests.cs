@@ -60,6 +60,37 @@ public sealed class CastPermissionGuardTests
         File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core", "Game", "Offering", "CastOptions.cs"))
             .Should().NotMatchRegex(@"new \w*(AdditionalCost|BasicLandCost)\(");
 
+    /// <summary>#5246: a permission that names no price casts the card as from
+    /// the hand (CR 118.9a), so a cost the cast options offer for that cast
+    /// must not test the zone itself: <c>CastFrom</c> is the one judge of it
+    /// (CR 601.3). The costs that do read it are pinned here, each because its
+    /// rules text ties it to a zone (flashback, escape, madness, exile
+    /// permissions, a split card's halves, miracle, fuse) or because no cast
+    /// option offers it outside the hand yet. A cost added to this list must be
+    /// one of those; evoke, spectacle, pitch and a printed alternative never are.</summary>
+    [Fact]
+    public void AnAlternativeCost_AsksItsCastZone_OnlyWhereItsRulesTieItToOne() =>
+        Uses(@"\bcard\??\.Zone\b").Where(f => f.StartsWith("Majik.Core/Costs/")).Should().Equal(
+            "Majik.Core/Costs/AdventureAlternativeCost.cs",
+            "Majik.Core/Costs/BlitzAlternativeCost.cs",
+            "Majik.Core/Costs/CastFromExileAlternativeCost.cs",
+            "Majik.Core/Costs/ConvokeAlternativeCost.cs",
+            "Majik.Core/Costs/DelveAlternativeCost.cs",
+            "Majik.Core/Costs/EscapeAlternativeCost.cs",
+            "Majik.Core/Costs/ExileCastAlternativeCost.cs",
+            "Majik.Core/Costs/FlashAlternativeCost.cs",
+            "Majik.Core/Costs/FlashbackAlternativeCost.cs",
+            "Majik.Core/Costs/FuseAlternativeCost.cs",
+            "Majik.Core/Costs/GraveyardCastAlternativeCost.cs",
+            "Majik.Core/Costs/GraveyardNonOwnerCastAlternativeCost.cs",
+            "Majik.Core/Costs/MadnessAlternativeCost.cs",
+            "Majik.Core/Costs/MiracleAlternativeCost.cs",
+            "Majik.Core/Costs/OverloadAlternativeCost.cs",
+            "Majik.Core/Costs/PayManaIfThirteenCreaturesAlternativeCost.cs",
+            "Majik.Core/Costs/SplitCardCastCost.cs",
+            "Majik.Core/Costs/SurgeAlternativeCost.cs",
+            "Majik.Core/Costs/SuspendAlternativeCost.cs");
+
     private static IEnumerable<string> Uses(string pattern)
     {
         var root = RepoRoot();
