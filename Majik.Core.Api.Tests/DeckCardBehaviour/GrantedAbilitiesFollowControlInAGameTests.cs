@@ -176,4 +176,48 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
         (bobLibrary - t.Bob.Zones.Library.GetCards().Count()).Should().BeGreaterThanOrEqualTo(3, "the thief mills three");
         (aliceLibrary - t.Alice.Zones.Library.GetCards().Count()).Should().BeLessThan(3, "the owner does not");
     }
+
+    /// <summary>#5274 — the condition of a factory-built dies trigger asks
+    /// whose creature it is against the controller of the trigger now, not
+    /// the owner the factory built it for (CR 109.5, 603.2). Bob takes Alice's
+    /// Zulaport Cutthroat with Sower of Temptation; Alice then kills Bob's
+    /// Grizzly Bears: "a creature you control dies" is Bob's, so Bob drains
+    /// Alice.</summary>
+    [Fact]
+    public async Task AFactoryBuiltDiesCondition_OfAStolenCreature_AsksTheThief()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Zulaport Cutthroat", "Mountain"]),
+            new Seat(Hand: ["Sower of Temptation"], Battlefield: [.. FourIslands, "Grizzly Bears"]));
+        var cutthroat = t.In(t.Alice, ZoneType.Battlefield, "Zulaport Cutthroat");
+        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var sower = t.In(t.Bob, ZoneType.Hand, "Sower of Temptation");
+        bool cast = false, bolted = false;
+        GameCommand? Bob(PromptDto p)
+        {
+            if (cast || t.AliceTurn || !t.IsMain || t.StackCount > 0 || !HasPriority(p)) return null;
+            cast = true;
+            t.PreferTargets.Add(cutthroat.InstanceId);
+            return LiveTable.Cast(sower);
+        }
+        GameCommand? Alice(PromptDto p)
+        {
+            if (bolted || t.StackCount > 0 || !HasPriority(p) || !ReferenceEquals(cutthroat.Controller, t.Bob)) return null;
+            bolted = true;
+            t.PreferTargets.Clear();
+            t.PreferTargets.Add(bears.InstanceId);
+            return LiveTable.Cast(bolt);
+        }
+        var aliceLife = t.Alice.LifeTotal;
+        var bobLife = t.Bob.LifeTotal;
+
+        await t.RunAsync(Alice, Bob, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        bears.Zone.Should().Be(ZoneType.Graveyard);
+        cutthroat.Zone.Should().Be(ZoneType.Battlefield);
+        (t.Bob.LifeTotal - bobLife).Should().Be(1, "the thief gains 1");
+        (aliceLife - t.Alice.LifeTotal).Should().Be(1, "the owner loses 1");
+    }
 }
