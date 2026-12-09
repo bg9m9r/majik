@@ -246,7 +246,9 @@ public static class SplinterTwinFactory
                         {
                             // "Exile that token", whoever controls it now.
                             if (token.Zone != ZoneType.Battlefield) return;
-                            Majik.Core.Primitives.Fx.MoveToExile(token);
+                            // The zone service's move, from the list of the player who controls it.
+                            if (ResolvingGame.Zones(ctx, zones) is { } zonesInPlay) zonesInPlay.MoveCardTo(token, ZoneType.Exile);
+                            else Majik.Core.Primitives.Fx.MoveToExile(token);
                         });
 
                     var delayed = new DelayedTriggeredAbility(
