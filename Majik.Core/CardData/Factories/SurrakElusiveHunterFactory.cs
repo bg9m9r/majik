@@ -183,17 +183,7 @@ public static class SurrakElusiveHunterFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 704.5b — drawing from an empty library is tracked via
-                    // the SBA, resolved when the player next receives priority.
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                }
-                else
-                {
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, 1);
             });
 
         return new TriggeredAbility(

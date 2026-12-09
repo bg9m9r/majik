@@ -168,9 +168,7 @@ public static class VendilionCliqueFactory
                 // This is the OTHER end of the library from where we just
                 // bottomed pick (Library.AddCard appends, so the previous
                 // top is unchanged).
-                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(target, top);
+                Fx.DrawCards(target, 1);
             });
 
         etb = new TriggeredAbility(

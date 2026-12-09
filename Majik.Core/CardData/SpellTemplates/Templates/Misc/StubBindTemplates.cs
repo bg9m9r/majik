@@ -407,15 +407,10 @@ public sealed class TargetPlayerDrawsXTemplate : ISpellTemplate
             {
                 var target = resolver(p.Targets[0][0]);
                 var x = p.X ?? 0;
-                return new IEffect[] { new Effect($"draw X={x}", () =>
+                return new IEffect[] { new Effect($"draw X={x}", async rc =>
                 {
                     if (target is not Player pl) return;
-                    for (var i = 0; i < x; i++)
-                    {
-                        var top = pl.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return;
-                        Fx.CompleteDraw(pl, top);
-                    }
+                    await Fx.DrawCardsAsync(pl, x, rc).ConfigureAwait(false);
                 }) };
             });
     }
@@ -777,15 +772,10 @@ public sealed class TargetPlayerDrawsNTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect($"draw {n}", () =>
+                return new IEffect[] { new Effect($"draw {n}", async rc =>
                 {
                     if (target is not Player pl) return;
-                    for (var i = 0; i < n; i++)
-                    {
-                        var top = pl.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return;
-                        Fx.CompleteDraw(pl, top);
-                    }
+                    await Fx.DrawCardsAsync(pl, n, rc).ConfigureAwait(false);
                 }) };
             });
     }

@@ -165,13 +165,7 @@ public static class RelicOfProgenitusFactory
                 }
 
                 // Draw a card for the controller.
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return ValueTask.CompletedTask;
-                }
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
                 return ValueTask.CompletedTask;
             });
 

@@ -90,9 +90,7 @@ public static class PuresteelPaladinFactory
             "Puresteel Paladin — may draw a card when an Equipment enters under your control",
             () =>
             {
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var drawTrigger = new TriggeredAbility(

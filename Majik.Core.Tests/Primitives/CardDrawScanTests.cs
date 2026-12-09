@@ -12,7 +12,8 @@ namespace Majik.Core.Tests.Primitives;
 
 /// <summary>
 /// #3720 — CR 121.1 / 121.2: every card draw publishes one
-/// <see cref="CardDrawnEvent"/>, through <see cref="Fx.CompleteDraw"/>.
+/// <see cref="CardDrawnEvent"/>, through the one draw primitive
+/// (<see cref="Fx.DrawCards(Player,int)"/> and <see cref="Fx.DrawCardsAsync"/>).
 /// A draw that moves the top card by hand (library remove, hand add) skips
 /// the event, and with it every "whenever a player draws a card" trigger,
 /// miracle and the per-turn draw tally.
@@ -21,9 +22,17 @@ namespace Majik.Core.Tests.Primitives;
 /// <c>Majik.Core</c>. Each one left is not a draw (a search, a reveal or a
 /// "look at the top N, put one into your hand"), and is listed below with
 /// its count per file. A new hand-written move fails the scan: if it is a
-/// draw, call <see cref="Fx.CompleteDraw"/> (or <see cref="Fx.DrawCards"/>);
-/// if it is not, list it. A listed file whose count drops must be updated,
-/// so the list cannot go stale.</para>
+/// draw, call <see cref="Fx.DrawCards(Player,int)"/> (or
+/// <see cref="Fx.DrawCardsAsync"/> where the effect has a resolution
+/// context); if it is not, list it. A listed file whose count drops must be
+/// updated, so the list cannot go stale.</para>
+///
+/// <para>CR 121.1, 614.1a, 704.5b (#5298): the primitive applies the draw
+/// replacements (count, then each card; dredge, CR 702.52a), moves the card,
+/// publishes the event and, with no card to draw, flags the player for the
+/// state-based loss. Nothing else calls <c>CompleteDraw</c> (private to
+/// <c>Fx</c>) or sets the empty-library flag
+/// (<see cref="OnlyThePrimitive_DrawsOrFlagsAnEmptyLibrary"/>).</para>
 /// </summary>
 [Trait("Category", "Guard")]
 public class CardDrawScanTests
@@ -132,11 +141,46 @@ public class CardDrawScanTests
         var unlisted = found.Where(kv => kv.Value > NotADraw.GetValueOrDefault(kv.Key))
             .Select(kv => $"{kv.Key} ({kv.Value})").ToList();
         unlisted.Should().BeEmpty(
-            "a draw must go through Fx.CompleteDraw so its CardDrawnEvent is published (CR 121.1); " +
+            "a draw must go through Fx.DrawCards so its replacements apply and its CardDrawnEvent is published (CR 121.1, 614.1a); " +
             "a library-to-hand move that is not a draw goes on the NotADraw list");
         var stale = NotADraw.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
             .Select(kv => $"{kv.Key} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})").ToList();
         stale.Should().BeEmpty("a listed move is gone: lower or remove its entry");
+    }
+
+    /// <summary>#5298 — the primitive is the only caller of
+    /// <c>CompleteDraw</c> and the only place that sets the empty-library flag
+    /// (CR 704.5b). A direct call skips the draw replacements (dredge, Spirit
+    /// of the Labyrinth, Narset, Necrodominance, Laboratory Maniac) and, with
+    /// the flag set by hand, loses the Laboratory Maniac win.</summary>
+    [Fact]
+    public void OnlyThePrimitive_DrawsOrFlagsAnEmptyLibrary()
+    {
+        var repo = Directory.GetParent(CoreProjectRoot())!.FullName;
+        var direct = new Regex(@"\bCompleteDraw\s*\(|\bMarkTriedToDrawFromEmptyLibrary\s*\(|\bTriedToDrawFromEmptyLibrary\s*=[^=]");
+        var allowed = new[] { "Majik.Core/Primitives/Fx.cs", "Majik.Core/Players/Player.cs" };
+        var offenders = new List<string>();
+        foreach (var project in new[] { "Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.Server" })
+        {
+            var dir = Path.Combine(repo, project);
+            if (!Directory.Exists(dir)) continue;
+            foreach (var file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(repo, file).Replace('\\', '/');
+                if (rel.Contains("/bin/") || rel.Contains("/obj/") || allowed.Contains(rel)) continue;
+                var lines = File.ReadAllLines(file);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var code = lines[i].TrimStart();
+                    if (code.StartsWith("//", StringComparison.Ordinal)) continue;
+                    if (direct.IsMatch(code)) offenders.Add($"{rel}:{i + 1}");
+                }
+            }
+        }
+
+        offenders.Should().BeEmpty(
+            "a draw is Fx.DrawCards / Fx.DrawCardsAsync: they apply the draw replacements (CR 614.1a, 702.52a), " +
+            "publish the event (CR 121.1) and flag an empty library (CR 704.5b); no card, binder or driver draws by hand");
     }
 
     [Fact]

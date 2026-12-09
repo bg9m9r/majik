@@ -60,16 +60,9 @@ public sealed class BrainstormTemplate : ISpellTemplate
         {
             var you = rc.YouOf(caster);
             // 1) Draw three cards.
-            for (var i = 0; i < 3; i++)
-            {
-                var top = you.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    you.MarkTriedToDrawFromEmptyLibrary();
-                    break;
-                }
-                Fx.CompleteDraw(you, top);
-            }
+            //    One "draw three" (CR 121.1, 614.1a): replacements (dredge) apply and
+            //    an empty library flags the loss (CR 704.5b).
+            await Fx.DrawCardsAsync(you, 3, rc).ConfigureAwait(false);
 
             // 2) The caster picks two cards from hand and their order, the
             //    first picked ending up on top.

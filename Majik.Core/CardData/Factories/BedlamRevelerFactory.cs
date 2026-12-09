@@ -278,16 +278,7 @@ public static class BedlamRevelerFactory
                 // (CR 704.5b) via MarkTriedToDrawFromEmptyLibrary and
                 // short-circuits the remaining draws — same handling as
                 // Faithless Looting / Wrenn's Resolve / Brainstorm.
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, DrawCount);
             });
 
         var etbTrigger = new TriggeredAbility(

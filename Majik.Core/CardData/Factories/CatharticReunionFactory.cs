@@ -154,16 +154,7 @@ public static class CatharticReunionFactory
                 // remaining draws — same handling as Faithless Looting /
                 // Wrenn's Resolve.
                 // ----------------------------------------------------------
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, DrawCount);
             }),
         };
     }

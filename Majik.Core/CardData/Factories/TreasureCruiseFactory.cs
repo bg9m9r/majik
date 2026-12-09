@@ -72,16 +72,7 @@ public static class TreasureCruiseFactory
                 // CR 121.1 ("Draw a card") repeats; an empty library mid-
                 // draw flags the player for state-based loss (CR 704.5b)
                 // — handled by other systems, not this effect.
-                for (var i = 0; i < 3; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        return;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, 3);
             }),
         };
     }

@@ -218,9 +218,9 @@ public static class WeddingAnnouncementFactory
         // Fires only on the controller's own end step. The trigger no-ops once
         // the card is back-face up (Wedding Festivity has no end-step ability).
         // ----------------------------------------------------------------
-        var endStepEffect = Effect.WithContext(
+        var endStepEffect = new Effect(
             $"{FrontName}: invitation counter; draw-or-token; transform at 3+",
-            rc =>
+            async rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
@@ -236,15 +236,7 @@ public static class WeddingAnnouncementFactory
                 {
                     // Draw a card (CR 120). Empty-library underflow flags the
                     // SBA-loss condition (CR 104.3c / 704.5c).
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                    }
-                    else
-                    {
-                        Fx.CompleteDraw(controller, top);
-                    }
+                    await Fx.DrawCardsAsync(controller, 1, rc).ConfigureAwait(false);
                 }
                 else
                 {

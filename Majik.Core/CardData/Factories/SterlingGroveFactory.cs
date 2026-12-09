@@ -252,12 +252,9 @@ public static class SterlingGroveFactory
 /// </para>
 ///
 /// <para>
-/// Target-validator enforcement of the shroud grant on non-creature
-/// permanents is deferred — <see cref="Majik.Core.Targeting.TargetLegality"/>
-/// currently consults Shroud only on <see cref="Creature"/> targets. The
-/// keyword IS visible via <see cref="ContinuousEffectsService.Compute"/>,
-/// so a future TargetLegality extension that reads the layers service for
-/// non-creature permanents picks the grant up automatically.
+/// <see cref="Majik.Core.Rules.Targetability"/> reads the granted Shroud from
+/// the layered keywords of any permanent, so a non-creature enchantment is
+/// protected too (#5299).
 /// </para>
 /// </summary>
 public sealed class OtherEnchantmentsShroudEffect : StaticAbilityEffect

@@ -204,19 +204,10 @@ public static class YawgmothFactory
         // where Controller is null).
         var drawEffect = new Effect(
             $"{CardName}: you draw a card",
-            ctx =>
+            async ctx =>
             {
                 var drawer = ctx.Controller ?? owner;
-                var top = drawer.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 120.3: drawing from an empty library is noted;
-                    // SBA will handle loss at next opportunity.
-                    drawer.MarkTriedToDrawFromEmptyLibrary();
-                    return ValueTask.CompletedTask;
-                }
-                Fx.CompleteDraw(drawer, top);
-                return ValueTask.CompletedTask;
+                await Fx.DrawCardsAsync(drawer, 1, ctx).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(

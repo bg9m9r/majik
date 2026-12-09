@@ -177,16 +177,7 @@ public static class BrowbeatFactory
                             if (anyAccepted) return;
                             if (resolved is not Player target) return;
 
-                            for (var i = 0; i < DrawAmount; i++)
-                            {
-                                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                                if (top == null)
-                                {
-                                    target.MarkTriedToDrawFromEmptyLibrary();
-                                    break;
-                                }
-                                Fx.CompleteDraw(target, top);
-                            }
+                            Fx.DrawCards(target, DrawAmount);
                         }),
                 };
             });

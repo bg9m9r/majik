@@ -246,17 +246,7 @@ public static class StormchasersTalentFactory
                 var controller = card.Controller ?? owner;
 
                 // CR 121.1 — draw one card.
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    // The "then discard" still resolves on whatever's in
-                    // hand — but if the hand is empty we no-op (CR 701.16a).
-                }
-                else
-                {
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, 1);
 
                 // CR 701.16 — discard one card. Deterministic v1: last in
                 // hand (matches Faithless Looting's policy).

@@ -193,13 +193,7 @@ public static class NihilSpellbombFactory
                         Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
-                var top = you.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    you.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(you, top);
+                await Fx.DrawCardsAsync(you, 1, ctx).ConfigureAwait(false);
             });
 
         var diesTrigger = new TriggeredAbility(

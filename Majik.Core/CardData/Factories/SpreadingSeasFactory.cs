@@ -114,9 +114,7 @@ public static class SpreadingSeasFactory
             "Spreading Seas — controller draws a card on ETB",
             () =>
             {
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var drawTrigger = new TriggeredAbility(

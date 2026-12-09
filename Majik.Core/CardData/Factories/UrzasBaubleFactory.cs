@@ -152,9 +152,7 @@ public static class UrzasBaubleFactory
                     $"{CardName}: draw a card (delayed upkeep)",
                     () =>
                     {
-                        var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return; // SBAs handle empty-library elsewhere
-                        Fx.CompleteDraw(owner, top);
+                        Fx.DrawCards(owner, 1);
                     });
 
                 var delayed = new DelayedTriggeredAbility(

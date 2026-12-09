@@ -140,9 +140,9 @@ public static class ArtistsTalentFactory
         // a card. If you do, draw a card." (CR 603.2 — active from level 1,
         // no level gate.)
         // ----------------------------------------------------------------
-        var rummageEffect = Effect.WithContext(
+        var rummageEffect = new Effect(
             $"{CardName}: Level 1 — you may discard a card; if you do, draw a card",
-            rc =>
+            async rc =>
             {
                 var controller = rc.You(card);
 
@@ -157,13 +157,7 @@ public static class ArtistsTalentFactory
                 pick.SetZone(ZoneType.Graveyard);
 
                 // CR 121.1 — "If you do, draw a card."
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                await Fx.DrawCardsAsync(controller, 1, rc).ConfigureAwait(false);
             });
 
         var rummageTrigger = new TriggeredAbility(

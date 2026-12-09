@@ -26,8 +26,8 @@ public class KeywordExpansionTests
         { Owner = _alice, Controller = _alice });
         bear.AddAbility(new KeywordAbility("Hexproof"));
 
-        TargetLegality.CanBeTargetedBy(bear, _bob).Should().BeFalse();
-        TargetLegality.CanBeTargetedBy(bear, _alice).Should().BeTrue();
+        Targetability.CanTarget(bear, _bob, null).Should().BeFalse();
+        Targetability.CanTarget(bear, _alice, null).Should().BeTrue();
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public class KeywordExpansionTests
         { Owner = _alice, Controller = _alice });
         bear.AddAbility(new KeywordAbility("Shroud"));
 
-        TargetLegality.CanBeTargetedBy(bear, _bob).Should().BeFalse();
-        TargetLegality.CanBeTargetedBy(bear, _alice).Should().BeFalse();
+        Targetability.CanTarget(bear, _bob, null).Should().BeFalse();
+        Targetability.CanTarget(bear, _alice, null).Should().BeFalse();
     }
 
     // ---------- Flash ----------

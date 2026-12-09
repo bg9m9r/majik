@@ -127,13 +127,7 @@ public static class FaithlessSalvagingFactory
                 // CR 120.3) via MarkTriedToDrawFromEmptyLibrary — same
                 // handling as Faithless Looting / Wrenn's Resolve.
                 // ----------------------------------------------------------
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    caster.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(caster, top);
+                Fx.DrawCards(caster, 1);
             }),
         };
     }

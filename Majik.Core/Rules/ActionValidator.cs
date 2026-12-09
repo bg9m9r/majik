@@ -60,7 +60,7 @@ public class ActionValidator
             ?? CheckCastZoneGates(action)
             ?? CheckProposalGates(action.Card, action.Player, action.AlternativeCost, out minimumX)
             ?? CheckPlayerTargetGate(action.Player, action.Targets, action.Card)
-            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec)
+            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec, action.Card)
             ?? ValidationResult.Valid(minimumX);
     }
 
@@ -386,30 +386,14 @@ public class ActionValidator
         {
             if (target is not Player targetPlayer) continue;
 
-            // CR 702.18 — shroud blocks all targeting, even self-targeting.
-            if (targetPlayer.HasShroud)
+            // #5299 — the one targetability predicate: shroud (CR 702.18a),
+            // hexproof (702.11c), hexproof from a quality (702.11d) and
+            // protection (702.16b).
+            if (Targetability.RefusalOf(targetPlayer, sourcePlayer, source) is { } refusal)
             {
                 return ValidationResult.Invalid(
-                    $"{targetPlayer.Name} has shroud",
-                    new RuleViolation("702.18", "player-shroud"));
-            }
-
-            // CR 702.11 — hexproof only blocks opponents' targeting.
-            if (targetPlayer.HasHexproof
-                && !ReferenceEquals(targetPlayer, sourcePlayer))
-            {
-                return ValidationResult.Invalid(
-                    $"{targetPlayer.Name} has hexproof",
-                    new RuleViolation("702.11", "player-hexproof"));
-            }
-
-            // CR 702.16b — protection from a quality of the source (Serra's
-            // Emissary's player half), read by the one predicate (#3892).
-            if (source != null && Protection.IsProtectedFrom(targetPlayer, source))
-            {
-                return ValidationResult.Invalid(
-                    $"{targetPlayer.Name} has protection from {source.Name}",
-                    new RuleViolation("702.16", "player-protection"));
+                    refusal.Reason,
+                    new RuleViolation(refusal.Rule, "player-untargetable"));
             }
         }
         return null;
@@ -437,12 +421,14 @@ public class ActionValidator
     /// <see cref="CheckPlayerTargetGate"/>; this gate additionally type-filters
     /// every chosen object against the declared spec.</para></summary>
     private static ValidationResult? CheckDeclaredTargetGate(
-        Player? caster, IReadOnlyList<object>? targets, TargetTypeFilter? spec)
+        Player? caster, IReadOnlyList<object>? targets, TargetTypeFilter? spec, Cards.ICard? source)
     {
         if (spec == null || targets == null || caster == null) return null;
         foreach (var target in targets)
         {
-            if (!Majik.Core.Targeting.TargetLegality.IsLegal(spec, target, caster))
+            // #5299 — with the source, so "hexproof from" and protection
+            // (CR 702.11d, 702.16b) agree with the prompt and the 608.2b recheck.
+            if (!Majik.Core.Targeting.TargetLegality.IsLegal(spec, target, caster, source))
             {
                 var label = (target as Cards.ICard)?.Name
                     ?? (target as Player)?.Name
@@ -524,7 +510,7 @@ public class ActionValidator
                 action.Player, action.Targets, action.Ability.Source as Cards.ICard)
             // CR 602.1b / 601.2c — declared-target-type legality (shared with
             // cast path); reject an illegal target at activation declaration.
-            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec)
+            ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec, action.Ability.Source as Cards.ICard)
             ?? ValidationResult.Valid();
     }
 

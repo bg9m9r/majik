@@ -219,21 +219,12 @@ public static class PriestOfForgottenGodsFactory
                 // resolution as the mana add.
                 new Effect(
                     $"{CardName}: you draw a card",
-                    ctx =>
+                    async ctx =>
                     {
                         var controller =
                             ctx.Controller ?? ctx.Source?.Controller ?? owner;
 
-                        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            // CR 120.3 — drawing from an empty library is noted;
-                            // the SBA handles loss at the next opportunity.
-                            controller.MarkTriedToDrawFromEmptyLibrary();
-                            return ValueTask.CompletedTask;
-                        }
-                        Fx.CompleteDraw(controller, top);
-                        return ValueTask.CompletedTask;
+                        await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
                     }),
             },
             targetRequests: new[]

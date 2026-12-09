@@ -121,13 +121,7 @@ public static class PeekFactory
                         // SBA-driven loss (CR 704.5b) via
                         // MarkTriedToDrawFromEmptyLibrary — same posture as
                         // Opt / Brainstorm.
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                            return;
-                        }
-                        Fx.CompleteDraw(caster, top);
+                        Fx.DrawCards(caster, 1);
                     }),
                 };
             });

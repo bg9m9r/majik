@@ -368,21 +368,9 @@ public static class SagaBinder
         DrawCards(player, hand.Count);
     }
 
-    /// <summary>Draw exactly <paramref name="count"/> cards, flagging the
-    /// player for the empty-library SBA (CR 704.5c) on underflow.</summary>
-    private static void DrawCards(Player player, int count)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                return;
-            }
-            Fx.CompleteDraw(player, top);
-        }
-    }
+    /// <summary>Draw <paramref name="count"/> cards through the draw primitive:
+    /// replacements apply and an empty library flags the player (CR 704.5b).</summary>
+    private static void DrawCards(Player player, int count) => Fx.DrawCards(player, count);
 
     /// <summary>
     /// Fable chapter III — CR 714.4 / 712.4. "Exile this Saga, then return

@@ -77,13 +77,5 @@ public sealed class WheelTemplate : ISpellTemplate
         }
     }
 
-    private static void DrawN(Player pl, int n)
-    {
-        for (var i = 0; i < n; i++)
-        {
-            var top = pl.Zones.Library.GetCards().FirstOrDefault();
-            if (top is null) return;
-            Fx.CompleteDraw(pl, top);
-        }
-    }
+    private static void DrawN(Player pl, int n) => Fx.DrawCards(pl, n);
 }

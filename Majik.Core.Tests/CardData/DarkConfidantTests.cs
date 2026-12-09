@@ -104,12 +104,12 @@ public class DarkConfidantTests
     }
 
     [Fact]
-    public void DarkConfidant_Upkeep_EmptyLibrary_NoLifeLoss_MarksDrawFromEmpty()
+    public void DarkConfidant_Upkeep_EmptyLibrary_NoLifeLoss_IsNotADraw()
     {
-        // Alice's library is empty. The trigger should no-op the draw and
-        // not deal any life loss (there's nothing to compute MV from). The
-        // "tried to draw from empty library" flag should be set per CR
-        // 120.3 / 704.5b.
+        // Alice's library is empty. There is no card to reveal, so the trigger
+        // does nothing and loses no life. It is not a draw (CR 121.1: the card
+        // is revealed and put into the hand), so no empty-library draw is
+        // attempted (CR 704.5b).
         _alice.Zones.Library.GetCards().Should().BeEmpty();
 
         var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
@@ -119,7 +119,7 @@ public class DarkConfidantTests
         foreach (var e in trigger.Effects) e.Execute();
 
         _alice.LifeTotal.Should().Be(20);
-        _alice.TriedToDrawFromEmptyLibrary.Should().BeTrue();
+        _alice.TriedToDrawFromEmptyLibrary.Should().BeFalse();
     }
 
     [Fact]

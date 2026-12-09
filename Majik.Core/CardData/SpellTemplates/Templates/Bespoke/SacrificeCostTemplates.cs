@@ -362,17 +362,11 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var sacrificed = SacrificeCostHelpers.SacrificedCreature(p);
-                return new IEffect[] { Effect.WithContext("life's legacy", rc =>
+                return new IEffect[] { new Effect("life's legacy", async rc =>
                 {
                     var you = rc.YouOf(caster);
                     if (sacrificed == null) return;
-                    var n = sacrificed.View.Power;
-                    for (var i = 0; i < n; i++)
-                    {
-                        var top = you.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) break;
-                        Fx.CompleteDraw(you, top);
-                    }
+                    await Fx.DrawCardsAsync(you, sacrificed.View.Power, rc).ConfigureAwait(false);
                     if (drawAndGain)
                     {
                         var t = sacrificed.View.Toughness;

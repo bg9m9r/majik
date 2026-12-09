@@ -196,16 +196,7 @@ public static class WistfulnessFactory
     /// </summary>
     private static void DrawThenDiscard(Player player)
     {
-        for (var i = 0; i < DrawCount; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            Fx.CompleteDraw(player, top);
-        }
+        Fx.DrawCards(player, DrawCount);
 
         for (var i = 0; i < DiscardCount; i++)
         {
