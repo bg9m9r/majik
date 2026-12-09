@@ -61,8 +61,8 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
     /// <summary>A leaves-the-battlefield ability looks back (CR 603.10a): it is
     /// the controller's as the permanent left, not the player it was made for.
     /// Bob takes Alice's creature and it dies. The printed ability stands for a
-    /// granted one: the same object reads the move, and a granted dies ability
-    /// does not trigger in a game yet.</summary>
+    /// granted one: the same object reads the move (a granted one, with Bob in
+    /// control, is <c>GrantedLeavesTheBattlefieldTriggersInAGameTests</c>).</summary>
     [Fact]
     public async Task ADiesTrigger_OfAStolenCreature_IsTheThiefs()
     {

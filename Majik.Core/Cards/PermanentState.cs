@@ -144,6 +144,13 @@ public sealed class PermanentState
     /// <summary>Toughness companion to <see cref="Power"/>.</summary>
     public int? Toughness { get; internal set; }
 
+    /// <summary>CR 603.10a — the triggered abilities that layer 6 effects had given
+    /// it as it last existed on the battlefield. Set as it leaves, before any
+    /// grant is taken off it: the leaves-the-battlefield abilities among them
+    /// look back at this move, which is announced after its grants have ended
+    /// (CR 400.7).</summary>
+    internal IReadOnlyList<Majik.Core.Effects.GrantedTrigger> GrantedTriggers { get; set; } = [];
+
     /// <summary>CR 603.10a / 712.8a — a transforming permanent left the
     /// battlefield back face up. Set as it leaves.</summary>
     internal bool LeftWithBackFaceUp { get; set; }
@@ -157,6 +164,8 @@ public sealed class PermanentState
         copy.BelongsTo(owner);
         copy.Host = null;
         copy.AttachmentList = new();
+        // Ability objects of the live game's triggers: a copy of the game keeps none.
+        copy.GrantedTriggers = [];
         return copy;
     }
 

@@ -286,6 +286,17 @@ public class TriggerManager
         }
     }
 
+    /// <summary>
+    /// CR 113.7a, 603.10a — <paramref name="ability"/> is no longer an ability of
+    /// its source (a layer 6 grant has ended), so it triggers no more. Unlike
+    /// <see cref="UnregisterTriggeredAbility"/> it keeps what has triggered
+    /// already: that is on its way to the stack and does not depend on its source.
+    /// A leaves-the-battlefield ability still looks back at the move that took its
+    /// bearer away, through the bearer's last known information
+    /// (<see cref="WithLookBack"/>).
+    /// </summary>
+    internal void RetireTriggeredAbility(ITriggeredAbility ability) => RemoveAbility(ability);
+
     public void UnregisterTriggeredAbility(ITriggeredAbility ability)
     {
         if (ability == null)
@@ -342,6 +353,8 @@ public class TriggerManager
         // marks the snapshot dirty for the next event but does not affect this
         // iteration (matches the old `_abilities.ToList()` per-call copy).
         var snapshot = AbilitiesSnapshot();
+        if (gameEvent is CardMovedEvent { FromZone: ZoneType.Battlefield } left && left.ToZone != ZoneType.Battlefield)
+            snapshot = WithLookBack(snapshot, left);
         var anotherTriggering = gameEvent as TriggeredAbilityTriggeredEvent;
         if (anotherTriggering is not null && ++_triggeringDepth > MaxTriggeringDepth)
         {
@@ -358,6 +371,30 @@ public class TriggerManager
         {
             if (anotherTriggering is not null && _triggeringDepth > 0) _triggeringDepth--;
         }
+    }
+
+    /// <summary>
+    /// CR 603.10a, 603.6c — a leaves-the-battlefield ability looks back in time:
+    /// the abilities its permanent had as it left are asked about this move,
+    /// though a grant that ended with its stay (Undying Malice's "until end of
+    /// turn", an Aura or Equipment that fell off) is no longer registered. They
+    /// are the ones its last known information holds
+    /// (<see cref="Cards.PermanentState.GrantedTriggers"/>), and only the ones this
+    /// manager had registered for the permanent. What is still registered is
+    /// asked once, as usual.
+    /// </summary>
+    private ITriggeredAbility[] WithLookBack(ITriggeredAbility[] registered, CardMovedEvent left)
+    {
+        if (left.LastKnown is not { GrantedTriggers.Count: > 0 } gone) return registered;
+        List<ITriggeredAbility>? lookedBackAt = null;
+        foreach (var granted in gone.GrantedTriggers)
+        {
+            if (!ReferenceEquals(granted.Manager, this)
+                || !ReferenceEquals(granted.Ability.Source, left.Card)
+                || _abilities.Contains(granted.Ability)) continue;
+            (lookedBackAt ??= []).Add(granted.Ability);
+        }
+        return lookedBackAt is null ? registered : [.. registered, .. lookedBackAt];
     }
 
     // CR 603.3b — registered abilities whose trigger condition is another
