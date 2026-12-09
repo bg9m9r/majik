@@ -148,6 +148,11 @@ public sealed partial class GameFacade : IDisposable
     /// hidden card (CR 706, 708.2). Never in the game.</summary>
     private readonly Player _spectatorViewer;
     private Task? _loopTask;
+    /// <summary>Completes when the started run (single round or full game) ends. Assigned
+    /// BEFORE the engine runs, so a submit a prompt observer makes inside the start call
+    /// (before <see cref="_loopTask"/> / <see cref="_fullGameTask"/> exist) still sees the
+    /// run's end.</summary>
+    private TaskCompletionSource? _runEnded;
     private Task<GameDriver.GameResult>? _fullGameTask;
     private readonly List<Action<EventDto>> _subscribers = new();
     private readonly List<Action<EventEnvelope>> _envelopeSubscribers = new();
@@ -603,7 +608,7 @@ public sealed partial class GameFacade : IDisposable
         // PromptRequested → PulsePromptSignal completes the captured TCS.
         var settled = _nextPromptSignal.Task;
         // Single-round path (test-only — production drives StartFullGameAsync).
-        _loopTask = StartOnEngineFlow(() => RunSingleRoundAsync(ct));
+        _loopTask = StartRun(() => RunSingleRoundAsync(ct));
         await WaitForPromptOrLoopAsync(settled, _loopTask, ct).ConfigureAwait(false);
     }
 
@@ -737,7 +742,7 @@ public sealed partial class GameFacade : IDisposable
         // (index 0) instead of re-rolling at random; the random flip is only
         // a fallback for callers (bot-vs-bot sims) that don't specify a
         // starting player.
-        _fullGameTask = StartOnEngineFlow(() =>
+        _fullGameTask = StartRun(() =>
             RunDriverAsync(driver.RunGameAsync(maxTurns, startingPlayerIndex: 0, ct: ct), orderedPlayers[0]));
         return WaitForPromptOrLoopAsync(settled, _fullGameTask, ct);
     }
@@ -1019,7 +1024,7 @@ public sealed partial class GameFacade : IDisposable
         agent.Submit(command);
         _log.Append(command);
 
-        var loop = _loopTask ?? _fullGameTask;
+        var loop = _runEnded?.Task;
         await WaitForPromptOrLoopAsync(settled, loop, ct).ConfigureAwait(false);
     }
 
@@ -1541,6 +1546,23 @@ public sealed partial class GameFacade : IDisposable
     /// snapshot, switch foreign reads to it, and tag the task's async flow
     /// (every continuation, and every handler the engine calls synchronously,
     /// inherits the tag; the caller's flow is restored before returning).</summary>
+    private TTask StartRun<TTask>(Func<TTask> start) where TTask : Task
+    {
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _runEnded = ended;
+        var run = StartOnEngineFlow(start);
+        run.ContinueWith(
+            static (t, state) =>
+            {
+                var tcs = (TaskCompletionSource)state!;
+                if (t.IsFaulted) tcs.TrySetException(t.Exception!.InnerExceptions);
+                else if (t.IsCanceled) tcs.TrySetCanceled();
+                else tcs.TrySetResult();
+            },
+            ended, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return run;
+    }
+
     private TTask StartOnEngineFlow<TTask>(Func<TTask> start) where TTask : Task
     {
         lock (_liveReadLock)
