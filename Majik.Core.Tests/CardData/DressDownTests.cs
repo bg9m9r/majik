@@ -134,7 +134,7 @@ public class DressDownTests
     /// Tarmogoyf's CDA (CR 613.2 Layer 7a) computes from graveyards. Under
     /// Dress Down (Layer 6 strip + Layer 7b 1/1), the CDA is suppressed
     /// because its Source has been stripped (CR 613.8 dependency from
-    /// LoseAllAbilitiesEffect), AND the 7b set-base overrides whatever
+    /// AbilityEffects.LoseAll), AND the 7b set-base overrides whatever
     /// Layer 7a produced anyway. Net effect: Tarmogoyf is 1/1.
     /// </summary>
     [Fact]

@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{R}: gains haste until end of turn (CR 702.10 / CR 613.1c — Layer
 ///   6)</b>: an ordinary <see cref="ActivatedAbility"/> (CR 602; uses the
 ///   stack) with a {R} <see cref="ManaCostCost"/>. On resolution it registers
-///   a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting Haste, which
+///   a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting Haste, which
 ///   expires in the cleanup step (CR 514). Same self-grant shape as
 ///   <see cref="WerewolfPackLeaderFactory"/>'s {3}{G} EOT animate.
 ///
@@ -147,7 +147,7 @@ public static class FlinthoofBoarFactory
             () =>
             {
                 var svc = card.ActiveEffects ?? effects;
-                svc?.Register(new GrantKeywordUntilEndOfTurnEffect(card, Haste));
+                svc?.Register(AbilityEffects.GrantUntilEndOfTurn(card, Haste));
             });
 
         card.AddAbility(new ActivatedAbility(

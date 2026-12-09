@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
 ///   transfers the boost without re-registration.
 /// - <b>Static "loses flying"</b> — registered via
-///   <see cref="LoseKeywordEffect"/>("Flying") at Layer 6
+///   <see cref="AbilityEffects.AttachedLoses"/>("Flying") at Layer 6
 ///   (CR 613.1d / 613.6 ability-removing). Narrow single-keyword removal
 ///   scoped to the bearer; printed Flying on the equipped creature stays
 ///   on the underlying card but is stripped from the in-flight
@@ -105,7 +105,7 @@ public static class ColossusHammerFactory
 
             // CR 613.6 — Layer 6 ability-removing, single-keyword scope.
             continuousEffects.Register(
-                new LoseKeywordEffect(card, "Flying"));
+                AbilityEffects.AttachedLoses(card, "Flying"));
         }
 
         // --------------------------------------------------------------

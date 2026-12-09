@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 ///   <item><c>grant_keyword_until_eot_target</c>
 ///   (<see cref="GrantKeywordUntilEotTargetEffectDef"/>, CR 613.1c) — "target
 ///   creature gains [keyword] until end of turn"
-///   (<see cref="GrantKeywordUntilEndOfTurnEffect"/>).</item>
+///   (<see cref="AbilityEffects.GrantUntilEndOfTurn"/>).</item>
 ///   <item><c>becomes_artifact_target</c>
 ///   (<see cref="BecomesArtifactTargetEffectDef"/>, CR 613.1d) — "target
 ///   permanent becomes an artifact in addition to its other types until end of

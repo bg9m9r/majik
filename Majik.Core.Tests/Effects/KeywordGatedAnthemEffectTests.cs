@@ -80,7 +80,7 @@ public class KeywordGatedAnthemEffectTests
 
         // CR 613.8 — grant Flying (Layer 6). The anthem (Layer 7c) reads the
         // effective keyword set AFTER the grant, so the grounder now qualifies.
-        svc.Register(new GrantKeywordUntilEndOfTurnEffect(grounder, "Flying"));
+        svc.Register(AbilityEffects.GrantUntilEndOfTurn(grounder, "Flying"));
 
         grounder.Power.Should().Be(2);
         grounder.Toughness.Should().Be(2);

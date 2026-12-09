@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   of turn. If it's a Vampire, put a +1/+1 counter on it
 ///   (CR 606 + CR 702.2 + CR 702.15 + CR 121.1)</b>: picks the first creature
 ///   from <paramref name="ownCreatureResolver"/> and registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Deathtouch" and one for
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Deathtouch" and one for
 ///   "Lifelink" (both Layer 6, expiring at cleanup — CR 514.2) against the
 ///   creature's <see cref="Permanent.ActiveEffects"/>. If that creature is a
 ///   Vampire (CR 205.3m), a +1/+1 counter is placed on it via
@@ -145,9 +145,9 @@ public static class SorinImperiousBloodlordFactory
                 // Needs the continuous-effects layer system; null ActiveEffects
                 // (shape-only path) silently skips the keyword grants.
                 creature.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, Deathtouch));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, Deathtouch));
                 creature.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, Lifelink));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, Lifelink));
 
                 // "If it's a Vampire, put a +1/+1 counter on it." (CR 205.3m).
                 if (creature.HasSubtype(CardSubtype.Vampire))

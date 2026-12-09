@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Hexproof from blue/black (structural)</b> — for each creature
 ///   currently on the battlefield under the controller's control, the
 ///   resolver registers two
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>s: one granting
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>s: one granting
 ///   "Hexproof from Blue" and one granting "Hexproof from Black".
 ///   <see cref="TargetLegality"/> v1 only checks the bare "Hexproof"
 ///   keyword; the colour-qualified variants land on the creature's
@@ -122,9 +122,9 @@ public static class VeilOfSummerFactory
             foreach (var perm in caster.Zones.Battlefield.GetCards().Creatures().ToList())
             {
                 continuousEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(perm, "Hexproof from Blue"));
+                    AbilityEffects.GrantUntilEndOfTurn(perm, "Hexproof from Blue"));
                 continuousEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(perm, "Hexproof from Black"));
+                    AbilityEffects.GrantUntilEndOfTurn(perm, "Hexproof from Black"));
             }
         }
     }

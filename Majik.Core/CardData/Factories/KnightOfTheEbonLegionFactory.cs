@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ResplendentAngelFactory"/>'s "{3}{W}{W}{W}: +2/+2 and gains
 ///   lifelink"). On resolution it registers a
 ///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) (CR 613.1f Layer 7c) and a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Deathtouch") (CR 702.2 /
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Deathtouch") (CR 702.2 /
 ///   613.1c Layer 6) against the Knight's <see cref="Creature.ActiveEffects"/>,
 ///   both expiring in the cleanup step (CR 514.2). No sorcery-speed gate is
 ///   printed (CR 602.5a instant speed); the ability is repeatable, each
@@ -168,7 +168,7 @@ public static class KnightOfTheEbonLegionFactory
         // turn." CR 602 activated ability. Cost = ManaCostCost("{2}{B}"); no
         // target (self-pump, Resplendent Angel shape). On resolve register
         // PumpUntilEndOfTurnEffect(+3,+3) (Layer 7c) +
-        // GrantKeywordUntilEndOfTurnEffect("Deathtouch") (Layer 6), both EOT
+        // AbilityEffects.GrantUntilEndOfTurn("Deathtouch") (Layer 6), both EOT
         // (CR 514.2). null ActiveEffects → silent no-op (shape-only path).
         // ----------------------------------------------------------------
         var pumpEffect = new Effect(
@@ -178,7 +178,7 @@ public static class KnightOfTheEbonLegionFactory
                 card.ActiveEffects?.Register(
                     PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
                 card.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, "Deathtouch"));
+                    AbilityEffects.GrantUntilEndOfTurn(card, "Deathtouch"));
             });
 
         card.AddAbility(new ActivatedAbility(

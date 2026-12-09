@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> whose only cost is
 ///   <see cref="SacrificeSelfCost"/>. On resolution it grants every creature
 ///   the controller controls Indestructible until end of turn via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (reuses
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (reuses
 ///   <see cref="BorosCharmFactory"/> mode-1's pattern) and then tempts the
 ///   controller (CR 701.54a) — incrementing the tempt count and designating
 ///   a Ring-bearer through <see cref="Player.TheRingTemptsYou"/>.
@@ -204,7 +204,7 @@ public static class BoromirWardenOfTheTowerFactory
                         .ToList())
                     {
                         continuousEffectsInPlay.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                            AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible"));
                     }
                 }
                 else
@@ -226,7 +226,7 @@ public static class BoromirWardenOfTheTowerFactory
                             ? new ContinuousEffectsService(eventBusInPlay)
                             : new ContinuousEffectsService();
                         creature.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                            AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible"));
                     }
                 }
 

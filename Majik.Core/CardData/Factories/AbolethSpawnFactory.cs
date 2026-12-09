@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Untap that creature" half is anaphoric on the targeted creature
 ///   (CR 700.2 / no separate target request).
 /// - <b>Haste until end of turn (CR 702.10)</b>: registered as a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///   <see cref="Creature.ActiveEffects"/>. Lifts summoning sickness for
 ///   attack-declaration (CR 702.10b) so the stolen creature can swing
 ///   the same turn it's borrowed — matching Reckless Charge's haste-EOT
@@ -155,7 +155,7 @@ public static class AbolethSpawnFactory
                 if (target.ActiveEffects != null)
                 {
                     target.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
                 }
             });
 

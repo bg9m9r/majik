@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///      optional <c>replacements</c> / <c>eventBus</c> are threaded through;
 ///      both null = a plain direct add (shape-only tests).
 ///   3. CR 702.11 — grant Hexproof until end of turn, registered as a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///      <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at cleanup).
 ///      Skipped when no continuous-effects service is wired (shape tests).
 /// </summary>
@@ -140,7 +140,7 @@ public static class SnakeskinVeilFactory
         if (target.ActiveEffects != null)
         {
             target.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+                AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
         }
     }
 }

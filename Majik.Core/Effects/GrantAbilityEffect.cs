@@ -25,7 +25,7 @@ namespace Majik.Core.Effects;
 /// (re-)grant, so closures (e.g. trigger handlers that capture the bearer)
 /// bind to the live instance.
 ///
-/// Composition with <see cref="LoseAllAbilitiesEffect"/> (CR 613.6 / 613.8):
+/// Composition with <see cref="AbilityEffects.LoseAll"/> (CR 613.6 / 613.8):
 ///   - <see cref="ContinuousEffectsService"/> suppresses any continuous
 ///     effect whose <see cref="Source"/> creature has been stripped by an
 ///     active Humility-class effect; <see cref="GrantAbilityEffect"/>

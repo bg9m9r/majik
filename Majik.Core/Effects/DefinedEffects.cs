@@ -72,6 +72,15 @@ internal static class DefinedEffects
             new LiveScope(effect.Anchor, effect.You, effects, ((ContinuousEffect)effect).Layer <= Layer.Type),
             permanent);
 
+    /// <summary>CR 613.1f — whether the effect is a "loses all abilities".</summary>
+    public static bool RemovesAllAbilities(ContinuousEffect effect)
+    {
+        if (effect is not IDefinedEffect data) return false;
+        foreach (var part in data.Def.Parts)
+            if (part is LayerPart.Abilities { Change: AbilityChange.RemoveAllAbilities }) return true;
+        return false;
+    }
+
     /// <summary>Whether the definition gives abilities (layer 6) and has parts
     /// the carrier applies in another layer.</summary>
     public static bool SpansLayer6(ContinuousEffectDef def, Layer layer) =>
@@ -138,6 +147,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     private readonly bool _whileOnBattlefield;
     private readonly ObjectTracking _tracking;
     private ContinuousEffectsService? _service;
+    private bool _controlLost;
 
     internal DefinedEffect(
         ContinuousEffectDef def,
@@ -172,7 +182,24 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     public override bool ExpiresAtEndOfTurn =>
         _def.Duration == DurationDef.UntilEndOfTurn && NextTurnDuration is null;
 
-    public override bool IsActive() => !_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield;
+    public override bool IsActive() =>
+        _def.Duration == DurationDef.UntilYouLoseControl
+            ? StillUnderControl()
+            : !_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield;
+
+    /// <summary>"Until you lose control of it": over once another player controls
+    /// the object, even if control comes back. The effect is created while the
+    /// object is a spell (CR 702.62a), so the stack counts too.</summary>
+    private bool StillUnderControl()
+    {
+        if (_controlLost) return false;
+        if (!ReferenceEquals(_anchor!.Controller ?? _anchor.Owner, _you))
+        {
+            _controlLost = true;
+            return false;
+        }
+        return _anchor.Zone is ZoneType.Battlefield or ZoneType.Stack;
+    }
 
     public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
 
@@ -183,6 +210,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
+    /// <summary>An object that is not a creature gains and loses abilities too (CR 613.1f).</summary>
     public override void Apply(PermanentCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
     internal override bool GrantsAbilitiesBeforeItsLayer => DefinedEffects.SpansLayer6(_def, _layer);
@@ -250,6 +278,7 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
+    /// <summary>An object that is not a creature gains and loses abilities too (CR 613.1f).</summary>
     public override void Apply(PermanentCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
     internal override bool GrantsAbilitiesBeforeItsLayer => DefinedEffects.SpansLayer6(_def, _layer);

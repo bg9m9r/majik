@@ -136,7 +136,7 @@ public class BlossomingDefenseFactoryTests
         bear.GetPower().Should().Be(2, because: "the +2/+2 expires at cleanup");
         bear.GetToughness().Should().Be(2);
         svc.Compute(bear).Keywords.Contains("Hexproof").Should().BeFalse(
-            because: "GrantKeywordUntilEndOfTurnEffect expires at cleanup (CR 514.2)");
+            because: "AbilityEffects.GrantUntilEndOfTurn expires at cleanup (CR 514.2)");
     }
 
     [Fact]

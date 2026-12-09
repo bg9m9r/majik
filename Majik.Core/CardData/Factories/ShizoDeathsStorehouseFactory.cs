@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   turn</b> — an <see cref="ActivatedAbility"/> (CR 602) with cost
 ///   <see cref="ManaCostCost"/>("{B}") + <see cref="AdditionalCost.Tap"/>
 ///   and a single 1..1 "target legendary creature" request. On resolution
-///   it registers a Layer-6 <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   it registers a Layer-6 <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///   for "Fear" (CR 613.1c) against the chosen creature's own
 ///   <see cref="Creature.ActiveEffects"/> service. The grant expires in the
 ///   cleanup step (CR 514.2). Reuses the same primitive the Slayers'
@@ -96,7 +96,7 @@ public static class ShizoDeathsStorehouseFactory
         // CR 602 activated ability; CR 613.1c Layer-6 keyword grant;
         // CR 514.2 cleanup expiry. Same target-creature activated-ability
         // shape as SlayersStrongholdFactory; reuses the
-        // GrantKeywordUntilEndOfTurnEffect primitive.
+        // AbilityEffects.GrantUntilEndOfTurn primitive.
         // ----------------------------------------------------------------
         ActivatedAbility? grantAbility = null;
         var grantEffect = new Effect(
@@ -118,7 +118,7 @@ public static class ShizoDeathsStorehouseFactory
 
                 // CR 613.1c — Layer-6 keyword grant until end of turn.
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
             });
 
         grantAbility = new ActivatedAbility(

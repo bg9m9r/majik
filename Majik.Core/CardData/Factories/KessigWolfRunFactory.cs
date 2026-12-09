@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///       wired <paramref name="xValueProvider"/> at resolution. X = 0 is a
 ///       legal activation (no "X can't be 0" rider on this card), in which case
 ///       the +0/+0 pump is a no-op for P/T but the trample grant still applies.
-///     - A Layer 6 <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///     - A Layer 6 <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///       Trample (CR 702.19), granted unconditionally regardless of X.
 ///   Both carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> = true so the
 ///   cleanup-step expiry (CR 514.2) reverts the target.
@@ -158,7 +158,7 @@ public static class KessigWolfRunFactory
 
                 // Layer 6 — gains Trample (CR 702.19), granted regardless of X.
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedTrample));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
             });
 
         pumpAbility = new ActivatedAbility(

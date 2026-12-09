@@ -168,8 +168,7 @@ public class ContinuousEffectsServiceMemoizationTests
         bear.Counters.Add(CounterType.MinusOneMinusOne, 1);
         AssertParity("after -1/-1 counter");
 
-        var source = OnBattlefield(new Enchantment("Humility", "2WW"), svc);
-        var strip = new LoseAllAbilitiesEffect(source, new[] { bear });
+        var strip = AbilityEffects.LoseAll(bear);
         svc.Register(strip);
         AssertParity("after strip");
     }
@@ -241,8 +240,7 @@ public class ContinuousEffectsServiceMemoizationTests
 
         ((CreatureCharacteristics)svc.Compute(bear)).Keywords.Should().Contain("Flying");
 
-        var source = OnBattlefield(new Enchantment("Humility", "2WW"), svc);
-        var strip = new LoseAllAbilitiesEffect(source, new[] { bear });
+        var strip = AbilityEffects.LoseAll(bear);
         svc.Register(strip);
 
         ((CreatureCharacteristics)svc.Compute(bear)).Keywords

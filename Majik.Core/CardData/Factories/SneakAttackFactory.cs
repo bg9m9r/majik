@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///      triggers on the placed creature fire (CR 603.6a). Falls back to
 ///      raw zone manipulation otherwise (shape-only path).
 ///   3. Grants Haste until end of turn via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the placed
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the placed
 ///      creature's <see cref="Creature.ActiveEffects"/> when one is
 ///      attached (CR 613.1c Layer 6 / CR 702.10). The printed card says
 ///      "gains haste" with no duration; since the creature is sacrificed
@@ -230,7 +230,7 @@ public static class SneakAttackFactory
         // CR 613.1c (Layer 6) — keyword grant. Printed card has no explicit
         // duration; since the creature is sacrificed at the next end step
         // (the same boundary at which an EOT-scoped grant expires), the
-        // EOT-scoped GrantKeywordUntilEndOfTurnEffect is observationally
+        // EOT-scoped AbilityEffects.GrantUntilEndOfTurn is observationally
         // equivalent to a no-duration grant for the creature's lifetime.
         // No-op silently when no ActiveEffects service is wired (test/shape
         // mode); the summoning-sickness clear below still applies so
@@ -239,7 +239,7 @@ public static class SneakAttackFactory
         if (pick.ActiveEffects != null)
         {
             pick.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(pick, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(pick, GrantedKeyword));
         }
         // CR 702.10b — Haste lifts summoning sickness for attack-declaration.
         pick.HasSummoningSickness = false;

@@ -41,12 +41,11 @@ internal sealed record LegacyCapture(BoardState Board, IReadOnlyList<ActiveEffec
 ///   is a static ability <b>of that object</b>, so the engine finds it in the view
 ///   and an effect that removes the object's abilities stops it (CR 613.6); any
 ///   other effect is one a spell or ability created (CR 611.2);</item>
-///   <item><see cref="LoseAllAbilitiesEffect"/> and the control-change class are data
-///   (<see cref="AbilityChange.RemoveAll"/>, <see cref="LayerPart.Control"/>): the
-///   legacy pipeline special-cases exactly these, outside their <c>Apply</c>;</item>
+///   <item>the control-change class is data (<see cref="LayerPart.Control"/>): the
+///   legacy pipeline special-cases it, outside its <c>Apply</c>;</item>
 ///   <item>an <see cref="IDefinedEffect"/> is data already and is taken as it is
-///   (structural steps 6.6 and 6.7, #4588, #4589: every type, colour, and power
-///   and toughness effect of the engine);</item>
+///   (structural steps 6.6 to 6.8, #4588, #4589, #4590: every type, colour, keyword,
+///   "loses all abilities", and power and toughness effect of the engine);</item>
 ///   <item>every other class is an <see cref="LayerPart.Opaque"/> part: the set of
 ///   objects it affects is its own <see cref="ContinuousEffect.AppliesTo(Permanent)"/>,
 ///   asked when the part first applies, and what it does is its own
@@ -137,18 +136,10 @@ internal static class LegacyBoard
                 continue;
             }
 
-            LayerPart part;
-            if (effect is LoseAllAbilitiesEffect)
-            {
-                part = new LayerPart.Abilities(AbilityChange.RemoveAll);
-            }
-            else
-            {
-                opaque++;
-                part = new LayerPart.Opaque(
-                    SublayerOf(effect.Layer), effect.GetType().Name,
-                    (row, obj) => byRef.TryGetValue(obj.Ref, out var captured) ? Rewrite(effect, row, captured, stamp) : row);
-            }
+            opaque++;
+            LayerPart part = new LayerPart.Opaque(
+                SublayerOf(effect.Layer), effect.GetType().Name,
+                (row, obj) => byRef.TryGetValue(obj.Ref, out var captured) ? Rewrite(effect, row, captured, stamp) : row);
             var def = new ContinuousEffectDef(new AffectedByLegacyEffect(effect, permanents), [part], DurationDef.Indefinite);
 
             if (effect.StaticAbilityOf is { } source && byRef.TryGetValue(source.Ref, out var bearer))
@@ -170,7 +161,7 @@ internal static class LegacyBoard
 
         var board = new BoardState(
             objects.Select(o => o.ToBoardObject()),
-            game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal)))
+            game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal, p.SpellsCastThisTurn)))
         {
             ActivePlayer = layers.ActivePlayer?.Ref,
         };

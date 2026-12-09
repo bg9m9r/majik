@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///       this surfaces directly through
 ///       <see cref="ContinuousEffectsService.Compute(Permanent)"/> (unlike the
 ///       manland animate shims).
-///     - Layer 6 (<see cref="GrantKeywordUntilEndOfTurnEffect"/>) — gains
+///     - Layer 6 (<see cref="AbilityEffects.GrantUntilEndOfTurn"/>) — gains
 ///       Trample (CR 702.19).
 ///     - Layer 4 (<see cref="RemoveSubtypeUntilEndOfTurnEffect"/>) — removes the
 ///       Human subtype ("isn't a Human", CR 613.1d / CR 205.3). The Werewolf
@@ -227,7 +227,7 @@ public static class WerewolfPackLeaderFactory
                     card, AnimatedPower, AnimatedToughness));
 
                 // Layer 6 — gains trample (CR 702.19).
-                effectsInPlay.Register(new GrantKeywordUntilEndOfTurnEffect(card, "Trample"));
+                effectsInPlay.Register(AbilityEffects.GrantUntilEndOfTurn(card, "Trample"));
 
                 // Layer 4 — isn't a Human (CR 613.1d / CR 205.3). Werewolf
                 // subtype is left intact.

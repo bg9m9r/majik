@@ -163,7 +163,7 @@ public class VinesOfVastwoodFactoryTests
         bear.GetPower().Should().Be(2);
         bear.GetToughness().Should().Be(2);
         svc.Compute(bear).Keywords.Contains("Hexproof").Should().BeFalse(
-            "GrantKeywordUntilEndOfTurnEffect expires at cleanup (CR 514.2)");
+            "AbilityEffects.GrantUntilEndOfTurn expires at cleanup (CR 514.2)");
     }
 
     // ── Fizzle ────────────────────────────────────────────────────────────────

@@ -116,7 +116,7 @@ internal static class CastOptions
         }
         foreach (var card in self.Zones.Graveyard.GetCards())
         {
-            foreach (var option in FromGraveyard(card, self))
+            foreach (var option in FromGraveyard(card))
             {
                 if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
             }
@@ -331,40 +331,19 @@ internal static class CastOptions
         }
     }
 
-    private static IEnumerable<CastOption> FromGraveyard(ICard card, Player self)
+    private static IEnumerable<CastOption> FromGraveyard(ICard card)
     {
         if (card is not Card concrete) yield break;
 
-        // CR 702.34a — printed flashback, with a "sacrifice a [land type]"
-        // rider as an additional cost (Lava Dart).
-        // A flashback whose cost has a part the engine cannot charge is never
-        // offered (it is reported when the deck is built).
+        // CR 702.34a — printed flashback. A cost of it that is not mana
+        // ("sacrifice a Mountain") is added as the spell is cast (601.2b), and
+        // the dry run says whether it can be paid. A flashback whose cost has a
+        // part the engine cannot charge is never offered (it is reported when
+        // the deck is built).
         if (PrintedCastCosts.Flashback(concrete) is { } printed)
         {
-            var additional = new List<IAdditionalCost>();
-            var payable = true;
-            if (printed.SacrificeBasicLandSubtype is { } subtype)
-            {
-                var land = self.Zones.Battlefield.GetCards().FirstOrDefault(c =>
-                    ReferenceEquals(c.Controller, self) && c.HasType(CardType.Land) && c.HasSubtype(subtype));
-                if (land is null) payable = false;
-                else additional.Add(new SacrificeBasicLandCost(land, subtype));
-            }
-            if (printed.SacrificeACreature)
-            {
-                // Whether there is a creature to give is the dry run's (601.2b).
-                additional.Add(new SacrificeACreatureAdditionalCost(self.Game?.Services.EventBus));
-            }
-            if (printed.TapUntappedWhiteCreatures > 0)
-            {
-                additional.Add(new TapWhiteCreaturesAdditionalCost(printed.TapUntappedWhiteCreatures));
-            }
-            if (payable)
-            {
-                yield return new CastOption(FlashbackId, card, ZoneType.Graveyard, FlashbackKind, printed.ManaCost,
-                    $"Flashback — {printed.RawCostText}", new FlashbackAlternativeCost(printed.ManaCost),
-                    additional.Count > 0 ? additional : null);
-            }
+            yield return new CastOption(FlashbackId, card, ZoneType.Graveyard, FlashbackKind, printed.ManaCost,
+                $"Flashback — {printed.RawCostText}", new FlashbackAlternativeCost(printed.ManaCost), Additional: null);
         }
 
         // CR 702.138a — escape: cast from the graveyard for the escape cost,

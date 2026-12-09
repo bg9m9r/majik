@@ -39,6 +39,25 @@ public sealed class CastPermissionGuardTests
         Regex.Matches(driver, @"CastPayment\.Asked\(").Should().HaveCount(1);
     }
 
+    /// <summary>#5147 — which costs a cast may be announced with is judged in
+    /// one place (<c>CastCosts</c>, at CR 601.2b), and the costs a proposal
+    /// carries reach the cast only through it.</summary>
+    [Fact]
+    public void OnlyThe601_2bStage_TakesTheProposedCostsIntoACast()
+    {
+        Uses(@"\bCastCosts\.WhyNot\(").Should().Equal("Majik.Core/Game/Casting/AnnounceChoices.cs");
+        // The pipeline only sets aside an earlier cast's "A or B" answers.
+        Uses(@"\bproposal\.Offered\b").Should().Equal(
+            "Majik.Core/Game/Casting/CastCosts.cs", "Majik.Core/Game/Casting/CastPipeline.cs");
+    }
+
+    /// <summary>CR 702.34a — a cost a way of casting requires is added by the
+    /// stage, so a cast proposed without the offer pays it too.</summary>
+    [Fact]
+    public void TheOffer_BuildsNoRequiredCost() =>
+        File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core.Api", "CastOptions.cs"))
+            .Should().NotMatchRegex(@"new \w*(AdditionalCost|BasicLandCost)\(");
+
     private static IEnumerable<string> Uses(string pattern)
     {
         var root = RepoRoot();

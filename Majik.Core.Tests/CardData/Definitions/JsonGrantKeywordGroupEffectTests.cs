@@ -25,7 +25,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// <para>At resolution the verb walks the activating player's battlefield
 /// (CR 611.2c — a one-shot, resolution-time snapshot; creatures that enter
 /// later this turn are not retroactively granted) and registers one
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> per keyword on each
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> per keyword on each
 /// creature's OWN <see cref="ContinuousEffectsService"/>, so the grants
 /// auto-expire at cleanup (CR 514.2). Opponent creatures are untouched — the
 /// controller's Battlefield zone scopes "you control".</para>

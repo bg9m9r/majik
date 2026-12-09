@@ -81,7 +81,7 @@ internal static class CountersSpellFactory
     {
         if (keywords is null) return;
         foreach (var keyword in keywords)
-            c.ActiveEffects!.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
+            c.ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
     }
 
     internal static SpellDefinition GrantKeywordSpell(string keyword, Func<object, object> resolver,
@@ -95,7 +95,7 @@ internal static class CountersSpellFactory
             {
                 if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
-                    c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
+                    c.ActiveEffects.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
                 }
             }) };
         });
@@ -149,7 +149,7 @@ internal static class CountersSpellFactory
         {
             foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
             {
-                effects.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
+                effects.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
             }
         }) });
 
@@ -198,7 +198,7 @@ internal static class CountersSpellFactory
             _ => char.ToUpperInvariant(raw[0]) + raw[1..].ToLowerInvariant(),
         };
 
-    // PumpUntilEndOfTurnEffect + GrantKeywordUntilEndOfTurnEffect moved to
+    // PumpUntilEndOfTurnEffect + AbilityEffects.GrantUntilEndOfTurn moved to
     // Majik.Core.Effects/UntilEndOfTurnEffects.cs so the composer's
     // anaphoric-rider layer can reuse them.
 }

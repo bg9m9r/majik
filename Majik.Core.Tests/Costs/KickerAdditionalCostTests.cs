@@ -154,6 +154,8 @@ public class KickerAdditionalCostTests
         var bobStarting = _bob.LifeTotal;
         var bl = BurstLightningFactory.Create(_alice);
         _game.Place(_alice, bl, ZoneType.Hand);
+        // What a deck build records from the card's text (CR 702.33a).
+        bl.SetPrintedCastCosts(ManaCost.Parse("{4}"), evoke: null);
 
         // {R} and the kicker {4} float, ready to pay the total.
         _alice.AddManaToPool(ManaCost.Parse("{4}{R}"));
@@ -194,6 +196,7 @@ public class KickerAdditionalCostTests
         // kicked spell finishes resolving.
         var bl = BurstLightningFactory.Create(_alice);
         _game.Place(_alice, bl, ZoneType.Hand);
+        bl.SetPrintedCastCosts(ManaCost.Parse("{4}"), evoke: null);
         _alice.AddManaToPool(ManaCost.Parse("{4}{R}"));
 
         var agent = new ScriptedAgent();

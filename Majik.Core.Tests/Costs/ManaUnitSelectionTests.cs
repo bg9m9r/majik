@@ -176,6 +176,7 @@ public class ManaUnitSelectionTests
         // {0}: a card with no mana cost can't be cast at all (CR 118.6).
         var creature = new Creature("Test Creature", manaCost: "{0}", power: 1, toughness: 1) { Owner = _alice };
         _game.Place(_alice, creature, ZoneType.Hand);
+        creature.SetPrintedCastCosts(ManaCost.Parse("RR"), evoke: null);
         _alice.AddManaToPool(ManaCost.Parse("RR"),
             restriction: new SpendRestriction("creature spells", s => s.Card.HasType(CardType.Creature)));
         var agent = new ScriptedAgent();
@@ -185,7 +186,7 @@ public class ManaUnitSelectionTests
 
         await flow.CastAsync(_alice, creature,
             Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
-            agent, ctx, additionalCosts: [new OffspringAdditionalCost(creature, ManaCost.Parse("RR"))],
+            agent, ctx, additionalCosts: [new KickerAdditionalCost(creature, ManaCost.Parse("RR"))],
             payment: Majik.Core.Game.CastPayment.InFlow(PaymentContext.For(_alice)));
 
         _alice.ManaPool.Total.Should().Be(0);
@@ -213,8 +214,9 @@ public class ManaUnitSelectionTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var flow = new Majik.Core.Game.SpellCastFlow(stack, _game.Services.Zones, bus);
-        var instant = new Instant("Test Escalator", manaCost: "{0}") { Owner = _alice };
+        var instant = new Instant("Test Kicked", manaCost: "{0}") { Owner = _alice };
         _game.Place(_alice, instant, ZoneType.Hand);
+        instant.SetPrintedCastCosts(ManaCost.Parse("1"), evoke: null);
         var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
         Activate(boseiju, _ => true);
         var agent = new ScriptedAgent();
@@ -224,7 +226,7 @@ public class ManaUnitSelectionTests
 
         var spell = await flow.CastAsync(_alice, instant,
             Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
-            agent, ctx, additionalCosts: [new EscalateManaAdditionalCost(ManaCost.Parse("1"))],
+            agent, ctx, additionalCosts: [new KickerAdditionalCost(instant, ManaCost.Parse("1"))],
             payment: Majik.Core.Game.CastPayment.Asked(PaymentContext.For(_alice)));
 
         _alice.ManaPool.Total.Should().Be(0);

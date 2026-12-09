@@ -462,13 +462,13 @@ public abstract record AbilityChange
         }
     }
 
-    private sealed record RemoveAllAbilities : AbilityChange
+    internal sealed record RemoveAllAbilities : AbilityChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context) =>
             row.Abilities.IsEmpty ? row : row with { Abilities = ImmutableArray<AbilityInstance>.Empty };
     }
 
-    private sealed record RemoveKeywordAbility(string Keyword) : AbilityChange
+    internal sealed record RemoveKeywordAbility(string Keyword) : AbilityChange
     {
         internal override ObjectCharacteristics Apply(ObjectCharacteristics row, in PartContext context)
         {

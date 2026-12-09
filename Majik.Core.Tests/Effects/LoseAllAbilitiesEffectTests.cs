@@ -26,11 +26,10 @@ public class LoseAllAbilitiesEffectTests
     public void Humility_StripsPrintedKeywordFromAffectedCreature()
     {
         var svc = _game.Services.Effects;
-        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
         var air = _game.Place(_alice, new Creature("Air Elemental", "3UU", 4, 4));
         air.AddAbility(new KeywordAbility("Flying", air, _alice));
 
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { air }));
+        svc.Register(AbilityEffects.LoseAll(air));
 
         var chars = svc.Compute(air);
 
@@ -54,8 +53,8 @@ public class LoseAllAbilitiesEffectTests
         svc.Compute(fanatic).Toughness.Should().Be(2);
 
         // Drop a Humility-style strip on the chieftain (and fanatic for symmetry).
-        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { chieftain, fanatic }));
+        svc.Register(AbilityEffects.LoseAll(chieftain));
+        svc.Register(AbilityEffects.LoseAll(fanatic));
 
         // Lord effect must be suppressed because its Source (chieftain) is stripped.
         var chars = svc.Compute(fanatic);
@@ -67,14 +66,13 @@ public class LoseAllAbilitiesEffectTests
     public void Humility_DoesNotSuppressItself()
     {
         var svc = _game.Services.Effects;
-        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
         var chieftain = _game.Place(_alice, new Creature("Goblin Chieftain", "1RR", 2, 2,
             subtypes: new[] { CardSubtype.Goblin }));
         chieftain.AddAbility(new KeywordAbility("Haste", chieftain, _alice));
 
-        // Humility's Source is the enchantment, NOT the chieftain — so the
-        // strip itself is not suppressed by its own application.
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { chieftain }));
+        // The strip is not an ability of the chieftain, so it is not suppressed
+        // by its own application.
+        svc.Register(AbilityEffects.LoseAll(chieftain));
 
         var chars = svc.Compute(chieftain);
 

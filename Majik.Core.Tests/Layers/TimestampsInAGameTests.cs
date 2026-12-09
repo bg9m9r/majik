@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -71,7 +72,7 @@ public sealed class TimestampsInAGameTests
     {
         var drowner = (Permanent)_game.Place(Alice, "Floodpits Drowner");
         await TricksterAsync(drowner);
-        var removal = _game.Services.Effects.RegisteredEffects.OfType<LoseAllAbilitiesEffect>().Single();
+        var removal = _game.Services.Effects.RegisteredEffects.LosesAllAbilities().Single();
 
         var lord = (Permanent)_game.Enter(Alice, "Lord of Atlantis");
 
@@ -96,7 +97,7 @@ public sealed class TimestampsInAGameTests
         var before = (Permanent)_game.Enter(Alice, "Memnite");
 
         await TricksterAsync(bears);
-        var removal = _game.Services.Effects.RegisteredEffects.OfType<LoseAllAbilitiesEffect>().Single();
+        var removal = _game.Services.Effects.RegisteredEffects.LosesAllAbilities().Single();
         var after = (Permanent)_game.Enter(Alice, "Memnite");
 
         removal.StaticAbilityOf.Should().BeNull("a resolving ability created it (CR 611.2)");
@@ -235,7 +236,7 @@ public sealed class TimestampsInAGameTests
         var bears = (Permanent)_game.Place(Alice, "Grizzly Bears");
         var entered = spear.Timestamp;
         await TricksterAsync(bears);
-        var removal = _game.Services.Effects.RegisteredEffects.OfType<LoseAllAbilitiesEffect>().Single();
+        var removal = _game.Services.Effects.RegisteredEffects.LosesAllAbilities().Single();
         (spear.Timestamp < removal.Timestamp).Should().BeTrue();
 
         await EquipAsync(spear, bears, "2");
@@ -316,7 +317,7 @@ public sealed class TimestampsInAGameTests
         var lord = (Permanent)_game.Enter(Alice, "Lord of Atlantis");
         var ofTheLord = _game.Services.Effects.RegisteredEffects.Where(e => ReferenceEquals(e.StaticAbilityOf, lord)).ToList();
         await TricksterAsync(lord);
-        var created = _game.Services.Effects.RegisteredEffects.OfType<LoseAllAbilitiesEffect>().Single();
+        var created = _game.Services.Effects.RegisteredEffects.LosesAllAbilities().Single();
 
         ofTheLord.Should().NotBeEmpty();
         ofTheLord.Should().OnlyContain(e => e.Timestamp < created.Timestamp);

@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2. Layer 7c — register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2,+0)
 ///      on the target's <see cref="Creature.ActiveEffects"/> (CR 613.1g /
 ///      CR 514.2 — expires in cleanup).
-///   3. Layer 6 — register a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   3. Layer 6 — register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///      granting Haste (CR 702.10) until end of turn.
 ///   4. CR 603.7 — register a one-shot <see cref="DelayedTriggeredAbility"/>
 ///      watching <see cref="CardMovedEvent"/> for the EXACT targeted
@@ -156,7 +156,7 @@ public static class FeloniousRageFactory
 
             // Layer 6 — grant Haste until end of turn (CR 702.10).
             target.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, GrantedHaste));
+                AbilityEffects.GrantUntilEndOfTurn(target, GrantedHaste));
         }
 
         // No trigger manager (shape-only path) — skip the delayed clause.

@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   When the payment is made the creature gets:
 ///     - +1/+1 EOT via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c
 ///       CR 613.1g).
-///     - Trample EOT via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///     - Trample EOT via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///       (Layer 6 CR 613.1c).
 ///   registered against this creature's own <see cref="Creature.ActiveEffects"/>.
 ///   When <see cref="Creature.ActiveEffects"/> is null (shape-only tests with
@@ -196,7 +196,7 @@ public static class VoltaicBrawlerFactory
 
                 // CR 613.1c Layer 6 — gains Trample until end of turn.
                 card.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, "Trample"));
+                    AbilityEffects.GrantUntilEndOfTurn(card, "Trample"));
             });
 
         var attackTrigger = new TriggeredAbility(

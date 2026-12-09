@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///      <see cref="LightOfHopeFactory"/> / <see cref="HeliodSunCrownedFactory"/>).
 ///   2. CR 613.1f Layer 6 — grant the target "Lifelink" (CR 702.15) and
 ///      "Indestructible" (CR 702.12) until end of turn, each registered as a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///      <see cref="Creature.ActiveEffects"/>, expiring at cleanup (CR 514.2).
 ///      Same grant path as <see cref="BorosCharmFactory"/> (indestructible)
 ///      and <see cref="JeskaiCharmFactory"/> (lifelink).
@@ -124,8 +124,8 @@ public static class TakeUpTheShieldFactory
                             var svc = target.ActiveEffects;
                             if (svc == null) return;
 
-                            svc.Register(new GrantKeywordUntilEndOfTurnEffect(target, GrantedLifelink));
-                            svc.Register(new GrantKeywordUntilEndOfTurnEffect(target, GrantedIndestructible));
+                            svc.Register(AbilityEffects.GrantUntilEndOfTurn(target, GrantedLifelink));
+                            svc.Register(AbilityEffects.GrantUntilEndOfTurn(target, GrantedIndestructible));
                         }),
                 };
             });

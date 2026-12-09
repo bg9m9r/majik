@@ -36,14 +36,9 @@ namespace Majik.Core.CardData.Factories;
 ///     * gets -2/-0 (CR 613 Layer 7c) via
 ///       <see cref="Majik.Core.Effects.PtEffects.PumpUntilNextTurnOf"/>, and
 ///     * loses flying (CR 613 Layer 6) via
-///       <see cref="UntilControllerNextTurnLoseKeywordEffect"/>,
-///   both lasting "until your next turn" (CR 514 does NOT expire these — they
-///   are gated by a shared <c>active</c> flag flipped off on the controller's
-///   NEXT turn-start, the same "until your next turn" wiring as
-///   <see cref="ReflectorMageFactory"/>: the trigger resolves on the
-///   controller's CURRENT turn, so the first matching
-///   <see cref="TurnStartedEvent"/> the handler sees is the controller's next
-///   turn — CR 702 reads "your next turn" as the controller's).
+///       <see cref="Majik.Core.Effects.AbilityEffects.RemoveUntilNextTurnOf"/>,
+///   both lasting "until your next turn" (CR 611.2a; the cleanup step,
+///   CR 514.2, does not end them).
 ///
 /// ## Wiring overloads
 /// - <see cref="Create(Player)"/> — shape only (the
@@ -125,35 +120,24 @@ public static class FearOfFallingFactory
                 // until-your-next-turn semantics are exercised by tests.
                 if (target.ActiveEffects == null) return;
 
-                // CR 514 does NOT expire these (duration is "until your next
-                // turn", not "until end of turn"). The -2/-0 has the engine's
-                // "until your next turn" duration; a boxed flag controls the
-                // lose-flying's IsActive(), and the controller's next turn-start
-                // flips it off (CR 702 — "your next turn" = the controller's).
-                var active = new bool[] { true };
-
-                var pump = PtEffects.PumpUntilNextTurnOf(target, -2, 0, card.Controller ?? owner);
-                var loseFlying = new UntilControllerNextTurnLoseKeywordEffect(
-                    target, "Flying", () => active[0]);
+                // CR 611.2a — "until your next turn" is the duration of both
+                // halves; the cleanup step (CR 514.2) does not end them.
+                var you = card.Controller ?? owner;
+                var pump = PtEffects.PumpUntilNextTurnOf(target, -2, 0, you);
+                var loseFlying = AbilityEffects.RemoveUntilNextTurnOf(target, "Flying", you);
                 target.ActiveEffects.Register(pump);
                 target.ActiveEffects.Register(loseFlying);
 
-                // "Until your next turn" — schedule expiry on the controller's
-                // NEXT turn-start (same wiring as Reflector Mage). The trigger
-                // resolves during the controller's CURRENT turn, after that
-                // turn's TurnStartedEvent has already fired, so the first event
-                // this handler receives is the controller's next turn.
+                // A game ends both at the untap step; a caller with only a bus
+                // ends them on the controller's next turn-start.
                 if (eventBusInPlay != null)
                 {
-                    var benController = card.Controller ?? owner;
                     Action<TurnStartedEvent>? handler = null;
                     handler = ev =>
                     {
-                        if (!ReferenceEquals(ev.Player, benController)) return;
-                        active[0] = false;
+                        if (!ReferenceEquals(ev.Player, you)) return;
                         target.ActiveEffects?.Unregister(pump);
-                        // Drop the now-inactive effect from the registry.
-                        target.ActiveEffects?.Prune();
+                        target.ActiveEffects?.Unregister(loseFlying);
                         if (handler != null) eventBusInPlay.Unsubscribe<TurnStartedEvent>(handler);
                     };
                     eventBusInPlay.Subscribe<TurnStartedEvent>(handler);

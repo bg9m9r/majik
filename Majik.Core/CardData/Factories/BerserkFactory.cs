@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1. Samples the target's current power X (CR 613.4d — Berserk's "+X/+0"
 ///      is calculated at the moment the spell starts resolving).
 ///   2. Registers a Layer 6 Trample grant via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>.
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/>.
 ///   3. Registers a Layer 7c "+X/+0" pump via
 ///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>.
 ///   4. (Optional) Subscribes a one-shot
@@ -170,7 +170,7 @@ public static class BerserkFactory
 
         // Layer 6 — grant Trample until end of turn.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
 
         // Layer 7c — +X/+0 until end of turn. Identical shape to
         // MutagenicGrowthFactory's pump, but power-only.

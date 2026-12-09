@@ -134,7 +134,7 @@ public class OverprotectFactoryTests
         kws.Contains("Trample").Should().BeFalse();
         kws.Contains("Hexproof").Should().BeFalse();
         kws.Contains("Indestructible").Should().BeFalse(
-            because: "GrantKeywordUntilEndOfTurnEffect expires at cleanup (CR 514.2)");
+            because: "AbilityEffects.GrantUntilEndOfTurn expires at cleanup (CR 514.2)");
     }
 
     [Fact]

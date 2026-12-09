@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 /// indestructible), plus the broader "gains [kw1] and [kw2]" pattern.
 ///
 /// v1 stub: parse up to two keywords from the known set and register a
-/// GrantKeywordUntilEndOfTurnEffect for each on the target creature.
+/// AbilityEffects.GrantUntilEndOfTurn for each on the target creature.
 /// </summary>
 public sealed class MultiKeywordGrantTilEotTemplate : ISpellTemplate
 {
@@ -63,8 +63,8 @@ public sealed class MultiKeywordGrantTilEotTemplate : ISpellTemplate
                 return new IEffect[] { new Effect($"grants {kw1} + {kw2} EOT", () =>
                 {
                     if (target is not Permanent c || !c.IsEffectivelyCreature() || c.ActiveEffects is null) return;
-                    c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw1));
-                    c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw2));
+                    c.ActiveEffects.Register(AbilityEffects.GrantUntilEndOfTurn(c, kw1));
+                    c.ActiveEffects.Register(AbilityEffects.GrantUntilEndOfTurn(c, kw2));
                 }) };
             });
     }

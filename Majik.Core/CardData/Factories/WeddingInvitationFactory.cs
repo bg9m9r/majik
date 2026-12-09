@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the same restriction Slip Through Space / Rogue's Passage install.
 /// - <b>Vampire lifelink rider — CR 613.1c</b>: when the chosen target has the
 ///   <see cref="CardSubtype.Vampire"/> subtype, a Layer-6
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Lifelink") is also
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Lifelink") is also
 ///   registered on the target (mirrors Heliod, Sun-Crowned's lifelink grant).
 ///
 /// ## Implemented (v1)
@@ -181,7 +181,7 @@ public static class WeddingInvitationFactory
                 if (target.HasSubtype(CardSubtype.Vampire))
                 {
                     target.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(target, LifelinkKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(target, LifelinkKeyword));
                 }
             });
 

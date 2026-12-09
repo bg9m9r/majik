@@ -39,7 +39,11 @@ internal sealed class AnnounceChoices : ICastStage
         // itself adds to a cast from the command zone (the commander tax, CR
         // 903.8) is not a choice: CostReduction.TotalCost adds it to each total
         // below and to the one locked in at CR 601.2f.
-        var additional = EveryAdditionalCost(definition, proposal.Offered);
+        if (CastCosts.WhyNot(proposal, ctx, out var announced) is { } notItsCost)
+        {
+            throw new InvalidOperationException(notItsCost);
+        }
+        var additional = EveryAdditionalCost(definition, announced);
         if (WhyCantPay(additional, caster, card) is { } unpayable) throw new InvalidOperationException(unpayable);
 
         await SacrificeCostPrompt.ChooseCostOptionsAsync(
@@ -102,7 +106,8 @@ internal sealed class AnnounceChoices : ICastStage
     {
         var (card, caster, definition, alternative) =
             (proposal.Card, proposal.Caster, proposal.Definition, proposal.Alternative);
-        var additional = EveryAdditionalCost(definition, proposal.Offered);
+        if (CastCosts.WhyNot(proposal, context.Game, out var announced) is { } notItsCost) return new(proposal, notItsCost);
+        var additional = EveryAdditionalCost(definition, announced);
         if (WhyCantPay(additional, caster, card) is { } unpayable) return new(proposal, unpayable);
         if (WhyNoMode(definition, card, context.Game, out _) is { } modeless) return new(proposal, modeless);
         var least = CostReduction.LeastAllowedX(card, caster, alternative) ?? 0;
@@ -113,7 +118,7 @@ internal sealed class AnnounceChoices : ICastStage
         };
     }
 
-    /// <summary>The costs the spell prints and the ones the cast was proposed with.</summary>
+    /// <summary>The costs the spell prints and the ones announced for this cast.</summary>
     private static List<IAdditionalCost> EveryAdditionalCost(
         SpellDefinition definition, IReadOnlyList<IAdditionalCost> offered) =>
         [.. definition.AdditionalCostsOrEmpty, .. offered];

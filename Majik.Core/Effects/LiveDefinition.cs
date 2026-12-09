@@ -54,6 +54,7 @@ internal static class LiveDefinition
         ObjectFilter.IsTappedNow => obj is Permanent { IsTapped: true },
         ObjectFilter.IsAttackingNow => obj is Permanent permanent && permanent.IsAttacking(),
         ObjectFilter.InYourTurn => scope.Effects?.ActivePlayer is { } active && ReferenceEquals(active, scope.You),
+        ObjectFilter.NoSpellCastByYouThisTurn => scope.You is { SpellsCastThisTurn: 0 },
         ObjectFilter.OwnedByTheController => ReferenceEquals(obj.Owner, scope.You),
         ObjectFilter.SourceCounters f => Within(scope.Source?.Counters.Count(f.Kind) ?? 0, f.Min, f.Max),
         ObjectFilter.IsTheAttachedHost => ReferenceEquals(scope.Source?.AttachedTo, obj),
@@ -77,12 +78,30 @@ internal static class LiveDefinition
     public static int In(this Quantity quantity, Permanent source) =>
         Evaluate(quantity, new LiveScope(source, source.Controller ?? source.Owner, source.ActiveEffects));
 
-    /// <summary>The keywords of an ability change, the part of it the legacy working set holds.</summary>
+    /// <summary>An ability change to what the legacy working set holds of an
+    /// object's abilities (CR 613.1f): its keywords and, for a removal of all of
+    /// them, the power and toughness abilities that would apply in layers 7a and
+    /// 7c (613.4a, 613.4c).</summary>
     public static void Apply(AbilityChange change, PermanentCharacteristics chars)
     {
-        if (change is not AbilityChange.AddAbilities add) throw Refused(change);
-        foreach (var added in add.Added)
-            if (added is AbilityDef.Keyword keyword) chars.Keywords.Add(keyword.Name);
+        switch (change)
+        {
+            case AbilityChange.AddAbilities add:
+                foreach (var added in add.Added)
+                    if (added is AbilityDef.Keyword keyword) chars.Keywords.Add(keyword.Name);
+                break;
+            case AbilityChange.RemoveKeywordAbility remove:
+                chars.Keywords.Remove(remove.Keyword);
+                break;
+            case AbilityChange.RemoveAllAbilities:
+                chars.ClearKeywords();
+                if (chars is not CreatureCharacteristics creature) break;
+                creature.CharacteristicPowerToughness = null;
+                creature.PowerToughnessModifier = null;
+                break;
+            default:
+                throw Refused(change);
+        }
     }
 
     /// <summary>A change to the type line (CR 613.1d), on the legacy working set.

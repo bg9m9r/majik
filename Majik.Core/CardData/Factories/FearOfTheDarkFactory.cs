@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (<see cref="CreatureAttacksEvent.DefendingPlayerOrPlaneswalker"/>); a
 ///   boxed cell captures the most-recent defender from the condition so the
 ///   parameterless intervening-if can read it. On resolution it registers two
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> grants — "Menace"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> grants — "Menace"
 ///   (CR 702.111) and "Deathtouch" (CR 702.2) — against the supplied
 ///   <see cref="ContinuousEffectsService"/>, expiring at cleanup (CR 514.2).
 ///
@@ -111,10 +111,10 @@ public static class FearOfTheDarkFactory
 
                 // CR 702.111 — Menace (Layer 6 keyword grant, EOT, CR 514.2).
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, GrantedMenace));
+                    AbilityEffects.GrantUntilEndOfTurn(card, GrantedMenace));
                 // CR 702.2 — Deathtouch.
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, GrantedDeathtouch));
+                    AbilityEffects.GrantUntilEndOfTurn(card, GrantedDeathtouch));
             });
 
         var attackTrigger = new TriggeredAbility(

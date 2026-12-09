@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target
 ///   creature" request. On resolution the targeted creature gains Double
 ///   strike until end of turn, registered as a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at cleanup).
 ///
 /// Mirrors <see cref="TemurBattleRageFactory"/> exactly, minus the
@@ -90,7 +90,7 @@ public static class AssaultStrobeFactory
 
                         // CR 613.1c Layer 6 — keyword grant: Double strike.
                         target.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
+                            AbilityEffects.GrantUntilEndOfTurn(target, GrantedDoubleStrike));
                     }),
                 };
             });

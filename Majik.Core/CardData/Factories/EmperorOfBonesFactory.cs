@@ -57,7 +57,7 @@ namespace Majik.Core.CardData.Factories;
 ///   moves it from exile → battlefield under the Emperor's controller,
 ///   adds a <see cref="CounterType.Finality"/> counter (gating the
 ///   global <see cref="FinalityCounterReplacement"/> die-redirect),
-///   grants haste via <see cref="GrantKeywordUntilEndOfTurnEffect"/>,
+///   grants haste via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>,
 ///   and registers a one-shot <see cref="DelayedTriggeredAbility"/> for
 ///   the "sacrifice at next end step" rider (CR 603.7). When the Emperor
 ///   has exiled no creature card, the trigger is a silent no-op.</item>
@@ -318,7 +318,7 @@ public static class EmperorOfBonesFactory
 
         // --------------------------------------------------------------
         // "It gains haste." — CR 613.1c (Layer 6) keyword grant.
-        // EOT-scoped via GrantKeywordUntilEndOfTurnEffect; since the
+        // EOT-scoped via AbilityEffects.GrantUntilEndOfTurn; since the
         // delayed sac fires at the next end step (same boundary the
         // EOT grant expires on), the EOT scope is observationally
         // equivalent to a no-duration grant for the creature's
@@ -329,7 +329,7 @@ public static class EmperorOfBonesFactory
             if (pickCreature.ActiveEffects != null)
             {
                 pickCreature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(pickCreature, "Haste"));
+                    AbilityEffects.GrantUntilEndOfTurn(pickCreature, "Haste"));
             }
             // CR 702.10b — Haste lifts summoning sickness for attack
             // declaration.

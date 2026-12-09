@@ -660,7 +660,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate, SpellTemplateCov
                         {
                             if (obj is not Cards.Creature c) continue;
                             foreach (var kw in keywords)
-                                effectsInPlay.Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
+                                effectsInPlay.Register(Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn(c, kw));
                         }
                     }
                 }));

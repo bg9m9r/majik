@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///      battlefield via <see cref="Fx.ReturnFromGraveyardToBattlefield"/>.
 ///      Routes through <see cref="ZoneService.MoveCard"/> when supplied
 ///      so ETB triggers on the reanimated creature fire (CR 603.6a).
-///   3. Grants Haste via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   3. Grants Haste via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///      on the reanimated creature's <see cref="Creature.ActiveEffects"/>
 ///      when one is attached (CR 613.1c Layer 6 / CR 702.10). Printed
 ///      oracle reads "gains haste" without an explicit duration; the
@@ -110,6 +110,9 @@ public static class GoryosVengeanceFactory
 
         card.SetOwner(owner);
         card.SetController(owner);
+        card.SetPrintedSplice(new PrintedSplice(ManaCost.Parse(SpliceOntoArcaneManaCost),
+            static controller => BuildResolveEffect(
+                controller, controller.Game?.Services.Zones, controller.Game?.Services.Triggers)));
         return card;
     }
 
@@ -248,7 +251,7 @@ public static class GoryosVengeanceFactory
         if (pick.ActiveEffects != null)
         {
             pick.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(pick, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(pick, GrantedKeyword));
         }
         pick.HasSummoningSickness = false;
 

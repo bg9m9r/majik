@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   artifacts, it also gains first strike until end of turn." (CR 702.7).
 ///   Read as a SEPARATE conditional within the same resolving ability, not a
 ///   second intervening-if: when the artifact count is &gt;= 3 a parallel
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("First strike", Layer 6
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("First strike", Layer 6
 ///   CR 613.1c) is registered on the same ActiveEffects. The three-or-more
 ///   set is a superset of the one-or-more set, so first strike is only ever
 ///   granted alongside the +2/+1.
@@ -153,7 +153,7 @@ public static class ToolcraftExemplarFactory
                 if (artifacts >= FirstStrikeThreshold)
                 {
                     card.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(card, "First strike"));
+                        AbilityEffects.GrantUntilEndOfTurn(card, "First strike"));
                 }
             });
 

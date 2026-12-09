@@ -67,6 +67,9 @@ public abstract record ObjectFilter
     /// <summary>"During your turn": the active player is the effect's controller.</summary>
     public static ObjectFilter DuringYourTurn { get; } = new InYourTurn();
 
+    /// <summary>"… as long as you haven't cast a spell this turn" (CR 601).</summary>
+    public static ObjectFilter YouHaveCastNoSpellThisTurn { get; } = new NoSpellCastByYouThisTurn();
+
     /// <summary>"Your" card of a zone with no controller ("in your graveyard"): you own it.</summary>
     public static ObjectFilter OwnedByYou { get; } = new OwnedByTheController();
 
@@ -186,6 +189,14 @@ public abstract record ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
             scope.View.Board.ActivePlayer is { } active && active == scope.You;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record NoSpellCastByYouThisTurn : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            scope.View.Board.Find(scope.You) is { SpellsCastThisTurn: 0 };
 
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }

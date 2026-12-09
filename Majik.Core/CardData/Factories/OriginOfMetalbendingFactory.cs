@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 /// "you control" is re-evaluated at resolution), then places one
 /// <see cref="CounterType.PlusOnePlusOne"/> counter (CR 122 / CR 121.2) via
 /// <see cref="Majik.Core.Services.CountersService.Add"/> and registers a layer-6
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
 /// (CR 613.1f / 702.12, expiring at cleanup CR 514.2) — same indestructible
 /// grant shape as <see cref="BorosCharmFactory"/>'s mode 1.
 ///
@@ -250,6 +250,6 @@ public static class OriginOfMetalbendingFactory
             // still registers when the caller didn't pass one (mirrors
             // BorosCharm / TemurBattleRage).
             var svc = continuousEffects ?? target.ActiveEffects;
-            svc?.Register(new GrantKeywordUntilEndOfTurnEffect(target, "Indestructible"));
+            svc?.Register(AbilityEffects.GrantUntilEndOfTurn(target, "Indestructible"));
         });
 }

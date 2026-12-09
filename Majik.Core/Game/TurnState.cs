@@ -278,6 +278,8 @@ public sealed class TurnState
         if (caster == null) return;
         caster.RecordSpellCast();
         if (isInstantOrSorcery) caster.RecordInstantOrSorceryCast();
+        // "As long as you haven't cast a spell this turn" is a continuous effect's condition.
+        caster.Game?.Services.Effects.BumpGeneration();
         _spellsCastByPlayer[caster.Id] =
             _spellsCastByPlayer.GetValueOrDefault(caster.Id) + 1;
         if (isNoncreatureSpell)

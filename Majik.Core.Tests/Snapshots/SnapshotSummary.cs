@@ -24,6 +24,8 @@ internal static class SnapshotSummary
     public static JsonSerializerOptions Options { get; } = new()
     {
         WriteIndented = true,
+        // Not the platform's: a digest has one value on every OS (#3550).
+        NewLine = "\n",
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never,
     };
 
@@ -90,13 +92,20 @@ internal static class SnapshotSummary
     }
 
     /// <summary>
-    /// Stable serialization: sorted lists, indented JSON, UTF-8 newlines.
-    /// Returns the exact bytes that go to disk / get compared against the
-    /// committed snapshot.
+    /// Stable serialization: sorted lists, indented JSON, LF newlines.
+    /// Returns the text that goes to disk / gets compared against the
+    /// committed snapshot (<see cref="ReadCommitted"/>).
     /// </summary>
     public static string Serialize(JsonObject obj) =>
         // Append a trailing newline for POSIX-friendly diffs.
         obj.ToJsonString(Options) + "\n";
+
+    /// <summary>
+    /// A committed snapshot or golden, with LF line endings however it was
+    /// checked out. Compare digests with this, never with the raw file.
+    /// </summary>
+    public static string ReadCommitted(string path) =>
+        File.ReadAllText(path).ReplaceLineEndings("\n");
 
     private static string PrimaryTypeName(ICard card)
     {

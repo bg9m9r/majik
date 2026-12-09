@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>+2/+0 and menace until end of turn (CR 613 / CR 514.2 / CR 702.111)</b>:
 ///   on resolution the effect registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
-///   (+2/+0, Layer 7c) and a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   (+2/+0, Layer 7c) and a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///   ("Menace", Layer 6) on the creature's own
 ///   <see cref="Creature.ActiveEffects"/> when one is wired. Both expire in the
 ///   cleanup step automatically via their <c>ExpiresAtEndOfTurn</c> flag
@@ -165,7 +165,7 @@ public static class HandThatFeedsFactory
                 // CR 613 Layer 7c — +2/+0.
                 active.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
                 // CR 613 Layer 6 / CR 702.111 — gains menace until end of turn.
-                active.Register(new GrantKeywordUntilEndOfTurnEffect(card, GrantedKeyword));
+                active.Register(AbilityEffects.GrantUntilEndOfTurn(card, GrantedKeyword));
             });
 
         var trigger = new TriggeredAbility(

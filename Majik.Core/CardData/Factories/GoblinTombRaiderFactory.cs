@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///         but +1/+0 rather than +1/+1.</item>
 ///   <item><b>Layer 6 (CR 613.3, ability-adding)</b> — the conditional Haste
 ///         (CR 702.10) grant, identical posture to
-///         <see cref="HexproofWhileUntappedEffect"/> (a self-applied Layer-6
+///         <see cref="AbilityEffects.HasWhileUntapped"/> (a self-applied Layer-6
 ///         keyword grant gated on a predicate evaluated each Compute pass) but
 ///         keyed on the artifact-control predicate rather than untapped state.
 ///         <see cref="Majik.Core.Combat.CombatAbilities.HasHaste"/> reads the
@@ -206,7 +206,7 @@ public static class GoblinTombRaiderFactory
     /// "Haste" keyword to the working-set. The condition is checked inside
     /// <see cref="Apply"/> (not <see cref="IsActive"/>) so the effect stays
     /// attached and is simply re-evaluated as artifacts come and go — mirroring
-    /// <see cref="HexproofWhileUntappedEffect"/>'s posture.
+    /// <see cref="AbilityEffects.HasWhileUntapped"/>'s posture.
     /// <see cref="Majik.Core.Combat.CombatAbilities.HasHaste"/> reads the
     /// computed keyword set, so the grant suppresses summoning sickness while
     /// the predicate holds.

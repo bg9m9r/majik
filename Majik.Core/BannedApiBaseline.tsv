@@ -1046,7 +1046,7 @@ non-static card lambda	CardData/Factories/FaunaShamanFactory.cs	1
 non-static card lambda	CardData/Factories/FavoredHopliteFactory.cs	2
 non-static card lambda	CardData/Factories/FblthpTheLostFactory.cs	3
 class test: Creature	CardData/Factories/FearOfFallingFactory.cs	1
-non-static card lambda	CardData/Factories/FearOfFallingFactory.cs	3
+non-static card lambda	CardData/Factories/FearOfFallingFactory.cs	2
 IPlayerAgent.ChooseFromBattlefieldAsync(Player, IReadOnlyList<ICard>, BotIntent, CancellationToken)	CardData/Factories/FearOfIsolationFactory.cs	1
 non-static card lambda	CardData/Factories/FearOfIsolationFactory.cs	1
 class test: Creature	CardData/Factories/FearOfMissingOutFactory.cs	1
@@ -1950,7 +1950,7 @@ class test: Creature	CardData/Factories/MentorOfTheMeekFactory.cs	1
 non-static card lambda	CardData/Factories/MentorOfTheMeekFactory.cs	2
 non-static card lambda	CardData/Factories/MerchantOfSecretsFactory.cs	1
 class test: Creature	CardData/Factories/MerfolkTricksterFactory.cs	1
-non-static card lambda	CardData/Factories/MerfolkTricksterFactory.cs	2
+non-static card lambda	CardData/Factories/MerfolkTricksterFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/MerrowReejereyFactory.cs	1
 non-static card lambda	CardData/Factories/MerrowReejereyFactory.cs	2
 non-static card lambda	CardData/Factories/MetallicMimicFactory.cs	7
@@ -2171,7 +2171,7 @@ ICard.HasType(CardType)	CardData/Factories/OfOneMindFactory.cs	1
 non-static card lambda	CardData/Factories/OfOneMindFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/OkoThiefOfCrownsFactory.cs	2
 class test: Creature	CardData/Factories/OkoThiefOfCrownsFactory.cs	1
-non-static card lambda	CardData/Factories/OkoThiefOfCrownsFactory.cs	4
+non-static card lambda	CardData/Factories/OkoThiefOfCrownsFactory.cs	3
 Card.HasSubtype(CardSubtype)	CardData/Factories/OldGrowthTrollFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/OldGrowthTrollFactory.cs	1
 non-static card lambda	CardData/Factories/OldGrowthTrollFactory.cs	3
@@ -2439,7 +2439,7 @@ non-static card lambda	CardData/Factories/RattlechainsFactory.cs	2
 non-static card lambda	CardData/Factories/RavenousChupacabraFactory.cs	1
 non-static card lambda	CardData/Factories/RazorgrassAmbushFactory.cs	3
 non-static card lambda	CardData/Factories/RazorkinHordecallerFactory.cs	2
-non-static card lambda	CardData/Factories/RazorkinNeedleheadFactory.cs	3
+non-static card lambda	CardData/Factories/RazorkinNeedleheadFactory.cs	2
 non-static card lambda	CardData/Factories/RazortrapGorgeFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/RazorvergeThicketFactory.cs	1
 non-static card lambda	CardData/Factories/RazorvergeThicketFactory.cs	1

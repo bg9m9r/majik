@@ -65,7 +65,7 @@ public sealed class VarPumpPerCreatureTemplate : ISpellTemplate
                     if (n > 0) c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, n, n));
                     if (!string.IsNullOrEmpty(kw))
                     {
-                        c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw));
+                        c.ActiveEffects.Register(AbilityEffects.GrantUntilEndOfTurn(c, kw));
                     }
                 }) };
             });

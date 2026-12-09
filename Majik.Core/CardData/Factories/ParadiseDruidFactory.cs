@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///   pattern. Each taps the druid; the mana picker can satisfy any single
 ///   colour pip via this creature.
 /// - <b>Conditional hexproof (CR 702.11)</b> — "has hexproof as long as it's
-///   untapped." Wired via <see cref="HexproofWhileUntappedEffect"/>, a Layer-6
+///   untapped." Wired via <see cref="AbilityEffects.HasWhileUntapped"/>, a Layer-6
 ///   self-applied continuous effect (CR 613.3) that adds the Hexproof keyword
 ///   to the druid's computed characteristics only while it is untapped. The
 ///   targeting validator (<see cref="Majik.Core.Targeting.TargetLegality"/>)
@@ -74,7 +74,7 @@ public static class ParadiseDruidFactory
 
         var card = Create(owner);
         card.ActiveEffects = effects;
-        effects.Register(new HexproofWhileUntappedEffect(card));
+        effects.Register(AbilityEffects.HasWhileUntapped(card, "Hexproof"));
         return card;
     }
 }

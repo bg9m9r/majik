@@ -28,7 +28,7 @@ public sealed class SourceGetsUntilEndOfTurnEffect(int power, int toughness, IRe
         var effects = ((Players.Player?)ctx.Controller)?.Game?.Services.Effects ?? source.ActiveEffects;
         if (effects is null) return ValueTask.CompletedTask;
         if (Power != 0 || Toughness != 0) effects.Register(PtEffects.PumpUntilEndOfTurn(source, Power, Toughness));
-        foreach (var keyword in Keywords) effects.Register(new GrantKeywordUntilEndOfTurnEffect(source, keyword));
+        foreach (var keyword in Keywords) effects.Register(AbilityEffects.GrantUntilEndOfTurn(source, keyword));
         return ValueTask.CompletedTask;
     }
 }
