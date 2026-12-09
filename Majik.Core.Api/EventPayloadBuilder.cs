@@ -524,7 +524,7 @@ public static class EventPayloadBuilder
             // left and is the card it stood for: the payload names that card.
             // CardId stays the object clients know; RevealedCardId is the
             // card.
-            var rf = StateSnapshotter.BuildPermanentFields(revealed, x.ToZone);
+            var rf = StateSnapshotter.BuildPermanentFields(revealed, x.ToZone, viewer);
             return SerializeCard(new CardMovedPayload(
                 From: x.FromZone.ToString(),
                 To: x.ToZone.ToString(),
@@ -596,7 +596,7 @@ public static class EventPayloadBuilder
                 StackEntryId: x.ToZone == ZoneType.Stack ? StackEntryOf(card, stack) : null));
         }
 
-        var f = StateSnapshotter.BuildPermanentFields(card, x.ToZone);
+        var f = StateSnapshotter.BuildPermanentFields(card, x.ToZone, viewer);
         // CR 708.9 — a face-down object that left is revealed: a player who
         // could not look knows it by its face-down id, and is told here which
         // card it was (the RevealedCard shape above).

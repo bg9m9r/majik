@@ -193,6 +193,29 @@ public abstract class ContinuousEffect : IHoldsObjects
     public virtual Permanent? Source => null;
 
     /// <summary>
+    /// CR 609.7 — the source object of the spell or ability that was resolving
+    /// when this effect was registered (<see cref="DamageSourceScope"/>): the card
+    /// of a spell, the source of an ability. Null for an effect made outside any
+    /// resolution (a replacement as an object enters, a test).
+    /// </summary>
+    internal Majik.Core.Cards.ICard? CreatedBy { get; set; }
+
+    /// <summary>
+    /// CR 113.7, 611.3 — the object this effect comes from, for saying where an
+    /// ability it adds comes from (<see cref="AbilityOrigin"/>): the permanent
+    /// whose static ability generates it, else the object whose spell or
+    /// ability created it, else its <see cref="Source"/>. The one answer for
+    /// every effect, whatever its class.
+    /// </summary>
+    internal Majik.Core.Cards.ICard? OriginObject =>
+        (this as StaticAbilityEffect)?.StaticSource ?? CreatedBy ?? Source;
+
+    private AbilityOrigin? _origin;
+
+    /// <summary>What an ability this effect adds is said to come from, made once.</summary>
+    internal AbilityOrigin Origin => _origin ??= new AbilityOrigin(OriginObject);
+
+    /// <summary>
     /// Human-readable label for the action log (CR 613 layer effects).
     /// Defaults to the source card name; notable effects (lords, control
     /// swaps) may override for a more specific phrase.

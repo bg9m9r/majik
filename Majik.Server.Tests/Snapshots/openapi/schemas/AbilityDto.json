@@ -1,5 +1,22 @@
 {
   "properties": {
+    "added": {
+      "default": false,
+      "type": "boolean"
+    },
+    "addedByCardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "addedByCardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
     "cost": {
       "type": [
         "null",

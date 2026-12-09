@@ -118,7 +118,7 @@ internal static class LiveDefinition
 
     /// <summary>CR 613.2a, 707.2 — the copiable values replace the object's own,
     /// on the legacy working set.</summary>
-    public static void Apply(CopySpec copy, PermanentCharacteristics chars)
+    public static void Apply(CopySpec copy, PermanentCharacteristics chars, AbilityOrigin? exceptionsFrom = null)
     {
         var values = copy.Values;
         chars.Name = values.Name;
@@ -128,7 +128,13 @@ internal static class LiveDefinition
         Replace(chars.Supertypes, values.Supertypes);
         Replace(chars.Colors, values.Colors);
         chars.ClearKeywords();
-        chars.Keywords.UnionWith(values.Keywords);
+        // CR 707.2, 707.9a — the copied keywords are the object's own; what the copy
+        // effect's exceptions add is added, by the object the effect came from.
+        foreach (var keyword in values.Keywords)
+            if (!copy.ExceptionKeywords.Contains(keyword, StringComparer.OrdinalIgnoreCase)) chars.Keywords.Add(keyword);
+        chars.Keywords.Applying = exceptionsFrom;
+        foreach (var keyword in copy.ExceptionKeywords) chars.Keywords.Add(keyword);
+        chars.Keywords.Applying = null;
         chars.KeywordValues.AddRange(copy.KeywordValues);
         if (chars is not CreatureCharacteristics creature) return;
         creature.Power = values.Power ?? 0;
