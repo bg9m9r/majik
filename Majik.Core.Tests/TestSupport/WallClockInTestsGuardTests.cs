@@ -67,11 +67,14 @@ public sealed class WallClockInTestsGuardTests
     [InlineData("delay", "await Task.Delay(TimeSpan.FromMilliseconds(length));")]
     [InlineData("delay", "var pause = TimeSpan.FromMinutes(5); await Task.Delay(pause);")]
     [InlineData("delay", "await System.Threading.Tasks.Task.Delay(Hang / 100);")]
+    [InlineData("delay", "await Task.Delay(Brief, TimeProvider.System, ct);")]
     [InlineData("wait", "pending.Wait(5000);")]
     [InlineData("wait", "pending.Wait(TimeSpan.FromSeconds(5));")]
     [InlineData("wait", "await pending.WaitAsync(Brief);")]
     [InlineData("wait", "engine.Result.WaitAsync(new TimeSpan(0, 0, 2), ct);")]
     [InlineData("wait", "SpinWait.SpinUntil(() => pending.IsCompleted, Short);")]
+    [InlineData("wait", "var pause = TimeSpan.FromSeconds(5); await pending.WaitAsync(pause);")]
+    [InlineData("wait", "await pending.WaitAsync(Brief, TimeProvider.System);")]
     [InlineData("deadline", "while (DateTime.UtcNow < deadline) { }")]
     [InlineData("deadline", "while (!pending.IsCompleted && DateTime.Now <= deadline) { }")]
     [InlineData("deadline", "var end = Environment.TickCount64 + 100; while (Environment.TickCount64 < end) { }")]
@@ -97,6 +100,8 @@ public sealed class WallClockInTestsGuardTests
     [InlineData("await pending.WaitAsync(Hang, ct); pending.Wait(ct); pending.Wait(0);")]
     [InlineData("var stamp = DateTime.UtcNow; for (var i = 0; i < length; i++) { var at = DateTime.UtcNow; }")]
     [InlineData("while (time.GetUtcNow() < deadline) { }")]
+    [InlineData("await pending.WaitAsync(Brief, time);")]
+    [InlineData("var made = new System.Text.StringBuilder(DateTime.UtcNow.ToString()); for (var i = 0; i < made.Length; i++) { }")]
     [InlineData("// Thread.Sleep(5) and Task.Delay(5)\nvar text = \"Task.Delay(5)\";")]
     public void TheScan_LeavesAWaitForTheThingItself(string code) => KindsIn(code).Should().BeEmpty();
 

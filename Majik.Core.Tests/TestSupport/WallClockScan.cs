@@ -11,10 +11,11 @@ namespace Majik.Core.Tests.TestSupportGuards;
 /// <list type="bullet">
 /// <item><c>sleep</c>: <c>Thread.Sleep</c>.</item>
 /// <item><c>delay</c>: <c>Task.Delay</c>, unless its length is a named bound of
-/// at least a minute (or infinite), or it runs on a <c>TimeProvider</c>.</item>
+/// at least a minute (or infinite), or it runs on a <c>TimeProvider</c> other
+/// than <c>TimeProvider.System</c>.</item>
 /// <item><c>wait</c>: <c>Wait</c>, <c>WaitAsync</c>, <c>WaitOne</c>,
 /// <c>WaitAll</c>, <c>WaitAny</c> or <c>SpinUntil</c> given a timeout under a
-/// minute.</item>
+/// minute, unless it runs on such a <c>TimeProvider</c>.</item>
 /// <item><c>deadline</c>: a loop that compares the clock.</item>
 /// <item><c>stopwatch</c>: a stopwatch started or read for a duration.</item>
 /// </list>
@@ -84,10 +85,10 @@ internal static class WallClockScan
                 switch (node)
                 {
                     case VariableDeclaratorSyntax { Initializer.Value: { } value } declared when ReadsClock(value):
-                        if (_model.GetDeclaredSymbol(declared) is { } local) _fromClock.Add(local);
+                        if (_model.GetDeclaredSymbol(declared) is { } local && HoldsATime(local)) _fromClock.Add(local);
                         break;
                     case AssignmentExpressionSyntax assigned when ReadsClock(assigned.Right):
-                        if (Symbol(assigned.Left) is { } target) _fromClock.Add(target);
+                        if (Symbol(assigned.Left) is { } target && HoldsATime(target)) _fromClock.Add(target);
                         break;
                     case InvocationExpressionSyntax call:
                         if (OfCall(call) is { } kind) yield return kind;
@@ -130,13 +131,14 @@ internal static class WallClockScan
                 case "StartNew" or "GetTimestamp" when Owner(call) == "System.Diagnostics.Stopwatch":
                     return "stopwatch";
                 case "Delay" when Owner(call) == "System.Threading.Tasks.Task" && arguments.Count > 0:
-                    return arguments.Skip(1).Any(a => IsTimeProvider(a.Expression)) || IsNamedBound(arguments[0].Expression)
+                    return OnATestClock(arguments) || IsNamedBound(arguments[0].Expression)
                         ? null
                         : "delay";
                 // By name, not by owner: the receiver is often an engine type this
                 // compilation does not hold.
                 case "Wait" or "WaitAsync" or "WaitOne" or "WaitAll" or "WaitAny" or "SpinUntil":
-                    return arguments.Any(a => Length(a.Expression) is { } length && length > TimeSpan.Zero && length < Bound)
+                    return !OnATestClock(arguments)
+                           && arguments.Any(a => Length(a.Expression) is { } length && length > TimeSpan.Zero && length < Bound)
                         ? "wait"
                         : null;
                 default:
@@ -153,6 +155,12 @@ internal static class WallClockScan
         private bool IsStopwatch(BaseObjectCreationExpressionSyntax created) =>
             _model.GetTypeInfo(created).Type?.ToDisplayString() == "System.Diagnostics.Stopwatch";
 
+        private bool OnATestClock(SeparatedSyntaxList<ArgumentSyntax> arguments) =>
+            arguments.Any(a => IsTimeProvider(a.Expression) && !IsRealProvider(a.Expression));
+
+        private bool IsRealProvider(ExpressionSyntax expression) =>
+            Symbol(expression) is IPropertySymbol { Name: "System", ContainingType.Name: "TimeProvider" };
+
         // A provider from a package this compilation does not hold is known by its name.
         private bool IsTimeProvider(ExpressionSyntax argument)
         {
@@ -167,6 +175,7 @@ internal static class WallClockScan
         /// <summary>A name for a length that only a hang reaches.</summary>
         private bool IsNamedBound(ExpressionSyntax argument) =>
             argument is IdentifierNameSyntax or MemberAccessExpressionSyntax
+            && Symbol(argument) is not (ILocalSymbol { IsConst: false } or IFieldSymbol { IsStatic: false })
             && Length(argument) is { } length
             && (length >= Bound || length == Timeout.InfiniteTimeSpan);
 
@@ -210,8 +219,9 @@ internal static class WallClockScan
                         return Timeout.InfiniteTimeSpan;
                     }
 
-                    // A static readonly field or get-only property names a fixed length.
-                    if (symbol is not (IFieldSymbol { IsStatic: true, IsReadOnly: true }
+                    // A local, a readonly field or a static get-only property holds the
+                    // length it was given. Only the static ones can name a bound.
+                    if (symbol is not (ILocalSymbol or IFieldSymbol { IsReadOnly: true }
                         or IPropertySymbol { IsStatic: true, SetMethod: null }))
                     {
                         return null;
@@ -231,6 +241,28 @@ internal static class WallClockScan
 
         private ISymbol? Symbol(ExpressionSyntax expression) => _model.GetSymbolInfo(expression).Symbol;
 
+        // A number or a time can carry the clock on to a comparison; an object
+        // that was merely built with a time stamp does not.
+        private static bool HoldsATime(ISymbol symbol)
+        {
+            var type = symbol switch
+            {
+                ILocalSymbol local => local.Type,
+                IFieldSymbol field => field.Type,
+                IPropertySymbol property => property.Type,
+                IParameterSymbol parameter => parameter.Type,
+                _ => null,
+            };
+            if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+            {
+                type = nullable.TypeArguments[0];
+            }
+
+            return type?.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64
+                       or SpecialType.System_Double or SpecialType.System_DateTime
+                   || type?.ToDisplayString() is "System.DateTimeOffset" or "System.TimeSpan";
+        }
+
         /// <summary>Whether an expression takes its value from the wall clock.</summary>
         private bool ReadsClock(ExpressionSyntax expression) =>
             expression.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Any(name =>
@@ -246,8 +278,7 @@ internal static class WallClockScan
                         "Elapsed" or "ElapsedMilliseconds" or "ElapsedTicks" or "GetTimestamp" or "GetElapsedTime") => true,
                     // The real provider only: a FakeTimeProvider's time is the test's own.
                     ("System.TimeProvider", "GetUtcNow" or "GetLocalNow" or "GetTimestamp") =>
-                        name.Parent is MemberAccessExpressionSyntax { Expression: MemberAccessExpressionSyntax of }
-                        && Symbol(of) is { Name: "System" },
+                        name.Parent is MemberAccessExpressionSyntax of && IsRealProvider(of.Expression),
                     _ => false,
                 };
             });
