@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Api.Tests;
@@ -164,7 +165,7 @@ public class RehydrateTests
             {
                 if (f.Alice.Game!.Combat is not null) inCombat.TrySetResult();
             }));
-        await inCombat.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await inCombat.Task.WaitAsync(HangGuard.Bound);
 
         var rebuilt = rehydrated.Alice.Game!.Combat;
         rebuilt.Should().NotBeNull("the rehydrated game is in the combat the log stopped in");
@@ -202,7 +203,7 @@ public class RehydrateTests
                     if (f.Alice.Game!.Combat is not null) inCombat.TrySetResult();
                 }));
         }
-        await inCombat.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await inCombat.Task.WaitAsync(HangGuard.Bound);
 
         var combat = rebuilt.Alice.Game!.Combat!;
         combat.AttackingPlayer.Should().BeSameAs(rebuilt.Alice);

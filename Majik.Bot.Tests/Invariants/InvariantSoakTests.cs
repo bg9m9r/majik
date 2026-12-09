@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using Majik.Bot.Tests.FullGameGate;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -26,7 +27,7 @@ namespace Majik.Bot.Tests.Invariants;
 public class InvariantSoakTests
 {
     private const int MaxTurns = 30;
-    private static readonly TimeSpan GameTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan GameTimeout = HangGuard.Bound;
     private readonly ITestOutputHelper _out;
     public InvariantSoakTests(ITestOutputHelper output) => _out = output;
 
