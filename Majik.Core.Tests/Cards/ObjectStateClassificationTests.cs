@@ -46,6 +46,8 @@ public class ObjectStateClassificationTests
         "Card.IsCardCopy",
         "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.Timestamp", "Card.ZoneChanged", "Card.HeldBy",
         "Card._commitDepth", "Card._keepsIdentity", "Card.HasLeftTheGame",
+        // zone bookkeeping: what it was as it leaves, held during a simultaneous move (#5293)
+        "Permanent._heldAsItLeaves",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
         "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",

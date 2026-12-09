@@ -29,6 +29,7 @@ seats	Majik.Core/CardData/three-seat-proofs.tsv	3	4=-	MAJIK_UPDATE_THREE_SEAT_TA
 zones	Majik.Core.Tests/Zones/zone-funnel-sites.tsv	2	count	MAJIK_UPDATE_ZONE_FUNNEL_SITES	Majik.Core.Tests	ZoneFunnelScanTests.NoNewSiteGoesAroundTheZoneFunnel	ZoneFunnelScanTests	-	2
 damage	Majik.Core.Tests/Effects/damage-funnel-sites.tsv	2	count	MAJIK_UPDATE_DAMAGE_FUNNEL_SITES	Majik.Core.Tests	DamageFunnelScanTests.NoNewSiteDealsDamageAroundTheFunnel	DamageFunnelScanTests	-	2
 targets	Majik.Core.Tests/Targeting/target-pool-sites.tsv	2	count	MAJIK_UPDATE_TARGET_POOL_SITES	Majik.Core.Tests	TargetSpecInFactoriesGuardTests.NoNewHandWrittenTargetPool	TargetSpecInFactoriesGuardTests	-	2
+onebyone	Majik.Core.Tests/Zones/one-by-one-move-sites.tsv	2	count	MAJIK_UPDATE_ONE_BY_ONE_MOVE_SITES	Majik.Core.Tests	SimultaneousMoveGuardTests.NoNewLoopMovesCardsOneByOne	SimultaneousMoveGuardTests	-	2
 wallclock	Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv	2	count	MAJIK_UPDATE_WALL_CLOCK_SITES	Majik.Core.Tests	WallClockInTestsGuardTests.NoNewSiteWaitsOnTheWallClock	WallClockInTestsGuardTests	-	2
 abilityyou	Majik.Core.Tests/Effects/ability-you-capture-sites.tsv	2	count	MAJIK_UPDATE_ABILITY_YOU_SITES	Majik.Core.Tests	GrantedAbilityPlayerCaptureGuardTests.NoNewAbility_ReadsYouFromThePlayerItWasBuiltFor	GrantedAbilityPlayerCaptureGuardTests	-	2
 costs	Majik.Core.Tests/CardData/CostModifierInventory.tsv	1	-	MAJIK_UPDATE_COST_INVENTORY	Majik.Core.Tests	CostModifierInventoryTests.Inventory_IsCurrent	CostModifierInventoryTests	-	2

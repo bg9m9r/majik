@@ -19,7 +19,7 @@ namespace Majik.Core.Services;
 /// replacements can mutate the destination, force "enters tapped", or
 /// cancel the move entirely (CR 614).
 /// </summary>
-public class ZoneService
+public partial class ZoneService
 {
     private readonly IEventBus? _eventBus;
     private readonly ReplacementBus? _replacements;
@@ -274,12 +274,10 @@ public class ZoneService
     /// (LKI for leaves/dies triggers, CR 603.10) with
     /// <see cref="CardMovedEvent.RevealedCard"/> = the card.
     /// </summary>
-    private void CommitStandInLeave(Card standIn, Card card, ZoneType fromZone, ZoneMoveIntent intent,
-        (Zone Zone, int? Index)? direct, CommitScope commit)
+    private Announcement CommitStandInLeave(Card standIn, Card card, ZoneType fromZone, ZoneMoveIntent intent,
+        (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki)
     {
         var to = intent.ToZone;
-        var lkiController = standIn.Controller;
-        var (lkiTypes, lkiSubtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(standIn) : (null, null);
         var owner = card.Owner ?? standIn.Owner;
 
         (standIn as ManifestedCreature)?.TurnFaceUp();   // revealed
@@ -297,13 +295,13 @@ public class ZoneService
 
         intent.CompleteExile(card);
         commit.End();
-        _eventBus?.Publish(new CardMovedEvent(standIn, fromZone, to, lkiController)
+        return new Announcement(new CardMovedEvent(standIn, fromZone, to, lki.Controller)
         {
             RevealedCard = card,
-            LkiCardTypes = lkiTypes,
-            LkiSubtypes = lkiSubtypes,
+            LkiCardTypes = lki.Types,
+            LkiSubtypes = lki.Subtypes,
             Departed = standIn.Memory?.Of(departing),
-        });
+        }, []);
     }
 
     /// <summary>
@@ -436,13 +434,12 @@ public class ZoneService
     /// </summary>
     internal void RemoveFromGame(IReadOnlyList<Card> objects)
     {
-        var announcements = new List<CardMovedEvent>();
+        var announcements = new List<Announcement>();
         foreach (var card in objects)
         {
             if (card.HasLeftTheGame) continue;
             var from = card.Zone;
-            var lkiController = card.Controller;
-            var (lkiTypes, lkiSubtypes) = from == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
+            var lki = CaptureLki(card, from);
             var departing = card.Ref;
             var commit = new CommitScope(card);
             try
@@ -458,15 +455,16 @@ public class ZoneService
             }
 
             if (from != ZoneType.Battlefield) continue;
-            announcements.Add(new CardMovedEvent(card, from, ZoneType.None, lkiController)
+            announcements.Add(new Announcement(new CardMovedEvent(card, from, ZoneType.None, lki.Controller)
             {
-                LkiCardTypes = lkiTypes,
-                LkiSubtypes = lkiSubtypes,
+                LkiCardTypes = lki.Types,
+                LkiSubtypes = lki.Subtypes,
                 Departed = card.Memory?.Of(departing),
-            });
+            }, []));
         }
 
-        foreach (var left in announcements) _eventBus?.Publish(left);
+        // CR 603.10a — one event: they left together (CR 800.4a).
+        AnnounceTogether(announcements);
     }
 
     /// <summary>CR 800.4b / 800.4d — a move that cannot happen because of a
@@ -713,10 +711,28 @@ public class ZoneService
         // battlefield, so its own (Winding Constrictor, Conclave Mentor) do not
         // apply to them. A no-op when MoveCardAsync already resolved them.
         intent = EntryCounters.Resolve(intent, _replacements);
+        // CR 603.10a — what it was immediately before the move.
+        var lki = CaptureLki(card, fromZone);
+        // #5293 — inside a simultaneous move it waits for the others (a direct
+        // add has already been taken out of its zone by its caller: it is made now).
+        if (direct is null && _simultaneous is { } together)
+        {
+            together.Add(new PendingMove(card, fromZone, intent, lki, faceDownLookers));
+            return;
+        }
+
+        Announce(Commit(card, fromZone, intent, lki, faceDownLookers, direct));
+    }
+
+    /// <summary>Make one move: the zone change and its bookkeeping, not yet
+    /// announced.</summary>
+    private Announcement Commit(ICard card, ZoneType fromZone, ZoneMoveIntent intent, MoveLki lki,
+        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct)
+    {
         var commit = new CommitScope(card);
         try
         {
-            CommitMoveCore(card, fromZone, intent, faceDownLookers, direct, commit);
+            return CommitMoveCore(card, fromZone, intent, faceDownLookers, direct, commit, lki);
         }
         finally
         {
@@ -751,41 +767,28 @@ public class ZoneService
         }
     }
 
-    private void CommitMoveCore(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit)
+    private Announcement CommitMoveCore(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
+        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki)
     {
         if (card is ManifestedCreature { IsFaceDown: true } faceDown
             && fromZone == ZoneType.Battlefield && intent.ToZone != ZoneType.Battlefield)
         {
-            CommitStandInLeave(faceDown, (Card)faceDown.UnderlyingCard, fromZone, intent, direct, commit);
-            return;
+            return CommitStandInLeave(faceDown, (Card)faceDown.UnderlyingCard, fromZone, intent, direct, commit, lki);
         }
         // CR 712.8a — a back face exists only on the stack and the battlefield.
         if (card is Card { BackFaceOf: { } doubleFaced } backFace
             && intent.ToZone != fromZone && intent.ToZone is not (ZoneType.Battlefield or ZoneType.Stack))
         {
-            CommitStandInLeave(backFace, doubleFaced, fromZone, intent, direct, commit);
-            return;
+            return CommitStandInLeave(backFace, doubleFaced, fromZone, intent, direct, commit, lki);
         }
 
         var finalToZone = intent.ToZone;
         var finalController = intent.Controller;
 
-        // CR 603.10 — capture last-known-information for the moved object's
-        // controller BEFORE any controller reset this move performs. Once a
-        // permanent leaves the battlefield the engine resets Controller back to
-        // the owner (CR 110.2), but dies / leaves-the-battlefield triggers (and
-        // "a creature you control" vs "an opponent controls" branches:
-        // The Meathook Massacre, the aristocrats death-drain cycle) must read
-        // the controller as of the instant of death, not the post-reset live
-        // value. Snapshotting here threads the correct LKI controller into the
-        // CardMovedEvent published below.
-        var lkiController = card.Controller;
-        // CR 603.10a — the characteristics it had on the battlefield, before the move.
-        var (lkiTypes, lkiSubtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
-        // CR 406.3 — read before the zone change clears it.
-        var leftFaceDownExile = card is Card { IsExiledFaceDown: true };
-        var leftFaceDown = FaceDownBeforeTheMove(card);
+        // CR 603.10 — last known information (controller, types, face-down
+        // status) was read before any part of the move (CaptureLki): the
+        // controller is reset to the owner below (CR 110.2), and inside a
+        // simultaneous move the others have not moved yet when it is read.
         // CR 122.6 — the counters it entered with, announced after the move.
         IReadOnlyList<(CounterType Type, int Amount)> entryCounters = [];
 
@@ -843,22 +846,13 @@ public class ZoneService
 
         intent.CompleteExile(card);
         commit.End();
-        _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile)
+        return new Announcement(new CardMovedEvent(card, fromZone, finalToZone, lki.Controller, lki.LeftFaceDownExile)
         {
-            LkiCardTypes = lkiTypes,
-            LkiSubtypes = lkiSubtypes,
+            LkiCardTypes = lki.Types,
+            LkiSubtypes = lki.Subtypes,
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
-            LeftFaceDown = leftFaceDown,
-        });
-
-        // CR 122.6 / 603.2 — the counters it entered with were put on it, so
-        // "counters are put on" abilities see them (#4429). After the move is
-        // announced: the permanent is on the battlefield and its own triggered
-        // abilities are bound (CR 603.6a).
-        foreach (var (type, amount) in entryCounters)
-        {
-            _eventBus?.Publish(new CounterAddedEvent((Permanent)card, type, amount));
-        }
+            LeftFaceDown = lki.LeftFaceDown,
+        }, entryCounters);
     }
 
     // CR 708.5 / 406.3 — a face-down object about to move, and who may look at

@@ -880,8 +880,11 @@ public static class Fx
         OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
 
         // CR 701.16 — publish AFTER the zone move so the sacrificed card is
-        // already in the graveyard for a steal-on-sacrifice payoff.
-        eventBus.Publish(new PermanentSacrificedEvent(permanent, sacrificingPlayer, wasToken));
+        // already in the graveyard for a steal-on-sacrifice payoff (after the
+        // whole event when it is one of several sacrificed together, #5293).
+        void Announce() => eventBus.Publish(new PermanentSacrificedEvent(permanent, sacrificingPlayer, wasToken));
+        if (ZoneServiceRegistry.Get(sacrificingPlayer) is { } zones) zones.AfterTheseMoves(Announce);
+        else Announce();
     }
 
     // ------------------------------------------------------------------

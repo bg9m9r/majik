@@ -75,8 +75,8 @@ public static class DayOfJudgmentFactory
         {
             new Effect($"{CardName}: destroy all creatures.", () =>
             {
-                // Snapshot every battlefield up front — MoveToGraveyard
-                // mutates the source zone in place.
+                // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
+                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(allPlayers);
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()

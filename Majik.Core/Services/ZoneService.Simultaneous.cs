@@ -1,0 +1,260 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
+using Majik.Core.Effects;
+using Majik.Core.Events;
+using Majik.Core.Players;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Services;
+
+/// <summary>One card of a simultaneous move (<see cref="ZoneService.MoveCardsTo"/>):
+/// the card, where it goes, and for a move onto the battlefield who controls it
+/// and whether it enters tapped (CR 110.5b).</summary>
+public readonly record struct ZoneMove(ICard Card, ZoneType To, Player? Controller = null, bool EntersTapped = false);
+
+/// <summary>
+/// #5293 — cards that the rules move at the same time move as one event (CR
+/// 704.3 state-based actions, "destroy all", "exile all", "each player
+/// sacrifices", players leaving the game, CR 800.4a).
+///
+/// <para>The one mechanism, in this order:</para>
+/// <list type="number">
+/// <item>each card's move is offered to the replacement effects first (CR 614,
+/// 616.1), as the caller asks for it, before anything has moved;</item>
+/// <item>its last known information is read then (CR 603.10a: its controller,
+/// types and subtypes, and its power, toughness and granted triggers as it
+/// leaves), so no card's information depends on another card of the event
+/// having moved already;</item>
+/// <item>when the scope ends all the moves are made, the entries inside
+/// <see cref="Majik.Core.Game.TimestampAuthority.Together"/> (CR 613.7m);</item>
+/// <item>then each move is announced (<see cref="CardMovedEvent"/>, marked with
+/// the one <see cref="SimultaneousMoves"/> they share) and after them
+/// <see cref="CardsMovedTogetherEvent"/>: the trigger manager evaluates every
+/// leaves-the-battlefield ability against the game as it was before the event
+/// (CR 603.6, 603.10a) and the effects that end with one of them ("for as long
+/// as", CR 611.2b) end only after that.</item>
+/// </list>
+/// A move made outside a scope is a batch of one: the same stages, announced at
+/// once, with no batch marker.
+/// </summary>
+public partial class ZoneService
+{
+    private SimultaneousScope? _simultaneous;
+
+    /// <summary>CR 603.10a — what the game knew of a moving object immediately
+    /// before the move.</summary>
+    private readonly record struct MoveLki(
+        Player? Controller,
+        List<CardType>? Types,
+        List<CardSubtype>? Subtypes,
+        bool LeftFaceDownExile,
+        FaceDownDeparture? LeftFaceDown);
+
+    /// <summary>A move made and not yet announced.</summary>
+    private readonly record struct Announcement(
+        CardMovedEvent Moved,
+        IReadOnlyList<(CounterType Type, int Amount)> EntryCounters);
+
+    private readonly record struct PendingMove(
+        ICard Card,
+        ZoneType From,
+        ZoneMoveIntent Intent,
+        MoveLki Lki,
+        IReadOnlyCollection<Player>? FaceDownLookers);
+
+    /// <summary>Whether a simultaneous move is open (its moves are waiting).</summary>
+    internal bool IsMovingSimultaneously => _simultaneous is not null;
+
+    /// <summary>
+    /// CR 704.3, 603.10a — until the returned scope is disposed, every move made
+    /// through this service (<see cref="MoveCard"/>, <see cref="MoveCardTo"/>,
+    /// <see cref="MoveCardAsync"/>, <see cref="ExileFaceDown"/>) is part of one
+    /// event: it is offered to the replacement effects and its last known
+    /// information is read at once, and it is made and announced with the others
+    /// when the scope ends. A card already moving in the scope is not moved again
+    /// (the first move stands). A scope opened inside another joins it. A direct
+    /// add (<see cref="CommitDirectMove"/>, a new object put onto the
+    /// battlefield) is made at once: its caller has already taken it out of its zone.
+    /// </summary>
+    public IDisposable Simultaneously()
+    {
+        if (_simultaneous is not null) return Joined.Instance;
+        _simultaneous = new SimultaneousScope(this);
+        return _simultaneous;
+    }
+
+    /// <summary><see cref="Simultaneously()"/> on the zone service of the game
+    /// <paramref name="player"/> is seated in; nothing outside a game.</summary>
+    public static IDisposable SimultaneouslyIn(Player? player) =>
+        (player is null ? null : ZoneServiceRegistry.Get(player))?.Simultaneously() ?? Joined.Instance;
+
+    /// <summary><see cref="Simultaneously()"/> on the zone service of the game
+    /// <paramref name="players"/> are seated in; nothing outside a game.</summary>
+    public static IDisposable SimultaneouslyIn(IEnumerable<Player> players)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        foreach (var player in players)
+            if (ZoneServiceRegistry.Get(player) is { } zones) return zones.Simultaneously();
+        return Joined.Instance;
+    }
+
+    /// <summary>
+    /// #5293 — move <paramref name="moves"/> at the same time (CR 704.3, 603.10a,
+    /// 613.7m): the one way several cards move as one event. Each card is
+    /// offered to the replacement effects in the order given (give them in APNAP
+    /// order of the players affected, CR 616.1), then all move, then each move
+    /// is announced with its last known information.
+    /// </summary>
+    public void MoveCardsTo(IReadOnlyList<ZoneMove> moves)
+    {
+        ArgumentNullException.ThrowIfNull(moves);
+        using (Simultaneously())
+        {
+            for (var i = 0; i < moves.Count; i++)
+            {
+                var (card, to, controller, tapped) = moves[i];
+                MoveCard(card, card.Zone, to, controller, tapped);
+            }
+        }
+    }
+
+    /// <summary>Awaited twin of <see cref="MoveCardsTo"/>: a replacement that
+    /// asks a player (CR 614.12, 616.1) is asked through <paramref name="ctx"/>.</summary>
+    public async ValueTask MoveCardsToAsync(IReadOnlyList<ZoneMove> moves, ResolutionContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(moves);
+        ArgumentNullException.ThrowIfNull(ctx);
+        using (Simultaneously())
+        {
+            for (var i = 0; i < moves.Count; i++)
+            {
+                var (card, to, controller, tapped) = moves[i];
+                await MoveCardAsync(card, card.Zone, to, ctx, controller, tapped).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Run <paramref name="after"/> once the moves of the open simultaneous move
+    /// have been made and announced (at once when none is open): what an effect
+    /// does or announces "after" its cards moved (a sacrifice's
+    /// <c>PermanentSacrificedEvent</c>, a state-based action's report).
+    /// </summary>
+    internal void AfterTheseMoves(Action after)
+    {
+        ArgumentNullException.ThrowIfNull(after);
+        if (_simultaneous is { } open) open.After(after);
+        else after();
+    }
+
+    /// <summary>CR 603.10a — read before any part of the move.</summary>
+    private static MoveLki CaptureLki(ICard card, ZoneType fromZone)
+    {
+        var (types, subtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
+        return new MoveLki(
+            card.Controller,
+            types,
+            subtypes,
+            card is Card { IsExiledFaceDown: true },
+            FaceDownBeforeTheMove(card));
+    }
+
+    private void Announce(Announcement announcement)
+    {
+        _eventBus?.Publish(announcement.Moved);
+        // CR 122.6 / 603.2 — the counters it entered with were put on it, so
+        // "counters are put on" abilities see them (#4429). After the move is
+        // announced: the permanent is on the battlefield and its own triggered
+        // abilities are bound (CR 603.6a).
+        foreach (var (type, amount) in announcement.EntryCounters)
+        {
+            _eventBus?.Publish(new CounterAddedEvent((Permanent)announcement.Moved.Card, type, amount));
+        }
+    }
+
+    /// <summary>CR 603.6, 603.10a — announce moves made at the same time: each
+    /// move, all marked as one event, then the batch itself. One move is
+    /// announced as a move of its own.</summary>
+    private void AnnounceTogether(IReadOnlyList<Announcement> announcements)
+    {
+        if (announcements.Count == 0) return;
+        if (announcements.Count == 1)
+        {
+            Announce(announcements[0]);
+            return;
+        }
+
+        var moved = new CardMovedEvent[announcements.Count];
+        for (var i = 0; i < moved.Length; i++) moved[i] = announcements[i].Moved;
+        var batch = new SimultaneousMoves(moved);
+        foreach (var e in moved) e.Simultaneous = batch;
+        foreach (var announcement in announcements) Announce(announcement);
+        _eventBus?.Publish(new CardsMovedTogetherEvent(batch));
+    }
+
+    /// <summary>The moves of one simultaneous event, made when it is disposed.</summary>
+    private sealed class SimultaneousScope(ZoneService zones) : IDisposable
+    {
+        private readonly List<PendingMove> _moves = new();
+        private List<Action>? _after;
+        private bool _closed;
+
+        public void Add(PendingMove move)
+        {
+            foreach (var waiting in _moves)
+            {
+                // The first move of a card stands (CR 704.3: a creature that is
+                // both a legend-rule loser and destroyed goes once).
+                if (ReferenceEquals(waiting.Card, move.Card)) return;
+            }
+            // CR 603.10a — its body and granted triggers as it leaves, before
+            // anything of this event has moved (a lord dying with it).
+            if (move.From == ZoneType.Battlefield && move.Intent.ToZone != ZoneType.Battlefield)
+                (move.Card as Permanent)?.HoldAsItLeaves();
+            _moves.Add(move);
+        }
+
+        public void After(Action after) => (_after ??= new()).Add(after);
+
+        public void Dispose()
+        {
+            if (_closed) return;
+            _closed = true;
+            // Moves the announcements cause are events of their own.
+            zones._simultaneous = null;
+
+            var made = new List<Announcement>(_moves.Count);
+            var entering = false;
+            foreach (var m in _moves) entering |= m.Intent.ToZone == ZoneType.Battlefield;
+            // CR 613.7m — objects that enter together are stamped in APNAP order.
+            using (entering && _moves.Count > 1
+                       ? Majik.Core.Game.TimestampAuthority.For(_moves[0].Card).Together()
+                       : null)
+            {
+                foreach (var m in _moves)
+                {
+                    // Moved meanwhile by something else (a replacement's own
+                    // move): this move cannot happen (CR 400.7).
+                    if (m.Card.Zone != m.From)
+                    {
+                        (m.Card as Permanent)?.ReleaseAsItLeaves();
+                        continue;
+                    }
+                    made.Add(zones.Commit(m.Card, m.From, m.Intent, m.Lki, m.FaceDownLookers, direct: null));
+                }
+            }
+
+            zones.AnnounceTogether(made);
+            if (_after is null) return;
+            foreach (var after in _after) after();
+        }
+    }
+
+    private sealed class Joined : IDisposable
+    {
+        public static readonly Joined Instance = new();
+        public void Dispose() { }
+    }
+}

@@ -235,6 +235,8 @@ internal static class LibrarySpellFactory
             // TriggerManager never observes the moves. Mirrors the single-
             // target ReanimateToBattlefieldSpell fix from PR #165.
             var snapshot = you.Zones.Graveyard.GetCards().ToList();
+            // CR 603.6a, 613.7m — they enter at the same time (#5293).
+            using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(you);
             foreach (var card in snapshot)
             {
                 // #4710 — the awaited move, so a choice made as each one

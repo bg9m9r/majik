@@ -20,10 +20,7 @@ public sealed class SagaSacrificedCheck : IStateBasedActionCheck
             if (perm.SagaState == null) continue;
             if (!perm.SagaState.ShouldBeSacrificed()) continue;
 
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
-            else perm.SetZone(ZoneType.Graveyard);
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"Saga {perm.Name} sacrificed — final chapter complete"));
+            ctx.PutIntoGraveyard(perm, $"Saga {perm.Name} sacrificed — final chapter complete");
             anyExecuted = true;
         }
         return anyExecuted;

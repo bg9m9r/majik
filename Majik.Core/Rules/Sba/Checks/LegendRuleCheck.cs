@@ -64,11 +64,7 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
 
         foreach (var perm in losers)
         {
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
-            else perm.SetZone(ZoneType.Graveyard);
-
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"Legend rule: {perm.Name} put into graveyard (controlled by {perm.Controller?.Name})"));
+            ctx.PutIntoGraveyard(perm, $"Legend rule: {perm.Name} put into graveyard (controlled by {perm.Controller?.Name})");
         }
         return true;
     }

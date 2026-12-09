@@ -26,10 +26,7 @@ public sealed class PlaneswalkerDeathCheck : IStateBasedActionCheck
             if (pw.Zone != ZoneType.Battlefield) continue;
             if (!pw.IsLoyaltyDead()) continue;
 
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(pw, ZoneType.Graveyard);
-            else pw.SetZone(ZoneType.Graveyard);
-
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent($"Planeswalker {pw.Name} died"));
+            ctx.PutIntoGraveyard(pw, $"Planeswalker {pw.Name} died");
             anyExecuted = true;
         }
         return anyExecuted;

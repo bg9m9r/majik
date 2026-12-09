@@ -123,7 +123,7 @@ public partial class Card : ICard
     private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
     {
         if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
-        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy()));
+        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy(), Controller));
     }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();
@@ -562,8 +562,9 @@ public partial class Card : ICard
             var leaving = !_keepsIdentity && previousZone == ZoneType.Battlefield && value != ZoneType.Battlefield
                 ? this as Permanent
                 : null;
-            var body = leaving?.BodyAsItLeaves() ?? default;
-            var granted = leaving?.GrantedTriggersAsItLeaves() ?? [];
+            var asItLeaves = leaving?.TakeAsItLeaves();
+            var body = asItLeaves?.Body ?? default;
+            var granted = asItLeaves?.Granted ?? [];
             _zone = value;
             // CR 400.7 — an object that changes zones is a new object. This is
             // the one place that ends the old one: every move funnels through

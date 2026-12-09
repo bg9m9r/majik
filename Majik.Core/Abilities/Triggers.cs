@@ -313,9 +313,12 @@ public static class Triggers
     }
 
     /// <summary>#4225 — "you" for <paramref name="ability"/> now: its source
-    /// permanent's controller (CR 108.4), else <paramref name="builtFor"/>.</summary>
+    /// permanent's controller (CR 108.4); once it has left the battlefield, the
+    /// player who controlled it as it left (CR 603.10a: a condition that looks
+    /// back at what left with it judges "you control" by that player, #5248);
+    /// else <paramref name="builtFor"/>.</summary>
     internal static Player You(ITriggeredAbility? ability, Player builtFor) =>
-        (ability as TriggeredAbility)?.SourceController() ?? builtFor;
+        (ability as TriggeredAbility)?.ControllerNow() ?? builtFor;
 
     /// <summary>
     /// CR 119.3 — "Whenever you gain life, …" trigger. Fires on

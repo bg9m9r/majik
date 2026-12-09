@@ -126,6 +126,8 @@ public static class LivingEndFactory
                 // by step 2 (the sacrifices) is excluded by construction.
                 // ---------------------------------------------------------
                 var exiledByPlayer = new Dictionary<Player, List<ICard>>(p.AllPlayers.Count);
+                // #5293 — each step's cards move at the same time (CR 603.10a).
+                var exiling = zones?.Simultaneously();
                 foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                 {
                     var creatureCards = player.Zones.Graveyard.GetCards()
@@ -149,6 +151,7 @@ public static class LivingEndFactory
                     }
                     exiledByPlayer[player] = moved;
                 }
+                exiling?.Dispose();
 
                 // ---------------------------------------------------------
                 // Step 2: each player sacrifices all creatures they control.
@@ -157,6 +160,7 @@ public static class LivingEndFactory
                 // owner's graveyard (CR 701.16b). These are NOT picked up
                 // by step 3 because step 1's snapshot was already taken.
                 // ---------------------------------------------------------
+                var sacrificing = zones?.Simultaneously();
                 foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                 {
                     var creatures = player.Zones.Battlefield.GetCards()
@@ -189,7 +193,9 @@ public static class LivingEndFactory
                 // CR 613.7m — they all enter at once, so their timestamps are
                 // in APNAP order whatever order this loop puts them in.
                 // ---------------------------------------------------------
+                sacrificing?.Dispose();
                 using var atOnce = Majik.Core.Game.TimestampAuthority.Of(p.Caster).Together();
+                using var returning = zones?.Simultaneously();
                 foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                 {
                     if (!exiledByPlayer.TryGetValue(player, out var cards)) continue;

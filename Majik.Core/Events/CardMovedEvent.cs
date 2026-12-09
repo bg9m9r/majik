@@ -102,6 +102,11 @@ public class CardMovedEvent : GameEvent
     /// zone service. The card itself has none of this any more (CR 400.7), so a
     /// leaves / dies condition reads it here: "whenever equipped creature dies"
     /// finds its Equipment in <c>LastKnown.Attachments</c>.</summary>
+    /// <summary>#5293 — set when this move was one of several made at the same
+    /// time (CR 704.3, 603.10a): the event they share. Null for a move made
+    /// alone.</summary>
+    public SimultaneousMoves? Simultaneous { get; internal set; }
+
     public PermanentState? LastKnown =>
         Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status : null;
 

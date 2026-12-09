@@ -196,6 +196,8 @@ public static class EachPlayer
         ArgumentNullException.ThrowIfNull(chosen);
         var bus = ResolvingGame.EventBus(rc, eventBus);
         var sacrificed = new List<Answered<Permanent>>();
+        // CR 101.4, 603.10a — the chosen permanents are sacrificed at the same time (#5293).
+        using var together = ZoneService.SimultaneouslyIn(rc.Controller);
         foreach (var (player, pick) in chosen)
         {
             if (pick is not Permanent permanent || permanent.Zone != ZoneType.Battlefield) continue;
