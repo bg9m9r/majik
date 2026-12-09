@@ -151,7 +151,8 @@ public sealed partial class GameFacade : IDisposable
     /// <summary>Completes when the started run (single round or full game) ends. Assigned
     /// BEFORE the engine runs, so a submit a prompt observer makes inside the start call
     /// (before <see cref="_loopTask"/> / <see cref="_fullGameTask"/> exist) still sees the
-    /// run's end.</summary>
+    /// run's end. Non-null means the game has started (the start guards read it for the same
+    /// reason).</summary>
     private TaskCompletionSource? _runEnded;
     private Task<GameDriver.GameResult>? _fullGameTask;
     private readonly List<Action<EventDto>> _subscribers = new();
@@ -485,7 +486,7 @@ public sealed partial class GameFacade : IDisposable
     {
         ArgumentNullException.ThrowIfNull(agent);
         var seat = RequireSeat(playerId, nameof(playerId));
-        if (_loopTask != null || _fullGameTask != null)
+        if (_runEnded != null)
             throw new InvalidOperationException("Cannot replace agent after the game has started.");
 
         seat.Agent = agent;
@@ -598,7 +599,7 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     public async Task StartAsync(CancellationToken ct = default)
     {
-        if (_loopTask != null)
+        if (_runEnded != null)
         {
             throw new InvalidOperationException("Game already started.");
         }
@@ -659,7 +660,7 @@ public sealed partial class GameFacade : IDisposable
         Majik.Core.Game.ILogicalClock? logicalClock = null,
         Majik.Core.Game.IDeterministicIdSource? idSource = null)
     {
-        if (_loopTask != null || _fullGameTask != null)
+        if (_runEnded != null)
         {
             throw new InvalidOperationException("Game already started.");
         }
@@ -1542,10 +1543,10 @@ public sealed partial class GameFacade : IDisposable
         }
     }
 
-    /// <summary>Start an engine task on the engine flow: publish the opening
-    /// snapshot, switch foreign reads to it, and tag the task's async flow
-    /// (every continuation, and every handler the engine calls synchronously,
-    /// inherits the tag; the caller's flow is restored before returning).</summary>
+    /// <summary>Start the run (single round or full game) through <see cref="StartOnEngineFlow"/>,
+    /// assigning <see cref="_runEnded"/> first so every facade call an observer makes inside the
+    /// start call (submit, start/replace guards) already sees that a run exists and when it ends
+    /// (#5266). The completion mirrors the run's outcome (fault, cancellation, success).</summary>
     private TTask StartRun<TTask>(Func<TTask> start) where TTask : Task
     {
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1563,6 +1564,10 @@ public sealed partial class GameFacade : IDisposable
         return run;
     }
 
+    /// <summary>Start an engine task on the engine flow: publish the opening
+    /// snapshot, switch foreign reads to it, and tag the task's async flow
+    /// (every continuation, and every handler the engine calls synchronously,
+    /// inherits the tag; the caller's flow is restored before returning).</summary>
     private TTask StartOnEngineFlow<TTask>(Func<TTask> start) where TTask : Task
     {
         lock (_liveReadLock)
