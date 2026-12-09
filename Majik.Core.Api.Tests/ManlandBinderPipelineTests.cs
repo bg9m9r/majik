@@ -254,8 +254,10 @@ public class ManlandBinderPipelineTests
         toDiscard.SetOwner(alice);
         facade.Place(alice, toDiscard, ZoneType.Hand);
 
+        // CR 701.9a — the rummage now asks which card to discard; a scripted
+        // seat with nothing queued takes the first card of the hand.
         var trigger = live.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        CollectAndExecute(trigger, Ctx(facade), new ScriptedAgent());
 
         alice.Zones.Graveyard.GetCards().Count().Should().Be(gyBefore + 1,
             "the rummage discards exactly one card (proving the prod-bound trigger fires)");
