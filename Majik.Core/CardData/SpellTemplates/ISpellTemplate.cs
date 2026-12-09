@@ -243,10 +243,37 @@ public static class SpellTemplateBindHelper
     // the distinct key set is bounded by templates × distinct oracle texts.
     private const int ExtractCacheCapacity = 65536;
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<
-        TemplateTextKey, IReadOnlyDictionary<string, string>?> ExtractCache = new();
+    private static readonly ExtractMemo ExtractCache = new();
 
     private readonly record struct TemplateTextKey(ISpellTemplate Template, string Text);
+
+    /// <summary>The memo, with its own count: <c>ConcurrentDictionary.Count</c>
+    /// takes every lock of the table, which threads that all miss (a full
+    /// cache) then queue on, so a run of guards over the whole pool took
+    /// several times as long as one alone (#5245).</summary>
+    private sealed class ExtractMemo
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<
+            TemplateTextKey, IReadOnlyDictionary<string, string>?> _entries = new();
+        private int _count;
+
+        public IEnumerable<TemplateTextKey> Keys => _entries.Keys;
+
+        public bool TryGetValue(TemplateTextKey key, out IReadOnlyDictionary<string, string>? value) =>
+            _entries.TryGetValue(key, out value);
+
+        public void TryAdd(TemplateTextKey key, IReadOnlyDictionary<string, string>? value)
+        {
+            if (Volatile.Read(ref _count) < ExtractCacheCapacity && _entries.TryAdd(key, value))
+                Interlocked.Increment(ref _count);
+        }
+
+        public void Clear()
+        {
+            _entries.Clear();
+            Volatile.Write(ref _count, 0);
+        }
+    }
 
     /// <summary>The texts with a kept result (#4857 guard).</summary>
     internal static IEnumerable<string> KeptTexts => ExtractCache.Keys.Select(k => k.Text);
@@ -278,10 +305,7 @@ public static class SpellTemplateBindHelper
         }
 
         var @params = SpellTemplateRegistry.CountedRead(template, text);
-        if (ExtractCache.Count < ExtractCacheCapacity)
-        {
-            ExtractCache.TryAdd(key, @params);
-        }
+        ExtractCache.TryAdd(key, @params);
         return @params;
     }
 }
