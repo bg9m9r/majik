@@ -188,7 +188,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["ForkedBoltFactory.cs"] = 1,
         ["GarruksUprisingFactory.cs"] = 1,
         ["GavonyTownshipFactory.cs"] = 1,
-        ["GhostfireBladeFactory.cs"] = 1,
         ["GiverOfRunesFactory.cs"] = 1,
         ["GoryosVengeanceFactory.cs"] = 1,
         ["GraveScrabblerFactory.cs"] = 1,

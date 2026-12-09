@@ -67,11 +67,12 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     /// <summary>
     /// The Equipment's own cost for this ability, before what other permanents
     /// do to it (<see cref="Costs.EquipCostModifiers"/>). Receives the
-    /// equipment <see cref="Permanent"/> source. Defaults to
-    /// <c>_ =&gt; EquipCost</c>; an Equipment that discounts its own equip
+    /// equipment <see cref="Permanent"/> source and the target the cost is
+    /// being priced for (null: none chosen). Defaults to
+    /// <c>(_, _) =&gt; EquipCost</c>; an Equipment that discounts its own equip
     /// (Ghostfire Blade) supplies one.
     /// </summary>
-    public Func<Permanent, ManaCost> CostProvider { get; }
+    public Func<Permanent, Permanent?, ManaCost> CostProvider { get; }
 
     /// <summary>
     /// The "creature you control" target request (CR 702.6b). Exposed for
@@ -99,7 +100,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     public EquipActivatedAbility(
         Permanent source,
         ManaCost cost,
-        Func<Permanent, ManaCost>? costProvider = null,
+        Func<Permanent, Permanent?, ManaCost>? costProvider = null,
         Action<Permanent, Permanent>? onAttached = null,
         Func<Permanent, bool>? attachRestriction = null)
         : this(source, cost, costProvider, onAttached, attachRestriction, BuildTargetRequest(source, attachRestriction))
@@ -111,7 +112,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     public EquipActivatedAbility(
         Permanent source,
         string cost,
-        Func<Permanent, ManaCost>? costProvider = null,
+        Func<Permanent, Permanent?, ManaCost>? costProvider = null,
         Action<Permanent, Permanent>? onAttached = null,
         Func<Permanent, bool>? attachRestriction = null)
         : this(source, ManaCost.Parse(cost ?? string.Empty), costProvider, onAttached, attachRestriction)
@@ -121,7 +122,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     private EquipActivatedAbility(
         Permanent source,
         ManaCost cost,
-        Func<Permanent, ManaCost>? costProvider,
+        Func<Permanent, Permanent?, ManaCost>? costProvider,
         Action<Permanent, Permanent>? onAttached,
         Func<Permanent, bool>? attachRestriction,
         TargetRequest targetRequest)
@@ -137,7 +138,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
         _equipmentSource = source;
         _onAttached = onAttached;
         EquipCost = cost ?? throw new ArgumentNullException(nameof(cost));
-        CostProvider = costProvider ?? (_ => cost);
+        CostProvider = costProvider ?? ((_, _) => cost);
         TargetCreature = targetRequest;
     }
 
@@ -244,7 +245,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     /// <summary>
     /// Dynamic mana-cost cost shim — re-evaluates the effective cost via
     /// the <see cref="EquipActivatedAbility.CostProvider"/> on every
-    /// <see cref="ManaCostCost.CostFor(Player?)"/>. Surfaces as a normal
+    /// <see cref="ManaCostCost.CostTargeting(Player?, IReadOnlyList{IReadOnlyList{object}})"/>. Surfaces as a normal
     /// <see cref="ManaCostCost"/> via the base type so existing shape
     /// assertions (<c>Costs.OfType&lt;ManaCostCost&gt;().Single().Cost.Generic</c>)
     /// continue to read the PRINTED cost — Puresteel's zero-cost rider is
@@ -253,24 +254,24 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     private sealed class EquipManaCostCost : ManaCostCost
     {
         private readonly Permanent _source;
-        private readonly Func<Permanent, ManaCost>? _costProvider;
+        private readonly Func<Permanent, Permanent?, ManaCost>? _costProvider;
 
         public EquipManaCostCost(
             Permanent source,
             ManaCost printedCost,
-            Func<Permanent, ManaCost>? costProvider)
+            Func<Permanent, Permanent?, ManaCost>? costProvider)
             : base(printedCost)
         {
             _source = source;
             _costProvider = costProvider;
         }
 
-        private ManaCost OwnCost()
+        private ManaCost OwnCost(Permanent? target)
         {
             if (_costProvider == null) return Cost;
             try
             {
-                return _costProvider(_source) ?? Cost;
+                return _costProvider(_source, target) ?? Cost;
             }
             catch
             {
@@ -278,12 +279,16 @@ public sealed class EquipActivatedAbility : ActivatedAbility
             }
         }
 
-        /// <summary>CR 702.6, 601.2f — what the equip cost asks for now
-        /// (nothing under Puresteel Paladin's metalcraft). Checked and paid as
-        /// every mana cost is.</summary>
-        public override ManaCost CostFor(Player? player) => EquipCostModifiers.Apply(
-            _source,
-            _source.Abilities.OfType<EquipActivatedAbility>().FirstOrDefault(a => a.Costs.Contains(this)),
-            OwnCost());
+        public override bool ReadsTargets => true;
+
+        /// <summary>CR 702.6, 601.2f — what the equip cost asks for now with no
+        /// target chosen (nothing under Puresteel Paladin's metalcraft).</summary>
+        public override ManaCost CostFor(Player? player) => CostTargeting(player, []);
+
+        public override ManaCost CostTargeting(Player? player, IReadOnlyList<IReadOnlyList<object>> targets)
+        {
+            var target = targets is [[Permanent chosen, ..], ..] ? chosen : null;
+            return EquipCostModifiers.Apply(_source, target, OwnCost(target));
+        }
     }
 }
