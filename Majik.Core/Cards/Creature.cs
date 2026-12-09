@@ -98,13 +98,12 @@ public class Creature : Permanent
     // lookups below read the inherited property.
 
     /// <summary>Get the current power after applying continuous effects.
-    /// CR 708.2 — face-down creatures are 2/2 with no other characteristics,
-    /// short-circuited before consulting the layer system.</summary>
+    /// CR 708.2a, 613.2b — face down, the layers start from 2/2.</summary>
     public int GetPower()
     {
-        if (IsFaceDown) return 2;
+        if (IsFaceDown && ActiveEffects == null) return 2 + CounterPowerShift();
         // CR 604.3 — off the battlefield only the card's own ability applies.
-        if (CharacteristicPowerToughness is not null && Zone != ZoneType.Battlefield) return DefinedPower();
+        if (!IsFaceDown && CharacteristicPowerToughness is not null && Zone != ZoneType.Battlefield) return DefinedPower();
         if (ActiveEffects == null) return DefinedPower() + OwnShift(PowerToughnessModifier?.Power) + CounterPowerShift();
         // Hot path — the scalar P/T cache returns an int with ZERO heap
         // allocation on a cache hit (no layered clone, no HashSets). See
@@ -113,11 +112,11 @@ public class Creature : Permanent
     }
 
     /// <summary>Get the current toughness after applying continuous effects.
-    /// CR 708.2 — face-down creatures are 2/2.</summary>
+    /// CR 708.2a, 613.2b — face down, the layers start from 2/2.</summary>
     public int GetToughness()
     {
-        if (IsFaceDown) return 2;
-        if (CharacteristicPowerToughness is not null && Zone != ZoneType.Battlefield) return DefinedToughness();
+        if (IsFaceDown && ActiveEffects == null) return 2 + CounterToughnessShift();
+        if (!IsFaceDown && CharacteristicPowerToughness is not null && Zone != ZoneType.Battlefield) return DefinedToughness();
         if (ActiveEffects == null) return DefinedToughness() + OwnShift(PowerToughnessModifier?.Toughness) + CounterToughnessShift();
         // Hot path — see GetPower / ComputePowerToughness (zero-alloc on hit).
         return ActiveEffects.ComputePowerToughness(this).Toughness;

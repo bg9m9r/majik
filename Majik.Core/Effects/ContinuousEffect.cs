@@ -186,9 +186,9 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// <summary>
     /// CR 613.1g — the permanent generating this continuous effect, when one
     /// exists. Null for floating effects (e.g. spell-resolution Giant Growth)
-    /// that have no on-battlefield source. The service uses this to suppress
-    /// effects whose source has had its abilities removed by a Humility-class
-    /// Layer 6 effect.
+    /// that have no on-battlefield source; an effect created for one object may
+    /// name that object here. It says nothing about whose ability the effect
+    /// is, so "loses all abilities" asks <see cref="StaticAbilityOf"/> instead.
     /// </summary>
     public virtual Permanent? Source => null;
 
@@ -217,11 +217,8 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// creature) — override this to return their <c>_target</c> field instead.
     ///
     /// <para>This intentionally does NOT override <see cref="Source"/>. <c>Source</c>
-    /// carries live semantics (CR 613.6 ability-suppression, CES cache-invalidation
-    /// wiring via <c>ActiveEffects</c>); pointing it at <c>_target</c> caused the
-    /// Phase 2A B2 regression (DressDownTests / OkoTests failed because
-    /// <c>ComputeStrippedSet</c> included the target in the stripped set, then the
-    /// suppression filter dropped the BecomesPTEffect). The anchor is sim-only.</para>
+    /// carries live semantics (CES cache-invalidation wiring via
+    /// <c>ActiveEffects</c>, the log's label); the anchor is sim-only.</para>
     /// </summary>
     internal virtual Permanent? SimAnchorPermanent => Source;
 

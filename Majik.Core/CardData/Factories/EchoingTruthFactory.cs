@@ -185,8 +185,7 @@ public static class EchoingTruthFactory
 
         // CR 201.2 / 707.2 — same-name matching reads the EFFECTIVE name so a
         // clone of the target is bounced too. Mirrors Izzet Staticaster (#2475).
-        var targetName = target.GetEffectiveName();
-
+        // CR 201.2a — a nameless target (face down) is still affected itself.
         // CR 201.2 — collect every permanent (target included) whose name
         // matches, across every battlefield, controller-agnostic. Snapshot
         // first so bouncing one (a zone move) doesn't disturb enumeration
@@ -194,7 +193,7 @@ public static class EchoingTruthFactory
         var toBounce = ApnapOrdering.PlayersThisTurn(allPlayers)
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
-            .Where(perm => string.Equals(perm.GetEffectiveName(), targetName, StringComparison.Ordinal))
+            .Where(perm => ReferenceEquals(perm, target) || CardNames.Shared(target, perm))
             .ToList();
 
         foreach (var perm in toBounce)

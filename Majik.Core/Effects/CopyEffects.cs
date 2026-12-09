@@ -182,21 +182,23 @@ public static class CopyEffects
         };
     }
 
-    /// <summary>CR 708.2a — a face-down permanent: a 2/2 creature with no name,
-    /// mana cost, colour or subtypes, and the abilities face-down status gives it.</summary>
+    /// <summary>CR 707.2, 708.2a — the copiable values of a face-down
+    /// permanent: what the layers start it from, with nothing a grant gave it.</summary>
     private static CopySpec FaceDownValues(Permanent source)
     {
-        var keywords = source.EffectiveAbilities.OfType<KeywordAbility>().ToList();
+        var values = (CreatureCharacteristics)ContinuousEffectsService.SeedPrintedCharacteristics(
+            source, source.ActiveEffects?.GrantedAbilityObjects(source));
         return new CopySpec(new ObjectCharacteristics
         {
-            Types = ImmutableHashSet.Create(CardType.Creature),
-            Abilities = Keywords(keywords.Select(k => k.Keyword)),
-            Power = 2,
-            Toughness = 2,
+            Name = values.Name,
+            ManaCost = values.ManaCost,
+            Types = values.Types.ToImmutableHashSet(),
+            Abilities = Keywords(values.Keywords),
+            Power = values.Power,
+            Toughness = values.Toughness,
         })
         {
-            KeywordValues = keywords.Where(k => k.Arg is not null)
-                .Select(k => (k.Keyword, k.Arg!.Value)).ToImmutableArray(),
+            KeywordValues = values.KeywordValues.ToImmutableArray(),
         };
     }
 

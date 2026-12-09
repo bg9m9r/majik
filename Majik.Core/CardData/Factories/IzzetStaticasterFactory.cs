@@ -154,12 +154,11 @@ public static class IzzetStaticasterFactory
                 // CR 707.2 — "same name" reads the EFFECTIVE name so a clone of
                 // the target (copy effect overwrites the Layer-1 name slot) is
                 // counted, not just printed-name twins.
-                var targetName = targetCreature.GetEffectiveName();
                 var allCreatures = allCreaturesResolver();
                 foreach (var other in allCreatures)
                 {
                     if (ReferenceEquals(other, targetCreature)) continue;
-                    if (other.GetEffectiveName() != targetName) continue;
+                    if (!CardNames.Shared(targetCreature, other)) continue;
                     Majik.Core.Primitives.Fx.DealDamage(other, 1);
                 }
 

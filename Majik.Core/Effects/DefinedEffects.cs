@@ -351,8 +351,8 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
 
     public override Layer Layer => _layer;
 
-    /// <summary>Null for an attached boost, which the legacy service never
-    /// suppressed with its Equipment's or Aura's abilities.</summary>
+    /// <summary>Null for an attached boost and for an effect on the rules,
+    /// which are logged without a card's name.</summary>
     public override Permanent? Source => _namesSource ? _bearer : null;
 
     protected internal override Permanent? StaticSource => _bearer;
