@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Server.Matches;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Majik.TestSupport;
 using Majik.Core.Payments;
 
 namespace Majik.Server.Tests.Matches;
@@ -125,7 +126,7 @@ public sealed class SuperviseLoopFaultIntegrationTests
 
         // ── The loop must fault (the throwing mulligan agent) and the fault
         //    continuation must report it within a bounded wait.
-        var call = await firstError.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        var call = await firstError.Task.WaitAsync(HangGuard.Bound);
 
         call.MatchId.Should().Be(matchId);
         call.Reason.Should().Be(EngineFaultReason.Fault,

@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -44,7 +45,7 @@ public sealed partial class FactorySpellsInAGameTests
         {
             try
             {
-                await Submitted!.WaitAsync(TimeSpan.FromSeconds(5));
+                await Submitted!.WaitAsync(HangGuard.Bound);
                 return null;
             }
             catch (Exception ex) when (ex is not TimeoutException)

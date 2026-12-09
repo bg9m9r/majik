@@ -663,7 +663,7 @@ public static class RealGameProbe
             if (activating is { } last) Settle(last);
         Task[] pending;
         lock (activationTasks) pending = activationTasks.ToArray();
-        await Task.WhenAny(Task.WhenAll(pending), Task.Delay(TimeSpan.FromSeconds(5)));
+        await Task.WhenAny(Task.WhenAll(pending), Task.Delay(HangGuard.Bound));
     }
 
     /// <summary>The mana part of an ability's cost (CR 602.2b), if it has one.</summary>

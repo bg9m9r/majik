@@ -1924,13 +1924,6 @@ new StackResolver	CardData/Factories/InfuriateFactoryTests.cs	1
 new ZoneService	CardData/Factories/InfuriateFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/IngotChewerFactoryTests.cs	10
 new Player	CardData/Factories/IngotChewerFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/InnkeepersTalentFactoryTests.cs	9
-new ContinuousEffectsService	CardData/Factories/InnkeepersTalentFactoryTests.cs	1
-new EventBus	CardData/Factories/InnkeepersTalentFactoryTests.cs	1
-new Player	CardData/Factories/InnkeepersTalentFactoryTests.cs	2
-new ReplacementBus	CardData/Factories/InnkeepersTalentFactoryTests.cs	2
-new Stack	CardData/Factories/InnkeepersTalentFactoryTests.cs	1
-new TriggerManager	CardData/Factories/InnkeepersTalentFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/InnocuousRatFactoryTests.cs	1
 new EventBus	CardData/Factories/InnocuousRatFactoryTests.cs	1
 new Player	CardData/Factories/InnocuousRatFactoryTests.cs	1
@@ -5251,18 +5244,8 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/JaceTheMindSculptorFact
 new EventBus	CardData/JaceTheMindSculptorFactoryTests.cs	2
 new Player	CardData/JaceTheMindSculptorFactoryTests.cs	2
 new ZoneService	CardData/JaceTheMindSculptorFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/JoragaTreespeakerFactoryTests.cs	6
-new ContinuousEffectsService	CardData/JoragaTreespeakerFactoryTests.cs	4
-new Player	CardData/JoragaTreespeakerFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/JourneyersKiteTests.cs	3
 new Player	CardData/JourneyersKiteTests.cs	1
-Card.Zone.set	CardData/KaldraCompleatTests.cs	9
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/KaldraCompleatTests.cs	1
-new ContinuousEffectsService	CardData/KaldraCompleatTests.cs	4
-new EventBus	CardData/KaldraCompleatTests.cs	2
-new Player	CardData/KaldraCompleatTests.cs	1
-new Stack	CardData/KaldraCompleatTests.cs	2
-new TriggerManager	CardData/KaldraCompleatTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/KalitasTraitorOfGhetTests.cs	5
 new EventBus	CardData/KalitasTraitorOfGhetTests.cs	1
 new Player	CardData/KalitasTraitorOfGhetTests.cs	2

@@ -1,24 +1,19 @@
-using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
-using Majik.Core.Zones;
 using Creature = Majik.Core.Cards.Creature;
 using IEffect = Majik.Core.Abilities.IEffect;
 
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Joraga Treespeaker (Rise of the Eldrazi, {G}).
-///
-/// Creature — Elf Druid, printed P/T 1/1. Oracle text (verified against
-/// Scryfall):
+/// Joraga Treespeaker — {G} Creature — Elf Druid 1/1 (Rise of the Eldrazi).
 ///   "Level up {1}{G} ({1}{G}: Put a level counter on this. Level up only as
 ///    a sorcery.)
 ///    LEVEL 1-4
@@ -28,78 +23,31 @@ namespace Majik.Core.CardData.Factories;
 ///    1/4
 ///    Elves you control have '{T}: Add {G}{G}.'"
 ///
-/// First leveler implemented — pays down the level-up keyword subsystem
-/// (CR 702.87 Level up / CR 711 leveler cards / CR 107.8 level symbols).
+/// A leveler (CR 702.87 level up, CR 711, CR 107.8 level symbols).
 ///
-/// ## Implementation — declarative, on existing primitives
+/// <list type="bullet">
+/// <item><b>Level up {1}{G}</b> (CR 702.87a, 702.87b): a sorcery-speed
+/// activated ability whose resolution puts one level counter on the creature
+/// (<see cref="Services.CountersService.Add"/>, so a counter replacement
+/// applies, CR 121.2, 614). It reads its source off the resolution context, so
+/// Agatha's Soul Cauldron re-homes it to the bearer (<c>rebindSafe</c>).</item>
+/// <item><b>Level bands' power and toughness</b> (CR 711.2, 711.3): one
+/// <see cref="PtEffects.LevelBands"/> (layer 7b) read from the live counters.
+/// Level 0 is the printed 1/1.</item>
+/// <item><b>LEVEL 1-4 — {T}: Add {G}{G}</b> (CR 711.2, 613.1f): the creature has
+/// the mana ability while its level counters are 1 to 4, and loses it at 5
+/// (the bands do not add up).</item>
+/// <item><b>LEVEL 5+ — "Elves you control have '{T}: Add {G}{G}.'"</b>
+/// (CR 613.1f, 611.3a): each Elf its controller controls, Joraga included,
+/// has a mana ability of its own while the level is 5 or more. A granted
+/// ability is the Elf's, so it follows the Elf's controller (CR 113.7, 113.8)
+/// and cannot be used by an Elf that came under control this turn
+/// (CR 302.6, 605.3a).</item>
+/// </list>
 ///
-/// Three printed behaviours, each layered onto an EXISTING engine seam:
-///
-/// 1. <b>Level up {1}{G}</b> (CR 702.87) — a sorcery-speed
-///    <see cref="ActivatedAbility"/> ({1}{G} <see cref="ManaCostCost"/>,
-///    <c>sorcerySpeed: true</c> so <see cref="Rules.ActionValidator"/> gates
-///    it to the controller's main phase with an empty stack — CR 702.87b /
-///    307.5) whose resolution places one <see cref="CounterType.Level"/>
-///    counter on this creature via <see cref="Services.CountersService.Add"/>
-///    (so Doubling Season / replacement rewrites and the post-commit
-///    <see cref="CounterAddedEvent"/> are honoured — CR 121.2 / 614).
-///    Mirrors the sorcery-speed activated-ability shape of
-///    <see cref="StormchasersTalentFactory"/>.
-///
-/// 2. <b>Level-band base P/T</b> (CR 107.8 / 711) — a single
-///    <see cref="Majik.Core.Effects.PtEffects.LevelBands"/> (Layer 7b set-base) whose bands are
-///    <c>{LEVEL 1-4} → 1/2</c> and <c>{LEVEL 5+} → 1/4</c>. The level-0 band
-///    (no counters) is the printed 1/1 — the effect simply stays inactive
-///    until the first counter lands. The live level count is read each
-///    <see cref="ContinuousEffectsService.Compute(Permanent)"/> pass, so the
-///    band switches the instant a counter crosses a threshold (CR 122.6 /
-///    711.2). Same Layer-7b set-base seam as
-///    <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>, gated on the counter band instead of a
-///    fixed value.
-///
-/// 3. <b>Level-band abilities</b> (CR 107.8 / 613.1f — each band static
-///    grants the band's abilities while in range; non-cumulative per band):
-///    <list type="bullet">
-///      <item><b>{LEVEL 1-4} — {T}: Add {G}{G}</b>: a self
-///        <see cref="ManaAbility"/> granted via a
-///        <see cref="Majik.Core.Effects.AbilityEffects"/> grant whose target selector returns this
-///        creature only while its level is in <c>[1, 4]</c> (and null
-///        otherwise, so the grant lifts when it levels to 5 — CR 107.8). The
-///        granted mana ability materialises on
-///        <see cref="Card.Abilities"/>, so
-///        <see cref="EffectiveManaAbilities"/> surfaces it.</item>
-///      <item><b>{LEVEL 5+} — "Elves you control have '{T}: Add {G}{G}.'"</b>:
-///        a <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/> whose membership
-///        scope is "Elf you control" AND level &gt;= 5, granting each Elf
-///        (including Joraga itself, an Elf) a {T}: Add {G}{G} mana ability.
-///        Live membership recomputes as Elves enter / leave and as the band
-///        switches (CR 611.2c / 107.8). Mirrors
-///        <see cref="ChromaticLanternFactory"/>'s group-grant wiring.</item>
-///    </list>
-///
-/// ## Wiring overloads
-///
-/// - <see cref="Create(Player)"/> — shape only. The level-up activated
-///   ability is attached structurally (its effect places a counter via the
-///   <see cref="Services.CountersService.Add"/> direct fallthrough when
-///   executed). No band P/T effect, no band ability grants (no
-///   continuous-effects service). This is the overload
-///   <see cref="NamedCardFactory"/> dispatches to.
-/// - <see cref="Create(Player, ContinuousEffectsService?, IEventBus?, ReplacementBus?)"/>
-///   — fully wired. The level-band P/T effect registers; the level-up
-///   ability's counter placement routes through the replacement bus +
-///   publishes <see cref="CounterAddedEvent"/>; both band ability grants are
-///   wired to the layer system (lifecycle-tracked as Joraga enters / leaves
-///   the battlefield).
-///
-/// ## Notes
-///
-/// - Summoning sickness for the granted {T} mana ability is the engine's job
-///   (CR 302.6 / 605.3a), not encoded here. The granted mana ability carries
-///   a <c>!IsTapped</c> gate (mirrors <see cref="LlanowarTribeFactory"/>).
-/// - "Level up only as a sorcery" (CR 702.87b) is enforced via the
-///   <c>sorcerySpeed</c> rider on the activated ability — the same timing
-///   gate every other "activate only as a sorcery" ability uses.
+/// <para>A game builds it through <see cref="Create(CardBuildContext)"/>:
+/// the three static abilities are made while it is on the battlefield and
+/// gone when it leaves (CR 611.3a, 400.7).</para>
 /// </summary>
 [CardName("Joraga Treespeaker")]
 public static class JoragaTreespeakerFactory
@@ -130,32 +78,36 @@ public static class JoragaTreespeakerFactory
         new PtEffects.Band(Band2Min, int.MaxValue, 1, 4),
     };
 
-    /// <summary>
-    /// Construct Joraga Treespeaker with no live layer wiring. The level-up
-    /// activated ability is attached structurally; the band P/T + band
-    /// ability grants are NOT registered (no continuous-effects service).
-    /// Suitable for shape / dispatcher tests.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, continuousEffects: null, eventBus: null, replacements: null);
+    /// <summary>Joraga Treespeaker as a game builds it: the leveler and its
+    /// three static abilities.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
 
-    /// <summary>
-    /// Construct a fully-wired Joraga Treespeaker.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="continuousEffects">Layers service the band P/T effect and
-    /// band ability grants register against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for ETB / LTB lifecycle tracking of
-    /// the group grant, and for the level-up counter's post-commit
-    /// <see cref="CounterAddedEvent"/>. May be null.</param>
-    /// <param name="replacements">ReplacementBus the level-up counter
-    /// placement routes through (Doubling Season et al. — CR 614). May be
-    /// null.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? continuousEffects,
-        IEventBus? eventBus,
-        ReplacementBus? replacements)
+        // CR 711.2 — the band's power and toughness.
+        ctx.ContinuousEffectWhileOnBattlefield(card, static card => PtEffects.LevelBands(card, Bands));
+
+        // CR 711.2, 613.1f — {LEVEL 1-4}: {T}: Add {G}{G} on the creature itself.
+        // The grant lifts at level 5 (CR 107.8: the bands do not add up).
+        ctx.ContinuousEffectWhileOnBattlefield(card, static card => AbilityEffects.HasWhile(
+            card,
+            ObjectFilter.SourceHasCounters(CounterType.Level, Band1Min, Band1Max),
+            GrantedAbility.Activated("{T}: Add {G}{G}.", static bearer => BuildMana(bearer))));
+
+        // CR 711.2, 613.1f, 611.3a — {LEVEL 5+}: Elves you control have the
+        // ability; the set is not locked in, so an Elf that enters has it.
+        ctx.ContinuousEffectWhileOnBattlefield(card, static card => AbilityEffects.PermanentsHave(
+            card,
+            ObjectFilter.SourceHasCounters(CounterType.Level, Band2Min)
+                & ObjectFilter.Is(CardType.Creature) & ObjectFilter.Is(CardSubtype.Elf) & ObjectFilter.YouControl,
+            GrantedAbility.Activated("{T}: Add {G}{G}.", static member => BuildMana(member))));
+
+        return card;
+    }
+
+    /// <summary>The creature and its level up, with no game to hold the static abilities.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -168,79 +120,28 @@ public static class JoragaTreespeakerFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // 1. Level up {1}{G} — CR 702.87. Sorcery-speed activated ability;
-        //    resolution places one level counter on "this" creature.
-        //
-        // RE-SOURCE-SAFE (agatha-bespoke migration): the effect reads its
-        // live source off ResolutionContext.Source (= the ability's own
-        // source permanent, threaded by ActivatedAbility.ResolveAsync)
-        // rather than the captured `card`, so a RebindTo (Agatha's Soul
-        // Cauldron) re-homes "Put a level counter on this" onto the bearer
-        // (CR 707.2 / 613.1f). Marked rebindSafe: true. The captured `card`
-        // remains only as the legacy-sync (ctx-less) fallback for the
-        // structural Execute() path.
-        // ----------------------------------------------------------------
+        // Level up {1}{G} — CR 702.87. Sorcery-speed activated ability; its
+        // resolution places one level counter on "this" creature. It reads the
+        // source off the resolution context rather than the captured card, so a
+        // re-home (Agatha's Soul Cauldron, CR 707.2 / 613.1f) puts the counter
+        // on the bearer: rebindSafe.
         var levelUpEffect = new Effect(
             $"{CardName}: put a level counter on self",
             ctx =>
             {
                 var self = (ctx.Source as Permanent) ?? card;
                 Majik.Core.Services.CountersService.Add(
-                    self, CounterType.Level, 1, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
+                    self, CounterType.Level, 1, ResolvingGame.Replacements(ctx, null), ResolvingGame.EventBus(ctx, null));
                 return ValueTask.CompletedTask;
             });
 
-        var levelUp = new ActivatedAbility(
+        card.AddAbility(new ActivatedAbility(
             source: card,
             controller: owner,
             costs: new ICost[] { new ManaCostCost(LevelUpCost) },
             effects: new IEffect[] { levelUpEffect },
             sorcerySpeed: true,
-            // Agatha's Soul Cauldron re-home soundness — the level-counter
-            // placement reads ResolutionContext.Source, never the captured
-            // card, so the grant re-homes "put a level counter on this" to
-            // the counter-bearing bearer.
-            rebindSafe: true);
-        card.AddAbility(levelUp);
-
-        if (continuousEffects == null)
-        {
-            return card;
-        }
-
-        // ----------------------------------------------------------------
-        // 2. Level-band base P/T — CR 107.8 / 711. Layer 7b set-base.
-        // ----------------------------------------------------------------
-        continuousEffects.Register(PtEffects.LevelBands(card, Bands));
-
-        // ----------------------------------------------------------------
-        // 3a. {LEVEL 1-4} self ability — {T}: Add {G}{G}. Granted while the
-        //     level is in [1, 4]; the selector returns null outside that band
-        //     so the grant lifts at level 5 (CR 107.8 — bands non-cumulative).
-        // ----------------------------------------------------------------
-        continuousEffects.Register(AbilityEffects.HasWhile(
-            card,
-            ObjectFilter.SourceHasCounters(CounterType.Level, Band1Min, Band1Max),
-            GrantedAbility.Activated("{T}: Add {G}{G}.", static bearer => BuildSelfMana(bearer))));
-
-        // ----------------------------------------------------------------
-        // 3b. {LEVEL 5+} group ability — "Elves you control have
-        //     '{T}: Add {G}{G}.'" Granted to every Elf the controller
-        //     controls (including Joraga, an Elf) while the level is >= 5.
-        //     Registered directly with the layer system (mirrors the band-1
-        //     self grant and PeltCollectorTrampleEffect): the
-        //     effect's own battlefield gate + the band-5 scope predicate
-        //     drive grant/revoke each Compute, so no event-bus lifecycle is
-        //     required for correctness; membership is recomputed live as
-        //     Elves enter / leave (CR 611.2c) and as the band switches.
-        // ----------------------------------------------------------------
-        continuousEffects.Register(AbilityEffects.PermanentsHave(
-            card,
-            ObjectFilter.SourceHasCounters(CounterType.Level, Band2Min)
-                & ObjectFilter.Is(CardType.Creature) & ObjectFilter.Is(CardSubtype.Elf) & ObjectFilter.YouControl,
-            GrantedAbility.Activated("{T}: Add {G}{G}.", static member => BuildGroupMana(member)),
-            candidates: () => ControllerBattlefield(card)));
+            rebindSafe: true));
 
         return card;
     }
@@ -256,8 +157,8 @@ public static class JoragaTreespeakerFactory
     public static bool IsInBand2(Creature card) =>
         card.Counters.Count(CounterType.Level) >= Band2Min;
 
-    /// <summary>CR 605.1 — {T}: Add {G}{G} on the leveler itself.</summary>
-    private static ManaAbility BuildSelfMana(Permanent bearer) =>
+    /// <summary>CR 605.1 — {T}: Add {G}{G}, the bearer's own ability.</summary>
+    private static ManaAbility BuildMana(Permanent bearer) =>
         new(
             source: bearer,
             controller: bearer.Controller
@@ -265,29 +166,4 @@ public static class JoragaTreespeakerFactory
                     "Cannot grant mana ability: no controller set."),
             manaGenerated: ManaCost.Parse(ManaProduced),
             canActivateCheck: () => bearer is Creature c && !c.IsTapped);
-
-    /// <summary>CR 605.1 — {T}: Add {G}{G} granted to an Elf the controller
-    /// controls (the {LEVEL 5+} anthem).</summary>
-    private static ManaAbility BuildGroupMana(Permanent member) =>
-        new(
-            source: member,
-            controller: member.Controller
-                ?? throw new InvalidOperationException(
-                    "Cannot grant mana ability: no controller set."),
-            manaGenerated: ManaCost.Parse(ManaProduced),
-            canActivateCheck: () => member is Creature c && !c.IsTapped);
-
-    /// <summary>
-    /// Live candidate set for the {LEVEL 5+} group grant: every permanent on
-    /// Joraga's controller's battlefield. The <c>scope</c> predicate further
-    /// filters to Elves the controller controls while in band 2.
-    /// </summary>
-    private static IEnumerable<Permanent> ControllerBattlefield(Creature card)
-    {
-        var controller = card.Controller;
-        if (controller == null) return Array.Empty<Permanent>();
-        return controller.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(p => p.Zone == ZoneType.Battlefield);
-    }
 }

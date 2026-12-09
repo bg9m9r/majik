@@ -30,6 +30,7 @@ public sealed class CounterAmountReplacementClassTests
         ["Conclave Mentor"] = "ConclaveMentorFactory.cs",
         ["Doubling Season"] = "DoublingSeasonFactory.cs",
         ["Hardened Scales"] = "HardenedScalesFactory.cs",
+        ["Innkeeper's Talent"] = "InnkeepersTalentFactory.cs", // level 3, only what its controller puts: UncalledOverloadAbilityGrantCardsInAGameTests
         ["Solemnity"] = "SolemnityFactory.cs",
         ["Suncleanser"] = "SuncleanserFactory.cs",             // not wired in a game: #3977
         ["Vizier of Remedies"] = "VizierOfRemediesFactory.cs",

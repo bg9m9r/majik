@@ -29,6 +29,22 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
     public static GrantedAbility Activated(string text, Func<Permanent, IAbility> build) =>
         new(new AbilityDef.Activated(text), bearer => [build(bearer)]);
 
+    /// <summary>"Has ward [cost]" (CR 702.21a): the keyword and the triggered
+    /// ability it stands for (CR 702.21b), each the bearer's own (CR 113.8): a
+    /// ward that is only the keyword counters nothing.</summary>
+    public static GrantedAbility Ward(int amount)
+    {
+        if (amount < 1) throw new ArgumentOutOfRangeException(nameof(amount));
+        return new(new AbilityDef.Keyword("Ward") { Value = amount },
+            bearer =>
+            [
+                new KeywordAbility("Ward", bearer, bearer.Controller ?? bearer.Owner!, arg: amount),
+                Majik.Core.Keywords.WardTriggerWiring.Build(
+                    new Majik.Core.Keywords.WardEffect(bearer, Majik.Core.ValueObjects.ManaCost.Parse($"{{{amount}}}")),
+                    bearer.Controller ?? bearer.Owner!),
+            ]);
+    }
+
     /// <summary>Several activated abilities one clause gives ("add one mana of any color").</summary>
     public static GrantedAbility ActivatedSet(string text, Func<Permanent, IReadOnlyList<IAbility>> build) =>
         new(new AbilityDef.Activated(text), build);
@@ -92,8 +108,9 @@ internal sealed class AbilityGrant
     /// of the cards exiled with it", CR 607.2a). A change makes them again.</summary>
     public Func<IReadOnlyList<object>>? BuiltFrom { get; init; }
 
-    /// <summary>A condition of the ability that is no fact of the board (a Class's level, CR 716).</summary>
-    public Func<bool>? While { get; init; }
+    /// <summary>A condition of the ability, asked of the permanent that has the
+    /// static ability, that is no fact of the board (a Class's level, CR 716).</summary>
+    public Func<Permanent, bool>? While { get; init; }
 
     /// <summary>The ability is one a copy effect gives (CR 707.2): a copiable
     /// value, which every "loses all abilities" removes, whenever it began.</summary>
