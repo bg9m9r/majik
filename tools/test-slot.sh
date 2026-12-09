@@ -5,7 +5,9 @@
 #   tools/test-slot.sh [-Slots N] --guards [--no-build] [dotnet args, e.g. -c Release]
 # Run before every push (#5217): builds the solution, then runs the guard and
 # inventory classes ([Trait("Category", "Guard")]; Majik.TestSupport/GuardClasses.cs
-# says which those are) of each test project in turn, each run in a slot.
+# says which those are) of each test project in turn. The run waits for a slot
+# once and holds that one slot for every project (#5245), so it never queues
+# again between projects; the build is outside the slot.
 set -euo pipefail
 
 dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -21,7 +23,8 @@ wrapper=("$shell" -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$dir/t
 guards=
 for argument in "$@"; do
     [[ $argument == -- ]] && break
-    [[ $argument == --guards ]] && guards=1
+    # --guards-held is this script calling itself inside the slot (below).
+    [[ $argument == --guards || $argument == --guards-held ]] && guards=$argument
 done
 [[ $guards ]] || exec "${wrapper[@]}" "$@"
 
@@ -30,7 +33,7 @@ build=1
 extra=()
 while (($#)); do
     case $1 in
-        --guards) ;;
+        --guards | --guards-held) ;;
         --no-build) build= ;;
         -Slots) slots=(-Slots "${2-}"); shift ;;
         *) extra+=("$1") ;;
@@ -40,15 +43,21 @@ done
 
 cd "$dir/.."
 SECONDS=0
-if [[ $build ]]; then
-    dotnet build Majik.sln --nologo -v quiet ${extra[@]+"${extra[@]}"}
-    echo "test-slot: built in ${SECONDS}s"
+if [[ $guards == --guards ]]; then
+    if [[ $build ]]; then
+        dotnet build Majik.sln --nologo -v quiet ${extra[@]+"${extra[@]}"}
+        echo "test-slot: built in ${SECONDS}s"
+    fi
+    # Wait for one slot and run every project inside it: this script again, as
+    # the wrapper's command. The wrapper calls below then find the slot held.
+    exec "${wrapper[@]}" ${slots[@]+"${slots[@]}"} -- "$(cygpath -w "$BASH")" "$(cygpath -w "$dir/test-slot.sh")" \
+        --guards-held --no-build ${extra[@]+"${extra[@]}"}
 fi
 
 failed=()
 for project in *.Tests*/*.csproj; do
     started=$SECONDS
-    "${wrapper[@]}" ${slots[@]+"${slots[@]}"} -- dotnet test "$project" --no-build --nologo \
+    "${wrapper[@]}" -- dotnet test "$project" --no-build --nologo \
         --filter Category=Guard ${extra[@]+"${extra[@]}"} && status=0 || status=$?
     # Stopped by Ctrl+C: the wrapper exits 130 itself, so bash would carry on.
     if ((status == 130)); then

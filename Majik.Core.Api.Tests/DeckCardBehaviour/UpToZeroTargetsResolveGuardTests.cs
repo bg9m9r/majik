@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentAssertions;
@@ -253,8 +254,7 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
         var cases = ImplementedCardNames.All.Order(StringComparer.Ordinal)
             .Where(n => Repo.GetByName(n) != null)
             .SelectMany(CasesOf).ToList();
-        var outcomes = new List<Outcome>();
-        foreach (var c in cases) outcomes.Add(await RunAsync(c));
+        var outcomes = await GuardSweep.SelectAsync(cases, RunAsync);
 
         var judged = outcomes.Where(o => o.NotJudged is null).ToList();
         output.WriteLine($"CLASS up-to requirements {cases.Count} on {cases.Select(c => c.Card).Distinct().Count()} cards; " +
