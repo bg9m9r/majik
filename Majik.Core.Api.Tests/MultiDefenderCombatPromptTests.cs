@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -108,7 +109,7 @@ public class MultiDefenderCombatPromptTests
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
         var game = facade.FullGameTask!;
-        (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20)))).Should().BeSameAs(game, "the game finishes");
+        (await Task.WhenAny(game, Task.Delay(HangGuard.Bound))).Should().BeSameAs(game, "the game finishes");
         await game;
 
         problems.Should().BeEmpty();

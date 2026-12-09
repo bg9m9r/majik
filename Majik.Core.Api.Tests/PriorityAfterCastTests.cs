@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -66,7 +67,7 @@ public class PriorityAfterCastTests
             if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         casts.Should().Be(2, "Bob casts both Bolts in Alice's turn");
         facade.Alice.LifeTotal.Should().Be(14, "both Bolts resolved");

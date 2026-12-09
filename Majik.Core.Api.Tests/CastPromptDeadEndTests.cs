@@ -128,7 +128,7 @@ public class CastPromptDeadEndTests
             else if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
         lock (seen) return seen.ToList();
     }
 
@@ -219,7 +219,7 @@ public class CastPromptDeadEndTests
             else if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         cast.Should().BeTrue("Bob is offered Lightning Bolt in Alice's turn");
         bolt.Zone.Should().Be(ZoneType.Hand);

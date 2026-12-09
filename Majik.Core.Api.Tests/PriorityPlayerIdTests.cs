@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -181,7 +182,7 @@ public sealed class PriorityPlayerIdTests
         // The full-game path drains triggers through the agent-aware async
         // drain (the single-round StartAsync path auto-targets).
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         targetPromptHolders.Should().ContainSingle().Which.Should().BeNull(
             "the engine is putting a trigger on the stack; nobody holds priority");

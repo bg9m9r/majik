@@ -10,6 +10,7 @@ using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -218,7 +219,7 @@ public sealed class GameStateSnapshotThreadSafetyTests
         });
         using var sub = facade.Subscribe(_ => { publicCalls++; if (facade.IsOnEngineFlow) publicOnFlow++; });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(3));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
         engineCalls.Should().BeGreaterThan(0);
         offFlow.Should().Be(0);
         publicCalls.Should().BeGreaterThan(0);
