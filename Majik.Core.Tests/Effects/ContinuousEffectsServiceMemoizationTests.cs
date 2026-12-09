@@ -134,9 +134,11 @@ public class ContinuousEffectsServiceMemoizationTests
         // 500 passes x 30 creatures x 2 reads = 30,000 hot P/T reads. The old
         // clone-on-hit path allocated ~5 objects EACH (a CreatureCharacteristics
         // + four HashSets) ⇒ well over a megabyte here. The scalar cache returns
-        // a value tuple with zero heap traffic; allow a tiny slack only for
-        // incidental test-harness noise.
-        allocated.Should().BeLessThan(4096,
+        // a value tuple with zero heap traffic. The thread counter also picks up
+        // incidental runtime work (tiered JIT, on-stack replacement), which has
+        // reached ~5.5 KB in CI (#5251); 64 KiB leaves room for that and is still
+        // more than 15 times below the clone path.
+        allocated.Should().BeLessThan(64 * 1024,
             $"hot P/T cache hits must not clone the layered working set (allocated {allocated} bytes for 30,000 reads)");
     }
 
