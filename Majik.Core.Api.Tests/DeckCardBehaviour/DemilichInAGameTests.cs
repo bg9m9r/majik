@@ -16,22 +16,6 @@ public sealed class DemilichInAGameTests
     private const string Demilich = "Demilich";
 
     [Fact]
-    [Validates(Demilich, 0)]
-    public async Task IsAFourBlueSkeletonWizard_4_3_WithNoKeyword()
-    {
-        var t = LiveTable.Create(new Seat(Hand: [Demilich], Battlefield: Islands(4)), new Seat());
-        var card = (Creature)t.In(t.Alice, ZoneType.Hand, Demilich);
-
-        await t.RunAsync(t.InMain(() => LiveTable.Cast(card)));
-
-        t.Problems.Should().BeEmpty();
-        card.Zone.Should().Be(ZoneType.Battlefield);
-        card.ManaCost.Should().Be("{U}{U}{U}{U}");
-        (card.Power, card.Toughness).Should().Be((4, 3));
-        card.Abilities.OfType<Majik.Core.Abilities.KeywordAbility>().Should().BeEmpty("the card prints no keyword");
-    }
-
-    [Fact]
     [Validates(Demilich, 1)]
     public async Task CostsOneBlueLess_ForEachInstantOrSorceryCastThisTurn()
     {

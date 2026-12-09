@@ -851,7 +851,9 @@ public partial class Card : ICard
 
     /// <summary>CR 707.12 — this object is a copy of a card, made to be cast:
     /// it ceases to exist anywhere but the stack and the battlefield
-    /// (CR 704.5e).</summary>
+    /// (CR 704.5e). Not per-object state: like <see cref="Permanent.IsToken"/>
+    /// it holds through every zone change, so that the copy that has left the
+    /// stack is still known to be one.</summary>
     public bool IsCardCopy { get; internal set; }
 
     /// <summary>Record the card's printed flashback cost (deck build time).</summary>
