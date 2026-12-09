@@ -86,6 +86,8 @@ public sealed class MutableFieldTripwireTests
             "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
             "PrintedSuspend",                       // COPIED (immutable value — printed suspend, CR 702.62a)
             "PrintedEscape",                        // COPIED (immutable record — printed escape, CR 702.138a)
+            "PrintedGraveyardCastCost",             // COPIED (immutable string — printed graveyard-cast cost, CR 601.3; CardCopyCloneTests)
+            "IsCardCopy",                           // COPIED (a copy of a card made to be cast, CR 707.12; CardCopyCloneTests)
             "PrintedKickerCost",                    // COPIED (immutable value — printed kicker, CR 702.33a)
             "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
             "PrintedSpectacleCost",                 // COPIED (immutable value — printed spectacle, CR 702.118a)

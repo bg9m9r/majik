@@ -62,6 +62,7 @@ public static class AdditionalCostSentence
         (Form("exile a creature card from your graveyard"), (_, _) => new ExileGraveyardCardsAdditionalCost(1, "a creature card", c => CurrentTypes.HasType(c, CardType.Creature))),
         (Form("exile " + Number + " creature cards from your graveyard"), (m, _) => new ExileGraveyardCardsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " creature cards", c => CurrentTypes.HasType(c, CardType.Creature))),
         (Form("exile an instant or sorcery card from your graveyard"), (_, _) => new ExileGraveyardCardsAdditionalCost(1, "an instant or sorcery card", c => CurrentTypes.HasType(c, CardType.Instant) || CurrentTypes.HasType(c, CardType.Sorcery))),
+        (Form("exile " + Number + " instant and/or sorcery cards from your graveyard"), (m, _) => new ExileGraveyardCardsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " instant and/or sorcery cards", c => CurrentTypes.HasType(c, CardType.Instant) || CurrentTypes.HasType(c, CardType.Sorcery))),
         (Form("return a land you control to its owner's hand"), (_, _) => new ReturnPermanentYouControlAdditionalCost("a land", p => CurrentTypes.HasType(p, CardType.Land))),
         (Form("return a creature you control to its owner's hand"), (_, _) => new ReturnPermanentYouControlAdditionalCost("a creature", p => CurrentTypes.HasType(p, CardType.Creature))),
         (Form("reveal a creature card from your hand"), (_, _) => new RevealACardAdditionalCost("a creature card", c => CurrentTypes.HasType(c, CardType.Creature))),
@@ -89,6 +90,26 @@ public static class AdditionalCostSentence
     {
         var m = Sentence.Match(oracleText ?? string.Empty);
         return m.Success ? m.Groups[1].Value.Trim() : null;
+    }
+
+    private static readonly Regex GraveyardCast = new(
+        @"^(?:[\w' ]+ — )?You may cast this card from your graveyard by ([^.]+?) in addition to paying its other costs\.",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+    private static readonly Regex Gerund = new(
+        @"\b(exil|discard|pay|sacrific)ing\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>CR 601.3, 118.8 — the cost clause of "You may cast this card
+    /// from your graveyard by … in addition to paying its other costs", worded
+    /// as an additional cost ("exile four …"); null when the text has none or
+    /// its wording is not modelled, so the cast is not permitted.</summary>
+    public static string? FindGraveyardCast(string? oracleText)
+    {
+        var m = GraveyardCast.Match(oracleText ?? string.Empty);
+        if (!m.Success) return null;
+        var clause = Gerund.Replace(m.Groups[1].Value, verb =>
+            verb.Groups[1].Value + (verb.Groups[1].Value.EndsWith('l') || verb.Groups[1].Value.EndsWith('c') ? "e" : ""));
+        return Parse(clause, eventBus: null) is null ? null : clause;
     }
 
     /// <summary>"you may …": an optional cost, chosen with the cast.</summary>
