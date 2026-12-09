@@ -1,0 +1,4 @@
+card	line	proved by	text
+Yew Spirit	hash	cf00560bcb2bda3f	
+Yew Spirit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Spirit Treefolk 3/3
+Yew Spirit	1	PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{2}{G}{G}: This creature gets +X/+X until end of turn, where X is its power.

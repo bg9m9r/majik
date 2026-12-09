@@ -196,14 +196,19 @@ public sealed class PrintedSelfPumpInAGameTests
 
     // The line as the guard reads it, apart from the binder.
     private static readonly Regex SelfPumpLine = new(
-        @"^(?<cost>[^:""—]+): (?<subject>[^.:""]+?) gets [+-]\d+/[+-]\d+ until end of turn\."
-        + @"(?: Activate only once each turn\.| Activate no more than twice each turn\.)?(?: \([^()]*\))?$");
+        @"^(?<cost>[^:""—]+): (?<subject>[^.:""]+?) gets [+-](?:\d+|X)/[+-](?:\d+|X)"
+        + @"(?: and gains [a-z ]+)? until end of turn(?:, where X is (?<x>[^.]+))?\."
+        + @"(?: Activate only once each turn\.| Activate no more than twice each turn\.)?"
+        + @"(?: Activate only as a sorcery\.)?(?: \([^()]*\))?$");
 
-    // Cost parts the binder does not read yet (#5140 follow-up).
+    // Cost parts the binder does not read yet (#5154).
     private static readonly Regex UnreadCost = new(
-        @"\{S\}|\{Q\}|\{E\}|/P\}|^Tap (an|another|two|any) |^Exile |^Put a card "
+        @"\{S\}|\{Q\}|\{E\}|/P\}|^Tap (an|another|two|three|any) |^Exile |^Put a card "
         + @"|^Discard (a card at random|an? \w+ card)|^Remove (?!(a|one|two|three|four|five|\d+) \+1/\+1 counters? from this creature)"
-        + @"|^Sacrifice another nonland permanent$");
+        + @"|^Sacrifice another nonland permanent$|^Sacrifice another creature or an enchantment$");
+
+    // "where X is …" phrases the binder does not read yet (#5154).
+    private static readonly Regex UnreadX = new(@"^the sacrificed enchantment's mana value$");
 
     /// <summary>Guard: every card of the pool with no definition that prints the
     /// line, with a cost the binder reads, has one ability for each such line
@@ -225,7 +230,8 @@ public sealed class PrintedSelfPumpInAGameTests
                     && (m.Groups["subject"].Value == "This creature"
                         || row.Name == m.Groups["subject"].Value
                         || row.Name.StartsWith(m.Groups["subject"].Value + ",", StringComparison.Ordinal))
-                    && !m.Groups["cost"].Value.Split(", ").Any(UnreadCost.IsMatch));
+                    && !m.Groups["cost"].Value.Split(", ").Any(UnreadCost.IsMatch)
+                    && !UnreadX.IsMatch(m.Groups["x"].Value));
             if (lines == 0) continue;
 
             var card = g.Game.CreateCard(g.Alice, row.Name);
