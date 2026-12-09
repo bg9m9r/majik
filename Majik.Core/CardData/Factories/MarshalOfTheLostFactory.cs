@@ -148,7 +148,7 @@ public static class MarshalOfTheLostFactory
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveAttackTrigger(combat, card, owner, ResolvingGame.Effects(rc, effects), targetResolver);
+                ResolveAttackTrigger(combat, card, rc.You(card), ResolvingGame.Effects(rc, effects), targetResolver);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -171,12 +171,11 @@ public static class MarshalOfTheLostFactory
     private static void ResolveAttackTrigger(
         Majik.Core.Combat.CombatState? combat,
         Creature card,
-        Player owner,
+        Player controller,
         ContinuousEffectsService? effects,
         System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver)
     {
         if (combat == null) return;
-        var controller = card.Controller ?? owner;
 
         // X = "the number of attacking creatures" (CR 613.4). Counted from the
         // captured declared-attackers combat (CR 509 — attackers are locked in

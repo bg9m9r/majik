@@ -115,9 +115,9 @@ public static class MulldrifterFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: draw {DrawAmount} cards",
-            () => Fx.DrawCards(owner, DrawAmount));
+            rc => Fx.DrawCards(rc.You(card), DrawAmount));
 
         var etb = new TriggeredAbility(
             source: card,

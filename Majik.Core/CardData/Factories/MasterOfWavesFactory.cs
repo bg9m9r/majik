@@ -182,7 +182,7 @@ public static class MasterOfWavesFactory
             rc =>
             {
                 var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var n = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Blue);
                 if (n <= 0) return; // CR 122.1c — "create zero tokens" makes none.

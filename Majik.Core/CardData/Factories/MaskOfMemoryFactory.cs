@@ -122,9 +122,9 @@ public static class MaskOfMemoryFactory
         //   "Whenever equipped creature deals combat damage to a player, you
         //    may draw two cards. If you do, discard a card."
         // ----------------------------------------------------------------
-        var lootEffect = new Effect(
+        var lootEffect = Effect.WithContext(
             $"{CardName}: equipped creature dealt combat damage to a player — you may draw two cards, if you do discard a card",
-            () =>
+            rc =>
             {
                 // CR 603.5 — optional draw. Default to drawing when no choice
                 // closure is wired (unattended / test runs).
@@ -133,7 +133,7 @@ public static class MaskOfMemoryFactory
                 // CR 603.3c — the granted ability's controller is the
                 // controller of the equipment. Fall back to the owner if
                 // (somehow) the controller is null at resolution.
-                var lootFor = card.Controller ?? owner;
+                var lootFor = rc.You(card);
 
                 // "Draw two cards." (CR 121.1) — count what is actually drawn so
                 // the reflexive discard tracks "If you do" (CR 603.5).

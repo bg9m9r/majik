@@ -120,13 +120,13 @@ public static class MazemindTomeFactory
         // ----------------------------------------------------------------
         // {2}, {T}, Put a page counter on this artifact: Draw a card. (CR 602.1)
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             "Mazemind Tome: put a page counter, draw a card",
-            () =>
+            rc =>
             {
                 CountersService.Add(tome, CounterType.Page, byEffect: false); // printed as a cost (CR 614.16)
 
-                var controller = tome.Controller ?? owner;
+                var controller = rc.You(tome);
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {
@@ -162,7 +162,7 @@ public static class MazemindTomeFactory
                 // CR 400.7 — "exile it": the Tome that triggered, no later object.
                 if (!ctx.SourceIsStillThatPermanent(tome)) return;
 
-                var controller = tome.Controller ?? owner;
+                var controller = ctx.You(tome);
 
                 // CR 603.8 "exile it". Move battlefield → exile directly
                 // (same direct-zone posture as Nihil Spellbomb's exile).
@@ -170,7 +170,7 @@ public static class MazemindTomeFactory
                 if (tome.Zone == ZoneType.Battlefield)
                 {
                     controller.Zones.Battlefield.RemoveCard(tome);
-                    owner.Zones.Exile.AddCard(tome);
+                    tome.Owner!.Zones.Exile.AddCard(tome);
                     tome.SetZone(ZoneType.Exile);
                     exiled = true;
                 }

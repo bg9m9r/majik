@@ -133,7 +133,7 @@ public static class MyrBattlesphereFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create four 1/1 colorless Myr artifact creature tokens",
-            rc => CreateMyrTokens(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateMyrTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -156,7 +156,7 @@ public static class MyrBattlesphereFactory
             $"{CardName}: tap X Myr — +X/+0 and X damage to the attacked player or planeswalker",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // X = number of untapped Myr the controller controls
                 // (CR 701.21 — tap as a cost). The Battlesphere itself was

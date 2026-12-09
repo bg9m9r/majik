@@ -112,9 +112,9 @@ public static class MysticSanctuaryFactory
         // IZone.InsertCardAt). CR 608.2b guards applied at resolve time.
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Mystic Sanctuary: put target instant or sorcery from graveyard on top of library",
-            () =>
+            rc =>
             {
                 if (etb is null) return;
                 if (etb.ChosenTargets.Count == 0) return;
@@ -123,11 +123,11 @@ public static class MysticSanctuaryFactory
 
                 // CR 608.2b — illegal-on-resolution rechecks.
                 if (target.Zone != ZoneType.Graveyard) return;
-                if (target.Owner is null || !ReferenceEquals(target.Owner, owner)) return;
+                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(land))) return;
                 if (!target.HasType(CardType.Instant) && !target.HasType(CardType.Sorcery)) return;
 
-                owner.Zones.Graveyard.RemoveCard(target);
-                owner.Zones.Library.InsertCardAt(0, target);
+                target.Owner.Zones.Graveyard.RemoveCard(target);
+                target.Owner.Zones.Library.InsertCardAt(0, target);
             });
 
         etb = new TriggeredAbility(
@@ -135,7 +135,7 @@ public static class MysticSanctuaryFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(land),
             effects: new IEffect[] { etbEffect },
-            interveningIf: () => CountOtherIslands(owner, land) >= 3,
+            interveningIf: () => CountOtherIslands(land.Controller ?? owner, land) >= 3,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
@@ -174,9 +174,9 @@ public static class MysticSanctuaryFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("U")));
 
         TriggeredAbility? etb = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Mystic Sanctuary: put target instant or sorcery from graveyard on top of library",
-            () =>
+            rc =>
             {
                 if (etb is null) return;
                 if (etb.ChosenTargets.Count == 0) return;
@@ -184,11 +184,11 @@ public static class MysticSanctuaryFactory
                 if (etb.ChosenTargets[0][0] is not Card target) return;
 
                 if (target.Zone != ZoneType.Graveyard) return;
-                if (target.Owner is null || !ReferenceEquals(target.Owner, owner)) return;
+                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(land))) return;
                 if (!target.HasType(CardType.Instant) && !target.HasType(CardType.Sorcery)) return;
 
-                owner.Zones.Graveyard.RemoveCard(target);
-                owner.Zones.Library.InsertCardAt(0, target);
+                target.Owner.Zones.Graveyard.RemoveCard(target);
+                target.Owner.Zones.Library.InsertCardAt(0, target);
             });
 
         etb = new TriggeredAbility(

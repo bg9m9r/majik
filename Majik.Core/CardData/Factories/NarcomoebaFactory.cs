@@ -114,7 +114,7 @@ public static class NarcomoebaFactory
                 // CR 608.2b — re-check the zone at resolution. If the
                 // card has already left the graveyard, the effect no-ops.
                 if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
-                if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
+                if (!card.Owner!.Zones.Graveyard.GetCards().Contains(card)) return;
 
                 // CR 603.5 — "you may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
@@ -122,14 +122,14 @@ public static class NarcomoebaFactory
                 if (zoneServiceInPlay != null)
                 {
                     // CR 603.6a — ETB triggers + replacements fire.
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, card.Owner!);
                 }
                 else
                 {
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Battlefield.AddCard(card);
+                    card.Owner!.Zones.Graveyard.RemoveCard(card);
+                    card.Owner!.Zones.Battlefield.AddCard(card);
                     card.SetZone(ZoneType.Battlefield);
-                    card.SetController(owner);
+                    card.SetController(card.Owner!);
                 }
             });
 

@@ -132,7 +132,7 @@ public static class MischievousMysticFactory
             rc =>
             {
                 // CR 111.4 — 1/1 blue Faerie with Flying under the controller.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Faerie",
                     Power: 1,

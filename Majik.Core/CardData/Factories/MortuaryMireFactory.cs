@@ -106,9 +106,9 @@ public static class MortuaryMireFactory
         // creature card at resolution time.
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Mortuary Mire: put target creature card from graveyard on top of library",
-            () =>
+            rc =>
             {
                 if (etb is null) return;
                 if (etb.ChosenTargets.Count == 0) return;
@@ -119,11 +119,11 @@ public static class MortuaryMireFactory
 
                 // CR 608.2b — illegal-on-resolution rechecks.
                 if (target.Zone != ZoneType.Graveyard) return;
-                if (target.Owner is null || !ReferenceEquals(target.Owner, owner)) return;
+                if (target.Owner is null || !ReferenceEquals(target.Owner, rc.You(land))) return;
                 if (!target.HasType(CardType.Creature)) return;
 
-                owner.Zones.Graveyard.RemoveCard(target);
-                owner.Zones.Library.InsertCardAt(0, target);
+                target.Owner.Zones.Graveyard.RemoveCard(target);
+                target.Owner.Zones.Library.InsertCardAt(0, target);
             });
 
         etb = new TriggeredAbility(
