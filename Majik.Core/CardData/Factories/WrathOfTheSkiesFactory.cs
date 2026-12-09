@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -215,9 +216,8 @@ public static class WrathOfTheSkiesFactory
                     new Effect($"{CardName}: get {x} {{E}}, pay any amount, destroy each artifact, creature and enchantment with mana value up to that", async ctx =>
                     {
                         caster.GainEnergy(x);
-                        var agent = ctx.AgentFor(caster);
-                        var paid = agent != null
-                            ? await agent.ChooseXAsync(ctx.Game!, source).ConfigureAwait(false)
+                        var paid = ctx.Decisions.IsSeated(caster)
+                            ? await ctx.Decisions.XAsync(caster, ctx.Game, source).ConfigureAwait(false)
                             : caster.EnergyCounters;
                         paid = Math.Clamp(paid, 0, caster.EnergyCounters);
                         if (paid > 0 && !caster.PayEnergy(paid)) paid = 0;

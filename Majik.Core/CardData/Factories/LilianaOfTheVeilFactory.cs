@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -238,23 +239,17 @@ public static class LilianaOfTheVeilFactory
                         // Resolve the partitioner (player A = Liliana's
                         // controller) and the chooser (player B = the target
                         // player) agents, same priority order as +1.
-                        IPlayerAgent? AgentFor(Player p) =>
-                            agentSelector?.Invoke(p)
-                            ?? (ReferenceEquals(p, rc.Controller) ? rc.Agent : null)
-                            ?? AgentRegistry.Get(p);
-
-                        var partitioner = AgentFor(rc.Controller);
-                        var chooser = AgentFor(target);
+                        var decisions = agentSelector is null ? rc.Decisions : new AgentDecisions(agentSelector, rc.Decisions);
 
                         // Stage 1 — player A separates into two piles. With no
                         // partitioner agent, even-split via the interface
                         // default would still need an agent instance; fall back
                         // to a deterministic even split inline.
                         IReadOnlyList<ICard> pileOne, pileTwo;
-                        if (partitioner != null)
+                        if (decisions.IsSeated(rc.Controller))
                         {
-                            (pileOne, pileTwo) = await partitioner
-                                .SplitIntoPilesAsync(rc.Game, permanents, BotIntent.Removal)
+                            (pileOne, pileTwo) = await decisions
+                                .TwoPilesAsync(rc.Controller, rc.Game, permanents, BotIntent.Removal)
                                 .ConfigureAwait(false);
                         }
                         else
@@ -267,9 +262,9 @@ public static class LilianaOfTheVeilFactory
                         // Stage 2 — player B (the target player) chooses which
                         // pile to sacrifice. No chooser agent → pile one (the
                         // CR-legal deterministic default).
-                        var chosenIndex = chooser != null
-                            ? await chooser.ChoosePileAsync(
-                                rc.Game, pileOne, pileTwo,
+                        var chosenIndex = decisions.IsSeated(target)
+                            ? await decisions.PileAsync(
+                                target, rc.Game, pileOne, pileTwo,
                                 "Choose a pile to sacrifice",
                                 BotIntent.Removal).ConfigureAwait(false)
                             : 0;

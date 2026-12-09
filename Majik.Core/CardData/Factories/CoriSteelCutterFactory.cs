@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -197,8 +198,8 @@ public static class CoriSteelCutterFactory
                 //    shape-only build) attaches. Only while Cori-Steel Cutter
                 //    is still on the battlefield (CR 301.5).
                 if (card.Zone == ZoneType.Battlefield
-                    && (rc.AgentFor(controller) is not { } agent
-                        || await agent.ChooseOptionalAsync($"{CardName}: attach this Equipment to the Monk token?",
+                    && (!rc.Decisions.IsSeated(controller)
+                        || await rc.Decisions.MayAsync(controller, rc.Game, $"{CardName}: attach this Equipment to the Monk token?",
                             BotIntent.Buff, CardName, rc.Ct).ConfigureAwait(false)))
                 {
                     card.AttachTo(token);

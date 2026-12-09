@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -191,7 +192,8 @@ public static class CultivatorColossusFactory
             if (agent != null)
             {
                 // CR 117.1a — optional "you may", resolved by the agent.
-                var optIn = await agent.ChooseOptionalAsync(
+                var optIn = await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         "Put a land card from your hand onto the battlefield tapped?",
                         BotIntent.Ramp, CardName)
                     .ConfigureAwait(false);

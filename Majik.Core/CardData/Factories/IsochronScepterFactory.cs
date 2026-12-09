@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -162,7 +163,8 @@ public static class IsochronScepterFactory
                 // (imprinting an instant is the card's whole purpose).
                 bool wantsToExile = agent == null
                     ? true
-                    : (await agent.ChooseOptionalAsync(
+                    : (await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         $"Exile an instant (MV 2 or less) from your hand to imprint on {CardName}?",
                         BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false));
 

@@ -145,51 +145,19 @@ public static class GhostfireBladeFactory
 
     /// <summary>
     /// CR 118.5 / 117.7c — effective equip cost provider. Returns the printed
-    /// {3} reduced by {2} (generic, floored at zero) when the chosen equip
-    /// target is a colorless creature; otherwise returns the printed {3}.
-    ///
-    /// The chosen target is read off the Blade's own
-    /// <see cref="EquipActivatedAbility"/> — the same channel the resolve-time
-    /// attach uses — so the reduction reflects the actual announced target.
-    /// Before a target is chosen (shape probe / pre-announce) the printed cost
-    /// is returned unchanged.
+    /// {3} reduced by {2} (generic, floored at zero) when the equip ability is
+    /// priced for a colorless <paramref name="target"/>; otherwise, or with no
+    /// target, the printed {3}.
     /// </summary>
-    public static ManaCost ColorlessReducedEquipCost(Permanent source)
+    public static ManaCost ColorlessReducedEquipCost(Permanent source, Permanent? target)
     {
         var printed = ManaCost.Parse(EquipCost);
-        if (source == null) return printed;
-
-        var target = ChosenEquipTarget(source);
-        if (target == null) return printed;
 
         // CR 105.2 / 202.2 — a creature is colorless iff its effective colour
         // set is empty.
-        var colours = target.GetEffectiveColors();
-        if (colours.Count != 0) return printed;
+        if (target == null || target.GetEffectiveColors().Count != 0) return printed;
 
         // CR 117.7c — reduce only the generic component; floor at zero.
         return printed.WithGeneric(printed.Generic - ColorlessEquipDiscount);
-    }
-
-    /// <summary>
-    /// Reads the currently-chosen equip target off the Blade's
-    /// <see cref="EquipActivatedAbility"/>, mirroring the resolve-time
-    /// attach picker. Returns null when no target has been announced.
-    /// </summary>
-    private static Creature? ChosenEquipTarget(Permanent source)
-    {
-        foreach (var ability in source.Abilities)
-        {
-            if (ability is EquipActivatedAbility eq
-                && ReferenceEquals(eq.Source, source)
-                && eq.ChosenTargets.Count > 0
-                && eq.ChosenTargets[0].Count > 0
-                && eq.ChosenTargets[0][0] is Creature chosen)
-            {
-                return chosen;
-            }
-        }
-
-        return null;
     }
 }

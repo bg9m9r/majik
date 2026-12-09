@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -163,13 +164,13 @@ public static class VoltaicBrawlerFactory
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < AttackEnergyCost) return;
 
-                var agent = ctx.AgentFor(controller);
                 bool pay;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // Resolution-time optional-cost prompt (CR 603.4). The
                     // rider is strict upside, so it is classified Buff.
-                    pay = (await agent.ChooseOptionalAsync(
+                    pay = (await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             $"{CardName}: pay {{E}} for +{PumpAmount}/+{PumpAmount} and trample until end of turn?",
                             BotIntent.Buff, CardName).ConfigureAwait(false));
                 }

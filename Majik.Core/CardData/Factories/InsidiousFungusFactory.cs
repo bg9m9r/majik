@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -235,7 +236,8 @@ public static class InsidiousFungusFactory
         // "You may" — CR 117.1a optional gesture. No-agent fallback auto-accepts.
         if (agent != null)
         {
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    player, ctx.Game,
                     "Put a land card from your hand onto the battlefield tapped?",
                     BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;

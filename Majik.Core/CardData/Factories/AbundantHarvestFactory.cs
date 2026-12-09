@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -148,15 +149,14 @@ public static class AbundantHarvestFactory
     /// </summary>
     private static async ValueTask<int> PickKindAsync(Player caster, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(caster);
-        if (agent == null) return ChooseLand;
+        if (!ctx.Decisions.IsSeated(caster)) return ChooseLand;
 
         try
         {
-            var pick = await agent.ChooseModeAsync(ctx.Game!, modes: Modes, modeIntents: ModeIntents)
+            var pick = await ctx.Decisions.ModeAsync(caster, ctx.Game, modes: Modes, intents: ModeIntents)
                 .ConfigureAwait(false);
 
-            if (pick >= 0 && pick < Modes.Count) return pick;
+            return pick;
         }
         catch
         {

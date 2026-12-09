@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -166,11 +167,10 @@ public static class HarnessedLightningFactory
                             // v1 reuses it at resolve as the pragmatic
                             // "may pay X" prompt — see factory xmldoc
                             // "Deferred (v1 gaps)".
-                            var agent = ctx.AgentFor(controller);
                             int x;
-                            if (agent != null)
+                            if (ctx.Decisions.IsSeated(controller))
                             {
-                                x = await agent.ChooseXAsync(ctx.Game!, source: source)
+                                x = await ctx.Decisions.XAsync(controller, ctx.Game, source: source)
                                     .ConfigureAwait(false);
                             }
                             else

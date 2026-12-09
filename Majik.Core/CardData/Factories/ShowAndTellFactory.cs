@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -121,8 +122,8 @@ public static class ShowAndTellFactory
                 var agent = agentSelector(pl);
                 if (agent == null) return cands.FirstOrDefault();
                 if (cands.Count == 0) return null;
-                var yes = await agent.ChooseOptionalAsync(
-                    "Put a permanent card from your hand onto the battlefield?",
+                var yes = await AgentDecisions.Of(agent).MayAsync(
+                    pl, null, "Put a permanent card from your hand onto the battlefield?",
                     BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
                 if (!yes) return null;
                 var chosen = await agent.ChooseFromHandAsync(

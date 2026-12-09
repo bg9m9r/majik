@@ -53,15 +53,16 @@ public sealed class ZeroEquipCostAbility(int artifactsNeeded) : IAbility
 /// out.</summary>
 internal static class EquipCostModifiers
 {
-    /// <summary>The total cost of <paramref name="equip"/>, whose own cost is
-    /// <paramref name="cost"/> (CR 601.2f, 602.2b). Equip {0} (CR 702.6) wins;
-    /// otherwise the chosen target's reductions come off the generic mana
-    /// (CR 118.7a). Before a target is chosen there is no reduction.</summary>
-    public static ManaCost Apply(Permanent source, EquipActivatedAbility? equip, ManaCost cost)
+    /// <summary>The total equip cost of <paramref name="source"/> targeting
+    /// <paramref name="target"/>, whose own cost is <paramref name="cost"/>
+    /// (CR 601.2f, 602.2b). Equip {0} (CR 702.6) wins; otherwise the target's
+    /// reductions come off the generic mana (CR 118.7a). With no target there
+    /// is no reduction.</summary>
+    public static ManaCost Apply(Permanent source, Permanent? target, ManaCost cost)
     {
         if ((source.Controller ?? source.Owner) is not { } controller) return cost;
         if (ZeroEquipCostAbility.ActiveFor(controller)) return ManaCost.Zero;
-        if (equip is not { ChosenTargets: [[Permanent target, ..], ..] }) return cost;
+        if (target is null) return cost;
 
         var reduction = EquipCostReductionAbility.For(target, controller);
         return reduction > 0 ? cost.WithGeneric(cost.Generic - reduction) : cost;

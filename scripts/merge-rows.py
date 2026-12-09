@@ -25,6 +25,7 @@ changed on main still shows a conflict there. .github/workflows/merge-rows.yml
 merges main into such a pull request after each push to main (#4897).
 """
 
+import collections
 import fnmatch
 import glob
 import os
@@ -151,7 +152,19 @@ def merge(base, ours, theirs, columns, counted):
 
 
 def worse(base, ours, theirs, new, columns, judge):
-    """The rows of new that are worse than what merging ours and theirs gives."""
+    """The rows of new that are worse than what merging ours and theirs gives.
+    For "total": each name (the first column) whose sum is above both sides'."""
+    if judge == "total":
+        def sums(lines):
+            found = collections.Counter()
+            for line in lines:
+                if line and not line.startswith("#"):
+                    fields = line.split("\t")
+                    found[fields[0]] += int(fields[-1])
+            return found
+
+        mine, yours = sums(ours), sums(theirs)
+        return [f"{name}\t{n}" for name, n in sums(new).items() if n > max(mine[name], yours[name])]
     if judge == "count":
         def bad(line, expected):
             allowed = min(int(e.split("\t")[-1]) if e else 0 for e in expected)
@@ -328,6 +341,13 @@ def self_test():
     # Each side lowered it: the merge allows the lower.
     assert worse([head, a], [head, low(a, 3)], [head, low(a, 4)], [head, low(a, 4)], 2, "count") == []
     assert worse([head, a], [head, low(a, 3)], [head, a], [head, low(a, 4)], 2, "count") == [low(a, 4)]
+    # A total: uses may move between files and a new name starts at one side's
+    # count, but no name may end above both sides.
+    assert worse([head], [head, a], [head], [head, b], 2, "total") == []
+    assert worse([head, a], [head, low(a, 3), low(b, 2)], [head, a], [head, c, d], 2, "total") == []
+    assert worse([head], [head, a], [head, b], [head, a, b], 2, "total") == ["S\t9"]
+    # A row only one side has stays: it is not a count of none on the other.
+    check([head, a], [head, a, "T\ta.cs\t2"], [head, low(a, 4)], [head, low(a, 4), "T\ta.cs\t2"])
     proofs = ["card\tline\tproved by", "A\t1\tT.One", "B\t1\t-"]
     assert judged("3=-", proofs, ["card\tline\tproved by", "A\t1\tT.Two", "B\t1\t-"]) == []
     # A proof lost is worse; a new row with none is the guards' to judge.

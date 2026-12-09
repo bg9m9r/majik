@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -149,9 +150,9 @@ public static class MistbreathElderFactory
         bool bounceSelf = true; // deterministic default: bounce self.
         if (agent != null)
         {
-            bounceSelf = await agent
-                .ChooseOptionalAsync(
-                    $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
+            bounceSelf = await PlayerDecisions.Of(controller)
+                .MayAsync(
+                    controller, null, $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
                 .ConfigureAwait(false);
         }
 

@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -152,8 +153,7 @@ public static class HydroelectricLaboratoryFactory
         // life payment — SBAs handle the loss afterward).
         if (!Majik.Core.Rules.LifePayment.CanPay(controller, LifeCost)) return false;
 
-        var agent = ctx.AgentFor(controller);
-        if (agent == null)
+        if (!ctx.Decisions.IsSeated(controller))
         {
             // No agent registered — default to declining the optional payment
             // so the land enters tapped. Matches the shape-only posture of the
@@ -164,7 +164,8 @@ public static class HydroelectricLaboratoryFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = await agent.ChooseOptionalAsync(
+            wantsToPay = await ctx.Decisions.MayAsync(
+                controller, ctx.Game,
                 question: $"Pay {LifeCost} life so {CardName} enters untapped?",
                 intent: BotIntent.LoseLife | BotIntent.CostToDecline, CardName,
                 ct: ctx.Ct)

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -231,16 +232,15 @@ public static class FelidarRetreatFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return ModeToken;
+        if (!ctx.Decisions.IsSeated(controller)) return ModeToken;
 
         int pick;
         try
         {
-            pick = await agent.ChooseModeAsync(
-                    ctx.Game!,
+            pick = await ctx.Decisions.ModeAsync(
+                    controller, ctx.Game,
                     modes: Modes,
-                    modeIntents: ModeIntents)
+                    intents: ModeIntents)
                 .ConfigureAwait(false);
         }
         catch
@@ -250,8 +250,6 @@ public static class FelidarRetreatFactory
             return ModeToken;
         }
 
-        // Clamp out-of-range agent picks to the token default
-        // (defensive — CR 700.2 requires a legal mode).
-        return pick == ModeCountersVigilance ? ModeCountersVigilance : ModeToken;
+        return pick;
     }
 }

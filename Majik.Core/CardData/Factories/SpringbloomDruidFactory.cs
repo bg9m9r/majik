@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
@@ -144,7 +145,8 @@ public static class SpringbloomDruidFactory
         // the default bot accepts (BotIntent.Ramp). A remote agent overrides
         // ChooseYesNoAsync to prompt the UI.
         bool wantsToSac = agent != null
-            ? await agent.ChooseOptionalAsync(
+            ? await ctx.Decisions.MayAsync(
+                    player, ctx.Game,
                     "Sacrifice a land to search for up to two basic lands?",
                     BotIntent.Ramp, CardName)
                 .ConfigureAwait(false)
