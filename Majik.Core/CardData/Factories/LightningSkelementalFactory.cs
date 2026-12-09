@@ -233,12 +233,12 @@ public static class LightningSkelementalFactory
                 // payoffs read.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                    Fx.Sacrifice(card, rc.You(card), eventBusInPlay);
                 }
                 else if (zoneServiceInPlay != null)
                 {
                     zoneServiceInPlay.MoveCard(
-                        card, ZoneType.Battlefield, ZoneType.Graveyard, card.Controller ?? owner);
+                        card, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(card));
                 }
                 else
                 {

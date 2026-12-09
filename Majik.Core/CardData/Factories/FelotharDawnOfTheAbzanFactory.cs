@@ -182,7 +182,7 @@ public static class FelotharDawnOfTheAbzanFactory
         {
             var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
             // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-            var controller = card.Controller ?? owner;
+            var controller = ctx.You(card);
 
             if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" defaults to declining.
 

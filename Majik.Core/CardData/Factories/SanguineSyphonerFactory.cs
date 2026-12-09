@@ -99,7 +99,7 @@ public static class SanguineSyphonerFactory
             $"{CardName}: each opponent loses {LifeLossPerOpponent} life and you gain {LifeGain} life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.LoseLife(opp, LifeLossPerOpponent);

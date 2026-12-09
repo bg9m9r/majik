@@ -136,7 +136,7 @@ public static class GrayMerchantOfAsphodelFactory
             $"{CardName}: each opponent loses X (devotion to black); you gain that much life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var x = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Black);
                 if (x <= 0) return ValueTask.CompletedTask; // CR 119.4 — losing 0 life is not losing life.

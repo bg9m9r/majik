@@ -154,7 +154,7 @@ public static class KnightOfTheWhiteOrchidFactory
         {
             var players = ctx.Game?.AllPlayers;
             if (players == null) return false;
-            var controller = card.Controller ?? owner;
+            var controller = ctx.You(card);
             var myLands = CountLands(controller);
             foreach (var opp in players)
             {
@@ -173,7 +173,7 @@ public static class KnightOfTheWhiteOrchidFactory
                 // CR 603.4 — authoritative resolution-time check of the
                 // intervening-if, reading the live game off the context.
                 if (!AnOpponentControlsMoreLands(ctx)) return;
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TutorPlainsToBattlefieldAsync(controller, ctx).ConfigureAwait(false);
             });
 

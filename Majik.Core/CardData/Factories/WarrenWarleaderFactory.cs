@@ -189,7 +189,7 @@ public static class WarrenWarleaderFactory
                         .ConfigureAwait(false);
                 }
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 if (mode == 1)
                 {
                     ResolvePumpMode(controller, liveCombat);

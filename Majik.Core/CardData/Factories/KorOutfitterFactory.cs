@@ -87,11 +87,11 @@ public static class KorOutfitterFactory
         //   "When this creature enters, you may attach target Equipment you
         //    control to target creature you control."
         // ----------------------------------------------------------------
-        var attachEffect = new Effect(
+        var attachEffect = Effect.WithContext(
             $"{CardName}: attach an Equipment you control to a creature you control",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 603.7c — re-check legality at resolution. "target
                 // Equipment you control" → first Equipment the controller

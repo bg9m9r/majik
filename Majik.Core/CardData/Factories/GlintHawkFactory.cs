@@ -182,7 +182,7 @@ public static class GlintHawkFactory
 
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                    Fx.Sacrifice(card, rc.You(card), eventBusInPlay);
                 }
                 else
                 {

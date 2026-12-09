@@ -140,8 +140,8 @@ public static class CreepingChillFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the burn INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                ApplyBurnAndLifeGain(card.Controller ?? owner,
-                    ContextOpponents.Of(ctx, card.Controller ?? owner));
+                ApplyBurnAndLifeGain(ctx.You(card),
+                    ContextOpponents.Of(ctx, ctx.You(card)));
             });
 
         var millCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>

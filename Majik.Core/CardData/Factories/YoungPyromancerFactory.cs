@@ -89,7 +89,7 @@ public static class YoungPyromancerFactory
             $"{CardName}: create 1/1 Elemental token (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateElementalToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

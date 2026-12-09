@@ -98,7 +98,7 @@ public static class GeistOfSaintTraftFactory
             $"{CardName}: create a tapped and attacking 4/4 white Angel, exiled at end of combat",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var angels = await EntersAttacking.CreateTokensAsync(ctx, controller, AngelSpec)
                     .ConfigureAwait(false);
                 EntersAttacking.ExileAtEndOfCombat(ctx, card, controller, angels, ResolvingGame.Triggers(ctx, triggers));

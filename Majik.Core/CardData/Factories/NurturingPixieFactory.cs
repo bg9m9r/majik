@@ -136,7 +136,7 @@ public static class NurturingPixieFactory
                 // CR 608.2b — resolution-time legality re-check. The target
                 // must still be a non-Faerie, nonland permanent on the
                 // battlefield that the Pixie's controller controls.
-                var pixieController = card.Controller ?? owner;
+                var pixieController = rc.You(card);
                 var legal =
                     target.Zone == ZoneType.Battlefield
                     && ReferenceEquals(target.Controller, pixieController)

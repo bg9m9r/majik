@@ -112,7 +112,7 @@ public static class SpineseekerCentipedeFactory
             $"{CardName}: search a basic land -> hand, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorOneBasicToHandAsync(controller, ctx);
             });
 

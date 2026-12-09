@@ -112,7 +112,7 @@ public static class CrimeNovelistFactory
             $"{CardName}: whenever you sacrifice an artifact, put a +1/+1 counter on it and add {{R}}",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // CR 122.1 / CR 614 — one +1/+1 counter; the replacement bus
                 // (if supplied) can rewrite the placed count.
                 CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));

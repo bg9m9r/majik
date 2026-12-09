@@ -170,7 +170,7 @@ public static class PhoenixChickFactory
     /// </summary>
     private static async ValueTask ResolveReturnAsync(ResolutionContext ctx, Creature card, Player owner)
     {
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
 
         // CR 603.6d / CR 608.2 — re-check the Chick is still in the graveyard
         // it would return from. If it has moved, the return no-ops.

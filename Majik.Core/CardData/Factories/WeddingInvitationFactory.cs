@@ -131,9 +131,9 @@ public static class WeddingInvitationFactory
         // draw routes through Fx.DrawCards (replacement-aware; empty-library
         // loss flagged by the SBA path, CR 704.5c).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: draw a card on enter (CR 121.1)",
-            () => Fx.DrawCards(card.Controller ?? owner, 1));
+            ctx => Fx.DrawCards(ctx.You(card), 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

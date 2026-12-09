@@ -176,7 +176,7 @@ public static class KroxaTitanFactory
                 // controller as the sacrificing player.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                    Fx.Sacrifice(card, rc.You(card), eventBusInPlay);
                 }
                 else
                 {
@@ -245,7 +245,7 @@ public static class KroxaTitanFactory
         ResolutionContext ctx,
         IPlayerAgent? opponentAgent)
     {
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
 
         // "Each opponent" is read from the LIVE resolution context — NOT a
         // captured resolver, which was null on the routed prod build and made

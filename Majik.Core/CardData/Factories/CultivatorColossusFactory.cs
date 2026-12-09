@@ -106,7 +106,7 @@ public static class CultivatorColossusFactory
             $"{CardName}: ETB — loop (put a land from hand tapped; if you do, draw and repeat)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return PutLandLoopAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 

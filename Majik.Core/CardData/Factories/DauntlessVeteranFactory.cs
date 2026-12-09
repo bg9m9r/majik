@@ -112,7 +112,7 @@ public static class DauntlessVeteranFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var creatures = controller.Zones.Battlefield.GetCards()
                     .Creatures()
                     .ToList();
