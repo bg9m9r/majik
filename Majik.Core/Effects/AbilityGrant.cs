@@ -57,6 +57,14 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
 }
 
 /// <summary>
+/// CR 603.10a — a triggered ability a grant had put on a permanent, with the
+/// trigger manager that had it registered: what the permanent's last known
+/// information keeps of its granted abilities, for the abilities that look back
+/// at its leaving the battlefield (<see cref="Cards.PermanentState.GrantedTriggers"/>).
+/// </summary>
+internal readonly record struct GrantedTrigger(ITriggeredAbility Ability, TriggerManager Manager);
+
+/// <summary>
 /// The ability objects one grant has put on its bearers (until step 9.1). It
 /// holds no layer behaviour: what the grant does to characteristics is the
 /// definition of the effect that carries it, and which objects should have the
@@ -95,6 +103,19 @@ internal sealed class AbilityGrant
 
     public IReadOnlyList<IAbility> On(Permanent bearer) =>
         _bearers.TryGetValue(bearer, out var held) ? held.Abilities : [];
+
+    /// <summary>The triggered abilities of this grant that are registered on
+    /// <paramref name="bearer"/> now (CR 603.10a: the ones a leaves-the-battlefield
+    /// ability of it can still look back at).</summary>
+    public IEnumerable<GrantedTrigger> TriggersOn(Permanent bearer)
+    {
+        if (!_bearers.TryGetValue(bearer, out var held) || held.RegisteredWith is not { } triggers) yield break;
+        foreach (var ability in held.Abilities)
+        {
+            if (ability is ITriggeredAbility triggered && triggers.IsRegistered(triggered))
+                yield return new GrantedTrigger(triggered, triggers);
+        }
+    }
 
     /// <summary>Makes the bearers exactly <paramref name="desired"/> (CR 611.3a).</summary>
     public void Reconcile(IReadOnlyCollection<Permanent> desired)
@@ -167,7 +188,10 @@ internal sealed class AbilityGrant
         foreach (var ability in held.Abilities)
         {
             bearer.RemoveAbility(ability);
-            if (ability is ITriggeredAbility triggered) held.RegisteredWith?.UnregisterTriggeredAbility(triggered);
+            // CR 113.7a, 603.10a — what has triggered stays: the ability stops
+            // being registered, and the permanent's last known information still
+            // holds it for the move that is being announced.
+            if (ability is ITriggeredAbility triggered) held.RegisteredWith?.RetireTriggeredAbility(triggered);
         }
     }
 }

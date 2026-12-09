@@ -563,6 +563,7 @@ public partial class Card : ICard
                 ? this as Permanent
                 : null;
             var body = leaving?.BodyAsItLeaves() ?? default;
+            var granted = leaving?.GrantedTriggersAsItLeaves() ?? [];
             _zone = value;
             // CR 400.7 — an object that changes zones is a new object. This is
             // the one place that ends the old one: every move funnels through
@@ -584,7 +585,7 @@ public partial class Card : ICard
                     var cast = _object?.Cast;
                     var choices = _object?.Choices;
                     BecomeNewObject(previousZone, value);
-                    var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
+                    var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted);
                     Remember(departed, previousZone, value, gone, cast, choices);
                 }
                 // A new object's first zone (a token): it may have been created attached.
