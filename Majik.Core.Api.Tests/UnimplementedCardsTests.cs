@@ -140,7 +140,7 @@ public class UnimplementedCardsTests
         {
             try
             {
-                f.SubmitAsync(command).Wait(TimeSpan.FromSeconds(5));
+                f.SubmitAsync(command).Wait(HangGuard.Bound);
                 lock (problems) problems.Add($"the {what} command was accepted");
                 return null;
             }

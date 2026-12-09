@@ -275,7 +275,7 @@ public class UnsupportedSpellsTests
                             try
                             {
                                 f.SubmitAsync(new CastSpellCommand(impulse.InstanceId, Array.Empty<Guid>(), null, null)
-                                    with { PlayerId = alice.Id }).Wait(TimeSpan.FromSeconds(5));
+                                    with { PlayerId = alice.Id }).Wait(HangGuard.Bound);
                                 lock (problems) problems.Add("the cast of Reckless Impulse was accepted");
                                 return;
                             }

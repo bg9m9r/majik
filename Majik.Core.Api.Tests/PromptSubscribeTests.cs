@@ -4,6 +4,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Api.Dtos;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -86,7 +87,7 @@ public class PromptSubscribeTests
         var alice = facade.GetState().Players[0].Id;
         await facade.SubmitAsync(new PassPriorityCommand { PlayerId = alice });
 
-        await secondPrompt.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await secondPrompt.Task.WaitAsync(HangGuard.Bound);
 
         prompts.Should().HaveCountGreaterThanOrEqualTo(2,
             "passing priority hands the prompt to Bob, which should fire a new envelope");
