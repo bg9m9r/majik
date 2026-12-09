@@ -1,0 +1,27 @@
+{
+  "properties": {
+    "cardName": {
+      "type": "string"
+    },
+    "controllerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "kind": {
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "cardName",
+    "controllerId"
+  ],
+  "type": "object"
+}

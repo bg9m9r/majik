@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "handle": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "handle"
+  ],
+  "type": "object"
+}

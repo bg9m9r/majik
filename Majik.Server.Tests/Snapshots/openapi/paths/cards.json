@@ -1,0 +1,101 @@
+{
+  "/cards": {
+    "get": {
+      "operationId": "SearchCards",
+      "parameters": [
+        {
+          "in": "query",
+          "name": "q",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "implementedOnly",
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        {
+          "in": "query",
+          "name": "colors",
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        {
+          "in": "query",
+          "name": "types",
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        {
+          "in": "query",
+          "name": "cmc",
+          "schema": {
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": "array"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/CardDto"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardsError"
+              }
+            }
+          },
+          "description": "Bad Request"
+        },
+        "401": {
+          "description": "Unauthorized"
+        }
+      },
+      "tags": [
+        "Cards"
+      ]
+    }
+  }
+}

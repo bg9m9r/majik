@@ -56,9 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///   as Puresteel Paladin's ETB-draw "may"; declining to untap is
 ///   never strategically interesting for the controller).
 /// - <b>Equip {1}</b> — activated ability (CR 702.6) via the shared
-///   <see cref="EquipActivatedAbility"/> primitive, with the
-///   <see cref="PuresteelPaladinFactory.ZeroEquipCostProvider"/> hook so
-///   metalcraft / Sigarda's Aid synergy reads through.
+///   <see cref="EquipActivatedAbility"/> primitive.
 ///
 /// ## Lifecycle
 ///
@@ -182,8 +180,7 @@ public static class SaiOfTheShinobiFactory
         // ----------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

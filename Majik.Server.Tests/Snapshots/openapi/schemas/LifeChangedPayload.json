@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "current": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "previous": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "playerId",
+    "previous",
+    "current"
+  ],
+  "type": "object"
+}

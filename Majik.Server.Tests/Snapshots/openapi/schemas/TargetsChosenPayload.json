@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "controllerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "stackId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/components/schemas/TargetRefDto"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "stackId",
+    "controllerId",
+    "targets"
+  ],
+  "type": "object"
+}

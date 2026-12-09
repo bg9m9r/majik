@@ -146,7 +146,9 @@ public sealed class DependencyPositionsTests
     {
         var b = new LayerBoard();
         b.Add(b.Bob, BloodMoon);
-        var land = b.Add(b.Alice, Land("Goblin Burrows of Every Kind").WithAbilities(new AbilityDef.Static(
+        // A creature too: only a creature or kindred object can be a Goblin (CR 205.3d).
+        var burrows = Land("Goblin Burrows of Every Kind") with { Types = [CardType.Land, CardType.Creature] };
+        var land = b.Add(b.Alice, burrows.WithAbilities(new AbilityDef.Static(
             ContinuousEffectDef.Of(Selector.Source, IsAlsoA(CardSubtype.Goblin)), characteristicDefining: true)));
 
         var view = b.Compute();

@@ -1,0 +1,40 @@
+{
+  "properties": {
+    "entries": {
+      "items": {
+        "$ref": "#/components/schemas/ReplayEntry"
+      },
+      "type": "array"
+    },
+    "entryCount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "matchId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "sealedAt": {
+      "format": "date-time",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "matchId",
+    "sealedAt",
+    "truncated",
+    "entryCount",
+    "entries"
+  ],
+  "type": "object"
+}

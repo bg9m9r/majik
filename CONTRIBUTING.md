@@ -67,6 +67,15 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
 
 The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`, `layer-shadow-differences.tsv`, `ratchet-growth.tsv`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.
 
+Two snapshots are not row tables. They are folders with one JSON file for each record (#4898), so changes to different cards, schemas or paths do not meet and no merge driver is needed:
+
+| Snapshot | Regenerate |
+|---|---|
+| `Majik.Core.Tests/CardData/Definitions/golden/` (one file per card with a JSON definition) | `MAJIK_REGEN_JSON_PARITY=1`, filter `JsonCardDefToCardDefParityTests` |
+| `Majik.Server.Tests/Snapshots/openapi/` (one file per schema and per path, `document.json` for the rest) | `MAJIK_REGEN_OPENAPI=1`, filter `OpenApiContractDriftTests` |
+
+When both sides changed the same file, regenerate from the merged tree. A branch from before the split conflicts on the old single file (`json-carddef-parity.txt`, `openapi.v1.json`): delete it and regenerate. `tools/pr-refresh.sh <PR>` does both.
+
 A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a row in `scripts/generated-tables.tsv` and a line in `.gitattributes` (`tools/pr-refresh.tests.sh` fails otherwise), and a failure message from `GeneratedTables.HowToRegenerate`.
 
 ## PR conventions

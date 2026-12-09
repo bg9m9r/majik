@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "pays": {
+      "type": "string"
+    },
+    "unit": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "unit",
+    "pays"
+  ],
+  "type": "object"
+}

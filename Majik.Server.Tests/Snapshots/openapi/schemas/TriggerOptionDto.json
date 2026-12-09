@@ -1,0 +1,28 @@
+{
+  "properties": {
+    "sourceInstanceId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "sourceName": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    },
+    "triggerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "triggerId",
+    "sourceInstanceId",
+    "sourceName",
+    "text"
+  ],
+  "type": "object"
+}

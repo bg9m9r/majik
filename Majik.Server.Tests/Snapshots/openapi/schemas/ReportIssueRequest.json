@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "telemetry": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/ClientTelemetryDto"
+        }
+      ]
+    }
+  },
+  "required": [
+    "description",
+    "telemetry"
+  ],
+  "type": "object"
+}

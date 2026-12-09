@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "noLabel": {
+      "default": "No",
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "sourceCardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "yesLabel": {
+      "default": "Yes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "question"
+  ],
+  "type": "object"
+}

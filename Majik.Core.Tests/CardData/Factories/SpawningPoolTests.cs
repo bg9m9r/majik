@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>); like
 /// <see cref="WanderingFumaroleTests"/> the animated body also gains a
 /// granted activated ability — here "{B}: Regenerate this creature"
-/// (CR 701.18) via <see cref="GrantAbilityEffect"/>.
+/// (CR 701.18) via <c>AbilityEffects</c>.
 /// </summary>
 [Trait("Color", "C")]
 public class SpawningPoolTests

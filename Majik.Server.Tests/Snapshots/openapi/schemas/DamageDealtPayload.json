@@ -1,0 +1,40 @@
+{
+  "properties": {
+    "amount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "damageType": {
+      "type": "string"
+    },
+    "sourceInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "sourceName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "targetInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "targetIsPlayer": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "sourceInstanceId",
+    "targetInstanceId",
+    "targetIsPlayer",
+    "amount",
+    "damageType"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "x"
+      ],
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "x": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "x"
+  ]
+}

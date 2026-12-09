@@ -1,0 +1,308 @@
+{
+  "properties": {
+    "attackOptions": {
+      "items": {
+        "$ref": "#/components/schemas/AttackOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "attackerBlockRules": {
+      "items": {
+        "$ref": "#/components/schemas/AttackerBlockRuleDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "attackerIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "blockOptions": {
+      "items": {
+        "$ref": "#/components/schemas/BlockOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "bottomCount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/components/schemas/CardSnapshotDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "cardNameView": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/CardNameViewDto"
+        }
+      ]
+    },
+    "choiceOptions": {
+      "items": {
+        "$ref": "#/components/schemas/ChoiceOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "choiceView": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/ChoiceViewDto"
+        }
+      ]
+    },
+    "damageDivisionView": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/DamageDivisionViewDto"
+        }
+      ]
+    },
+    "eligibleAttackerIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "eligibleBlockerIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "expectedKinds": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "gameId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "label": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "legalActions": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/LegalActionsDto"
+        }
+      ]
+    },
+    "libraryView": {
+      "items": {
+        "$ref": "#/components/schemas/CardSnapshotDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "manaPayment": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/ManaPaymentViewDto"
+        }
+      ]
+    },
+    "maxModes": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "maxX": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "minModes": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "minX": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "modeOptions": {
+      "items": {
+        "$ref": "#/components/schemas/ModeOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "notice": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "playerCandidates": {
+      "items": {
+        "$ref": "#/components/schemas/PlayerCandidateDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "requirementsToObey": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "revealView": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/RevealView"
+        }
+      ]
+    },
+    "scryView": {
+      "items": {
+        "$ref": "#/components/schemas/CardSnapshotDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "stackCandidates": {
+      "items": {
+        "$ref": "#/components/schemas/StackCandidateDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "surveilView": {
+      "items": {
+        "$ref": "#/components/schemas/CardSnapshotDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "targetsView": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/TargetsViewDto"
+        }
+      ]
+    },
+    "triggerOptions": {
+      "items": {
+        "$ref": "#/components/schemas/TriggerOptionDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "yesNoView": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/YesNoViewDto"
+        }
+      ]
+    }
+  },
+  "required": [
+    "gameId",
+    "playerId",
+    "expectedKinds"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,71 @@
+{
+  "properties": {
+    "abilityId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "card": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/CardSnapshotDto"
+        }
+      ]
+    },
+    "controllerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "isBeingCast": {
+      "default": false,
+      "type": "boolean"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "rulesText": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "sourceCardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "targets": {
+      "items": {
+        "$ref": "#/components/schemas/TargetRefDto"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "controllerId",
+    "description"
+  ],
+  "type": "object"
+}

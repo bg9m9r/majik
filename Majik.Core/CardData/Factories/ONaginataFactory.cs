@@ -144,7 +144,6 @@ public static class ONaginataFactory
         var equipAbility = new EquipActivatedAbility(
             source: card,
             cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider,
             attachRestriction: MeetsAttachRestriction);
 
         card.AddAbility(equipAbility);

@@ -1,0 +1,46 @@
+{
+  "properties": {
+    "cardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "cardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "hidden": {
+      "type": [
+        "null",
+        "boolean"
+      ]
+    },
+    "manaCost": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "types": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "playerId"
+  ],
+  "type": "object"
+}

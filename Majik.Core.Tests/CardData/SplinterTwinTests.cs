@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData;
 ///    the next end step.'"
 ///
 /// Validates the grant-activated-ability-on-attach lifecycle wired via
-/// <see cref="AttachedAuraAbilityGrantStaticEffect"/>, the {T}-activate
+/// <c>AbilityEffects</c>, the {T}-activate
 /// flow that spawns a haste-token copy of the bearer, and the delayed
 /// end-step exile (CR 603.7).
 /// </summary>

@@ -82,7 +82,10 @@ internal sealed class LayerBoard
     public ActiveEffect ResolveOn(PlayerRef controller, ObjectRef target, params LayerPart[] parts) =>
         Resolve(controller, target, [target], parts);
 
-    public BoardState State => new(_objects, _life.Select(p => new BoardPlayer(p.Key, p.Value)));
+    public BoardState State => new(_objects, _life.Select(p => new BoardPlayer(p.Key, p.Value)))
+    {
+        CreatureTypes = Majik.Core.Effects.CreatureTypes.AllSubtypes.ToImmutableHashSet(),
+    };
 
     public IReadOnlyList<ActiveEffect> Effects => _effects;
 

@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "activateManaAbility"
+      ],
+      "type": "string"
+    },
+    "color": {
+      "type": "string"
+    },
+    "permanentInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "permanentInstanceId",
+    "color"
+  ]
+}

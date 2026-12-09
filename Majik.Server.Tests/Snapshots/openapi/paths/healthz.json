@@ -1,0 +1,15 @@
+{
+  "/healthz": {
+    "get": {
+      "operationId": "HealthCheck",
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Meta"
+      ]
+    }
+  }
+}

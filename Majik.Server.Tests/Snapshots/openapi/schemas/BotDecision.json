@@ -1,0 +1,38 @@
+{
+  "properties": {
+    "alternatives": {
+      "items": {
+        "$ref": "#/components/schemas/BotDecisionAlternative"
+      },
+      "type": "array"
+    },
+    "chosen": {
+      "type": "string"
+    },
+    "chosenScore": {
+      "format": "double",
+      "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "context": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "decisionType": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "decisionType",
+    "chosen",
+    "chosenScore",
+    "alternatives",
+    "context"
+  ],
+  "type": "object"
+}

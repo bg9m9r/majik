@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "label"
+  ],
+  "type": "object"
+}

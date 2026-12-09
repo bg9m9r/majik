@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "costNote": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "permanentId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "produces": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "spendsPermanent": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "permanentId",
+    "name",
+    "produces",
+    "spendsPermanent",
+    "costNote"
+  ],
+  "type": "object"
+}

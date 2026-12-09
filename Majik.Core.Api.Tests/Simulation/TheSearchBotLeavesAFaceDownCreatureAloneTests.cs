@@ -55,7 +55,7 @@ public sealed class TheSearchBotLeavesAFaceDownCreatureAloneTests(ITestOutputHel
         f.EventBus.SubscribeAll(e => { if (Volatile.Read(ref thinking)) events.Add(e.GetType().Name); });
         f.ReplaceAliceAgent(Majik.Bot.BotSeat.Create(f.Alice, deck, seed));
         var bob = Majik.Bot.BotSeat.Create(f.Bob,
-            Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20, SearchConcurrency = 1 });
+            Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20 });
         f.ReplaceBobAgent(TheSearchBotLeavesTheLiveGameAloneInAGameTests.Watch.Wrap(bob,
             () => Snapshot(f, faceDown, represented),
             on => Volatile.Write(ref thinking, on),

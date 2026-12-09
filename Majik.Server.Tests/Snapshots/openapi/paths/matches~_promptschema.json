@@ -1,0 +1,22 @@
+{
+  "/matches/_promptschema": {
+    "get": {
+      "operationId": "GetPromptSchema",
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptDto"
+              }
+            }
+          },
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

@@ -242,4 +242,27 @@ public sealed class Cr613TypeLayerInAGameTests
         ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
             underLeyline!.Subtypes.Should().Contain(["Plains", "Island", "Swamp", "Mountain", "Forest"]));
     }
+
+    // ---- a permanent that is no creature has no creature types (CR 205.3d, 613.1d; #5164) ----
+
+    /// <summary>Enduring Tenacity returns as an enchantment only: not a Snake Glimmer.</summary>
+    [Fact]
+    public async Task Rule205_3d_AReturnedEnduringCreature_HasNoCreatureTypes()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Enduring Tenacity", "Mountain"]),
+            new Seat());
+        var tenacity = t.In(t.Alice, ZoneType.Battlefield, "Enduring Tenacity");
+        t.PreferTargets.Add(tenacity.InstanceId);
+        CardSnapshotDto? before = null, after = null;
+        await t.RunAsync(Look.InMain(t,
+            () => { before = Look.At(t, tenacity); return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Lightning Bolt")); },
+            () => { after = Look.At(t, tenacity); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        before!.Subtypes.Should().BeEquivalentTo(["Snake", "Glimmer"]);
+        tenacity.Zone.Should().Be(ZoneType.Battlefield, "it returned");
+        after!.Types.Should().BeEquivalentTo(["Enchantment"]);
+        after.Subtypes.Should().BeEmpty("only a creature has creature types (CR 205.3d)");
+    }
 }

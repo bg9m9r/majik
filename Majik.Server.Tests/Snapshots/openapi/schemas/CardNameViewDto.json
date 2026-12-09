@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "label": {
+      "type": "string"
+    },
+    "nonlandOnly": {
+      "type": "boolean"
+    },
+    "sourceCardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "suggested": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "label",
+    "suggested",
+    "nonlandOnly",
+    "sourceCardName"
+  ],
+  "type": "object"
+}

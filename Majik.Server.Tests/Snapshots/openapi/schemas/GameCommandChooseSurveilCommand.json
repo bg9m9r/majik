@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "chooseSurveil"
+      ],
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "toGraveyardInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "topOrderInstanceIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "toGraveyardInstanceIds",
+    "topOrderInstanceIds"
+  ]
+}

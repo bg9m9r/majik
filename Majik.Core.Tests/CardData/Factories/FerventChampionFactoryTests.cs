@@ -38,22 +38,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   {3} less (the deferral being paid down).
 /// </summary>
 [Trait("Color", "R")]
-public class FerventChampionFactoryTests : IDisposable
+public class FerventChampionFactoryTests
 {
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
-
-    public FerventChampionFactoryTests()
-    {
-        EquipCostReductionEffect.ResetForTests();
-        ZeroEquipCostEffect.ResetForTests();
-    }
-
-    public void Dispose()
-    {
-        EquipCostReductionEffect.ResetForTests();
-        ZeroEquipCostEffect.ResetForTests();
-    }
 
     // -----------------------------------------------------------------------
     // Identity
@@ -160,18 +148,16 @@ public class FerventChampionFactoryTests : IDisposable
     [Fact]
     public void EquipTargetingFerventChampion_OnlyAppliesWhileOnBattlefield()
     {
-        var eventBus = new EventBus();
-        var champ = FerventChampionFactory.Create(_alice, eventBus, triggers: null);
+        var champ = FerventChampionFactory.Create(_alice);
 
-        // Not on the battlefield yet → reducer inactive.
-        EquipCostReductionEffect.ReductionForTarget(champ).Should().Be(0,
-            "the equip-cost reducer is gated on Fervent Champion being on the battlefield");
+        // Not on the battlefield yet.
+        EquipCostReductionAbility.For(champ, _alice).Should().Be(0,
+            "the static ability works only while Fervent Champion is on the battlefield");
 
-        // Move it onto the battlefield via the zone pipeline so the lifecycle
-        // binder registers.
         champ.Zone = ZoneType.Battlefield;
-        eventBus.Publish(new CardMovedEvent(champ, ZoneType.Hand, ZoneType.Battlefield));
-        EquipCostReductionEffect.ReductionForTarget(champ).Should().Be(3,
-            "on the battlefield the {3}-less reduction is active for Fervent Champion as the equip target");
+        _alice.Zones.Battlefield.AddCard(champ);
+        EquipCostReductionAbility.For(champ, _alice).Should().Be(3);
+        EquipCostReductionAbility.For(champ, _bob).Should().Be(0,
+            "\"equip abilities you activate\": only its controller's (CR 109.5)");
     }
 }

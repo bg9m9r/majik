@@ -17,7 +17,7 @@ namespace Majik.Core.Tests.CardData;
 /// <summary>
 /// Production-wiring tests for the controlled-but-not-owned cross-battlefield
 /// enumeration of a CR 613.1f Layer-6 group ability-grant
-/// (<see cref="GrantAbilityToGroupStaticEffect"/>).
+/// (<c>AbilityEffects</c>).
 ///
 /// <para>The whole-board gatherer (<see cref="BattlefieldGroupGatherer.WholeBattlefield"/>)
 /// + the factories' explicit players-provider overload were already covered by

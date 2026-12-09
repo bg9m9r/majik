@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "layer": {
+      "type": "string"
+    },
+    "sourceInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "sourceName": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "sourceInstanceId",
+    "sourceName",
+    "layer",
+    "description"
+  ],
+  "type": "object"
+}

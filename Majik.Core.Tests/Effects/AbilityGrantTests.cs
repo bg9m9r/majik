@@ -18,7 +18,7 @@ namespace Majik.Core.Tests.Effects;
 /// <summary>
 /// CR 613.1f — Layer 6 ability-grant subsystem coverage.
 ///
-/// <see cref="GrantAbilityEffect"/> projects a full <see cref="IAbility"/>
+/// <c>AbilityEffects</c> projects a full <see cref="IAbility"/>
 /// onto a target permanent's <see cref="Card.Abilities"/> list while the
 /// grant's source is on the battlefield. Tests cover:
 ///

@@ -49,8 +49,6 @@ set -uo pipefail
 # Tests that fail now and then for no fault of the change, as Class.Method.
 # Add one only with an open issue; remove it when the issue is fixed.
 FLAKY_TESTS=(
-    FerventChampionFactoryTests.EquipTargetingFerventChampion_OnlyAppliesWhileOnBattlefield  # 3802
-    BlockEnumerationTests.Search_DoesNotChump_WhenSafe                                       # 4550
 )
 MAX_ATTEMPTS=3  # a flaky run that failed this often is not run or enqueued again
 
@@ -840,7 +838,7 @@ main() {
     export DOTNET_CLI_UI_LANGUAGE=en UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1
     # A switch left in the caller's shell would make a guard write, not check.
     local left
-    for left in $(compgen -e | grep '^MAJIK_UPDATE_'); do unset "$left"; done
+    for left in $(compgen -e | grep -E '^MAJIK_(UPDATE|REGEN)_'); do unset "$left"; done
 
     local logs=${TMPDIR:-/tmp}/pr-refresh-logs
     mkdir -p "$logs"

@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="TypeEffects.Animation"/> + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (see <see cref="ManlandCycleTests"/>), but unlike the rest of the cycle the
 /// animated body also gains a granted activated ability
-/// (<c>{0}: Switch P/T</c>) via <see cref="GrantAbilityEffect"/> +
+/// (<c>{0}: Switch P/T</c>) via <c>AbilityEffects</c> +
 /// <see cref="Majik.Core.Effects.PtEffects.SwitchPt"/> (CR 613.7d).
 /// </summary>
 [Trait("Color", "C")]

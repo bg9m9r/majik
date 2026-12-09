@@ -1,0 +1,16 @@
+{
+  "properties": {
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "step": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "step",
+    "playerId"
+  ],
+  "type": "object"
+}
