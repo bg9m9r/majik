@@ -104,14 +104,14 @@ public static class AureliaTheWarleaderFactory
             return true;
         });
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: on first attack each turn, untap all creatures you control + an additional combat phase",
-            () =>
+            rc =>
             {
                 // "untap ALL creatures you control" (CR 701.20a) — including
                 // Aurelia herself (printed "all", not "all other"). Untapping an
                 // already-untapped creature is a no-op.
-                foreach (var c in (card.Controller ?? owner).Zones.Battlefield.GetCards()
+                foreach (var c in rc.You(card).Zones.Battlefield.GetCards()
                              .Creatures().ToList())
                 {
                     Majik.Core.Primitives.Fx.Untap(c);

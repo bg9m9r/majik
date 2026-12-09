@@ -138,7 +138,7 @@ public static class AugurOfBolasFactory
             "rest on bottom",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var result = await ResolveEtbAsync(controller, ctx, choosePick).ConfigureAwait(false);
                 onEtbResolved?.Invoke(result);
             });

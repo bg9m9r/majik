@@ -99,10 +99,10 @@ public static class AtraxaGrandUnifierFactory
         //    them into your hand and the rest on the bottom of your
         //    library in a random order."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: reveal top 10, take one of each card type to hand, " +
             "rest to bottom of library in random order",
-            () => ResolveEtb(owner));
+            rc => ResolveEtb(rc.You(card)));
 
         var etb = new TriggeredAbility(
             source: card,

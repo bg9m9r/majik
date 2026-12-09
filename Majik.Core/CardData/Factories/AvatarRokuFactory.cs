@@ -137,7 +137,7 @@ public static class AvatarRokuFactory
             $"Firebending {amount}: add {amount} red mana until end of combat",
             rc =>
             {
-                var controller = creature.Controller ?? owner;
+                var controller = rc.You(creature);
                 controller.AddManaToPool(redMana, rc.ManaSource(creature), Majik.Core.Mana.ManaDuration.Combat);
             });
 

@@ -126,13 +126,13 @@ public static class AtarkaWorldRenderFactory
         // attacking Dragon Atarka's controller controls (idempotent —
         // keyword set dedupes).
         // ----------------------------------------------------------------
-        var grantEffect = new Effect(
+        var grantEffect = Effect.WithContext(
             $"{CardName}: each attacking Dragon you control gains {GrantedDoubleStrike} EOT",
-            () =>
+            rc =>
             {
                 if (attackingCreaturesSource == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
 
                 foreach (var atk in attackers)

@@ -143,16 +143,16 @@ public static class AnimPakalThousandthMoonFactory
         IEventBus? eventBus,
         ReplacementBus? replacements)
     {
-        var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
+        var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, ability) =>
             // "Whenever you attack" — only when Anim Pakal's controller is the
             // attacking player (CR 508.1 / 109.5) ...
-            ReferenceEquals(e.Combat.AttackingPlayer, card.Controller ?? owner) &&
+            ReferenceEquals(e.Combat.AttackingPlayer, Triggers.You(ability, owner)) &&
             // ... "with one or more non-Gnome creatures" (CR 205.3 subtype gate).
             AttackIncludesNonGnomeCreature(e.Combat));
 
         var effect = new Effect(
             $"{CardName}: +1/+1 counter, then create X tapped & attacking 1/1 Gnome artifact creatures",
-            rc => ResolveAttackTriggerAsync(rc, card, owner, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Replacements(rc, replacements)));
+            rc => ResolveAttackTriggerAsync(rc, card, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -169,11 +169,10 @@ public static class AnimPakalThousandthMoonFactory
     private static async ValueTask ResolveAttackTriggerAsync(
         ResolutionContext ctx,
         Creature card,
-        Player owner,
         IEventBus? eventBus,
         ReplacementBus? replacements)
     {
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
 
         // CR 608.2 — resolve in printed order. (1) "put a +1/+1 counter on Anim
         // Pakal" FIRST, routed through the replacement bus (Hardened Scales etc.)

@@ -127,7 +127,7 @@ public static class ArchonOfCrueltyFactory
         IEffect BuildEffect(Func<TriggeredAbility?> getTrigger, string label) =>
             new Effect(
                 $"{CardName}: {label} — target opponent sacs creature/planeswalker, discards, loses {LifeSwing}; you draw, gain {LifeSwing}",
-                rc => ResolveTriggerBodyAsync(getTrigger(), card, owner, targetAgent, ResolvingGame.EventBus(rc, eventBus)));
+                rc => ResolveTriggerBodyAsync(getTrigger(), rc.You(card), targetAgent, ResolvingGame.EventBus(rc, eventBus)));
 
         // ----------------------------------------------------------------
         // ETB trigger — "Whenever this creature enters, …"
@@ -170,12 +170,10 @@ public static class ArchonOfCrueltyFactory
     // --- Trigger body (CR 701.16 / 701.8 / 119.3 / 120.1) -----------------
     private static async ValueTask ResolveTriggerBodyAsync(
         TriggeredAbility? trigger,
-        Creature card,
-        Player owner,
+        Player controller,
         IPlayerAgent? targetAgent,
         IEventBus? eventBus)
     {
-        var controller = card.Controller ?? owner;
         var opponent = ResolveTargetOpponent(trigger);
         if (opponent is null) return; // no target chosen → no-op
 

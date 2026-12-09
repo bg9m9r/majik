@@ -132,9 +132,9 @@ public static class AbhorrentOculusFactory
         // rationale.
         // ----------------------------------------------------------------
         var opponentUpkeepCondition = new EventTriggerCondition<StepStartedEvent>(
-            (e, _) =>
+            (e, ability) =>
                 e.StepType == StepStateType.Upkeep
-                && !ReferenceEquals(e.Player, card.Controller ?? owner));
+                && !ReferenceEquals(e.Player, Triggers.You(ability, owner)));
 
         // CR 701.59 — resolve manifest dread for the trigger's
         // controller (Oculus's controller, not the player whose upkeep
@@ -143,10 +143,10 @@ public static class AbhorrentOculusFactory
         // changes between triggering + resolution).
         var capturedCard = card;
         var capturedZones = zones;
-        var manifestDreadEffect = new Effect(
+        var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
-            () => ManifestDreadEffect.Resolve(
-                capturedCard.Controller ?? owner,
+            rc => ManifestDreadEffect.Resolve(
+                rc.You(capturedCard),
                 capturedZones));
 
         var opponentUpkeepTrigger = new TriggeredAbility(

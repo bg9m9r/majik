@@ -112,9 +112,9 @@ public static class ArchmageOfRunesFactory
         // Card-type gate: Instant or Sorcery (CR 300.1 / 307.1). One event →
         // one match → one stack object (CR 603.3). Same shape as Sram's
         // cast-draw trigger.
-        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var castCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
-            var liveController = card.Controller ?? owner;
+            var liveController = Triggers.You(ability, owner);
             if (!ReferenceEquals(e.Spell.Controller, liveController))
             {
                 return false;
@@ -125,11 +125,11 @@ public static class ArchmageOfRunesFactory
                 || spellCard.HasType(CardType.Sorcery);
         });
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (whenever you cast an instant or sorcery spell)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

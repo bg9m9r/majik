@@ -123,9 +123,9 @@ public static class AbolethSpawnFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: untap target opponent creature + haste EOT (control-grant deferred)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 if (etb.ChosenTargets.Count == 0 || etb.ChosenTargets[0].Count == 0) return;
@@ -139,7 +139,7 @@ public static class AbolethSpawnFactory
                 // resolution. If the target's controller is now the same as
                 // Aboleth Spawn's, the printed text no longer applies (and
                 // gaining control of your own creature is a no-op anyway).
-                var myController = card.Controller ?? owner;
+                var myController = rc.You(card);
                 if (ReferenceEquals(target.Controller, myController)) return;
 
                 // CR 701.20 — Untap. The "Untap that creature" half is

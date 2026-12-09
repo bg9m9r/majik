@@ -108,7 +108,7 @@ public static class AmaliaBenavidesAguirreFactory
             $"{CardName}: explore, then destroy all other creatures if power is exactly {WipePowerThreshold} (whenever you gain life)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 701.40 — Amalia explores herself; a non-land top puts the
                 // +1/+1 counter on Amalia (raising her power before the check).

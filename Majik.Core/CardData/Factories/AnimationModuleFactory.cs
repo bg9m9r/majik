@@ -191,7 +191,7 @@ public static class AnimationModuleFactory
                 if (trigger is null) return;
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var triggerController = card.Controller ?? owner;
+                var triggerController = ctx.You(card);
 
                 // "You may pay {1}" — consult the controller's agent.
                 // v1 falls back to "auto-pay if able" (Daze / Lightning

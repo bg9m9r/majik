@@ -128,7 +128,7 @@ public static class BatterskullFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var ctrl = card.Controller ?? owner;
+                var ctrl = rc.You(card);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Germ",
