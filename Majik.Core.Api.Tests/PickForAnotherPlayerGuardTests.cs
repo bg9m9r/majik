@@ -8,9 +8,10 @@ namespace Majik.Core.Api.Tests;
 /// #3880 — "a chosen player picks cards for another player" (Tasigur, the
 /// Golden Fang; Gifts Ungiven; CR 113.3) goes through the one step,
 /// <c>PickForAnotherPlayer.PickAsync</c>, whose request tells a bot the pick is
-/// made for someone else. A card definition that fetches another player's
-/// agent itself and asks it for a card pick (a prompt meant for choosing for
-/// yourself, so a bot hands over its best card) fails this test.
+/// made for someone else. A card definition that asks another player's seat
+/// for a card pick itself (a prompt meant for choosing for yourself, so a bot
+/// hands over its best card) fails this test: through the decisions channel
+/// (#5172) or with an agent it fetched.
 /// </summary>
 public sealed class PickForAnotherPlayerGuardTests
 {
@@ -23,10 +24,17 @@ public sealed class PickForAnotherPlayerGuardTests
     /// <summary>An agent fetched and asked for a pick in one expression.</summary>
     private static readonly Regex InlineFetchAndPick = new(@"AgentRegistry\.Get\((\w+)\)\s*[?!]?\s*\.\s*(?:" + PickPrompt + ")");
 
-    /// <summary>A pick asked as a decision (#4613): the first argument is who
-    /// is asked, or the second where the agent is passed in the first.</summary>
-    private static readonly Regex NativePick = new(
-        @"(?<!EffectQuestions)\.\s*LibraryPickAsync\(\s*(\w+)\s*,|EffectQuestions\s*\.\s*LibraryPickAsync\(\s*\w+\s*,\s*(\w+)\s*,");
+    /// <summary>The same picks as questions on the decisions channel
+    /// (<c>EffectQuestions</c>), which name the player asked first.</summary>
+    private const string PickQuestion = "MayFromPileAsync|FromPileAsync|FromRevealedAsync|LibraryPickAsync";
+
+    /// <summary>A pick asked through the channel, or built as its record: the
+    /// player asked is the first argument. <c>EffectQuestions.X(agent, who</c>
+    /// names the agent first and the player second.</summary>
+    private static readonly Regex ChannelPick = new(
+        @"(?:(?<!EffectQuestions\s*)\.\s*(?:" + PickQuestion + @")\(\s*" +
+        @"|EffectQuestions\s*\.\s*(?:" + PickQuestion + @")\(\s*[^,()]+,\s*" +
+        @"|new\s+ChooseOne<ICard>\(\s*)(\w+)\s*,");
 
     /// <summary>Names that hold the acting player: the controller, caster or
     /// owner asking its own seat.</summary>
@@ -37,7 +45,8 @@ public sealed class PickForAnotherPlayerGuardTests
     /// for a pick themselves. Each moves onto the step under #3880.</summary>
     private static readonly HashSet<string> NotYetOnTheStep = new(StringComparer.Ordinal)
     {
-        // The opponent separates the revealed cards into two piles (CR 700.4).
+        // The opponent separates the revealed cards into two piles (CR 700.3),
+        // asking their own seat one card at a time.
         "Majik.Core/CardData/Factories/FactOrFictionFactory.cs",
     };
 
@@ -51,6 +60,8 @@ public sealed class PickForAnotherPlayerGuardTests
             var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
             if (rel.Contains("/obj/") || rel.Contains("/bin/")) continue;
             if (rel.EndsWith("/PickForAnotherPlayer.cs", StringComparison.Ordinal)) continue;
+            // The channel itself and its shared wordings: no card definition.
+            if (rel.StartsWith("Majik.Core/Decisions/", StringComparison.Ordinal)) continue;
             var code = StripComments(File.ReadAllText(path));
             if (Offends(code)) found.Add(rel);
         }
@@ -65,8 +76,11 @@ public sealed class PickForAnotherPlayerGuardTests
     [InlineData("var agent = AgentRegistry.Get(opponent);\nvar pick = await agent.ChooseFromRevealedAsync(ctx, all, eligible, false, label);")]
     [InlineData("var a = ctx.Agent ?? Majik.Core.Players.Agents.AgentRegistry.Get(targetOpponent);\nvar c = a?.ChooseFromPileAsync(targetOpponent, cards, label, BotIntent.Removal);")]
     [InlineData("var c = await AgentRegistry.Get(opp)!.ChooseLibraryPickAsync(null, cards, label);")]
+    [InlineData("var pick = await ctx.Decisions\n    .MayFromPileAsync(opponent, cards, label, BotIntent.Removal);")]
+    [InlineData("var pick = await PlayerDecisions.Of(victim).FromRevealedAsync(victim, view, all, eligible, false, label);")]
+    [InlineData("var pick = await EffectQuestions.FromPileAsync(agent, opponent, cards, label, intent, false, ct);")]
+    [InlineData("var d = new ChooseOne<ICard>(targetOpponent, cx, cards);")]
     [InlineData("var c = await ctx.Decisions.LibraryPickAsync(opponent, ctx.Game, cards, label, ctx.Ct);")]
-    [InlineData("var c = await PlayerDecisions.Of(opp).LibraryPickAsync(\n    opp, null, cards, label);")]
     [InlineData("var c = await EffectQuestions.LibraryPickAsync(agent, targetOpponent, ctx.Game, cards, label, ctx.Ct);")]
     public void TheCheck_CatchesAPickAskedOfAnotherSeat(string code) =>
         Offends(code).Should().BeTrue();
@@ -77,19 +91,15 @@ public sealed class PickForAnotherPlayerGuardTests
             .Should().BeFalse();
 
     [Theory]
-    [InlineData("var c = await ctx.Decisions.LibraryPickAsync(controller, ctx.Game, cards, label, ctx.Ct);")]
-    [InlineData("var c = await EffectQuestions.LibraryPickAsync(agent, searcher, ctx.Game, cards, label, ctx.Ct);")]
-    public void TheCheck_AllowsAPlayersOwnDecision(string code) =>
+    [InlineData("var pick = await ctx.Decisions.FromPileAsync(controller, cards, label, intent);")]
+    [InlineData("var pick = await EffectQuestions.FromRevealedAsync(agent, controller, view, all, eligible, true, label, ct);")]
+    public void TheCheck_AllowsAPlayersOwnPickThroughTheChannel(string code) =>
         Offends(code).Should().BeFalse();
 
     private static bool Offends(string code)
     {
-        foreach (Match m in NativePick.Matches(code))
-        {
-            var who = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-            // A declaration of the question itself names a type, not a player.
-            if (who is not "this" and not "IPlayerAgent" && !ActingPlayer.IsMatch(who)) return true;
-        }
+        foreach (Match m in ChannelPick.Matches(code))
+            if (!ActingPlayer.IsMatch(m.Groups[1].Value)) return true;
         foreach (Match m in InlineFetchAndPick.Matches(code))
             if (!ActingPlayer.IsMatch(m.Groups[1].Value)) return true;
         foreach (Match m in AgentFetch.Matches(code))

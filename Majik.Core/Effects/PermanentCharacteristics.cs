@@ -15,7 +15,7 @@ public class PermanentCharacteristics
     /// copy-effect (Layer 1) pass. Seeded by
     /// <see cref="ContinuousEffectsService.Compute(Majik.Core.Cards.Permanent)"/>
     /// from the printed <see cref="Majik.Core.Cards.ICard.Name"/>, then
-    /// OVERWRITTEN by an active <see cref="CopyCharacteristicsEffect"/> (CR
+    /// OVERWRITTEN by an active <see cref="CopyEffects"/> (CR
     /// 707.2 — name is a copiable value). The runtime
     /// <see cref="Majik.Core.Cards.Card.Name"/> stays immutable; this slot is
     /// the layer-system surface read back via
@@ -29,7 +29,7 @@ public class PermanentCharacteristics
     /// CR 707.2 / CR 613.2 (Layer 1) — the permanent's effective MANA COST
     /// string after the copy-effect (Layer 1) pass. Seeded from the printed
     /// <see cref="Majik.Core.Cards.ICard.ManaCost"/>, then overwritten by an
-    /// active <see cref="CopyCharacteristicsEffect"/> (CR 707.2 — mana cost is a
+    /// active <see cref="CopyEffects"/> (CR 707.2 — mana cost is a
     /// copiable value, and mana value is derived from it per CR 202.3). Read
     /// back via <see cref="Majik.Core.Cards.Permanent.GetEffectiveManaCost"/>.
     /// </summary>

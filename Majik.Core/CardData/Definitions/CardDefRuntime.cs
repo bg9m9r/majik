@@ -86,7 +86,7 @@ public static class CardDefRuntime
     /// service is consumed by ability-path verbs that register a CR 613
     /// continuous effect at resolution — currently the <c>gain_control</c>
     /// (Threaten / Zealous Conscripts) family, whose ETB / activated-ability
-    /// form installs a <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/>
+    /// form installs a <see cref="Majik.Core.Effects.ControlEffects"/>
     /// + an until-EOT haste grant against this service. This is the ABILITY-path
     /// analogue of the <paramref name="continuous"/> argument
     /// <see cref="BuildSpellDefinitionFromEffects"/> already threads on the SPELL
@@ -2367,7 +2367,7 @@ public static class CardDefRuntime
             });
     }
 
-    internal static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card)
+    internal static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card, PumpSelfRider? rider = null)
     {
         // CR 611 / CR 514.2 — the Subject=self +X/+X (signed: also −X/−X) verb.
         // Registers a Layer-7c PumpUntilEndOfTurnEffect on the SOURCE creature's
@@ -2385,8 +2385,13 @@ public static class CardDefRuntime
         // the legacy null-context path (Effect.Execute) falls back to the card.
         var p = def.Power;
         var t = def.Toughness;
+        var perP = rider?.PowerPerX ?? 0;
+        var perT = rider?.ToughnessPerX ?? 0;
+        static string Leg(int number, int perX) =>
+            perX != 0 ? (perX < 0 ? "-X" : "+X") : (number < 0 ? $"{number}" : $"+{number}");
+        var gains = rider?.Keyword is { } named ? $" and gains {named}" : string.Empty;
         return new Effect(
-            $"{card.Name}: gets {(p < 0 ? "" : "+")}{p}/{(t < 0 ? "" : "+")}{t} until EOT",
+            $"{card.Name}: gets {Leg(p, perP)}/{Leg(t, perT)}{gains} until EOT",
             ctx =>
             {
                 var subject = ctx.Source ?? (card as Permanent);
@@ -2395,8 +2400,14 @@ public static class CardDefRuntime
                     && !ctx.SourceHasLeft(subject) // CR 400.7
                     && subject.ActiveEffects != null)
                 {
+                    var x = rider?.ReadX(ctx, subject) ?? 0;
                     subject.ActiveEffects.Register(
-                        PtEffects.PumpUntilEndOfTurn(subject, p, t));
+                        PtEffects.PumpUntilEndOfTurn(subject, p + (perP * x), t + (perT * x)));
+                    if (rider?.Keyword is { } keyword)
+                    {
+                        subject.ActiveEffects.Register(
+                            AbilityEffects.GrantUntilEndOfTurn(subject, keyword));
+                    }
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2956,7 +2967,7 @@ public static class CardDefRuntime
         // CR 613.2 / CR 514.2 — the Threaten / Act of Treason / Zealous
         // Conscripts family. Reads the chosen PERMANENT off ChosenTargets at the
         // reserved index and, until end of turn, swaps its real controller to
-        // the spell/ability controller via a TemporaryControlChangeEffect on the
+        // the spell/ability controller via a ControlEffects on the
         // live continuous-effects service (control reverts at cleanup). Composes
         // the standard Threaten rider: untap the permanent (so a stolen creature
         // can attack) and — for a creature — grant it haste until end of turn
@@ -2986,7 +2997,7 @@ public static class CardDefRuntime
         // creature for as long as this creature remains on the battlefield"): the
         // control change lasts past end of turn and reverts when THIS card (the
         // ability's source) leaves the battlefield. Built by handing the
-        // TemporaryControlChangeEffect an `until` predicate keyed on the source's
+        // ControlEffects an `until` predicate keyed on the source's
         // zone; the effect then doesn't expire at cleanup and the service prunes
         // it (firing the revert) the moment the source departs (CR 611.2b).
         var whileSourceOnBattlefield = string.Equals(
@@ -3032,16 +3043,12 @@ public static class CardDefRuntime
                 // CR 613.2 — only swap if we don't already control it.
                 if (!ReferenceEquals(permanent.Controller, controller))
                 {
-                    // CR 611.2b — a "for as long as this remains on the
-                    // battlefield" steal carries an `until` predicate keyed on
-                    // the source card's zone; the EOT (Threaten) steal carries
-                    // none. The captured `sourceCard` is the ability's own
-                    // permanent — when it leaves play the service prunes this
-                    // effect and OnExpired restores the prior controller.
-                    Func<bool>? until = whileSourceOnBattlefield
-                        ? () => sourceCard.Zone == ZoneType.Battlefield
-                        : null;
-                    continuousInPlay.Register(new TemporaryControlChangeEffect(permanent, controller, until));
+                    // CR 611.2b — "for as long as this remains on the
+                    // battlefield" ends with the ability's own permanent; the
+                    // Threaten steal ends at cleanup (CR 514.2).
+                    continuousInPlay.Register(whileSourceOnBattlefield
+                        ? ControlEffects.GainWhileOnBattlefield(permanent, controller, sourceCard)
+                        : ControlEffects.GainUntilEndOfTurn(permanent, controller));
                 }
 
                 // CR 701.21 — "Untap that permanent."

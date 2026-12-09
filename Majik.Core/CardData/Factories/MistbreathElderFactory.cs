@@ -121,19 +121,16 @@ public static class MistbreathElderFactory
             .Cast<ICard>()
             .ToList();
 
-        var agent = AgentRegistry.Get(controller);
+        var decisions = PlayerDecisions.Of(controller);
 
         if (others.Count > 0)
         {
             // Mandatory return — the agent only chooses WHICH (CR 701.20).
-            ICard? chosen = others[0];
-            if (agent != null)
-            {
-                chosen = await agent
-                    .ChooseFromBattlefieldAsync(controller, others, BotIntent.Bounce)
+            var chosen = decisions.IsSeated(controller)
+                ? await decisions
+                    .FromBattlefieldAsync(controller, others, BotIntent.Bounce)
                     .ConfigureAwait(false)
-                    ?? others[0];
-            }
+                : others[0];
 
             Fx.BounceToHand(chosen, zoneService);
 
@@ -148,9 +145,9 @@ public static class MistbreathElderFactory
         // (CR 603.6e otherwise-branch; CR 701.20.) Reached only when the
         // controller controls no other creature.
         bool bounceSelf = true; // deterministic default: bounce self.
-        if (agent != null)
+        if (decisions.IsSeated(controller))
         {
-            bounceSelf = await PlayerDecisions.Of(controller)
+            bounceSelf = await decisions
                 .MayAsync(
                     controller, null, $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
                 .ConfigureAwait(false);

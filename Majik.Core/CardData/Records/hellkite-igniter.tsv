@@ -1,0 +1,5 @@
+card	line	proved by	text
+Hellkite Igniter	hash	4760a4284481be50	
+Hellkite Igniter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{R}{R} Creature — Dragon 5/5
+Hellkite Igniter	1	PrintedSelfPumpRiderInAGameTests.HellkiteIgniter_AttacksTheTurnItIsCast, PrintedSelfPumpRiderInAGameTests.HellkiteIgniter_Flies	Flying, haste
+Hellkite Igniter	2	PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{1}{R}: This creature gets +X/+0 until end of turn, where X is the number of artifacts you control.

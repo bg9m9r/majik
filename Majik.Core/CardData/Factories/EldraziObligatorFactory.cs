@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   At resolution the verb (CR 601.2b / 603.4) prompts the controller's agent
 ///   yes/no; on "yes" it pays {1}{C} via <see cref="Player.PayMana"/> and, only
 ///   if the payment succeeds, registers a CR 613.2 / CR 514.2
-///   <see cref="TemporaryControlChangeEffect"/> on the live per-game
+///   <see cref="ControlEffects"/> on the live per-game
 ///   <see cref="ContinuousEffectsService"/> (control reverts at cleanup), untaps
 ///   the stolen creature (CR 701.21), and grants it haste until end of turn
 ///   (CR 302.6). Declining, or an unpayable {1}{C}, skips the entire "if you do"
@@ -85,7 +85,7 @@ public static class EldraziObligatorFactory
     /// Construct a fully-wired Eldrazi Obligator. When
     /// <paramref name="continuousEffects"/> is supplied, the cast-trigger
     /// optional <c>gain_control</c> effect registers its CR 613
-    /// <see cref="TemporaryControlChangeEffect"/> (+ untap + haste rider)
+    /// <see cref="ControlEffects"/> (+ untap + haste rider)
     /// against that service at resolution once the optional {1}{C} is paid. This
     /// is the overload the SourceGen-emitted effects-aware dispatcher routes to
     /// in production (GameFacade's instance-swap rebuild — CR 613.7c).

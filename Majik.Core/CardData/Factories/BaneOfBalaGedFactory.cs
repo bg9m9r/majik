@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -135,20 +136,9 @@ public static class BaneOfBalaGedFactory
                     var agent = agentSelector?.Invoke(victim);
                     if (agent != null)
                     {
-                        pick = await agent.ChooseFromBattlefieldAsync(
-                                victim,
-                                candidates,
-                                Cards.BotIntent.Removal).ConfigureAwait(false);
-                        // CR 608.2b — illegal-on-resolution guard. If the agent
-                        // returns something no longer on the defender's
-                        // battlefield (or null), fall back to the first
-                        // candidate.
-                        if (pick == null
-                            || pick.Zone != ZoneType.Battlefield
-                            || !ReferenceEquals(pick.Controller, victim))
-                        {
-                            pick = candidates[0];
-                        }
+                        pick = await AgentDecisions.Of(agent)
+                            .FromBattlefieldAsync(victim, candidates, Cards.BotIntent.Removal)
+                            .ConfigureAwait(false);
                     }
                     else
                     {

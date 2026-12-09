@@ -41,11 +41,9 @@ internal sealed record LegacyCapture(BoardState Board, IReadOnlyList<ActiveEffec
 ///   is a static ability <b>of that object</b>, so the engine finds it in the view
 ///   and an effect that removes the object's abilities stops it (CR 613.6); any
 ///   other effect is one a spell or ability created (CR 611.2);</item>
-///   <item>the control-change class is data (<see cref="LayerPart.Control"/>): the
-///   legacy pipeline special-cases it, outside its <c>Apply</c>;</item>
 ///   <item>an <see cref="IDefinedEffect"/> is data already and is taken as it is
-///   (structural steps 6.6 to 6.8, #4588, #4589, #4590: every type, colour, keyword,
-///   "loses all abilities", and power and toughness effect of the engine);</item>
+///   (structural steps 6.6 to 6.8, #4588, #4589, #4590, #5158: every copy, control, type,
+///   colour, keyword, "loses all abilities", and power and toughness effect of the engine);</item>
 ///   <item>every other class is an <see cref="LayerPart.Opaque"/> part: the set of
 ///   objects it affects is its own <see cref="ContinuousEffect.AppliesTo(Permanent)"/>,
 ///   asked when the part first applies, and what it does is its own
@@ -107,17 +105,6 @@ internal static class LegacyBoard
             // CR 613.7b: when the game's timestamp authority stamped its creation.
             var stamp = effect.CreatedAt;
 
-            if (ControlChange(effect) is var (target, controller))
-            {
-                // CR 613.1b: the latest control effect on the object wins, which
-                // is what timestamp order within layer 2 gives.
-                if (!byRef.ContainsKey(target.Ref)) continue;
-                created.Add(new ActiveEffect(
-                    new ContinuousEffectDef(Selector.Source, [new LayerPart.Control(PlayerSelector.Player(controller.Ref))], DurationDef.Indefinite),
-                    target.Ref, controller.Ref, stamp, [target.Ref], ExpiresAt.Never));
-                continue;
-            }
-
             if (!effect.ChangesCharacteristics) continue;
 
             // #4588: an effect that is data goes to the engine as it is.
@@ -171,12 +158,6 @@ internal static class LegacyBoard
 
     private static readonly Lazy<ImmutableHashSet<CardSubtype>> EveryCreatureType =
         new(() => CreatureTypes.AllSubtypes.ToImmutableHashSet());
-
-    private static (Permanent Target, Player Controller)? ControlChange(ContinuousEffect effect) => effect switch
-    {
-        ControlEffect e => (e.Target, e.NewController),
-        _ => null,
-    };
 
     private static Sublayer SublayerOf(Layer layer) => layer switch
     {
@@ -235,6 +216,33 @@ internal static class LegacyBoard
             Power = creature is null ? row.Power : creature.Power,
             Toughness = creature is null ? row.Toughness : creature.Toughness,
         };
+    }
+
+    /// <summary>
+    /// An object's own power and toughness abilities as static abilities, bound to
+    /// <paramref name="bearer"/>: the card's, or the ones a copy effect gives it.
+    /// </summary>
+    internal static IEnumerable<AbilityInstance> OwnPowerToughness(
+        CharacteristicPowerToughness? defining, PowerToughnessModifier? modifier,
+        Permanent bearer, ContinuousEffectsService? layers)
+    {
+        if (defining is not null)
+        {
+            // CR 604.3, 613.4a: it defines the numbers in every zone, in layer 7a.
+            var formula = new PtFormula(
+                defining.Power is { } power ? new LegacyQuantity(power, bearer, layers) : null,
+                defining.Toughness is { } toughness ? new LegacyQuantity(toughness, bearer, layers) : null);
+            yield return AbilityInstance.Printed(new AbilityDef.Static(
+                ContinuousEffectDef.Of(Selector.Source, new LayerPart.PtCda(formula)), characteristicDefining: true));
+        }
+        if (modifier is not null)
+        {
+            // CR 613.4c, 113.6: its own "gets +N/+N", on the battlefield only.
+            var formula = new PtFormula(
+                new LegacyQuantity(modifier.Power, bearer, layers), new LegacyQuantity(modifier.Toughness, bearer, layers));
+            yield return AbilityInstance.Printed(new AbilityDef.Static(
+                ContinuousEffectDef.Of(Selector.Source, new LayerPart.PtModify(formula))));
+        }
     }
 
     /// <summary>A card of the game and what its board object is built from.</summary>
@@ -305,23 +313,8 @@ internal static class LegacyBoard
 
             // CR 708.2: a face-down permanent has none of its card's abilities.
             if (permanent.IsFaceDown || CharacteristicContext.For(permanent, layers) is null) return captured;
-            if (permanent.CharacteristicPowerToughness is { } defining)
-            {
-                // CR 604.3, 613.4a: it defines the numbers in every zone, in layer 7a.
-                var formula = new PtFormula(
-                    defining.Power is { } power ? new LegacyQuantity(power, permanent, layers) : null,
-                    defining.Toughness is { } toughness ? new LegacyQuantity(toughness, permanent, layers) : null);
-                captured.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(
-                    ContinuousEffectDef.Of(Selector.Source, new LayerPart.PtCda(formula)), characteristicDefining: true)));
-            }
-            if (permanent.PowerToughnessModifier is { } modifier)
-            {
-                // CR 613.4c, 113.6: its own "gets +N/+N", on the battlefield only.
-                var formula = new PtFormula(
-                    new LegacyQuantity(modifier.Power, permanent, layers), new LegacyQuantity(modifier.Toughness, permanent, layers));
-                captured.Abilities.Add(AbilityInstance.Printed(new AbilityDef.Static(
-                    ContinuousEffectDef.Of(Selector.Source, new LayerPart.PtModify(formula)))));
-            }
+            captured.Abilities.AddRange(OwnPowerToughness(
+                permanent.CharacteristicPowerToughness, permanent.PowerToughnessModifier, permanent, layers));
             return captured;
         }
 
@@ -344,6 +337,7 @@ internal static class LegacyBoard
                 Tapped = onBattlefield && permanent!.IsTapped,
                 IsToken = permanent is { IsToken: true },
                 Attacking = onBattlefield && permanent!.IsAttacking(),
+                FaceDown = onBattlefield && permanent!.IsFaceDown,
             };
         }
     }
@@ -368,7 +362,7 @@ internal static class LegacyBoard
 
     /// <summary>A number a legacy closure computes from the live game.</summary>
     private sealed record LegacyQuantity(
-        Func<CharacteristicContext, int> Value, Permanent Bearer, ContinuousEffectsService Layers) : Quantity
+        Func<CharacteristicContext, int> Value, Permanent Bearer, ContinuousEffectsService? Layers) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>
             CharacteristicContext.For(Bearer, Layers) is { } context ? Value(context) : 0;

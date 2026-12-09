@@ -92,22 +92,21 @@ public class JsonGainControlForAsLongAsTests
     }
 
     [Fact]
-    public void TemporaryControlChangeEffect_WithUntilPredicate_DoesNotExpireAtEndOfTurn()
+    public void ForAsLongAsControl_OutlastsEndOfTurn_AndEndsWithItsKeeper()
     {
-        // Unit-level: the until-condition flips the EOT-expiry posture off.
         var ces = _game.Services.Effects;
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        var sourceOnBattlefield = true;
+        var keeper = OnBattlefield(new Creature("Keeper", "{1}{U}", 1, 1), _alice);
 
-        var eot = new TemporaryControlChangeEffect(bear, _alice);
-        eot.ExpiresAtEndOfTurn.Should().BeTrue("a null-condition steal is the Threaten until-EOT family");
+        var eot = ControlEffects.GainUntilEndOfTurn(bear, _alice);
+        eot.ExpiresAtEndOfTurn.Should().BeTrue("the Threaten family ends at cleanup");
 
-        var persistent = new TemporaryControlChangeEffect(bear, _alice, () => sourceOnBattlefield);
+        var persistent = ControlEffects.GainWhileOnBattlefield(bear, _alice, keeper);
         persistent.ExpiresAtEndOfTurn.Should()
             .BeFalse("a 'for as long as <condition>' steal outlasts end of turn (CR 611.2b)");
         persistent.IsActive().Should().BeTrue("active while the condition holds");
 
-        sourceOnBattlefield = false;
+        _game.Services.Zones.MoveCard(keeper, ZoneType.Battlefield, ZoneType.Graveyard);
         persistent.IsActive().Should().BeFalse("inactive once the condition lapses");
     }
 

@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Definitions;
 /// test path) so a verb that registers a CR 613 continuous effect — currently
 /// <see cref="GainControlEffectDef"/> (the Threaten / Zealous Conscripts "gain
 /// control until end of turn" family, which installs a
-/// <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/> + an until-EOT
+/// <see cref="Majik.Core.Effects.ControlEffects"/> + an until-EOT
 /// haste grant) — can reach it at materialization time on the ABILITY path,
 /// mirroring how <see cref="CardDefRuntime.BuildSpellDefinitionFromEffects"/>
 /// threads it on the SPELL path. Verbs that don't need it ignore the extra

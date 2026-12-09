@@ -1,0 +1,4 @@
+card	line	proved by	text
+Oran-Rief Invoker	hash	a45bdc88d8c6b1d2	
+Oran-Rief Invoker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Human Shaman 2/2
+Oran-Rief Invoker	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{8}: This creature gets +5/+5 and gains trample until end of turn.

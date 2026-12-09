@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kitsune Loreweaver	hash	9d809eee32b7b533	
+Kitsune Loreweaver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Fox Cleric 2/1
+Kitsune Loreweaver	1	PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{1}{W}: This creature gets +0/+X until end of turn, where X is the number of cards in your hand.

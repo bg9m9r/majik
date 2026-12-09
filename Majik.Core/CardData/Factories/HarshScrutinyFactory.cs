@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
@@ -141,23 +142,11 @@ public static class HarshScrutinyFactory
                         ICard? pick = null;
                         if (creatures.Count > 0)
                         {
-                            if (agent != null)
-                            {
-                                pick = await agent
-                                    .ChooseFromHandAsync(victim, creatures, BotIntent.HandHate)
-                                    .ConfigureAwait(false);
-                                if (pick == null
-                                    || pick.Zone != ZoneType.Hand
-                                    || !pick.HasType(CardType.Creature)
-                                    || !ReferenceEquals(pick.Owner, victim))
-                                {
-                                    pick = creatures[0];
-                                }
-                            }
-                            else
-                            {
-                                pick = creatures[0];
-                            }
+                            pick = agent != null
+                                ? await AgentDecisions.Of(agent)
+                                    .FromHandAsync(caster, creatures, BotIntent.HandHate, handOf: victim)
+                                    .ConfigureAwait(false)
+                                : creatures[0];
                         }
 
                         // CR 701.16 — "That player discards that card."

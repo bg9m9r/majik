@@ -1,0 +1,4 @@
+card	line	proved by	text
+Feral Animist	hash	44e45dedf54183cd	
+Feral Animist	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{G} Creature — Goblin Shaman 2/1
+Feral Animist	1	PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{3}: This creature gets +X/+0 until end of turn, where X is its power.

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -215,22 +216,16 @@ public static class DaiLiIndoctrinationFactory
 
                 if (legal.Count == 0) return;
 
+                // "You choose": the resolution's controller. An effect run by
+                // hand has none, and the handed agent answers either way.
+                var chooser = rc.Controller ?? victim;
                 // Agent pick (intent HandHate) with deterministic first-legal
                 // fallback — same posture as DespiseFactory.
-                ICard pick = legal[0];
-                if (agent != null)
-                {
-                    var chosen = await agent
-                        .ChooseFromHandAsync(victim, legal, BotIntent.HandHate)
-                        .ConfigureAwait(false);
-                    if (chosen != null
-                        && chosen.Zone == ZoneType.Hand
-                        && IsNonlandPermanentCard(chosen)
-                        && ReferenceEquals(chosen.Owner, victim))
-                    {
-                        pick = chosen;
-                    }
-                }
+                var pick = agent != null
+                    ? await AgentDecisions.Of(agent)
+                        .FromHandAsync(chooser, legal, BotIntent.HandHate, handOf: victim)
+                        .ConfigureAwait(false)
+                    : legal[0];
 
                 // CR 701.16 — "That player discards that card."
                 victim.Zones.Hand.RemoveCard(pick);
