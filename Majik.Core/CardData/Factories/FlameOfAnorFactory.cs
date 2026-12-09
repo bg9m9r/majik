@@ -229,14 +229,7 @@ public static class FlameOfAnorFactory
             // CR 121.1 — two top-of-library draws.
             for (var i = 0; i < 2; i++)
             {
-                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 704.5b — drawing from an empty library flags loss.
-                    target.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(target, top);
+                Fx.DrawCards(target, 1);
             }
         });
 

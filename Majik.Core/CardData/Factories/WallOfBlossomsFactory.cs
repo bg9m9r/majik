@@ -105,17 +105,7 @@ public static class WallOfBlossomsFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 104.3a / CR 704.5b — empty library; SBA resolves
-                    // loss on the next opportunity.
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-
-                // Move Library → Hand (CR 121).
-                Fx.CompleteDraw(controller, top);
+                Fx.DrawCards(controller, 1);
             });
 
         var etbTrigger = new TriggeredAbility(

@@ -96,10 +96,9 @@ public static class DarkConfidantFactory
                 var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
                 {
-                    // CR 120.3 — drawing from empty library is noted by the
-                    // SBA loop on the next pass. No life loss because nothing
-                    // was actually drawn.
-                    you.MarkTriedToDrawFromEmptyLibrary();
+                    // Not a draw (CR 121.1): the card is revealed and put into
+                    // the hand. An empty library has nothing to reveal, so
+                    // nothing happens (no CR 704.5b flag, no life loss).
                     return;
                 }
 

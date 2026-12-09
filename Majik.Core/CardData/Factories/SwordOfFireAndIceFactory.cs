@@ -238,12 +238,6 @@ public static class SwordOfFireAndIceFactory
     /// </summary>
     private static void DrawOne(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            player.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }

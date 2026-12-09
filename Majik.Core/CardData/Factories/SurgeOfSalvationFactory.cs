@@ -109,10 +109,11 @@ public static class SurgeOfSalvationFactory
             continuousEffects.Register(
                 RuleEffects.PlayersHaveHexproofThisTurn(new[] { caster }));
 
-            foreach (var creature in caster.Zones.Battlefield.GetCards().Creatures().ToList())
+            // CR 611.2c — "permanents you control": every type (#5299).
+            foreach (var permanent in caster.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
             {
                 continuousEffects.Register(
-                    AbilityEffects.GrantUntilEndOfTurn(creature, "Hexproof"));
+                    AbilityEffects.GrantUntilEndOfTurn(permanent, "Hexproof"));
             }
         }
 

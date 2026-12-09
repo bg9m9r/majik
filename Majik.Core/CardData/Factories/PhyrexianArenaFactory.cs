@@ -83,24 +83,16 @@ public static class PhyrexianArenaFactory
         // Triggers.OnStepBegin filters StepStartedEvent on (Upkeep,
         // controller) so it only fires on the controller's own upkeeps.
         // ----------------------------------------------------------------
-        var upkeepEffect = Effect.WithContext(
+        var upkeepEffect = new Effect(
             "Phyrexian Arena: draw a card and lose 1 life",
-            rc =>
+            async rc =>
             {
                 // CR 603.3a (#4225): "you" is the ability's controller.
                 var you = rc.You(card);
                 // Draw a card: Library → Hand (CR 120). Empty-library guard
                 // mirrors the canonical draw effect — the SBA loop notes the
                 // attempt and resolves the loss-on-empty-draw separately.
-                var top = you.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    you.MarkTriedToDrawFromEmptyLibrary();
-                }
-                else
-                {
-                    Fx.CompleteDraw(you, top, ResolvingGame.EventBus(rc, eventBus));
-                }
+                await Fx.DrawCardsAsync(you, 1, rc).ConfigureAwait(false);
 
                 // "you lose 1 life" is its own clause (CR 120.3), independent
                 // of whether a card was actually drawn — flat 1, always.

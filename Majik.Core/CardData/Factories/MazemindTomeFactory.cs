@@ -120,20 +120,14 @@ public static class MazemindTomeFactory
         // ----------------------------------------------------------------
         // {2}, {T}, Put a page counter on this artifact: Draw a card. (CR 602.1)
         // ----------------------------------------------------------------
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             "Mazemind Tome: put a page counter, draw a card",
-            rc =>
+            async rc =>
             {
                 CountersService.Add(tome, CounterType.Page, byEffect: false); // printed as a cost (CR 614.16)
 
                 var controller = rc.You(tome);
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                await Fx.DrawCardsAsync(controller, 1, rc).ConfigureAwait(false);
             });
 
         var drawAbility = new ActivatedAbility(

@@ -91,6 +91,22 @@ public static class RuleEffects
         return Lasting(() => PlayerStaticAbilities.RemoveHexproof(token), DurationDef.UntilEndOfTurn);
     }
 
+    /// <summary>CR 702.11d, 514.2 — "<paramref name="players"/> gain hexproof from
+    /// <paramref name="qualities"/> until end of turn" (Veil of Summer).</summary>
+    public static DefinedEffect PlayersHaveHexproofFromThisTurn(IEnumerable<Player> players, IEnumerable<ProtectionQuality> qualities)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(qualities);
+        var token = new object();
+        var each = qualities.ToList();
+        foreach (var player in players)
+        {
+            if (player is null) continue;
+            foreach (var quality in each) PlayerStaticAbilities.AddHexproofFrom(token, player, quality);
+        }
+        return Lasting(() => PlayerStaticAbilities.RemoveHexproofFrom(token), DurationDef.UntilEndOfTurn);
+    }
+
     /// <summary>The duration of something another registry holds:
     /// <paramref name="remove"/> runs as it ends. Give it its duration with
     /// <see cref="ContinuousEffect.UntilNextTurnOf"/>.</summary>

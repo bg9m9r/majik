@@ -1,0 +1,16 @@
+key	owner
+family:equip	#5337
+starts:Equip 	#5337
+starts:Ward	#5337
+family:cycling	#5337
+family:typecycling	#5337
+starts:Plainswalk	#4891
+starts:Islandwalk	#4891
+starts:Swampwalk	#4891
+starts:Mountainwalk	#4891
+starts:Forestwalk	#4891
+starts:Landfall — 	#4890
+starts:Threshold — 	#4890
+starts:Delirium — 	#4890
+starts:Domain — 	#4890
+starts:Raid — 	#4890

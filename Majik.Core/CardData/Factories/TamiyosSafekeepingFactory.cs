@@ -45,13 +45,6 @@ namespace Majik.Core.CardData.Factories;
 /// second keyword grant (Indestructible) and adding the 2-life rider.
 ///
 /// ## Deferred (v1 gaps — shared with the existing EOT keyword-grant family)
-/// - <b>Non-creature permanents</b>: the printed target is any "permanent you
-///   control", but <see cref="AbilityEffects.GrantUntilEndOfTurn"/> attaches to
-///   a <see cref="Creature"/> only (the continuous-effects / layer plumbing for
-///   lands, artifacts, enchantments, and planeswalkers is not yet wired). When
-///   the chosen permanent is not a creature the keyword grants are skipped —
-///   the same documented limitation as <see cref="BorosCharmFactory"/> and
-///   <see cref="SelflessSpiritFactory"/>. The 2-life rider still resolves.
 /// - <b>Target-selection controller predicate</b>: the
 ///   <see cref="TargetRequest.Description"/> conveys "permanent you control"
 ///   but the engine's structural target filtering does not yet enforce control
@@ -140,13 +133,8 @@ public static class TamiyosSafekeepingFactory
 
     private static void GrantKeywords(Permanent target)
     {
-        // The EOT keyword-grant path (AbilityEffects.GrantUntilEndOfTurn) attaches
-        // to a Creature only; the continuous-effects plumbing for non-creature
-        // permanents (lands, artifacts, enchantments, planeswalkers) is not yet
-        // wired. For those permanents the grants are skipped — a documented v1
-        // gap shared with BorosCharmFactory / SelflessSpiritFactory. The 2-life
-        // rider still resolves because the target was legal.
-        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
+        // "Target permanent": any type gains the keywords (#5299).
+        var creature = target;
         if (creature.ActiveEffects == null) return;
 
         // CR 702.11b — Hexproof. Layer-6 keyword grant with EOT expiry

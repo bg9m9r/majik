@@ -51,13 +51,8 @@ public sealed class CyclingAbility : IAbility
         Source.SetZone(ZoneType.Graveyard);
 
         // Draw one.
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.TriedToDrawFromEmptyLibrary = true;
-            return true;
-        }
-        Fx.CompleteDraw(controller, top);
+        // CR 121.1, 614.1a, 704.5b — through the draw primitive.
+        Fx.DrawCards(controller, 1);
         return true;
     }
 }

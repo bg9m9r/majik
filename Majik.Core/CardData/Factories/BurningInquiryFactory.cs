@@ -117,16 +117,7 @@ public static class BurningInquiryFactory
                 // ----------------------------------------------------------
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
-                    for (var i = 0; i < DrawCount; i++)
-                    {
-                        var top = pl.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            pl.MarkTriedToDrawFromEmptyLibrary();
-                            break;
-                        }
-                        Fx.CompleteDraw(pl, top);
-                    }
+                    Fx.DrawCards(pl, DrawCount);
                 }
 
                 // ----------------------------------------------------------

@@ -152,7 +152,7 @@ public sealed class SacrificeLookBackInAGameTests
     [Fact]
     public async Task AtAThreeSeatTable_MayhemDevilTriggersForEveryPlayersSacrifice()
     {
-        var t = LiveTable.CreateThreeSeats(
+        var t = LiveTable.Create(
             new Seat(Hand: ["Plaguecrafter"], Battlefield: ["Mayhem Devil", .. Lands("Swamp", 3)]),
             new Seat(Battlefield: ["Grizzly Bears"]),
             new Seat(Battlefield: ["Memnite"]));

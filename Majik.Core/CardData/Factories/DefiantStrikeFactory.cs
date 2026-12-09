@@ -125,12 +125,6 @@ public static class DefiantStrikeFactory
     {
         // CR 121.1 — simple top-of-library draw. Empty library flags the
         // caster for the SBA-driven loss (CR 704.5b).
-        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            caster.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(caster, top);
+        Fx.DrawCards(caster, 1);
     }
 }

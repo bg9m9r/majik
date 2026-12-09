@@ -34,9 +34,7 @@ public sealed class LiveTable
     public GameFacade Facade { get; }
     public Player Alice => Facade.Alice;
     public Player Bob => Facade.Bob;
-
-    /// <summary>The third seat of a table made by <see cref="CreateThreeSeats"/>; she
-    /// passes at every priority prompt unless <c>bob</c> script answers for her.</summary>
+    /// <summary>The third seat of a three-seat table.</summary>
     public Player Carol => Facade.Seats[2];
     public List<PromptDto> Prompts { get; } = new();
     public List<string> Problems { get; } = new();
@@ -238,42 +236,25 @@ public sealed class LiveTable
         }
     }
 
-    public static LiveTable Create(Seat alice, Seat bob)
-    {
-        List<ICard> Deck(Seat s) =>
-            Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
-                .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
-                .ToList();
-        var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
-            [new Majik.Core.Game.SeatSetup("Alice", Deck(alice)), new Majik.Core.Game.SeatSetup("Bob", Deck(bob))],
-            Repo,
-            new Majik.Core.Game.GameOptions { Observers = LayerMatrix.LayerShadows.ForNewGame() }));
-        var t = new LiveTable(facade);
-        t.Place(facade.Alice, alice);
-        t.Place(facade.Bob, bob);
-        return t;
-    }
+    public static LiveTable Create(Seat alice, Seat bob) => Create([alice, bob]);
 
-    /// <summary>A game of three seats (CR 800.1): Alice, Bob and Carol, placed as
-    /// <see cref="Create(Seat, Seat)"/> places two.</summary>
-    public static LiveTable CreateThreeSeats(Seat alice, Seat bob, Seat carol)
+    /// <summary>#5298 — a three-seat game (Alice, Bob, Carol): the third seat is
+    /// answered like Bob (plain answers; <see cref="Carol"/> for its player).</summary>
+    public static LiveTable Create(Seat alice, Seat bob, Seat carol) => Create([alice, bob, carol]);
+
+    private static LiveTable Create(Seat[] seats)
     {
         List<ICard> Deck(Seat s) =>
             Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
                 .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
                 .ToList();
+        string[] names = ["Alice", "Bob", "Carol"];
         var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
-            [
-                new Majik.Core.Game.SeatSetup("Alice", Deck(alice)),
-                new Majik.Core.Game.SeatSetup("Bob", Deck(bob)),
-                new Majik.Core.Game.SeatSetup("Carol", Deck(carol)),
-            ],
+            seats.Select((s, i) => new Majik.Core.Game.SeatSetup(names[i], Deck(s))).ToList(),
             Repo,
             new Majik.Core.Game.GameOptions { Observers = LayerMatrix.LayerShadows.ForNewGame() }));
         var t = new LiveTable(facade);
-        t.Place(facade.Seats[0], alice);
-        t.Place(facade.Seats[1], bob);
-        t.Place(facade.Seats[2], carol);
+        for (var i = 0; i < seats.Length; i++) t.Place(facade.Seats[i], seats[i]);
         return t;
     }
 
@@ -424,7 +405,7 @@ public sealed class LiveTable
         if (Expects(nameof(PassPriorityCommand)))
         {
             Tidy(me);
-            var scripted = (isAlice ? alice(p) : p.PlayerId == Bob.Id ? bob?.Invoke(p) : null) ?? new PassPriorityCommand();
+            var scripted = (isAlice ? alice(p) : bob?.Invoke(p)) ?? new PassPriorityCommand();
             // The X a test gave to Cast(..., x:) answers the cast's ChooseX prompt.
             if (scripted is CastSpellCommand cast) CastX = cast.XValue;
             return scripted;

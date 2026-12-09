@@ -110,13 +110,7 @@ public static class FalkenrathPitFighterFactory
                 // library. Empty library flags the SBA loss via
                 // MarkTriedToDrawFromEmptyLibrary (CR 704.5b, same handling
                 // as Insolent Neonate / Faithless Looting).
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var drawAbility = new ActivatedAbility(

@@ -188,11 +188,7 @@ public static class TeferiTimeRavelerFactory
                 // Draw a card (no shuffle/loss-by-empty-library handling here;
                 // the engine's draw pipeline picks that up elsewhere).
                 var drawer = teferi.Controller ?? owner;
-                var top = drawer.Zones.Library.GetCards().FirstOrDefault();
-                if (top != null)
-                {
-                    Fx.CompleteDraw(drawer, top);
-                }
+                Fx.DrawCards(drawer, 1);
             },
             () => targetResolver?.Invoke()));
         return teferi;

@@ -66,6 +66,28 @@ public class ActionValidatorDeclaredTargetTests
     }
 
     [Fact]
+    public void Cast_HexproofFromTheSpellsColour_IsRejected_AtDeclaration()
+    {
+        // #5299 — the declaration gate asks the one targetability predicate
+        // with the spell as the source, so "hexproof from red" (CR 702.11d)
+        // refuses an opponent's red spell here as the prompt and the CR 608.2b
+        // recheck do, and lets a blue one through.
+        var bear = BattlefieldBear(_bob);
+        bear.AddAbility(new KeywordAbility("Hexproof from red", bear, _bob));
+        var spec = new TargetTypeFilter("target creature").Creatures();
+
+        var red = new CastSpellAction(
+            new Sorcery("Forked Bolt", "R") { Owner = _alice }, _alice, sorcerySpeedAvailable: true,
+            fromZone: ZoneType.Hand, targets: new object[] { bear }, targetSpec: spec);
+        var blue = new CastSpellAction(
+            new Sorcery("Blue Probe", "U") { Owner = _alice }, _alice, sorcerySpeedAvailable: true,
+            fromZone: ZoneType.Hand, targets: new object[] { bear }, targetSpec: spec);
+
+        _validator.ValidateAction(red).IsValid.Should().BeFalse();
+        _validator.ValidateAction(blue).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
     public void Cast_TargetCreature_PointedAtPlayer_IsRejected_AtDeclaration()
     {
         // "Target creature" can't be pointed at a player — rejected up front

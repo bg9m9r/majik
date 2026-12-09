@@ -97,16 +97,7 @@ public static class BrainstormFactory
                 // the remaining draws (CR 704.5b). Mirrors
                 // FaithlessLootingFactory + BrainstormTemplate.
                 // -----------------------------------------------------------
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                await Fx.DrawCardsAsync(caster, DrawCount, ctx).ConfigureAwait(false);
 
                 // -----------------------------------------------------------
                 // "Then put two cards from your hand on top of your library

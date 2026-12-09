@@ -174,15 +174,6 @@ public static class SkullclampFactory
     /// </summary>
     private static void DrawCards(Player player, int count)
     {
-        for (var i = 0; i < count; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                return;
-            }
-            Fx.CompleteDraw(player, top);
-        }
+        Fx.DrawCards(player, count);
     }
 }

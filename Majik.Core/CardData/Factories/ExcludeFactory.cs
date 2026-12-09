@@ -102,13 +102,7 @@ public static class ExcludeFactory
 
                         // CR 121.1 — "Draw a card." Top-of-library move.
                         // Empty library flags the SBA-driven loss (CR 704.5b).
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                            return;
-                        }
-                        Fx.CompleteDraw(caster, top);
+                        Fx.DrawCards(caster, 1);
                     }),
                 };
             });

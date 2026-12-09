@@ -137,15 +137,7 @@ public static class ElectrolyzeFactory
                         // CR 121.1 — top-of-library draw. Empty library flags
                         // the player for the SBA loss check (CR 704.5b),
                         // mirroring IzzetCharmFactory.
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                        }
-                        else
-                        {
-                            Fx.CompleteDraw(caster, top);
-                        }
+                        Fx.DrawCards(caster, 1);
                     }),
                 };
             });

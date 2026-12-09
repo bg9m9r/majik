@@ -32,18 +32,12 @@ namespace Majik.Core.CardData.Factories;
 ///   is structural for v1: counter primitives (Spell Snare, Force of
 ///   Negation, Counterspell, …) do not yet consult it. Wiring is a
 ///   follow-up; see <c>CastingRestrictions.SpellsCannotBeCountered</c>.
-/// - <b>Hexproof from blue/black (structural)</b> — for each creature
-///   currently on the battlefield under the controller's control, the
-///   resolver registers two
-///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>s: one granting
-///   "Hexproof from Blue" and one granting "Hexproof from Black".
-///   <see cref="TargetLegality"/> v1 only checks the bare "Hexproof"
-///   keyword; the colour-qualified variants land on the creature's
-///   keyword set so the structural test passes, but full targeting-time
-///   enforcement of "Hexproof from X" awaits a dedicated check in
-///   <c>TargetLegality</c>. Player-side hexproof (the "you" half of the
-///   clause) requires player-keyword infrastructure not in the engine
-///   today and is deferred.
+/// - <b>Hexproof from blue and from black (CR 702.11d, 611.2c)</b> — every
+///   permanent the caster controls as Veil resolves, of every type, gains
+///   "Hexproof from Blue" and "Hexproof from Black" until end of turn
+///   (<see cref="AbilityEffects.GrantUntilEndOfTurn"/>), and the caster gains
+///   both through <see cref="RuleEffects.PlayersHaveHexproofFromThisTurn"/>.
+///   <see cref="Majik.Core.Rules.Targetability"/> reads both (#5299).
 ///
 /// ## Notes on CR citations
 /// - CR 105 — spell colour read from the card's mana cost via
@@ -114,30 +108,27 @@ public static class VeilOfSummerFactory
         // 2. Uncounterable rider for the turn (structural — see class doc).
         CastingRestrictions.AddUncounterableForTurn(caster);
 
-        // 3. Hexproof from Blue + Hexproof from Black on every creature
-        //    the controller currently controls, until end of turn.
-        //    Structural for v1 (TargetLegality only checks bare "Hexproof").
+        // 3. Hexproof from blue and from black, until end of turn.
         if (continuousEffects != null)
         {
-            foreach (var perm in caster.Zones.Battlefield.GetCards().Creatures().ToList())
+            // CR 611.2c, 702.11d — "you and permanents you control gain hexproof
+            // from blue and from black until end of turn": the permanents are the
+            // ones the caster controls as Veil resolves, of every type (#5299).
+            foreach (var perm in caster.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
             {
                 continuousEffects.Register(
                     AbilityEffects.GrantUntilEndOfTurn(perm, "Hexproof from Blue"));
                 continuousEffects.Register(
                     AbilityEffects.GrantUntilEndOfTurn(perm, "Hexproof from Black"));
             }
+            continuousEffects.Register(RuleEffects.PlayersHaveHexproofFromThisTurn(
+                new[] { caster },
+                new ProtectionQuality[] { new ProtectionQuality.OfColor(ManaColor.Blue), new ProtectionQuality.OfColor(ManaColor.Black) }));
         }
     }
 
     private static void DrawOne(Player p)
     {
-        var top = p.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            // CR 704.5b — drawing from an empty library flags for SBA loss.
-            p.TriedToDrawFromEmptyLibrary = true;
-            return;
-        }
-        Fx.CompleteDraw(p, top);
+        Fx.DrawCards(p, 1);
     }
 }

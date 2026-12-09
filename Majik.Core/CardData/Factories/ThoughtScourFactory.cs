@@ -121,13 +121,7 @@ public static class ThoughtScourFactory
                             // 2. "Draw a card." — for the caster (CR 121.1).
                             // Empty library: flag player for the draw-from-
                             // empty-library SBA loss (CR 704.5b).
-                            var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                            if (top == null)
-                            {
-                                caster.MarkTriedToDrawFromEmptyLibrary();
-                                return;
-                            }
-                            Fx.CompleteDraw(caster, top);
+                            Fx.DrawCards(caster, 1);
                         }),
                 };
             });
