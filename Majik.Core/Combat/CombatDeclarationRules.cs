@@ -329,6 +329,12 @@ public static class CombatDeclarationRules
         Func<Permanent, Permanent, bool>? taxed = null) =>
         BestLureChoice(new BlockBoard(attackers, eligibleBlockers, effects, taxed), null).Count;
 
+    /// <summary><see cref="MaxBlockRequirements"/> for untaxed blocks, with the
+    /// search's work counted into <paramref name="work"/>, for tests (#3794).</summary>
+    internal static int CountedMaxBlockRequirements(
+        IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, BlockSearchWork work) =>
+        BestLureChoice(new BlockBoard(attackers, eligibleBlockers, null, null, work), null).Count;
+
     /// <summary>
     /// Why the block <paramref name="plan"/> is illegal, or null when it is
     /// legal (CR 509.1): it breaks no restriction (see the class summary), and
@@ -541,16 +547,29 @@ public static class CombatDeclarationRules
         }
     }
 
+    /// <summary>#3794 — what the search for the most requirements did, counted
+    /// so that a test can hold it to a bound without a clock.</summary>
+    internal sealed class BlockSearchWork
+    {
+        /// <summary>Sets of Lure-style attackers matched against the blockers.</summary>
+        public long Matchings { get; set; }
+
+        /// <summary>Blockers tried for an attacker while matching.</summary>
+        public long Steps { get; set; }
+    }
+
     /// <summary>The legal pairs of one declare-blockers step.</summary>
     private sealed class BlockBoard
     {
         private readonly IReadOnlyDictionary<Permanent, IReadOnlyList<Permanent>> _legal;
         private readonly IReadOnlyList<Permanent> _attackers;
         private readonly Func<Permanent, Permanent, bool>? _taxed;
+        private readonly BlockSearchWork? _work;
 
         public BlockBoard(IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers,
-            ContinuousEffectsService? effects, Func<Permanent, Permanent, bool>? taxed)
+            ContinuousEffectsService? effects, Func<Permanent, Permanent, bool>? taxed, BlockSearchWork? work = null)
         {
+            _work = work;
             _attackers = attackers;
             _taxed = taxed;
             _legal = LegalBlocks(attackers, eligibleBlockers, effects);
@@ -626,6 +645,7 @@ public static class CombatDeclarationRules
         /// it; null when impossible.</summary>
         private Dictionary<Permanent, Permanent>? Core(IReadOnlyList<Permanent> set, List<AgentBlock>? preferred)
         {
+            if (_work is not null) _work.Matchings++;
             var slots = set.SelectMany(a => Enumerable.Repeat(a, MinBlockers(a))).ToList();
             var holder = new Dictionary<Permanent, int>(ReferenceEqualityComparer.Instance); // blocker -> slot
             var slotHolder = new Permanent?[slots.Count];
@@ -646,6 +666,7 @@ public static class CombatDeclarationRules
             {
                 foreach (var b in Candidates(slots[s]))
                 {
+                    if (_work is not null) _work.Steps++;
                     if (!visited.Add(b)) continue;
                     if (!holder.TryGetValue(b, out var other) || Augment(other, visited))
                     {

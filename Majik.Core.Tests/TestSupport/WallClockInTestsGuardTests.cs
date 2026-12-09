@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.TestSupport;
 using Xunit;
@@ -9,22 +8,14 @@ namespace Majik.Core.Tests.TestSupportGuards;
 /// #5136 — a test that sleeps, waits a fixed time or times itself passes or
 /// fails with the load of the machine it runs on. No test project gains such a
 /// site: the ones there were are listed in <c>wall-clock-test-sites.tsv</c>,
-/// which only shrinks.
+/// which only shrinks. <see cref="WallClockScan"/> says what a site is.
 /// </summary>
 public sealed class WallClockInTestsGuardTests
 {
     private const string Table = "Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv";
     private const string Switch = "MAJIK_UPDATE_WALL_CLOCK_SITES";
 
-    private static readonly (string Kind, Regex Shape)[] Kinds =
-    {
-        ("sleep", new Regex(@"\bThread\.Sleep\s*\(")),
-        // A delay of a length written in place. A named bound that only a hang
-        // reaches is not one.
-        ("delay", new Regex(@"\bTask\.Delay\s*\(\s*(?:\d|TimeSpan\.From\w+\s*\(\s*\d|new\s+TimeSpan\s*\(\s*\d)")),
-        // What a duration assertion is made of. A performance check is Benchmark.Within.
-        ("stopwatch", new Regex(@"\bStopwatch\s*\.\s*(?:StartNew|GetTimestamp)\b|\bnew\s+(?:System\.Diagnostics\.)?Stopwatch\b")),
-    };
+    private const string TestSupport = "Majik.TestSupport";
 
     // The one timer: it asserts only when benchmarks are asked for.
     private const string BenchmarkHelper = "Majik.TestSupport/Benchmark.cs";
@@ -65,47 +56,86 @@ public sealed class WallClockInTestsGuardTests
 
     [Theory]
     [InlineData("sleep", "Thread.Sleep(5);")]
+    [InlineData("sleep", "Thread.Sleep(Short);")]
     [InlineData("delay", "await Task.Delay(5);")]
-    [InlineData("delay", "await Task.WhenAny(game, Task.Delay(\n    TimeSpan.FromSeconds(20)));")]
-    [InlineData("stopwatch", "var watch = System.Diagnostics.Stopwatch.StartNew();")]
-    [InlineData("stopwatch", "var watch = new Stopwatch();")]
-    public void TheScan_SeesEachShape(string kind, string code) =>
-        Kinds.Where(k => k.Shape.IsMatch(code)).Select(k => k.Kind).Should().Equal(kind);
+    [InlineData("delay", "await Task.WhenAny(pending, Task.Delay(\n    TimeSpan.FromSeconds(20)));")]
+    [InlineData("delay", "await Task.Delay(TimeSpan.FromMinutes(5));")]
+    [InlineData("delay", "await Task.Delay(Short);")]
+    [InlineData("delay", "await Task.Delay(Brief, ct);")]
+    [InlineData("delay", "const int Wait = 50; await Task.Delay(Wait);")]
+    [InlineData("delay", "await Task.Delay(length);")]
+    [InlineData("delay", "await Task.Delay(TimeSpan.FromMilliseconds(length));")]
+    [InlineData("delay", "var pause = TimeSpan.FromMinutes(5); await Task.Delay(pause);")]
+    [InlineData("delay", "await System.Threading.Tasks.Task.Delay(Hang / 100);")]
+    [InlineData("wait", "pending.Wait(5000);")]
+    [InlineData("wait", "pending.Wait(TimeSpan.FromSeconds(5));")]
+    [InlineData("wait", "await pending.WaitAsync(Brief);")]
+    [InlineData("wait", "engine.Result.WaitAsync(new TimeSpan(0, 0, 2), ct);")]
+    [InlineData("wait", "SpinWait.SpinUntil(() => pending.IsCompleted, Short);")]
+    [InlineData("deadline", "while (DateTime.UtcNow < deadline) { }")]
+    [InlineData("deadline", "while (!pending.IsCompleted && DateTime.Now <= deadline) { }")]
+    [InlineData("deadline", "var end = Environment.TickCount64 + 100; while (Environment.TickCount64 < end) { }")]
+    [InlineData("deadline", "var end = Environment.TickCount + 100; do { } while (end > Environment.TickCount);")]
+    [InlineData("deadline", "while (watch.Elapsed < Brief) { }")]
+    [InlineData("deadline", "while (true) { var now = DateTimeOffset.UtcNow; if (now > deadline) break; }")]
+    [InlineData("deadline", "var start = DateTime.UtcNow; for (;;) { if (DateTime.UtcNow - start > Brief) throw new Exception(); }")]
+    [InlineData("deadline", "while (TimeProvider.System.GetUtcNow() < deadline) { }")]
+    [InlineData("stopwatch", "var run = System.Diagnostics.Stopwatch.StartNew();")]
+    [InlineData("stopwatch", "var run = new Stopwatch();")]
+    [InlineData("stopwatch", "Stopwatch run = new();")]
+    [InlineData("stopwatch", "var from = Stopwatch.GetTimestamp();")]
+    public void TheScan_SeesEachShape(string kind, string code) => KindsIn(code).Should().Equal(kind);
 
     [Theory]
     [InlineData("await Task.Delay(Hang);")]
-    [InlineData("await Task.Delay(Timeout, time);")]
+    [InlineData("await Task.Delay(Long, ct);")]
+    [InlineData("await Task.Delay(Timeout.Infinite, ct);")]
+    [InlineData("await Task.Delay(Timeout.InfiniteTimeSpan, ct);")]
+    [InlineData("await Task.Delay(Brief, time);")]
+    [InlineData("await Task.Delay(Brief, new FakeTimeProvider(), ct);")]
     [InlineData("await pending.WaitAsync(TimeSpan.FromMinutes(5));")]
-    public void TheScan_LeavesAWaitForTheThingItself(string code) =>
-        Kinds.Where(k => k.Shape.IsMatch(code)).Should().BeEmpty();
+    [InlineData("await pending.WaitAsync(Hang, ct); pending.Wait(ct); pending.Wait(0);")]
+    [InlineData("var stamp = DateTime.UtcNow; for (var i = 0; i < length; i++) { var at = DateTime.UtcNow; }")]
+    [InlineData("while (time.GetUtcNow() < deadline) { }")]
+    [InlineData("// Thread.Sleep(5) and Task.Delay(5)\nvar text = \"Task.Delay(5)\";")]
+    public void TheScan_LeavesAWaitForTheThingItself(string code) => KindsIn(code).Should().BeEmpty();
+
+    private static IEnumerable<string> KindsIn(string body) =>
+        WallClockScan.Scan([("Snippet.cs", $$"""
+            using System.Diagnostics;
+            class Snippet
+            {
+                const int Short = 50;
+                const int Long = 60_000;
+                static readonly TimeSpan Brief = TimeSpan.FromSeconds(5);
+                static readonly TimeSpan Hang = TimeSpan.FromMinutes(5);
+                async Task Run(int length, TimeProvider time, CancellationToken ct, Task pending, Stopwatch watch, DateTimeOffset deadline)
+                {
+                    {{body}}
+                }
+            }
+            """)]).Keys.Select(k => k.Kind);
 
     private static Dictionary<(string Kind, string File), int> Rows(string? table) =>
         Ratchet.Rows(table).ToDictionary(f => (Kind: f[0], File: f[1]), f => int.Parse(f[2]));
 
     private static Dictionary<(string Kind, string File), int> Scan()
     {
-        var found = new Dictionary<(string Kind, string File), int>();
         var projects = Directory.EnumerateDirectories(Root(), "Majik.*")
             .Select(d => Path.GetFileName(d))
-            .Where(d => d.Contains(".Tests", StringComparison.Ordinal) || d == "Majik.TestSupport");
-        foreach (var file in projects.SelectMany(p => Ratchet.Working.Files(p)))
-        {
-            if (!file.EndsWith(".cs", StringComparison.Ordinal) || file == BenchmarkHelper
-                || file.EndsWith("/" + nameof(WallClockInTestsGuardTests) + ".cs", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            .Where(d => d.Contains(".Tests", StringComparison.Ordinal) || d == TestSupport)
+            .ToList();
+        var sources = projects.ToDictionary(p => p, p => Ratchet.Working.Files(p)
+            .Where(f => f.EndsWith(".cs", StringComparison.Ordinal))
+            .Select(f => (Path: f, Code: Ratchet.Working.Read(f)!))
+            .ToList());
 
-            var code = string.Join('\n', Ratchet.Working.Read(file)!.Split('\n')
-                .Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
-            foreach (var (kind, shape) in Kinds)
-            {
-                var n = shape.Count(code);
-                if (n > 0) found[(kind, file)] = n;
-            }
-        }
-
-        return found;
+        // One compilation per project, as the build has: the harness's names are in every one.
+        return projects
+            .SelectMany(p => WallClockScan.Scan(
+                sources[p].Where(f => f.Path != BenchmarkHelper).ToList(),
+                p == TestSupport ? null : sources[TestSupport]))
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
     private static string Root()
