@@ -210,7 +210,7 @@ public static class PickYourPoisonFactory
                     pl,
                     SacrificeChoice.Eligible(pl, c => filter(c)).Cast<ICard>().ToList(),
                     $"Choose a {label} to sacrifice"),
-                agent is null ? null : _ => agent).ConfigureAwait(false);
+                agent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agent)).ConfigureAwait(false);
 
             // CR 701.16 — sacrifice: move permanent from battlefield to its
             // owner's graveyard. Bypasses Indestructible / regen. With a bus,

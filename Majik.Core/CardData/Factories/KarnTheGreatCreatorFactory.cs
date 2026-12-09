@@ -216,7 +216,7 @@ public static class KarnTheGreatCreatorFactory
                     pileLabel: "an artifact card you own from outside the game or face-up in exile",
                     includeFaceUpExile: true,
                     reveals: true)
-                .ResolveAsync(you, ctx.AgentFor(you), ctx.Game, ctx.Ct)
+                .ResolveAsync(you, ctx.DecisionsOf(you), ctx.Game, ctx.Ct)
                 .ConfigureAwait(false);
         }) }));
 

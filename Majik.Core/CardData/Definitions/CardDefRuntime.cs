@@ -1681,7 +1681,7 @@ public static class CardDefRuntime
             async rc =>
             {
                 var you = rc.You(card);
-                await Majik.Core.Keywords.AmassAction.AmassAsync(you, tribe, amount, rc.AgentFor(you), rc.Ct).ConfigureAwait(false);
+                await Majik.Core.Keywords.AmassAction.AmassAsync(you, tribe, amount, rc.Decisions, rc.Ct).ConfigureAwait(false);
             });
     }
 
@@ -2031,13 +2031,13 @@ public static class CardDefRuntime
                     .ToList();
 
                 ICard? pick;
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                var decisions = ctx.DecisionsOf(controller);
+                if (decisions != null)
                 {
                     // Genuinely prompt — even with empty eligible so the player
                     // sees the milled pile (mirrors RevealAndChoose's UX).
                     pick = await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
-                        agent, controller, ctx.Game, milled, eligible, optional: true,
+                        decisions, controller, ctx.Game, milled, eligible, optional: true,
                         $"{card.Name}: put a card into your hand", ctx.Ct).ConfigureAwait(false);
                 }
                 else
@@ -2145,15 +2145,9 @@ public static class CardDefRuntime
                     if (rider != null && affected != null)
                     {
                         // Bind the search prompt to the affected player's OWN
-                        // agent (not ctx.Agent — the ability's controller), so
-                        // they search their own library. Mirrors PathToExile's
-                        // per-affected-player ResolutionContext.For(...).
-                        var searchCtx = ResolutionContext.For(
-                            affected,
-                            Majik.Core.Decisions.PlayerDecisions.AgentOf(affected),
-                            ctx.Game,
-                            chosenTargets: null,
-                            ctx.Ct);
+                        // seat (not the ability's controller's), so they search
+                        // their own library.
+                        var searchCtx = ctx.AsYou(affected);
 
                         await RunLibrarySearchAsync(
                                 searchCtx, affected, riderSubtypes, riderBasic,
@@ -2280,7 +2274,7 @@ public static class CardDefRuntime
                     await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                         creature: explorer,
                         controller: explorerController,
-                        agent: ctx.AgentFor(explorerController),
+                        decisions: ctx.Decisions,
                         game: ctx.Game,
                         replacements: null,
                         eventBus: null,
@@ -2327,7 +2321,7 @@ public static class CardDefRuntime
                 await Majik.Core.Keywords.ExploreAction.ExploreAsync(
                     creature: target,
                     controller: controller,
-                    agent: ctx.AgentFor(controller),
+                    decisions: ctx.Decisions,
                     game: ctx.Game,
                     replacements: null,
                     eventBus: null,
@@ -3034,7 +3028,7 @@ public static class CardDefRuntime
                 if (optionalCost != null)
                 {
                     // Through the one resolution payment (#3952, CR 605.3a).
-                    if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return; // no seat: not paid
+                    if (ctx.DecisionsOf(controller) is null) return; // no seat: not paid
                     var offer = Majik.Core.Players.Agents.PaymentOffer.MayPay(controller, optionalCost, sourceCard,
                         $"gain control of {permanent.Name}", BotIntent.Removal);
                     if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
@@ -3208,11 +3202,11 @@ public static class CardDefRuntime
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-bottom.
-                var agent = ctx.AgentFor(you);
+                var decisions = ctx.DecisionsOf(you);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (decisions != null)
                 {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, you, ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -3237,11 +3231,11 @@ public static class CardDefRuntime
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-graveyard.
-                var agent = ctx.AgentFor(controller);
+                var decisions = ctx.DecisionsOf(controller);
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
-                if (agent != null)
+                if (decisions != null)
                 {
-                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(agent, controller, ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, controller, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else

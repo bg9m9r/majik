@@ -108,8 +108,8 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         var controller = intent.Controller ?? _card.Owner;
         if (controller is null) return intent;
 
-        var agent = ctx.AgentFor(controller);
-        if (agent is null) return intent;
+        var decisions = ctx.DecisionsOf(controller);
+        if (decisions is null) return intent;
 
         // Engine pre-filters the hand to the matching cards (CR 614.10 — the
         // reveal is from the controller's hand; exclude this card, which is
@@ -121,7 +121,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
 
         try
         {
-            var revealed = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+            var revealed = await decisions.Ask(
                 new Majik.Core.Decisions.ChooseOne<Majik.Core.Cards.ICard>(
                     controller,
                     new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.RevealFromHand, _matchLabel) { View = ctx.Game },

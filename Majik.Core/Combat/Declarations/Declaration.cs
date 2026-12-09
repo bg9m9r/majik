@@ -64,7 +64,7 @@ internal sealed class DeclarationContext(
                 ct).ConfigureAwait(false))
             throw unpaid;
 
-        var receipt = await Payment.PayAsync(total, payment, source, Agent, View, ct).ConfigureAwait(false);
+        var receipt = await Payment.PayAsync(total, payment, source, Majik.Core.Decisions.AgentDecisions.Of(Agent), View, ct).ConfigureAwait(false);
         if (receipt is { Paid: true }) return;
         // CR 732.1 — the mana abilities activated for it are reversed.
         if (receipt is { Reversed: false, Mana: { } mana }) mana.Reverse();

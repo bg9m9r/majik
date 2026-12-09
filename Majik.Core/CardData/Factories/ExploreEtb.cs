@@ -47,7 +47,7 @@ internal static class ExploreEtb
                     await ExploreAction.ExploreAsync(
                         creature: card,
                         controller: controller,
-                        agent: ctx.AgentFor(controller),
+                        decisions: ctx.Decisions,
                         game: ctx.Game,
                         replacements: null,
                         eventBus: null,

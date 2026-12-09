@@ -20,7 +20,7 @@ public static class CardChoice
     /// throws <see cref="CastCancelledException"/>.
     /// </summary>
     public static async Task<IReadOnlyList<ICard>> ChooseForCostAsync(
-        IPlayerAgent agent,
+        IDecisions decisions,
         Majik.Core.Game.GameContext ctx,
         Player chooser,
         IReadOnlyList<ICard> eligible,
@@ -29,10 +29,10 @@ public static class CardChoice
         BotIntent intent,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(decisions);
         ArgumentNullException.ThrowIfNull(eligible);
         if (eligible.Count <= count) return eligible;
-        var chosen = await AgentDecisions.Of(agent).Ask(DeclarativeChoice.Of(chooser, ctx, new ChoiceRequest(
+        var chosen = await decisions.Ask(DeclarativeChoice.Of(chooser, ctx, new ChoiceRequest(
             Kind: ChoiceKind.PickN,
             Description: description,
             Min: count,

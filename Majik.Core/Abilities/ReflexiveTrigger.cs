@@ -84,9 +84,8 @@ public static class ReflexiveTrigger
         // choose, and it does nothing), then resolve it.
         if (trigger.TargetRequests.Count > 0 && rc.Game is not null)
         {
-            var agent = rc.AgentFor(trigger.Controller);
-            var chosen = await Targeting.TargetCollection.CollectAsync(
-                trigger.TargetRequests, card: trigger.Source as ICard, rc.Game, agent,
+            var chosen = await Targeting.TargetCollection.CollectThroughAsync(
+                trigger.TargetRequests, card: trigger.Source as ICard, rc.Game, rc.DecisionsOf(trigger.Controller),
                 throwOnInsufficient: false, rc.Ct, chooser: trigger.Controller).ConfigureAwait(false);
             if (Enumerable.Range(0, trigger.TargetRequests.Count).Any(i =>
                     trigger.TargetRequests[i].MinTargets > 0 && (i >= chosen.Count || chosen[i].Count < trigger.TargetRequests[i].MinTargets)))
@@ -121,15 +120,15 @@ public static class ReflexiveTrigger
         ArgumentNullException.ThrowIfNull(controller);
         if (may)
         {
-            var agent = rc.AgentFor(controller);
-            if (agent is not null)
+            var decisions = rc.DecisionsOf(controller);
+            if (decisions is not null)
             {
                 // The trade is read from a preview of the trigger (its target
                 // requests); the trigger fired below is built after the action.
                 var trade = rc.Game is null
                     ? null
                     : new ReflexiveTrade(controller, givesUp?.Invoke() ?? Array.Empty<Permanent>(), trigger().TargetRequests);
-                if (!await AskAsync(agent, controller, rc, question, intent, trade).ConfigureAwait(false))
+                if (!await AskAsync(decisions, controller, rc, question, intent, trade).ConfigureAwait(false))
                     return false;
             }
         }
@@ -140,15 +139,15 @@ public static class ReflexiveTrigger
 
     /// <summary>The "you may" question as a yes/no choice prompt, which a
     /// person sees and a bot answers by <paramref name="intent"/>. With no
-    /// game (a direct-resolution test) the agent's plain yes/no answers.</summary>
-    private static async ValueTask<bool> AskAsync(IPlayerAgent agent, Player controller, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
+    /// game (a direct-resolution test) a plain yes/no is asked.</summary>
+    private static async ValueTask<bool> AskAsync(Majik.Core.Decisions.IDecisions decisions, Player controller, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
     {
         if (rc.Game is null)
         {
-            return await Majik.Core.Decisions.EffectQuestions.MayAsync(agent, controller, view: null, question, intent, sourceName: null, rc.Ct)
+            return await Majik.Core.Decisions.EffectQuestions.MayAsync(decisions, controller, view: null, question, intent, sourceName: null, rc.Ct)
                 .ConfigureAwait(false);
         }
-        var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(Majik.Core.Decisions.DeclarativeChoice.Of(controller, rc.Game, new ChoiceRequest(
+        var answer = await decisions.Ask(Majik.Core.Decisions.DeclarativeChoice.Of(controller, rc.Game, new ChoiceRequest(
             Kind: ChoiceKind.YesNo,
             Description: question,
             Min: 0,

@@ -534,7 +534,7 @@ public sealed class PriorityLoop
                     && concrete.CanActivate())
                 {
                     await SacrificeCostPrompt.ChooseAsync(sacrifice, (sacrifice as Majik.Core.Costs.ICost)?.Description ?? "add mana", actor, mana.Source,
-                        _agents[actor], ctx, ct).ConfigureAwait(false);
+                        Majik.Core.Decisions.AgentDecisions.Of(_agents[actor]), ctx, ct).ConfigureAwait(false);
                 }
                 _manaAbilityDispatcher(actor, mana);
                 break;
@@ -686,17 +686,11 @@ public sealed class PriorityLoop
         };
     }
 
-    // PLAN 01 — resolve the agent for a stack object's controller when
-    // resolving its effects. Prefer the engine-supplied seat agents (this
-    // loop already holds them); fall back to the game's own seats for
-    // controllers not in the local map (e.g. tokens / effects that resolve
-    // for a player the loop wasn't constructed with).
-    private IPlayerAgent? ResolveAgentForController(Player controller)
-    {
-        if (controller == null) return null;
-        if (_agents.TryGetValue(controller, out var seatAgent)) return seatAgent;
-        return Majik.Core.Decisions.PlayerDecisions.AgentOf(controller);
-    }
+    // PLAN 01 — the agent a stack object resolves with: this loop's seat for its
+    // controller. A controller it holds no seat for is asked, if at all,
+    // through the game's channel (ResolutionContext.Decisions).
+    private IPlayerAgent? ResolveAgentForController(Player controller) =>
+        controller != null && _agents.TryGetValue(controller, out var seatAgent) ? seatAgent : null;
 
     private static void WithdrawnLimitHit(Player actor) =>
         System.Console.Error.WriteLine(

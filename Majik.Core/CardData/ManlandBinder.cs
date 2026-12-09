@@ -729,11 +729,11 @@ public static class ManlandBinder
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(ctrl, n);
                     if (Majik.Core.Keywords.ScryAction.NothingToSee(ctrl, n, peeked)) return;
 
-                    var agent = ctx.AgentFor(ctrl);
+                    var decisions = ctx.DecisionsOf(ctrl);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                    if (agent != null)
+                    if (decisions != null)
                     {
-                        decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, ctrl, ctx.Game, peeked, ctx.Ct)
+                        decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, ctrl, ctx.Game, peeked, ctx.Ct)
                             .ConfigureAwait(false);
                     }
                     else

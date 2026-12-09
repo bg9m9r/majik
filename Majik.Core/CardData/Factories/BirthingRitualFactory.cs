@@ -219,17 +219,17 @@ public static class BirthingRitualFactory
         // 2. "Then you may sacrifice a creature." Prompt the controller's
         //    agent. Empty candidate list (no creatures) is a no-op for the
         //    rest of the body — we still bottom the peek randomly.
-        agent = ctx.AgentFor(controller) ?? agent;
+        var decisions = ctx.DecisionsOf(controller, agent);
 
         // CR 701.21a — "you may sacrifice a creature": the shared choice
         // over every creature the controller controls, whoever owns it, or
         // none. With no agent at all the controller declines (conservative).
         // BotIntent.CheatIntoPlay — the sacrifice buys a creature from the peek.
-        ICard? sacrificed = agent is null
+        ICard? sacrificed = decisions is null
             ? null
             : await SacrificeChoice.ChooseAsync(ctx, controller, SacrificeChoice.IsCreature,
                     "Choose a creature to sacrifice (you may; if you do, put a creature card with mana value X or less onto the battlefield)",
-                    BotIntent.CheatIntoPlay, resolver: () => null, optional: true, agent: agent)
+                    BotIntent.CheatIntoPlay, resolver: () => null, optional: true, decisions: decisions)
                 .ConfigureAwait(false);
 
         // 3. If a sacrifice happened, route it to the graveyard and
@@ -254,9 +254,9 @@ public static class BirthingRitualFactory
                 ManaCost.Parse(c.ManaCost ?? string.Empty).TotalValue <= xCap;
 
             var libraryCandidates = peeked.Where(IsEligible).ToList();
-            if (libraryCandidates.Count > 0 && agent != null)
+            if (libraryCandidates.Count > 0 && decisions != null)
             {
-                putPick = await AgentDecisions.Of(agent).LibraryPickAsync(
+                putPick = await decisions.LibraryPickAsync(
                     controller, ctx.Game, libraryCandidates,
                     $"creature card with mana value {xCap} or less", ctx.Ct)
                     .ConfigureAwait(false);

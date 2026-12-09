@@ -164,15 +164,15 @@ public sealed class WishTutorEffect
 
     /// <summary>
     /// PLAN 01 (Slice D) — async resolution. Genuinely PROMPTS the supplied
-    /// <paramref name="agent"/> via <see cref="IPlayerAgent.ChooseOptionalFromPileAsync"/>
+    /// caster through <paramref name="decisions"/>
     /// (bot returns its policy pick; remote agent surfaces a real prompt)
     /// rather than auto-picking <c>candidates[0]</c>. When
-    /// <paramref name="agent"/> is <see langword="null"/> (no live resolution
-    /// frame) it falls back to the deterministic first candidate.
+    /// <paramref name="decisions"/> is <see langword="null"/> (nobody to
+    /// ask) it falls back to the deterministic first candidate.
     /// </summary>
     public async ValueTask<ICard?> ResolveAsync(
         Player caster,
-        IPlayerAgent? agent,
+        Majik.Core.Decisions.IDecisions? decisions,
         GameContext? game,
         CancellationToken ct = default)
     {
@@ -182,9 +182,9 @@ public sealed class WishTutorEffect
         if (candidates.Count == 0) return null;
 
         ICard? pick = candidates[0];
-        if (agent != null)
+        if (decisions != null)
         {
-            pick = await Majik.Core.Decisions.EffectQuestions.FromPileAsync(agent, caster, candidates, PileLabel, Intent, Optional, ct)
+            pick = await Majik.Core.Decisions.EffectQuestions.FromPileAsync(decisions, caster, candidates, PileLabel, Intent, Optional, ct)
                 .ConfigureAwait(false);
         }
         if (pick == null) return null;
@@ -231,7 +231,7 @@ public sealed class WishTutorEffect
             $"wish-tutor: {PileLabel}",
             async ctx =>
             {
-                var agent = ctx.AgentFor(caster);
-                await ResolveAsync(caster, agent, ctx.Game, ctx.Ct).ConfigureAwait(false);
+                var decisions = ctx.DecisionsOf(caster);
+                await ResolveAsync(caster, decisions, ctx.Game, ctx.Ct).ConfigureAwait(false);
             });
 }

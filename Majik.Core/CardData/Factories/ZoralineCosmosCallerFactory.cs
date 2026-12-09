@@ -247,7 +247,7 @@ public static class ZoralineCosmosCallerFactory
 
         // A null agent (raw shape path) means no decision surface — treat as
         // "did not pay" so nothing triggers (clean no-op).
-        if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return;
+        if (ctx.DecisionsOf(controller) is null) return;
 
         // CR 601.2b — both halves, through the one resolution payment (#3952):
         // asked only when the mana (pool and untapped sources, CR 605.3a) and

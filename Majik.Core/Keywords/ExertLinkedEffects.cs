@@ -134,9 +134,9 @@ public sealed class DiscardACardThenDrawEffect : IEffect
         if ((Players.Player?)ctx.Controller is not { } you) return;
         var hand = you.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return;
-        var card = hand.Count == 1 || ctx.AgentFor(you) is not { } agent
+        var card = hand.Count == 1 || ctx.DecisionsOf(you) is not { } decisions
             ? hand[0]
-            : (await Decisions.AgentDecisions.Of(agent).Ask(new Decisions.ChooseOne<Cards.ICard>(
+            : (await decisions.Ask(new Decisions.ChooseOne<Cards.ICard>(
                 you,
                 new Decisions.DecisionContext(Decisions.DecisionReason.FromHand) { Intent = BotIntent.Discard },
                 hand), ctx.Ct).ConfigureAwait(false))!;

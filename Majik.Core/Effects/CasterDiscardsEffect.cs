@@ -23,7 +23,7 @@ public sealed class CasterDiscardsEffect(int count, Player caster) : IEffect
     public async ValueTask ExecuteAsync(ResolutionContext ctx)
     {
         var player = ResolvingGame.PlayerFor(ctx, caster);
-        var agent = ctx.AgentFor(player);
+        var decisions = ctx.DecisionsOf(player);
         var bus = ResolvingGame.EventBus(ctx, null);
         for (var i = 0; i < count; i++)
         {
@@ -32,9 +32,9 @@ public sealed class CasterDiscardsEffect(int count, Player caster) : IEffect
             // The discard is not optional (CR 701.9a, 609.3): the question
             // allows no decline, and with nobody to answer the last card goes.
             var pick = hand[^1];
-            if (agent is not null)
+            if (decisions is not null)
             {
-                pick = (await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                pick = (await decisions.Ask(
                     new Majik.Core.Decisions.ChooseOne<ICard>(
                         player,
                         new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.FromHand)

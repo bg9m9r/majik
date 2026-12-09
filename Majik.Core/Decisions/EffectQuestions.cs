@@ -2,29 +2,18 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
-using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Decisions;
 
 /// <summary>
 /// The questions many effects ask in the same words, each as its decision
-/// record: on the channel a caller names (card code names its context's,
-/// <c>ResolutionContext.Decisions</c>), or to the agent an effect holds for the
-/// asked player (<see cref="AgentDecisions.Of"/>). The channel judges the
-/// answer; no caller checks it.
+/// record, on the channel a caller names (card code names its context's,
+/// <c>ResolutionContext.Decisions</c>). The channel judges the answer; no
+/// caller checks it.
 /// </summary>
 internal static class EffectQuestions
 {
-    /// <summary>A "you may".</summary>
-    public static Task<bool> MayAsync(
-        IPlayerAgent agent, Player player, GameContext? view, string question, BotIntent intent,
-        string? sourceName, CancellationToken ct) =>
-        AgentDecisions.Of(agent).MayAsync(player, view, question, intent, sourceName, ct);
-
-    // The same questions for card code, which asks through its context
-    // (ResolutionContext.Decisions, #4613): no agent in hand.
-
     /// <summary>A "you may".</summary>
     public static Task<bool> MayAsync(
         this IDecisions decisions, Player player, GameContext? view, string question, BotIntent intent,
@@ -104,20 +93,15 @@ internal static class EffectQuestions
 
     /// <summary>CR 614.12 — a yes or no answered as a permanent enters, shown with the card.</summary>
     public static Task<bool> AsEntersAsync(
-        IPlayerAgent agent, Player player, GameContext? view, string question, string sourceName,
-        CancellationToken ct) =>
-        AgentDecisions.Of(agent).Ask(
+        this IDecisions decisions, Player player, GameContext? view, string question, string sourceName,
+        CancellationToken ct = default) =>
+        decisions.Ask(
             new YesNo(player, new DecisionContext(DecisionReason.AsEnters, question)
             {
                 View = view,
                 SourceName = sourceName,
             }),
             ct);
-
-    /// <summary>CR 701.22 — scry.</summary>
-    public static Task<ScryAction.ScryDecision> ScryAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct) =>
-        AgentDecisions.Of(agent).ScryAsync(player, view, peeked, ct);
 
     /// <summary>CR 701.22 — scry.</summary>
     public static async Task<ScryAction.ScryDecision> ScryAsync(
@@ -131,11 +115,6 @@ internal static class EffectQuestions
     }
 
     /// <summary>CR 701.25 — surveil.</summary>
-    public static Task<SurveilAction.SurveilDecision> SurveilAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> peeked, CancellationToken ct) =>
-        AgentDecisions.Of(agent).SurveilAsync(player, view, peeked, ct);
-
-    /// <summary>CR 701.25 — surveil.</summary>
     public static async Task<SurveilAction.SurveilDecision> SurveilAsync(
         this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,
         CancellationToken ct = default)
@@ -145,14 +124,6 @@ internal static class EffectQuestions
             ct).ConfigureAwait(false);
         return new SurveilAction.SurveilDecision(ToGraveyard: separated.Rest, TopOrder: separated.Kept);
     }
-
-    /// <summary>A card found by a search. A search of a library may find
-    /// nothing (CR 701.23b); <paramref name="mayDecline"/> is false where a
-    /// card must be taken.</summary>
-    public static Task<ICard?> LibraryPickAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> candidates, string label,
-        CancellationToken ct, bool mayDecline = true) =>
-        AgentDecisions.Of(agent).LibraryPickAsync(player, view, candidates, label, ct, mayDecline);
 
     /// <summary>
     /// A card taken from a library: one a search finds, or one of the cards
@@ -260,24 +231,18 @@ internal static class EffectQuestions
             },
             ct);
 
-    /// <summary>One of <paramref name="eligible"/> among the cards revealed.</summary>
-    public static Task<ICard?> FromRevealedAsync(
-        IPlayerAgent agent, Player player, GameContext? view, IReadOnlyList<ICard> revealed,
-        IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct) =>
-        AgentDecisions.Of(agent).FromRevealedAsync(player, view, revealed, eligible, optional, label, ct);
-
     /// <summary>A card of a pile (a graveyard, the cards outside the game).</summary>
     public static Task<ICard?> FromPileAsync(
-        IPlayerAgent agent, Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent,
-        bool optional, CancellationToken ct) =>
-        AgentDecisions.Of(agent).Ask(PileCard(player, candidates, label, intent, optional), ct);
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, string label, BotIntent intent,
+        bool optional, CancellationToken ct = default) =>
+        decisions.Ask(PileCard(player, candidates, label, intent, optional), ct);
 
     /// <summary>A permanent; <paramref name="optional"/> only for a "you may".
     /// Otherwise one must be chosen and the answer is never null.</summary>
     public static Task<ICard?> FromBattlefieldAsync(
-        IPlayerAgent agent, Player player, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct,
-        bool optional = false) =>
-        AgentDecisions.Of(agent).Ask(PermanentCard(player, candidates, intent, optional), ct);
+        this IDecisions decisions, Player player, IReadOnlyList<ICard> candidates, BotIntent intent, bool optional,
+        CancellationToken ct = default) =>
+        decisions.Ask(PermanentCard(player, candidates, intent, optional), ct);
 
     private static ChooseOne<ICard> HandCard(
         Player player, Player? handOf, IReadOnlyList<ICard> candidates, BotIntent intent, bool optional,

@@ -68,7 +68,7 @@ public static class SacrificeChoice
     /// least valuable first, the source last.
     /// </summary>
     public static async Task<IReadOnlyList<Permanent>> ChooseForCostAsync(
-        IPlayerAgent agent,
+        Majik.Core.Decisions.IDecisions decisions,
         Majik.Core.Game.GameContext ctx,
         Player payer,
         IReadOnlyList<Permanent> eligible,
@@ -79,7 +79,7 @@ public static class SacrificeChoice
     {
         var ordered = SacrificeTradePolicy.LeastValuableFirst(eligible, source);
         if (ordered.Count <= count) return ordered;
-        var chosen = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(Majik.Core.Decisions.DeclarativeChoice.Of(payer, ctx, new ChoiceRequest(
+        var chosen = await decisions.Ask(Majik.Core.Decisions.DeclarativeChoice.Of(payer, ctx, new ChoiceRequest(
             Kind: count == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
             Description: description,
             Min: count,
@@ -126,8 +126,9 @@ public static class SacrificeChoice
     /// candidates least valuable first (<see cref="SacrificeTradePolicy"/>),
     /// so a bot gives up its least valuable permanent.
     /// <paramref name="optional"/>: "you may sacrifice" — the player may choose
-    /// none (Min 0), which returns null. <paramref name="agent"/> overrides
-    /// the sacrificing player's agent (a test seat).
+    /// none (Min 0), which returns null. <paramref name="decisions"/> is how to
+    /// ask, where the caller says (its context's channel, a test seat), and is
+    /// then asked even outside a live game.
     /// </summary>
     public static async ValueTask<Permanent?> ChooseAsync(
         ResolutionContext rc,
@@ -137,17 +138,16 @@ public static class SacrificeChoice
         BotIntent intent = BotIntent.Sacrifice,
         Func<Permanent?>? resolver = null,
         bool optional = false,
-        IPlayerAgent? agent = null)
+        Majik.Core.Decisions.IDecisions? decisions = null)
     {
         ArgumentNullException.ThrowIfNull(rc);
         var eligible = Eligible(player, kind);
         if (eligible.Count == 0) return null;
         // The sacrificing player chooses (an opponent of the resolving
-        // ability's controller answers on their own agent).
-        // An agent passed in is asked even outside a live game.
-        var decisions = Majik.Core.Decisions.PlayerDecisions.Of(
-            player, agent ?? (ReferenceEquals(player, rc.Controller) ? rc.Agent : null));
-        if (!decisions.IsSeated(player) || (rc.Game is null && agent is null))
+        // ability's controller answers on their own seat).
+        var asked = decisions ?? Majik.Core.Decisions.PlayerDecisions.Of(
+            player, ReferenceEquals(player, rc.Controller) ? rc.Agent : null);
+        if (!asked.IsSeated(player) || (rc.Game is null && decisions is null))
         {
             // A supplied resolver decides, and null from it declines; with
             // none, the first eligible permanent.
@@ -163,7 +163,7 @@ public static class SacrificeChoice
             Candidates: eligible.Cast<object>().ToList(),
             Intent: intent | BotIntent.Sacrifice,
             Optional: optional);
-        var chosen = await decisions.Ask(new Majik.Core.Decisions.DeclarativeChoice(
+        var chosen = await asked.Ask(new Majik.Core.Decisions.DeclarativeChoice(
             player,
             new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Declarative, description)
             {

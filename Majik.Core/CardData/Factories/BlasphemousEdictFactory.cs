@@ -166,7 +166,7 @@ public static class BlasphemousEdictFactory
                     SacrificeCount,
                     SacrificeCount)
                 : null,
-            agentSelector).ConfigureAwait(false);
+            agentSelector is null ? null : new Majik.Core.Decisions.AgentDecisions(agentSelector, rc.Decisions)).ConfigureAwait(false);
 
         foreach (var player in EachPlayer.Of(rc))
         {

@@ -774,10 +774,10 @@ public static class LandActivatedAbilityBinder
                     // current oracle text has no "may", so when at least one
                     // eligible card exists the effect must return one (CR 608.2c).
                     // The question therefore allows no decline.
-                    var agent = ctx.AgentFor(ctrl);
-                    var pick = agent != null
+                    var decisions = ctx.DecisionsOf(ctrl);
+                    var pick = decisions != null
                         ? (await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
-                            agent, ctrl, ctx.Game, eligible, "creature or planeswalker card", ctx.Ct,
+                            decisions, ctrl, ctx.Game, eligible, "creature or planeswalker card", ctx.Ct,
                             mayDecline: false).ConfigureAwait(false))!
                         : eligible[0];
 
@@ -1000,11 +1000,11 @@ public static class LandActivatedAbilityBinder
                 var peeked = ScryAction.Peek(ctrl, n);
                 if (ScryAction.NothingToSee(ctrl, n, peeked)) return;
 
-                var agent = ctx.AgentFor(ctrl);
+                var decisions = ctx.DecisionsOf(ctrl);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (decisions != null)
                 {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, ctrl, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, ctrl, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
                 }
                 else
                 {
@@ -1327,10 +1327,10 @@ public static class LandActivatedAbilityBinder
                 // Step 2 (optional, CR 613.1c "you may") — the controller chooses
                 // whether to animate.
                 var ctrl = land.Controller ?? controller;
-                var agent = ctx.AgentFor(ctrl);
-                var animate = agent == null
+                var decisions = ctx.DecisionsOf(ctrl);
+                var animate = decisions == null
                     || await Majik.Core.Decisions.EffectQuestions.MayAsync(
-                        agent, ctrl, ctx.Game,
+                        decisions, ctrl, ctx.Game,
                         $"Have {land.Name} become a {basePower}/{baseToughness} {subtype} creature until end of turn?",
                         BotIntent.Buff, land.Name, ctx.Ct).ConfigureAwait(false);
                 if (!animate) return;

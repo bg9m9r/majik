@@ -179,7 +179,7 @@ public static class OrcishBowmastersFactory
                 // CURRENT controller (read at resolve so a control
                 // change between trigger + resolve is honoured).
                 var controller = card.Controller ?? owner;
-                await AmassAction.AmassAsync(controller, CardSubtype.Orc, count: 1, rc.AgentFor(controller), rc.Ct).ConfigureAwait(false);
+                await AmassAction.AmassAsync(controller, CardSubtype.Orc, count: 1, rc.Decisions, rc.Ct).ConfigureAwait(false);
             });
 
         // ----------------------------------------------------------------

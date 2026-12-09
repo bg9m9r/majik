@@ -198,7 +198,7 @@ public static class PriestOfForgottenGodsFactory
                             SacrificeChoice.IsCreature,
                             "Choose a creature to sacrifice",
                             eventBusInPlay,
-                            sacrificeAgent is null ? null : _ => sacrificeAgent).ConfigureAwait(false);
+                            sacrificeAgent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(sacrificeAgent)).ConfigureAwait(false);
                     }),
 
                 // Effect 3: you add {B}{B} (CR 106.1). RE-SOURCE-SAFE — the "you"

@@ -194,7 +194,7 @@ public static class Payment
     /// returned is refused by <see cref="Execute"/>.
     /// </summary>
     public static async Task<PaymentPlan?> ChooseAsync(TotalCost cost, PaymentContext context, ICard? source,
-        IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
+        IDecisions decisions, GameContext ctx, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
@@ -205,7 +205,7 @@ public static class Payment
         // #3683) still counts: the player names it at the prompt.
         if (!request.AutoPayAvailable && cost.ManaToPay.PhyrexianPips.Count == 0 && !IsPayable(cost, context))
             return PaymentPlan.Empty;
-        return await AskAsync(request, agent, ctx, ct).ConfigureAwait(false);
+        return await AskAsync(request, decisions, ctx, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -213,8 +213,8 @@ public static class Payment
     /// player cancelled: nothing is paid.
     /// </summary>
     public static async Task<PaymentReceipt?> PayAsync(TotalCost cost, PaymentContext context, ICard? source,
-        IPlayerAgent agent, GameContext ctx, CancellationToken ct = default) =>
-        await ChooseAsync(cost, context, source, agent, ctx, ct).ConfigureAwait(false) is { } plan
+        IDecisions decisions, GameContext ctx, CancellationToken ct = default) =>
+        await ChooseAsync(cost, context, source, decisions, ctx, ct).ConfigureAwait(false) is { } plan
             ? Execute(cost, plan, context)
             : null;
 
@@ -227,10 +227,10 @@ public static class Payment
     /// when it is not paid.
     /// </summary>
     public static async Task<PaymentReceipt?> PayAsProposedAsync(TotalCost cost, PaymentContext context, ICard? source,
-        IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
+        IDecisions decisions, GameContext ctx, CancellationToken ct = default)
     {
         var plan = Propose(cost, context)
-            ?? await AskAsync(new PaymentRequest(cost, context, source), agent, ctx, ct).ConfigureAwait(false);
+            ?? await AskAsync(new PaymentRequest(cost, context, source), decisions, ctx, ct).ConfigureAwait(false);
         if (plan is null) return null;
         var receipt = Execute(cost, plan, context);
         return receipt.Paid ? receipt : null;
@@ -347,31 +347,31 @@ public static class Payment
     }
 
     /// <summary>
-    /// CR 601.2g-h — ask <paramref name="agent"/> how <paramref name="request"/>
+    /// CR 601.2g-h — ask through <paramref name="decisions"/> how <paramref name="request"/>
     /// is paid, and return the plan: the engine's proposal when the answer
     /// returns it, else the player's own. A source whose mana ability
     /// sacrifices a permanent of the player's choice (Phyrexian Tower) is
     /// asked for it here, before anything is activated. Null when the player
     /// cancelled, at either prompt; nothing is paid (CR 732.1).
     /// </summary>
-    public static Task<PaymentPlan?> AskAsync(PaymentRequest request, IPlayerAgent agent, GameContext ctx,
-        CancellationToken ct = default) => AskAsync(request, agent, ctx, sacrificed: null, ct);
+    public static Task<PaymentPlan?> AskAsync(PaymentRequest request, IDecisions decisions, GameContext ctx,
+        CancellationToken ct = default) => AskAsync(request, decisions, ctx, sacrificed: null, ct);
 
-    /// <summary>As <see cref="AskAsync(PaymentRequest, IPlayerAgent, GameContext, CancellationToken)"/>,
+    /// <summary>As <see cref="AskAsync(PaymentRequest, IDecisions, GameContext, CancellationToken)"/>,
     /// adding to <paramref name="sacrificed"/> the permanents chosen for the
     /// plan's mana abilities to sacrifice.</summary>
-    internal static async Task<PaymentPlan?> AskAsync(PaymentRequest request, IPlayerAgent agent, GameContext ctx,
+    internal static async Task<PaymentPlan?> AskAsync(PaymentRequest request, IDecisions decisions, GameContext ctx,
         ICollection<ICard>? sacrificed, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(agent);
-        var answer = await AgentDecisions.Of(agent).Ask(new Pay(
+        ArgumentNullException.ThrowIfNull(decisions);
+        var answer = await decisions.Ask(new Pay(
             request.Context.Payer,
             new DecisionContext(DecisionReason.Mana) { View = ctx, Source = request.Source },
             request), ct).ConfigureAwait(false);
         if (answer.IsCancelled) return null;
         var plan = answer.Plan ?? request.Proposal ?? PaymentPlan.Empty;
-        try { await ChooseSacrificesAsync(request, plan, agent, ctx, sacrificed, ct).ConfigureAwait(false); }
+        try { await ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed, ct).ConfigureAwait(false); }
         catch (CastCancelledException) { return null; }
         return plan;
     }
@@ -383,11 +383,11 @@ public static class Payment
     /// before any is activated. Cancel throws
     /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
     /// </summary>
-    public static Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IPlayerAgent agent,
+    public static Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
         GameContext ctx, CancellationToken ct = default) =>
-        ChooseSacrificesAsync(request, plan, agent, ctx, sacrificed: null, ct);
+        ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed: null, ct);
 
-    private static async Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IPlayerAgent agent,
+    private static async Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
         GameContext ctx, ICollection<ICard>? sacrificed, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -399,7 +399,7 @@ public static class Payment
         foreach (var sacrifice in sacrifices)
         {
             var chosen = await SacrificeCostPrompt.ChooseAsync(sacrifice,
-                (sacrifice as ICost)?.Description ?? "add mana", request.Context.Payer, null, agent, ctx, ct).ConfigureAwait(false);
+                (sacrifice as ICost)?.Description ?? "add mana", request.Context.Payer, null, decisions, ctx, ct).ConfigureAwait(false);
             foreach (var permanent in chosen) sacrificed?.Add(permanent);
         }
     }
