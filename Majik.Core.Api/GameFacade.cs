@@ -239,6 +239,12 @@ public sealed partial class GameFacade : IDisposable
 
     public bool IsRoundComplete => _loopTask?.IsCompleted ?? false;
 
+    /// <summary>The single round's own task: set once <see cref="StartAsync"/> has returned,
+    /// ended when the round is. A test waits on it rather than on a submit's return, which a
+    /// submit made from a prompt observer inside <see cref="StartAsync"/> (before this is set)
+    /// does not get. Internal: not part of the client's surface.</summary>
+    internal Task? RoundTask => _loopTask;
+
     /// <summary>The players in seat order, <see cref="MinSeats"/> to
     /// <see cref="MaxSeats"/> of them. Every per-player member of the facade
     /// takes one's <see cref="Player.Id"/>.</summary>

@@ -37,12 +37,18 @@ public sealed class PriorityPlayerIdTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
         var mismatches = new List<string>();
         var seen = 0;
-        // The round ends when the last pass is answered: that submit returns
-        // because the engine's round task is over, not for a next prompt.
-        var roundEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The test answers priority prompts only. A prompt of any other kind
+        // would stall the round for good, so it ends the wait and fails the test.
+        var unanswered = new List<string>();
+        var stalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var sub = facade.SubscribePrompts(p =>
         {
-            if (!p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return;
+            if (!p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
+            {
+                lock (unanswered) unanswered.Add(string.Join(",", p.ExpectedKinds));
+                stalled.TrySetResult();
+                return;
+            }
             Interlocked.Increment(ref seen);
             foreach (var viewer in new[] { facade.Alice.Id, facade.Bob.Id })
             {
@@ -50,13 +56,18 @@ public sealed class PriorityPlayerIdTests
                 if (holder != p.PlayerId) lock (mismatches) mismatches.Add($"viewer {viewer}: {holder} != {p.PlayerId}");
             }
             if (facade.GetState().PriorityPlayerId != p.PlayerId) lock (mismatches) mismatches.Add("spectator");
-            _ = facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId })
-                .ContinueWith(_ => { if (facade.IsRoundComplete) roundEnded.TrySetResult(); });
+            _ = facade.SubmitAsync(new PassPriorityCommand { PlayerId = p.PlayerId });
         });
 
         await facade.StartAsync();
-        await roundEnded.Task.WaitAsync(HangGuard.Bound);
+        // The round's own task, which StartAsync set before it returned. The
+        // answers above are submitted from inside StartAsync, before it is set,
+        // so a submit's return cannot say the round ended (#5264); the task can.
+        var round = facade.RoundTask!;
+        await Task.WhenAny(round, stalled.Task).WaitAsync(HangGuard.Bound);
 
+        unanswered.Should().BeEmpty("the round stops at a prompt this test does not answer");
+        await round; // the round ended, and a fault in it surfaces here
         seen.Should().BeGreaterThan(1);
         mismatches.Should().BeEmpty();
     }
