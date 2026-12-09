@@ -165,7 +165,8 @@ public static class WorldspineWurmFactory
             $"{CardName} dies: create three 5/5 green Wurm tokens with trample",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = rc.You(card);
 
                 // CR 111 / CR 111.4 / CR 702.19 — three 5/5 green Wurm tokens
                 // with Trample. Routed through the token-doubler bus (CR 614)

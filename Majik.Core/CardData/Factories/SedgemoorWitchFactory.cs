@@ -151,7 +151,7 @@ public static class SedgemoorWitchFactory
             $"{CardName}: create a 1/1 black-and-green Pest token (magecraft — whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreatePestToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -198,12 +198,12 @@ public static class SedgemoorWitchFactory
         // Graveyard so the trigger is still observable after ZoneService stamps
         // card.Zone = Graveyard before publishing the CardMovedEvent (same
         // posture as Doomed Traveler / Aven Fisher).
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             "Pest dies: you gain 1 life",
-            () =>
+            rc =>
             {
-                var owner = token.Controller ?? controller;
-                Fx.GainLife(owner, PestDeathLifeGain);
+                // CR 109.5, 603.3a, 603.10a — the controller the token had as it died.
+                Fx.GainLife(rc.You(token), PestDeathLifeGain);
             });
 
         var diesTrigger = new TriggeredAbility(

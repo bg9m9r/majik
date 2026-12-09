@@ -109,7 +109,7 @@ public static class WurmcoilEngineFactory
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
             "Wurmcoil Engine: create deathtouch + lifelink Wurm tokens",
-            rc => CreateWurmTokens(owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateWurmTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var diesTrigger = new TriggeredAbility(
             source: card,

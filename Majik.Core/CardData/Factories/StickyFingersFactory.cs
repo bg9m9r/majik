@@ -202,11 +202,12 @@ public static class StickyFingersFactory
         // left, or moved elsewhere, does not match. Draw is for the aura's
         // controller (CR 121.3).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: enchanted creature died — draw a card",
-            () =>
+            rc =>
             {
-                var drawFor = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — "you" is the Aura's controller as it resolves.
+                var drawFor = rc.You(card);
                 DrawOne(drawFor);
             });
 

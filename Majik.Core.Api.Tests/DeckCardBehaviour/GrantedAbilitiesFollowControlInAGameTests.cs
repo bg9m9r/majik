@@ -136,4 +136,44 @@ public sealed class GrantedAbilitiesFollowControlInAGameTests
         t.Bob.Zones.Battlefield.GetCards().Where(c => c.Name == "Spirit").Should().ContainSingle("the thief's trigger makes the thief's token");
         t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Spirit").Should().BeEmpty();
     }
+
+    /// <summary>#5274 — the dies trigger a card factory builds reads "you" off
+    /// the resolution (CR 109.5, 603.3a, 603.10a), not the owner the factory
+    /// built it for and not the controller of a card now in a graveyard
+    /// (CR 400.3). Bob takes Alice's Stitcher's Supplier with Sower of
+    /// Temptation and Alice bolts it: the three cards its death mills are
+    /// Bob's.</summary>
+    [Fact]
+    public async Task AFactoryBuiltDiesTrigger_OfAStolenCreature_ActsForTheThief()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Stitcher's Supplier", "Mountain"]),
+            new Seat(Hand: ["Sower of Temptation"], Battlefield: FourIslands));
+        var supplier = t.In(t.Alice, ZoneType.Battlefield, "Stitcher's Supplier");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var sower = t.In(t.Bob, ZoneType.Hand, "Sower of Temptation");
+        bool cast = false, bolted = false;
+        GameCommand? Bob(PromptDto p)
+        {
+            if (cast || t.AliceTurn || !t.IsMain || t.StackCount > 0 || !HasPriority(p)) return null;
+            cast = true;
+            t.PreferTargets.Add(supplier.InstanceId);
+            return LiveTable.Cast(sower);
+        }
+        GameCommand? Alice(PromptDto p)
+        {
+            if (bolted || t.StackCount > 0 || !HasPriority(p) || !ReferenceEquals(supplier.Controller, t.Bob)) return null;
+            bolted = true;
+            return LiveTable.Cast(bolt);
+        }
+        var aliceLibrary = t.Alice.Zones.Library.GetCards().Count();
+        var bobLibrary = t.Bob.Zones.Library.GetCards().Count();
+
+        await t.RunAsync(Alice, Bob, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        supplier.Zone.Should().Be(ZoneType.Graveyard);
+        (bobLibrary - t.Bob.Zones.Library.GetCards().Count()).Should().BeGreaterThanOrEqualTo(3, "the thief mills three");
+        (aliceLibrary - t.Alice.Zones.Library.GetCards().Count()).Should().BeLessThan(3, "the owner does not");
+    }
 }

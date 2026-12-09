@@ -148,7 +148,7 @@ public static class NecropedeFactory
 
         var diesEffect = Effect.WithContext(
             $"{CardName}: may put a -1/-1 counter on target creature",
-            rc => ResolveDeathCounter(card, rc.Controller ?? owner, diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
+            rc => ResolveDeathCounter(card, rc.You(card), diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
 
         diesTrigger = new TriggeredAbility(
             source: card,

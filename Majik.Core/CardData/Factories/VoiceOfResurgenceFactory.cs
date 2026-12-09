@@ -185,7 +185,7 @@ public static class VoiceOfResurgenceFactory
             $"{CardName}: create a G/W Elemental creature token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateElementalToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -218,7 +218,8 @@ public static class VoiceOfResurgenceFactory
             $"{CardName}: create a G/W Elemental creature token",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = ctx.You(card);
                 CreateElementalToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 

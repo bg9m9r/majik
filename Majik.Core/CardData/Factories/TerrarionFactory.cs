@@ -178,9 +178,10 @@ public static class TerrarionFactory
         // matches whether the engine evaluates pre- or post-move (mirrors
         // Chromatic Star / Wurmcoil Engine).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        // CR 109.5, 603.3a, 603.10a — "you" is the controller the card had as it died.
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card on LTB battlefield->graveyard",
-            () => Fx.DrawCards(owner, 1));
+            rc => Fx.DrawCards(rc.You(card), 1));
 
         var ltbTrigger = new TriggeredAbility(
             source: card,

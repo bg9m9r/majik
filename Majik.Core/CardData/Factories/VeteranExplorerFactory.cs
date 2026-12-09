@@ -128,7 +128,7 @@ public static class VeteranExplorerFactory
                 // captured resolver, so correct on the routed prod build. With
                 // no live game reduce to the dying card's owner only
                 // (shape-test path).
-                foreach (var player in EachPlayer.Of(ctx, new[] { owner }))
+                foreach (var player in EachPlayer.Of(ctx, new[] { ctx.You(card) }))
                 {
                     await TutorUpToTwoBasicsToBattlefieldAsync(ctx, player).ConfigureAwait(false);
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "veteran-explorer");

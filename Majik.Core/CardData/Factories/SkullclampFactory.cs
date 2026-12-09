@@ -124,11 +124,12 @@ public static class SkullclampFactory
         // matches. The trigger source is Skullclamp itself, which stays
         // on the battlefield, so that is the one active zone.
         // --------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: equipped creature died — draw 2",
-            () =>
+            rc =>
             {
-                DrawCards(owner, 2);
+                // CR 109.5, 603.3a — "you" is Skullclamp's controller as the ability resolves.
+                DrawCards(rc.You(card), 2);
             });
 
         var diesTrigger = new TriggeredAbility(
