@@ -114,6 +114,44 @@ internal static class EffectQuestions
         return new ScryAction.ScryDecision(ToBottom: separated.Rest, TopOrder: separated.Kept);
     }
 
+    /// <summary>
+    /// CR 401.4 — "look at the top <paramref name="n"/> cards of a library, then
+    /// put them back in any order". The one question of every reorder-only
+    /// effect (Ponder, Halimar Depths, Architects of Will, Sensei's Divining
+    /// Top): <paramref name="chooser"/> orders the cards, first on top, and
+    /// every one goes back on top. It is not a scry (CR 701.22): no card goes
+    /// to the bottom and the game is told of no scry. A chooser with no seat
+    /// leaves the order as it is. Returns the cards looked at, in the order
+    /// they were put back.
+    /// </summary>
+    public static async Task<IReadOnlyList<ICard>> ReorderTopAsync(
+        this IDecisions decisions, Player chooser, Player libraryOwner, GameContext? view, int n, string label,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(decisions);
+        ArgumentNullException.ThrowIfNull(chooser);
+        ArgumentNullException.ThrowIfNull(libraryOwner);
+        var peeked = ScryAction.Peek(libraryOwner, n);
+        if (peeked.Count == 0) return peeked;
+        IReadOnlyList<ICard> order = peeked;
+        if (peeked.Count > 1 && decisions.IsSeated(chooser))
+        {
+            order = await decisions.Ask(
+                new ChooseOrder<ICard>(
+                    chooser,
+                    new DecisionContext(DecisionReason.ReorderLibrary, label)
+                    {
+                        View = view,
+                        Intent = BotIntent.LibraryReorder,
+                    },
+                    peeked),
+                ct).ConfigureAwait(false);
+        }
+        ScryAction.PutBack(libraryOwner, peeked.Count, new ScryAction.ScryDecision(
+            ToBottom: Array.Empty<ICard>(), TopOrder: order));
+        return order;
+    }
+
     /// <summary>CR 701.25 — surveil.</summary>
     public static async Task<SurveilAction.SurveilDecision> SurveilAsync(
         this IDecisions decisions, Player player, GameContext? view, IReadOnlyList<ICard> peeked,

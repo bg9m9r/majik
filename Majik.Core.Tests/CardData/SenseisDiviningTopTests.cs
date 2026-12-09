@@ -134,9 +134,7 @@ public class SenseisDiviningTopTests : IDisposable
         var d = SeedLibraryCard("D");
 
         var agent = new ScriptedAgent();
-        agent.QueueScryDecision(new ScryAction.ScryDecision(
-            ToBottom: Array.Empty<ICard>(),
-            TopOrder: new ICard[] { c, b, a }));
+        agent.QueueChoice(_ => new object[] { c, b, a });
         AgentRegistry.Set(_alice, agent);
 
         var top = SenseisDiviningTopFactory.Create(_alice);

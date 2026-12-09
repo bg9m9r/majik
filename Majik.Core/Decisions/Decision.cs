@@ -222,6 +222,10 @@ public enum DecisionReason
     /// <summary>Cards of a hand, in the order they go on a library.</summary>
     OrderFromHand,
 
+    /// <summary>CR 401.4 — cards looked at, put back on top of a library in an order the
+    /// player chooses. Not a scry (CR 701.22): nothing goes to the bottom.</summary>
+    ReorderLibrary,
+
     /// <summary>CR 601.2d — damage divided among targets.</summary>
     DivideDamage,
 

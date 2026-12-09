@@ -969,9 +969,7 @@ public class OracleTriggeredAbilityBinderTests
 
         var agent = new Majik.Core.Players.Agents.ScriptedAgent();
         // Keep the single peeked card on top (no cards to bottom).
-        agent.QueueScryDecision(new ScryAction.ScryDecision(
-            ToBottom: Array.Empty<ICard>(),
-            TopOrder: new ICard[] { top }));
+        agent.QueueChoice(_ => new object[] { top });
         Majik.Core.Players.Agents.AgentRegistry.Set(_alice, agent);
         try
         {
@@ -1210,9 +1208,7 @@ public class OracleTriggeredAbilityBinderTests
 
         var agent = new Majik.Core.Players.Agents.ScriptedAgent();
         // Reorder the top three to C, B, A.
-        agent.QueueScryDecision(new ScryAction.ScryDecision(
-            ToBottom: Array.Empty<ICard>(),
-            TopOrder: new ICard[] { c, b, a }));
+        agent.QueueChoice(_ => new object[] { c, b, a });
         Majik.Core.Players.Agents.AgentRegistry.Set(_alice, agent);
         try
         {

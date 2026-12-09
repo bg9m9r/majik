@@ -1275,7 +1275,7 @@ public static class OracleTriggeredAbilityBinder
 
         // Halimar Depths — "look at the top three cards of your library, then
         // put them back in any order." Reorder-only look (never bottoms — NOT
-        // scry). Routes through ScryAction.Peek/Apply with ToBottom = [].
+        // scry, CR 701.22). Asks the shared reorder question, EffectQuestions.ReorderTopAsync.
         m = LookAtTopThreeReorder.Match(effectText);
         if (m.Success)
         {
@@ -1285,32 +1285,16 @@ public static class OracleTriggeredAbilityBinder
                 yield return new Effect($"look at top {n} of your library, reorder", async ctx =>
                 {
                     var you = ctx.YouOf(controller);
-                    var peeked = Majik.Core.Keywords.ScryAction.Peek(you, n);
-                    if (Majik.Core.Keywords.ScryAction.NothingToSee(you, n, peeked)) return;
-
+                    // CR 401.4 — put them back in any order; not a scry (CR 701.22).
                     var decisions = ctx.DecisionsOf(you);
-                    Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                    if (decisions != null)
+                    if (decisions == null)
                     {
-                        var agentDecision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
-                        // Reorder-only: collapse any ToBottom back into TopOrder so
-                        // a scry-shaped agent can't bottom a card it isn't allowed
-                        // to (Halimar Depths never bottoms — CR 701.20 doesn't apply).
-                        var collapsed = agentDecision.TopOrder
-                            .Concat(agentDecision.ToBottom)
-                            .ToList();
-                        decision = new Majik.Core.Keywords.ScryAction.ScryDecision(
-                            ToBottom: Array.Empty<ICard>(),
-                            TopOrder: collapsed);
+                        // No seat: the cards stay as they are.
+                        return;
                     }
-                    else
-                    {
-                        // Pre-agent default: keep current order on top.
-                        decision = new Majik.Core.Keywords.ScryAction.ScryDecision(
-                            ToBottom: Array.Empty<ICard>(),
-                            TopOrder: peeked.ToList());
-                    }
-                    Majik.Core.Keywords.ScryAction.Apply(you, n, decision);
+                    await Majik.Core.Decisions.EffectQuestions.ReorderTopAsync(
+                        decisions, you, you, ctx.Game, n, "Put the cards back on top of your library in any order", ctx.Ct)
+                        .ConfigureAwait(false);
                 });
             }
         }
