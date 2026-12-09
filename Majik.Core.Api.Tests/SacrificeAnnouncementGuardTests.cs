@@ -17,6 +17,7 @@ public sealed class SacrificeAnnouncementGuardTests
 {
     [Fact]
     public void OnlyTheZoneService_AndTheNoGameFallbacks_BuildASacrificeEvent() =>
+        // One line per use, so a second hand-built event in an allowed file fails too.
         Uses(@"new PermanentSacrificedEvent\(").Should().Equal(
             "Majik.Core/Costs/AdditionalCost.cs",
             "Majik.Core/Costs/SacrificeCostHelper.cs",
@@ -31,8 +32,9 @@ public sealed class SacrificeAnnouncementGuardTests
         return new[] { "Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.Server" }
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
-            .Where(path => File.ReadLines(path).Any(line => !line.TrimStart().StartsWith("//") && uses.IsMatch(line)))
-            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+            .SelectMany(path => File.ReadLines(path)
+                .Where(line => !line.TrimStart().StartsWith("//") && uses.IsMatch(line))
+                .Select(_ => Path.GetRelativePath(root, path).Replace('\\', '/')))
             .Order(StringComparer.Ordinal)
             .ToList();
     }
