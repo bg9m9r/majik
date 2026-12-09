@@ -26,9 +26,10 @@ public sealed class EntersAsCopyInAGameTests
         ["Island", "Island", "Island", "Island", "Island", "Island", "Island", "Swamp"];
 
     private static readonly string[] Mine = ["Grizzly Bears", "Mind Stone", "Phyrexian Arena"];
-    private static readonly string[] Theirs = ["Hill Giant", "Ornithopter", "Hada Freeblade", "Leyline of Sanctity"];
+    // Slippery Bogle has hexproof: the copy choice does not target (CR 115.1, 707.5), so it is offered.
+    private static readonly string[] Theirs = ["Hill Giant", "Ornithopter", "Hada Freeblade", "Slippery Bogle", "Leyline of Sanctity"];
 
-    private const string Creatures = "Grizzly Bears|Hill Giant|Ornithopter|Hada Freeblade";
+    private const string Creatures = "Grizzly Bears|Hill Giant|Ornithopter|Hada Freeblade|Slippery Bogle";
 
     [Theory]
     // card, offered, chosen, the copy's name, types, subtypes it has, power/toughness
