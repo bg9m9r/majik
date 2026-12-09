@@ -138,12 +138,13 @@ public static class BastionOfRemembranceFactory
         // Plain "a creature you control" — creatures only (no planeswalker
         // clause, unlike Cruel Celebrant).
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LkiHasType(CardType.Creature)) return false;
-            return ReferenceEquals(e.DepartedCard.Controller, owner);
+            // "you control": the source's controller now (CR 603.2, 109.5), the creature's as it died (CR 603.10a).
+            return ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
         var drainEffect = new Effect(

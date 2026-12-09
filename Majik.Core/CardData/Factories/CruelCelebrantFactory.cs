@@ -111,7 +111,7 @@ public static class CruelCelebrantFactory
         // collapses to "a creature or planeswalker you control" — one
         // predicate, one trigger.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
@@ -123,7 +123,9 @@ public static class CruelCelebrantFactory
             // engine resets Controller back to the owner (CR 110.2), so the
             // live read is stale for a creature controlled via a control-change
             // effect (Act of Treason / Threaten).
-            return ReferenceEquals(e.LkiController, owner);
+            // "you" is its controller now (CR 603.2, 109.5); for its own death the one it had as it left (CR 603.10a).
+            var you = ReferenceEquals(e.DepartedCard, card) ? e.LkiController ?? owner : Triggers.You(ability, owner);
+            return ReferenceEquals(e.LkiController, you);
         });
 
         // "Each opponent" is read from the LIVE resolution context
