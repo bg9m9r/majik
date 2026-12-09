@@ -61,8 +61,9 @@ spends, `ManaPool.Remove`, `Pay` on a cost object (through an interface or its o
 it is paid (`CastPaymentGuardTests`): one with no `CastPayment` charges no mana.
 
 **The stack (CR 601.2i, 602.2b).** A spell or ability gets onto the stack as the last stage of its proposal.
-`Stack.Push` is open to `BecomeCast`, `BecomeActivated`, the trigger drain (CR 603.3) and `SpellCopier`
-(CR 707.10), and to nothing else: no use is baselined (#4608).
+`Stack.Push` is open only to `OntoTheStack.Put`, which `BecomeCast`, `BecomeActivated`, the trigger drain
+(CR 603.3) and `SpellCopier` (CR 707.10) call, and which announces the object's targets as it goes on
+(CR 601.2c, #5300): no use is baselined (#4608).
 
 **Card factories.** The engine does not name a card. It builds one by name (`NamedCardFactory`, and for a spell's
 definition `NamedSpellDefinitions`: a factory opts in with `Create(CardBuildContext)` or `Definition(SpellBindContext)`),

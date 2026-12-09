@@ -34,6 +34,9 @@ public sealed class LiveTable
     public GameFacade Facade { get; }
     public Player Alice => Facade.Alice;
     public Player Bob => Facade.Bob;
+
+    /// <summary>The third seat of a table made with three (CR 800.1).</summary>
+    public Player Carol => Facade.Seats[2];
     public List<PromptDto> Prompts { get; } = new();
     public List<string> Problems { get; } = new();
 
@@ -234,19 +237,27 @@ public sealed class LiveTable
         }
     }
 
-    public static LiveTable Create(Seat alice, Seat bob)
+    public static LiveTable Create(Seat alice, Seat bob) => Create(alice, bob, carol: null);
+
+    /// <summary>A table of two seats, or of three with <paramref name="carol"/>
+    /// (CR 800.1). The script for Bob answers every seat but Alice's.</summary>
+    public static LiveTable Create(Seat alice, Seat bob, Seat? carol)
     {
         List<ICard> Deck(Seat s) =>
             Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
                 .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
                 .ToList();
+        List<Majik.Core.Game.SeatSetup> seats =
+            [new Majik.Core.Game.SeatSetup("Alice", Deck(alice)), new Majik.Core.Game.SeatSetup("Bob", Deck(bob))];
+        if (carol is not null) seats.Add(new Majik.Core.Game.SeatSetup("Carol", Deck(carol)));
         var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
-            [new Majik.Core.Game.SeatSetup("Alice", Deck(alice)), new Majik.Core.Game.SeatSetup("Bob", Deck(bob))],
+            seats,
             Repo,
             new Majik.Core.Game.GameOptions { Observers = LayerMatrix.LayerShadows.ForNewGame() }));
         var t = new LiveTable(facade);
         t.Place(facade.Alice, alice);
         t.Place(facade.Bob, bob);
+        if (carol is not null) t.Place(facade.Seats[2], carol);
         return t;
     }
 
@@ -386,7 +397,7 @@ public sealed class LiveTable
     private GameCommand? Answer(PromptDto p, Func<PromptDto, GameCommand?> alice, Func<PromptDto, GameCommand?>? bob)
     {
         var isAlice = p.PlayerId == Alice.Id;
-        var me = isAlice ? Alice : Bob;
+        var me = Facade.Seats.First(s => s.Id == p.PlayerId);
         var them = isAlice ? Bob : Alice;
         bool Expects(string kind) => p.ExpectedKinds.Contains(kind);
 

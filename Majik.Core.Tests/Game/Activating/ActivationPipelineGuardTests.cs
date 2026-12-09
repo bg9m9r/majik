@@ -30,7 +30,7 @@ public sealed class ActivationPipelineGuardTests
     // A loyalty cost is paid as the cost of its activation (CR 606.4).
     [InlineData(@"\.PayLoyaltyCost\(", "Majik.Core/Costs/LoyaltyCost.cs")]
     // Nothing else says an ability was activated.
-    [InlineData(@"\bnew (Majik\.Core\.Domain\.DomainEvents\.)?AbilityActivatedEvent\(", "Majik.Core/Game/Activating/Activatable.cs")]
+    [InlineData(@"\bnew (Majik\.Core\.Domain\.DomainEvents\.)?AbilityActivatedEvent\(", "Majik.Core/Game/Activating/BecomeActivated.cs")]
     // A player's mana ability is activated by the dispatch or by a payment.
     [InlineData(@"(?<!PriorityAction)\.ActivateManaAbility\(", "Majik.Core/Game/TurnDriver.cs")]
     public void IsDoneInOnePlace(string use, string only)

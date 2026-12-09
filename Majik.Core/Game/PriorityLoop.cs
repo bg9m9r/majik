@@ -60,7 +60,7 @@ public sealed class PriorityLoop
     // Null in legacy / unit harnesses (TurnDriver wires it in production):
     // the loop then leaves PriorityManager's sync drain in charge, exactly
     // preserving pre-change behaviour for those callers.
-    private readonly Func<Player, GameContext, CancellationToken, Task>? _asyncTriggerDrain;
+    private readonly Func<Player, GameContext, CancellationToken, Task<bool>>? _asyncTriggerDrain;
     // CR 704.1 / 704.3 / 704.4 — check state-based actions whenever a player
     // WOULD receive priority and after each stack object resolves, looping
     // until none apply (704.3). Supplied by TurnDriver (which owns the
@@ -94,7 +94,7 @@ public sealed class PriorityLoop
         Action<Player, PriorityAction.ActivateManaAbility>? manaAbilityDispatcher = null,
         Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
-        Func<Player, GameContext, CancellationToken, Task>? asyncTriggerDrain = null,
+        Func<Player, GameContext, CancellationToken, Task<bool>>? asyncTriggerDrain = null,
         Func<TurnState?>? turnStateAccessor = null,
         Func<ValueTask<bool>>? checkStateBasedActions = null,
         Majik.Core.Events.IEventBus? eventBus = null,
@@ -181,11 +181,7 @@ public sealed class PriorityLoop
     {
         _activePlayer = activePlayer;
         _priority.InitializeForPhase(activePlayer);
-        await CheckStateBasedActionsAsync().ConfigureAwait(false);
-        if (_asyncTriggerDrain != null)
-        {
-            await _asyncTriggerDrain(activePlayer, MakeContext(activePlayer, activePlayer), ct).ConfigureAwait(false);
-        }
+        if (await SettleAsync(activePlayer, stopWhenAllPassed: false, ct).ConfigureAwait(false) != Settled.Ready) return false;
         _priority.GivePriority(actor);
         return await ApplyActionAsync(actor, action, MakeContext(actor, activePlayer), ct).ConfigureAwait(false);
     }
@@ -194,6 +190,55 @@ public sealed class PriorityLoop
     private async ValueTask CheckStateBasedActionsAsync()
     {
         if (_checkStateBasedActions is { } check) await check().ConfigureAwait(false);
+    }
+
+    private enum Settled
+    {
+        /// <summary>Nothing more to do: the player gets priority.</summary>
+        Ready,
+        /// <summary>At most one player is left (CR 104.2a).</summary>
+        GameOver,
+        /// <summary>Everyone still in the round has passed (CR 800.4a, 117.4).</summary>
+        AllPassed,
+        /// <summary>The stack outgrew the safety net's cap; the game is drawn.</summary>
+        SafetyNetTripped,
+    }
+
+    /// <summary>
+    /// CR 117.5, 704.3, 603.3b — what happens each time a player would get
+    /// priority: state-based actions are performed until none apply (the
+    /// service repeats its own check, CR 704.3), then the waiting triggered
+    /// abilities are put on the stack (CR 603.3), and the two repeat in order
+    /// until no state-based action is performed and no ability triggers. A
+    /// trigger's targets become targeted as it goes on the stack, so what that
+    /// triggers (ward, "becomes the target of") goes on in the next pass, before
+    /// anyone gets priority (#5300). Without an async drain (a legacy harness)
+    /// PriorityManager drains as priority passes, and this only checks.
+    /// </summary>
+    private async ValueTask<Settled> SettleAsync(Player activePlayer, bool stopWhenAllPassed, CancellationToken ct)
+    {
+        while (true)
+        {
+            await CheckStateBasedActionsAsync().ConfigureAwait(false);
+            if (GameIsOver()) return Settled.GameOver;
+            if (stopWhenAllPassed && _priority.AllPlayersPassed) return Settled.AllPassed;
+            if (_asyncTriggerDrain is null) return Settled.Ready;
+
+            // CR 603.3 — the controller's agent orders the triggers and chooses
+            // their modes and targets as they go on (Leyline of Lightning's
+            // "any target", a Restless land's attack trigger, an emblem).
+            var anyWaited = await _asyncTriggerDrain(activePlayer, MakeContext(activePlayer, activePlayer), ct)
+                .ConfigureAwait(false);
+            if (!anyWaited) return Settled.Ready;
+
+            // Triggers that keep triggering each other grow the stack: the
+            // safety net ends that game rather than loop here forever.
+            if (_stack.Count > LoopSafetyNet.StackDepthLimit)
+            {
+                TripSafetyNet($"the stack holds {_stack.Count} objects (cap {LoopSafetyNet.StackDepthLimit})", 0);
+                return Settled.SafetyNetTripped;
+            }
+        }
     }
 
     private async Task RunStepAsync(
@@ -220,52 +265,23 @@ public sealed class PriorityLoop
                 var current = _priority.CurrentPlayer
                     ?? throw new InvalidOperationException("No current priority holder");
 
-                // CR 704.1 / 704.3 / 704.4 — check state-based actions BEFORE a
-                // player receives priority (and BEFORE the trigger drain below,
-                // per the 704.4 / 117.5 ordering: SBAs first, then put pending
-                // triggers on the stack, then grant priority). The SBA service
-                // loops internally until no action applies (704.3), so a 0/0
-                // creature (Walking Ballista X=0) or a creature reduced to 0
-                // toughness by a noncombat effect is in the graveyard before
-                // this window's holder can act. No-op when not wired (legacy
-                // unit harnesses).
-                await CheckStateBasedActionsAsync().ConfigureAwait(false);
-
-                // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most
-                // one player remains (in a two-player game, the survivor wins
-                // the moment the SBA sweep above marks the other player lost).
-                // Stop the round right here: no more priority windows, no
-                // trigger drain, and — critically — no further stack
+                // CR 117.5, 704.3, 603.3b — before this window's holder can act,
+                // state-based actions and waiting triggers, repeated until
+                // neither has anything to do (SettleAsync).
+                var settled = await SettleAsync(activePlayer, stopWhenAllPassed: true, ct).ConfigureAwait(false);
+                // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most one
+                // player remains: no more priority windows and no further stack
                 // resolution (the resolve below must never run a second burn
                 // spell into a player who already lost to the first one).
-                if (GameIsOver()) return;
-
-                // CR 800.4a — a player who left the game in that check (a
+                if (settled is Settled.GameOver or Settled.SafetyNetTripped) return;
+                // CR 800.4a — a player who left the game in a check (a
                 // state-based loss, a concession) is out of the round, and if
                 // they held priority it has passed to the next player in turn
                 // order. The players who had passed may now be all of them
                 // (CR 117.4).
-                if (_priority.AllPlayersPassed) break;
+                if (settled == Settled.AllPassed) break;
                 current = _priority.CurrentPlayer
                     ?? throw new InvalidOperationException("No current priority holder");
-
-                // CR 603.3 — drain any pending triggered abilities onto the
-                // stack on the agent-aware async path BEFORE the current
-                // holder decides, so a targeted trigger (e.g. Leyline of
-                // Lightning's "deal 1 to any target", a Restless land's
-                // attack trigger, an emblem) prompts its controller's agent
-                // for targets instead of auto-picking first-eligible. This
-                // is the same logical point PriorityManager's suppressed sync
-                // drain fired at (a player about to receive priority); the
-                // async drain groups by controller and preserves APNAP order
-                // (CR 603.3b). A no-op when nothing is pending. Built once per
-                // window off the active player's context (the async drain
-                // re-resolves each trigger's controller + candidates itself).
-                if (_asyncTriggerDrain != null)
-                {
-                    var drainCtx = MakeContext(activePlayer, activePlayer);
-                    await _asyncTriggerDrain(activePlayer, drainCtx, ct).ConfigureAwait(false);
-                }
 
                 recordDepth(_stack.Count);
                 if (_stack.Count > LoopSafetyNet.StackDepthLimit)
