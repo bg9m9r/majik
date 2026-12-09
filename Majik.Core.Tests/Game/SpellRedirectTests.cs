@@ -114,7 +114,7 @@ public class SpellRedirectTests
     }
 
     [Fact]
-    public async Task Deflection_OffersOnlyLegalNewTargets_AndLeavesTheTargetWhenTheChoiceIsIllegal()
+    public async Task Deflection_OffersOnlyLegalNewTargets_AndRefusesAnIllegalChoice()
     {
         var bolt = await Cast(_alice, "Lightning Bolt", new object[] { _bear });
         _elk.AddAbility(new KeywordAbility("Hexproof", _elk, _bob));
@@ -126,7 +126,10 @@ public class SpellRedirectTests
 
         bobAgent.TargetRequestsSeen.Should().ContainSingle().Which.LegalCandidates
             .Should().NotContain(_elk).And.NotContain(_bear).And.NotContain(bolt);
-        bolt.ChosenTargets.Should().ContainSingle().Which.Should().Be(_bear, "an illegal new target leaves the target unchanged (CR 115.7)");
+        // The decision refuses the choice (#5173). "Change the target" is not
+        // optional while there is a legal one (CR 115.7a): the first offered.
+        bolt.ChosenTargets.Should().ContainSingle().Which.Should().Be(
+            bobAgent.TargetRequestsSeen.Single().LegalCandidates[0]).And.NotBe(_elk);
     }
 
     [Fact]

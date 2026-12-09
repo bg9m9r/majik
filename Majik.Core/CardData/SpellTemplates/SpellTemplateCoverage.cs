@@ -178,7 +178,7 @@ public static class SpellTemplateCoverage
     internal static IReadOnlySet<string> KeptTexts =>
         Cache.Keys.Select(k => k.Item2).Concat(SpellTemplateBindHelper.KeptTexts).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>Forgets every kept result: a timing test's cold start.</summary>
+    /// <summary>Forgets every kept result: a test's cold start.</summary>
     internal static void ForgetForTests()
     {
         Cache.Clear();
@@ -206,7 +206,7 @@ public static class SpellTemplateCoverage
             try
             {
                 if (rulesOut?.CannotGive(candidate, full) == true) return false;
-                p = template.TryExtractParams(candidate);
+                p = SpellTemplateRegistry.CountedRead(template, candidate);
             }
             catch (Exception) { return false; }
             finally { _probe = outer; }

@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -140,12 +141,11 @@ public static class CuratorOfMysteriesFactory
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-                var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {

@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -261,8 +262,7 @@ public static class SungoldSentinelFactory
     private static async System.Threading.Tasks.ValueTask<ManaColor> ChooseColorAsync(
         Player controller, Majik.Core.Abilities.ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null || ctx.Game == null) return ManaColor.White;
+        if (ctx.Game == null || !ctx.Decisions.IsSeated(controller)) return ManaColor.White;
 
         var req = new ChoiceRequest(
             ChoiceKind.PickOne,
@@ -271,9 +271,9 @@ public static class SungoldSentinelFactory
             Candidates: ChoosableColors.Cast<object>().ToList(),
             Intent: BotIntent.Protection);
 
-        var picked = await agent.ChooseAsync(ctx.Game, req, ctx.Ct).ConfigureAwait(false);
-        if (picked != null && picked.Count > 0 && picked[0] is ManaColor c) return c;
-        return ManaColor.White;
+        var picked = await ctx.Decisions.Ask(DeclarativeChoice.Of(controller, ctx.Game, req), ctx.Ct)
+            .ConfigureAwait(false);
+        return (ManaColor)picked[0];
     }
 
     private static bool BlockerIsColor(ICard blocker, ManaColor color)

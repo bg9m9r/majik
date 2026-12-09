@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -83,11 +84,10 @@ public static class MagmaJetFactory
                             return; // empty library — scry short-circuits cleanly.
                         }
 
-                        var agent = ctx.AgentFor(caster);
                         ScryAction.ScryDecision decision;
-                        if (agent != null)
+                        if (ctx.Decisions.IsSeated(caster))
                         {
-                            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                                 .ConfigureAwait(false);
                         }
                         else

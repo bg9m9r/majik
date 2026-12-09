@@ -4,6 +4,7 @@ using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -192,8 +193,7 @@ public static class SuppressionRayFactory
                             var maxStun = Math.Min(caster.EnergyCounters, tappedThisWay.Count);
                             if (maxStun <= 0) return;
 
-                            var agent = ctx.AgentFor(caster);
-                            if (agent == null) return;
+                            if (!ctx.Decisions.IsSeated(caster)) return;
 
                             var candidates = tappedThisWay.Cast<object>().ToList();
                             var req = new ChoiceRequest(
@@ -209,8 +209,8 @@ public static class SuppressionRayFactory
                             IReadOnlyList<object> picked;
                             try
                             {
-                                picked = await agent
-                                    .ChooseAsync(ctx.Game!, req, ctx.Ct)
+                                picked = await ctx.Decisions
+                                    .Ask(DeclarativeChoice.Of(caster, ctx.Game, req), ctx.Ct)
                                     .ConfigureAwait(false);
                             }
                             catch
@@ -222,10 +222,7 @@ public static class SuppressionRayFactory
                             }
 
                             var chosenCreatures = picked
-                                .OfType<Creature>()
-                                .Where(c => tappedThisWay.Contains(c))
-                                .Distinct()
-                                .Take(maxStun)
+                                .Cast<Creature>()
                                 .ToList();
                             if (chosenCreatures.Count == 0) return;
 

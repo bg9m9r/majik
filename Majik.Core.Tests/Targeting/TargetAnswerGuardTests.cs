@@ -53,10 +53,6 @@ public class TargetAnswerGuardTests
             "Majik.Core.Api/BotReplay/RecordingPlayerAgent.cs",
             "Majik.Core.Api/BotReplay/ScriptedPlayerAgent.cs",
             "Majik.Core/Players/Agents/PlayerAgentTargetingExtensions.cs",
-            // A card's or spell template's own prompt, asked through an agent
-            // front and judged there; #4613 moves them to the channel.
-            "Majik.Core/CardData/Factories/BloodthirstyAdversaryFactory.cs",
-            "Majik.Core/CardData/SpellTemplates/Templates/Bespoke/RedirectTemplate.cs",
         });
     }
 
@@ -69,7 +65,10 @@ public class TargetAnswerGuardTests
             .ToList();
 
         sites.Select(s => s.File).Should().BeEquivalentTo(
-            "Majik.Core/Services/SpellCopier.cs", "Majik.Core/Targeting/TargetCollection.cs");
+            "Majik.Core/Services/SpellCopier.cs", "Majik.Core/Targeting/TargetCollection.cs",
+            // A card's or spell template's own prompt, as it resolves.
+            "Majik.Core/CardData/Factories/BloodthirstyAdversaryFactory.cs",
+            "Majik.Core/CardData/SpellTemplates/Templates/Bespoke/RedirectTemplate.cs");
         sites.Where(s => Regex.IsMatch(s.Text,
                 $@"\b{s.Answer}\??\.(Where|All|Any|Distinct|Contains|First|Except|Intersect)\b|\.(Contains|SequenceEqual)\({s.Answer}\b|\b{s.Answer}\.Count\s*[<!=]="))
             .Select(s => s.File)

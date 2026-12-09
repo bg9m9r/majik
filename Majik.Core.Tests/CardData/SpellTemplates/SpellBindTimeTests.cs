@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
@@ -16,7 +15,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// a long spell, which a game pays on its first cast, took seconds. The
 /// composer now rules out nearly every candidate without a search
 /// (<see cref="SpellTemplateCoverage.IRulesOutCandidates"/>). These tests keep
-/// the first bind under a limit, the caches free of candidate texts, and the
+/// the work of the first bind under a limit, the caches free of candidate texts, and the
 /// shortcut from ruling out a candidate the full bind would have kept.
 /// <see cref="SpellBindPoolMeasurement"/> is the measurement over the pool.
 /// </summary>
@@ -25,12 +24,10 @@ public class SpellBindTimeTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    /// <summary>The issue's limit for the first bind of any spell. Measured
-    /// on the development machine over the whole pool, one bind per spell in
-    /// one process (<see cref="SpellBindPoolMeasurement"/>): the slowest first
-    /// bind was 2.8 s before the fix and 0.16 s after it, Debug and Release
-    /// alike. The spells below, best of three cold starts, take under 0.1 s.</summary>
-    private static readonly TimeSpan FirstBindLimit = TimeSpan.FromSeconds(0.5);
+    /// <summary>The most template reads (<see cref="SpellTemplateRegistry.ReadCount"/>)
+    /// one first bind of the spells below may take. A count, not a time, so the
+    /// machine's load has no say in it (#5203).</summary>
+    private const long FirstBindReadLimit = 60_000;
 
     /// <summary>The slowest first binds of the pool before the fix (2.8 s to
     /// 1.1 s each), then the slowest after it.</summary>
@@ -42,33 +39,28 @@ public class SpellBindTimeTests(ITestOutputHelper output)
     ];
 
     [Fact]
-    public void TheFirstBindOfTheSlowestSpells_IsUnderTheLimit()
+    public void TheFirstBindOfTheSlowestSpells_IsUnderTheWorkLimit()
     {
         using var game = new TestGame();
         var services = game.Services;
         var factory = new ScryfallCardFactory(Repo, services.Replacements, services.Effects,
             services.Triggers, services.EventBus, services.Zones, services.Players);
-        var cards = SlowSpells.ToDictionary(n => n, n => factory.Create(n, game.Alice));
 
-        // The best of three cold starts: the first also pays for compiling
-        // the patterns and the code, and a shared machine has other work.
-        var best = SlowSpells.ToDictionary(n => n, _ => TimeSpan.MaxValue);
-        for (var round = 0; round < 3; round++)
+        var reads = new Dictionary<string, long>();
+        foreach (var name in SlowSpells)
         {
+            var card = factory.Create(name, game.Alice);
             SpellTemplateCoverage.ForgetForTests();
-            foreach (var name in SlowSpells)
-            {
-                var clock = Stopwatch.StartNew();
-                factory.LookupSpellDefinitionWithSource(name, game.Alice, o => o, services.Stack, cards[name]);
-                clock.Stop();
-                if (clock.Elapsed < best[name]) best[name] = clock.Elapsed;
-            }
+            using var count = new SpellTemplateRegistry.ReadCount();
+            factory.LookupSpellDefinitionWithSource(name, game.Alice, o => o, services.Stack, card);
+            reads[name] = count.Reads;
         }
 
-        foreach (var (name, time) in best.OrderByDescending(b => b.Value))
-            output.WriteLine($"{time.TotalMilliseconds,7:F1} ms  {name}");
-        best.Where(b => b.Value > FirstBindLimit).Select(b => $"{b.Key}: {b.Value.TotalMilliseconds:F0} ms")
-            .Should().BeEmpty($"the first bind of a spell is paid on its first cast in a game and must stay under {FirstBindLimit.TotalSeconds} s");
+        foreach (var (name, count) in reads.OrderByDescending(r => r.Value))
+            output.WriteLine($"{count,8} reads  {name}");
+        reads.Values.Should().OnlyContain(count => count > 0, "a cold bind reads templates, or the count proves nothing");
+        reads.Where(r => r.Value > FirstBindReadLimit).Select(r => $"{r.Key}: {r.Value} reads")
+            .Should().BeEmpty($"the first bind of a spell is paid on its first cast in a game and must stay under {FirstBindReadLimit} template reads");
     }
 
     [Theory]

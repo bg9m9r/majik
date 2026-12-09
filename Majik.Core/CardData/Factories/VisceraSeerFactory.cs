@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -102,11 +103,10 @@ public static class VisceraSeerFactory
                     // LibrarySpellFactory.ScryNSpell).
                     // TODO: remove sync-over-async once IEffect.Execute
                     // becomes async.
-                    var agent = ctx.AgentFor(you);
                     ScryAction.ScryDecision decision;
-                    if (agent != null)
+                    if (ctx.Decisions.IsSeated(you))
                     {
-                        decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                        decision = await ctx.Decisions.ScryAsync(you, ctx.Game, peeked).ConfigureAwait(false);
                     }
                     else
                     {

@@ -100,12 +100,12 @@ public static class StaticPrisonFactory
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)
     {
         if (controller.EnergyCounters < KeepCost) return false;
-        // No decision-maker: keep it when affordable. The game-context prompt
-        // reaches a person (the intent-only overload is decided by a default
-        // heuristic and never asks one).
-        var pay = !ctx.Decisions.IsSeated(controller) || await ctx.Decisions.YesNoAsync(
-            controller, ctx.Game, $"Pay {{E}} to keep {CardName}? If you don't, sacrifice it.", CardName, ctx.Ct)
-            .ConfigureAwait(false);
+        // No decision-maker: keep it when affordable. The intent says what
+        // paying keeps: the removal (the exiled card stays exiled). {E} is not
+        // yet a cost the shared payment carries (#3992).
+        var pay = !ctx.Decisions.IsSeated(controller) || await ctx.Decisions.MayAsync(
+            controller, ctx.Game, $"Pay {{E}} to keep {CardName}? If you don't, sacrifice it.",
+            BotIntent.Removal, CardName, ctx.Ct).ConfigureAwait(false);
         return pay && controller.PayEnergy(KeepCost);
     }
 }

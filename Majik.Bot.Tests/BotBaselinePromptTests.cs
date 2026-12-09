@@ -185,7 +185,7 @@ public class BotBaselinePromptTests
             .Should().BeEquivalentTo(
                 "ChoosePlayer", "ChooseDamageDivision", "ChooseCombatDamageAssignment", "ChooseColor",
                 "ChooseRevealCardFromHand", "ChooseCardName", "ChooseReplacementOrder", "ChooseExploreKeepOnTop",
-                "ChooseClashTopOrBottom", "ChooseYesNo", "ChooseOptional", "ChooseFromHand",
+                "ChooseClashTopOrBottom", "ChooseFromHand",
                 "ChooseAndOrderFromHand", "ChooseFromBattlefield", "ChooseSubsetToSacrifice", "SplitIntoPiles",
                 "ChoosePile", "ChooseFromPile", "ChooseOptionalFromPile", "ChooseFromRevealed");
     }

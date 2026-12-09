@@ -3,6 +3,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -180,11 +181,10 @@ public static class ConduitOfRuinFactory
                 // search wiring is consistent with WorldlyTutorFactory).
                 if (candidates.Count == 0) return;
 
-                var agent = ctx.AgentFor(caster);
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                        candidates,
-                        "colorless creature card with mana value 7 or greater").ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(caster)
+                    ? (await ctx.Decisions.LibraryPickAsync(
+                        caster, ctx.Game, candidates,
+                        "colorless creature card with mana value 7 or greater", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];
                 if (pick == null) return;
 

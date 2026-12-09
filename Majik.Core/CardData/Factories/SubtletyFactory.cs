@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -137,12 +138,11 @@ public static class SubtletyFactory
                 var peeked = ScryAction.Peek(targetOwner, 1);
                 if (peeked.Count == 0) return; // empty library — nothing to look at.
 
-                var agent = ctx.AgentFor(targetOwner);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(targetOwner))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.ScryAsync(targetOwner, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {

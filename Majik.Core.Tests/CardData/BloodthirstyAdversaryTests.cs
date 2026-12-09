@@ -259,19 +259,20 @@ public class BloodthirstyAdversaryTests
     }
 
     [Fact]
-    public void Etb_UpToThatMany_GrantsAtMostNTargets()
+    public void Etb_MoreTargetsThanPayments_IsRefused()
     {
         var a = OnBattlefield();
         var bolt = GraveInstant("Lightning Bolt", "{R}", _alice);
         var shock = GraveInstant("Shock", "{R}", _alice);
         _alice.AddManaToPool(ManaCost.Parse("{2}{R}")); // pay once
 
-        // Paid once, but two targets handed in — only the first is taken
-        // ("exile UP TO that many").
+        // Paid once, but two targets handed in ("exile UP TO that many"): the
+        // decision refuses the answer whole (#5173), and none is a legal choice.
         ResolveEtb(a, PayThenTarget(times: 1, bolt, shock));
 
-        bolt.RuntimeFlashbackCost.Should().NotBeNull();
-        shock.RuntimeFlashbackCost.Should().BeNull("only N targets are taken (N == 1)");
+        a.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
+        bolt.RuntimeFlashbackCost.Should().BeNull();
+        shock.RuntimeFlashbackCost.Should().BeNull();
     }
 
     [Fact]

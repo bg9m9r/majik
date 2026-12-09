@@ -203,7 +203,8 @@ public static class CynicalLonerFactory
         if (ctx.Decisions.IsSeated(controller))
         {
             var wantsTo = await ctx.Decisions
-                .YesNoAsync(controller, ctx.Game, "Survival — search your library for a card to mill?", CardName, ctx.Ct)
+                .MayAsync(controller, ctx.Game, "Survival — search your library for a card to mill?",
+                    BotIntent.Tutor, CardName, ctx.Ct)
                 .ConfigureAwait(false);
             if (!wantsTo) return;
         }

@@ -286,11 +286,10 @@ public static class CharmingPrinceFactory
         var peeked = ScryAction.Peek(controller, ScryAmount);
         if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else

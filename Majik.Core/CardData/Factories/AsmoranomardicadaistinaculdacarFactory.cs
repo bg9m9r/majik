@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -262,15 +263,14 @@ public static class AsmoranomardicadaistinaculdacarFactory
         bool IsTarget(ICard c) =>
             string.Equals(c.Name, TutorTargetName, StringComparison.Ordinal);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsTarget).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        $"{TutorTargetName} to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.LibraryPickAsync(
+                    player, ctx.Game, candidates,
+                    $"{TutorTargetName} to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

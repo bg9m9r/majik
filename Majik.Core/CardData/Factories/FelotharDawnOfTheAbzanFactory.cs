@@ -197,7 +197,7 @@ public static class FelotharDawnOfTheAbzanFactory
             if (fodder.Count == 0) return; // nothing to sacrifice → the "may" can't be taken.
 
             var wantsTo = await ctx.Decisions
-                .YesNoAsync(controller, ctx.Game, "Sacrifice a nonland permanent?", CardName, ctx.Ct)
+                .MayAsync(controller, ctx.Game, "Sacrifice a nonland permanent?", BotIntent.Buff, CardName, ctx.Ct)
                 .ConfigureAwait(false);
             if (!wantsTo) return;
 

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -196,7 +197,7 @@ public static class BloodthirstyAdversaryFactory
                 // target choice resolved through the agent at resolution
                 // (CR 601.2c / 603.3d). No agent ⇒ no recursion (counters
                 // already applied above).
-                if (ctx.Agent == null || ctx.Game == null) return;
+                if (ctx.Game == null || !ctx.Decisions.IsSeated(ctx.Controller)) return;
 
                 var legal = LegalTargets(controller);
                 if (legal.Count == 0) return;
@@ -208,26 +209,28 @@ public static class BloodthirstyAdversaryFactory
                             min: 0, max: n),
                         BotIntent.Reanimate);
 
-                var chosen = await ctx.Agent
-                    .ChooseTargetsAsync(ctx.Game, request, ctx.Ct)
-                    .ConfigureAwait(false);
-
-                var taken = 0;
-                foreach (var raw in chosen)
+                var chosen = await ctx.Decisions.Ask(new ChooseTargets(
+                    ctx.Controller,
+                    new DecisionContext(DecisionReason.Targets, request.Description)
+                    {
+                        View = ctx.Game,
+                        Intent = request.Intent,
+                    },
+                    request)
                 {
-                    if (taken >= n) break; // "up to that many"
-                    if (raw is not Card target) continue;
+                    // The offered cards are all that may be chosen, also when
+                    // there is none.
+                    Terms = new TargetTerms(request.Spec, new TargetChooser(controller)),
+                }, ctx.Ct).ConfigureAwait(false);
 
-                    // CR 608.2b — illegal-on-resolution recheck.
-                    if (!IsLegalGraveyardTarget(target, controller)) continue;
-
+                foreach (var target in chosen.Cast<Card>())
+                {
                     // Primitive 2 — grant a FREE flashback ({0}) so the
                     // controller casts the spell from the graveyard without
                     // paying its mana cost (CR 601.3b); FlashbackAlternativeCost
                     // exiles it on resolution (CR 702.34b). The priority loop
                     // surfaces the cast (RuntimeFlashbackAltCostProbe).
                     target.GrantRuntimeFlashback(FreeCost);
-                    taken++;
 
                     // CR 514.2 — clear the grant at the next Cleanup step so
                     // the free cast is bounded to this turn (matches Snapcaster).
