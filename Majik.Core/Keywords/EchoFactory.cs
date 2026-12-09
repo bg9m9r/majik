@@ -84,7 +84,7 @@ public static class EchoFactory
                 you,
                 echoCost,
                 consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(
-                    source, you, Majik.Core.Abilities.ResolvingGame.EventBus(ctx, null)),
+                    ctx, source, you, Majik.Core.Abilities.ResolvingGame.EventBus(ctx, null)),
                 promptText: $"Pay the echo cost {echoCost} to keep {source.Name}?",
                 // CR 603.4 — re-check the echo gate at resolution: only act while the
                 // echo is still unpaid AND the permanent is still on the battlefield.

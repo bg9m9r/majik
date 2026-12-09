@@ -222,8 +222,8 @@ public static class GlintNestCraneFactory
             {
                 if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await ctx.Decisions.LibraryPickAsync(
-                        controller, ctx.Game, eligible,
+                    pick = await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, peeked, eligible,
                         "artifact card", ctx.Ct)
                         .ConfigureAwait(false);
                 }

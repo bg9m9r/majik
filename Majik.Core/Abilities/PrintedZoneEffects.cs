@@ -42,7 +42,7 @@ public sealed class MoveThisCardFromGraveyardEffect(
     {
         ArgumentNullException.ThrowIfNull(ctx);
         if (((Card?)ctx.Source ?? ctx.SourceCard as Card) is not { } card || ctx.Controller is not { } controller) return;
-        if (card.Zone != ZoneType.Graveyard || ctx.SourceHasLeft(card)) return;
+        if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
         if (ResolvingGame.Zones(ctx, ZoneServiceRegistry.Get(controller)) is not { } zones) return;
 
         switch (destination)

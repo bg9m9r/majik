@@ -186,7 +186,7 @@ public static class PrimevalTitanFactory
             if (candidates.Count == 0) break;
 
             ICard? pick = ctx.Decisions.IsSeated(caster)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     caster, ctx.Game, candidates,
                     "land card", ctx.Ct)
                     .ConfigureAwait(false)

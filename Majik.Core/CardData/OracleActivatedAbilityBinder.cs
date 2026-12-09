@@ -2432,7 +2432,7 @@ public static class OracleActivatedAbilityBinder
                 {
                     var agent = rc.AgentFor(searcher);
                     pick = agent != null
-                        ? await Majik.Core.Decisions.EffectQuestions.LibraryPickAsync(
+                        ? await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(
                                 agent, searcher, rc.Game, candidates,
                                 cardForm + " card to put onto the battlefield", rc.Ct)
                             .ConfigureAwait(false)

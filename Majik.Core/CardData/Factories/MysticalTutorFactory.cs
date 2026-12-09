@@ -88,7 +88,7 @@ public static class MysticalTutorFactory
                     // can score / filter by oracle wording.
                     var asks = candidates.Count > 0 && ctx.Decisions.IsSeated(caster);
                     ICard? pick = asks
-                        ? (await ctx.Decisions.LibraryPickAsync(
+                        ? (await ctx.Decisions.SearchLibraryAsync(
                             caster, ctx.Game, candidates,
                             "instant or sorcery card", ctx.Ct).ConfigureAwait(false))
                         : candidates.FirstOrDefault();

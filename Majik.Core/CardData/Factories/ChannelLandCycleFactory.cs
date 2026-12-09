@@ -285,8 +285,8 @@ public static class ChannelLandCycleFactory
                 if (eligible.Count > 0)
                 {
                     pick = ctx.Decisions.IsSeated(controller)
-                        ? (await ctx.Decisions.LibraryPickAsync(
-                            controller, ctx.Game, eligible,
+                        ? (await ctx.Decisions.FromLookedAtAsync(
+                            controller, ctx.Game, top4, eligible,
                             "creature or planeswalker card", ctx.Ct).ConfigureAwait(false))
                         : eligible[0];
                 }

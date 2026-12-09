@@ -204,7 +204,7 @@ public static class BushwhackFactory
             // CR 701.19c — a search may legally find nothing if no basic land is
             // present; here at least one candidate exists, so consult the agent.
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, candidates,
                     "basic land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)

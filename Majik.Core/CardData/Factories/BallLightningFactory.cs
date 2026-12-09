@@ -132,7 +132,7 @@ public static class BallLightningFactory
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!rc.SourceIsStillThatPermanent(card)) return;
 
                 // CR 701.16 — sacrifice (battlefield → owner's graveyard,
                 // Sacrifice reason so Indestructible / regeneration gates don't

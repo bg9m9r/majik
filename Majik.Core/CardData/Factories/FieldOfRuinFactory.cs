@@ -197,7 +197,7 @@ public static class FieldOfRuinFactory
             // No game view is shown, as before: the basic-land tutor is uniform across picks so
             // LibraryPickPolicy doesn't need board context for scoring.
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, null, candidates,
                     "basic land card", ctx.Ct)
                     .ConfigureAwait(false)

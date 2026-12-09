@@ -230,6 +230,7 @@ public static class ConspiracyTheoristFactory
             // land and does NOT fire the trigger (artifact lands etc.).
             if (e.Card.HasType(CardType.Land)) return false;
             capturedDiscard = e.Card;
+            if (e.Card is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -237,7 +238,10 @@ public static class ConspiracyTheoristFactory
             $"{CardName}: may exile a discarded nonland card from your graveyard; if you do, you may cast it this turn",
             async ctx =>
             {
-                var discarded = capturedDiscard;
+                // CR 400.7 — "that card" is the card as it was discarded.
+                var discarded = ctx.TriggeringObject is { Card: var named }
+                    ? ctx.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard) ? named : null
+                    : capturedDiscard;
                 capturedDiscard = null;
                 await ResolveDiscardPayoffAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx)
                     .ConfigureAwait(false);

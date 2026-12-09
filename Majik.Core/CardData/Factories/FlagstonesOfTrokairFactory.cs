@@ -153,7 +153,7 @@ public static class FlagstonesOfTrokairFactory
         if (candidates.Count > 0)
         {
             pick = ctx.Decisions.IsSeated(player)
-                ? await ctx.Decisions.LibraryPickAsync(
+                ? await ctx.Decisions.SearchLibraryAsync(
                     player, ctx.Game, candidates,
                     "Plains card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)

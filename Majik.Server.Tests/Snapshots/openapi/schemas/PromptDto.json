@@ -251,6 +251,13 @@
         "array"
       ]
     },
+    "searchedLibraryOf": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
     "stackCandidates": {
       "items": {
         "$ref": "#/components/schemas/StackCandidateDto"

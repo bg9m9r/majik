@@ -66,7 +66,8 @@ public static class StaticPrisonFactory
                 var controller = ctx.You(card);
                 // CR 701.17a — only a permanent on the battlefield can be
                 // sacrificed; once it has left there is nothing to keep.
-                if (card.Zone == ZoneType.Battlefield && !await PaysToKeep(ctx, controller).ConfigureAwait(false))
+                if (ctx.SourceIsStillThatPermanent(card) && !await PaysToKeep(ctx, controller).ConfigureAwait(false)
+                    && ctx.SourceIsStillThatPermanent(card))
                     Sacrifice(card, controller, ResolvingGame.EventBus(ctx, eventBus));
             });
 
