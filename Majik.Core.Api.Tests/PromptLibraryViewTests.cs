@@ -297,7 +297,7 @@ public class PromptLibraryViewTests
     private static Task<ICard?> Search(
         RemoteAgent agent, Player searcher, IReadOnlyList<ICard> candidates, string label) =>
         Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(
-            agent, searcher, view: null, candidates, label, CancellationToken.None);
+            Majik.Core.Decisions.AgentDecisions.Of(agent), searcher, view: null, candidates, label, CancellationToken.None);
 
     private static List<Land> BuildLibrary(Player? owner, int count)
     {

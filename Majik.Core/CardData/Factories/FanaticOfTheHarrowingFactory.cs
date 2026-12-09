@@ -147,7 +147,7 @@ public static class FanaticOfTheHarrowingFactory
             rc,
             EachPlayer.Of(rc),
             (player, _) => EachPlayer.DiscardDecision(rc, player),
-            agentOverride is null ? null : _ => agentOverride).ConfigureAwait(false);
+            agentOverride is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agentOverride)).ConfigureAwait(false);
 
         var controllerDiscarded = false;
         foreach (var (player, pick) in chosen)

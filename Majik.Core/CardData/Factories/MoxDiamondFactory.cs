@@ -81,8 +81,8 @@ public static class MoxDiamondFactory
     /// <param name="replacementBus">Bus the ETB replacement registers on.
     /// Null → no replacement is wired (shape-only).</param>
     /// <param name="agentSelector">Optional override for the agent lookup
-    /// used by the ETB prompt. Null → falls back to
-    /// <see cref="AgentRegistry.Get(Player)"/>.</param>
+    /// used by the ETB prompt. Null → the resolution's
+    /// decisions (<c>ResolutionContext.DecisionsOf</c>).</param>
     public static Artifact Create(
         Player owner,
         ReplacementBus? replacementBus,

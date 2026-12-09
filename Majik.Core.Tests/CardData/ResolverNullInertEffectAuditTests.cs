@@ -27,6 +27,7 @@ namespace Majik.Core.Tests.CardData;
 /// outside the genuine-infra <see cref="Allowlist"/>.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ResolverNullInertEffectAuditTests
 {
     // ===================================================================== //

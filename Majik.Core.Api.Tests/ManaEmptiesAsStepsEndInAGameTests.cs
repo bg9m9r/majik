@@ -17,6 +17,7 @@ namespace Majik.Core.Api.Tests;
 /// #4497 — CR 500.4, 106.4: unused mana empties from each pool as each step and
 /// phase ends. Mana an effect says is not lost stays for as long as it says.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ManaEmptiesAsStepsEndInAGameTests
 {
     // ---- plain mana ------------------------------------------------------

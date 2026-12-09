@@ -10,6 +10,7 @@ namespace Majik.Core.Tests.Costs;
 /// addition to paying its other costs" over the pool. A wording the reader does
 /// not model permits nothing, and is listed here.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GraveyardCastByCostTests
 {
     private static readonly IReadOnlySet<string> NotRead = new HashSet<string>

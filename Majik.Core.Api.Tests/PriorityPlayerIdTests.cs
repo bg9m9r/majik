@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -86,7 +87,7 @@ public sealed class PriorityPlayerIdTests
         facade.ReplaceBobAgent(new RecordingPlayerAgent(new HeuristicBotAgent(cardRepository: Repo), Check(() => facade.Bob)));
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 6, rng: new GameRandom(5));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(60));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         checkedGrants.Should().BeGreaterThan(10);
         mismatches.Should().BeEmpty();
@@ -117,7 +118,7 @@ public sealed class PriorityPlayerIdTests
         });
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 4, rng: new GameRandom(5));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(60));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         checkedPasses.Should().BeGreaterThan(10);
         stale.Should().BeEmpty();
@@ -181,7 +182,7 @@ public sealed class PriorityPlayerIdTests
         // The full-game path drains triggers through the agent-aware async
         // drain (the single-round StartAsync path auto-targets).
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         targetPromptHolders.Should().ContainSingle().Which.Should().BeNull(
             "the engine is putting a trigger on the stack; nobody holds priority");

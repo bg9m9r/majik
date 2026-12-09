@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -21,6 +22,7 @@ namespace Majik.Core.Api.Tests;
 /// nothing: it is listed in <see cref="UnsupportedSpells"/>, reported as not
 /// implemented, not offered as a cast, and a remote cast of it is rejected.
 /// </summary>
+[Trait("Category", "Guard")]
 public class UnsupportedSpellsTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -293,7 +295,7 @@ public class UnsupportedSpellsTests
 
         await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(1));
         var game = f.FullGameTask!;
-        (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(game);
+        (await Task.WhenAny(game, Task.Delay(HangGuard.Bound))).Should().BeSameAs(game);
         await game;
 
         problems.Should().BeEmpty();

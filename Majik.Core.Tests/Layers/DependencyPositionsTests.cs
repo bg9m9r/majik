@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.Layers;
 /// that loses its abilities (<see cref="ControlZonesAndDependencyPositionsTests"/>).</para>
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class DependencyPositionsTests
 {
     private static readonly ObjectFilter Creatures = ObjectFilter.Is(CardType.Creature);

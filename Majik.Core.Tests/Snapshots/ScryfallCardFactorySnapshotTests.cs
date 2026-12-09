@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.Snapshots;
 /// name to <c>snapshot-cards.json</c> then rerun with
 /// <c>SNAPSHOT_RECORD=1</c> against a local DB.
 /// </summary>
+[Trait("Category", "Guard")]
 public class ScryfallCardFactorySnapshotTests
 {
     private readonly TestGame _game = new();

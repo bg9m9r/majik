@@ -8,6 +8,7 @@ namespace Majik.Core.Tests.TestSupport;
 /// #4898 — the per-record snapshots (the OpenAPI contract and the JSON card
 /// parity golden) fail on every kind of unrecorded change.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class FolderSnapshotTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("majik-snapshot-").FullName;

@@ -35,6 +35,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// searches instead of drawing, and its enforcement row is #4990's.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CyclingLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by

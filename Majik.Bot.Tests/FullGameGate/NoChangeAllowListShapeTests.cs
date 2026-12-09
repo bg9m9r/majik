@@ -8,6 +8,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// issue per entry (a legitimate no-op is the only entry without one), so PRs
 /// that add or remove different entries merge without conflict.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class NoChangeAllowListShapeTests
 {
     [Fact]

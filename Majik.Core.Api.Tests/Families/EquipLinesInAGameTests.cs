@@ -39,6 +39,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// (#5026), whose fix must re-prove this family.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EquipLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by

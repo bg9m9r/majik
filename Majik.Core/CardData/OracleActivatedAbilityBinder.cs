@@ -2231,11 +2231,11 @@ public static class OracleActivatedAbilityBinder
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then to the deterministic all-to-bottom default
                 // (the SAME posture as the declarative scry_self verb).
-                var agent = ctx.AgentFor(controller);
+                var decisions = ctx.DecisionsOf(controller);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (decisions != null)
                 {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, controller, ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, controller, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -2294,11 +2294,11 @@ public static class OracleActivatedAbilityBinder
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then the all-to-graveyard default — the SAME
                 // posture as CardDefRuntime.BuildSurveilSelfEffect.
-                var agent = rc.AgentFor(surveiller);
+                var decisions = rc.DecisionsOf(surveiller);
                 Keywords.SurveilAction.SurveilDecision decision;
-                if (agent != null)
+                if (decisions != null)
                 {
-                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(agent, surveiller, rc.Game, peeked, rc.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, surveiller, rc.Game, peeked, rc.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -2430,10 +2430,10 @@ public static class OracleActivatedAbilityBinder
                 ICard? pick = null;
                 if (candidates.Count > 0)
                 {
-                    var agent = rc.AgentFor(searcher);
-                    pick = agent != null
+                    var decisions = rc.DecisionsOf(searcher);
+                    pick = decisions != null
                         ? await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(
-                                agent, searcher, rc.Game, candidates,
+                                decisions, searcher, rc.Game, candidates,
                                 cardForm + " card to put onto the battlefield", rc.Ct)
                             .ConfigureAwait(false)
                         : candidates[0];

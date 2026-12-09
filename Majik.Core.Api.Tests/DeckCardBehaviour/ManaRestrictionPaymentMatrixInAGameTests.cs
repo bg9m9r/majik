@@ -19,6 +19,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// Then the abilities a sentence does name are paid with that mana.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class ManaRestrictionPaymentMatrixInAGameTests(ITestOutputHelper output)
 {
     /// <summary>Copies of each source that make two or more restricted mana

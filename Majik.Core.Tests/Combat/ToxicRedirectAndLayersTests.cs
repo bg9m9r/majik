@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.Combat;
 /// player dealt that damage (CR 120.3, 614.9), and its value is read through
 /// the layers (CR 613). Three seats, real turns, cards of the pool.
 /// </summary>
+[Trait("Category", "Guard")]
 public class ToxicRedirectAndLayersTests
 {
     private const string Syphoner = "Pestilent Syphoner"; // 1/1 flying, toxic 1

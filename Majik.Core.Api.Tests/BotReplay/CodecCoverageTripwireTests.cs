@@ -17,6 +17,7 @@ namespace Majik.Core.Api.Tests.BotReplay;
 /// prompt surface. Adding a decision method without registering a codec fails
 /// here, naming the method.
 /// </summary>
+[Trait("Category", "Guard")]
 public class CodecCoverageTripwireTests
 {
     /// <summary>

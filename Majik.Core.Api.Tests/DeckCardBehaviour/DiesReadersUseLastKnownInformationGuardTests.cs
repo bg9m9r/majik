@@ -16,6 +16,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// that fires for a card put into a zone "from anywhere" (CR 603.6c) reads the new-zone card
 /// and is not a leaves-the-battlefield reader: list it below with its reason.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DiesReadersUseLastKnownInformationGuardTests
 {
     /// <summary>"file:line-text" fragments that may read the new-zone card, each with its reason.</summary>

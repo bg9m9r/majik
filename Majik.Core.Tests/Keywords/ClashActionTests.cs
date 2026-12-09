@@ -43,8 +43,7 @@ public class ClashActionTests
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.InitiatorWon.Should().BeTrue(
@@ -66,8 +65,7 @@ public class ClashActionTests
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.InitiatorWon.Should().BeFalse(
@@ -93,8 +91,7 @@ public class ClashActionTests
         await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: aliceAgent,
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? aliceAgent : new ScriptedAgent()),
             game: null);
 
         _alice.Zones.Library.GetCards().First().Should().Be(top,
@@ -116,8 +113,7 @@ public class ClashActionTests
         await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: aliceAgent,
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? aliceAgent : new ScriptedAgent()),
             game: null);
 
         var lib = _alice.Zones.Library.GetCards().ToList();
@@ -141,8 +137,7 @@ public class ClashActionTests
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.OtherManaValue.Should().Be(0,
@@ -157,8 +152,7 @@ public class ClashActionTests
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.InitiatorManaValue.Should().Be(0);

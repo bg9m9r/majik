@@ -31,6 +31,7 @@ namespace Majik.Core.Tests.Zones;
 /// (<c>BeginCommit</c>): anywhere else it would hide a move.
 /// Regenerate the list with <c>MAJIK_UPDATE_ZONE_FUNNEL_SITES=1</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ZoneFunnelScanTests
 {
     private static readonly string[] Funnelled = { "Graveyard", "Exile", "Battlefield", "Library" };

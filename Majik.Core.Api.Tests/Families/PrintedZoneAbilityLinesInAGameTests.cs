@@ -33,6 +33,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// cost, and the effect is what is printed.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class PrintedZoneAbilityLinesInAGameTests
 {
     /// <summary>Cards the reader takes whose game does not hold yet, sorted by

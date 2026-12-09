@@ -27,6 +27,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:land-enters-return-a-land(you control)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class LandEntersReturnALandLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

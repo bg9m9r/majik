@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests.IndependentReprove;
 
@@ -176,9 +177,9 @@ internal sealed class WireTable : IDisposable
 
         await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1));
         var game = Facade.FullGameTask!;
-        if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(60))) != game)
+        if (await Task.WhenAny(game, Task.Delay(HangGuard.Bound)) != game)
         {
-            Problem("the game did not finish in 60 seconds");
+            Problem("the game did not finish: it hung");
             return;
         }
         try { await game; }

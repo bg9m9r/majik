@@ -29,6 +29,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// with the reason; both lists are exact.</para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EntersWithCountersGuardTests
 {
     private readonly ITestOutputHelper _out;

@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.Effects;
 /// changes what happens. A "can't" comes first (CR 614.17). Orders are tried
 /// without doing anything.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ReplacementOrderingTests
 {
     private readonly TestGame _game = new();

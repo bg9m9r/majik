@@ -199,4 +199,25 @@ internal sealed class AgentDecisions(Func<Player, IPlayerAgent?> agentFor, IDeci
     }
 
     public bool IsSeated(Player player) => agentFor(player) is not null || (otherwise?.IsSeated(player) ?? false);
+
+    /// <summary><see cref="OfferedOnly.PicksOnlyFromOffered"/> for the agents named here.</summary>
+    internal bool PicksOnlyFromOffered(Player player) =>
+        agentFor(player) is { } agent
+            ? agent.WantsSynthesizedTargetCandidates
+            : otherwise?.PicksOnlyFromOffered(player) ?? false;
+}
+
+/// <summary>
+/// Whether whoever answers for a player can pick only from what a prompt
+/// offers, so that a prompt with nothing to pick must not be put to them
+/// (#3495). Gone with <c>IPlayerAgent</c> (step 8.6).
+/// </summary>
+internal static class OfferedOnly
+{
+    public static bool PicksOnlyFromOffered(this IDecisions decisions, Player player) => decisions switch
+    {
+        DecisionChannel channel => channel.AnswersOnlyFromOffered(player),
+        AgentDecisions agents => agents.PicksOnlyFromOffered(player),
+        _ => false,
+    };
 }

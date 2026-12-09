@@ -4,7 +4,7 @@ Tests of test-slot.ps1, with trivial child commands and a private slot folder
 
   pwsh -NoProfile -File tools/test-slot.tests.ps1
 
-Takes about half a minute. Windows only. Keep this file ASCII.
+Takes about a minute. Windows only. Keep this file ASCII.
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +25,23 @@ param($Dir, $Name)
 Set-Content (Join-Path $Dir "$Name.started") x
 $end = (Get-Date).AddSeconds(90)
 while (-not (Test-Path (Join-Path $Dir "$Name.release")) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 100 }
+'@
+
+# Starts a grandchild by way of a process that exits at once (so no walk of the
+# parent ids can find it), and a "compiler server", then holds like hold.ps1.
+$treeScript = Join-Path $work 'tree.ps1'
+Set-Content $treeScript @'
+param($Dir, $Name, [switch] $Server)
+$shell = (Get-Process -Id $PID).Path
+$middle = Join-Path $Dir 'middle.ps1'
+& $shell -NoProfile -ExecutionPolicy Bypass -File $middle (Join-Path $Dir "$Name.grandchild") 'Start-Sleep 90'
+if ($Server) { & $shell -NoProfile -ExecutionPolicy Bypass -File $middle (Join-Path $Dir "$Name.server") 'Start-Sleep 90 # VBCSCompiler.dll' }
+& (Join-Path $Dir 'hold.ps1') $Dir $Name
+'@
+Set-Content (Join-Path $work 'middle.ps1') @'
+param($PidFile, $Code)
+$child = Start-Process (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"$Code`""
+Set-Content $PidFile $child.Id
 '@
 
 # Prints the arguments its process received, writes to stderr, exits 7.
@@ -54,10 +71,10 @@ function Wait-Until([scriptblock] $Condition, [int] $Seconds = 30) {
     return $false
 }
 
-# Starts a wrapper around hold.ps1 in the background.
-function Start-Holder([string] $Name, [string[]] $Options = @()) {
+# Starts a wrapper around hold.ps1 (or tree.ps1) in the background.
+function Start-Holder([string] $Name, [string[]] $Options = @(), [string] $Script = $holdScript, [string[]] $More = @()) {
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$wrapper`"") + $Options +
-        @('--', "`"$shell`"", '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$holdScript`"", "`"$work`"", $Name)
+        @('--', "`"$shell`"", '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$Script`"", "`"$work`"", $Name) + $More
     $process = Start-Process $shell -ArgumentList $arguments -PassThru -NoNewWindow `
         -RedirectStandardError (Join-Path $work "$Name.err") -RedirectStandardOutput (Join-Path $work "$Name.out")
     $null = $process.Handle
@@ -67,6 +84,12 @@ function Start-Holder([string] $Name, [string[]] $Options = @()) {
 
 function Test-Running([string] $Name) { Test-Path (Join-Path $work "$Name.started") }
 function Release([string] $Name) { Set-Content (Join-Path $work "$Name.release") x }
+function Get-Id([string] $File) { [int](Get-Content (Join-Path $work $File)) }
+function Test-Alive([int] $Id) { [bool](Get-Process -Id $Id -ErrorAction SilentlyContinue) }
+# The command of a run: the child of its wrapper.
+function Get-CommandId($Wrapper) {
+    (Get-CimInstance Win32_Process -Filter "ParentProcessId=$($Wrapper.Id) AND Name<>'conhost.exe'").ProcessId
+}
 function Get-Waiting([string] $Name) {
     $path = Join-Path $work "$Name.err"
     if (Test-Path $path) { @(Get-Content $path | Where-Object { $_ -like 'test-slot: waiting*' }) } else { @() }
@@ -91,19 +114,51 @@ try {
     & taskkill /T /F /PID $a.Id | Out-Null
     Assert (Wait-Until { Test-Running 'c' } 15) 'the third runs after one holder and its command are killed'
 
-    Write-Host 'A killed wrapper whose command still runs'
-    $d = Start-Holder 'd'
-    Assert (Wait-Until { (Get-Waiting 'd').Count -gt 0 }) 'a fourth waits'
-    Stop-Process -Id $b.Id -Force
-    Start-Sleep -Seconds 4
-    Assert (-not (Test-Running 'd')) 'the slot stays busy while the orphaned command runs'
-    Release 'b'
-    Assert (Wait-Until { Test-Running 'd' } 15) 'the slot frees when that command ends'
-
+    Write-Host 'A killed wrapper takes its whole run with it'
     Release 'c'
+    $null = $c.WaitForExit(30000)
+    $t = Start-Holder 't' @() $treeScript
+    Assert (Wait-Until { Test-Running 't' }) 'a run with a grandchild runs'
+    $grandchild = Get-Id 't.grandchild'
+    $command = Get-CommandId $t
+    $d = Start-Holder 'd'
+    Assert (Wait-Until { (Get-Waiting 'd').Count -gt 0 }) 'a third waits'
+    Stop-Process -Id $t.Id -Force
+    Assert (Wait-Until { Test-Running 'd' } 15) 'the slot frees'
+    Assert (-not (Test-Alive $command) -and -not (Test-Alive $grandchild)) 'the command and its grandchild are gone by then'
+
+    Release 'b'
     Release 'd'
-    Assert ($c.WaitForExit(30000) -and $d.WaitForExit(30000) -and $c.ExitCode -eq 0 -and $d.ExitCode -eq 0) `
-        'the waiters finish with exit code 0'
+    Assert ($b.WaitForExit(30000) -and $d.WaitForExit(30000) -and $b.ExitCode -eq 0 -and $d.ExitCode -eq 0) `
+        'the others finish with exit code 0'
+
+    Write-Host 'A run that finishes, or whose command is killed'
+    $u = Start-Holder 'u' @('-Slots', '1') $treeScript @('-Server')
+    Assert (Wait-Until { Test-Running 'u' }) 'it runs'
+    $grandchild = Get-Id 'u.grandchild'
+    $server = Get-Id 'u.server'
+    Release 'u'
+    Assert ($u.WaitForExit(30000) -and $u.ExitCode -eq 0) 'it finishes with exit code 0'
+    Assert (-not (Test-Alive $grandchild)) 'the grandchild it left is gone'
+    Assert (Test-Alive $server) 'the compiler server is left running'
+    $v = Start-Holder 'v' @('-Slots', '1') $treeScript
+    Assert (Wait-Until { Test-Running 'v' } 15) 'and does not hold the slot'
+    $grandchild = Get-Id 'v.grandchild'
+    Stop-Process -Id (Get-CommandId $v) -Force
+    Assert ($v.WaitForExit(30000) -and -not (Test-Alive $grandchild)) 'killed command: the grandchild is gone too'
+    Stop-Process -Id $server -Force
+
+    Write-Host 'A killed caller'
+    $callerScript = Join-Path $work 'caller.ps1'
+    Set-Content $callerScript 'param($Wrapper, $Tree, $Dir, $Name) & $Wrapper -- $Tree $Dir $Name'
+    $caller = Start-Process $shell -PassThru -NoNewWindow -ArgumentList @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$callerScript`"",
+        "`"$wrapper`"", "`"$treeScript`"", "`"$work`"", 'w')
+    $started.Add($caller)
+    Assert (Wait-Until { Test-Running 'w' }) 'a run called from a PowerShell session runs'
+    $grandchild = Get-Id 'w.grandchild'
+    Stop-Process -Id $caller.Id -Force
+    Assert (Wait-Until { -not (Test-Alive $grandchild) } 15) 'killing the session ends the grandchild'
 
     Write-Host 'Slot count'
     $env:MAJIK_TEST_SLOTS = '1'
@@ -189,17 +244,25 @@ Set-Content (Join-Path $Dir 'unrelated.pid') $child.Id
     $null = $h.WaitForExit(30000)
     Stop-Process -Id $unrelated.Id -Force
 
-    Write-Host 'Another runspace of this process holds a slot'
-    $readScript = Join-Path $work 'read-slot.ps1'
-    Set-Content $readScript @'
-$stream = [IO.File]::Open((Join-Path $env:MAJIK_TEST_SLOT_DIR 'slot-1.lock'), 'Open', 'Read', 'ReadWrite')
-(New-Object IO.StreamReader($stream)).ReadToEnd().Length -gt 0
-'@
-    $env:MAJIK_TEST_SLOT_DIR = Join-Path $work 'runspace'
-    $env:MAJIK_TEST_SLOT_HELD = "$PID"
-    $out = & $wrapper -- $readScript
-    Assert ("$out" -eq 'True') 'the wrapper takes a slot of its own'
-    $env:MAJIK_TEST_SLOT_HELD = $null
+    Write-Host 'A leftover record of a wrapper without a job object'
+    $env:MAJIK_TEST_SLOT_DIR = Join-Path $work 'no-job'
+    [void][IO.Directory]::CreateDirectory($env:MAJIK_TEST_SLOT_DIR)
+    $since = [DateTime]::UtcNow.Ticks
+    $parent = Start-Process $shell -PassThru -NoNewWindow -ArgumentList @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$spawnScript`"", "`"$work`"")
+    $null = $parent.Handle
+    $parent.WaitForExit()
+    $orphan = Get-Process -Id (Get-Id 'unrelated.pid')
+    $started.Add($orphan)
+    Set-Content (Join-Path $env:MAJIK_TEST_SLOT_DIR 'slot-1.lock') (@{
+        pid = $parent.Id; since = $since; cwd = 'x'; command = 'x'
+    } | ConvertTo-Json -Compress)
+    $x = Start-Holder 'x' @('-Slots', '1')
+    Assert ((Wait-Until { (Get-Waiting 'x').Count -gt 0 }) -and -not (Test-Running 'x')) 'it stays busy while that command runs'
+    Stop-Process -Id $orphan.Id -Force
+    Assert (Wait-Until { Test-Running 'x' } 15) 'and frees when the command ends'
+    Release 'x'
+    $null = $x.WaitForExit(30000)
 
     Write-Host 'Ctrl+C'
     # Sends a real Ctrl+C to the console of another process.
@@ -218,11 +281,17 @@ Add-Type -Namespace Win32 -Name Console4541 -MemberDefinition @"
 [void][Win32.Console4541]::GenerateConsoleCtrlEvent(0, 0)
 Start-Sleep -Seconds 1
 '@
+    # A non-interactive shell (CI, an agent's) may have started us with Ctrl+C
+    # ignored, which children inherit. Turn it back on for what we start.
+    Add-Type -Namespace Win32 -Name Console5244 -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern bool SetConsoleCtrlHandler(System.IntPtr handler, bool add);
+'@
+    [void][Win32.Console5244]::SetConsoleCtrlHandler([IntPtr]::Zero, $false)
     # Each in a console of its own, so the Ctrl+C does not reach this one.
-    function Start-InConsole([string] $Name) {
+    function Start-InConsole([string] $Name, [string] $Script = $holdScript) {
         $process = Start-Process $shell -PassThru -WindowStyle Hidden -ArgumentList @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$wrapper`"", '-Slots', '1', '--',
-            "`"$shell`"", '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$holdScript`"", "`"$work`"", $Name)
+            "`"$shell`"", '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$Script`"", "`"$work`"", $Name)
         $null = $process.Handle
         $started.Add($process)
         return $process
@@ -232,14 +301,16 @@ Start-Sleep -Seconds 1
             '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$interruptScript`"", $Process.Id)
     }
     $env:MAJIK_TEST_SLOT_DIR = Join-Path $work 'ctrlc'
-    $i = Start-InConsole 'i'
+    $i = Start-InConsole 'i' $treeScript
     Assert (Wait-Until { Test-Running 'i' }) 'one runs'
+    $grandchild = Get-Id 'i.grandchild'
     $j = Start-InConsole 'j'
     Start-Sleep -Seconds 4
     Send-CtrlC $j
     Assert ($j.WaitForExit(30000) -and $j.ExitCode -eq 130 -and -not (Test-Running 'j')) 'while waiting: 130, never ran'
     Send-CtrlC $i
     Assert ($i.WaitForExit(30000) -and $i.ExitCode -eq 130) 'while running: 130'
+    Assert (-not (Test-Alive $grandchild)) 'the grandchild is gone'
     $k = Start-Holder 'k' @('-Slots', '1')
     Assert (Wait-Until { Test-Running 'k' } 20) 'the slot is free again'
     Release 'k'
@@ -250,10 +321,46 @@ Start-Sleep -Seconds 1
     # <Git>\mingw64\libexec\git-core -> <Git>\bin\bash.exe (the bash on PATH may be WSL's)
     $gitBash = Join-Path ([IO.Path]::GetFullPath((Join-Path (& git --exec-path) '..\..\..'))) 'bin\bash.exe'
     if (Test-Path $gitBash) {
+        $bashCaller = Join-Path $work 'caller.sh'
+        Set-Content $bashCaller ('cat /proc/$$/winpid > "$1/y.caller"' + "`n" +
+            '"$2" -- "$3" -NoProfile -ExecutionPolicy Bypass -File "$4" "$1" y' + "`ntrue`n") -NoNewline
+        $caller = Start-Process $gitBash -PassThru -NoNewWindow -ArgumentList (
+            @($bashCaller, $work, $bashWrapper, $shell, $treeScript) | ForEach-Object { '"' + $_.Replace('\', '/') + '"' })
+        $started.Add($caller)
+        Assert (Wait-Until { Test-Running 'y' }) 'a run started by a Git Bash script runs'
+        $grandchild = Get-Id 'y.grandchild'
+        # That shell alone, not its tree.
+        Stop-Process -Id (Get-Id 'y.caller') -Force
+        Assert (Wait-Until { -not (Test-Alive $grandchild) } 15) 'killing the calling shell ends the grandchild'
+
         $out = & $gitBash $bashWrapper -Slots 1 -- $shell -NoProfile -ExecutionPolicy Bypass -File $emitScript @given 2>$null
         $code = $LASTEXITCODE
         Assert ($code -eq 7) "exit code passes through (got $code)"
         Assert (($out -join "`n") -ceq $expected) "arguments and stdout pass through unchanged: $($out -join ' ')"
+
+        # --guards, with a stand-in for dotnet that records each call and exits as told.
+        $stub = Join-Path $work 'stub'
+        $calls = Join-Path $stub 'calls.txt'
+        New-Item -ItemType Directory $stub | Out-Null
+        Set-Content (Join-Path $stub 'dotnet.cmd') "@echo %2>>`"$calls`"", '@exit /b %STUB_EXIT%'
+        $path = $env:PATH
+        $env:PATH = "$stub;$path"
+        try {
+            $projects = @(Get-ChildItem (Join-Path $PSScriptRoot '..\*\*.csproj') |
+                Where-Object { $_.Directory.Name.Split('.') -contains 'Tests' }).Count
+            # What each project's run exits with; what --guards must exit with, after how many runs.
+            foreach ($case in @(@(0, 0, $projects), @(1, 1, $projects), @(130, 130, 1))) {
+                $env:STUB_EXIT = $case[0]
+                Remove-Item $calls -ErrorAction SilentlyContinue
+                $null = & $gitBash $bashWrapper --guards --no-build 2>&1
+                $code = $LASTEXITCODE
+                $ran = @(Get-Content $calls -ErrorAction SilentlyContinue).Count
+                Assert ($code -eq $case[1] -and $ran -eq $case[2]) "--guards when runs exit $($case[0]): exit $code after $ran of $projects projects"
+            }
+        } finally {
+            $env:PATH = $path
+            $env:STUB_EXIT = $null
+        }
     } else {
         Assert $false "Git Bash not found at $gitBash"
     }
@@ -261,7 +368,11 @@ Start-Sleep -Seconds 1
     foreach ($process in $started) {
         if (-not $process.HasExited) { & taskkill /T /F /PID $process.Id 2>$null | Out-Null }
     }
-    foreach ($name in 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k') { Release $name }
+    foreach ($name in 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 't', 'u', 'v', 'w', 'x', 'y') { Release $name }
+    foreach ($file in Get-ChildItem $work -Include *.grandchild, *.server -Recurse) {
+        $left = Get-Process -Id ([int](Get-Content $file)) -ErrorAction SilentlyContinue
+        if ($left -and $left.ProcessName -match 'pwsh|powershell') { Stop-Process $left -Force }
+    }
     Start-Sleep -Seconds 1
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
     $env:MAJIK_TEST_SLOT_DIR = $null

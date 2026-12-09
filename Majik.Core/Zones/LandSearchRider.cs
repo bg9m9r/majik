@@ -71,13 +71,13 @@ public sealed record LandSearchRider(Func<ICard, bool> Finds, string Description
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(searcher);
 
-        var agent = ctx.AgentFor(searcher);
-        var searchCtx = ResolutionContext.For(searcher, agent, ctx.Game, chosenTargets: null, ctx.Ct);
-        if (Optional && agent != null)
+        var decisions = ctx.DecisionsOf(searcher);
+        var searchCtx = ctx.AsYou(searcher);
+        if (Optional && decisions != null)
         {
             var tapped = EntersTapped ? " tapped" : string.Empty;
             var yes = await Majik.Core.Decisions.EffectQuestions.MayAsync(
-                    agent, searcher, ctx.Game,
+                    decisions, searcher, ctx.Game,
                     $"Search your library for a {Description} and put it onto the battlefield{tapped}?",
                     BotIntent.Ramp, sourceName, ctx.Ct)
                 .ConfigureAwait(false);

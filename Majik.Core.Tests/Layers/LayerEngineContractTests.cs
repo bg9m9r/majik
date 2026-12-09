@@ -22,6 +22,7 @@ namespace Majik.Core.Tests.Layers;
 /// CR 208.3) hold.
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class LayerEngineContractTests
 {
     /// <summary>The same board and effects give the same view, and computing changes neither.</summary>

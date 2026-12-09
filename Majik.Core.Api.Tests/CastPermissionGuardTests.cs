@@ -9,6 +9,7 @@ namespace Majik.Core.Api.Tests;
 /// (<c>CastFrom</c>, at CR 601.2a). Another way into the cast steps, or another
 /// cast that skips the judge, would be a second path with its own rules.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CastPermissionGuardTests
 {
     [Fact]

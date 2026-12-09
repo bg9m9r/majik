@@ -189,7 +189,7 @@ public class TurnDriverTriggerTargetDrainTests
         SeatAgents(hangingAgent, new DeterministicBotAgent());
 
         var turnTask = _game.RunTurnAsync(_alice, turn: 2);
-        var completedFirst = await Task.WhenAny(turnTask, Task.Delay(5000));
+        var completedFirst = await Task.WhenAny(turnTask, Task.Delay(HangGuard.Bound));
 
         completedFirst.Should().BeSameAs(turnTask,
             "the engine must not call ChooseTargetsAsync when the candidate pool is empty (deadlocks portal, issue #3495)");

@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.CardData;
 /// for it, unless it is on the known list below with its follow-up issue. The
 /// list only shrinks: an entry that is now asked fails until it is removed.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ChooseCreatureTypeGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

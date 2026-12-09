@@ -39,7 +39,7 @@ public static class PopulateAction
     /// when the player controls no creature token.
     /// </summary>
     public static async ValueTask<IReadOnlyList<Permanent>> PopulateAsync(
-        Player player, IPlayerAgent? agent = null, CancellationToken ct = default)
+        Player player, IDecisions? decisions = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(player);
 
@@ -48,7 +48,7 @@ public static class PopulateAction
         {
             0 => null,
             1 => tokens[0],
-            _ => await ChooseAsync(player, tokens, agent, ct).ConfigureAwait(false),
+            _ => await ChooseAsync(player, tokens, decisions, ct).ConfigureAwait(false),
         };
 
         IReadOnlyList<Permanent> made = chosen is null ? [] : CopyOf(chosen, player);
@@ -73,9 +73,9 @@ public static class PopulateAction
     }
 
     private static async ValueTask<Permanent> ChooseAsync(
-        Player player, List<Permanent> tokens, IPlayerAgent? agent, CancellationToken ct)
+        Player player, List<Permanent> tokens, IDecisions? asking, CancellationToken ct)
     {
-        var decisions = PlayerDecisions.Of(player, agent);
+        var decisions = asking ?? PlayerDecisions.Of(player);
         if (!decisions.IsSeated(player)) return tokens[0];
         var picked = await decisions.Ask(new ChooseOne<ICard>(
             player, new DecisionContext(DecisionReason.FromBattlefield) { Intent = BotIntent.Token }, tokens), ct)

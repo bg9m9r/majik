@@ -160,7 +160,8 @@ public static class SmallpoxFactory
 
         // 2. CR 701.8 — each player discards a card of their choice.
         var discards = await EachPlayer.ChooseAsync<ICard?>(
-            rc, players, (player, _) => EachPlayer.DiscardDecision(rc, player), agentSelector).ConfigureAwait(false);
+            rc, players, (player, _) => EachPlayer.DiscardDecision(rc, player),
+            agentSelector is null ? null : new Majik.Core.Decisions.AgentDecisions(agentSelector, rc.Decisions)).ConfigureAwait(false);
         foreach (var (player, pick) in discards)
         {
             if (pick is null || pick.Zone != ZoneType.Hand) continue;
@@ -197,7 +198,7 @@ public static class SmallpoxFactory
             players,
             (player, _) => SacrificeChoice.Decision(
                 rc, player, kind, $"Choose a {noun} to sacrifice ({CardName})"),
-            agentSelector).ConfigureAwait(false);
+            agentSelector is null ? null : new Majik.Core.Decisions.AgentDecisions(agentSelector, rc.Decisions)).ConfigureAwait(false);
 
         foreach (var (_, pick) in chosen)
         {

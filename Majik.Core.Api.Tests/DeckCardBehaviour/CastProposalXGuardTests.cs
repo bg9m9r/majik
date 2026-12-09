@@ -19,6 +19,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// takes is part of the bound.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CastProposalXGuardTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

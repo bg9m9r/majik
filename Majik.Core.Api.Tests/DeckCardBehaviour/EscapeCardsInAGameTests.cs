@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// the standard one, is on <see cref="NotEscaped"/> with why.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EscapeCardsInAGameTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();

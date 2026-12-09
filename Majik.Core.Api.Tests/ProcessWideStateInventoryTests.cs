@@ -41,6 +41,7 @@ namespace Majik.Core.Api.Tests;
 /// <item><b>Shared</b>: process-wide game state. A defect, each with an item.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed partial class ProcessWideStateInventoryTests(ITestOutputHelper output)
 {
     private const string ThisFile = "Majik.Core.Api.Tests/ProcessWideStateInventoryTests.cs";

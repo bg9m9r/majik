@@ -16,6 +16,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// <c>Zones.Battlefield.AddCard(</c> in such a file fails here. The files
 /// below predate the guard: the list only shrinks.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class StartingPositionGuardTests
 {
     private static readonly Dictionary<string, int> Remaining = new()

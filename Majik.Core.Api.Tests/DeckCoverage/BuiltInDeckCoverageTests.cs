@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.DeckCoverage;
 /// <c>MAJIK_UPDATE_DECK_COVERAGE=1</c>.
 /// </summary>
 [Trait("Category", "DeckCoverage")]
+[Trait("Category", "Guard")]
 public class BuiltInDeckCoverageTests(ITestOutputHelper output)
 {
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

@@ -41,6 +41,7 @@ namespace Majik.Bot.Tests.Decks;
 /// the wrong subtype) is NOT covered here — those need per-keyword golden tests
 /// (see <c>EarthbendActionTests</c> as the seed example).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class BotDeckImplementationAuditTests
 {
     private readonly ITestOutputHelper _out;

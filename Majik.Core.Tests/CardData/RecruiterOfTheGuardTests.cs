@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// - ETB tutor: only high-toughness creatures → no-op.
 /// - ETB tutor: no creatures at all → no-op.
 /// </summary>
+[Trait("NotAGuard", "a card's tests: Guard is part of its name")]
 public class RecruiterOfTheGuardTests
 {
     private readonly Player _alice = new("Alice", 20);

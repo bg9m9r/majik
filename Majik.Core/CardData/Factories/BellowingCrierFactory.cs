@@ -117,7 +117,7 @@ public static class BellowingCrierFactory
     private static async ValueTask ResolveLootAsync(Creature card, Player owner, IPlayerAgent? agent, ResolutionContext ctx)
     {
         var controller = card.Controller ?? owner;
-        agent = ctx.AgentFor(controller) ?? agent;
+        var decisions = ctx.DecisionsOf(controller, agent);
 
         // "Draw a card." CR 121.1 — routed through Fx so replacements
         // (Dredge) and the empty-library tried-to-draw flag are honoured.
@@ -130,8 +130,8 @@ public static class BellowingCrierFactory
 
         // Pre-agent default: deterministic last-card-in-hand pick (same
         // posture as Scrapwork Mutt / Faithless Looting).
-        var pick = agent != null
-            ? await AgentDecisions.Of(agent)
+        var pick = decisions != null
+            ? await decisions
                 .FromHandAsync(controller, hand, BotIntent.Discard, otherwise: hand[^1])
                 .ConfigureAwait(false)
             : hand[^1];

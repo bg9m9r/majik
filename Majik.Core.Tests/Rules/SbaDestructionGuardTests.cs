@@ -14,6 +14,7 @@ namespace Majik.Core.Tests.Rules;
 /// (CR 701.15) belong to the destroy checks only, and in the creature check
 /// the toughness-0 case is decided before either is consulted.
 /// </summary>
+[Trait("Category", "Guard")]
 public class SbaDestructionGuardTests
 {
     private static readonly Regex DestructionRule = new(

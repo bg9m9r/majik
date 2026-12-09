@@ -41,6 +41,7 @@ namespace Majik.Core.Tests.Simulation;
 /// (<see cref="GameGraph"/>), so a new field, link or service is covered
 /// without being listed.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
 {
     [Fact]

@@ -36,9 +36,11 @@ public class UpkeepPayUnlessConsequenceTests : IDisposable
         => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.Upkeep,
                stack ?? _game.Services.Stack);
 
-    private ResolutionContext LiveCtx()
+    /// <summary>As a live game resolves it: the context is handed its
+    /// controller's own seat.</summary>
+    private ResolutionContext LiveCtx(ScriptedAgent seat)
         => ResolutionContext.For(
-            _alice, agent: new ScriptedAgent(), game: Ctx(), chosenTargets: null);
+            _alice, agent: seat, game: Ctx(), chosenTargets: null);
 
     // -----------------------------------------------------------------------
     // NEW behaviour: a real agent prompt routed to the paying controller.
@@ -59,7 +61,7 @@ public class UpkeepPayUnlessConsequenceTests : IDisposable
             "pact: pay {2}{B} or lose", _alice, ManaCost.Parse("{2}{B}"),
             consequence: () => consequenceFired = true);
 
-        await effect.ExecuteAsync(LiveCtx());
+        await effect.ExecuteAsync(LiveCtx(aliceAgent));
 
         consequenceFired.Should().BeTrue("Alice declined to pay, so the 'if you don't' tail runs");
         _alice.ManaPool.Total.Should().Be(3, "no mana was spent because Alice declined");
@@ -79,7 +81,7 @@ public class UpkeepPayUnlessConsequenceTests : IDisposable
             "pact: pay {2}{B} or lose", _alice, ManaCost.Parse("{2}{B}"),
             consequence: () => consequenceFired = true);
 
-        await effect.ExecuteAsync(LiveCtx());
+        await effect.ExecuteAsync(LiveCtx(aliceAgent));
 
         consequenceFired.Should().BeFalse("Alice paid, so the consequence is skipped");
         _alice.ManaPool.Total.Should().Be(0, "PayMana({2}{B}) consumed the pool");
@@ -98,7 +100,7 @@ public class UpkeepPayUnlessConsequenceTests : IDisposable
             "pact: pay {2}{B} or lose", _alice, ManaCost.Parse("{2}{B}"),
             consequence: () => consequenceFired = true);
 
-        await effect.ExecuteAsync(LiveCtx());
+        await effect.ExecuteAsync(LiveCtx(aliceAgent));
 
         consequenceFired.Should().BeTrue("can't afford ⇒ consequence fires, no prompt");
     }
@@ -117,7 +119,7 @@ public class UpkeepPayUnlessConsequenceTests : IDisposable
             consequence: () => consequenceFired = true,
             guard: () => false);
 
-        await effect.ExecuteAsync(LiveCtx());
+        await effect.ExecuteAsync(LiveCtx(aliceAgent));
 
         consequenceFired.Should().BeFalse("guard false ⇒ effect no-ops");
         _alice.ManaPool.Total.Should().Be(4, "no payment when the guard fails");

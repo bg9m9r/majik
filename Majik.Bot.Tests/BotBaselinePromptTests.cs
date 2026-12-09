@@ -18,6 +18,7 @@ namespace Majik.Bot.Tests;
 /// find it allowed and take no fallback. The picks that read nothing about the
 /// game are tracked in #5103.
 /// </summary>
+[Trait("Category", "Guard")]
 public class BotBaselinePromptTests
 {
     private readonly BotTestScenario _s = new();

@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// or is in <see cref="Known"/> with its item. Known only shrinks.
 /// A "you may" outside a triggered ability is #4195's.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -140,7 +141,7 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
         {
             var source = sources.SingleOrDefault(s => s.Contains($"[CardName(\"{name}\")]", StringComparison.Ordinal));
             source.Should().NotBeNull($"{name} has a factory");
-            source!.Should().MatchRegex(@"(ctx|rc|context)\.(Agent|Decisions)\b|AgentFor\(",
+            source!.Should().MatchRegex(@"(ctx|rc|context)\.(Agent|Decisions)\b|DecisionsOf\(|AgentFor\(",
                 $"{name} asks through the resolving context, not a captured agent");
         }
     }

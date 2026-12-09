@@ -34,9 +34,9 @@ internal static class PlayerDecisions
     /// <summary>
     /// The agent that makes <paramref name="player"/>'s choices (the
     /// controller's while they are controlled, CR 720.1), asking through their
-    /// game's channel, for the code that still passes an agent on
-    /// (#4613). Null when none is registered. Ask <see cref="Of(Player)"/>
-    /// instead wherever the question is put here.
+    /// game's channel. Null when none is registered. Only
+    /// <see cref="Majik.Core.Abilities.ResolutionContext"/> still takes the agent
+    /// itself, until step 8.6; everything else asks <see cref="Of(Player)"/>.
     /// </summary>
     public static IPlayerAgent? AgentOf(Player player)
     {

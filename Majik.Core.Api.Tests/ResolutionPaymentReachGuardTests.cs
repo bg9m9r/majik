@@ -23,6 +23,7 @@ namespace Majik.Core.Api.Tests;
 /// other is written.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ResolutionPaymentReachGuardTests
 {
     /// <summary>Shrink-only: inventory cards not proven to reach the helper, and why.</summary>

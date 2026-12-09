@@ -21,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// <c>SemanticImplementationAuditTests.PrintPrintedCharacteristicsParity</c>
 /// but pinned to the specific cards this fix corrected.
 /// </summary>
+[Trait("Category", "Guard")]
 public class CardIdentitySeedParityTests
 {
     private static readonly EmbeddedCardRepository Repo = new();

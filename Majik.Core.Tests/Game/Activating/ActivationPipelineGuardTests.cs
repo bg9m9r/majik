@@ -13,6 +13,7 @@ namespace Majik.Core.Tests.Game.Activating;
 /// guarded by <c>CastPipelineGuardTests</c>, and the ways onto the stack by
 /// <c>TriggerTargetLegalityGuardTests</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ActivationPipelineGuardTests
 {
     [Fact]

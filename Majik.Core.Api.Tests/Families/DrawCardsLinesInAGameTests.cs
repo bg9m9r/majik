@@ -19,6 +19,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:draw-cards(3)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class DrawCardsLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)

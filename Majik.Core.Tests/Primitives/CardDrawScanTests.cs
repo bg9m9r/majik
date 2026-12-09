@@ -25,6 +25,7 @@ namespace Majik.Core.Tests.Primitives;
 /// if it is not, list it. A listed file whose count drops must be updated,
 /// so the list cannot go stale.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class CardDrawScanTests
 {
     private readonly TestGame _game = new();

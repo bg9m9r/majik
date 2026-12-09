@@ -9,6 +9,7 @@ namespace Majik.Core.Api.Tests;
 /// play (CR 116.2a, 305) and commits it. Code that uses up a land play anywhere
 /// else is a second way to play a land, with a second set of rules.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class LandPlayGuardTests
 {
     [Fact]

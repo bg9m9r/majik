@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.Players.Agents;
 /// cannot read yet; those are listed here, and the bot's generic projection
 /// scores them. The list is shrink-only.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CreatureSacrificeActivationPolicyGuardTests
 {
     /// <summary>Abilities the policy does not read, by card, with what their

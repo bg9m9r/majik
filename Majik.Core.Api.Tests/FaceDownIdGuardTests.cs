@@ -23,6 +23,7 @@ namespace Majik.Core.Api.Tests;
 /// the card behind a face-down object (#5008): not the snapshot, not a prompt,
 /// not the payload of any event that can name it.
 /// </summary>
+[Trait("Category", "Guard")]
 public class FaceDownIdGuardTests
 {
     private const string Secret = "Secret Bear";

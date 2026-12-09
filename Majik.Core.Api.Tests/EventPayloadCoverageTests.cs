@@ -22,6 +22,7 @@ namespace Majik.Core.Api.Tests;
 /// preventing a silent <c>{}</c> regression and tracking the incremental
 /// migration of the long tail.
 /// </summary>
+[Trait("Category", "Guard")]
 public class EventPayloadCoverageTests
 {
     // The 16 currently-emitted typed payload arms (PLAN 07 first cut). Each

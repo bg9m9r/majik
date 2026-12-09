@@ -14,6 +14,7 @@ namespace Majik.Core.Tests.Events;
 /// <c>BlockersDeclaredEvent</c>. Every event the engine's code listens for is
 /// constructed somewhere in the engine's code.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ListenedEventsArePublishedGuardTests
 {
     /// <summary>Type parameters and the base type, which are not one event.</summary>

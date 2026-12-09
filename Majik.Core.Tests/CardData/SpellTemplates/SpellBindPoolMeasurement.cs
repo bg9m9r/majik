@@ -34,6 +34,7 @@ public class SpellBindTimeCollection;
 /// Run it alone, in its own process: the caches it measures are per process.
 /// </summary>
 [Collection(nameof(SpellBindTimeCollection))]
+[Trait("NotAGuard", "a measurement, run by hand")]
 public class SpellBindPoolMeasurement(ITestOutputHelper output)
 {
     [Fact]

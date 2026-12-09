@@ -22,6 +22,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// <c>family:infect(this)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class InfectLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by

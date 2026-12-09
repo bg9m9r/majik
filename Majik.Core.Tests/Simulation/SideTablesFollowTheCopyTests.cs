@@ -29,6 +29,7 @@ namespace Majik.Core.Tests.Simulation;
 /// of the object and of the game, and is copied with them.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
 {
     /// <summary>Tables keyed by a card or player that a copy does not carry. Shrink-only (Majik-Gaming-LLC/majik#4180).</summary>

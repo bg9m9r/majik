@@ -134,12 +134,7 @@ public static class WaterloggedTeachingsFactory
                         // searcher sees a failed search rather than a silent
                         // no-op; the agent picks zero or one.
                         var pick = await LibrarySearch.PromptOnlyAsync(
-                            ResolutionContext.For(
-                                caster,
-                                ctx.AgentFor(caster),
-                                ctx.Game,
-                                chosenTargets: null,
-                                ctx.Ct),
+                            ctx.AsYou(caster),
                             caster,
                             candidates,
                             "instant card or a card with flash")

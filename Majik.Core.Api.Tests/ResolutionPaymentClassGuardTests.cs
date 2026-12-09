@@ -29,6 +29,7 @@ namespace Majik.Core.Api.Tests;
 /// intent default.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ResolutionPaymentClassGuardTests
 {
     private static readonly (string Kind, Regex Pattern)[] Wordings =

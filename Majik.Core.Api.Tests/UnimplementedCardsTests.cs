@@ -20,6 +20,7 @@ namespace Majik.Core.Api.Tests;
 /// land play offer and a land play sent anyway; the snapshot tells a client
 /// why; deck validation reports it.
 /// </summary>
+[Trait("Category", "Guard")]
 public class UnimplementedCardsTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -148,7 +149,7 @@ public class UnimplementedCardsTests
 
         await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(1));
         var game = f.FullGameTask!;
-        (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(game);
+        (await Task.WhenAny(game, Task.Delay(HangGuard.Bound))).Should().BeSameAs(game);
         await game;
 
         problems.Should().BeEmpty();

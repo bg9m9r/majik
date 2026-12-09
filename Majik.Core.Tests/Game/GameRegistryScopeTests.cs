@@ -30,6 +30,7 @@ namespace Majik.Core.Tests.Game;
 /// Errant of Eos).
 /// </summary>
 [Collection(nameof(StaticRegistryCollection))]
+[Trait("Category", "Guard")]
 public class GameRegistryScopeTests
 {
     /// <summary>A built game whose scope is already closed: seated players

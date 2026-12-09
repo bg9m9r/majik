@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.Layers;
 /// funnel. These tests hold the ban itself and the places outside its reach.
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class TimestampAuthorityGuardTests
 {
     private const string Authority = "Game/TimestampAuthority.cs";

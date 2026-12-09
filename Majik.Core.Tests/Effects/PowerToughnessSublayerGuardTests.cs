@@ -8,6 +8,7 @@ namespace Majik.Core.Tests.Effects;
 /// #4476 — CR 613.4: layer 7a has one mechanism, and a card's own power and
 /// toughness abilities travel together when it is copied.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PowerToughnessSublayerGuardTests
 {
     /// <summary>Only a characteristic-defining ability (CR 604.3) applies in

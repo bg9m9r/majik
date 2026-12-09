@@ -14,6 +14,7 @@ namespace Majik.Core.Tests.Abilities;
 /// The CR 608.2b half lives in <c>TriggeredAbility.ResolveAsync</c>, which
 /// every trigger resolves through.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class TriggerTargetLegalityGuardTests
 {
     /// <summary>Every stack push site: file and count, with what it pushes.</summary>

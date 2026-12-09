@@ -24,6 +24,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// card of such a line is picked up from the card data.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class KeywordActionLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet, sorted by name, each value

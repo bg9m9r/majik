@@ -16,6 +16,7 @@ namespace Majik.Core.Tests.CardData;
 /// text (#4064), so a game asked for one mode. The minimum is the printed pick exactly; the
 /// maximum is at least the printed pick (escalate and entwine raise it).
 /// </summary>
+[Trait("Category", "Guard")]
 public class ModalPickCountGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();

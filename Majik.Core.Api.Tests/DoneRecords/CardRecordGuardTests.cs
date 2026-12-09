@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.DoneRecords;
 /// <c>CardRecordGuardTests</c>), then build again: the engine reads the
 /// records embedded in <c>Majik.Core</c>.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CardRecordGuardTests(ITestOutputHelper output)
 {
     [Fact]

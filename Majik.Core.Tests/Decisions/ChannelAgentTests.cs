@@ -29,6 +29,7 @@ namespace Majik.Core.Tests.Decisions;
 /// <item>The decision's fallback is an answer its own check allows.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ChannelAgentTests : IDisposable
 {
     private readonly TestGame _game = new();

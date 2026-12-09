@@ -54,6 +54,7 @@ namespace Majik.Core.Tests.CardData;
 ///   ITriggeredAbility through its prod build path; the real-pool audit
 ///   verifies them all directly with no allowlist.
 /// </summary>
+[Trait("Category", "Guard")]
 public class TriggerWiringAuditTests
 {
     // ──────────────────────────────────────────────────────────────────────

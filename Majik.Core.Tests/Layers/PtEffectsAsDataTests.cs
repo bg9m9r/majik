@@ -22,6 +22,7 @@ namespace Majik.Core.Tests.Layers;
 /// every kind of filter and quantity until the switch (6.10, #4592).
 /// </summary>
 [Trait("Category", "LayerEngine")]
+[Trait("Category", "Guard")]
 public sealed class PtEffectsAsDataTests
 {
     private static readonly ObjectFilter[] Filters =
