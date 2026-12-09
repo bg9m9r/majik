@@ -51,11 +51,13 @@ public sealed class CommanderReturnCheck : IStateBasedActionCheck
                 commanders.NoteOwnerLeftItThere(commander);
         }
 
+        // CR 704.3 — part of the pass's one event (the scope joins the pass's).
+        using var together = zones.Simultaneously();
         foreach (var (commander, from) in returning)
         {
             zones.MoveCard(commander, from, ZoneType.Command);
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"{commander.Name} put into the command zone from {from.ToString().ToLowerInvariant()} by its owner (CR 903.9a)"));
+            ctx.Report(
+                $"{commander.Name} put into the command zone from {from.ToString().ToLowerInvariant()} by its owner (CR 903.9a)");
         }
 
         return returning.Count > 0;

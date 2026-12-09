@@ -20,10 +20,7 @@ public sealed class BattleDestroyedCheck : IStateBasedActionCheck
             if (perm.BattleState == null) continue;
             if (!perm.BattleState.ShouldBeSacrificed()) continue;
 
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
-            else perm.SetZone(ZoneType.Graveyard);
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"Battle {perm.Name} destroyed — 0 defense"));
+            ctx.PutIntoGraveyard(perm, $"Battle {perm.Name} destroyed — 0 defense");
             anyExecuted = true;
         }
         return anyExecuted;

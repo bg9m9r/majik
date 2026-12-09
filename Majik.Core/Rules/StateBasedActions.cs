@@ -116,9 +116,18 @@ public class StateBasedActions
         do
         {
             anyExecuted = false;
-            foreach (var check in _checks)
+            // CR 704.3 — one pass: every check looks at the game as it is, then
+            // what they found is performed at once, as one event (#5293). The
+            // cards they move move together when the scope ends: each is
+            // offered to the replacement effects first, all move, and every
+            // leaves-the-battlefield ability looks back at the game before the
+            // pass (CR 603.10a). Then the checks are made again (CR 704.3).
+            using (_zoneService?.Simultaneously())
             {
-                if (await check.ExecuteAsync(ctx).ConfigureAwait(false)) anyExecuted = true;
+                foreach (var check in _checks)
+                {
+                    if (await check.ExecuteAsync(ctx).ConfigureAwait(false)) anyExecuted = true;
+                }
             }
             performed |= anyExecuted;
             // Only re-materialize the world (and invalidate the shared

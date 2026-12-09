@@ -1,5 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Zones;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -69,6 +71,30 @@ public sealed class SbaContext
     {
         _cards = cards;
         _permanents = null;
+    }
+
+    /// <summary>
+    /// CR 704.3 — put <paramref name="card"/> into its owner's graveyard as
+    /// one of this pass's state-based actions. In a game the move waits for the
+    /// pass's other actions and they are performed together
+    /// (<see cref="StateBasedActions"/> opens <see cref="ZoneService.Simultaneously"/>
+    /// around the pass): replacements are offered now, the move is made with the
+    /// others. <paramref name="report"/> is announced after it.
+    /// </summary>
+    internal void PutIntoGraveyard(Permanent card, string report)
+    {
+        if (ZoneService != null) ZoneService.MoveCardTo(card, ZoneType.Graveyard);
+        else card.SetZone(ZoneType.Graveyard);
+        Report(report);
+    }
+
+    /// <summary>Announce a state-based action, after the moves of the pass.</summary>
+    internal void Report(string report)
+    {
+        if (EventBus is not { } bus) return;
+        void Publish() => bus.Publish(new StateBasedActionExecutedEvent(report));
+        if (ZoneService != null) ZoneService.AfterTheseMoves(Publish);
+        else Publish();
     }
 
     private List<Permanent> BuildPermanents()

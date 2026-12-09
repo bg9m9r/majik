@@ -83,6 +83,9 @@ public class EventPayloadCoverageTests
     private static readonly HashSet<string> KnownEmptyPayload = new()
     {
         "AllPlayersPassedEvent",
+        // #5293 — closes a simultaneous move: each move was announced with its
+        // own CardMovedEvent payload already; nothing new to show.
+        "CardsMovedTogetherEvent",
         // #4603 — a refused cast (CR 732.1): the player is told through
         // NotifyActionReversed; read by the invariant soak.
         "ActivationReversedEvent",

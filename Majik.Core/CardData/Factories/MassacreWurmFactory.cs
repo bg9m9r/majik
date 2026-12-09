@@ -152,8 +152,10 @@ public static class MassacreWurmFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
-            // instant of death (e.LkiController), NOT the post-reset live card.
-            if (ReferenceEquals(e.LkiController, card.Controller ?? owner)) return false;
+            // instant of death (e.LkiController), NOT the post-reset live card;
+            // "an opponent" of the Wurm's controller now, or as it left when it
+            // died in the same event (CR 603.10a, #5296).
+            if (ReferenceEquals(e.LkiController, Triggers.You(ability, owner))) return false;
 
             // CR 603.3 — stamp "that player" (the dying creature's controller,
             // i.e. the opponent) so the untargeted drain reads it at resolution

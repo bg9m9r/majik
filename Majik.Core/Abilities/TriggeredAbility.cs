@@ -684,7 +684,14 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     // The source as it last existed, for an event about it leaving.
     private static PermanentState? LeftAs(GameEvent e, Card source) =>
-        (e as CardMovedEvent)?.LastKnown ?? source.Memory?.LatestPermanent(source.Ref.CardId)?.Status;
+        OwnLeave(e, source)?.LastKnown ?? source.Memory?.LatestPermanent(source.Ref.CardId)?.Status;
+
+    // The move by which the source left the battlefield, in this event: the
+    // event itself, or (#5293) a move of the same simultaneous event.
+    private static CardMovedEvent? OwnLeave(GameEvent e, ICard source) =>
+        e is not CardMovedEvent moved ? null
+        : ReferenceEquals(moved.Card, source) ? moved
+        : moved.Simultaneous?.LeaveOf(source);
 
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
 
@@ -694,11 +701,15 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// is no longer there when the move is announced ("When this creature
     /// leaves the battlefield", "When this creature dies"). #3929.
     /// </summary>
+    /// <summary>CR 603.10a — a leaves-the-battlefield event judged against the
+    /// game immediately before it, of which the source was part: its own leave,
+    /// or (#5293) any move of the simultaneous event it left in (a Blood Artist
+    /// dying in a sweeper sees every other creature dying in it).</summary>
     private bool LooksBackAtItsOwnLeave(GameEvent e, ICard card) =>
         e is CardMovedEvent { FromZone: ZoneType.Battlefield } left
         && left.ToZone != ZoneType.Battlefield
-        && ReferenceEquals(left.Card, card)
-        && ActiveZones.Contains(ZoneType.Battlefield);
+        && ActiveZones.Contains(ZoneType.Battlefield)
+        && (ReferenceEquals(left.Card, card) || left.Simultaneous?.LeaveOf(card) is not null);
 
     /// <summary>
     /// PLAN 01 — resolve the triggered ability's effects (CR 608) on the

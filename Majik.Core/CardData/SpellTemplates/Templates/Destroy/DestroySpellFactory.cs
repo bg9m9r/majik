@@ -137,6 +137,9 @@ internal static class DestroySpellFactory
                 .ToList();
             return new IEffect[] { new Effect($"destroy up to {maxN} artifact/enchantment", () =>
             {
+                // CR 701.7, 603.10a — the targets are destroyed at the same time (#5293).
+                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(
+                    targets.OfType<ICard>().Select(static c => c.Owner).OfType<Majik.Core.Players.Player>());
                 foreach (var resolved in targets)
                 {
                     if (resolved is ICard card
@@ -168,6 +171,8 @@ internal static class DestroySpellFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: p => new IEffect[] { Effect.WithContext($"destroy all {named.Text}", ctx =>
             {
+                // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
+                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(caster);
                 foreach (var c in named.Select(caster, p, ctx.Game?.TurnState))
                 {
                     OracleSpellBinder.MoveToGraveyard(c, reason);
@@ -195,6 +200,8 @@ internal static class DestroySpellFactory
             var reason = cantBeRegenerated
                 ? Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration
                 : Majik.Core.Zones.ZoneMoveReason.Destroy;
+            // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
+            using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(caster);
             foreach (var c in who.SelectPermanents(caster, p, ctx.Game?.TurnState))
             {
                 OracleSpellBinder.MoveToGraveyard(c, reason);
@@ -216,6 +223,8 @@ internal static class DestroySpellFactory
         EffectFactory: p => new IEffect[] { new Effect($"destroy all {label}", () =>
         {
             var snap = EveryBattlefield.Permanents(caster, p).Where(predicate).ToList();
+            // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
+            using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(caster);
             foreach (var c in snap)
             {
                 OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);

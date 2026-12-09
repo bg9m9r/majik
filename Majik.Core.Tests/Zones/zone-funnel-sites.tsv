@@ -533,9 +533,4 @@ set-after-add	Keywords/SurveilAction.cs	1
 set-after-add	Keywords/UndyingFactory.cs	1
 set-after-add	Primitives/Fx.cs	2
 set-unpaired	CardData/OracleActivatedAbilityBinder.cs	1
-set-unpaired	Rules/Sba/Checks/AttachmentLegalityCheck.cs	1
-set-unpaired	Rules/Sba/Checks/BattleDestroyedCheck.cs	1
-set-unpaired	Rules/Sba/Checks/CreatureDeathCheck.cs	1
-set-unpaired	Rules/Sba/Checks/LegendRuleCheck.cs	1
-set-unpaired	Rules/Sba/Checks/PlaneswalkerDeathCheck.cs	1
-set-unpaired	Rules/Sba/Checks/SagaSacrificedCheck.cs	1
+set-unpaired	Rules/Sba/SbaContext.cs	1

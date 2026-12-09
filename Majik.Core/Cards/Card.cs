@@ -562,8 +562,9 @@ public partial class Card : ICard
             var leaving = !_keepsIdentity && previousZone == ZoneType.Battlefield && value != ZoneType.Battlefield
                 ? this as Permanent
                 : null;
-            var body = leaving?.BodyAsItLeaves() ?? default;
-            var granted = leaving?.GrantedTriggersAsItLeaves() ?? [];
+            var asItLeaves = leaving?.TakeAsItLeaves();
+            var body = asItLeaves?.Body ?? default;
+            var granted = asItLeaves?.Granted ?? [];
             _zone = value;
             // CR 400.7 — an object that changes zones is a new object. This is
             // the one place that ends the old one: every move funnels through

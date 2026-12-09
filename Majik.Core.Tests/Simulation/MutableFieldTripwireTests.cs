@@ -101,6 +101,7 @@ public sealed class MutableFieldTripwireTests
 
         [typeof(Permanent)] = new HashSet<string>
         {
+            "_heldAsItLeaves",              // NOT COPIED: transient, held only while a simultaneous move is being made (#5293); no copy is made in the middle of one
             "_faceDownIntrinsicAbilities",  // SKIPPED-DEFER: HashSet<IAbility> — ability refs; face-down ward rarely active; deferred
             "_printedPowerToughness",       // COPIED (CR 208.1 printed value tuple)
             "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)

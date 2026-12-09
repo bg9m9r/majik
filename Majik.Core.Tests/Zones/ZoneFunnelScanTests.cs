@@ -82,12 +82,7 @@ public sealed class ZoneFunnelScanTests
     private static readonly Dictionary<string, string> UnpairedOnlyWithoutAZoneService = new(StringComparer.Ordinal)
     {
         ["CardData/OracleActivatedAbilityBinder.cs"] = "end-step token sacrifice; live: ZoneService.MoveCard",
-        ["Rules/Sba/Checks/AttachmentLegalityCheck.cs"] = "CR 704.5m; live: SbaContext.ZoneService.MoveCardTo",
-        ["Rules/Sba/Checks/BattleDestroyedCheck.cs"] = "CR 704.5v; live: SbaContext.ZoneService.MoveCardTo",
-        ["Rules/Sba/Checks/CreatureDeathCheck.cs"] = "CR 704.5f-h; live: SbaContext.ZoneService.MoveCardTo",
-        ["Rules/Sba/Checks/LegendRuleCheck.cs"] = "CR 704.5j; live: SbaContext.ZoneService.MoveCardTo",
-        ["Rules/Sba/Checks/PlaneswalkerDeathCheck.cs"] = "CR 704.5i; live: SbaContext.ZoneService.MoveCardTo",
-        ["Rules/Sba/Checks/SagaSacrificedCheck.cs"] = "CR 714.4; live: SbaContext.ZoneService.MoveCardTo",
+        ["Rules/Sba/SbaContext.cs"] = "CR 704.5 state-based actions put into a graveyard; live: ZoneService.MoveCardTo, inside the pass's simultaneous move (#5293)",
     };
 
     [Fact]

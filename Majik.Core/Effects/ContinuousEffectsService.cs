@@ -213,7 +213,17 @@ public sealed class ContinuousEffectsService
         // ControlEffects restoring the prior controller) as soon as
         // the game next processes events — the SBA-style condition check the
         // persistent-steal duration needs, without a separate sweep boundary.
-        if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } && !_pruning)
+        // #5293 — of a simultaneous move, once, after every move of it has
+        // been looked at (CR 603.10a): control that lasts while a Sower of
+        // Temptation stays ends after the creatures dying with it were seen.
+        var leftTheBattlefield = e switch
+        {
+            CardMovedEvent { Simultaneous: not null } => false,
+            CardMovedEvent { FromZone: ZoneType.Battlefield } => true,
+            CardsMovedTogetherEvent together => LeftTheBattlefield(together.Moves),
+            _ => false,
+        };
+        if (leftTheBattlefield && !_pruning)
         {
             // Re-entrancy guard: OnExpired teardown inside Prune can ripple
             // further events; a single pass per departure is sufficient.
@@ -224,6 +234,13 @@ public sealed class ContinuousEffectsService
     }
 
     private bool _pruning;
+
+    private static bool LeftTheBattlefield(SimultaneousMoves moves)
+    {
+        foreach (var moved in moves.Moves)
+            if (moved.FromZone == ZoneType.Battlefield) return true;
+        return false;
+    }
 
     /// <summary>
     /// Invalidate the whole memoization cache by advancing the global
@@ -360,8 +377,13 @@ public sealed class ContinuousEffectsService
     /// CR 611.3a) or whose source has not entered yet (Equipment in the
     /// library) must apply again once the condition holds (#3805).
     /// </summary>
+    /// <summary>How many times <see cref="Prune"/> has run: a simultaneous move
+    /// prunes once, not once per card (#5293).</summary>
+    internal long PruneCount { get; private set; }
+
     public void Prune()
     {
+        PruneCount++;
         // CR 613 — an effect that mutated real game state on registration must
         // restore it when it is dropped for going inactive (e.g. a temporary
         // control swap whose target left the battlefield).

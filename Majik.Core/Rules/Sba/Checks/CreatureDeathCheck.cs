@@ -93,10 +93,7 @@ public sealed class CreatureDeathCheck : IStateBasedActionCheck
     /// (Rest in Peace, CR 614) applies through the zone service.</summary>
     private static bool PutIntoGraveyard(Permanent perm, SbaContext ctx)
     {
-        if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
-        else perm.SetZone(ZoneType.Graveyard);
-
-        ctx.EventBus?.Publish(new StateBasedActionExecutedEvent($"Creature {perm.Name} died"));
+        ctx.PutIntoGraveyard(perm, $"Creature {perm.Name} died");
         return true;
     }
 }
