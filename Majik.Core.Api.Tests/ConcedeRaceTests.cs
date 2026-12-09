@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -20,9 +21,6 @@ namespace Majik.Core.Api.Tests;
 [Trait("Category", "Guard")]
 public class ConcedeRaceTests
 {
-    // Only a hang reaches this: no assertion here is about how long it takes.
-    private static readonly TimeSpan Hang = TimeSpan.FromMinutes(5);
-
     [Fact]
     public async Task SubmitRacingConcede_RejectedSubmitsNeverApply_NoFault()
     {
@@ -62,7 +60,7 @@ public class ConcedeRaceTests
                 await facade.ConcedeAsync(facade.Alice.Id);
             });
             go.Set();
-            await Task.WhenAll(submit, concede).WaitAsync(Hang);
+            await Task.WhenAll(submit, concede).WaitAsync(HangGuard.Bound);
 
             if (submitAccepted) accepted++;
             if (landEntered && !submitAccepted) appliedWithoutAcceptance++;
@@ -98,8 +96,8 @@ public class ConcedeRaceTests
         alice.AfterPriorityPromptStagedForTest = () => conceded.TrySetResult(facade.ConcedeAsync(facade.Alice.Id));
 
         alice.Submit(new PlayLandCommand(land.InstanceId) { PlayerId = facade.Alice.Id });
-        var concede = await conceded.Task.WaitAsync(Hang);
-        await concede.WaitAsync(Hang);
+        var concede = await conceded.Task.WaitAsync(HangGuard.Bound);
+        await concede.WaitAsync(HangGuard.Bound);
 
         facade.IsRoundComplete.Should().BeTrue("the game runs to its game-over gate");
         facade.Alice.HasLost.Should().BeTrue();
@@ -159,12 +157,12 @@ public class ConcedeRaceTests
         alice.HasPending.Should().BeTrue("Alice holds priority with a land in hand");
 
         alice.Submit(new PlayLandCommand(land.InstanceId) { PlayerId = facade.Alice.Id }); // accepted
-        await held.Task.WaitAsync(Hang); // engine held before pickup
+        await held.Task.WaitAsync(HangGuard.Bound); // engine held before pickup
 
         var concede = facade.ConcedeAsync(facade.Alice.Id);
         facade.Alice.HasLost.Should().BeTrue("the concession closed the seats while the answer was held");
         release.TrySetResult();
-        await concede.WaitAsync(Hang);
+        await concede.WaitAsync(HangGuard.Bound);
         facade.IsRoundComplete.Should().BeTrue("the engine runs to its game-over gate");
 
         landEntered.Should().BeFalse("an answer picked up after the concession is replaced by the decline");
@@ -195,25 +193,25 @@ public class ConcedeRaceTests
             step.Should().BeLessThan(20, "the bottom prompt should arrive after Alice keeps a mulligan");
             if (alice.ExpectedCommandKinds?.Contains(typeof(MulliganCommand)) == true)
             {
-                await facade.SubmitAsync(new MulliganCommand(Keep: aliceMulliganed) { PlayerId = facade.Alice.Id }).WaitAsync(Hang);
+                await facade.SubmitAsync(new MulliganCommand(Keep: aliceMulliganed) { PlayerId = facade.Alice.Id }).WaitAsync(HangGuard.Bound);
                 aliceMulliganed = true;
             }
             else if (bob.ExpectedCommandKinds?.Contains(typeof(MulliganCommand)) == true)
             {
-                await facade.SubmitAsync(new MulliganCommand(Keep: true) { PlayerId = facade.Bob.Id }).WaitAsync(Hang);
+                await facade.SubmitAsync(new MulliganCommand(Keep: true) { PlayerId = facade.Bob.Id }).WaitAsync(HangGuard.Bound);
             }
             else
             {
-                (await raised.WaitAsync(Hang)).Should().BeTrue("the game raises its next prompt");
+                (await raised.WaitAsync(HangGuard.Bound)).Should().BeTrue("the game raises its next prompt");
             }
         }
 
         // Bob loses in the same window (as an SBA would mark him) — after the
         // concession, before the facade fixes the result.
         facade.BeforeGameResultForTest = () => facade.Bob.MarkLost();
-        await facade.ConcedeAsync(facade.Alice.Id).WaitAsync(Hang);
+        await facade.ConcedeAsync(facade.Alice.Id).WaitAsync(HangGuard.Bound);
 
-        var result = await facade.FullGameTask!.WaitAsync(Hang);
+        var result = await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
         result.Winner.Should().BeNull("CR 104.4a — every player has lost: the game is a draw");
         losses.Count(id => id == facade.Alice.Id).Should().Be(1);
         losses.GroupBy(id => id).Should().OnlyContain(g => g.Count() == 1, "PlayerLostEvent at most once per player");
@@ -247,8 +245,8 @@ public class ConcedeRaceTests
         facade.AfterGameResultForTest = () => lateConcede = facade.ConcedeAsync(facade.Alice.Id);
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(5));
-        var result = await facade.FullGameTask!.WaitAsync(Hang);
-        await lateConcede!.WaitAsync(Hang);
+        var result = await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
+        await lateConcede!.WaitAsync(HangGuard.Bound);
 
         result.Winner.Should().BeNull("the turn cap ended the game before the concession");
         facade.Alice.HasLost.Should().BeFalse();

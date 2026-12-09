@@ -386,7 +386,7 @@ public class PriorityLoopAutoPassTests
         // Bound the whole thing so a regression manifests as a FAILED test, not
         // a hung suite. The fixed loop drains synchronously in microseconds.
         var run = loop.RunUntilRoundEndsAsync(_alice);
-        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(10)));
+        var finished = await Task.WhenAny(run, Task.Delay(HangGuard.Bound));
 
         finished.Should().BeSameAs(run,
             "the dead window must auto-pass server-side and let the opponent's " +

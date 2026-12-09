@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -294,7 +295,7 @@ public class UnsupportedSpellsTests
 
         await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 2, rng: new GameRandom(1));
         var game = f.FullGameTask!;
-        (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(game);
+        (await Task.WhenAny(game, Task.Delay(HangGuard.Bound))).Should().BeSameAs(game);
         await game;
 
         problems.Should().BeEmpty();

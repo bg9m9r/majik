@@ -8,6 +8,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -66,7 +67,7 @@ public class SpellBeingCastSnapshotTests
         });
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         targeted.Should().BeTrue("the cast reached its targets prompt");
         foreach (var view in new[] { aliceView!, bobView! })
