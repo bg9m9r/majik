@@ -173,10 +173,13 @@ public static class CrypticCoatFactory
         // --------------------------------------------------------------
         // "{1}{U}: Return this Equipment to its owner's hand." CR 602.5.
         // --------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return to owner's hand (CR 602.5)",
-            () =>
+            ctx =>
             {
+                // CR 400.7 — "this Equipment" is the permanent the ability is of.
+                if (!ctx.SourceIsStillThatPermanent(card)) return;
+
                 // CR 301.5e / 704.5q — an Equipment that leaves the
                 // battlefield detaches; detach first so the boost /
                 // unblockable grants stop applying.

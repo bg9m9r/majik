@@ -98,7 +98,7 @@ public static class ObscuraStorefrontFactory
                     question: string.Empty,
                     intent: BotIntent.None,
                     // CR 701.21 — "sacrifice it": this land to its owner's graveyard.
-                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    action: () => ValueTask.FromResult(ctx.SourceIsStillThatPermanent(land) && SacrificeToOwnersGraveyard(land)),
                     trigger: () => ReflexiveTrigger.Create(land, controller,
                         "Search your library for a basic Plains, Island, or Swamp card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
                         new IEffect[]

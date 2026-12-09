@@ -160,11 +160,11 @@ public static class BatterskullFactory
         // double-execution after Batterskull has already left the
         // battlefield no-ops.
         // --------------------------------------------------------------
-        var bounceEffect = new Effect(
+        var bounceEffect = Effect.WithContext(
             $"{CardName}: return to owner's hand",
-            () =>
+            ctx =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!ctx.SourceIsStillThatPermanent(card)) return;
                 var holder = card.Controller ?? owner;
 
                 // CR 704.5n — equipment leaving the battlefield

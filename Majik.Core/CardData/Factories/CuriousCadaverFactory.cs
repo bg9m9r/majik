@@ -141,7 +141,7 @@ public static class CuriousCadaverFactory
                 // CR 603.6d — re-check zone at resolution. If Curious Cadaver
                 // has left the graveyard since the trigger was put on the
                 // stack, do nothing.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!ReferenceEquals(card.Owner, owner)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 

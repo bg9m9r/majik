@@ -117,7 +117,7 @@ public static class BloodghastFactory
                 // CR 603.6d — re-check zone at resolution. CR 603.5 — "you
                 // may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
                 if (zoneServiceInPlay != null)

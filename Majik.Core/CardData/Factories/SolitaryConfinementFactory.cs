@@ -149,13 +149,13 @@ public static class SolitaryConfinementFactory
     public static async Task ResolveUpkeepAsync(Enchantment card, IEventBus? eventBus, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        if (card.Zone != ZoneType.Battlefield) return;
+        if (!ctx.SourceIsStillThatPermanent(card)) return;
         var controller = card.Controller;
         if (controller == null) return;
         var offer = PaymentOffer.SacrificeUnless(controller, Majik.Core.ValueObjects.ManaCost.Zero, card, card,
             otherCosts: new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.DiscardACardCost() });
         if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
-        if (card.Zone == ZoneType.Battlefield) Sacrifice(card, controller, eventBus);
+        if (ctx.SourceIsStillThatPermanent(card)) Sacrifice(card, controller, eventBus);
     }
 
     private static void Sacrifice(Enchantment card, Player controller, IEventBus? eventBus)

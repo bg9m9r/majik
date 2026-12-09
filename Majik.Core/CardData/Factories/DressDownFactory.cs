@@ -126,7 +126,7 @@ public static class DressDownFactory
             {
                 // CR 701.21a — the ability's controller sacrifices it only if
                 // they still control it; bypasses indestructible (CR 702.12b).
-                Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, rc.You(card), ResolvingGame.EventBus(rc, null));
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, rc.You(card), ResolvingGame.EventBus(rc, null));
             });
 
         var endStepSac = new TriggeredAbility(

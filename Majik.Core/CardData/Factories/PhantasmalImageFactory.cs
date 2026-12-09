@@ -151,15 +151,15 @@ public static class PhantasmalImageFactory
                 && ReferenceEquals(concrete.TargetObject, card));
         });
 
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             "Phantasmal Image: sacrifice it",
-            () =>
+            ctx =>
             {
                 // Only sacrifice if still on the battlefield — if it's
                 // already left (e.g. a previous trigger this turn already
                 // sacrificed it, or another effect moved it), the
                 // sacrifice is a no-op (CR 701.16, CR 603.7c).
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!ctx.SourceIsStillThatPermanent(card)) return;
 
                 // CR 701.16 — sacrifice bypasses Indestructible /
                 // regeneration (CR 702.12b, CR 701.15c). Pass the

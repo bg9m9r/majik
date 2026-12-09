@@ -174,7 +174,7 @@ public static class PhoenixChickFactory
 
         // CR 603.6d / CR 608.2 — re-check the Chick is still in the graveyard
         // it would return from. If it has moved, the return no-ops.
-        if (card.Zone != ZoneType.Graveyard) return;
+        if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
         if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
         // Graveyard → battlefield, tapped and attacking (CR 508.4).

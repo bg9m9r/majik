@@ -163,12 +163,15 @@ public static class MosswoodDreadknightFactory
         // still returns to its true owner.
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: return to its owner's hand",
-            () =>
+            ctx =>
             {
                 // Trigger fires on B → G move; the card now lives in the
                 // owner's graveyard. Move it from graveyard → hand.
+                // CR 400.7 — "it" is the card that went to the graveyard, no later object.
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
+
                 var dest = card.Owner ?? owner;
 
                 if (capturedZones != null)

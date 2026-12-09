@@ -99,7 +99,7 @@ public static class RiveteersOverlookFactory
                     question: string.Empty,
                     intent: BotIntent.None,
                     // CR 701.21 — self-sacrifice.
-                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    action: () => ValueTask.FromResult(ctx.SourceIsStillThatPermanent(land) && SacrificeToOwnersGraveyard(land)),
                     trigger: () => ReflexiveTrigger.Create(land, controller,
                         "Search your library for a basic Swamp, Mountain, or Forest card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
                         new IEffect[]

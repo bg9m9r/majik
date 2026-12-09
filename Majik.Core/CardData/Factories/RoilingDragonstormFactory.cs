@@ -149,7 +149,7 @@ public static class RoilingDragonstormFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // CR 608.2b — if the enchantment has already left the
                 // battlefield at resolution, do nothing.
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!rc.SourceIsStillThatPermanent(card)) return;
 
                 var cardOwner = card.Owner ?? owner;
 
