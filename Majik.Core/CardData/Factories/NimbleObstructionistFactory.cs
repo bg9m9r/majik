@@ -188,7 +188,7 @@ public static class NimbleObstructionistFactory
 
                 // "you don't control" — an ability the controller controls
                 // is an illegal target (CR 608.2b → no-op).
-                if (ReferenceEquals(obj.Controller, card.Controller ?? owner)) return;
+                if (ReferenceEquals(obj.Controller, rc.You(card))) return;
 
                 if (!stackInPlay.Contains(obj)) return;
 

@@ -164,7 +164,7 @@ public static class MimeoplasmReveredOneFactory
             $"{CardName}: exile up to X creature cards from your graveyard; " +
             "enter with three +1/+1 counters per card exiled",
             async ctx => await ResolveEnterAsync(
-                card, owner, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false));
+                card, ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false));
 
         var enterTrigger = new TriggeredAbility(
             source: card,
@@ -237,12 +237,12 @@ public static class MimeoplasmReveredOneFactory
     /// Mimeoplasm, and place 3 counters per card exiled.
     /// </summary>
     private static async ValueTask ResolveEnterAsync(
-        Creature card, Player owner,
+        Creature card,
         ReplacementBus? replacements, IEventBus? eventBus, ResolutionContext ctx)
     {
         if (card.Zone != ZoneType.Battlefield || ctx.SourceHasLeft(card)) return;
 
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
 
         // Cast-time X (CR 614.1c reads the value chosen as the spell was cast).
         // Snapshot then clear so a non-cast re-entry doesn't reuse a stale X.

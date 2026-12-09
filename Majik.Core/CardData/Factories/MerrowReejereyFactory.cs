@@ -174,9 +174,9 @@ public static class MerrowReejereyFactory
             return e.Spell.Card.HasSubtype(CardSubtype.Merfolk);
         });
 
-        var tapOrUntapEffect = new Effect(
+        var tapOrUntapEffect = Effect.WithContext(
             $"{CardName} — you may tap or untap target permanent",
-            () =>
+            rc =>
             {
                 if (castTrigger == null) return;
                 var chosen = castTrigger.ChosenTargets;
@@ -191,7 +191,7 @@ public static class MerrowReejereyFactory
                 // Deterministic "useful flip" (v1 deferral, same as
                 // Pestermite): untap a tapped target, tap an untapped one.
                 if (target.IsTapped) Majik.Core.Primitives.Fx.Untap(target);
-                else Majik.Core.Primitives.Fx.Tap(target, card.Controller ?? owner);
+                else Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
             });
 
         castTrigger = new TriggeredAbility(

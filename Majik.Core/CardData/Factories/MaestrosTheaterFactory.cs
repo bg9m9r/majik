@@ -112,7 +112,7 @@ public static class MaestrosTheaterFactory
             $"{CardName}: sacrifice self; when you do, tutor basic Island/Swamp/Mountain to battlefield tapped, shuffle, gain {LifeGain} life",
             async ctx =>
             {
-                var controller = land.Controller ?? land.Owner;
+                var controller = ctx.You(land);
                 if (controller == null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,

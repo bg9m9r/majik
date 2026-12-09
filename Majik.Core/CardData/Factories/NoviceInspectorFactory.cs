@@ -91,7 +91,7 @@ public static class NoviceInspectorFactory
         // ----------------------------------------------------------------
         var investigateEffect = Effect.WithContext(
             $"{CardName}: ETB — investigate (create a Clue token, CR 701.39)",
-            rc => Majik.Core.Primitives.Fx.Investigate(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => Majik.Core.Primitives.Fx.Investigate(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

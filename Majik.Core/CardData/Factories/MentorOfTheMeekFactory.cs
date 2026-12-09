@@ -138,7 +138,7 @@ public static class MentorOfTheMeekFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var triggerController = card.Controller ?? owner;
+                var triggerController = ctx.You(card);
 
                 // "You may pay {1}" — consult controller's agent.
                 // Agent-less fallback: auto-pay if able (Animation

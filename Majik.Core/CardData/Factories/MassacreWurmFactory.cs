@@ -109,7 +109,7 @@ public static class MassacreWurmFactory
             "Massacre Wurm — creatures your opponents control get -2/-2 until end of turn",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var players = rc.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask; // shape path — no opponents
 

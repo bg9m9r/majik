@@ -165,7 +165,7 @@ public static class MagesAttendantFactory
             $"{CardName}: create a 1/1 blue Wizard creature token with a sac-to-counter ability",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateWizardToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Stack(rc, stack), ResolvingGame.EventBus(rc, eventBus));
             });
 

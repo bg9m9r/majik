@@ -101,9 +101,9 @@ public static class MerfolkTricksterFactory
         //   "When Merfolk Trickster enters, tap target creature an opponent
         //    controls. It loses all abilities until end of turn."
         TriggeredAbility? etbTrigger = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Merfolk Trickster — tap target creature an opponent controls; it loses all abilities until end of turn",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -119,7 +119,7 @@ public static class MerfolkTricksterFactory
                 // controller relationship at resolution (CR 608.2b). The
                 // target must be controlled by anyone OTHER than Merfolk
                 // Trickster's controller.
-                var myController = card.Controller ?? owner;
+                var myController = rc.You(card);
                 if (target.Controller is null) return;
                 if (ReferenceEquals(target.Controller, myController)) return;
 
