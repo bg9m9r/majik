@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -30,16 +29,18 @@ public sealed class AMoveOfALeftObjectDoesNothingGuardTests(ITestOutputHelper ou
     [Fact]
     public async Task NoAbilityMovesItsCardAfterTheCardHasMovedOn()
     {
-        var failures = new ConcurrentBag<string>();
         var names = ImplementedCardNames.All.Order(StringComparer.Ordinal).ToList();
-        foreach (var name in names)
+        var found = await GuardSweep.SelectAsync(names, async name =>
         {
+            var failures = new List<string>();
             foreach (var scenario in Scenarios)
             {
                 var failure = await RunAsync(name, scenario);
                 if (failure is not null) failures.Add(failure);
             }
-        }
+            return failures;
+        });
+        var failures = found.SelectMany(f => f).ToList();
 
         foreach (var line in failures.Order(StringComparer.Ordinal)) output.WriteLine(line);
         failures.Should().BeEmpty();
@@ -181,9 +182,9 @@ public sealed class AMoveOfALeftObjectDoesNothingGuardTests(ITestOutputHelper ou
     [Fact]
     public async Task NoAbilityResolvingAfterItsCardHasMovedOnMovesTheCard()
     {
-        var failures = new List<string>();
-        foreach (var name in ImplementedCardNames.All.Order(StringComparer.Ordinal))
+        var found = await GuardSweep.SelectAsync(ImplementedCardNames.All.Order(StringComparer.Ordinal), async name =>
         {
+            var failures = new List<string>();
             foreach (var resolution in Resolutions)
             {
                 for (var index = 0; ; index++)
@@ -193,7 +194,9 @@ public sealed class AMoveOfALeftObjectDoesNothingGuardTests(ITestOutputHelper ou
                     if (!more) break;
                 }
             }
-        }
+            return failures;
+        });
+        var failures = found.SelectMany(f => f).ToList();
 
         foreach (var line in failures) output.WriteLine(line);
         failures.Should().BeEmpty();
