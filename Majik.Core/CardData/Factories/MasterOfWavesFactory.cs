@@ -82,10 +82,6 @@ namespace Majik.Core.CardData.Factories;
 /// continuous-effect-dependent factory.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Hybrid / Phyrexian blue pips</b>: devotion reads the pure-{U} pip
-///   field only (no hybrid / Phyrexian buckets yet) — the shared devotion gap
-///   documented on
-///   <see cref="NykthosShrineToNyxFactory.ComputeDevotionToColor"/>.
 /// </summary>
 [CardName("Master of Waves")]
 public static class MasterOfWavesFactory

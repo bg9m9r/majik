@@ -636,6 +636,20 @@ public class ThreeSeatEachOpponentTests
     }
 
     [Fact]
+    [ThreeSeatProof("Lunar Convocation", 1, Each)]
+    public async Task LunarConvocation_AtYourEndStep_IfYouGainedLife_EachOpponentLosesOne()
+    {
+        _game.Place(Alice, "Lunar Convocation");
+        _game.Enter(Alice, "Lone Missionary");
+        await _game.ResolveAsync();
+
+        await _game.BeginStepAsync(StepStateType.End);
+
+        Alice.LifeTotal.Should().Be(24);
+        BothOpponentsAreAt(19);
+    }
+
+    [Fact]
     [ThreeSeatProof("Stormbreath Dragon", 3, Each)]
     public async Task StormbreathDragon_BecomingMonstrous_DealsEachOpponentTheirHandSize()
     {

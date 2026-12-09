@@ -1,7 +1,7 @@
 card	line	proved by	text
 Heliod, Sun-Crowned	hash	2f3fe43ff23c6401	
-Heliod, Sun-Crowned	0	-	{2}{W} Legendary Enchantment Creature — God 5/5
-Heliod, Sun-Crowned	1	-	Indestructible
-Heliod, Sun-Crowned	2	-	As long as your devotion to white is less than five, Heliod isn't a creature.
-Heliod, Sun-Crowned	3	-	Whenever you gain life, put a +1/+1 counter on target creature or enchantment you control.
-Heliod, Sun-Crowned	4	-	{1}{W}: Another target creature gains lifelink until end of turn.
+Heliod, Sun-Crowned	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Legendary Enchantment Creature — God 5/5
+Heliod, Sun-Crowned	1	UncalledOverloadCardsHToLInAGameTests.Heliod_IsIndestructible, family:indestructible(this)	Indestructible
+Heliod, Sun-Crowned	2	UncalledOverloadCardsHToLInAGameTests.Heliod_IsNotACreature_NorAGod_BelowDevotionFive	As long as your devotion to white is less than five, Heliod isn't a creature.
+Heliod, Sun-Crowned	3	UncalledOverloadCardsHToLInAGameTests.Heliod_WheneverYouGainLife_ACounterOnYourCreatureOrEnchantment	Whenever you gain life, put a +1/+1 counter on target creature or enchantment you control.
+Heliod, Sun-Crowned	4	UncalledOverloadCardsHToLInAGameTests.Heliod_AnotherTargetCreature_GainsLifelink	{1}{W}: Another target creature gains lifelink until end of turn.

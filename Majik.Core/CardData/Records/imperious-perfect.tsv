@@ -1,5 +1,5 @@
 card	line	proved by	text
 Imperious Perfect	hash	bdbbff3dd5afb720	
-Imperious Perfect	0	-	{2}{G} Creature — Elf Warrior 2/2
-Imperious Perfect	1	-	Other Elves you control get +1/+1.
-Imperious Perfect	2	-	{G}, {T}: Create a 1/1 green Elf Warrior creature token.
+Imperious Perfect	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Elf Warrior 2/2
+Imperious Perfect	1	UncalledOverloadCardsHToLInAGameTests.ImperiousPerfect_OtherElvesYouControl_GetOneOne_WhileItIsThere	Other Elves you control get +1/+1.
+Imperious Perfect	2	UncalledOverloadCardsHToLInAGameTests.ImperiousPerfect_TapsToMakeAnElfWarrior	{G}, {T}: Create a 1/1 green Elf Warrior creature token.
