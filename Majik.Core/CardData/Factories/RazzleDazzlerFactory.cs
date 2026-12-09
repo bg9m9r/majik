@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///     2. Registers a "can't be blocked this turn" combat restriction
 ///        (CR 509.1c) on this creature's own
 ///        <see cref="Permanent.ActiveEffects"/> as a
-///        <see cref="CombatRestrictionEffect"/>(<see cref="CombatRestriction.CannotBeBlocked"/>,
+///        <c>RuleEffects.Cant</c>(<see cref="CombatRestriction.CannotBeBlocked"/>,
 ///        <c>expiresAtEndOfTurn: true</c>) — the "this turn" rider (CR 514.2).
 ///        Mirrors the can't-be-blocked half of
 ///        <see cref="DistortionStrikeFactory"/>, but scoped to the source
@@ -120,10 +120,10 @@ public static class RazzleDazzlerFactory
                 // (CR 514.2). ActiveEffects is null in shape-only tests; the
                 // counter half still applies.
                 card.ActiveEffects?.Register(
-                    new CombatRestrictionEffect(
+                    RuleEffects.Cant(
                         CombatRestriction.CannotBeBlocked,
                         card,
-                        expiresAtEndOfTurn: true));
+                        untilEndOfTurn: true));
             });
 
         var secondSpellTrigger = new TriggeredAbility(

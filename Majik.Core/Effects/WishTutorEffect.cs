@@ -25,7 +25,7 @@ namespace Majik.Core.Effects;
 ///         (e.g. "artifact card" for Karn the Great Creator,
 ///         "sorcery card" for Burning Wish, "any card" for Mastermind's
 ///         Acquisition mode 2).</item>
-///   <item>Prompt the caster's <see cref="IPlayerAgent.ChooseOptionalFromPileAsync"/>
+///   <item>Prompt the caster's <see cref="IPlayerAgent.ChooseFromPileAsync"/>
 ///         (or <see cref="IPlayerAgent.ChooseFromPileAsync"/> when the text has no
 ///         "you may") with the filtered list and the human-readable
 ///         <see cref="PileLabel"/>.</item>

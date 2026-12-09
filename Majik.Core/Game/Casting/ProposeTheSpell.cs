@@ -88,7 +88,8 @@ internal sealed class ProposeTheSpell : ICastStage
         }
 
         // CR 118.6 — an object with no mana cost can't be cast for it.
-        if (proposal.WithPriority && alternativeCost is null && card is Card { ManaCost: var printedCost }
+        if ((proposal.WithPriority || proposal.WhileResolving) && alternativeCost is null
+            && card is Card { ManaCost: var printedCost }
             && string.IsNullOrWhiteSpace(printedCost))
         {
             return $"Cannot cast {card.Name}: it has no mana cost (CR 118.6).";
@@ -167,7 +168,7 @@ internal sealed class ProposeTheSpell : ICastStage
                 return $"Cannot cast {card.Name}: {now}";
             }
         }
-        else if (proposal.Alternative is null
+        else if (proposal.Alternative is null && !proposal.WhileResolving
             && !CastingPermission.CanCast(card, caster, ctx.ActivePlayer, step, stackIsEmpty, out var reason))
         {
             return $"Cannot cast {card.Name}: {reason}";
@@ -175,7 +176,7 @@ internal sealed class ProposeTheSpell : ICastStage
         // A cast an effect makes while it resolves (cascade, suspend) is never
         // at a time a sorcery could be cast, so "only any time they could cast
         // a sorcery" stops it (Teferi, Time Raveler).
-        else if (proposal.Alternative is not null && Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(caster))
+        else if ((proposal.Alternative is not null || proposal.WhileResolving) && Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(caster))
         {
             return $"Cannot cast {card.Name}: {caster.Name} can cast spells only any time they could cast a sorcery (CR 601.3).";
         }

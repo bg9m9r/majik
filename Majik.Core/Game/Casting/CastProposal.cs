@@ -40,6 +40,10 @@ internal sealed record CastProposal : Proposals.IPayingProposal
     /// inferred from the payment (#5142).</summary>
     public bool WithPriority { get; init; }
 
+    /// <summary>CR 608.2g — an effect makes this cast while it resolves: the
+    /// card's timing does not apply.</summary>
+    public bool WhileResolving { get; init; }
+
     /// <summary>An X the effect that casts the spell fixes (CR 107.3b: 0 for a free cast).</summary>
     public int? FixedX { get; init; }
 

@@ -31,6 +31,9 @@ public static class PlayPermissions
     public const string TopInsteadWayId = "library-life";
     public const string GraveyardWayId = "graveyard";
     public const string GraveyardGrantedWayId = "graveyard-granted";
+    /// <summary>The way id of the card's own "cast this card from your
+    /// graveyard by …".</summary>
+    public const string GraveyardPrintedWayId = "graveyard-printed";
     public const string ExileWayId = "exile";
     /// <summary>The way id of a commander cast from the command zone, which
     /// pays the card's own costs.</summary>
@@ -133,6 +136,14 @@ public static class PlayPermissions
             {
                 ways.Add(Way(GraveyardWayId, new GraveyardCastAlternativeCost(
                     $"Cast {card.Name} from your graveyard", stamped)));
+            }
+            if (concrete.PrintedGraveyardCastCost is { } printed)
+            {
+                ways.Add(Way(GraveyardPrintedWayId, new GraveyardCastAlternativeCost(
+                    $"Cast {card.Name} from your graveyard ({printed})", concrete.ManaCostValue)
+                {
+                    PaysPrintedCost = true,
+                }));
             }
             foreach (var grant in standing.Where(g => g.Permission.Spells?.Invoke(card) == true))
             {

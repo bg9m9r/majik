@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///       (CR 514.2).</item>
 ///     <item><see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample") —
 ///       Layer 6 keyword grant (CR 613.1c / 702.19), EOT cleanup.</item>
-///     <item><see cref="CantBeBlockedExceptByEffect"/> with predicate
+///     <item><c>RuleEffects.BlockableOnlyBy</c> with predicate
 ///       <c>blocker =&gt; blocker is not Permanent { IsToken: true }</c> —
 ///       "can't be blocked by creature tokens this turn" (CR 509.1b). The
 ///       combat validator intersects this restriction via the source
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the engine's zone-driven <see cref="TriggerManager.BindCard"/> picks
 ///   up the card's triggered abilities once it's on the battlefield).
 /// - The token-block restriction's <c>ExpiresAtEndOfTurn</c> is true on the
-///   grant effects; the <see cref="CantBeBlockedExceptByEffect"/> is a
+///   grant effects; the <c>RuleEffects.BlockableOnlyBy</c> is a
 ///   non-expiring continuous effect whose <see cref="ContinuousEffect.IsActive"/>
 ///   short-circuits when the affected creature leaves the battlefield, so
 ///   the printed "this turn" wording is honoured for all combat-relevant
@@ -202,10 +202,10 @@ public static class LegionLoyalistFactory
             // Predicate allows only non-token would-be blockers. The combat
             // validator intersects this against the attacker's ActiveEffects.
             creature.ActiveEffects.Register(
-                new CantBeBlockedExceptByEffect(
+                RuleEffects.BlockableOnlyBy(
                     creature,
                     blocker => blocker is not Permanent { IsToken: true },
-                    expiresAtEndOfTurn: true));
+                    untilEndOfTurn: true));
         }
     }
 }

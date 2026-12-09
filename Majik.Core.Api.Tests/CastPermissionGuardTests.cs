@@ -26,17 +26,18 @@ public sealed class CastPermissionGuardTests
     /// <summary>A cast made while an effect resolves is not a cast made with
     /// priority, so <c>CastFrom</c> leaves it to the effect that makes it
     /// (CR 608.2g). The dispatcher says so explicitly (<c>whileResolving:</c>);
-    /// it is never inferred from how the cast is paid, and only cascade and
-    /// suspend say it. The player's own proposed cast never can.</summary>
+    /// it is never inferred from how the cast is paid, and only cascade,
+    /// suspend and the cast of a copy (CR 707.12) say it. The player's own
+    /// proposed cast never can.</summary>
     [Fact]
-    public void OnlyCascadeAndSuspend_CastWithoutPriority()
+    public void OnlyCascadeSuspendAndCopies_CastWithoutPriority()
     {
         Uses(@"\bwhileResolving:\s*true").Should().Equal("Majik.Core/Game/TurnDriver.cs");
 
         var driver = File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core", "Game", "TurnDriver.cs"));
-        Regex.Matches(driver, @"\.CastAsync\(").Should().HaveCount(3);
-        Regex.Matches(driver, @"\bwhileResolving:\s*true").Should().HaveCount(2);
-        Regex.Matches(driver, @"CastPayment\.Asked\(").Should().HaveCount(1);
+        Regex.Matches(driver, @"\.CastAsync\(").Should().HaveCount(4);
+        Regex.Matches(driver, @"\bwhileResolving:\s*true").Should().HaveCount(3);
+        Regex.Matches(driver, @"CastPayment\.Asked\(").Should().HaveCount(2);
     }
 
     /// <summary>#5147 — which costs a cast may be announced with is judged in

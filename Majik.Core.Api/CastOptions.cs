@@ -164,7 +164,10 @@ internal static class CastOptions
                 $"Cast {card.Name} from the top of your library: {LowerFirst(cost.Description)}"),
             ZoneType.Graveyard => (FromGraveyardKind,
                 $"Cast {card.Name} from the graveyard for {Braces(mana)}"
-                + (cost is GraveyardCastAlternativeCost { LifeCost: > 0 and var life } ? $" and pay {life} life" : "")),
+                + (cost is GraveyardCastAlternativeCost { LifeCost: > 0 and var life } ? $" and pay {life} life" : "")
+                // CR 118.8 — the card's own "by … in addition to".
+                + (cost is GraveyardCastAlternativeCost { PaysPrintedCost: true }
+                    && card is Card { PrintedGraveyardCastCost: { } printed } ? $" and {printed}" : "")),
             _ => (FromExileKind, $"Cast {card.Name} from exile for {Braces(mana)}"),
         };
         yield return new CastOption(permitted.Id, card, permitted.Zone, kind, mana, label, cost, Additional: null);

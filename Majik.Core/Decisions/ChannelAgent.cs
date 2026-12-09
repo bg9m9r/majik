@@ -323,10 +323,10 @@ internal sealed class ChannelAgent : IPlayerAgent
             : $"Keep the revealed card on top of your library?{suffix}";
 
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default) =>
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default) =>
         // A search may find nothing.
         Ask(new ChooseOne<ICard>(
-            Seat, Cx(DecisionReason.LibrarySearch, ctx, kindLabel, BotIntent.Tutor), candidates, Optional: true)
+            Seat, Cx(DecisionReason.LibrarySearch, ctx, kindLabel, BotIntent.Tutor), candidates, optional)
         {
             Via = PromptMethod.ChooseLibraryPick,
         }, ct);
@@ -361,8 +361,8 @@ internal sealed class ChannelAgent : IPlayerAgent
         }, ct);
 
     public Task<ICard?> ChooseFromHandAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
-        Ask(new ChooseOne<ICard>(Seat, Cx(DecisionReason.FromHand, intent: intent, chooser: chooser), candidates)
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        Ask(new ChooseOne<ICard>(Seat, Cx(DecisionReason.FromHand, intent: intent, chooser: chooser), candidates, optional)
         {
             Via = PromptMethod.ChooseFromHand,
         }, ct);
@@ -380,8 +380,8 @@ internal sealed class ChannelAgent : IPlayerAgent
         }, ct);
 
     public Task<ICard?> ChooseFromBattlefieldAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default) =>
-        Ask(new ChooseOne<ICard>(Seat, Cx(DecisionReason.FromBattlefield, intent: intent, chooser: chooser), candidates)
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        Ask(new ChooseOne<ICard>(Seat, Cx(DecisionReason.FromBattlefield, intent: intent, chooser: chooser), candidates, optional)
         {
             Via = PromptMethod.ChooseFromBattlefield,
         }, ct);
@@ -425,27 +425,12 @@ internal sealed class ChannelAgent : IPlayerAgent
         Player chooser,
         IReadOnlyList<ICard> candidates,
         string pileLabel,
-        BotIntent intent,
+        bool optional, BotIntent intent,
         CancellationToken ct = default) =>
         Ask(new ChooseOne<ICard>(
-            Seat, Cx(DecisionReason.FromPile, prompt: pileLabel, intent: intent, chooser: chooser), candidates)
+            Seat, Cx(DecisionReason.FromPile, prompt: pileLabel, intent: intent, chooser: chooser), candidates, optional)
         {
             Via = PromptMethod.ChooseFromPile,
-        }, ct);
-
-    public Task<ICard?> ChooseOptionalFromPileAsync(
-        Player chooser,
-        IReadOnlyList<ICard> candidates,
-        string pileLabel,
-        BotIntent intent,
-        CancellationToken ct = default) =>
-        Ask(new ChooseOne<ICard>(
-            Seat,
-            Cx(DecisionReason.FromPile, prompt: pileLabel, intent: intent, chooser: chooser),
-            candidates,
-            Optional: true)
-        {
-            Via = PromptMethod.ChooseOptionalFromPile,
         }, ct);
 
     public Task<ICard?> ChooseFromRevealedAsync(

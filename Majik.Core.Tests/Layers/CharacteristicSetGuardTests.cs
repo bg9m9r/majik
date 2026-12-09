@@ -54,6 +54,7 @@ public sealed class CharacteristicSetGuardTests
         return new TheoryData<string, LayerPart, int>
         {
             { "copy", new LayerPart.Copy(CopySpec.Of(other)), (int)(CharacteristicSet.All & ~CharacteristicSet.Controller) },
+            { "rule", new LayerPart.Rule(new RuleChange.CantBlock()), (int)CharacteristicSet.None },
             { "control: you", new LayerPart.Control(PlayerSelector.You), (int)(CharacteristicSet.Controller) },
             { "control: a player", new LayerPart.Control(PlayerSelector.Player(new LayerBoard().Alice)), (int)(CharacteristicSet.Controller) },
             { "type: add", new LayerPart.Type(TypeChange.Add([CardType.Artifact], [CardSubtype.Elf], [CardSupertype.Legendary])), (int)(TypeLine) },

@@ -217,7 +217,7 @@ public class PrimeSpeakerVannifarTests
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(
                 _libraryPick != null && candidates.Contains(_libraryPick)
@@ -225,7 +225,7 @@ public class PrimeSpeakerVannifarTests
                     : null);
 
         // ---- unused decision hooks (throw to flag unexpected use) -----
-        public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+        public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
             => throw new NotSupportedException();

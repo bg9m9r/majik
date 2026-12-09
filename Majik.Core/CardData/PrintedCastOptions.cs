@@ -65,6 +65,9 @@ internal static class PrintedCastOptions
                 PrintedCastCostParser.Spectacle(costText),
                 // CR 702.138a — escape, on any card type that prints it.
                 PrintedCastCostParser.Escape(costText));
+            // CR 601.3, 118.8 — "You may cast this card from your graveyard
+            // by [cost] in addition to paying its other costs".
+            withCosts.PrintedGraveyardCastCost = Majik.Core.Costs.AdditionalCostSentence.FindGraveyardCast(costText);
             // CR 118.9 — "You may [cost] rather than pay this spell's mana
             // cost", on any card type that prints it.
             // A line the grammar does not read whole is recorded as unread:

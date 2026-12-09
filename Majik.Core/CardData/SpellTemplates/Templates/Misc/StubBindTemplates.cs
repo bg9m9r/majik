@@ -117,7 +117,7 @@ public sealed class TargetCantBeBlockedTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("cant-be-blocked EOT", () =>
                 {
                     if (target is Permanent c && c.IsEffectivelyCreature())
-                        effects.Register(new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, c));
+                        effects.Register(RuleEffects.Cant(CombatRestriction.CannotBeBlocked, c));
                 }) };
             });
     }
@@ -170,7 +170,7 @@ public sealed class UpToNCantBlockTemplate : ISpellTemplate
                 return new IEffect[] { new Effect($"cant-block up to {n} EOT", () =>
                 {
                     foreach (var c in resolved)
-                        effects.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, c));
+                        effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, c));
                 }) };
             });
     }
@@ -1018,7 +1018,7 @@ public sealed class CreaturesCantBlockTemplate : ISpellTemplate
                 // see the mass restriction match every creature this turn.
                 // Modifier filter ("without flying", "Nonartifact") is lossy
                 // at v1; the future per-creature predicate goes here.
-                effects.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, target: null));
+                effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, target: null));
             }) });
     }
 }
