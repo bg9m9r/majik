@@ -130,7 +130,7 @@ public class PlayerHexproofTests : IDisposable
         var result = new ActionValidator().ValidateAction(action);
 
         result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("702.11");
+        result.Violation!.RuleNumber.Should().Be("702.11c");
         result.ErrorMessage.Should().Contain("hexproof");
     }
 
@@ -220,7 +220,7 @@ public class PlayerHexproofTests : IDisposable
         var result = new ActionValidator().ValidateAction(action);
 
         result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("702.11");
+        result.Violation!.RuleNumber.Should().Be("702.11c");
     }
 
     // -----------------------------------------------------------------------

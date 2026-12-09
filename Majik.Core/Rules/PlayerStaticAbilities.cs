@@ -53,6 +53,10 @@ public static class PlayerStaticAbilities
         // entry naming both survives.
         internal readonly List<(object Token, Player Player, Cards.Types.CardType Type)> ProtectionFromCardType = new();
 
+        // CR 702.11d — player-level "hexproof from [quality]" (Veil of Summer's
+        // "you ... gain hexproof from blue and from black"). One entry per quality.
+        internal readonly List<(object Token, Player Player, ProtectionQuality Quality)> HexproofFrom = new();
+
         internal readonly object Gate = new();
     }
 
@@ -183,6 +187,47 @@ public static class PlayerStaticAbilities
         }
     }
 
+    // ── CR 702.11d — player-level HEXPROOF FROM [quality] ─────────────────────
+
+    /// <summary>Register "hexproof from <paramref name="quality"/>" on
+    /// <paramref name="player"/>, keyed by <paramref name="token"/>.</summary>
+    public static void AddHexproofFrom(object token, Player player, ProtectionQuality quality)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(quality);
+        var store = Current;
+        lock (store.Gate)
+        {
+            if (store.HexproofFrom.Any(e => ReferenceEquals(e.Token, token) && ReferenceEquals(e.Player, player) && e.Quality == quality))
+                return;
+            store.HexproofFrom.Add((token, player, quality));
+        }
+    }
+
+    /// <summary>Remove every hexproof-from grant registered under <paramref name="token"/>.</summary>
+    public static void RemoveHexproofFrom(object token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        var store = Current;
+        lock (store.Gate)
+        {
+            store.HexproofFrom.RemoveAll(e => ReferenceEquals(e.Token, token));
+        }
+    }
+
+    /// <summary>The qualities <paramref name="player"/> has hexproof from
+    /// (CR 702.11d); read by <see cref="Targetability"/> only.</summary>
+    internal static IReadOnlyList<ProtectionQuality> HexproofFromQualities(Player player)
+    {
+        if (player == null) return Array.Empty<ProtectionQuality>();
+        var store = Current;
+        lock (store.Gate)
+        {
+            return store.HexproofFrom.Where(e => ReferenceEquals(e.Player, player)).Select(e => e.Quality).ToList();
+        }
+    }
+
     // ── CR 702.16 — player-level PROTECTION FROM A CARD TYPE ──────────────────
 
     /// <summary>
@@ -253,6 +298,7 @@ public static class PlayerStaticAbilities
             store.Hexproof.Clear();
             store.Shroud.Clear();
             store.ProtectionFromCardType.Clear();
+            store.HexproofFrom.Clear();
         }
     }
 }

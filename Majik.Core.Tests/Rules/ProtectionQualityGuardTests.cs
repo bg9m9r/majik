@@ -99,6 +99,7 @@ public sealed class ProtectionQualityGuardTests
         ["Rules/Protection.cs"] = "the one predicate",
         ["Abilities/ProtectionAbility.cs"] = "the ability: its own qualities and description",
         ["Rules/PlayerStaticAbilities.cs"] = "a player's protection grants, read by the predicate",
+        ["Rules/Targetability.cs"] = "the targetability predicate (#5299): parses \"hexproof from\" qualities in the same vocabulary; protection itself it asks of Protection.IsProtectedFrom",
         ["CardData/KeywordBinder.cs"] = "binds printed protection from the card data, skipping qualities already bound",
         ["Abilities/KeywordNames.cs"] = "keyword-name parsing ('Protection from X' is the Protection keyword)",
         ["CardData/Parsing/KeywordRegistry.cs"] = "the keyword's reminder text",

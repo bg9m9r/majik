@@ -161,7 +161,6 @@ public sealed partial class ProcessWideStateInventoryTests(ITestOutputHelper out
         ["Majik.Core.Simulation.SimRebinder._judging"] = "Ambient: the types being judged, per thread",
         ["Majik.Core.Simulation.SimSideTables.ForType"] = "Cache: derived from code or card data",
         ["Majik.Core.Targeting.TargetCandidateService.NeutralWords"] = "Table: printed or rules data",
-        ["Majik.Core.Targeting.TargetCandidateService.PermissiveSpec"] = "Table: printed or rules data",
         ["Majik.Core.Tokens.TokenFactory.BasicLandOntoTheBattlefieldTapped"] = "Table: printed or rules data",
         ["Majik.Core.Tokens.TokenFactory.EachOpponentLosesOne"] = "Table: printed or rules data",
         ["Majik.Core.Tokens.TokenFactory.ScryOne"] = "Table: printed or rules data",
