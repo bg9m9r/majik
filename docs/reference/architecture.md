@@ -6,7 +6,7 @@ How the engine is put together: the projects, the turn flow, the facade and the 
 
 Solution: `Majik.sln`. Top-level projects:
 
-- `Majik.Core/` — engine library. Ships the card pool (every card Modern, Legacy, Vintage or Commander has) embedded at `CardData/Embedded/modern-cards.json.gz`.
+- `Majik.Core/` — engine library. Ships the card pool (every card a supported format lets into a deck) embedded at `CardData/Embedded/modern-cards.json.gz`.
 - `Majik.Core.Api/` — the engine's public surface: `GameFacade`, DTOs, prompts, events and commands shared with clients.
 - `Majik.Core.SourceGen/` — Roslyn source generator that emits the `[CardName]` -> factory dispatch table consumed by `Majik.Core`.
 - `Majik.Server/` — **legacy** ASP.NET Core host. REST + SignalR `/hubs/match` and `/hubs/notifications` + OpenAPI. Profiles, decks and matches use MongoDB.
