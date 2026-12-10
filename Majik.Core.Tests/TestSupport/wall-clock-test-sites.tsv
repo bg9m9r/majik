@@ -32,7 +32,6 @@ stopwatch	Majik.Bot.Tests/Search/SearchConcurrencyGateTests.cs	1
 stopwatch	Majik.Bot.Tests/Search/Spike_SandboxLivelockTests.cs	5
 stopwatch	Majik.Bot.Tests/Search/TreeStateReuseSpikeTests.cs	1
 stopwatch	Majik.Bot.Tests/Search/WorldMaterializationTests.cs	1
-stopwatch	Majik.Core.Api.Tests/DeckCardBehaviour/ManaPromptSourcesGuardTests.cs	1
 stopwatch	Majik.Core.Api.Tests/DeckCoverage/BuiltInDeckCoverageTests.cs	1
 stopwatch	Majik.Core.Api.Tests/GameStateSnapshotThreadSafetyTests.cs	1
 stopwatch	Majik.Core.Api.Tests/PriorityLegalActionsTests.cs	1

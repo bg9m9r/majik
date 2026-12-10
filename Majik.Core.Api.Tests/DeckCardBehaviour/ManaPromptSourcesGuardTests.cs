@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FluentAssertions;
 using Majik.Bot.Decks;
 using Majik.Core.Api.Commands;
@@ -8,6 +7,7 @@ using Majik.Core.Costs;
 using Majik.Core.Mana;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -87,7 +87,8 @@ public sealed class ManaPromptSourcesGuardTests(ITestOutputHelper output)
 
     /// <summary>The cost condition: building the list is linear in the
     /// sources (one payment check with all of them, not one per source).
-    /// Twelve lands, three Treasures and three Spawns, 2000 builds.</summary>
+    /// Twelve lands, three Treasures and three Spawns, 2000 builds, under
+    /// 5 ms each when benchmarks are asked for.</summary>
     [Fact]
     public void BuildingTheList_IsCheap()
     {
@@ -101,11 +102,11 @@ public sealed class ManaPromptSourcesGuardTests(ITestOutputHelper output)
         var cost = ValueObjects.ManaCost.Parse("{4}{B}{B}{G}");
         resolver.OptionsFor(t.Alice, cost, ManaSpendContext.None, exclude: null, autoAvailable: false).Sources.Should().HaveCount(18);
 
-        var watch = Stopwatch.StartNew();
-        for (var i = 0; i < 2000; i++) resolver.OptionsFor(t.Alice, cost, ManaSpendContext.None, exclude: null, autoAvailable: false);
-        watch.Stop();
-        output.WriteLine($"OptionsFor with 18 sources: {watch.Elapsed.TotalMilliseconds / 2000:F3} ms each");
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "under 5 ms a prompt");
+        // The limit holds only with MAJIK_BENCHMARKS=1 (#5136, #5407): a loaded runner says nothing about the code.
+        Benchmark.Within(TimeSpan.FromSeconds(10), () =>
+        {
+            for (var i = 0; i < 2000; i++) resolver.OptionsFor(t.Alice, cost, ManaSpendContext.None, exclude: null, autoAvailable: false);
+        });
     }
 
     private static ManaPaymentProblemDto? Probe(LiveTable t, PromptDto p, IReadOnlyList<Guid> ids)
