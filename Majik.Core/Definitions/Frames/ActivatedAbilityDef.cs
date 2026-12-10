@@ -38,23 +38,26 @@ public sealed record ActivatedAbilityDef : FrameDef
 
     internal override void Materialize(FrameBuildContext context)
     {
-        var card = context.Card;
-        var owner = context.Owner;
+        context.Add(Bind(context.Card, context.Owner));
+    }
+
+    internal ActivatedAbility Bind(Cards.ICard card, Players.Player owner, string? printedLine = null)
+    {
         var cost = new CostContext(card, owner);
         var effect = Effect;
-        var ability = new ActivatedAbility(
+        return new ActivatedAbility(
             source: card,
             controller: owner,
             costs: Costs.Select(part => part.Bind(cost)).ToList(),
             effects: [new Effect(
-                $"{card.Name}: ability",
+                printedLine ?? $"{card.Name}: ability",
                 resolution => effect.Resolve(new EffectContext(resolution, card)))],
             targetRequests: Targets.Select(spec => TargetRequest.For(spec, effect.Intent)).ToList(),
             sorcerySpeed: Timing.SorcerySpeed,
             rebindSafe: true)
         {
             Definition = this,
+            Label = printedLine,
         };
-        context.Add(ability);
     }
 }
