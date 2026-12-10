@@ -1135,7 +1135,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 .OfType<Majik.Core.Stack.IStackObject>()
                 .Select(obj => StateSnapshotter.SnapshotStackObjectCore(obj, _player))
                 .Select(dto => new Majik.Core.Api.Dtos.StackCandidateDto(
-                    dto.Id, dto.Description, dto.ControllerId ?? Guid.Empty, dto.Kind))
+                    dto.Id, dto.Description, dto.ControllerId ?? Guid.Empty, dto.Kind, dto.Card))
                 .ToList();
             _pendingPayload = new PromptPayload(
                 Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
@@ -1243,7 +1243,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         var payload = new PromptPayload(
             Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
             Label: req.Description,
-            ChoiceView: new ChoiceViewDto(req.Kind.ToString(), req.Min, req.Max),
+            ChoiceView: new ChoiceViewDto(req.Kind.ToString(), req.Min, req.Max,
+                req.Legends?.Pairs.Select(p => new LegendConflictDto(StateSnapshotter.IdFor(p.First, _player),
+                    StateSnapshotter.IdFor(p.Second, _player))).ToArray()),
             PlayerCandidates: playerSnapshots.Count > 0 ? playerSnapshots : null,
             ChoiceOptions: options);
         _pendingPayload = decorate?.Invoke(payload) ?? payload;

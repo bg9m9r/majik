@@ -543,6 +543,8 @@ public sealed class BotPlayerAgent : IPlayerAgent
             if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
                 return proliferateAnswer;
             // What a tap cost taps: the policy shared by both bots.
+            if (req.Legends is { } legends)
+                return legends.RankedAnswer();
             if (TapCostPolicy.TryChoose(req, out var tapAnswer))
                 return tapAnswer;
             // A card discarded as a cost: the policy shared by both bots.

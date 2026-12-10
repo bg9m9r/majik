@@ -255,6 +255,7 @@ public static class CopyEffects
             PowerToughnessModifier = source.PowerToughnessModifier,
             Enchant = source.PrintedSubtypes.Contains(CardSubtype.Aura) && CardData.AuraEnchant.Printed(source) is { } enchant
                 ? "Enchant " + enchant.Description["target ".Length..] : null,
+            Faces = Definitions.SelectedFaces.Physical(source),
             BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
         var build = source.PrintedBuild;

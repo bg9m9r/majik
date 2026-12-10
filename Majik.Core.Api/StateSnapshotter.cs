@@ -3,6 +3,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
+using Majik.Core.Definitions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Spells;
@@ -335,13 +336,25 @@ public static class StateSnapshotter
 
         var keywords = KeywordsWithOrigins(card, viewer);
         var playable = CardPlayability.Of(card);
+        var concrete = card as Card;
+        var physical = concrete?.PrintedDefinition;
+        var names = CardNames.Of(card);
+        var copy = concrete is null ? null : SelectedFaces.CopyOn(concrete);
+        var selected = concrete is null ? null : copy is null ? SelectedFaces.Physical(concrete) : copy.Faces;
+        var status = selected is null ? null : new FaceStatusDto(names, selected.Ordinals.ToArray(),
+            copy is null ? new SelectionSourceDto("Physical") :
+                new SelectionSourceDto("Captured", selected.Definition.DefinitionKey, Print(selected.Definition)),
+            physical?.Layout is Layout.ModalDfc or Layout.Transform && card.Zone == ZoneType.Battlefield
+                ? (concrete!.BackFaceOf is not null || concrete.MdfcState?.IsBackFace == true ? 1 : 0) : null);
         return new CardSnapshotDto(
             IsPlayable: playable.IsPlayable,
             NotPlayableReason: playable.Reason,
             NotPlayableSummary: playable.Summary,
             InstanceId: card.InstanceId,
-            Name: card.Name,
-            ManaCost: WireMana.Cost(card),
+            Name: physical is null && copy is null ? card.Name : string.Join(" // ", names),
+            ManaCost: copy is null ? WireMana.Cost(card) : copy.Values.ManaCost,
+            PrintedFaces: physical is null ? null : Print(physical),
+            FaceStatus: status,
             Types: EffectiveTypes(card).Select(t => t.ToString()).ToList(),
             Power: f.Power,
             Toughness: f.Toughness,
@@ -362,6 +375,17 @@ public static class StateSnapshotter
             ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null,
             ChosenCardName: card.Zone == ZoneType.Battlefield ? Majik.Core.CardData.CardNameChoice.ChosenFor(card) : null);
     }
+
+    private static IReadOnlyList<PrintedFaceDto> Print(CardDefinition definition) =>
+        definition.Faces.Select((face, ordinal) =>
+        {
+            var p = face.Printed;
+            var colors = p.PrintedColors?.AsEnumerable() ?? p.ToCharacteristics().Colors;
+            return new PrintedFaceDto(ordinal, p.Name, string.IsNullOrEmpty(p.ManaCost) ? null : p.ManaCost,
+                p.TypeLine ?? string.Join(" ", p.Types), colors.Select(c => c.ToString()).ToArray(),
+                p.PrintedPower ?? p.Power?.ToString(), p.PrintedToughness ?? p.Toughness?.ToString(),
+                p.Loyalty, p.Defense, p.OracleText, p.ColorIndicator.Select(c => c.ToString()).ToArray());
+        }).ToArray();
 
     /// <summary>#4118 — a card's colours, supertypes, subtypes, mana value and
     /// loyalty: through the layers on the battlefield (CR 613), as printed
@@ -855,6 +879,7 @@ public static class StateSnapshotter
             Description: DisplayName(cast.Card, viewer),
             Targets: TargetRefs(cast.Targets.SelectMany(s => s), viewer, entryIds),
             IsBeingCast: true,
+            Card: IsHiddenFrom(cast.Card, viewer) ? null : SnapshotCard(cast.Card, includeImprints: false, viewer),
             SourceCardId: SourceCardId(cast.Card, viewer));
 
     // CR 601.2c / 603.3d — the object's chosen targets in announcement order.

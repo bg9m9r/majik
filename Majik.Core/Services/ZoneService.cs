@@ -251,6 +251,7 @@ public partial class ZoneService
     internal static void StandInFace(Card card, Card face)
     {
         face.BackFaceOf = card;
+        face.PrintedDefinition = card.PrintedDefinition;
         card.Owner?.Game?.ReplayInstances.Share(card, face);
         var zone = card.HeldBy as Zone ?? (Zone)(card.Owner ?? face.Owner)!.Zones.Hand;
         var index = zone.CardsView.TakeWhile(c => !ReferenceEquals(c, card)).Count();
