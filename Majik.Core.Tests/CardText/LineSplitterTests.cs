@@ -8,7 +8,7 @@ namespace Majik.Core.Tests.CardText;
 /// <summary>
 /// L7 (#5377, line-shape proof design 6.3) - the one splitter of printed text: a paragraph is a line with its reminder text
 /// removed, a modal paragraph is one line with a header and modes (CR 700.2), and a line carries the section its layout gives
-/// it (levelers CR 711, Classes CR 716, Sagas CR 714, Cases CR 719, per-mode costs CR 702.172).
+/// it (levelers CR 711, Classes CR 716, Sagas CR 714, Cases CR 719, per-mode costs, as of Spree).
 /// </summary>
 [Trait("Category", "Guard")]
 public sealed class LineSplitterTests

@@ -16,7 +16,7 @@ public enum SectionKind
     Chapter,
     /// <summary>"To solve" or "Solved" of a Case (CR 719).</summary>
     Case,
-    /// <summary>A per-mode cost line, "+ {cost} — effect" (CR 702.172). The label is its cost.</summary>
+    /// <summary>A per-mode cost line, "+ {cost} — effect". The label is its cost.</summary>
     ModeCost,
 }
 
