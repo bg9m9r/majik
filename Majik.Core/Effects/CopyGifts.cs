@@ -45,6 +45,11 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     internal void Stamp(Timestamp since)
     {
         Since = since;
+        foreach (var ability in _abilities)
+        {
+            if (ability is TriggeredAbility trigger) trigger.CopyEffect = since;
+            if (ability is ActivatedAbility activated) activated.CopyEffect = since;
+        }
         foreach (var effect in _effects) StampStaticAbility(effect);
     }
 

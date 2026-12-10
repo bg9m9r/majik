@@ -95,6 +95,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         && Source is Card { Zone: not ZoneType.Battlefield } card && ActiveZones.Contains(ZoneType.Battlefield)
             ? card.Memory?.LatestPermanent(card.Ref.CardId)?.Controller : null;
 
+    // CR 707.7: the copy effect that supplied this set of linked abilities.
+    internal Layers.Timestamp CopyEffect { get; set; }
+
     public DateTime Timestamp { get; private set; }
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
@@ -460,16 +463,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         }
     }
 
-    /// <summary>
-    /// CR 610.3 — not a triggered ability in the rules' sense: the one-shot
-    /// effect an "until" duration creates, performed immediately after its event
-    /// (the return of a card exiled "until this leaves the battlefield"). It
-    /// never goes on the stack, so no player can respond to it:
-    /// <see cref="TriggerManager.EvaluateTriggers"/> resolves it as the event
-    /// happens. Built by <see cref="Primitives.ExileUntilSourceLeaves"/>.
-    /// </summary>
-    public bool ResolvesAtOnce { get; init; }
-
     public TriggeredAbility(
         object source,
         Player controller,
@@ -747,6 +740,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringAmount = TriggeringAmount,
                 TriggeringAttack = TriggeringAttack,
                 SourceObject = SourceObject,
+                CopyEffect = CopyEffect,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };
@@ -824,40 +818,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             Resolving.Value = outer;
             if (lent is { } back)
                 _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Firing, back.Stamp);
-        }
-
-        _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
-        ForgetChoices();
-    }
-
-    /// <summary>
-    /// CR 610.3 — make an "until" duration's return
-    /// (<see cref="ResolvesAtOnce"/>): not a stack object, it happens inside
-    /// the event that ends the duration, so it cannot wait for anyone. Its
-    /// effects ask nothing (<see cref="Effect.ExecuteNow"/> throws otherwise).
-    /// </summary>
-    internal void ResolveAtOnce()
-    {
-        if (_resolutionState.IsResolving)
-        {
-            throw new InvalidOperationException("Ability is already resolving");
-        }
-
-        _resolutionState = ResolutionState.Resolving();
-        var outer = Resolving.Value;
-        Resolving.Value = this;
-        try
-        {
-            foreach (var effect in _effects)
-            {
-                if (effect is not Effect immediate)
-                    throw new InvalidOperationException($"'{effect.Description}' cannot run at once.");
-                immediate.ExecuteNow();
-            }
-        }
-        finally
-        {
-            Resolving.Value = outer;
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);

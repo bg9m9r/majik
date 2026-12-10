@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -16,7 +17,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 /// - Identity (Enchantment {1}{W}, owner / controller wired, Flash marker).
 /// - NamedCardFactory dispatch.
-/// - Two triggered abilities (ETB exile + LTB return).
+/// - One entry ability creates the exile duration (CR 610.3).
 /// - ETB exiles a tapped creature an opponent controls.
 /// - The ETB's resolution recheck (#4403) rejects untapped targets, noncreature
 ///   targets and the controller's own creatures ("tapped creature an opponent controls").
@@ -24,10 +25,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - LTB no-ops cleanly when nothing was exiled.
 /// </summary>
 [Trait("Color", "W")]
-public class SealAwayFactoryTests
+public class SealAwayFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     private Creature TappedBobCreature(string name = "Tarmogoyf")
     {
@@ -55,9 +58,6 @@ public class SealAwayFactoryTests
     private static TriggeredAbility EtbOf(Enchantment seal) =>
         seal.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
 
-    private static TriggeredAbility LtbOf(Enchantment seal) =>
-        seal.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 0);
-
     [Fact]
     public void SealAway_Identity_WithFlash()
     {
@@ -70,8 +70,7 @@ public class SealAwayFactoryTests
         c.Controller.Should().BeSameAs(_alice);
         c.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Flash", "Seal Away has Flash (CR 702.8)");
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
 
     [Fact]
@@ -164,8 +163,7 @@ public class SealAwayFactoryTests
         goyf.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Seal Away leaves the battlefield.
-        var ltb = LtbOf(seal);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(seal, ZoneType.Battlefield, ZoneType.Graveyard);
 
         goyf.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -181,8 +179,7 @@ public class SealAwayFactoryTests
         var seal = SealAwayOnBattlefield();
 
         // No ETB run — LTB should no-op without throwing.
-        var ltb = LtbOf(seal);
-        foreach (var e in ltb.Effects) e.Execute();
+        _game.Services.Zones.MoveCard(seal, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

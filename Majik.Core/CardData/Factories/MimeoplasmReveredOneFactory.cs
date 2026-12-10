@@ -197,7 +197,7 @@ public static class MimeoplasmReveredOneFactory
                 if (copyAbility.ChosenTargets.Count == 0) return;
                 if (copyAbility.ChosenTargets[0].Count == 0) return;
                 if (copyAbility.ChosenTargets[0][0] is not Creature source) return;
-                if (!IsExiledWithThis(abilitySource, source)) return;
+                if (!rc.ExiledWith(abilitySource).Contains(source)) return;
 
                 // CR 707.2 / 613.2 Layer 1 — becomes a copy in place, PERMANENT
                 // (expiresAtEndOfTurn: false). "Has this ability" falls out for
@@ -219,7 +219,9 @@ public static class MimeoplasmReveredOneFactory
                 TargetRequest.For(
                     TargetSpec.Matching(
                         "target creature card exiled with this permanent",
-                        static view => view.SourceCard is Permanent mimeoplasm ? ExiledWithThis(mimeoplasm) : Array.Empty<object>()),
+                        enterTrigger,
+                        static (view, linkedEnter) => view.SourceCard is Permanent mimeoplasm
+                            ? ExiledWithThis(mimeoplasm, linkedEnter.CopyEffect) : Array.Empty<object>()),
                     BotIntent.None),
             });
 
@@ -317,16 +319,11 @@ public static class MimeoplasmReveredOneFactory
     /// CR 607.2a — the creature cards currently exiled with this Mimeoplasm.
     /// Exposed for the copy ability's target-candidate gatherer and tests.
     /// </summary>
-    public static IReadOnlyList<object> ExiledWithThis(Permanent mimeoplasm)
+    public static IReadOnlyList<object> ExiledWithThis(Permanent mimeoplasm) => ExiledWithThis(mimeoplasm, null);
+
+    private static IReadOnlyList<object> ExiledWithThis(Permanent mimeoplasm, Layers.Timestamp? copyEffect)
     {
         ArgumentNullException.ThrowIfNull(mimeoplasm);
-        return mimeoplasm.CardsExiledWithThis.OfType<Creature>().Cast<object>().ToList();
+        return mimeoplasm.ExiledBy(mimeoplasm.Ref, copyEffect: copyEffect).OfType<Creature>().Cast<object>().ToList();
     }
-
-    /// <summary>
-    /// True iff <paramref name="candidate"/> is a creature card in exile linked
-    /// to <paramref name="mimeoplasm"/> via the exiled-with relationship.
-    /// </summary>
-    private static bool IsExiledWithThis(Permanent mimeoplasm, Creature candidate) =>
-        mimeoplasm.CardsExiledWithThis.Contains(candidate);
 }

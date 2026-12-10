@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -16,7 +17,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 /// - Identity (Enchantment {2}{W}, owner / controller wired).
 /// - NamedCardFactory dispatch.
-/// - Two triggered abilities (ETB exile + LTB return).
+/// - One entry ability creates the exile duration (CR 610.3).
 /// - ETB exiles a target nonland permanent an opponent controls.
 /// - ETB rejects lands at resolution time.
 /// - ETB rejects controller-side permanents (not "an opponent controls").
@@ -25,10 +26,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - LTB no-ops cleanly when nothing was exiled.
 /// </summary>
 [Trait("Color", "W")]
-public class BanishingLightFactoryTests
+public class BanishingLightFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    public void Dispose() => _game.Dispose();
 
     [Fact]
     public void BanishingLight_Identity()
@@ -40,8 +43,7 @@ public class BanishingLightFactoryTests
         c.HasType(CardType.Enchantment).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
-        c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
-            "ETB exile trigger + LTB return trigger");
+        c.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the exile duration is created by the one entry ability");
     }
     [Fact]
     public void BanishingLight_Etb_ExilesOpponentPermanent()
@@ -149,9 +151,7 @@ public class BanishingLightFactoryTests
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Banishing Light leaves the battlefield.
-        var ltb = light.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
+        _game.Services.Zones.MoveCard(light, ZoneType.Battlefield, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -169,9 +169,7 @@ public class BanishingLightFactoryTests
         _alice.Zones.Battlefield.AddCard(light);
 
         // No ETB run — LTB should no-op without throwing.
-        var ltb = light.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.TargetRequests.Count == 0);
-        ltb.Resolve();
+        _game.Services.Zones.MoveCard(light, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

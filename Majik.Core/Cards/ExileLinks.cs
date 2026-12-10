@@ -17,31 +17,34 @@ namespace Majik.Core.Cards;
 /// </summary>
 internal sealed class ExileLinks
 {
-    private sealed record Link(ICard Card, ObjectRef Exiled, bool Imprinted);
+    // CR 707.7: the same object can acquire another set of linked abilities, even from
+    // another copy of the same face. The printed set has the default stamp.
+    private sealed record Link(ICard Card, ObjectRef Exiled, bool Imprinted, Layers.Timestamp CopyEffect);
 
     private readonly Dictionary<ObjectRef, List<Link>> _bySource = new();
 
     /// <summary>Link <paramref name="card"/>, as the object it is now, to
     /// <paramref name="source"/>. <paramref name="imprinted"/>: it is shown
     /// under the source (<see cref="Permanent.ImprintedCards"/>).</summary>
-    public void Add(ObjectRef source, ICard card, bool imprinted)
+    public void Add(ObjectRef source, ICard card, bool imprinted, Layers.Timestamp copyEffect = default)
     {
         ArgumentNullException.ThrowIfNull(card);
         if (!_bySource.TryGetValue(source, out var links)) _bySource[source] = links = new List<Link>();
         var exiled = ((Card)card).Ref;
-        var index = links.FindIndex(l => l.Exiled == exiled);
-        if (index < 0) links.Add(new Link(card, exiled, imprinted));
+        var index = links.FindIndex(l => l.Exiled == exiled && l.CopyEffect == copyEffect);
+        if (index < 0) links.Add(new Link(card, exiled, imprinted, copyEffect));
         else if (imprinted) links[index] = links[index] with { Imprinted = true };
     }
 
     /// <summary>The cards exiled with <paramref name="source"/> that are still
     /// the objects it exiled, in the order exiled.</summary>
-    public IReadOnlyList<ICard> Of(ObjectRef source, bool imprintedOnly = false)
+    public IReadOnlyList<ICard> Of(ObjectRef source, bool imprintedOnly = false, Layers.Timestamp? copyEffect = null)
     {
         if (!_bySource.TryGetValue(source, out var links)) return Array.Empty<ICard>();
         var cards = new List<ICard>(links.Count);
         foreach (var link in links)
         {
+            if (copyEffect is { } origin && link.CopyEffect != origin) continue;
             if (imprintedOnly && !link.Imprinted) continue;
             if (IsStillThere(link)) cards.Add(link.Card);
         }
@@ -51,9 +54,9 @@ internal sealed class ExileLinks
 
     /// <summary>Take <paramref name="card"/> off the list of
     /// <paramref name="source"/> (Dauthi Voidwalker's void counter, removed).</summary>
-    public void Remove(ObjectRef source, ICard card)
+    public void Remove(ObjectRef source, ICard card, Layers.Timestamp copyEffect = default)
     {
-        if (_bySource.TryGetValue(source, out var links)) links.RemoveAll(l => ReferenceEquals(l.Card, card));
+        if (_bySource.TryGetValue(source, out var links)) links.RemoveAll(l => l.CopyEffect == copyEffect && ReferenceEquals(l.Card, card));
     }
 
     /// <summary>Drop what can no longer be read: cards that have moved on, and

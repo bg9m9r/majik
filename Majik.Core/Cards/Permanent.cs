@@ -342,6 +342,13 @@ public class Permanent : Card
     /// </summary>
     public IReadOnlyList<ICard> CardsExiledWithThis => ExiledBy(Ref);
 
+    // CR 707.7: a static or replacement ability reads the links of its own copy effect.
+    internal Layers.Timestamp ActiveCopyEffect =>
+        ActiveEffects is { } effects ? Effects.CopyGifts.Latest(effects, this)?.Copy?.Since ?? default : default;
+
+    internal IReadOnlyList<ICard> ExiledWithActiveAbilities(bool imprintedOnly = false) =>
+        ExiledBy(Ref, imprintedOnly, ActiveCopyEffect);
+
     /// <summary>Attach a Battle tracker (CR 310) to this permanent.</summary>
     public void AttachBattleState(Majik.Core.CardData.Battles.BattleState state)
     {
