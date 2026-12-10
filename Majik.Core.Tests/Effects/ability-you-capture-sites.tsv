@@ -203,7 +203,6 @@ triggered	CardData/Factories/RestlessBivouacFactory.cs	1
 triggered	CardData/Factories/RoilingDragonstormFactory.cs	1
 triggered	CardData/Factories/SanguineBondFactory.cs	1
 triggered	CardData/Factories/ScrapworkMuttFactory.cs	1
-triggered	CardData/Factories/ScuteSwarmFactory.cs	1
 triggered	CardData/Factories/SeaGateOracleFactory.cs	1
 triggered	CardData/Factories/SeasonedPyromancerFactory.cs	1
 triggered	CardData/Factories/SejiriSteppeFactory.cs	1
@@ -233,7 +232,6 @@ triggered	CardData/Factories/TrinketMageFactory.cs	1
 triggered	CardData/Factories/UlamogTheCeaselessHungerFactory.cs	1
 triggered	CardData/Factories/UpTheBeanstalkFactory.cs	2
 triggered	CardData/Factories/UroTitanFactory.cs	2
-triggered	CardData/Factories/VaultbornTyrantFactory.cs	1
 triggered	CardData/Factories/VengevineFactory.cs	1
 triggered	CardData/Factories/VexingDevilFactory.cs	1
 triggered	CardData/Factories/VojaJawsOfTheConclaveFactory.cs	1
