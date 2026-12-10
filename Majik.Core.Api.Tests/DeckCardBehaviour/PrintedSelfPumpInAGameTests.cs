@@ -237,7 +237,11 @@ public sealed class PrintedSelfPumpInAGameTests
 
             var card = g.Game.CreateCard(g.Alice, row.Name);
             var abilities = card.Abilities.OfType<ActivatedAbility>()
-                .Count(a => a.Effects.Any(e => e.Description.StartsWith($"{card.Name}: gets ", StringComparison.Ordinal)));
+                .Count(a => a.Effects.Any(e => e.Description.StartsWith($"{card.Name}: gets ", StringComparison.Ordinal))
+                        || a.Label is { } printed && SelfPumpLine.Match(printed) is { Success: true } match
+                            && (match.Groups["subject"].Value == "This creature"
+                                || row.Name == match.Groups["subject"].Value
+                                || row.Name.StartsWith(match.Groups["subject"].Value + ",", StringComparison.Ordinal)));
             if (abilities == lines) built++;
             else missing.Add($"{row.Name}: {abilities} of {lines}");
         }

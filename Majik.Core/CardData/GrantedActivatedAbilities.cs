@@ -81,12 +81,14 @@ public static class GrantedActivatedAbilities
                 .ToList();
             var rebindable = own.Where(a => a.RebindSafe).ToList();
 
-            if (rebindable.Count > 0)
+            // A frame read from one printed line may have siblings that still require
+            // the text rebuild (CR 113.2c, 602.1).
+            if (rebindable.Any(a => a.Definition is null || a.Label is null || !lines.Contains(a.Label)))
             {
                 foreach (var ability in rebindable)
                 {
                     var rebound = ability.RebindTo(bearer, controller);
-                    var text = lines.Count == own.Count
+                    var text = ability.Definition is not null && ability.Label is { } label ? label : lines.Count == own.Count
                         ? lines[own.IndexOf(ability)]
                         : ComposedText(ability, card.Name);
                     rebound.MarkGrantedFrom(Origin(text, card, bearer, grantedBy));
@@ -99,9 +101,16 @@ public static class GrantedActivatedAbilities
             // rebuilt ability carries the line it came from.
             foreach (var raw in (oracleText ?? string.Empty).Split('\n'))
             {
+                var text = Reminder.Replace(raw, string.Empty).Trim();
+                if (rebindable.FirstOrDefault(a => a.Label == text) is { } printed)
+                {
+                    var rebound = printed.RebindTo(bearer, controller);
+                    rebound.MarkGrantedFrom(Origin(text, card, bearer, grantedBy));
+                    granted.Add(rebound);
+                    continue;
+                }
                 foreach (var rebuilt in OracleActivatedAbilityBinder.RebuildActivatedAbilities(raw, bearer, controller, card.Name))
                 {
-                    var text = Reminder.Replace(raw, string.Empty).Trim();
                     rebuilt.MarkGrantedFrom(Origin(text, card, bearer, grantedBy));
                     granted.Add(rebuilt);
                 }

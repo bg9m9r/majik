@@ -24,6 +24,9 @@ public abstract partial record Affected
 
         public Selector Filter { get; }
 
+        // The selector already tests the printed types (CR 109.2, 611.2c).
+        internal override bool OnlyWhileACreature => false;
+
         internal override IReadOnlyList<object> Resolve(EffectContext context)
         {
             var scope = context.Scope;
